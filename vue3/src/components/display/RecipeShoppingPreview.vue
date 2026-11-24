@@ -12,12 +12,12 @@
                             <v-checkbox-btn v-else :model-value="e.checked" color="success" @click.stop="toggleEntry(e)"></v-checkbox-btn>
                         </td>
                         <td style="width: 1%; text-wrap: nowrap" class="pr-1"
-                            v-html="calculateFoodAmount(e.amount, ingredientFactor, useUserPreferenceStore().userSettings.useFractions)"></td>
+                            v-html="calculateFoodAmount(e.amount, entryFactor(e), useUserPreferenceStore().userSettings.useFractions)"></td>
                         <td style="width: 1%; text-wrap: nowrap" class="pr-1">
-                            <template v-if="e.unit"> {{ ingredientToUnitString(e.ingredient!, ingredientFactor) }}</template>
+                            <template v-if="e.unit"> {{ ingredientToUnitString(e.ingredient!, entryFactor(e)) }}</template>
                         </td>
                         <td>
-                            <template v-if="e.food"> {{ ingredientToFoodString(e.ingredient!, ingredientFactor) }}</template>
+                            <template v-if="e.food"> {{ ingredientToFoodString(e.ingredient!, entryFactor(e)) }}</template>
                             <!-- Surface why an on-hand row is pre-unchecked: the pantry jar signals it's
                                  already stocked (with expiry tint); a distinct swap icon + the first
                                  available substitute's name signals a substitute covers it instead -
@@ -107,6 +107,17 @@ const ingredientFactor = computed(() => {
     return servings.value / ((recipe.value.servings != undefined) ? recipe.value.servings : 1)
 })
 
+/** the factor for one row: the recipe's servings factor, times the fraction of an embedded recipe its step uses */
+function entryFactor(entry: ShoppingDialogRecipeEntry): number {
+    return ingredientFactor.value * (entry.scale ?? 1)
+}
+
+/** how much of a related recipe the parent's steps use: their step_recipe_scale added up, 1 when no step embeds it */
+function embeddedScale(related: Recipe): number {
+    const scales = recipe.value.steps.filter(step => step.stepRecipe === related.id).map(step => Number(step.stepRecipeScale ?? 1))
+    return related.id === recipe.value.id || scales.length === 0 ? 1 : scales.reduce((a, b) => a + b, 0)
+}
+
 onMounted(() => {
     loadRecipeData()
 })
@@ -156,6 +167,7 @@ function loadRecipeData() {
                                 food: ingredient.food,
                                 unit: ingredient.unit,
                                 ingredient: ingredient,
+                                scale: embeddedScale(recipe),
                                 checked: liveMode.value ? existing != undefined
                                     : (ingredient.food ? !(ingredient.food.ignoreShopping || ingredient.food.foodOnhand || ingredient.food.substituteOnhand) : true),
                                 entryId: existing?.id,
@@ -206,7 +218,7 @@ async function createShoppingListRecipe() {
         dialogRecipe.entries.forEach(entry => {
             if (entry.checked) {
                 shoppingListEntries.entries.push({
-                    amount: entry.amount * (servings.value / (recipe.value.servings ? recipe.value.servings : 1)),
+                    amount: entry.amount * (servings.value / (recipe.value.servings ? recipe.value.servings : 1)) * (entry.scale ?? 1),
                     foodId: entry.food ? entry.food.id! : null,
                     unitId: entry.unit ? entry.unit.id! : null,
                     ingredientId: entry.ingredient ? entry.ingredient.id! : null,
@@ -258,7 +270,7 @@ function toggleEntry(entry: ShoppingDialogRecipeEntry) {
         useShoppingStore().deleteObject(toDelete, true).finally(() => pendingToggle.delete(entry))
     } else {
         const toCreate = {
-            amount: entry.amount * ingredientFactor.value,
+            amount: entry.amount * entryFactor(entry),
             unit: entry.unit,
             food: entry.food,
             ingredient: entry.ingredient?.id,

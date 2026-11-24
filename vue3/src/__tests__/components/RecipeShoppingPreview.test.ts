@@ -417,4 +417,46 @@ describe('RecipeShoppingPreview', () => {
             expect(entry.entryId).toBe(900)
         })
     })
+
+    // A step that embeds a recipe at a scale (step_recipe_scale) uses that fraction of it: half the sub-recipe's
+    // amounts on the list, not all of them. The server applies it too, so the preview has to agree with it.
+    describe('a recipe embedded in a step at a scale', () => {
+        function setupScaledPreview(extraProps: Record<string, any> = {}) {
+            const sub = makeRecipe({id: 2, servings: 1, steps: [makeStep({id: 20, ingredients: [makeIngredient({id: 21, amount: 4, food: makeFood({id: 21, name: 'Sugar'})})]})]})
+            const parent = makeRecipe({
+                id: 1, servings: 4,
+                steps: [makeStep({id: 10, ingredients: [makeIngredient({id: 11, amount: 8, food: makeFood({id: 11, name: 'Lime'})})]}),
+                    makeStep({id: 12, stepRecipe: 2, stepRecipeScale: 0.5, ingredients: []})],
+            })
+            apiMock.apiRecipeRetrieve.mockImplementation(({id}: any) => Promise.resolve(id === 2 ? sub : parent))
+            apiMock.apiRecipeRelatedList.mockResolvedValue([{id: 2}])
+            apiMock.apiShoppingListRecipeCreate.mockResolvedValue({id: 99})
+            ;(apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mockResolvedValue({})
+            return mountPreview(undefined, {mealPlan: {id: 5, servings: 4}, ...extraProps})
+        }
+
+        it('commits half of the embedded recipe, and all of the recipe\'s own ingredients', async () => {
+            const wrapper = setupScaledPreview()
+            await flushPromises()
+
+            await (wrapper.vm as any).createShoppingListRecipe()
+            await flushPromises()
+
+            const sent = (apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mock.calls[0][0].shoppingListEntryBulkCreate.entries
+            expect(sent.find((e: any) => e.foodId === 21).amount).toBe(2)
+            expect(sent.find((e: any) => e.foodId === 11).amount).toBe(8)
+        })
+
+        it('scales the entry it creates in live mode by the step as well', async () => {
+            ;(apiMock as any).apiShoppingListEntryCreate.mockResolvedValue(makeShoppingListEntry({id: 900, ingredient: 21}))
+            const wrapper = setupScaledPreview({existingEntries: []})
+            await flushPromises()
+
+            const sugar = (wrapper.vm as any).dialogRecipes.find((r: any) => r.recipe.id === 2).entries[0]
+            ;(wrapper.vm as any).toggleEntry(sugar)
+            await flushPromises()
+
+            expect((apiMock as any).apiShoppingListEntryCreate.mock.calls[0][0].shoppingListEntry.amount).toBe(2)
+        })
+    })
 })

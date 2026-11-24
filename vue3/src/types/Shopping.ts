@@ -114,6 +114,8 @@ export type ShoppingDialogRecipeEntry = {
     food: Food|null,
     ingredient: Ingredient|null,
     checked: boolean,
+    // the fraction of the sub-recipe a step uses (its step_recipe_scale), 1 for the recipe's own ingredients
+    scale?: number,
     // set only in RecipeShoppingPreview's "live" mode - the id of the real ShoppingListEntry
     // this row currently corresponds to, undefined while unchecked/staged.
     entryId?: number,
