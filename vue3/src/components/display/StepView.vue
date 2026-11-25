@@ -45,7 +45,7 @@
                         <v-btn icon="fa-solid fa-up-right-from-square" size="x-small" :to="{name: 'RecipeViewPage', params: {id: step.stepRecipeData.id}}" target="_blank" variant="plain"></v-btn>
                     </v-card-title>
                     <v-card-text class="mt-1" v-for="(subRecipeStep, subRecipeStepIndex) in step.stepRecipeData.steps" :key="subRecipeStep.id">
-                        <step-view v-model="step.stepRecipeData.steps[subRecipeStepIndex]" :step-number="Number(subRecipeStepIndex)+1" :ingredientFactor="ingredientFactor"></step-view>
+                        <step-view v-model="step.stepRecipeData.steps[subRecipeStepIndex]" :step-number="Number(subRecipeStepIndex)+1" :ingredientFactor="embeddedFactor"></step-view>
                     </v-card-text>
                 </v-card>
             </template>
@@ -82,6 +82,9 @@ const props = defineProps({
         required: true,
     },
 })
+
+// an embedded recipe is shown at the fraction of it the step uses, on top of the recipe's own servings factor
+const embeddedFactor = computed(() => props.ingredientFactor * Number(step.value.stepRecipeScale ?? 1))
 
 const showStepActions = computed(() => useUserPreferenceStore().deviceSettings.recipe_stepShowActions)
 
