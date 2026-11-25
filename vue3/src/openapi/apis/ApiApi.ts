@@ -1314,6 +1314,7 @@ export interface ApiMealPlanDestroyRequest {
 export interface ApiMealPlanIcalRetrieveRequest {
     fromDate?: string;
     mealType?: Array<string>;
+    recipe?: Array<string>;
     toDate?: string;
 }
 
@@ -1322,6 +1323,7 @@ export interface ApiMealPlanListRequest {
     mealType?: Array<string>;
     page?: number;
     pageSize?: number;
+    recipe?: Array<string>;
     toDate?: string;
 }
 
@@ -9767,6 +9769,10 @@ export class ApiApi extends runtime.BaseAPI {
             queryParameters['meal_type'] = requestParameters['mealType'];
         }
 
+        if (requestParameters['recipe'] != null) {
+            queryParameters['recipe'] = requestParameters['recipe'];
+        }
+
         if (requestParameters['toDate'] != null) {
             queryParameters['to_date'] = requestParameters['toDate'];
         }
@@ -9822,6 +9828,10 @@ export class ApiApi extends runtime.BaseAPI {
 
         if (requestParameters['pageSize'] != null) {
             queryParameters['page_size'] = requestParameters['pageSize'];
+        }
+
+        if (requestParameters['recipe'] != null) {
+            queryParameters['recipe'] = requestParameters['recipe'];
         }
 
         if (requestParameters['toDate'] != null) {

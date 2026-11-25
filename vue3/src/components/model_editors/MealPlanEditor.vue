@@ -33,6 +33,10 @@
 
                                 <v-checkbox :label="$t('AddToShopping')" :model-value="editingObj.addshopping" @update:model-value="onAddShoppingToggle" hide-details
                                             data-test="addshopping-checkbox" v-if="editingObj.recipe && !editingObj.shopping"></v-checkbox>
+
+                                <meal-plan-prep-section v-if="editingObj.recipe && editingObj.fromDate" ref="prepSection" class="mt-3"
+                                                        :recipe="editingObj.recipe" :servings="editingObj.servings" :from-date="editingObj.fromDate" :meal-type="editingObj.mealType"
+                                                        :dish-name="editingObj.recipe.name" :add-shopping="!!(editingObj.addshopping || editingObj.shopping)"></meal-plan-prep-section>
                             </v-col>
                             <v-col cols="12" md="6">
                                 <v-text-field :label="$t('Title')" v-model="editingObj.title"></v-text-field>
@@ -104,7 +108,7 @@
                                               :existing-entries="shoppingEntries"></recipe-shopping-preview>
                     <recipe-shopping-preview v-else-if="editingObj.recipe && !editingObj.shopping"
                                               :recipe="editingObj.recipe" :meal-plan="editingObj" v-model:servings="editingObj.servings"
-                                              :on-before-commit="ensurePlanSaved"
+                                              :on-before-commit="ensurePlanSaved" :made-recipe-ids="prepSection?.madeRecipeIds ?? []"
                                               @created="onShoppingCreated"></recipe-shopping-preview>
                     <div v-else class="d-flex justify-center pa-4"><v-progress-circular indeterminate></v-progress-circular></div>
 
@@ -133,6 +137,7 @@ import ShoppingListEntryInput from "@/components/inputs/ShoppingListEntryInput.v
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {useMealPlanStore} from "@/stores/MealPlanStore";
 import RecipeShoppingPreview from "@/components/display/RecipeShoppingPreview.vue";
+import MealPlanPrepSection from "@/components/display/MealPlanPrepSection.vue";
 import {resolveMealplanShoppingAction} from "@/utils/mealplan_shopping";
 import type {ShoppingListEntry} from "@/openapi";
 
@@ -168,24 +173,33 @@ watch([() => props.item, () => props.itemId], () => {
 // object specific data (for selects/display)
 const tab = ref('plan')
 
-// D11 P2a: a new plan's "add to shopping" intent opens an editable preview (default) instead of
-// the silent backend auto-add; the browser-remembered fast-path skips straight to the silent add.
-const deviceSettings = useUserPreferenceStore().deviceSettings
-
 // `addshopping` is a write-only backend field - never echoed back in a save response - so
 // editingObj.addshopping reverts to undefined right after Save even when the user's intent to
 // review/add shopping items is still current. This tracks that intent independently so the
 // Shopping tab stays reachable once Save resolves it (see onSave()'s openPreview branch).
 const shoppingTabAvailable = ref(false)
 
+// the sub-recipes section: its Make / add-servings choices are applied once the dish is saved
+const prepSection = ref<InstanceType<typeof MealPlanPrepSection> | null>(null)
+
+/** make the Prep section's choices real and show the entries it touched on the plan */
+async function applyPrepChoices(prep: InstanceType<typeof MealPlanPrepSection> | null) {
+    for (const entry of await prep?.commit() ?? []) {
+        if (entry.id) useMealPlanStore().plans.set(entry.id, entry)
+    }
+}
+
 function onSave() {
     const wantsShopping = !isUpdate() && !!editingObj.value.recipe && !!editingObj.value.addshopping
-    const action = resolveMealplanShoppingAction(wantsShopping, deviceSettings.mealplan_shopping_skipPreview)
-    // Only the fast path lets the backend auto-add; otherwise the preview commits the entries.
+    const action = resolveMealplanShoppingAction(wantsShopping)
+    // the server never adds the lines on create: the preview commits the entries the user chose
     editingObj.value.addshopping = action.addshopping
-    return saveObject().then((obj: MealPlan | undefined) => {
+    // held now: saving may close the dialog, and the prep choices still have to be made real afterwards
+    const prep = prepSection.value
+    return saveObject().then(async (obj: MealPlan | undefined) => {
         if (!obj?.id) return obj  // save failed (e.g. validation error) — saveObject already surfaced it
         useMealPlanStore().plans.set(obj.id, obj)
+        await applyPrepChoices(prep)
         if (action.openPreview && obj.recipe) {
             shoppingTabAvailable.value = true
         }
@@ -206,11 +220,9 @@ watch(() => editingObj.value.mealType, (newType, oldType) => {
 
 // Checking the box just reveals the Shopping tab (which already shows the same staging preview
 // inline, item 17) as reachable - it does not navigate there itself, the user clicks it when
-// ready. The new-plan skip-preview fast path is untouched: it stays on the Plan tab and lets
-// onSave() resolve addshopping straight through to the backend's silent auto-add.
+// ready.
 watch(() => editingObj.value.addshopping, (val) => {
     if (!val || editingObj.value.shopping) return
-    if (!isUpdate() && deviceSettings.mealplan_shopping_skipPreview) return
     shoppingTabAvailable.value = true
 })
 
@@ -241,9 +253,12 @@ async function ensurePlanSaved(): Promise<MealPlan | undefined> {
     // (RecipeShoppingEditor, server-side), which would otherwise produce a second, duplicate
     // ShoppingListRecipe for the same plan+recipe.
     editingObj.value.addshopping = false
+    const prep = prepSection.value
     const obj = await saveObject()
     if (obj?.id) {
         useMealPlanStore().plans.set(obj.id, obj)
+        // this save does not go through Save, and the Make choices would otherwise be lost if the dialog is closed after the commit
+        await applyPrepChoices(prep)
     }
     return obj
 }

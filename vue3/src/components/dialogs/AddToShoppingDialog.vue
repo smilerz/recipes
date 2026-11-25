@@ -3,7 +3,7 @@
         <v-card>
             <v-closable-card-title :title="$t('Add_Servings_to_Shopping', {servings: servings})" v-model="dialog"></v-closable-card-title>
             <v-card-text>
-                <recipe-shopping-preview :recipe="props.recipe" :meal-plan="props.mealPlan" :show-skip-preview="props.showSkipPreview"
+                <recipe-shopping-preview :recipe="props.recipe" :meal-plan="props.mealPlan"
                                           :on-before-commit="props.onBeforeCommit" v-model:servings="servings"
                                           @created="dialog = false; emit('created')"></recipe-shopping-preview>
             </v-card-text>
@@ -23,8 +23,6 @@ const emit = defineEmits(['created'])
 const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeFlat | RecipeOverview>, required: true},
     mealPlan: {type: Object as PropType<MealPlan>, required: false},
-    // When opened as the meal-plan auto-add preview, show the "skip preview next time" toggle (D11 P2a).
-    showSkipPreview: {type: Boolean, default: false},
     // Called on commit when mealPlan has no id yet - lets the opener persist an unsaved plan
     // (staging/reviewing ingredients never needed one) right before entries link to it.
     onBeforeCommit: {type: Function as PropType<() => Promise<MealPlan | undefined>>, required: false},

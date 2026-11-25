@@ -8,11 +8,10 @@ export interface MealplanShoppingAction {
 /**
  * Decide how a new meal plan's "add to shopping" intent is fulfilled (D11 P2a).
  *
- * The default is the editable preview so the user chooses what actually lands on the list. The
- * browser-remembered fast-path (`skipPreview`) reverts to the one-click silent backend auto-add.
+ * It is always the editable preview, so the user chooses what actually lands on the list. The browser-remembered
+ * "skip preview" fast path (the one-click silent backend auto-add) is deprecated and no longer used here.
  */
-export function resolveMealplanShoppingAction(wantsShopping: boolean, skipPreview: boolean): MealplanShoppingAction {
+export function resolveMealplanShoppingAction(wantsShopping: boolean): MealplanShoppingAction {
     if (!wantsShopping) return { addshopping: false, openPreview: false }
-    if (skipPreview) return { addshopping: true, openPreview: false }
     return { addshopping: false, openPreview: true }
 }

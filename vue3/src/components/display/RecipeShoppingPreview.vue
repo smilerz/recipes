@@ -1,7 +1,19 @@
 <template>
     <model-select v-if="!liveMode" model="ShoppingList" mode="tags" :hint="$t('LeaveEmptyForDefaultList')" v-model="selectedShoppingLists"></model-select>
-    <v-expansion-panels variant="accordion" v-model="panel">
-        <v-expansion-panel v-for="r in dialogRecipes" :key="r.recipe.id!" :value="r.recipe.id!">
+    <!-- a food that is itself a recipe is made or bought, never both: Yes brings the recipe's ingredients in place of the food's own line -->
+    <div v-if="makeRows.length && !liveMode" class="mt-2" data-test="shopping-make">
+        <div class="text-subtitle-2 mb-1">{{ $t('Make') }}</div>
+        <div v-for="row in makeRows" :key="row.recipe.id!" class="d-flex align-center mb-1" data-test="shopping-make-row">
+            <span class="flex-grow-1">{{ row.recipe.name }}</span>
+            <v-btn-toggle :model-value="isMade(row.recipe.id!)" density="compact" variant="outlined" mandatory divided :aria-label="$t('MakeIt', {name: row.recipe.name})"
+                          @update:model-value="setMake(row.recipe.id!, $event === true)">
+                <v-btn :value="true">{{ $t('Yes') }}</v-btn>
+                <v-btn :value="false">{{ $t('No') }}</v-btn>
+            </v-btn-toggle>
+        </div>
+    </div>
+    <v-expansion-panels variant="accordion" v-model="panel" class="mt-2">
+        <v-expansion-panel v-for="r in visibleRecipes" :key="r.recipe.id!" :value="r.recipe.id!">
             <v-expansion-panel-title>{{ r.recipe.name }}</v-expansion-panel-title>
             <v-expansion-panel-text>
                 <v-table density="compact">
@@ -40,11 +52,6 @@
     </v-expansion-panels>
     <v-number-input v-model="servings" class="mt-3" control-variant="split" :label="$t('Servings')" :precision="2" :disabled="loading || liveMode"></v-number-input>
     <v-row v-if="!liveMode" class="mt-1" no-gutters align="center">
-        <!-- Meal-plan auto-add preview only: opt into the browser-remembered fast path
-             that skips this preview next time (D11 P2a). -->
-        <v-checkbox v-if="props.showSkipPreview" class="skip-preview-toggle"
-                    v-model="deviceSettings.mealplan_shopping_skipPreview"
-                    :label="$t('SkipPreviewNextTime')" density="compact" hide-details></v-checkbox>
         <v-spacer></v-spacer>
         <v-btn prepend-icon="$create" color="create" @click="createShoppingListRecipe()" :disabled="loading">{{ $t('Add_to_Shopping') }}</v-btn>
     </v-row>
@@ -69,8 +76,6 @@ const emit = defineEmits(['created'])
 const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeFlat | RecipeOverview>, required: true},
     mealPlan: {type: Object as PropType<MealPlan>, required: false},
-    // When opened as the meal-plan auto-add preview, show the "skip preview next time" toggle (D11 P2a).
-    showSkipPreview: {type: Boolean, default: false},
     // Called on commit when mealPlan has no id yet - lets the opener persist an unsaved plan
     // (staging/reviewing ingredients never needed one) right before entries link to it.
     onBeforeCommit: {type: Function as PropType<() => Promise<MealPlan | undefined>>, required: false},
@@ -78,6 +83,9 @@ const props = defineProps({
     // real ShoppingListEntry rows (matched by ingredient id) and toggling one immediately
     // creates/deletes it via the API instead of staging a single bulk commit.
     existingEntries: {type: Array as PropType<ShoppingListEntry[]>, required: false, default: undefined},
+    // When given (even empty), the opener decides which foods that are recipes are being made (the meal plan's Prep section: each is its
+    // own planned entry with its own shopping list), so no question is asked here. Without it the preview asks for itself.
+    madeRecipeIds: {type: Array as PropType<number[]>, required: false, default: undefined},
 })
 
 const liveMode = computed(() => props.existingEntries !== undefined)
@@ -92,8 +100,6 @@ const existingEntryByIngredient = computed(() => {
 
 const servings = defineModel<number>('servings', {default: 1})
 
-const deviceSettings = useUserPreferenceStore().deviceSettings
-
 const loading = ref(false)
 const panel = ref(0)
 
@@ -102,6 +108,41 @@ const recipe = ref({} as Recipe)
 const relatedRecipes = ref([] as Recipe[])
 
 const dialogRecipes = ref([] as ShoppingDialogRecipe[])
+
+// the make / buy choice per food that is a recipe, by the recipe's id; not remembered, every opening starts at buying
+const makeChoice = ref({} as Record<number, boolean>)
+
+/** the recipes behind the dish's foods, unless a step embeds them too (those are always part of the dish) */
+const foodRecipeIds = computed(() => {
+    const embedded = new Set(recipe.value.steps?.map(step => step.stepRecipe).filter(id => id != null))
+    const ids = new Set<number>()
+    recipe.value.steps?.forEach(step => step.ingredients.forEach(ingredient => {
+        const id = ingredient.food?.recipe?.id
+        if (id != undefined && !embedded.has(id)) ids.add(id)
+    }))
+    return ids
+})
+
+const makeRows = computed(() => props.madeRecipeIds !== undefined ? [] : relatedRecipes.value.filter(r => foodRecipeIds.value.has(r.id!)).map(r => ({recipe: r})))
+
+function isMade(recipeId: number): boolean {
+    return props.madeRecipeIds !== undefined ? props.madeRecipeIds.includes(recipeId) : !!makeChoice.value[recipeId]
+}
+
+function setMake(recipeId: number, make: boolean) {
+    makeChoice.value[recipeId] = make
+}
+
+/**
+ * what the list shows: a made food's recipe in place of the food's own line. When the opener decides (the meal plan), that recipe is
+ * its own planned entry, so it has no panel here at all. Rows keep their ticks while hidden, so changing your mind loses nothing.
+ */
+const visibleRecipes = computed(() => {
+    if (liveMode.value) return dialogRecipes.value
+    return dialogRecipes.value
+        .filter(r => !foodRecipeIds.value.has(r.recipe.id!) || (props.madeRecipeIds === undefined && isMade(r.recipe.id!)))
+        .map(r => ({...r, entries: r.entries.filter(e => !(e.food?.recipe?.id != undefined && foodRecipeIds.value.has(e.food.recipe.id) && isMade(e.food.recipe.id)))}))
+})
 
 const ingredientFactor = computed(() => {
     return servings.value / ((recipe.value.servings != undefined) ? recipe.value.servings : 1)
@@ -214,7 +255,7 @@ async function createShoppingListRecipe() {
         shoppingListsIds: selectedShoppingLists.value.map(sl => sl.id!)
     } as ShoppingListEntryBulkCreate
 
-    dialogRecipes.value.forEach(dialogRecipe => {
+    visibleRecipes.value.forEach(dialogRecipe => {
         dialogRecipe.entries.forEach(entry => {
             if (entry.checked) {
                 shoppingListEntries.entries.push({

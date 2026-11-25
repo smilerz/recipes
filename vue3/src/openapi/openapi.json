@@ -5251,6 +5251,14 @@ paths:
         schema:
           type: integer
       - in: query
+        name: recipe
+        schema:
+          type: array
+          items:
+            type: string
+        description: Filter meal plans of a recipe by its ID. For multiple repeat
+          parameter.
+      - in: query
         name: to_date
         schema:
           type: string
@@ -5423,6 +5431,14 @@ paths:
           items:
             type: string
         description: Filter meal plans with MealType ID. For multiple repeat parameter.
+      - in: query
+        name: recipe
+        schema:
+          type: array
+          items:
+            type: string
+        description: Filter meal plans of a recipe by its ID. For multiple repeat
+          parameter.
       - in: query
         name: to_date
         schema:

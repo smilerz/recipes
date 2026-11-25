@@ -1690,6 +1690,8 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
     note_markdown = serializers.SerializerMethodField('get_note_markdown')
     servings = CustomDecimalField()
     shopping = serializers.SerializerMethodField('in_shopping')
+    # DEPRECATED: the silent server-side add to shopping on create. The web app no longer sends it (its preview commits the
+    # chosen entries instead). Decommission: two minor releases after the release that first ships this note.
     addshopping = serializers.BooleanField(write_only=True, required=False)
 
     to_date = serializers.DateTimeField(required=False)
@@ -1760,7 +1762,7 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
         return mealplan
 
     def update(self, obj, validated_data):
-        if sr := ShoppingListRecipe.objects.filter(mealplan=obj.id).first():
+        if 'servings' in validated_data and (sr := ShoppingListRecipe.objects.filter(mealplan=obj.id).first()):
             SLR = RecipeShoppingEditor(user=obj.created_by, space=obj.space, id=sr.id)
             SLR.edit(mealplan=obj, servings=validated_data['servings'])
 
@@ -1784,6 +1786,7 @@ class AutoMealPlanSerializer(serializers.Serializer):
     keyword_mode = serializers.ChoiceField(choices=['or', 'and'], default='and')
     servings = CustomDecimalField()
     shared = UserSerializer(many=True, required=False, allow_null=True)
+    # DEPRECATED, as MealPlanSerializer.addshopping: the silent add to shopping for each planned entry (bulk Auto-plan)
     addshopping = serializers.BooleanField()
 
 

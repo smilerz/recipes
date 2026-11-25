@@ -244,32 +244,6 @@ describe('RecipeShoppingPreview', () => {
         expect(document.body.querySelectorAll('.stub-jar').length).toBe(1)
     })
 
-    // D11 P2a: when opened as the meal-plan auto-add preview (showSkipPreview), offers a
-    // browser-remembered "skip preview next time" toggle bound to the device setting.
-    it('does not show the skip-preview toggle by default', async () => {
-        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1, steps: [makeStep({ ingredients: [makeIngredient()] })], servings: 4 }))
-        apiMock.apiRecipeRelatedList.mockResolvedValue([])
-        mountPreview()
-        await flushPromises()
-        expect(document.body.querySelector('.skip-preview-toggle')).toBeNull()
-    })
-
-    it('shows the skip-preview toggle when showSkipPreview is set and writes the device setting', async () => {
-        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1, steps: [makeStep({ ingredients: [makeIngredient()] })], servings: 4 }))
-        apiMock.apiRecipeRelatedList.mockResolvedValue([])
-        mountPreview(undefined, { showSkipPreview: true })
-        await flushPromises()
-
-        const store = useUserPreferenceStore()
-        expect(store.deviceSettings.mealplan_shopping_skipPreview).toBe(false)
-
-        const toggle = document.body.querySelector('.skip-preview-toggle input') as HTMLInputElement
-        expect(toggle).not.toBeNull()
-        toggle.click()
-        await flushPromises()
-        expect(store.deviceSettings.mealplan_shopping_skipPreview).toBe(true)
-    })
-
     // Staging (loading the recipe, computing ingredients/pantry state) never needed a saved meal
     // plan - only committing does, to link the entries. onBeforeCommit lets the opener (e.g.
     // MealPlanEditor) save an unsaved plan right at that moment instead of forcing it upfront.
@@ -338,12 +312,11 @@ describe('RecipeShoppingPreview', () => {
             return mountPreview(undefined, {existingEntries, mealPlan: {id: 7}, ...extraProps})
         }
 
-        it('hides the commit button, skip-preview toggle and shopping-list picker', async () => {
+        it('hides the commit button and shopping-list picker', async () => {
             setupLivePreview([])
             await flushPromises()
 
             expect(document.body.querySelector('.stub-model-select')).toBeNull()
-            expect(document.body.querySelector('.skip-preview-toggle')).toBeNull()
             expect(document.body.textContent).not.toContain('Add_to_Shopping')
         })
 
@@ -415,6 +388,102 @@ describe('RecipeShoppingPreview', () => {
             resolveCreate!(makeShoppingListEntry({id: 900, ingredient: 11}))
             await flushPromises()
             expect(entry.entryId).toBe(900)
+        })
+    })
+
+    // A food made from a recipe (Bitters) is either bought or made: Make Yes puts the sub-recipe's ingredients on the list
+    // in place of the food's own line, No keeps the food line. Never both. A recipe embedded in a step is always included.
+    describe('make or buy for a food that is a recipe', () => {
+        function setupMakePreview(extraProps: Record<string, any> = {}) {
+            const bitters = makeRecipe({id: 2, name: 'Bitters', servings: 1, steps: [makeStep({id: 20, ingredients: [makeIngredient({id: 21, amount: 4, food: makeFood({id: 21, name: 'Sugar'})})]})]})
+            const cream = makeRecipe({id: 3, name: 'Cream', servings: 1, steps: [makeStep({id: 30, ingredients: [makeIngredient({id: 31, amount: 2, food: makeFood({id: 31, name: 'Milk'})})]})]})
+            const dish = makeRecipe({
+                id: 1, servings: 4,
+                steps: [makeStep({id: 10, ingredients: [
+                    makeIngredient({id: 11, amount: 8, food: makeFood({id: 11, name: 'Lime'})}),
+                    makeIngredient({id: 12, amount: 1, food: makeFood({id: 12, name: 'Bitters', recipe: {id: 2, name: 'Bitters', url: ''}})}),
+                ]}), makeStep({id: 13, stepRecipe: 3, stepRecipeScale: 1, ingredients: []})],
+            })
+            apiMock.apiRecipeRetrieve.mockImplementation(({id}: any) => Promise.resolve({1: dish, 2: bitters, 3: cream}[id as 1 | 2 | 3]))
+            apiMock.apiRecipeRelatedList.mockResolvedValue([{id: 2}, {id: 3}])
+            apiMock.apiShoppingListRecipeCreate.mockResolvedValue({id: 99})
+            ;(apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mockResolvedValue({})
+            return mountPreview(undefined, {mealPlan: {id: 5, servings: 4}, ...extraProps})
+        }
+
+        async function committedFoodIds(wrapper: ReturnType<typeof mount>): Promise<number[]> {
+            await (wrapper.vm as any).createShoppingListRecipe()
+            await flushPromises()
+            return (apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mock.calls[0][0].shoppingListEntryBulkCreate.entries.map((e: any) => e.foodId).sort()
+        }
+
+        it('asks only about foods that are recipes, not about a recipe embedded in a step', async () => {
+            const wrapper = setupMakePreview()
+            await flushPromises()
+
+            expect((wrapper.vm as any).makeRows.map((r: any) => r.recipe.id)).toEqual([2])
+        })
+
+        it('buys the food by default: its own line, none of the sub-recipe\'s ingredients', async () => {
+            const wrapper = setupMakePreview()
+            await flushPromises()
+
+            expect(await committedFoodIds(wrapper)).toEqual([11, 12, 31])
+        })
+
+        it('makes it on Yes: the sub-recipe\'s ingredients, not the food\'s own line', async () => {
+            const wrapper = setupMakePreview()
+            await flushPromises()
+
+            ;(wrapper.vm as any).setMake(2, true)
+
+            expect(await committedFoodIds(wrapper)).toEqual([11, 21, 31])
+        })
+
+        it('goes back to buying on No, with nothing left over from the Yes', async () => {
+            const wrapper = setupMakePreview()
+            await flushPromises()
+
+            ;(wrapper.vm as any).setMake(2, true)
+            ;(wrapper.vm as any).setMake(2, false)
+
+            expect(await committedFoodIds(wrapper)).toEqual([11, 12, 31])
+        })
+
+        it('keeps a row\'s ticked state when toggled away and back', async () => {
+            const wrapper = setupMakePreview()
+            await flushPromises()
+            ;(wrapper.vm as any).setMake(2, true)
+            const sugar = (wrapper.vm as any).dialogRecipes.find((r: any) => r.recipe.id === 2).entries[0]
+            sugar.checked = false
+
+            ;(wrapper.vm as any).setMake(2, false)
+            ;(wrapper.vm as any).setMake(2, true)
+
+            expect(await committedFoodIds(wrapper)).toEqual([11, 31])
+        })
+
+        describe('opened from the meal plan, where the Prep section decides', () => {
+            it('shows no question of its own', async () => {
+                const wrapper = setupMakePreview({madeRecipeIds: []})
+                await flushPromises()
+
+                expect((wrapper.vm as any).makeRows).toHaveLength(0)
+            })
+
+            it('buys the food when it is not being made', async () => {
+                const wrapper = setupMakePreview({madeRecipeIds: []})
+                await flushPromises()
+
+                expect(await committedFoodIds(wrapper)).toEqual([11, 12, 31])
+            })
+
+            it('drops the food\'s line, and adds no ingredients, when the Prep section makes it (its prep entry has its own list)', async () => {
+                const wrapper = setupMakePreview({madeRecipeIds: [2]})
+                await flushPromises()
+
+                expect(await committedFoodIds(wrapper)).toEqual([11, 31])
+            })
         })
     })
 

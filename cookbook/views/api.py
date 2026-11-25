@@ -2186,6 +2186,9 @@ MealPlanViewQueryParameters = [
     OpenApiParameter(name='meal_type',
                      description=_('Filter meal plans with MealType ID. For multiple repeat parameter.'), type=str,
                      many=True),
+    OpenApiParameter(name='recipe',
+                     description=_('Filter meal plans of a recipe by its ID. For multiple repeat parameter.'), type=str,
+                     many=True),
 ]
 
 
@@ -2213,6 +2216,10 @@ class MealPlanViewSet(LoggingMixin, viewsets.ModelViewSet):
         meal_type = self.request.query_params.getlist('meal_type', [])
         if meal_type:
             queryset = queryset.filter(meal_type__in=meal_type)
+
+        recipe = self.request.query_params.getlist('recipe', [])
+        if recipe:
+            queryset = queryset.filter(recipe__in=recipe)
 
         return queryset
 
