@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramSimilarity
 from django.db import models
-from django.db.models import Avg, Case, Count, DecimalField, F, Max, OuterRef, Q, Subquery, Value, When
+from django.db.models import Avg, Case, Count, DecimalField, Exists, F, Max, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -211,6 +211,26 @@ class RecipeQuerySet(models.QuerySet):
         if gte:
             qs = qs.filter(lastcooked__date__gte=gte)
         return qs
+
+    def by_planned(self, user, space, planned=None, gte=None, lte=None):
+        """
+        Recipes on (planned=True) or not on (planned=False) the meal plan the user sees: their own and their household's.
+        The window runs from gte (today when not given) to lte (open ended when not given); an entry counts while any
+        day of it is inside the window. A recipe with entries only outside the window counts as not planned.
+        """
+        if planned is None and (gte or lte):
+            planned = True  # a range on its own means planned in that range
+        if planned is None:
+            return self
+        from cookbook.helper.permission_helper import get_household_user_ids
+        from cookbook.models import MealPlan
+        user_space = user.userspace_set.filter(space=space).first()
+        plans = MealPlan.objects.filter(space=space, recipe=OuterRef('pk')).filter(
+            Q(created_by=user) | Q(created_by_id__in=get_household_user_ids(user_space)))
+        plans = plans.filter(to_date__date__gte=gte or timezone.localdate())
+        if lte:
+            plans = plans.filter(from_date__date__lte=lte)
+        return self.filter(Exists(plans)) if planned else self.exclude(Exists(plans))
 
     def by_viewed_on(self, user, space, gte=None, lte=None):
         if not gte and not lte:

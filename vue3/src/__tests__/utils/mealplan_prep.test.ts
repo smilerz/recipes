@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import {appendDishToNote, prepNote, prepServings} from '@/utils/mealplan_prep'
+import {appendDishToNote, findPrepGaps, prepNote, prepServings} from '@/utils/mealplan_prep'
+import {makeMealPlan, makeRecipeOverview} from '@/__tests__/factories'
 
 describe('prepServings', () => {
     it('is the sub-recipe\'s own servings scaled by the dish\'s factor', () => {
@@ -43,5 +44,79 @@ describe('prep notes', () => {
 
     it('adds the next dish to the existing note', () => {
         expect(appendDishToNote('for Pink Flag 11/27', 'Daiquiri', day)).toBe('for Pink Flag 11/27; Daiquiri 11/26')
+    })
+})
+
+// the dish's sub-recipes that are not planned between today and the day of the dish
+describe('findPrepGaps', () => {
+    const today = new Date(2026, 10, 25, 9)  // Wed 11/25
+    const syrup = {id: 2, name: 'Simple syrup'}
+    const cordial = {id: 3, name: 'Lime cordial'}
+    const related = new Map([[1, [syrup, cordial]]])
+
+    const dish = (id: number, day: number, extra: Record<string, any> = {}) =>
+        makeMealPlan({id, recipe: makeRecipeOverview({id: 1}), fromDate: new Date(2026, 10, day, 18), toDate: new Date(2026, 10, day, 18), ...extra})
+    const prep = (recipeId: number, fromDay: number, toDay = fromDay) =>
+        makeMealPlan({id: 100 + recipeId + fromDay, recipe: makeRecipeOverview({id: recipeId}), fromDate: new Date(2026, 10, fromDay, 12), toDate: new Date(2026, 10, toDay, 12)})
+
+    it('lists the sub-recipes that are not planned, in the recipe\'s order', () => {
+        const gaps = findPrepGaps({plans: [dish(10, 27)], related, planned: [], today})
+
+        expect(gaps.get(10)).toEqual(['Simple syrup', 'Lime cordial'])
+    })
+
+    it('leaves out a sub-recipe planned before the dish', () => {
+        const gaps = findPrepGaps({plans: [dish(10, 27)], related, planned: [prep(2, 26)], today})
+
+        expect(gaps.get(10)).toEqual(['Lime cordial'])
+    })
+
+    it('counts a sub-recipe planned on the day of the dish', () => {
+        const gaps = findPrepGaps({plans: [dish(10, 27)], related, planned: [prep(2, 27), prep(3, 27)], today})
+
+        expect(gaps.has(10)).toBe(false)
+    })
+
+    it('counts a sub-recipe planned today', () => {
+        const gaps = findPrepGaps({plans: [dish(10, 27)], related, planned: [prep(2, 25), prep(3, 25)], today})
+
+        expect(gaps.has(10)).toBe(false)
+    })
+
+    it('does not count a sub-recipe planned yesterday, or after the dish', () => {
+        const gaps = findPrepGaps({plans: [dish(10, 27)], related, planned: [prep(2, 24), prep(3, 28)], today})
+
+        expect(gaps.get(10)).toEqual(['Simple syrup', 'Lime cordial'])
+    })
+
+    it('counts a prep entry that spans the window', () => {
+        const gaps = findPrepGaps({plans: [dish(10, 27)], related, planned: [prep(2, 24, 26), prep(3, 26, 29)], today})
+
+        expect(gaps.has(10)).toBe(false)
+    })
+
+    it('ignores a dish that is already in the past', () => {
+        const gaps = findPrepGaps({plans: [dish(10, 24)], related, planned: [], today})
+
+        expect(gaps.has(10)).toBe(false)
+    })
+
+    it('judges a dish today against today', () => {
+        const gaps = findPrepGaps({plans: [dish(10, 25)], related, planned: [prep(2, 25)], today})
+
+        expect(gaps.get(10)).toEqual(['Lime cordial'])
+    })
+
+    it('ignores an entry without a recipe, and a recipe without sub-recipes', () => {
+        const gaps = findPrepGaps({plans: [makeMealPlan({id: 11, recipe: undefined, title: 'Dinner out'}), dish(12, 27, {recipe: makeRecipeOverview({id: 9})})], related, planned: [], today})
+
+        expect(gaps.size).toBe(0)
+    })
+
+    it('judges every dish on its own date', () => {
+        const gaps = findPrepGaps({plans: [dish(10, 26), dish(11, 29)], related, planned: [prep(2, 27), prep(3, 27)], today})
+
+        expect(gaps.get(10)).toEqual(['Simple syrup', 'Lime cordial'])  // the prep comes after this dish
+        expect(gaps.has(11)).toBe(false)
     })
 })

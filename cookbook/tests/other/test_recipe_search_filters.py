@@ -10,11 +10,13 @@ from django.contrib import auth
 from django.utils import timezone
 from django_scopes import scope, scopes_disabled
 
-from cookbook.models import Food, Keyword, Recipe, RecipeImage
+from cookbook.helper.permission_helper import invalidate_household_cache
+from cookbook.models import Food, Household, Keyword, Recipe, RecipeImage, UserSpace
 from cookbook.tests.factories import (
     CookLogFactory,
     FoodFactory,
     IngredientFactory,
+    MealPlanFactory,
     RecipeBookEntryFactory,
     RecipeFactory,
     ViewLogFactory,
@@ -320,6 +322,91 @@ class TestCookedOnFilter:
         assert s.r3.id in ids
         assert s.r1.id not in ids
         assert s.r2.id not in ids
+
+
+class TestPlannedFilter:
+    """planned=True/False: recipes on (or not on) the user's meal plan, from today forward unless a range is given"""
+
+    @pytest.fixture
+    def with_plans(self, search_recipes, space_1, u1_s1, u2_s1):
+        """r1 planned in 3 days and r2 yesterday (both user1), r3 in 5 days (user2)"""
+        user1 = auth.get_user(u1_s1)
+        user2 = auth.get_user(u2_s1)
+        now = timezone.now()
+        with scopes_disabled():
+            for recipe, user, days in ((search_recipes.r1, user1, 3), (search_recipes.r2, user1, -1), (search_recipes.r3, user2, 5)):
+                MealPlanFactory.create(recipe=recipe, created_by=user, space=space_1, from_date=now + timedelta(days=days), to_date=now + timedelta(days=days))
+        return search_recipes
+
+    def ids(self, u1_s1, space_1, make_search_request, **params):
+        return set(do_search(make_search_request(u1_s1), space_1, **params).values_list('id', flat=True))
+
+    def test_planned_yes_is_from_today_forward_and_the_users_own(self, with_plans, u1_s1, space_1, make_search_request):
+        ids = self.ids(u1_s1, space_1, make_search_request, planned=True)
+
+        assert with_plans.r1.id in ids
+        assert with_plans.r2.id not in ids  # planned yesterday
+        assert with_plans.r3.id not in ids  # another user's plan
+
+    def test_planned_no_is_everything_else(self, with_plans, u1_s1, space_1, make_search_request):
+        ids = self.ids(u1_s1, space_1, make_search_request, planned=False)
+
+        assert with_plans.r1.id not in ids
+        assert with_plans.r2.id in ids
+        assert with_plans.r3.id in ids
+
+    def test_planned_without_the_parameter_filters_nothing(self, with_plans, u1_s1, space_1, make_search_request):
+        ids = self.ids(u1_s1, space_1, make_search_request)
+
+        assert {with_plans.r1.id, with_plans.r2.id, with_plans.r3.id} <= ids
+
+    def test_plannedon_gte_reaches_back_to_the_given_day(self, with_plans, u1_s1, space_1, make_search_request):
+        since = (timezone.now() - timedelta(days=3)).strftime('%Y-%m-%d')
+        ids = self.ids(u1_s1, space_1, make_search_request, planned=True, plannedon_gte=since)
+
+        assert with_plans.r1.id in ids
+        assert with_plans.r2.id in ids
+
+    def test_plannedon_lte_ends_the_window(self, with_plans, u1_s1, space_1, make_search_request):
+        until = (timezone.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        ids = self.ids(u1_s1, space_1, make_search_request, planned=True, plannedon_lte=until)
+
+        assert with_plans.r1.id not in ids  # planned in 3 days
+
+    def test_a_range_alone_means_planned_in_that_range(self, with_plans, u1_s1, space_1, make_search_request):
+        until = (timezone.now() + timedelta(days=5)).strftime('%Y-%m-%d')
+        ids = self.ids(u1_s1, space_1, make_search_request, plannedon_lte=until)
+
+        assert with_plans.r1.id in ids
+        assert with_plans.r2.id not in ids  # not planned at all from today on
+
+    def test_planned_not_in_the_window_counts_as_not_planned(self, with_plans, u1_s1, space_1, make_search_request):
+        until = (timezone.now() + timedelta(days=1)).strftime('%Y-%m-%d')
+        ids = self.ids(u1_s1, space_1, make_search_request, planned=False, plannedon_lte=until)
+
+        assert with_plans.r1.id in ids
+
+    def test_a_household_member_sees_the_others_plans(self, with_plans, u1_s1, u2_s1, space_1, make_search_request):
+        user1, user2 = auth.get_user(u1_s1), auth.get_user(u2_s1)
+        with scopes_disabled():
+            household = Household.objects.create(name='test', space=space_1)
+            UserSpace.objects.filter(user__in=[user1, user2], space=space_1).update(household=household)
+            for user_space in UserSpace.objects.filter(space=space_1, household=household):
+                invalidate_household_cache(user_space)
+
+        ids = self.ids(u1_s1, space_1, make_search_request, planned=True)
+
+        assert with_plans.r3.id in ids
+
+    def test_only_this_spaces_plans_count(self, with_plans, u1_s1, space_1, space_2, make_search_request):
+        with scopes_disabled():
+            other = MealPlanFactory.create(recipe=with_plans.r2, created_by=auth.get_user(u1_s1), space=space_2,
+                                           from_date=timezone.now() + timedelta(days=2), to_date=timezone.now() + timedelta(days=2))
+            assert other.space == space_2
+
+        ids = self.ids(u1_s1, space_1, make_search_request, planned=True)
+
+        assert with_plans.r2.id not in ids
 
 
 class TestCreatedOnFilter:

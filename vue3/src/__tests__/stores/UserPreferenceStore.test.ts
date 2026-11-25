@@ -103,6 +103,14 @@ describe('UserPreferenceStore', () => {
             expect(store.deviceSettings.mealplan_displayPeriod).toBe('week')
             expect(store.deviceSettings.search_itemsPerPage).toBe(50)
         })
+
+        // a new filter nobody places is one nobody finds; this is the list a new device really starts with
+        it('offers On meal plan in the search drawer by default, right after Make now', () => {
+            const filters = useUserPreferenceStore().deviceSettings.search_drawerFilters
+
+            expect(filters).toContain('planned')
+            expect(filters.indexOf('planned')).toBe(filters.indexOf('makenow') + 1)
+        })
     })
 
     describe('resetDeviceSettings', () => {

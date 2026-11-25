@@ -34,7 +34,7 @@ function mountList() {
         legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false,
         messages: {en: {
             Today: 'Today', load_more: 'Load more', LoadPrevious: 'Load previous', JumpToDate: 'Jump to date',
-            AgendaAddEntryFor: 'Add entry for {date}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
+            AgendaAddEntryFor: 'Add entry for {date}', PrepNotPlanned: 'Not planned: {names}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
         }},
     })
     const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
@@ -240,6 +240,45 @@ describe('MealPlanAgendaList', () => {
         store.plans.set(1, makeMealPlan({id: 1, fromDate: at('2026-11-24T12:00')}))
         await flushPromises()
         expect(w.find('[data-test="agenda-entry-range"]').exists()).toBe(false)
+    })
+
+    // a dish with a sub-recipe nobody has planned (the syrup of a daiquiri) says so, so it is not found out on the day
+    describe('the warning on a dish with a sub-recipe that is not planned', () => {
+        const addEntry = async (w: any, gaps: string[] | null) => {
+            const store = useMealPlanStore()
+            store.plans.set(1, makeMealPlan({id: 1, recipe: makeRecipeOverview({id: 7, name: 'Daiquiri'}), fromDate: at('2026-11-24T12:00')}))
+            if (gaps) store.prepGaps = new Map([[1, gaps]])
+            await flushPromises()
+            return days(w)[1].find('[data-test="agenda-entry"]')
+        }
+
+        it('shows a warning that names what is missing', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, ['Simple syrup', 'Lime cordial'])
+
+            const warning = entry.find('[data-test="agenda-entry-prep-gap"]')
+            expect(warning.exists()).toBe(true)
+            expect(warning.attributes('aria-label')).toBe('Not planned: Simple syrup, Lime cordial')
+        })
+
+        it('shows nothing when everything is planned', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, null)
+
+            expect(entry.find('[data-test="agenda-entry-prep-gap"]').exists()).toBe(false)
+        })
+
+        it('is not a button of its own: tapping the row opens the dish, whose Prep section has the answer', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, ['Simple syrup'])
+
+            expect(entry.find('[data-test="agenda-entry-prep-gap"]').element.tagName).not.toBe('BUTTON')
+            await entry.trigger('click')
+            expect(w.emitted('edit')).toHaveLength(1)
+        })
     })
 
     describe('the book button on an entry', () => {

@@ -6445,6 +6445,25 @@ paths:
         schema:
           type: integer
       - in: query
+        name: planned
+        schema:
+          type: boolean
+        description: Filter recipes that are on the meal plan (true) or not on it
+          (false), from today on unless a range is given.
+      - in: query
+        name: plannedon_gte
+        schema:
+          type: string
+          format: date
+        description: 'With planned: the day the meal plan window starts (default today).'
+      - in: query
+        name: plannedon_lte
+        schema:
+          type: string
+          format: date
+        description: 'With planned: the day the meal plan window ends (default open
+          ended).'
+      - in: query
         name: query
         schema:
           type: string

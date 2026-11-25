@@ -9,7 +9,9 @@ import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import {createVuetify} from 'vuetify'
 
+import {DateTime} from 'luxon'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
+import {makeMealPlan, makeRecipeOverview} from '@/__tests__/factories'
 
 const display = vi.hoisted(() => ({mobile: true}))
 
@@ -27,6 +29,7 @@ vi.mock('vue-simple-calendar', () => ({
 
 import MealPlanView from '@/components/display/MealPlanView.vue'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+import {useMealPlanStore} from '@/stores/MealPlanStore'
 
 function mountView(view?: 'auto' | 'list' | 'calendar') {
     const pinia = createPinia()
@@ -66,6 +69,20 @@ describe('MealPlanView', () => {
         apiMock.apiMealPlanList.mockResolvedValue({results: [], next: null})
         display.mobile = true
         document.body.innerHTML = ''
+    })
+
+    // the warning icon on the day list and the calendar needs the gaps worked out whenever the plan changes
+    it('looks for dishes with an unplanned sub-recipe when entries are added to the plan', async () => {
+        apiMock.apiRecipeRelatedList = vi.fn().mockResolvedValue([{id: 2, name: 'Simple syrup'}])
+        mountView('list')
+        await flushPromises()
+        const soon = DateTime.now().plus({days: 2}).toJSDate()
+
+        useMealPlanStore().plans.set(1, makeMealPlan({id: 1, recipe: makeRecipeOverview({id: 7}), fromDate: soon, toDate: soon}))
+        await flushPromises()
+
+        expect(apiMock.apiRecipeRelatedList).toHaveBeenCalledWith({id: 7})
+        expect(useMealPlanStore().prepGaps.get(1)).toEqual(['Simple syrup'])
     })
 
     it('shows the day list on a phone by default', async () => {

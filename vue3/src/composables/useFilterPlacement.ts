@@ -6,7 +6,7 @@ import type {FilterDef} from './modellist/types'
 // (what the page renders when the saved list is empty). Kept here so the
 // placement toggles fall back to the same set the page actually uses.
 export const DEFAULT_INLINE_FILTERS = ['_keywordsGroup', '_foodsGroup', '_booksGroup']
-export const DEFAULT_DRAWER_FILTERS = ['_keywordsGroup', '_foodsGroup', '_booksGroup', 'ratingGte', 'unrated', 'servings', 'timescooked', 'makenow', 'cookedon', 'createdon', 'totalTime', 'createdby', 'internal']
+export const DEFAULT_DRAWER_FILTERS = ['_keywordsGroup', '_foodsGroup', '_booksGroup', 'ratingGte', 'unrated', 'servings', 'timescooked', 'makenow', 'planned', 'cookedon', 'createdon', 'totalTime', 'createdby', 'internal']
 
 export function useFilterPlacement() {
     const deviceSettings = useUserPreferenceStore().deviceSettings

@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { makeMealPlan } from '@/__tests__/factories'
+import { DateTime } from 'luxon'
+import { makeMealPlan, makeRecipeOverview } from '@/__tests__/factories'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 
 vi.mock('@/openapi', async (importOriginal) => ({
@@ -187,6 +188,93 @@ describe('MealPlanStore', () => {
 
             expect(apiMock.apiMealPlanUpdate).toHaveBeenCalled()
             expect(apiMock.apiMealPlanCreate).not.toHaveBeenCalled()
+        })
+    })
+
+    // the dishes whose sub-recipes are not planned, for the warning icon on the day list and the calendar
+    describe('refreshPrepGaps', () => {
+        const inDays = (n: number) => DateTime.now().plus({days: n}).set({hour: 18, minute: 0, second: 0, millisecond: 0}).toJSDate()
+        const dish = (id: number, days: number, recipeId = 1) => makeMealPlan({id, recipe: makeRecipeOverview({id: recipeId}), fromDate: inDays(days), toDate: inDays(days)})
+        const syrup = {id: 2, name: 'Simple syrup'}
+
+        beforeEach(() => {
+            apiMock.apiRecipeRelatedList = vi.fn().mockResolvedValue([syrup])
+            apiMock.apiMealPlanList = vi.fn().mockResolvedValue({results: []})
+        })
+
+        it('lists what is missing for a dish', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+
+            await store.refreshPrepGaps()
+
+            expect(store.prepGaps.get(10)).toEqual(['Simple syrup'])
+        })
+
+        it('looks for the sub-recipes on the plan once, from today up to the last dish', async () => {
+            const store = useMealPlanStore()
+            apiMock.apiRecipeRelatedList.mockImplementation(({id}: any) => Promise.resolve(id === 1 ? [syrup] : [{id: 3, name: 'Lime cordial'}]))
+            store.plans.set(10, dish(10, 2, 1))
+            store.plans.set(11, dish(11, 4, 5))
+
+            await store.refreshPrepGaps()
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledWith({recipe: ['2', '3'], fromDate: DateTime.now().toISODate(), toDate: DateTime.now().plus({days: 4}).toISODate(), pageSize: 200})
+        })
+
+        it('has no gap for a sub-recipe that is planned in time', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+            apiMock.apiMealPlanList.mockResolvedValue({results: [makeMealPlan({id: 50, recipe: makeRecipeOverview({id: 2}), fromDate: inDays(1), toDate: inDays(1)})]})
+
+            await store.refreshPrepGaps()
+
+            expect(store.prepGaps.has(10)).toBe(false)
+        })
+
+        it('asks for a recipe\'s sub-recipes only once, however often it looks again', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+            store.plans.set(11, dish(11, 3))
+
+            await store.refreshPrepGaps()
+            await store.refreshPrepGaps()
+
+            expect(apiMock.apiRecipeRelatedList).toHaveBeenCalledTimes(1)
+        })
+
+        it('asks nothing when no dish is coming up', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, -3))
+            store.plans.set(11, makeMealPlan({id: 11, recipe: undefined, title: 'Dinner out'}))
+
+            await store.refreshPrepGaps()
+
+            expect(apiMock.apiRecipeRelatedList).not.toHaveBeenCalled()
+            expect(apiMock.apiMealPlanList).not.toHaveBeenCalled()
+            expect(store.prepGaps.size).toBe(0)
+        })
+
+        it('forgets a gap once the dish is gone', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+            await store.refreshPrepGaps()
+            store.plans.delete(10)
+
+            await store.refreshPrepGaps()
+
+            expect(store.prepGaps.size).toBe(0)
+        })
+
+        it('stays quiet when the lookup fails: no gaps and no error message', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+            apiMock.apiRecipeRelatedList.mockRejectedValue(new Error('offline'))
+
+            await expect(store.refreshPrepGaps()).resolves.toBeUndefined()
+
+            expect(store.prepGaps.size).toBe(0)
         })
     })
 })

@@ -2481,6 +2481,10 @@ class RecipePagination(PageNumberPagination):
 
     OpenApiParameter(name='cookedon_gte', description=_('Filter recipes last cooked on the given date or after.'), type=OpenApiTypes.DATE),
     OpenApiParameter(name='cookedon_lte', description=_('Filter recipes last cooked on the given date or before.'), type=OpenApiTypes.DATE),
+    OpenApiParameter(name='planned', description=_('Filter recipes that are on the meal plan (true) or not on it (false), from today on unless a range is given.'),
+                     type=bool),
+    OpenApiParameter(name='plannedon_gte', description=_('With planned: the day the meal plan window starts (default today).'), type=OpenApiTypes.DATE),
+    OpenApiParameter(name='plannedon_lte', description=_('With planned: the day the meal plan window ends (default open ended).'), type=OpenApiTypes.DATE),
 
     OpenApiParameter(name='viewedon_gte', description=_('Filter recipes lasts viewed on the given date.'), type=OpenApiTypes.DATE, ),
     OpenApiParameter(name='viewedon_lte', description=_('Filter recipes lasts viewed on the given date.'), type=OpenApiTypes.DATE, ),

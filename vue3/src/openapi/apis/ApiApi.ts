@@ -1708,6 +1708,9 @@ export interface ApiRecipeListRequest {
     numRecent?: number;
     page?: number;
     pageSize?: number;
+    planned?: boolean;
+    plannedonGte?: Date;
+    plannedonLte?: Date;
     query?: string;
     random?: boolean;
     rating?: number;
@@ -13147,6 +13150,18 @@ export class ApiApi extends runtime.BaseAPI {
 
         if (requestParameters['pageSize'] != null) {
             queryParameters['page_size'] = requestParameters['pageSize'];
+        }
+
+        if (requestParameters['planned'] != null) {
+            queryParameters['planned'] = requestParameters['planned'];
+        }
+
+        if (requestParameters['plannedonGte'] != null) {
+            queryParameters['plannedon_gte'] = (requestParameters['plannedonGte'] as any).toISOString().substring(0,10);
+        }
+
+        if (requestParameters['plannedonLte'] != null) {
+            queryParameters['plannedon_lte'] = (requestParameters['plannedonLte'] as any).toISOString().substring(0,10);
         }
 
         if (requestParameters['query'] != null) {

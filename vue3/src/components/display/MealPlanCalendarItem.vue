@@ -13,6 +13,9 @@
                 <div class="flex-column flex-grow-0 pa-1 title-wrap">
                     <span class="font-light" :class="{'three-line-text': detailedItems,'one-line-text': !detailedItems,}">
                        <i class="fas fa-shopping-cart fa-xs float-left" v-if="mealPlan.shopping"/>
+                       <v-icon icon="fa-solid fa-triangle-exclamation" color="warning" size="x-small" class="float-left me-1" v-if="prepGaps.length" role="img"
+                               :title="$t('PrepNotPlanned', {names: prepGaps.join(', ')})" :aria-label="$t('PrepNotPlanned', {names: prepGaps.join(', ')})"
+                               data-test="calendar-prep-gap"></v-icon>
                         {{ itemTitle }}
                     </span>
                 </div>
@@ -29,6 +32,7 @@ import {IMealPlanNormalizedCalendarItem} from "@/types/MealPlan";
 import RecipeImage from "@/components/display/RecipeImage.vue";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import {MealPlan} from "@/openapi";
+import {useMealPlanStore} from "@/stores/MealPlanStore";
 
 const emit = defineEmits({
     onDragStart: (value: IMealPlanNormalizedCalendarItem, event: DragEvent) => {
@@ -49,6 +53,9 @@ let props = defineProps({
 const mealPlan = computed(() => {
     return props.value.originalItem.mealPlan
 })
+
+// the sub-recipes of this dish that nobody has planned, by name
+const prepGaps = computed(() => mealPlan.value.id != undefined ? useMealPlanStore().prepGaps.get(mealPlan.value.id) ?? [] : [])
 
 const itemTitle = computed(() => {
     if (mealPlan.value.recipe != undefined) {

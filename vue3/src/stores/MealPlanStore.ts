@@ -2,6 +2,7 @@ import {acceptHMRUpdate, defineStore} from "pinia"
 import {ApiApi, MealPlan} from "@/openapi";
 import {computed, ref} from "vue";
 import {DateTime} from "luxon";
+import {findPrepGaps} from "@/utils/mealplan_prep";
 import {ErrorMessageType, MessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 
 
@@ -106,6 +107,43 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
         })
     }
 
+    // the dishes on the plan whose sub-recipes are not planned (plan id -> names), shown as a warning on the day list and calendar
+    const prepGaps = ref(new Map<number, string[]>())
+    // a recipe's sub-recipes, asked for once
+    const relatedCache = new Map<number, {id: number, name: string}[]>()
+    let prepGapsRun = 0
+
+    /**
+     * Work out which of the dishes loaded from today on are missing a sub-recipe. It is a hint, never an error: when
+     * the lookup fails there are no gaps and nothing is shown.
+     */
+    async function refreshPrepGaps(): Promise<void> {
+        const run = ++prepGapsRun
+        const today = DateTime.now().startOf('day')
+        const upcoming = planList.value.filter(p => p.recipe?.id != undefined && DateTime.fromJSDate(p.toDate ?? p.fromDate).startOf('day') >= today)
+        try {
+            const api = new ApiApi()
+            const recipeIds = [...new Set(upcoming.map(p => p.recipe!.id!))]
+            await Promise.all(recipeIds.filter(id => !relatedCache.has(id)).map(async id => {
+                relatedCache.set(id, (await api.apiRecipeRelatedList({id})).map(r => ({id: r.id!, name: r.name})))
+            }))
+            const subRecipeIds = [...new Set(recipeIds.flatMap(id => relatedCache.get(id) ?? []).map(r => r.id))]
+            let planned: MealPlan[] = []
+            if (subRecipeIds.length) {
+                const lastDay = DateTime.max(...upcoming.map(p => DateTime.fromJSDate(p.toDate ?? p.fromDate))) ?? today
+                planned = (await api.apiMealPlanList({
+                    recipe: subRecipeIds.map(String),
+                    fromDate: today.toISODate()!,
+                    toDate: lastDay.toISODate()!,
+                    pageSize: 200,
+                })).results ?? []
+            }
+            if (run === prepGapsRun) prepGaps.value = findPrepGaps({plans: upcoming, related: relatedCache, planned, today: today.toJSDate()})
+        } catch (err) {
+            if (run === prepGapsRun) prepGaps.value = new Map()
+        }
+    }
+
     function createOrUpdate(object: MealPlan) {
         if (object.id == undefined) {
             return createObject(object)
@@ -169,7 +207,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     //         return JSON.parse(s)
     //     }
     // }
-    return {plans, currently_updating, planList, loading, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
+    return {plans, currently_updating, planList, loading, prepGaps, refreshPrepGaps, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
 })
 
 // enable hot reload for store

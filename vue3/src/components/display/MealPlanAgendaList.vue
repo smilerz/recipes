@@ -48,6 +48,9 @@
                         {{ shortDate(entry.range.from) }} – {{ shortDate(entry.range.to) }}
                     </div>
                 </div>
+                <!-- a sub-recipe of this dish is not planned: tapping the row opens the dish, whose Prep section lists it -->
+                <v-icon v-if="prepGaps(entry.plan).length" icon="fa-solid fa-triangle-exclamation" color="warning" size="small" class="ms-2" role="img"
+                        :aria-label="$t('PrepNotPlanned', {names: prepGaps(entry.plan).join(', ')})" data-test="agenda-entry-prep-gap"></v-icon>
                 <v-icon v-if="entry.plan.shopping" icon="$shopping" size="small" class="ms-2"></v-icon>
                 <!-- its own target: the row opens the entry, this opens the recipe in a new tab -->
                 <v-btn v-if="entry.plan.recipe" icon="$recipes" variant="text" class="ms-1" :href="recipeHref(entry.plan)" target="_blank" rel="noopener"
@@ -90,6 +93,11 @@ const anchorKey = ref(windowStart.value.toISODate() as string)
 const loadingMore = ref(false)
 const loadingPrevious = ref(false)
 const jumpMenu = ref(false)
+
+/** the sub-recipes of this dish that nobody has planned, by name */
+function prepGaps(plan: MealPlan): string[] {
+    return plan.id != undefined ? store.prepGaps.get(plan.id) ?? [] : []
+}
 
 const days = computed(() => buildAgendaDays(store.planList, windowStart.value.toJSDate(), dayCount.value))
 const anchorIsToday = computed(() => anchorKey.value === DateTime.now().toISODate())

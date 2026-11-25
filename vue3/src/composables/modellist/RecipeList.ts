@@ -52,6 +52,7 @@ const RECIPE_FILTERS: FilterDef[] = [
     {key: 'hasPhoto',          labelKey: 'HasPhoto',           type: 'tristate', group: 'Recipe'},
     {key: 'hasKeywords',       labelKey: 'HasKeywords',        type: 'tristate', group: 'Recipe'},
     {key: 'makenow',           labelKey: 'MakeNow',            type: 'tristate', group: 'Recipe'},
+    {key: 'planned',           labelKey: 'OnMealPlan',         type: 'tristate', group: 'Recipe'},
 ]
 
 const TIME_FILTERS: FilterDef[] = [
@@ -63,6 +64,7 @@ const TIME_FILTERS: FilterDef[] = [
 const DATE_FILTERS: FilterDef[] = [
     {key: 'cookedon',          labelKey: 'CookedOn',           type: 'date-range', group: 'Date'},
     {key: 'createdon',         labelKey: 'CreatedOn',          type: 'date-range', group: 'Date'},
+    {key: 'plannedon',         labelKey: 'PlannedOn',          type: 'date-range', group: 'Date'},
     {key: 'updatedon',         labelKey: 'UpdatedOn',          type: 'date-range', group: 'Date'},
     {key: 'viewedon',          labelKey: 'ViewedOn',           type: 'date-range', group: 'Date'},
 ]

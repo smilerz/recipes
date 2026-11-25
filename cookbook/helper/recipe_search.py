@@ -101,6 +101,9 @@ class SearchParams:
     viewedon_lte: str | None = None
     cookedon_gte: str | None = None
     cookedon_lte: str | None = None
+    planned: bool | None = None
+    plannedon_gte: str | None = None
+    plannedon_lte: str | None = None
     createdby: str | int | None = None
     makenow: int | None = None
     unrated: bool = False
@@ -205,6 +208,9 @@ class SearchParams:
             viewedon_lte=_s(params, 'viewedon_lte'),
             cookedon_gte=_s(params, 'cookedon_gte'),
             cookedon_lte=_s(params, 'cookedon_lte'),
+            planned=str2bool(_s(params, 'planned')),
+            plannedon_gte=_s(params, 'plannedon_gte'),
+            plannedon_lte=_s(params, 'plannedon_lte'),
             createdby=_s(params, 'createdby'),
             makenow=cls._parse_makenow(_s(params, 'makenow')),
             unrated=str2bool(_s(params, 'unrated', False)),
@@ -351,6 +357,7 @@ class RecipeSearch:
         qs = qs.by_times_cooked(user, space, exact=params.timescooked, gte=params.timescooked_gte, lte=params.timescooked_lte)
         qs = qs.by_cooked_on(user, space, gte=params.cookedon_gte, lte=params.cookedon_lte)
         qs = qs.by_viewed_on(user, space, gte=params.viewedon_gte, lte=params.viewedon_lte)
+        qs = qs.by_planned(user, space, planned=params.planned, gte=params.plannedon_gte, lte=params.plannedon_lte)
 
         # Pure scalar filters first — these stay table-level and don't force
         # M2M joins, so applying them before entity filters keeps the join
