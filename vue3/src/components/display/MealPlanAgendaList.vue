@@ -42,6 +42,9 @@
                  @click="emit('edit', entry.plan)" @keydown.enter="emit('edit', entry.plan)">
                 <span class="agenda-bar" :class="{'agenda-bar-none': !entry.color}" data-test="agenda-entry-bar"
                       :data-colored="entry.color ? 'true' : 'false'" :style="entry.color ? {backgroundColor: entry.color} : undefined"></span>
+                <!-- the recipe's photo, square. Not a lightbox here: tapping anywhere on the row opens the entry. A placeholder when there is no recipe, so titles line up -->
+                <recipe-image :recipe="entry.plan.recipe ?? undefined" width="56px" height="56px" rounded="sm" disable-lightbox class="agenda-entry-photo flex-shrink-0 me-3 my-2"
+                              data-test="agenda-entry-photo"></recipe-image>
                 <div class="flex-grow-1 py-2 agenda-entry-text">
                     <div>{{ entry.title }}</div>
                     <!-- what is missing, in words: a phone has no hover for the icon's label, and a screen reader already has that label -->
@@ -73,6 +76,7 @@
 import {computed, nextTick, onMounted, ref} from "vue";
 import {DateTime} from "luxon";
 import {useRouter} from "vue-router";
+import RecipeImage from "@/components/display/RecipeImage.vue";
 import {MealPlan} from "@/openapi";
 import {useMealPlanStore} from "@/stores/MealPlanStore";
 import {buildAgendaDays} from "@/utils/mealplan_agenda";
@@ -193,8 +197,10 @@ defineExpose({jumpTo})
 </script>
 
 <style scoped>
+/* the one scroller of the page: exactly the room between the app's top bar and bottom bar. height: 100% of a parent chain without a
+   fixed height left it taller than the screen, so the page and the list both scrolled, one inside the other, on a phone */
 .agenda-list {
-    height: 100%;
+    height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
     overflow-y: auto;
 }
 

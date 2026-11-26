@@ -46,6 +46,8 @@ function mountList() {
             // the menu's content is teleported and only rendered while open; render it in place so its Today button can be reached
             stubs: {
                 VMenu: {name: 'VMenu', props: ['modelValue'], emits: ['update:modelValue'], template: '<div class="menu-stub" :data-open="String(modelValue)"><slot /></div>'},
+                // the real one needs a crop component and image; the list only decides where it goes, how big it is and that tapping it is not a lightbox
+                RecipeImage: {props: {recipe: Object, width: String, height: String, rounded: String, disableLightbox: Boolean}, template: '<div class="stub-recipe-image" :data-recipe="recipe?.id" :data-width="width" :data-height="height" :data-lightbox-disabled="String(disableLightbox)"/>'},
                 VDatePicker: {name: 'VDatePicker', props: ['modelValue'], emits: ['update:modelValue'], template: '<div class="date-picker-stub" />'},
             },
         },
@@ -288,6 +290,55 @@ describe('MealPlanAgendaList', () => {
             expect(entry.find('[data-test="agenda-entry-prep-gap"]').element.tagName).not.toBe('BUTTON')
             await entry.trigger('click')
             expect(w.emitted('edit')).toHaveLength(1)
+        })
+    })
+
+    describe('the photo at the start of an entry', () => {
+        const addEntry = async (w: any, overrides: Record<string, unknown> = {}) => {
+            const store = useMealPlanStore()
+            store.plans.set(1, makeMealPlan({id: 1, recipe: makeRecipeOverview({id: 7, name: 'Cider Margarita'}), fromDate: at('2026-11-24T12:00'), ...overrides}))
+            await flushPromises()
+            return days(w)[1].find('[data-test="agenda-entry"]')
+        }
+
+        it('shows the recipe\'s photo before the title', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w)
+            const photo = entry.find('[data-test="agenda-entry-photo"]')
+
+            expect(photo.exists()).toBe(true)
+            expect(photo.attributes('data-recipe')).toBe('7')
+            // document order: the photo comes before the text block
+            const html = entry.html()
+            expect(html.indexOf('agenda-entry-photo')).toBeLessThan(html.indexOf('agenda-entry-text'))
+        })
+
+        it('is square', async () => {
+            const w = mountList()
+            await flushPromises()
+            const photo = (await addEntry(w)).find('[data-test="agenda-entry-photo"]')
+
+            expect(photo.attributes('data-width')).toBe(photo.attributes('data-height'))
+            expect(photo.attributes('data-width')).toBeTruthy()
+        })
+
+        it('is not a lightbox, so tapping it opens the entry like the rest of the row', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w)
+
+            expect(entry.find('[data-test="agenda-entry-photo"]').attributes('data-lightbox-disabled')).toBe('true')
+            await entry.find('[data-test="agenda-entry-photo"]').trigger('click')
+            expect(w.emitted('edit')).toHaveLength(1)
+        })
+
+        it('keeps the spot for an entry without a recipe, so the titles line up', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, {recipe: undefined, title: 'Leftovers'})
+
+            expect(entry.find('[data-test="agenda-entry-photo"]').exists()).toBe(true)
         })
     })
 
