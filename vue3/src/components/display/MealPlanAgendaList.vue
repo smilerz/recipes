@@ -44,6 +44,10 @@
                       :data-colored="entry.color ? 'true' : 'false'" :style="entry.color ? {backgroundColor: entry.color} : undefined"></span>
                 <div class="flex-grow-1 py-2 agenda-entry-text">
                     <div>{{ entry.title }}</div>
+                    <!-- what is missing, in words: a phone has no hover for the icon's label, and a screen reader already has that label -->
+                    <div v-if="prepGaps(entry.plan).length" class="text-caption text-warning" aria-hidden="true" data-test="agenda-entry-prep-gap-text">
+                        {{ $t('PrepStillToPlan', {names: prepGaps(entry.plan).join(', ')}) }}
+                    </div>
                     <div v-if="entry.range" class="text-caption text-medium-emphasis" data-test="agenda-entry-range">
                         {{ shortDate(entry.range.from) }} – {{ shortDate(entry.range.to) }}
                     </div>

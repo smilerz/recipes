@@ -68,8 +68,15 @@ function mountEditor(item: any) {
                 ModelSelect: {template: '<div class="stub-model-select"/>'},
                 RecipeCard: {props: {showOpenButton: Boolean, linkTarget: String}, template: '<div class="stub-recipe-card" :data-open-button="String(showOpenButton)" :data-target="linkTarget"/>'},
                 ClosableHelpAlert: {template: '<div class="stub-help-alert"/>'},
-                RecipeShoppingPreview: {props: {madeRecipeIds: Array}, template: '<div class="stub-recipe-shopping-preview" :data-made="JSON.stringify(madeRecipeIds)"/>'},
-                MealPlanPrepSection: {template: '<div class="stub-prep-section"/>', computed: {madeRecipeIds: () => prepMade}, methods: {commit: (...args: any[]) => prepCommit(...args)}},
+                RecipeShoppingPreview: {
+                    props: {madeRecipeIds: Array, lockedRecipeIds: Array, prepServings: Object, prepEntryFor: Function}, emits: ['make'],
+                    template: '<div class="stub-recipe-shopping-preview" :data-made="JSON.stringify(madeRecipeIds)" :data-locked="JSON.stringify(lockedRecipeIds)" :data-servings="JSON.stringify(prepServings)"/>',
+                },
+                MealPlanPrepSection: {
+                    template: '<div class="stub-prep-section"/>',
+                    computed: {madeRecipeIds: () => prepMade, plannedRecipeIds: () => prepPlanned, pendingServings: () => prepPending},
+                    methods: {commit: (...args: any[]) => prepCommit(...args), setMake: (...args: any[]) => prepSetMake(...args)},
+                },
             },
         },
     })
@@ -79,6 +86,9 @@ function mountEditor(item: any) {
 const prepCommit = vi.fn()
 // and the recipes its Yes choices (and planned entries) make, which the Shopping tab needs to know
 let prepMade: number[] = []
+let prepPlanned: number[] = []
+let prepPending: Record<number, number> = {}
+const prepSetMake = vi.fn()
 
 describe('MealPlanEditor', () => {
     beforeEach(() => {
@@ -86,15 +96,19 @@ describe('MealPlanEditor', () => {
         prepCommit.mockReset()
         prepCommit.mockResolvedValue([])
         prepMade = []
+        prepPlanned = []
+        prepPending = {}
+        prepSetMake.mockReset()
     })
 
-    it('shows the recipe card with a book button that opens the recipe in a new tab', async () => {
+    // the card itself is the link, so a separate book button beside the name is redundant
+    it('shows the recipe card, which opens the recipe in a new tab, without a separate book button', async () => {
         const w = mountEditor(makeMealPlan({recipe: makeRecipeOverview({id: 7})}))
         await flushPromises()
 
         const card = w.find('.stub-recipe-card')
         expect(card.exists()).toBe(true)
-        expect(card.attributes('data-open-button')).toBe('true')
+        expect(card.attributes('data-open-button')).toBe('false')
         expect(card.attributes('data-target')).toBe('_blank')
     })
 
@@ -238,6 +252,67 @@ describe('MealPlanEditor', () => {
         expect(prepCommit).toHaveBeenCalledTimes(1)
 
         w.unmount()
+    })
+
+    describe('the Shopping tab and the Prep section share one answer', () => {
+        async function openShoppingTab(item = makeMealPlan({id: 8, shopping: false})) {
+            const w = mountEditor(item)
+            await flushPromises()
+            ;(w.vm as any).tab = 'shopping'
+            await flushPromises()
+            return w
+        }
+
+        it('gives the Shopping tab what the Prep section knows: what is planned and the servings of what is still to be created', async () => {
+            prepMade = [2, 3]
+            prepPlanned = [3]
+            prepPending = {2: 8}
+            const w = await openShoppingTab()
+
+            const preview = w.find('.stub-recipe-shopping-preview')
+            expect(preview.attributes('data-made')).toBe('[2,3]')
+            expect(preview.attributes('data-locked')).toBe('[3]')
+            expect(preview.attributes('data-servings')).toBe('{"2":8}')
+
+            w.unmount()
+        })
+
+        it('passes a Make answer given on the Shopping tab to the Prep section', async () => {
+            const w = await openShoppingTab()
+
+            ;(w.findComponent('.stub-recipe-shopping-preview') as any).vm.$emit('make', 2, true)
+
+            expect(prepSetMake).toHaveBeenCalledWith(2, true)
+
+            w.unmount()
+        })
+
+        it('finds the prep entry the Prep section created for a sub-recipe, for the Shopping tab to put its list on', async () => {
+            prepCommit.mockResolvedValue([makeMealPlan({id: 901, recipe: makeRecipeOverview({id: 2})}), makeMealPlan({id: 902, recipe: makeRecipeOverview({id: 3})})])
+            const w = await openShoppingTab()
+            const prepEntryFor = (w.findComponent('.stub-recipe-shopping-preview') as any).props('prepEntryFor')
+            expect(prepEntryFor(2)).toBeUndefined()  // nothing created yet
+
+            await (w.vm as any).ensurePlanSaved()
+
+            expect(prepEntryFor(2).id).toBe(901)
+            expect(prepEntryFor(3).id).toBe(902)
+            expect(prepEntryFor(4)).toBeUndefined()
+
+            w.unmount()
+        })
+
+        it('creates the prep entries before the Shopping tab commits, also for a plan that already exists', async () => {
+            const w = await openShoppingTab()
+
+            const plan = await (w.vm as any).ensurePlanSaved()
+
+            expect(plan.id).toBe(8)
+            expect(prepCommit).toHaveBeenCalledTimes(1)
+            expect(apiMock.apiMealPlanUpdate).not.toHaveBeenCalled()  // the dish itself is not saved again, only its prep entries created
+
+            w.unmount()
+        })
     })
 
     it('does not make sub-recipe choices real when the dish itself fails to save', async () => {

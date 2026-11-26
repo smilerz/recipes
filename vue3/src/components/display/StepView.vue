@@ -39,10 +39,16 @@
 
             <template v-if="step.stepRecipe">
                 <v-card class="ma-2 border-md">
-                    <v-card-title>
+                    <v-card-title class="d-flex align-center">
                         <v-icon icon="$recipes"></v-icon>
                         {{ step.stepRecipeData.name }}
                         <v-btn icon="fa-solid fa-up-right-from-square" size="x-small" :to="{name: 'RecipeViewPage', params: {id: step.stepRecipeData.id}}" target="_blank" variant="plain"></v-btn>
+                        <!-- how much of the recipe this step uses: a chip that opens the same small dialog as the servings; changing it lasts while the page is open (nothing is saved) -->
+                        <v-chip class="ms-auto" size="small" variant="tonal" rounded="sm" data-test="step-recipe-scale" :aria-label="$t('StepRecipeScale')">
+                            {{ $t('Scale') }}: {{ scaleLabel }}
+                            <number-scaler-dialog :number="stepScale" :title="$t('StepRecipeScale')" :text="$t('StepRecipeScaleHelp', {n: recipeOwnScale})"
+                                                  @confirm="setScale"></number-scaler-dialog>
+                        </v-chip>
                     </v-card-title>
                     <v-card-text class="mt-1" v-for="(subRecipeStep, subRecipeStepIndex) in step.stepRecipeData.steps" :key="subRecipeStep.id">
                         <step-view v-model="step.stepRecipeData.steps[subRecipeStepIndex]" :step-number="Number(subRecipeStepIndex)+1" :ingredientFactor="embeddedFactor"></step-view>
@@ -65,6 +71,7 @@ import {Step} from "@/openapi";
 
 import Instructions from "@/components/display/Instructions.vue";
 import Timer from "@/components/display/Timer.vue";
+import NumberScalerDialog from "@/components/inputs/NumberScalerDialog.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 
 const emit = defineEmits(['scale'])
@@ -85,6 +92,15 @@ const props = defineProps({
 
 // an embedded recipe is shown at the fraction of it the step uses, on top of the recipe's own servings factor
 const embeddedFactor = computed(() => props.ingredientFactor * Number(step.value.stepRecipeScale ?? 1))
+
+// the fraction as the recipe has it, so it can be put back; the page can change it for the time it is open
+const recipeOwnScale = Number(step.value.stepRecipeScale ?? 1)
+const stepScale = computed(() => Number(step.value.stepRecipeScale ?? 1))
+const scaleLabel = computed(() => +stepScale.value.toFixed(2))
+
+function setScale(scale: number) {
+    if (scale > 0) step.value = {...step.value, stepRecipeScale: scale}
+}
 
 const showStepActions = computed(() => useUserPreferenceStore().deviceSettings.recipe_stepShowActions)
 

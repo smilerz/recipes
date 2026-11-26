@@ -34,7 +34,7 @@ function mountList() {
         legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false,
         messages: {en: {
             Today: 'Today', load_more: 'Load more', LoadPrevious: 'Load previous', JumpToDate: 'Jump to date',
-            AgendaAddEntryFor: 'Add entry for {date}', PrepNotPlanned: 'Not planned: {names}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
+            AgendaAddEntryFor: 'Add entry for {date}', PrepNotPlanned: 'Not planned: {names}', PrepStillToPlan: 'Still to plan: {names}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
         }},
     })
     const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
@@ -262,12 +262,22 @@ describe('MealPlanAgendaList', () => {
             expect(warning.attributes('aria-label')).toBe('Not planned: Simple syrup, Lime cordial')
         })
 
+        // a phone has no hover, so the words are on the row itself and the icon is only the cue
+        it('says what is missing in words under the dish, which a phone can read', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, ['Simple syrup', 'Lime cordial'])
+
+            expect(entry.find('[data-test="agenda-entry-prep-gap-text"]').text()).toBe('Still to plan: Simple syrup, Lime cordial')
+        })
+
         it('shows nothing when everything is planned', async () => {
             const w = mountList()
             await flushPromises()
             const entry = await addEntry(w, null)
 
             expect(entry.find('[data-test="agenda-entry-prep-gap"]').exists()).toBe(false)
+            expect(entry.find('[data-test="agenda-entry-prep-gap-text"]').exists()).toBe(false)
         })
 
         it('is not a button of its own: tapping the row opens the dish, whose Prep section has the answer', async () => {

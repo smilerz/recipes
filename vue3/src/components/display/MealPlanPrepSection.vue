@@ -1,17 +1,17 @@
 <template>
     <!-- the sub-recipes of a dish (simple syrup in a daiquiri): make one, which plans it, or see where it is already planned -->
     <div v-if="rows.length" class="prep-section mb-3" data-test="prep-section">
-        <div class="text-subtitle-2 mb-1">{{ $t('PrepSection') }}</div>
+        <div class="d-flex flex-wrap align-center mb-1">
+            <span class="text-subtitle-2">{{ $t('PrepSection') }}</span>
+            <prep-help></prep-help>
+        </div>
 
-        <div v-for="row in rows" :key="row.recipe.id!" class="mb-3" data-test="prep-row">
+        <div v-for="row in rows" :key="row.recipe.id!" class="mb-3" data-test="prep-row" :data-recipe-id="row.recipe.id">
             <div class="d-flex align-center">
-                <span class="flex-grow-1">{{ row.recipe.name }}</span>
-                <!-- nothing planned yet: ask. Once something is planned the answer is already yes, so the entries are shown instead -->
-                <v-btn-toggle v-if="!row.planned.length" :model-value="row.entries.length > 0" density="compact" variant="outlined" mandatory divided
-                              :aria-label="$t('MakeIt', {name: row.recipe.name})" data-test="prep-make" @update:model-value="setMake(row.recipe.id!, $event === true)">
-                    <v-btn :value="true">{{ $t('Yes') }}</v-btn>
-                    <v-btn :value="false">{{ $t('No') }}</v-btn>
-                </v-btn-toggle>
+                <span class="flex-grow-1">{{ row.stepNumber ? $t('StepRecipeRow', {n: row.stepNumber, name: row.recipe.name}) : row.recipe.name }}</span>
+                <!-- the same button as on the shopping dialog. Once something is planned it is on and cannot be changed here: its entries are shown below -->
+                <prep-toggle-button :model-value="row.entries.length > 0 || row.planned.length > 0" :kind="row.kind" :name="row.recipe.name" :disabled="row.planned.length > 0"
+                                    @update:model-value="setMake(row.recipe.id!, $event)"></prep-toggle-button>
             </div>
 
             <div v-for="plan in row.planned" :key="plan.id!" class="d-flex align-center flex-wrap ps-3 text-body-2" data-test="prep-planned">
@@ -28,11 +28,18 @@
                        @click="delete pending[plan.id!]"></v-btn>
             </div>
 
-            <div v-for="(entry, index) in row.entries" :key="index" class="d-flex align-center ps-3 mt-1" data-test="prep-new-entry">
-                <v-date-input v-model="entry.date" :label="$t('Date')" prepend-icon="" prepend-inner-icon="$calendar" density="compact" hide-details class="me-2"></v-date-input>
-                <v-number-input v-model="entry.servings" :label="$t('Servings')" :min="0" :precision="2" control-variant="split" density="compact" hide-details
-                                class="prep-servings"></v-number-input>
-                <v-btn v-if="row.planned.length || row.entries.length > 1" icon="$delete" size="small" variant="text" :aria-label="$t('Remove')" @click="row.entries.splice(index, 1)"></v-btn>
+            <div v-for="(entry, index) in row.entries" :key="index" class="ps-3 mt-n1" data-test="prep-new-entry">
+                <!-- turned on from nothing: one line, with the fields behind Change. An extra entry beside planned ones needs its day, so shows them -->
+                <div v-if="!row.planned.length" class="d-flex align-center text-caption text-medium-emphasis" data-test="prep-summary">
+                    <span class="flex-grow-1">{{ shortDate(entry.date) }} · {{ $t('ServingsCount', {n: entry.servings}, entry.servings) }}</span>
+                    <v-btn size="x-small" variant="text" class="text-none" data-test="prep-change" @click="toggleEditing(row.recipe.id!)">{{ $t('Change') }}</v-btn>
+                </div>
+                <div v-if="row.planned.length || editing[row.recipe.id!]" class="d-flex align-center mt-1" data-test="prep-edit-fields">
+                    <v-date-input v-model="entry.date" :label="$t('Date')" prepend-icon="" prepend-inner-icon="$calendar" density="compact" hide-details class="me-2"></v-date-input>
+                    <v-number-input v-model="entry.servings" :label="$t('Servings')" :min="0" :precision="2" control-variant="split" density="compact" hide-details
+                                    class="prep-servings" @update:model-value="entry.auto = false"></v-number-input>
+                    <v-btn v-if="row.planned.length || row.entries.length > 1" icon="$delete" size="small" variant="text" :aria-label="$t('Remove')" @click="row.entries.splice(index, 1)"></v-btn>
+                </div>
             </div>
 
             <div v-if="row.planned.length" class="ps-3 mt-1">
@@ -51,11 +58,18 @@ import {VDateInput} from "vuetify/components";
 import {ApiApi, MealPlan, MealType, Recipe, RecipeOverview} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
+import PrepToggleButton from "@/components/display/PrepToggleButton.vue";
+import PrepHelp from "@/components/display/PrepHelp.vue";
 import {appendDishToNote, prepNote, prepServings} from "@/utils/mealplan_prep";
 
-type PrepEntry = { date: Date, servings: number }
+// auto: the servings still follow the dish; set by hand they stay what was typed
+type PrepEntry = { date: Date, servings: number, auto?: boolean }
 type PrepRow = {
     recipe: Recipe,
+    // a food made from it has a shopping line to go back to; a recipe a step embeds does not
+    kind: 'food' | 'embedded',
+    // the step that embeds it, so it says where it comes from like on the shopping dialog
+    stepNumber?: number,
     stepScale: number,
     planned: MealPlan[],
     entries: PrepEntry[],
@@ -69,8 +83,6 @@ const props = defineProps({
     // not needed to show the sub-recipes, only to create their entries, which happens after the dish (which requires one) is saved
     mealType: {type: Object as PropType<MealType | undefined>, default: undefined},
     dishName: {type: String, default: ''},
-    // the dish's own "add to shopping": prep entries go on the list when the dish does
-    addShopping: {type: Boolean, default: false},
 })
 
 const state = ref<PrepRow[]>([])
@@ -78,6 +90,8 @@ const dishRecipeServings = ref<number | undefined>(undefined)
 // servings to add to an already planned entry, by plan id; applied when the dish is saved
 const pending = ref<Record<number, number>>({})
 const editingId = ref<number | undefined>(undefined)
+// the sub-recipes whose day and servings are open for changing, by id
+const editing = ref<Record<number, boolean>>({})
 
 const rows = computed(() => state.value.map(row => ({
     ...row,
@@ -87,6 +101,13 @@ const rows = computed(() => state.value.map(row => ({
 
 /** the sub-recipes being made: a Yes that is waiting to be saved, or an entry that is already planned */
 const madeRecipeIds = computed(() => state.value.filter(row => row.entries.length > 0 || row.planned.length > 0).map(row => row.recipe.id!))
+
+/** the sub-recipes that are already on the plan: their making is decided, so the Shopping tab shows them as planned */
+const plannedRecipeIds = computed(() => state.value.filter(row => row.planned.length > 0).map(row => row.recipe.id!))
+
+/** the servings of each prep entry still waiting to be created, by the sub-recipe's id: what the Shopping tab scales its ingredients to */
+const pendingServings = computed(() => Object.fromEntries(
+    state.value.filter(row => row.planned.length === 0 && row.entries.length > 0).map(row => [row.recipe.id!, row.entries[0].servings])) as Record<number, number>)
 
 function shortDate(date: Date): string {
     return DateTime.fromJSDate(date).toFormat('ccc M/d')
@@ -103,30 +124,44 @@ async function loadPlanned(api: ApiApi, recipeId: number): Promise<MealPlan[]> {
     return r.results ?? []
 }
 
+// what load() fetched, handed on so the Shopping tab does not fetch the dish and its sub-recipes again
+const loaded = ref<{dish: Recipe, related: Recipe[]} | undefined>(undefined)
+
 async function load() {
     state.value = []
     pending.value = {}
+    editing.value = {}
+    loaded.value = undefined
     if (!props.recipe?.id) return
     const api = new ApiApi()
     try {
         const [dish, related] = await Promise.all([api.apiRecipeRetrieve({id: props.recipe.id}), api.apiRecipeRelatedList({id: props.recipe.id})])
         dishRecipeServings.value = dish.servings
-        const loaded: PrepRow[] = []
-        for (const rel of related) {
-            const sub = await api.apiRecipeRetrieve({id: rel.id!})
+        const foodRecipeIds = new Set(dish.steps.flatMap(step => step.ingredients.map(i => i.food?.recipe?.id)).filter((id): id is number => id != undefined))
+        // each sub-recipe and its plan lookup are independent: ask for all of them together
+        const loadedRows = await Promise.all(related.map(async (rel): Promise<PrepRow> => {
+            const [sub, planned] = await Promise.all([api.apiRecipeRetrieve({id: rel.id!}), loadPlanned(api, rel.id!)])
             const scales = dish.steps.filter(step => step.stepRecipe === sub.id).map(step => Number(step.stepRecipeScale ?? 1))
-            loaded.push({
+            return {
                 recipe: sub,
+                kind: foodRecipeIds.has(sub.id!) ? 'food' : 'embedded',
+                stepNumber: foodRecipeIds.has(sub.id!) ? undefined : dish.steps.findIndex(step => step.stepRecipe === sub.id) + 1 || undefined,
                 stepScale: scales.length ? scales.reduce((a, b) => a + b, 0) : 1,
-                planned: await loadPlanned(api, sub.id!),
+                planned,
                 entries: [],
-            })
-        }
-        state.value = loaded
+            }
+        }))
+        state.value = loadedRows
+        loaded.value = {dish, related: loadedRows.map(row => row.recipe)}
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }
 }
+
+// a prep entry follows the dish's servings until its servings are set by hand
+watch(() => rows.value.map(row => row.defaultServings), () => {
+    rows.value.forEach(row => row.entries.filter(entry => entry.auto).forEach(entry => entry.servings = row.defaultServings))
+})
 
 onMounted(load)
 watch(() => props.recipe?.id, load)
@@ -137,14 +172,19 @@ function findRow(recipeId: number): PrepRow | undefined {
 
 function newEntry(row: PrepRow): PrepEntry {
     const preview = rows.value.find(r => r.recipe.id === row.recipe.id)!
-    return {date: new Date(props.fromDate), servings: preview.defaultServings}
+    return {date: new Date(props.fromDate), servings: preview.defaultServings, auto: true}
 }
 
-/** Yes plans one entry on the dish's day; No takes the entries back */
+/** on plans one entry on the dish's day; off takes the entries back */
 function setMake(recipeId: number, make: boolean) {
     const row = findRow(recipeId)
     if (!row) return
     row.entries = make ? [newEntry(row)] : []
+    delete editing.value[recipeId]
+}
+
+function toggleEditing(recipeId: number) {
+    editing.value[recipeId] = !editing.value[recipeId]
 }
 
 /** another entry, for when the planned one is on the wrong day */
@@ -196,7 +236,8 @@ async function commit(): Promise<MealPlan[]> {
                     toDate: entry.date,
                     mealType: props.mealType!,
                     note: prepNote(props.dishName, props.fromDate),
-                    addshopping: props.addShopping,
+                    // never the server's silent add: the lines come from what is ticked on the Shopping tab
+                    addshopping: false,
                 },
             }))
         }
@@ -206,7 +247,7 @@ async function commit(): Promise<MealPlan[]> {
     return touched
 }
 
-defineExpose({rows, madeRecipeIds, setMake, addEntry, addServings, commit})
+defineExpose({rows, loaded, madeRecipeIds, plannedRecipeIds, pendingServings, setMake, addEntry, addServings, commit})
 </script>
 
 <style scoped>

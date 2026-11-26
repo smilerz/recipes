@@ -2,9 +2,9 @@
     <v-alert density="compact" closable @click:close="closeAlert()" v-if="showAlert">
         <!-- Icon inline with the title so the body text below can use the full
              width of the alert instead of being indented under a prepend icon. -->
-        <div v-if="props.title" class="d-flex align-center mb-1">
-            <v-icon icon="$help" size="small" class="me-2"></v-icon>
-            <span class="text-subtitle-2 font-weight-bold">{{ props.title }}</span>
+        <div class="d-flex align-center mb-1" data-test="help-alert-head">
+            <v-icon icon="$help" size="small" :class="{'me-2': props.title}"></v-icon>
+            <span v-if="props.title" class="text-subtitle-2 font-weight-bold" data-test="help-alert-title">{{ props.title }}</span>
         </div>
         <p class="close-clearance">
         {{ props.text}}

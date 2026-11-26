@@ -29,14 +29,14 @@
                                              @update:modelValue="editingObj.servings = editingObj.recipe ? editingObj.recipe.servings : 1"></ModelSelect>
                                 <!--                                <v-number-input label="Days" control-variant="split" :min="1"></v-number-input>-->
                                 <!--TODO create days input with +/- synced to date -->
-                                <recipe-card :recipe="editingObj.recipe" :servings="editingObj.servings" v-if="editingObj && editingObj.recipe" link-target="_blank" show-open-button></recipe-card>
+                                <recipe-card :recipe="editingObj.recipe" :servings="editingObj.servings" v-if="editingObj && editingObj.recipe" link-target="_blank"></recipe-card>
 
                                 <v-checkbox :label="$t('AddToShopping')" :model-value="editingObj.addshopping" @update:model-value="onAddShoppingToggle" hide-details
                                             data-test="addshopping-checkbox" v-if="editingObj.recipe && !editingObj.shopping"></v-checkbox>
 
                                 <meal-plan-prep-section v-if="editingObj.recipe && editingObj.fromDate" ref="prepSection" class="mt-3"
                                                         :recipe="editingObj.recipe" :servings="editingObj.servings" :from-date="editingObj.fromDate" :meal-type="editingObj.mealType"
-                                                        :dish-name="editingObj.recipe.name" :add-shopping="!!(editingObj.addshopping || editingObj.shopping)"></meal-plan-prep-section>
+                                                        :dish-name="editingObj.recipe.name"></meal-plan-prep-section>
                             </v-col>
                             <v-col cols="12" md="6">
                                 <v-text-field :label="$t('Title')" v-model="editingObj.title"></v-text-field>
@@ -108,7 +108,9 @@
                                               :existing-entries="shoppingEntries"></recipe-shopping-preview>
                     <recipe-shopping-preview v-else-if="editingObj.recipe && !editingObj.shopping"
                                               :recipe="editingObj.recipe" :meal-plan="editingObj" v-model:servings="editingObj.servings"
-                                              :on-before-commit="ensurePlanSaved" :made-recipe-ids="prepSection?.madeRecipeIds ?? []"
+                                              :on-before-commit="ensurePlanSaved" :preloaded="prepSection?.loaded" :made-recipe-ids="prepSection?.madeRecipeIds ?? []"
+                                              :locked-recipe-ids="prepSection?.plannedRecipeIds ?? []" :prep-servings="prepSection?.pendingServings ?? {}"
+                                              :prep-entry-for="prepEntryFor" @make="onMake"
                                               @created="onShoppingCreated"></recipe-shopping-preview>
                     <div v-else class="d-flex justify-center pa-4"><v-progress-circular indeterminate></v-progress-circular></div>
 
@@ -182,10 +184,24 @@ const shoppingTabAvailable = ref(false)
 // the sub-recipes section: its Make / add-servings choices are applied once the dish is saved
 const prepSection = ref<InstanceType<typeof MealPlanPrepSection> | null>(null)
 
+// the prep entries made so far, by the sub-recipe's id: the Shopping tab puts what is ticked under a sub-recipe on its entry's own list
+const preparedEntries = new Map<number, MealPlan>()
+
+function prepEntryFor(recipeId: number): MealPlan | undefined {
+    return preparedEntries.get(recipeId)
+}
+
+/** the Shopping tab's Make answer is the Prep section's answer: one decision, set in either place */
+function onMake(recipeId: number, make: boolean) {
+    prepSection.value?.setMake(recipeId, make)
+}
+
 /** make the Prep section's choices real and show the entries it touched on the plan */
 async function applyPrepChoices(prep: InstanceType<typeof MealPlanPrepSection> | null) {
     for (const entry of await prep?.commit() ?? []) {
-        if (entry.id) useMealPlanStore().plans.set(entry.id, entry)
+        if (!entry.id) continue
+        useMealPlanStore().plans.set(entry.id, entry)
+        if (entry.recipe?.id != undefined) preparedEntries.set(entry.recipe.id, entry)
     }
 }
 
@@ -247,7 +263,11 @@ function onAddShoppingToggle(val: boolean | null) {
  * RecipeShoppingPreview only when its own "Add to Shopping" button is clicked.
  */
 async function ensurePlanSaved(): Promise<MealPlan | undefined> {
-    if (isUpdate()) return editingObj.value
+    if (isUpdate()) {
+        // the dish is already saved, but the prep entries that the Shopping tab is about to put lists on may not exist yet
+        await applyPrepChoices(prepSection.value)
+        return editingObj.value
+    }
     // the caller (the shopping preview) is about to commit its own entries right after this -
     // the backend's create() serializer ALSO silently auto-adds when addshopping is true
     // (RecipeShoppingEditor, server-side), which would otherwise produce a second, duplicate
