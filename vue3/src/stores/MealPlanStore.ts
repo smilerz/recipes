@@ -108,9 +108,110 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     }
 
     // the dishes on the plan whose sub-recipes are not planned (plan id -> names), shown as a warning on the day list and calendar
-    const prepGaps = ref(new Map<number, string[]>())
-    // a recipe's sub-recipes, asked for once
+    // ---- what recipes are related to, and the plans they already have: asked for once, shared by the warnings and the Prep section
+    // a recipe's sub-recipes, asked for once (and a lookup that is still on its way is shared, not asked for again)
     const relatedCache = new Map<number, {id: number, name: string}[]>()
+    const relatedLookups = new Map<number, Promise<{id: number, name: string}[]>>()
+
+    function relatedOf(recipeId: number): Promise<{id: number, name: string}[]> {
+        let lookup = relatedLookups.get(recipeId)
+        if (!lookup) {
+            lookup = new ApiApi().apiRecipeRelatedList({id: recipeId}).then(list => {
+                const related = list.map(r => ({id: r.id!, name: r.name}))
+                relatedCache.set(recipeId, related)
+                return related
+            }).catch(err => {
+                relatedLookups.delete(recipeId)  // a failed lookup is not kept: the next asker tries again
+                throw err
+            })
+            relatedLookups.set(recipeId, lookup)
+        }
+        return lookup
+    }
+
+    // The plans of a recipe, by recipe and then plan id, with the stretch of days that was asked for each recipe and when. Plans can be
+    // made or changed elsewhere (another device or tab), so what was asked is trusted for a minute.
+    const RECIPE_PLANS_TRUSTED_MS = 60_000
+    const recipePlans = new Map<number, Map<number, MealPlan>>()
+    const recipePlansAsked = new Map<number, {from: DateTime, to: DateTime, at: number}>()
+    // lookups run one after another, so callers that ask at the same time share what the first one found
+    let plannedQueue: Promise<unknown> = Promise.resolve()
+
+    async function fetchPlansOf(recipeIds: number[], from: DateTime, to: DateTime): Promise<MealPlan[]> {
+        const api = new ApiApi()
+        const found: MealPlan[] = []
+        for (let page = 1; ; page++) {
+            const r = await api.apiMealPlanList({
+                recipe: recipeIds.map(String),
+                fromDate: from.toISODate()!,
+                toDate: to.toISODate()!,
+                pageSize: 200,
+                ...(page > 1 ? {page} : {}),
+            })
+            found.push(...(r.results ?? []))
+            if (!r.next) return found
+        }
+    }
+
+    async function lookUpPlanned(recipeIds: number[], from: Date, to: Date): Promise<Map<number, MealPlan[]>> {
+        const fromDay = DateTime.fromJSDate(from).startOf('day')
+        const toDay = DateTime.fromJSDate(to).startOf('day')
+        const wanted = [...new Set(recipeIds)]
+        const now = Date.now()
+        const missing = wanted.filter(id => {
+            const asked = recipePlansAsked.get(id)
+            return !asked || now - asked.at > RECIPE_PLANS_TRUSTED_MS || asked.from > fromDay || asked.to < toDay
+        })
+        if (missing.length) {
+            // one request for everything that is missing, over the widest stretch any of it has had or now needs
+            const stretches = missing.flatMap(id => recipePlansAsked.get(id) ?? [])
+            const wideFrom = DateTime.min(fromDay, ...stretches.map(asked => asked.from))
+            const wideTo = DateTime.max(toDay, ...stretches.map(asked => asked.to))
+            const found = await fetchPlansOf(missing, wideFrom, wideTo)
+            missing.forEach(id => {
+                recipePlans.set(id, new Map(found.filter(p => p.recipe?.id === id).map(p => [p.id!, p])))
+                recipePlansAsked.set(id, {from: wideFrom, to: wideTo, at: Date.now()})
+            })
+        }
+        return new Map(wanted.map(id => [id, [...(recipePlans.get(id)?.values() ?? [])]
+            .filter(p => {
+                const day = DateTime.fromJSDate(p.toDate ?? p.fromDate).startOf('day')
+                return day >= fromDay && day <= toDay
+            })
+            .sort((a, b) => a.fromDate.getTime() - b.fromDate.getTime())]))
+    }
+
+    /**
+     * the plans each of the recipes has from the first day to the last, in one request for all that are not known yet
+     * (for the sub-recipes of a dish: what is already planned before it)
+     */
+    function plannedFor(recipeIds: number[], from: Date, to: Date): Promise<Map<number, MealPlan[]>> {
+        const run = plannedQueue.then(() => lookUpPlanned(recipeIds, from, to))
+        plannedQueue = run.catch(() => undefined)
+        return run
+    }
+
+    /** the plans of these recipes were changed in a way the store did not see: ask again next time */
+    function invalidateRecipePlans(recipeIds: number[]) {
+        recipeIds.forEach(id => {
+            recipePlans.delete(id)
+            recipePlansAsked.delete(id)
+        })
+    }
+
+    /** plans that were just made or changed, for the recipes whose plans are held */
+    function upsertRecipePlans(changed: MealPlan[]) {
+        changed.forEach(plan => {
+            const held = plan.recipe?.id != undefined ? recipePlans.get(plan.recipe.id) : undefined
+            if (held && plan.id != undefined) held.set(plan.id, plan)
+        })
+    }
+
+    function removeRecipePlan(plan: MealPlan) {
+        if (plan.recipe?.id != undefined && plan.id != undefined) recipePlans.get(plan.recipe.id)?.delete(plan.id)
+    }
+
+    const prepGaps = ref(new Map<number, string[]>())
     let prepGapsRun = 0
 
     /**
@@ -122,21 +223,13 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
         const today = DateTime.now().startOf('day')
         const upcoming = planList.value.filter(p => p.recipe?.id != undefined && DateTime.fromJSDate(p.toDate ?? p.fromDate).startOf('day') >= today)
         try {
-            const api = new ApiApi()
             const recipeIds = [...new Set(upcoming.map(p => p.recipe!.id!))]
-            await Promise.all(recipeIds.filter(id => !relatedCache.has(id)).map(async id => {
-                relatedCache.set(id, (await api.apiRecipeRelatedList({id})).map(r => ({id: r.id!, name: r.name})))
-            }))
+            await Promise.all(recipeIds.map(relatedOf))
             const subRecipeIds = [...new Set(recipeIds.flatMap(id => relatedCache.get(id) ?? []).map(r => r.id))]
             let planned: MealPlan[] = []
             if (subRecipeIds.length) {
                 const lastDay = DateTime.max(...upcoming.map(p => DateTime.fromJSDate(p.toDate ?? p.fromDate))) ?? today
-                planned = (await api.apiMealPlanList({
-                    recipe: subRecipeIds.map(String),
-                    fromDate: today.toISODate()!,
-                    toDate: lastDay.toISODate()!,
-                    pageSize: 200,
-                })).results ?? []
+                planned = [...(await plannedFor(subRecipeIds, today.toJSDate(), lastDay.toJSDate())).values()].flat()
             }
             if (run === prepGapsRun) prepGaps.value = findPrepGaps({plans: upcoming, related: relatedCache, planned, today: today.toJSDate()})
         } catch (err) {
@@ -158,6 +251,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
         return api.apiMealPlanCreate({mealPlan: object}).then((r) => {
             useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
             plans.value.set(r.id!, r)
+            upsertRecipePlans([r])
             return r
         }).catch((err) => {
             useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
@@ -171,6 +265,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
         return api.apiMealPlanUpdate({id: object.id!, mealPlan: object}).then((r) => {
             useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
             plans.value.set(r.id!, r)
+            upsertRecipePlans([r])
         }).catch((err) => {
             useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
         })
@@ -182,6 +277,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
         return api.apiMealPlanDestroy({id: object.id!}).then((r) => {
             useMessageStore().addPreparedMessage(PreparedMessage.DELETE_SUCCESS)
             plans.value.delete(object.id!)
+            removeRecipePlan(object)
         }).catch((err) => {
             useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
         }).finally(() => {
@@ -207,7 +303,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     //         return JSON.parse(s)
     //     }
     // }
-    return {plans, currently_updating, planList, loading, prepGaps, refreshPrepGaps, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
+    return {plans, currently_updating, planList, loading, prepGaps, refreshPrepGaps, relatedOf, plannedFor, invalidateRecipePlans, upsertRecipePlans, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
 })
 
 // enable hot reload for store

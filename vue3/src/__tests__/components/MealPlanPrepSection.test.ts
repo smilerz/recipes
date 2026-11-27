@@ -24,7 +24,10 @@ const mealType = makeMealType({id: 3, name: 'Drinks'})
 describe('MealPlanPrepSection', () => {
     let wrappers: ReturnType<typeof mount>[] = []
 
+    // "today" is pinned before the dates the tests use: the plans that count run from today up to the dish's day, and the real date
+    // is long past these (only the date is faked, so timers and promises behave as usual)
     beforeEach(() => {
+        vi.useFakeTimers({toFake: ['Date'], now: new Date(2026, 10, 20, 9, 0)})
         resetApiMock()
         apiMock.apiRecipeRetrieve = vi.fn()
         apiMock.apiRecipeRelatedList = vi.fn()
@@ -34,16 +37,18 @@ describe('MealPlanPrepSection', () => {
         wrappers = []
     })
 
-    afterEach(() => wrappers.forEach(w => w.unmount()))
+    afterEach(() => {
+        wrappers.forEach(w => w.unmount())
+        vi.useRealTimers()
+    })
 
     /** a Daiquiri (recipe servings 1, planned for 2) whose food "Simple syrup" is a recipe of 4 servings */
-    async function mountPrep({related = [makeRecipe({id: 2, name: 'Simple syrup', servings: 4})], dishSteps = [] as any[], props = {}} = {}) {
+    async function mountPrep({related = [makeRecipe({id: 2, name: 'Simple syrup', servings: 4})], dishSteps = [] as any[], props = {}, pinia = createPinia()} = {}) {
         apiMock.apiRecipeRetrieve.mockImplementation(({id}: any) =>
             Promise.resolve(id === 1 ? makeRecipe({id: 1, name: 'Daiquiri', servings: 1, steps: dishSteps}) : related.find(r => r.id === id)))
         apiMock.apiRecipeRelatedList.mockResolvedValue(related.map(r => ({id: r.id, name: r.name})))
-        const pinia = createPinia()
         setActivePinia(pinia)
-        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {StepRecipeRow: 'Step {n}: {name}'}}, missingWarn: false, fallbackWarn: false})
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {StepRecipeRow: 'Step {n}: {name}', ExistingPlans: 'Existing plans', CreateNewPlan: 'Create new plan', NewPlan: 'New plan', ServingsCount: '{n} serving | {n} servings'}}, missingWarn: false, fallbackWarn: false})
         const wrapper = mount(MealPlanPrepSection, {
             attachTo: document.body,
             props: {recipe: makeRecipeOverview({id: 1, name: 'Daiquiri'}), servings: 2, fromDate: DISH_DATE, mealType, dishName: 'Daiquiri', ...props},
@@ -117,6 +122,43 @@ describe('MealPlanPrepSection', () => {
         expect(loaded.related.map((r: any) => r.id)).toEqual([2])
     })
 
+    // the plans of all the sub-recipes are asked for together (the store's one batched request), not once per sub-recipe
+    it('asks for the plans of all the sub-recipes in one request', async () => {
+        const subs = [makeRecipe({id: 2, name: 'Simple syrup', servings: 4}), makeRecipe({id: 3, name: 'Lime cordial', servings: 2})]
+        await mountPrep({related: subs})
+
+        expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+        expect(apiMock.apiMealPlanList).toHaveBeenCalledWith({recipe: ['2', '3'], fromDate: DateTime.now().toISODate(), toDate: '2026-11-26', pageSize: 200})
+    })
+
+    it('does not load everything again after saving, and lists what it just made as an existing plan', async () => {
+        const wrapper = await mountPrep()
+        ;(wrapper.vm as any).setMake(2, true)
+        const retrieved = apiMock.apiRecipeRetrieve.mock.calls.length
+        const planLookups = apiMock.apiMealPlanList.mock.calls.length
+
+        await (wrapper.vm as any).commit()
+        await flushPromises()
+
+        expect(apiMock.apiRecipeRetrieve.mock.calls.length).toBe(retrieved)
+        expect(apiMock.apiMealPlanList.mock.calls.length).toBe(planLookups)
+        expect((wrapper.vm as any).rows[0].planned.map((p: any) => p.id)).toEqual([900])
+        expect((wrapper.vm as any).rows[0].entries).toHaveLength(0)
+        expect((wrapper.vm as any).madeRecipeIds).toEqual([])
+    })
+
+    // opening is where the choice between adding to a plan and making a new one is made, so it must not rest on a copy another
+    // device may have made out of date: it asks fresh, though the store already holds the plans (moving the dish and saving use them)
+    it('asks the server fresh each time it opens, though the store already holds the plans', async () => {
+        const pinia = createPinia()
+        await mountPrep({pinia})
+        expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+
+        await mountPrep({pinia})
+
+        expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(2)
+    })
+
     it('shows nothing for a recipe without sub-recipes', async () => {
         const wrapper = await mountPrep({related: []})
 
@@ -133,7 +175,7 @@ describe('MealPlanPrepSection', () => {
     it('looks for the sub-recipe on the plan from today up to the dish\'s date', async () => {
         await mountPrep()
 
-        expect(apiMock.apiMealPlanList).toHaveBeenCalledWith({recipe: ['2'], fromDate: DateTime.now().toISODate(), toDate: '2026-11-26', pageSize: 50})
+        expect(apiMock.apiMealPlanList).toHaveBeenCalledWith({recipe: ['2'], fromDate: DateTime.now().toISODate(), toDate: '2026-11-26', pageSize: 200})
     })
 
     it('creates nothing when Make is left at No', async () => {
@@ -310,17 +352,152 @@ describe('MealPlanPrepSection', () => {
             expect(document.body.textContent).toContain('for Pink Flag 11/27')
         })
 
-        it('reports it as already planned, so the Shopping tab does not offer to make it again', async () => {
+        const sectionRow = () => document.body.querySelector('[data-test="prep-row"][data-recipe-id="2"]') as HTMLElement
+        const prepButton = () => sectionRow().querySelector('[data-test="prep-button"]') as HTMLElement
+        const increase = (planId = 77) => sectionRow().querySelector(`[data-test="prep-increase"][data-plan-id="${planId}"]`) as HTMLElement | null
+        const newPlan = () => sectionRow().querySelector('[data-test="prep-new-plan"]') as HTMLElement | null
+        // the choices are one list of radios: each existing plan, then Create new plan
+        const radio = (el: HTMLElement | null) => el?.querySelector('input') as HTMLInputElement | null
+        const isOn = (el: HTMLElement | null) => radio(el)?.checked ?? false
+        const pressPrep = async () => { prepButton().click(); await flushPromises() }
+        const press = async (el: HTMLElement | null) => { (el!.tagName === 'INPUT' ? el! : radio(el)!).click(); await flushPromises() }
+
+        it('lists the existing plans under a heading, and starts with Prep off like any other recipe', async () => {
             const wrapper = await mountPrep()
 
+            expect(sectionRow().textContent).toContain('Existing plans')
+            expect(prepButton().getAttribute('aria-pressed')).toBe('false')
+            expect(increase()).toBeNull()  // the choice only appears once Prep is on
+            expect(newPlan()).toBeNull()
+            expect((wrapper.vm as any).madeRecipeIds).toEqual([])
+            expect((wrapper.vm as any).plannedRecipeIds).toEqual([])
+        })
+
+        it('offers two choices once Prep is on, and starts on Increase this plan', async () => {
+            const wrapper = await mountPrep()
+
+            await pressPrep()
+
+            expect(isOn(increase())).toBe(true)
+            expect(isOn(newPlan())).toBe(false)
+            expect((wrapper.vm as any).madeRecipeIds).toEqual([2])
+            // the existing plan's own list is what grows, so there is nothing to tick for it on the Shopping tab
             expect((wrapper.vm as any).plannedRecipeIds).toEqual([2])
+            expect((wrapper.vm as any).pendingServings).toEqual({})
+            expect(sectionRow().textContent).toContain('8 → 16 servings')
+        })
+
+        it('always has one of the two chosen: pressing the chosen one again keeps it', async () => {
+            await mountPrep()
+            await pressPrep()
+
+            await press(increase())
+
+            expect(isOn(increase())).toBe(true)
+        })
+
+        it('Create new plan takes over from Increase, with its own day and servings', async () => {
+            const wrapper = await mountPrep()
+            await pressPrep()
+
+            await press(newPlan())
+
+            expect(isOn(newPlan())).toBe(true)
+            expect(isOn(increase())).toBe(false)
+            expect(sectionRow().textContent).toContain('New plan')
+            expect(sectionRow().textContent).not.toContain('8 → ')
+            expect((wrapper.vm as any).plannedRecipeIds).toEqual([])
+            expect((wrapper.vm as any).pendingServings).toEqual({2: 8})
+        })
+
+        it('Increase takes over again from Create new plan, and the new entry goes', async () => {
+            const wrapper = await mountPrep()
+            await pressPrep()
+            await press(newPlan())
+
+            await press(increase())
+
+            expect(isOn(increase())).toBe(true)
+            expect(sectionRow().querySelector('[data-test="prep-new-entry"]')).toBeNull()
             expect((wrapper.vm as any).pendingServings).toEqual({})
         })
 
-        it('reports it as made, since it is already planned', async () => {
+        it('turning Prep off drops the choice, and nothing is saved', async () => {
             const wrapper = await mountPrep()
+            await pressPrep()
+            await pressPrep()
 
-            expect((wrapper.vm as any).madeRecipeIds).toEqual([2])
+            expect(increase()).toBeNull()
+            expect((wrapper.vm as any).madeRecipeIds).toEqual([])
+            await (wrapper.vm as any).commit()
+            expect(apiMock.apiMealPlanPartialUpdate).not.toHaveBeenCalled()
+            expect(apiMock.apiMealPlanCreate).not.toHaveBeenCalled()
+        })
+
+        it('saves Increase as the existing entry plus the amount, with the dish in its note', async () => {
+            const wrapper = await mountPrep()
+            await pressPrep()
+
+            await (wrapper.vm as any).commit()
+
+            expect(apiMock.apiMealPlanPartialUpdate).toHaveBeenCalledWith({
+                id: 77,
+                patchedMealPlan: {servings: 16, note: 'for Pink Flag 11/27; Daiquiri 11/26'},
+            })
+            expect(apiMock.apiMealPlanCreate).not.toHaveBeenCalled()
+        })
+
+        it('saves Create new plan as a new entry and leaves the existing one alone', async () => {
+            const wrapper = await mountPrep()
+            await pressPrep()
+            await press(newPlan())
+
+            await (wrapper.vm as any).commit()
+
+            expect(apiMock.apiMealPlanCreate).toHaveBeenCalledTimes(1)
+            expect(apiMock.apiMealPlanPartialUpdate).not.toHaveBeenCalled()
+        })
+
+        it('follows the dish servings while Increase is chosen', async () => {
+            const wrapper = await mountPrep()
+            await pressPrep()
+
+            await wrapper.setProps({servings: 4})
+            await flushPromises()
+
+            expect(sectionRow().textContent).toContain('8 → 24 servings')  // 8 planned + 16 for 4 dish servings
+        })
+
+        it('starts on the latest plan on or before the dish when there are several, each with its own Increase', async () => {
+            const earlier = makeMealPlan({id: 76, recipe: makeRecipeOverview({id: 2, name: 'Simple syrup'}), servings: 4, note: '', fromDate: new Date(2026, 10, 24, 12, 0)})
+            apiMock.apiMealPlanList.mockResolvedValue({results: [earlier, planned]})
+            await mountPrep()
+            await pressPrep()
+
+            expect(isOn(increase(77))).toBe(true)
+            expect(isOn(increase(76))).toBe(false)
+            expect(newPlan()).not.toBeNull()
+            expect(sectionRow().querySelectorAll('[data-test="prep-new-plan"]')).toHaveLength(1)
+        })
+
+        // primary for increasing the plan that is there, secondary for creating another; the chosen one is solid, the other tonal
+        it('is one list of radios: each existing plan, then Create new plan, with no button repeated per plan', async () => {
+            const earlier = makeMealPlan({id: 76, recipe: makeRecipeOverview({id: 2, name: 'Simple syrup'}), servings: 4, note: '', fromDate: new Date(2026, 10, 24, 12, 0)})
+            apiMock.apiMealPlanList.mockResolvedValue({results: [earlier, planned]})
+            await mountPrep()
+            await pressPrep()
+
+            const radios = [...sectionRow().querySelectorAll('input[type="radio"]')]
+            expect(radios).toHaveLength(3)  // two plans and Create new plan
+            expect(sectionRow().querySelector('[role="radiogroup"]')).not.toBeNull()
+            expect(sectionRow().textContent).not.toContain('Increase this plan')
+            expect(sectionRow().textContent).toContain('Create new plan')
+        })
+
+        it('keeps Edit on each existing plan', async () => {
+            await mountPrep()
+
+            expect(sectionRow().querySelector('[data-test="prep-edit"]')).not.toBeNull()
         })
 
         it('does nothing when the existing batch is left as it is', async () => {
@@ -358,6 +535,58 @@ describe('MealPlanPrepSection', () => {
 
             expect(apiMock.apiMealPlanCreate).toHaveBeenCalledTimes(1)
             expect(apiMock.apiMealPlanCreate.mock.calls[0][0].mealPlan.servings).toBe(8)
+        })
+    })
+    // the plans that count are the ones from today up to the dish's day, so moving the dish changes which ones those are
+    describe('when the dish is moved to another day', () => {
+        const syrupOn28 = makeMealPlan({id: 78, recipe: makeRecipeOverview({id: 2, name: 'Simple syrup'}), servings: 4, note: 'for Punch 11/28', fromDate: new Date(2026, 10, 28, 12, 0)})
+
+        it('looks again for existing plans, so one on a day it now reaches is listed', async () => {
+            const wrapper = await mountPrep()
+            expect((wrapper.vm as any).rows[0].planned).toHaveLength(0)
+            apiMock.apiMealPlanList.mockResolvedValue({results: [syrupOn28]})
+
+            await wrapper.setProps({fromDate: new Date(2026, 10, 29, 12, 0)})
+            await flushPromises()
+
+            expect(apiMock.apiMealPlanList).toHaveBeenLastCalledWith({recipe: ['2'], fromDate: DateTime.now().toISODate(), toDate: '2026-11-29', pageSize: 200})
+            expect((wrapper.vm as any).rows[0].planned.map((p: any) => p.id)).toEqual([78])
+            expect(document.body.textContent).toContain('Existing plans')
+        })
+
+        it('does not ask again for a change of time within the same day', async () => {
+            const wrapper = await mountPrep()
+            const asked = apiMock.apiMealPlanList.mock.calls.length
+
+            await wrapper.setProps({fromDate: new Date(2026, 10, 26, 18, 30)})
+            await flushPromises()
+
+            expect(apiMock.apiMealPlanList.mock.calls.length).toBe(asked)
+        })
+
+        it('moves an increase whose plan is no longer reached to a new plan, when no other plan is left', async () => {
+            apiMock.apiMealPlanList.mockResolvedValue({results: [syrupOn28]})
+            const wrapper = await mountPrep({props: {fromDate: new Date(2026, 10, 29, 12, 0)}})
+            ;(wrapper.vm as any).setMake(2, true)
+            expect((wrapper.vm as any).plannedRecipeIds).toEqual([2])
+            apiMock.apiMealPlanList.mockResolvedValue({results: []})
+
+            await wrapper.setProps({fromDate: new Date(2026, 10, 27, 12, 0)})
+            await flushPromises()
+
+            expect((wrapper.vm as any).rows[0].planned).toHaveLength(0)
+            expect((wrapper.vm as any).plannedRecipeIds).toEqual([])
+            expect((wrapper.vm as any).rows[0].entries).toHaveLength(1)  // still on, now as a new plan
+        })
+
+        it('moves a new plan that was not given a day of its own along with the dish', async () => {
+            const wrapper = await mountPrep()
+            ;(wrapper.vm as any).setMake(2, true)
+
+            await wrapper.setProps({fromDate: new Date(2026, 10, 29, 12, 0)})
+            await flushPromises()
+
+            expect((wrapper.vm as any).rows[0].entries[0].date.getTime()).toBe(new Date(2026, 10, 29, 12, 0).getTime())
         })
     })
 })

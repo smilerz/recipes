@@ -277,4 +277,179 @@ describe('MealPlanStore', () => {
             expect(store.prepGaps.size).toBe(0)
         })
     })
+    // The plans a recipe already has, asked for once for all the sub-recipes of a dish and kept, so the warnings and the Prep section
+    // (which both need them) do not each ask, and moving a dish to another day does not ask again for what is already known.
+    describe('the plans of recipes', () => {
+        const inDays = (n: number) => DateTime.now().plus({days: n}).set({hour: 18, minute: 0, second: 0, millisecond: 0}).toJSDate()
+        const planOf = (id: number, recipeId: number, days: number) => makeMealPlan({id, recipe: makeRecipeOverview({id: recipeId}), fromDate: inDays(days), toDate: inDays(days)})
+        const ids = (plans: any[] | undefined) => plans?.map(p => p.id)
+
+        beforeEach(() => {
+            apiMock.apiMealPlanList = vi.fn().mockResolvedValue({results: [], next: null})
+            apiMock.apiRecipeRelatedList = vi.fn().mockResolvedValue([{id: 2, name: 'Simple syrup'}])
+        })
+
+        it('asks once for all the recipes, and hands each its own plans', async () => {
+            apiMock.apiMealPlanList.mockResolvedValue({results: [planOf(50, 2, 1), planOf(51, 3, 2), planOf(52, 2, 3)], next: null})
+            const store = useMealPlanStore()
+
+            const planned = await store.plannedFor([2, 3, 4], inDays(0), inDays(3))
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledWith({recipe: ['2', '3', '4'], fromDate: DateTime.now().toISODate(), toDate: DateTime.now().plus({days: 3}).toISODate(), pageSize: 200})
+            expect(ids(planned.get(2))).toEqual([50, 52])
+            expect(ids(planned.get(3))).toEqual([51])
+            expect(ids(planned.get(4))).toEqual([])
+        })
+
+        it('keeps to the days asked for, in date order', async () => {
+            apiMock.apiMealPlanList.mockResolvedValue({results: [planOf(52, 2, 3), planOf(49, 2, -2), planOf(50, 2, 1), planOf(53, 2, 6)], next: null})
+            const store = useMealPlanStore()
+
+            const planned = await store.plannedFor([2], inDays(0), inDays(3))
+
+            expect(ids(planned.get(2))).toEqual([50, 52])
+        })
+
+        it('follows the pages', async () => {
+            apiMock.apiMealPlanList
+                .mockResolvedValueOnce({results: [planOf(50, 2, 1)], next: 'more'})
+                .mockResolvedValueOnce({results: [planOf(51, 2, 2)], next: null})
+            const store = useMealPlanStore()
+
+            const planned = await store.plannedFor([2], inDays(0), inDays(3))
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(2)
+            expect(apiMock.apiMealPlanList.mock.calls[1][0]).toMatchObject({page: 2})
+            expect(ids(planned.get(2))).toEqual([50, 51])
+        })
+
+        it('does not ask again for days it already has', async () => {
+            apiMock.apiMealPlanList.mockResolvedValue({results: [planOf(50, 2, 2)], next: null})
+            const store = useMealPlanStore()
+            await store.plannedFor([2], inDays(0), inDays(3))
+
+            const again = await store.plannedFor([2], inDays(0), inDays(3))
+            const narrower = await store.plannedFor([2], inDays(0), inDays(1))
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+            expect(ids(again.get(2))).toEqual([50])
+            expect(ids(narrower.get(2))).toEqual([])  // the plan is on day 2, outside the narrower stretch
+        })
+
+        it('asks once more, over the wider stretch, when later days are wanted', async () => {
+            apiMock.apiMealPlanList.mockResolvedValueOnce({results: [planOf(50, 2, 2)], next: null}).mockResolvedValueOnce({results: [planOf(50, 2, 2), planOf(51, 2, 5)], next: null})
+            const store = useMealPlanStore()
+            await store.plannedFor([2], inDays(0), inDays(3))
+
+            const wider = await store.plannedFor([2], inDays(0), inDays(6))
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(2)
+            expect(apiMock.apiMealPlanList.mock.calls[1][0]).toMatchObject({recipe: ['2'], toDate: DateTime.now().plus({days: 6}).toISODate()})
+            expect(ids(wider.get(2))).toEqual([50, 51])
+        })
+
+        it('asks only for the recipes it does not know yet', async () => {
+            const store = useMealPlanStore()
+            await store.plannedFor([2], inDays(0), inDays(3))
+
+            await store.plannedFor([2, 3], inDays(0), inDays(3))
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(2)
+            expect(apiMock.apiMealPlanList.mock.calls[1][0]).toMatchObject({recipe: ['3']})
+        })
+
+        it('lets callers that ask at the same time share one request', async () => {
+            const store = useMealPlanStore()
+
+            await Promise.all([store.plannedFor([2], inDays(0), inDays(3)), store.plannedFor([2], inDays(0), inDays(2))])
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+        })
+
+        it('asks again for a recipe whose plans were changed elsewhere, and only for that one', async () => {
+            const store = useMealPlanStore()
+            await store.plannedFor([2, 3], inDays(0), inDays(3))
+
+            store.invalidateRecipePlans([2])
+            await store.plannedFor([2, 3], inDays(0), inDays(3))
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(2)
+            expect(apiMock.apiMealPlanList.mock.calls[1][0]).toMatchObject({recipe: ['2']})
+        })
+
+        it('takes a plan that was just made or changed without asking', async () => {
+            const store = useMealPlanStore()
+            await store.plannedFor([2], inDays(0), inDays(3))
+
+            store.upsertRecipePlans([planOf(60, 2, 1)])
+            const planned = await store.plannedFor([2], inDays(0), inDays(3))
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+            expect(ids(planned.get(2))).toEqual([60])
+        })
+
+        it('takes a deleted plan out', async () => {
+            apiMock.apiMealPlanList.mockResolvedValue({results: [planOf(50, 2, 1)], next: null})
+            apiMock.apiMealPlanDestroy = vi.fn().mockResolvedValue(undefined)
+            const store = useMealPlanStore()
+            await store.plannedFor([2], inDays(0), inDays(3))
+
+            await store.deleteObject(planOf(50, 2, 1))
+            const planned = await store.plannedFor([2], inDays(0), inDays(3))
+
+            expect(ids(planned.get(2))).toEqual([])
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+        })
+
+        it('forgets what it knows after a minute, since plans can change elsewhere', async () => {
+            vi.useFakeTimers()
+            try {
+                const store = useMealPlanStore()
+                await store.plannedFor([2], inDays(0), inDays(3))
+
+                vi.advanceTimersByTime(30_000)
+                await store.plannedFor([2], inDays(0), inDays(3))
+                expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+
+                vi.advanceTimersByTime(40_000)
+                await store.plannedFor([2], inDays(0), inDays(3))
+                expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(2)
+            } finally {
+                vi.useRealTimers()
+            }
+        })
+
+        it('asks for a recipe\'s sub-recipes once, also when asked at the same time', async () => {
+            const store = useMealPlanStore()
+
+            const [first, second] = await Promise.all([store.relatedOf(1), store.relatedOf(1)])
+            await store.relatedOf(1)
+
+            expect(apiMock.apiRecipeRelatedList).toHaveBeenCalledTimes(1)
+            expect(first).toEqual([{id: 2, name: 'Simple syrup'}])
+            expect(second).toEqual(first)
+        })
+
+        it('tries again after a failed lookup of the sub-recipes', async () => {
+            apiMock.apiRecipeRelatedList = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([{id: 2, name: 'Simple syrup'}])
+            const store = useMealPlanStore()
+
+            await expect(store.relatedOf(1)).rejects.toThrow('offline')
+
+            expect(await store.relatedOf(1)).toEqual([{id: 2, name: 'Simple syrup'}])
+        })
+
+        // the warnings and the Prep section need the same plans: after the warnings looked, the Prep section does not look again
+        it('shares what the warnings looked up with whoever asks for the same days next', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, makeMealPlan({id: 10, recipe: makeRecipeOverview({id: 1}), fromDate: inDays(2), toDate: inDays(2)}))
+            await store.refreshPrepGaps()
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+
+            await store.plannedFor([2], inDays(0), inDays(2))
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+        })
+    })
 })
