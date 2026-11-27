@@ -7,9 +7,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {ref} from 'vue'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeShoppingListEntry, makeUserPreference} from '@/__tests__/factories'
@@ -25,6 +22,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 
 import ShoppingLineItemDialog from '@/components/dialogs/ShoppingLineItemDialog.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
+import ScalableNumberInput from '@/components/inputs/ScalableNumberInput.vue'
 import {useShoppingStore} from '@/stores/ShoppingStore'
 
 function mountDialog(entries: any[]) {
@@ -39,7 +37,6 @@ function mountDialog(entries: any[]) {
     pinia.use(prePopulate)
     setActivePinia(pinia)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(ShoppingLineItemDialog, {
         attachTo: document.body,
         props: {
@@ -47,7 +44,7 @@ function mountDialog(entries: any[]) {
             shoppingListFood: {food: {id: 1, name: 'saffron bitters'}, entries: new Map(entries.map(e => [e.id, e]))} as any,
         },
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             stubs: {
                 ModelSelect: {props: ['model'], template: '<div class="stub-model-select"/>'},
                 ModelEditDialog: {template: '<div/>'},
@@ -86,5 +83,37 @@ describe('ShoppingLineItemDialog', () => {
 
         expect(spy).toHaveBeenCalledWith([a, b], [{id: 6, name: 'Party'}], true)
         w.unmount()
+    })
+    // an entry's amount is the shared number field (÷, −, +, ×), not a row of four buttons of its own; each change is saved
+    describe('the amount of an entry', () => {
+        it('is scaled with the shared number field, and each change is saved', async () => {
+            apiMock.apiShoppingListEntryPartialUpdate = vi.fn().mockResolvedValue({})
+            const w = mountDialog([makeShoppingListEntry({id: 1, amount: 4, ingredient: undefined})])
+            await flushPromises()
+
+            const field = w.findComponent(ScalableNumberInput)
+            expect(field.exists()).toBe(true)
+            await field.find('[data-test="scale-double"]').trigger('click')
+
+            expect(apiMock.apiShoppingListEntryPartialUpdate).toHaveBeenCalledWith({id: 1, patchedShoppingListEntry: {amount: 8}})
+            w.unmount()
+        })
+
+        it('has one ÷ and one ×, not a second set in a row of buttons', async () => {
+            const w = mountDialog([makeShoppingListEntry({id: 1, amount: 4, ingredient: undefined})])
+            await flushPromises()
+
+            expect(document.body.querySelectorAll('.fa-divide')).toHaveLength(1)
+            expect(document.body.querySelectorAll('.fa-times')).toHaveLength(1)
+            w.unmount()
+        })
+
+        it('is not changed here for an entry that comes from a recipe\'s ingredient', async () => {
+            const w = mountDialog([makeShoppingListEntry({id: 2, amount: 4, ingredient: 5 as any})])
+            await flushPromises()
+
+            expect(w.findComponent(ScalableNumberInput).exists()).toBe(false)
+            w.unmount()
+        })
     })
 })

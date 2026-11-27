@@ -6,17 +6,7 @@
 
                 <v-card-text>
                     <p v-if="props.text">{{ props.text}}</p>
-                    <v-number-input :precision="2" v-model="mutableNumber" @update:modelValue="updateNumber('set')" control-variant="split" :min="0">
-                    </v-number-input>
-
-                    <v-btn-group divided class="d-flex">
-                        <v-btn variant="tonal" class="flex-grow-1" @click="updateNumber( 'half')">
-                            <i class="fas fa-divide"></i> 2
-                        </v-btn>
-                        <v-btn variant="tonal" class="flex-grow-1" @click="updateNumber('double')">
-                            <i class="fas fa-times"></i> 2
-                        </v-btn>
-                    </v-btn-group>
+                    <scalable-number-input v-model="mutableNumber" @update:model-value="notifyChange"></scalable-number-input>
 
                 </v-card-text>
                 <v-card-actions>
@@ -32,6 +22,7 @@
 
 import {defineComponent, onMounted, ref, watch} from 'vue'
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 
 const emit = defineEmits({
     change(payload: number) {
@@ -59,24 +50,8 @@ onMounted(() => {
     mutableNumber.value = props.number
 })
 
-/**
- * perform given operation on linked number
- * @param operation update mode
- */
-function updateNumber(operation: string) {
-    if (operation === 'half') {
-        mutableNumber.value = mutableNumber.value / 2
-    }
-    if (operation === 'double') {
-        mutableNumber.value = mutableNumber.value * 2
-    }
-    if (operation === 'add') {
-        mutableNumber.value = mutableNumber.value + 1
-    }
-    if (operation === 'sub') {
-        mutableNumber.value = mutableNumber.value - 1
-    }
-
+/** tell the parent the number as it is now */
+function notifyChange() {
     emit('change', mutableNumber.value)
 }
 </script>

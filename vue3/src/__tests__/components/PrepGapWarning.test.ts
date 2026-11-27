@@ -5,9 +5,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {defineComponent, h} from 'vue'
 import PrepGapWarning from '@/components/display/PrepGapWarning.vue'
 
@@ -17,12 +14,11 @@ describe('PrepGapWarning', () => {
 
     function mountWarning(names: string[], onRowClick = vi.fn()) {
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {PrepNotPlanned: 'Not planned: {names}'}}, missingWarn: false, fallbackWarn: false})
-        const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
         // a row that opens something when tapped, with the warning inside it
         const Row = defineComponent({render: () => h('div', {class: 'row', onClick: onRowClick}, [h(PrepGapWarning, {names})])})
         wrapper = mount(Row, {
             global: {
-                plugins: [i18n, vuetify],
+                plugins: [i18n],
                 // the menu's content is teleported and only rendered while open; render it in place so its text can be read
                 stubs: {VMenu: {template: '<div class="menu-stub"><slot /></div>'}},
             },

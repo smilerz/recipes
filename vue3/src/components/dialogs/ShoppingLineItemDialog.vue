@@ -83,20 +83,11 @@
                                 <shopping-lists-bar :shopping-lists="e.shoppingLists"></shopping-lists-bar>
                             </v-list-item-subtitle>
 
+                            <div class="d-flex flex-wrap align-center ga-2 mt-1">
+                                <!-- the amount, scaled with the shared field: ÷, −, +, × (an entry from a recipe's ingredient is not changed here) -->
+                                <scalable-number-input v-if="!e.ingredient" v-model="e.amount" density="compact" hide-details class="line-item-amount"
+                                                       @update:model-value="updateEntryAmount(e)"></scalable-number-input>
                             <v-btn-group divided border>
-                                <v-btn icon="" @click="e.amount = e.amount / 2; updateEntryAmount(e)" v-if="!e.ingredient">
-                                    <v-icon icon="fa-solid fa-divide"></v-icon>
-                                </v-btn>
-                                <v-btn icon="" @click="e.amount--; updateEntryAmount(e)" v-if="!e.ingredient">
-                                    <v-icon icon="fa-solid fa-minus"></v-icon>
-                                </v-btn>
-                                <v-btn icon="" @click="e.amount++; updateEntryAmount(e)" v-if="!e.ingredient">
-                                    <v-icon icon="fa-solid fa-plus"></v-icon>
-                                </v-btn>
-
-                                <v-btn icon="" @click="e.amount = e.amount * 2; updateEntryAmount(e)" v-if="!e.ingredient">
-                                    <v-icon icon="fa-solid fa-times"></v-icon>
-                                </v-btn>
                                 <v-btn color="edit" icon="$edit" v-if="!e.ingredient">
                                     <v-icon icon="$edit"></v-icon>
                                     <model-edit-dialog model="ShoppingListEntry" :item="e"
@@ -111,6 +102,7 @@
                                     <v-icon icon="$delete"></v-icon>
                                 </v-btn>
                             </v-btn-group>
+                            </div>
                         </v-list-item>
                     </template>
 
@@ -131,6 +123,7 @@
 import {computed, ref} from "vue";
 import {ApiApi, PatchedShoppingListEntry, ShoppingList, ShoppingListEntry, SupermarketCategory} from "@/openapi";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
+import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 import {IShoppingListFood} from "@/types/Shopping";
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
 import {DateTime} from "luxon";
@@ -231,6 +224,10 @@ function updateEntryAmount(entry: ShoppingListEntry) {
 </script>
 
 <style scoped>
+/* wide enough for the number between − and +; the buttons after it wrap below when the row is narrower */
+.line-item-amount {
+    flex: 0 0 300px;
+}
 
 
 </style>
