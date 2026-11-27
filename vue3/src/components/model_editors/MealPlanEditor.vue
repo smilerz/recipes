@@ -81,7 +81,7 @@
                                 </v-input>
 
                                 <ModelSelect model="MealType" :label="$t('Meal_Type')" :allow-create="true" v-model="editingObj.mealType"></ModelSelect>
-                                <v-number-input control-variant="split" :min="0" v-model="editingObj.servings" :label="$t('Servings')" :precision="2"></v-number-input>
+                                <scalable-number-input v-model="editingObj.servings" :label="$t('Servings')"></scalable-number-input>
                             </v-col>
 
                         </v-row>
@@ -135,6 +135,7 @@ import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageSt
 import ShoppingLineItem from "@/components/display/ShoppingLineItem.vue";
 import ShoppingListEntryInput from "@/components/inputs/ShoppingListEntryInput.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
+import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 import {useMealPlanStore} from "@/stores/MealPlanStore";
 import RecipeShoppingPreview from "@/components/display/RecipeShoppingPreview.vue";
 import MealPlanPrepSection from "@/components/display/MealPlanPrepSection.vue";

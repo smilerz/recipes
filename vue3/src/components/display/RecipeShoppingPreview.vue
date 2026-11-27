@@ -64,7 +64,7 @@
             </v-expansion-panel-text>
         </v-expansion-panel>
     </v-expansion-panels>
-    <v-number-input v-model="servings" class="mt-3" control-variant="split" :label="$t('Servings')" :precision="2" :disabled="loading || liveMode"></v-number-input>
+    <scalable-number-input v-model="servings" class="mt-3" :label="$t('Servings')" :disabled="loading || liveMode"></scalable-number-input>
     <v-row v-if="!liveMode" class="mt-1" no-gutters align="center">
         <v-spacer></v-spacer>
         <v-btn prepend-icon="$create" color="create" @click="createShoppingListRecipe()" :disabled="loading">{{ $t('Add_to_Shopping') }}</v-btn>
@@ -86,6 +86,7 @@ import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import PantryJarIndicator from "@/components/display/PantryJarIndicator.vue";
 import PrepToggleButton from "@/components/display/PrepToggleButton.vue";
 import PrepHelp from "@/components/display/PrepHelp.vue";
+import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 
 const emit = defineEmits(['created', 'make'])
 
