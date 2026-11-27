@@ -71,3 +71,12 @@ export function buildAgendaDays(plans: MealPlan[], start: Date, dayCount: number
     }
     return days
 }
+
+/** where an entry's recipe is, scaled to the servings planned (for the book button on a card or a row) */
+export function recipeLocation(plan: MealPlan) {
+    return {
+        name: 'RecipeViewPage',
+        params: {id: plan.recipe!.id},
+        query: plan.servings != undefined ? {servings: String(plan.servings)} : undefined,
+    }
+}

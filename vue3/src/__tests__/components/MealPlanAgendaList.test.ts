@@ -34,7 +34,7 @@ function mountList() {
         legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false,
         messages: {en: {
             Today: 'Today', load_more: 'Load more', LoadPrevious: 'Load previous', JumpToDate: 'Jump to date',
-            AgendaAddEntryFor: 'Add entry for {date}', PrepNotPlanned: 'Not planned: {names}', PrepStillToPlan: 'Still to plan: {names}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
+            AgendaAddEntryFor: 'Add entry for {date}', PrepNotPlanned: 'Not planned: {names}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
         }},
     })
     const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
@@ -264,13 +264,23 @@ describe('MealPlanAgendaList', () => {
             expect(warning.attributes('aria-label')).toBe('Not planned: Simple syrup, Lime cordial')
         })
 
-        // a phone has no hover, so the words are on the row itself and the icon is only the cue
-        it('says what is missing in words under the dish, which a phone can read', async () => {
+        // a phone has no hover, so the warning is a button that shows the words when pressed, not words on the row
+        it('is a button, and leaves the row without inline text', async () => {
             const w = mountList()
             await flushPromises()
             const entry = await addEntry(w, ['Simple syrup', 'Lime cordial'])
 
-            expect(entry.find('[data-test="agenda-entry-prep-gap-text"]').text()).toBe('Still to plan: Simple syrup, Lime cordial')
+            expect(entry.find('[data-test="agenda-entry-prep-gap"]').element.tagName).toBe('BUTTON')
+            expect(entry.find('[data-test="agenda-entry-prep-gap-text"]').exists()).toBe(false)
+            expect(entry.text()).not.toContain('Still to plan')
+        })
+
+        it('says what is missing in its popup', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, ['Simple syrup', 'Lime cordial'])
+
+            expect(entry.find('[data-test="prep-gap-text"]').text()).toBe('Not planned: Simple syrup, Lime cordial')
         })
 
         it('shows nothing when everything is planned', async () => {
@@ -282,12 +292,14 @@ describe('MealPlanAgendaList', () => {
             expect(entry.find('[data-test="agenda-entry-prep-gap-text"]').exists()).toBe(false)
         })
 
-        it('is not a button of its own: tapping the row opens the dish, whose Prep section has the answer', async () => {
+        it('pressing it does not open the dish; tapping elsewhere on the row still does', async () => {
             const w = mountList()
             await flushPromises()
             const entry = await addEntry(w, ['Simple syrup'])
 
-            expect(entry.find('[data-test="agenda-entry-prep-gap"]').element.tagName).not.toBe('BUTTON')
+            await entry.find('[data-test="agenda-entry-prep-gap"]').trigger('click')
+            expect(w.emitted('edit')).toBeUndefined()
+
             await entry.trigger('click')
             expect(w.emitted('edit')).toHaveLength(1)
         })

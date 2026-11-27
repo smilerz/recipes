@@ -6,7 +6,7 @@
 import {describe, it, expect} from 'vitest'
 import {DateTime} from 'luxon'
 import {makeMealPlan, makeMealType, makeRecipeOverview} from '@/__tests__/factories'
-import {buildAgendaDays} from '@/utils/mealplan_agenda'
+import {buildAgendaDays, recipeLocation} from '@/utils/mealplan_agenda'
 
 const at = (iso: string) => DateTime.fromISO(iso).toJSDate()
 const TODAY = at('2026-11-23T09:00')
@@ -123,5 +123,13 @@ describe('buildAgendaDays', () => {
         const plain = makeMealPlan({id: 2, mealType: makeMealType({name: 'Dinner', color: ''}), fromDate: at('2026-11-23T13:00')})
         const entries = buildAgendaDays([colored, plain], TODAY, 1, TODAY)[0].entries
         expect(entries.map(e => [e.mealTypeName, e.color])).toEqual(expect.arrayContaining([['Bar Menu', '#ff0000'], ['Dinner', null]]))
+    })
+})
+
+describe('recipeLocation', () => {
+    it('points at the entry\'s recipe, scaled to the servings planned', () => {
+        const plan = makeMealPlan({recipe: makeRecipeOverview({id: 7}), servings: 4})
+
+        expect(recipeLocation(plan)).toEqual({name: 'RecipeViewPage', params: {id: 7}, query: {servings: '4'}})
     })
 })

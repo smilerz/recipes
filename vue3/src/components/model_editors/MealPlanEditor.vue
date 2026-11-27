@@ -97,8 +97,6 @@
                 </v-tabs-window-item>
 
                 <v-tabs-window-item value="shopping">
-                    <closable-help-alert class="mb-2" :text="$t('MealPlanShoppingHelp')"></closable-help-alert>
-
                     <!-- Same reusable component either way - staging (not yet committed) shows the
                          recipe's ingredients with a commit button; live (already committed) shows the
                          real, editable ShoppingListEntry rows once they're loaded. -->

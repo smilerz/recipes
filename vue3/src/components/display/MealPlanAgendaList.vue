@@ -47,17 +47,12 @@
                               data-test="agenda-entry-photo"></recipe-image>
                 <div class="flex-grow-1 py-2 agenda-entry-text">
                     <div>{{ entry.title }}</div>
-                    <!-- what is missing, in words: a phone has no hover for the icon's label, and a screen reader already has that label -->
-                    <div v-if="prepGaps(entry.plan).length" class="text-caption text-warning" aria-hidden="true" data-test="agenda-entry-prep-gap-text">
-                        {{ $t('PrepStillToPlan', {names: prepGaps(entry.plan).join(', ')}) }}
-                    </div>
                     <div v-if="entry.range" class="text-caption text-medium-emphasis" data-test="agenda-entry-range">
                         {{ shortDate(entry.range.from) }} – {{ shortDate(entry.range.to) }}
                     </div>
                 </div>
-                <!-- a sub-recipe of this dish is not planned: tapping the row opens the dish, whose Prep section lists it -->
-                <v-icon v-if="prepGaps(entry.plan).length" icon="fa-solid fa-triangle-exclamation" color="warning" size="small" class="ms-2" role="img"
-                        :aria-label="$t('PrepNotPlanned', {names: prepGaps(entry.plan).join(', ')})" data-test="agenda-entry-prep-gap"></v-icon>
+                <!-- a sub-recipe of this dish is not planned: pressing the warning says which -->
+                <prep-gap-warning v-if="prepGaps(entry.plan).length" :names="prepGaps(entry.plan)" class="ms-1" data-test="agenda-entry-prep-gap"></prep-gap-warning>
                 <v-icon v-if="entry.plan.shopping" icon="$shopping" size="small" class="ms-2"></v-icon>
                 <!-- its own target: the row opens the entry, this opens the recipe in a new tab -->
                 <v-btn v-if="entry.plan.recipe" icon="$recipes" variant="text" class="ms-1" :href="recipeHref(entry.plan)" target="_blank" rel="noopener"
@@ -77,9 +72,10 @@ import {computed, nextTick, onMounted, ref} from "vue";
 import {DateTime} from "luxon";
 import {useRouter} from "vue-router";
 import RecipeImage from "@/components/display/RecipeImage.vue";
+import PrepGapWarning from "@/components/display/PrepGapWarning.vue";
 import {MealPlan} from "@/openapi";
 import {useMealPlanStore} from "@/stores/MealPlanStore";
-import {buildAgendaDays} from "@/utils/mealplan_agenda";
+import {buildAgendaDays, recipeLocation} from "@/utils/mealplan_agenda";
 
 const emit = defineEmits<{
     add: [date: Date],
@@ -120,11 +116,7 @@ function shortDate(date: Date): string {
 
 /** where the entry's recipe is, scaled to the servings planned */
 function recipeHref(plan: MealPlan): string {
-    return router.resolve({
-        name: 'RecipeViewPage',
-        params: {id: plan.recipe!.id},
-        query: plan.servings != undefined ? {servings: String(plan.servings)} : undefined,
-    }).href
+    return router.resolve(recipeLocation(plan)).href
 }
 
 function scrollToAnchor() {
@@ -248,6 +240,11 @@ defineExpose({jumpTo})
 .agenda-entry:focus-visible {
     outline: 2px solid rgb(var(--v-theme-primary));
     outline-offset: -2px;
+}
+
+/* a recipe without an image is a v-img, which is a flexible box and would grow to share the row with the title: pin it to its square */
+.agenda-entry-photo {
+    flex: 0 0 56px;
 }
 
 .agenda-entry-text {

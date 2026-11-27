@@ -226,6 +226,19 @@ describe('MealPlanEditor', () => {
         w.unmount()
     })
 
+    // the box said nothing about what is on the tab (how entries relate to a plan, and a setting elsewhere), so it was taken out
+    it('has no help box on the Shopping tab', async () => {
+        const w = mountEditor(makeMealPlan({id: 8, shopping: false}))
+        await flushPromises()
+        ;(w.vm as any).tab = 'shopping'
+        await flushPromises()
+
+        const tabContent = w.find('.stub-recipe-shopping-preview').element.parentElement!
+        expect(tabContent.querySelector('.stub-help-alert')).toBeNull()
+
+        w.unmount()
+    })
+
     it('tells the Shopping tab which sub-recipes the Prep section makes', async () => {
         prepMade = [2]
         const w = mountEditor(makeMealPlan({id: 8, shopping: false}))
