@@ -1691,7 +1691,7 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
     servings = CustomDecimalField()
     shopping = serializers.SerializerMethodField('in_shopping')
     # DEPRECATED: the silent server-side add to shopping on create. The web app no longer sends it (its preview commits the
-    # chosen entries instead). Decommission: two minor releases after the release that first ships this note.
+    # chosen entries instead). Remove on or after 2026-12-28 (30 days after this note first ships).
     addshopping = serializers.BooleanField(write_only=True, required=False)
 
     to_date = serializers.DateTimeField(required=False)

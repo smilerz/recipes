@@ -104,7 +104,7 @@ class RecipeShoppingEditor():
         # Without explicit ingredients this is the silent "auto add": the recipe's own lines plus every related recipe's, so a food that
         # is itself a recipe is both bought and made. DEPRECATED - the web app no longer calls it this way (its preview asks
         # make or buy per food and commits the chosen ingredients). Kept for API clients and bulk Auto-plan.
-        # Decommission: two minor releases after the release that first ships this note.
+        # Remove on or after 2026-12-28 (30 days after this note first ships).
         ingredients = kwargs.get('ingredients', None)
         exclude_onhand = not ingredients and self._exclude_onhand
         if servings := kwargs.get('servings', None):
