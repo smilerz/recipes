@@ -12,18 +12,7 @@
         :editing-object="editingObj">
         <v-card-text>
             <v-form :disabled="loading">
-                <v-number-input v-model="editingObj.amount" control-variant="split" :precision="2">
-                    <template #prepend>
-                        <v-btn icon="" @click="editingObj.amount = editingObj.amount / 2">
-                            <v-icon icon="fa-solid fa-divide"></v-icon>
-                        </v-btn>
-                    </template>
-                    <template #append>
-                        <v-btn icon="" @click="editingObj.amount = editingObj.amount * 2">
-                            <v-icon icon="fa-solid fa-times"></v-icon>
-                        </v-btn>
-                    </template>
-                </v-number-input>
+                <scalable-number-input v-model="editingObj.amount"></scalable-number-input>
                 <model-select model="Unit" allow-create v-model="editingObj.unit"></model-select>
                 <model-select model="Food" allow-create v-model="editingObj.food"></model-select>
             </v-form>
@@ -39,6 +28,7 @@ import {ShoppingListEntry} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
+import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 
 const props = defineProps({
     item: {type: {} as PropType<ShoppingListEntry>, required: false, default: null},

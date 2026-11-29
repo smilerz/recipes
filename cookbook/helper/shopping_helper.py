@@ -50,6 +50,14 @@ class RecipeShoppingEditor():
     def _servings_factor(self):
         return Decimal(self.servings) / Decimal(self._recipe_servings)
 
+    def _step_recipe_scale(self, ingredient):
+        """ingredients of a recipe embedded in a step are scaled by that step's step_recipe_scale (summed when embedded in several steps)"""
+        recipe_id = Recipe.objects.filter(steps__ingredients=ingredient).values_list('id', flat=True).first()
+        if recipe_id is None or not isinstance(self.recipe, Recipe) or recipe_id == self.recipe.id:
+            return Decimal(1)
+        scales = self.recipe.steps.filter(step_recipe_id=recipe_id).values_list('step_recipe_scale', flat=True)
+        return sum(scales) if scales else Decimal(1)
+
     @staticmethod
     def get_shopping_list_recipe(id, user, space):
         # TODO this sucks since it wont find SLR's that no longer have any entries
@@ -93,6 +101,10 @@ class RecipeShoppingEditor():
         return self.created_by.userpreference.mealplan_autoexclude_onhand
 
     def create(self, **kwargs):
+        # Without explicit ingredients this is the silent "auto add": the recipe's own lines plus every related recipe's, so a food that
+        # is itself a recipe is both bought and made. DEPRECATED - the web app no longer calls it this way (its preview asks
+        # make or buy per food and commits the chosen ingredients). Kept for API clients and bulk Auto-plan.
+        # Remove on or after 2026-12-28 (30 days after this note first ships).
         ingredients = kwargs.get('ingredients', None)
         exclude_onhand = not ingredients and self._exclude_onhand
         if servings := kwargs.get('servings', None):
@@ -152,7 +164,7 @@ class RecipeShoppingEditor():
 
         for sle in ShoppingListEntry.objects.filter(list_recipe=self._shopping_list_recipe):
             if sle.ingredient:  # TODO temporarily dont scale manual entries until ingredient_amount or some other base amount has been migrated to SLE
-                sle.amount = sle.ingredient.amount * Decimal(self._servings_factor)
+                sle.amount = sle.ingredient.amount * Decimal(self._servings_factor) * self._step_recipe_scale(sle.ingredient)
                 sle.save()
         self._shopping_list_recipe.servings = self.servings
         self._shopping_list_recipe.save()
@@ -180,7 +192,7 @@ class RecipeShoppingEditor():
                 food=i.food,
                 unit=i.unit,
                 ingredient=i,
-                amount=i.amount * Decimal(self._servings_factor),
+                amount=i.amount * Decimal(self._servings_factor) * self._step_recipe_scale(i),
                 created_by=self.created_by,
                 space=self.space,
             )

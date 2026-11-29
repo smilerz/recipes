@@ -6,17 +6,7 @@
 
             <v-card-text>
                 <p v-if="props.text">{{ props.text }}</p>
-                <v-number-input :precision="2" v-model="mutableNumber" @update:modelValue="updateNumber('set')" control-variant="split" :min="0">
-                </v-number-input>
-
-                <v-btn-group divided class="d-flex">
-                    <v-btn variant="tonal" class="flex-grow-1" @click="updateNumber( 'half')">
-                        <i class="fas fa-divide"></i> 2
-                    </v-btn>
-                    <v-btn variant="tonal" class="flex-grow-1" @click="updateNumber('double')">
-                        <i class="fas fa-times"></i> 2
-                    </v-btn>
-                </v-btn-group>
+                <scalable-number-input v-model="mutableNumber" @update:model-value="notifyChange"></scalable-number-input>
 
                 <template v-if="props.recipe.diameter">
                     <v-number-input class="mt-4" :label="$t('Diameter')" v-model="diameter" @update:modelValue="changeDiameter">
@@ -28,7 +18,7 @@
 
             </v-card-text>
             <v-card-actions>
-                <v-btn color="warning" prepend-icon="$reset" @click="mutableNumber=props.recipe?.servings ?? 1; diameter = props.recipe?.diameter ?? 0; updateNumber('set')">{{ $t('Reset') }}</v-btn>
+                <v-btn color="warning" prepend-icon="$reset" @click="mutableNumber=props.recipe?.servings ?? 1; diameter = props.recipe?.diameter ?? 0; notifyChange()">{{ $t('Reset') }}</v-btn>
                 <v-btn color="save" prepend-icon="$save" @click="emit('confirm', mutableNumber); dialog=false">{{ $t('Save') }}</v-btn>
             </v-card-actions>
         </v-card>
@@ -41,6 +31,7 @@
 import {defineComponent, onMounted, PropType, ref, watch} from 'vue'
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
 import {Recipe} from "@/openapi";
+import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 
 const emit = defineEmits({
     change(payload: number) {
@@ -70,24 +61,8 @@ onMounted(() => {
     mutableNumber.value = props.number
 })
 
-/**
- * perform given operation on linked number
- * @param operation update mode
- */
-function updateNumber(operation: string) {
-    if (operation === 'half') {
-        mutableNumber.value = mutableNumber.value / 2
-    }
-    if (operation === 'double') {
-        mutableNumber.value = mutableNumber.value * 2
-    }
-    if (operation === 'add') {
-        mutableNumber.value = mutableNumber.value + 1
-    }
-    if (operation === 'sub') {
-        mutableNumber.value = mutableNumber.value - 1
-    }
-
+/** tell the parent the number as it is now */
+function notifyChange() {
     emit('change', mutableNumber.value)
 }
 
@@ -98,7 +73,7 @@ function updateNumber(operation: string) {
 function changeDiameter(value: number) {
     if (props.recipe && props.recipe.diameter && props.recipe.diameter > 0) {
         mutableNumber.value = (props.recipe.servings ? props.recipe.servings : 1) * Math.round(Math.pow(value / props.recipe?.diameter!, 2) * 100) / 100
-        updateNumber('set')
+        notifyChange()
     }
 }
 

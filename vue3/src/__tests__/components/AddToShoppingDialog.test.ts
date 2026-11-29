@@ -88,18 +88,17 @@ describe('AddToShoppingDialog', () => {
         expect(apiMock.apiRecipeRetrieve).toHaveBeenCalledWith({ id: 1 })
     })
 
-    it('forwards recipe, mealPlan, showSkipPreview and onBeforeCommit to the shared preview', async () => {
+    it('forwards recipe, mealPlan and onBeforeCommit to the shared preview', async () => {
         apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1, steps: [makeStep({ ingredients: [makeIngredient()] })], servings: 4 }))
         apiMock.apiRecipeRelatedList.mockResolvedValue([])
         const onBeforeCommit = vi.fn()
         const mealPlan = { id: 5 }
 
-        const wrapper = mountDialog(undefined, { mealPlan, showSkipPreview: true, onBeforeCommit })
+        const wrapper = mountDialog(undefined, { mealPlan, onBeforeCommit })
         await flushPromises()
 
         const preview = wrapper.findComponent(RecipeShoppingPreview)
         expect(preview.props('mealPlan')).toEqual(mealPlan)
-        expect(preview.props('showSkipPreview')).toBe(true)
         expect(preview.props('onBeforeCommit')).toBe(onBeforeCommit)
     })
 

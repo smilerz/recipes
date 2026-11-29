@@ -34,7 +34,7 @@ function mountList() {
         legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false,
         messages: {en: {
             Today: 'Today', load_more: 'Load more', LoadPrevious: 'Load previous', JumpToDate: 'Jump to date',
-            AgendaAddEntryFor: 'Add entry for {date}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
+            AgendaAddEntryFor: 'Add entry for {date}', PrepNotPlanned: 'Not planned: {names}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
         }},
     })
     const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
@@ -46,6 +46,8 @@ function mountList() {
             // the menu's content is teleported and only rendered while open; render it in place so its Today button can be reached
             stubs: {
                 VMenu: {name: 'VMenu', props: ['modelValue'], emits: ['update:modelValue'], template: '<div class="menu-stub" :data-open="String(modelValue)"><slot /></div>'},
+                // the real one needs a crop component and image; the list only decides where it goes, how big it is and that tapping it is not a lightbox
+                RecipeImage: {props: {recipe: Object, width: String, height: String, rounded: String, disableLightbox: Boolean}, template: '<div class="stub-recipe-image" :data-recipe="recipe?.id" :data-width="width" :data-height="height" :data-lightbox-disabled="String(disableLightbox)"/>'},
                 VDatePicker: {name: 'VDatePicker', props: ['modelValue'], emits: ['update:modelValue'], template: '<div class="date-picker-stub" />'},
             },
         },
@@ -240,6 +242,116 @@ describe('MealPlanAgendaList', () => {
         store.plans.set(1, makeMealPlan({id: 1, fromDate: at('2026-11-24T12:00')}))
         await flushPromises()
         expect(w.find('[data-test="agenda-entry-range"]').exists()).toBe(false)
+    })
+
+    // a dish with a sub-recipe nobody has planned (the syrup of a daiquiri) says so, so it is not found out on the day
+    describe('the warning on a dish with a sub-recipe that is not planned', () => {
+        const addEntry = async (w: any, gaps: string[] | null) => {
+            const store = useMealPlanStore()
+            store.plans.set(1, makeMealPlan({id: 1, recipe: makeRecipeOverview({id: 7, name: 'Daiquiri'}), fromDate: at('2026-11-24T12:00')}))
+            if (gaps) store.prepGaps = new Map([[1, gaps]])
+            await flushPromises()
+            return days(w)[1].find('[data-test="agenda-entry"]')
+        }
+
+        it('shows a warning that names what is missing', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, ['Simple syrup', 'Lime cordial'])
+
+            const warning = entry.find('[data-test="agenda-entry-prep-gap"]')
+            expect(warning.exists()).toBe(true)
+            expect(warning.attributes('aria-label')).toBe('Not planned: Simple syrup, Lime cordial')
+        })
+
+        // a phone has no hover, so the warning is a button that shows the words when pressed, not words on the row
+        it('is a button, and leaves the row without inline text', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, ['Simple syrup', 'Lime cordial'])
+
+            expect(entry.find('[data-test="agenda-entry-prep-gap"]').element.tagName).toBe('BUTTON')
+            expect(entry.find('[data-test="agenda-entry-prep-gap-text"]').exists()).toBe(false)
+            expect(entry.text()).not.toContain('Still to plan')
+        })
+
+        it('says what is missing in its popup', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, ['Simple syrup', 'Lime cordial'])
+
+            expect(entry.find('[data-test="prep-gap-text"]').text()).toBe('Not planned: Simple syrup, Lime cordial')
+        })
+
+        it('shows nothing when everything is planned', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, null)
+
+            expect(entry.find('[data-test="agenda-entry-prep-gap"]').exists()).toBe(false)
+            expect(entry.find('[data-test="agenda-entry-prep-gap-text"]').exists()).toBe(false)
+        })
+
+        it('pressing it does not open the dish; tapping elsewhere on the row still does', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, ['Simple syrup'])
+
+            await entry.find('[data-test="agenda-entry-prep-gap"]').trigger('click')
+            expect(w.emitted('edit')).toBeUndefined()
+
+            await entry.trigger('click')
+            expect(w.emitted('edit')).toHaveLength(1)
+        })
+    })
+
+    describe('the photo at the start of an entry', () => {
+        const addEntry = async (w: any, overrides: Record<string, unknown> = {}) => {
+            const store = useMealPlanStore()
+            store.plans.set(1, makeMealPlan({id: 1, recipe: makeRecipeOverview({id: 7, name: 'Cider Margarita'}), fromDate: at('2026-11-24T12:00'), ...overrides}))
+            await flushPromises()
+            return days(w)[1].find('[data-test="agenda-entry"]')
+        }
+
+        it('shows the recipe\'s photo before the title', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w)
+            const photo = entry.find('[data-test="agenda-entry-photo"]')
+
+            expect(photo.exists()).toBe(true)
+            expect(photo.attributes('data-recipe')).toBe('7')
+            // document order: the photo comes before the text block
+            const html = entry.html()
+            expect(html.indexOf('agenda-entry-photo')).toBeLessThan(html.indexOf('agenda-entry-text'))
+        })
+
+        it('is square', async () => {
+            const w = mountList()
+            await flushPromises()
+            const photo = (await addEntry(w)).find('[data-test="agenda-entry-photo"]')
+
+            expect(photo.attributes('data-width')).toBe(photo.attributes('data-height'))
+            expect(photo.attributes('data-width')).toBeTruthy()
+        })
+
+        it('is not a lightbox, so tapping it opens the entry like the rest of the row', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w)
+
+            expect(entry.find('[data-test="agenda-entry-photo"]').attributes('data-lightbox-disabled')).toBe('true')
+            await entry.find('[data-test="agenda-entry-photo"]').trigger('click')
+            expect(w.emitted('edit')).toHaveLength(1)
+        })
+
+        it('keeps the spot for an entry without a recipe, so the titles line up', async () => {
+            const w = mountList()
+            await flushPromises()
+            const entry = await addEntry(w, {recipe: undefined, title: 'Leftovers'})
+
+            expect(entry.find('[data-test="agenda-entry-photo"]').exists()).toBe(true)
+        })
     })
 
     describe('the book button on an entry', () => {

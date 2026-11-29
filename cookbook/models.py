@@ -526,6 +526,9 @@ class UserPreference(models.Model, PermissionModelMixin):
     comments = models.BooleanField(default=COMMENT_PREF_DEFAULT)
     shopping_auto_sync = models.IntegerField(default=5)
     mealplan_autoadd_shopping = models.BooleanField(default=False)
+    # DEPRECATED (the silent server-side add to shopping, RecipeShoppingEditor.create without ingredients, is deprecated and
+    # the web app no longer uses it: its preview always asks what to add). Still honoured for API clients that call it.
+    # Remove on or after 2026-12-28 (30 days after this note first ships).
     mealplan_autoexclude_onhand = models.BooleanField(default=True)
     mealplan_autoinclude_related = models.BooleanField(default=True)
     # DEPRECATED (retired FR-H3 → manual "+pantry" chip on checked-off shopping rows) — do not use.

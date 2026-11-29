@@ -77,3 +77,13 @@ describe('useFilterPlacement — default fallback', () => {
         expect(composable.isInlineSelected('_keywordsGroup')).toBe(false)
     })
 })
+
+// A new filter nobody places is one nobody finds: "On meal plan" is in the panel from the start
+describe('default filter placement', () => {
+    it('offers On meal plan in the drawer by default, next to Make now', async () => {
+        const {DEFAULT_DRAWER_FILTERS} = await import('@/composables/useFilterPlacement')
+
+        expect(DEFAULT_DRAWER_FILTERS).toContain('planned')
+        expect(DEFAULT_DRAWER_FILTERS.indexOf('planned')).toBe(DEFAULT_DRAWER_FILTERS.indexOf('makenow') + 1)
+    })
+})

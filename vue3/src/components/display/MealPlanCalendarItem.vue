@@ -10,12 +10,19 @@
                 <div class="flex-column" v-if="detailedItems">
                     <recipe-image :height="itemHeight" :width="itemHeight" :recipe="mealPlan.recipe ?? undefined"></recipe-image>
                 </div>
-                <div class="flex-column flex-grow-0 pa-1 title-wrap">
-                    <span class="font-light" :class="{'three-line-text': detailedItems,'one-line-text': !detailedItems,}">
-                       <i class="fas fa-shopping-cart fa-xs float-left" v-if="mealPlan.shopping"/>
+                <div class="flex-column flex-grow-0 pa-1 title-wrap"
+                     :class="{'title-wrap-compact': !detailedItems && mealPlan.recipe && !mealPlan.shopping, 'title-wrap-compact-both': !detailedItems && mealPlan.recipe && mealPlan.shopping}">
+                    <span class="font-light" :class="{'two-line-text': detailedItems,'one-line-text': !detailedItems,}">
+                        <prep-gap-warning v-if="prepGaps.length" :names="prepGaps" class="float-left me-1 calendar-gap" data-test="calendar-prep-gap"></prep-gap-warning>
                         {{ itemTitle }}
                     </span>
                 </div>
+            </div>
+            <!-- the card's bottom right: the shopping cart, then the book that opens the recipe in a new tab (the card itself opens the entry) -->
+            <div class="calendar-corner calendar-corner-right d-flex align-center">
+                <i class="fas fa-shopping-cart text-medium-emphasis me-1" v-if="mealPlan.shopping" data-test="calendar-cart"/>
+                <v-btn v-if="mealPlan.recipe" icon="$recipes" variant="text" size="x-small" density="comfortable" :href="recipeHref" target="_blank" rel="noopener"
+                       :aria-label="$t('OpenRecipe', {name: itemTitle})" data-test="calendar-entry-recipe" @click.stop @mousedown.stop></v-btn>
             </div>
             <model-edit-dialog model="MealPlan" :item="mealPlan" @delete="(args: MealPlan) => emit('delete', args)"></model-edit-dialog>
         </v-card-text>
@@ -29,6 +36,10 @@ import {IMealPlanNormalizedCalendarItem} from "@/types/MealPlan";
 import RecipeImage from "@/components/display/RecipeImage.vue";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import {MealPlan} from "@/openapi";
+import {useMealPlanStore} from "@/stores/MealPlanStore";
+import PrepGapWarning from "@/components/display/PrepGapWarning.vue";
+import {recipeLocation} from "@/utils/mealplan_agenda";
+import {useRouter} from "vue-router";
 
 const emit = defineEmits({
     onDragStart: (value: IMealPlanNormalizedCalendarItem, event: DragEvent) => {
@@ -50,6 +61,14 @@ const mealPlan = computed(() => {
     return props.value.originalItem.mealPlan
 })
 
+// the sub-recipes of this dish that nobody has planned, by name
+const prepGaps = computed(() => mealPlan.value.id != undefined ? useMealPlanStore().prepGaps.get(mealPlan.value.id) ?? [] : [])
+
+const router = useRouter()
+
+// where the recipe is, scaled to the servings planned
+const recipeHref = computed(() => mealPlan.value.recipe != undefined ? router.resolve(recipeLocation(mealPlan.value)).href : undefined)
+
 const itemTitle = computed(() => {
     if (mealPlan.value.recipe != undefined) {
         return mealPlan.value.recipe.name
@@ -64,6 +83,32 @@ const itemTitle = computed(() => {
 </script>
 
 <style scoped>
+
+/* the card's bottom right holds the cart and the book */
+.calendar-corner {
+    position: absolute;
+    bottom: 2px;
+    line-height: 1;
+}
+
+.calendar-corner-right {
+    right: 2px;
+}
+
+/* a one-row card has no bottom row, so its title leaves room at the right for the book, and for the cart as well when there is one */
+.title-wrap-compact {
+    padding-right: 24px !important;
+}
+
+.title-wrap-compact-both {
+    padding-right: 44px !important;
+}
+
+/* the warning's button is as tall as the text, so it does not stretch the card's one row */
+.calendar-gap {
+    height: 1.2em;
+    width: 1.2em;
+}
 
 .title-wrap {
     min-width: 0;

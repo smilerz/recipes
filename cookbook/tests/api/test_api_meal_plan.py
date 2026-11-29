@@ -90,6 +90,37 @@ def test_list_space(obj_1, obj_2, u1_s1, u1_s2, space_2):
         reverse(LIST_URL)).content)['results']) == 0
 
 
+def test_list_filter_by_recipe(obj_1, u1_s1, space_1, meal_type):
+    """?recipe=<id> returns only the entries of that recipe; repeated it returns the entries of any of them"""
+    with scopes_disabled():
+        other = RecipeFactory(space=space_1)
+        third = RecipeFactory(space=space_1)
+        MealPlan.objects.create(recipe=other, space=space_1, meal_type=meal_type, from_date=obj_1.from_date, to_date=obj_1.to_date,
+                                created_by=obj_1.created_by, servings=1)
+        MealPlan.objects.create(recipe=third, space=space_1, meal_type=meal_type, from_date=obj_1.from_date, to_date=obj_1.to_date,
+                                created_by=obj_1.created_by, servings=1)
+
+    def recipe_ids(query):
+        return sorted(e['recipe']['id'] for e in json.loads(u1_s1.get(f'{reverse(LIST_URL)}?{query}').content)['results'])
+
+    assert len(recipe_ids('')) == 3
+    assert recipe_ids(f'recipe={obj_1.recipe_id}') == [obj_1.recipe_id]
+    assert recipe_ids(f'recipe={other.id}&recipe={third.id}') == sorted([other.id, third.id])
+    assert recipe_ids('recipe=0') == []
+
+
+def test_partial_update_of_an_entry_on_the_shopping_list_without_servings(obj_1, u1_s1, space_1):
+    """Changing only the note of an entry that is on the shopping list must not require (or reset) its servings"""
+    from cookbook.models import ShoppingListRecipe
+    with scopes_disabled():
+        ShoppingListRecipe.objects.create(mealplan=obj_1, recipe=obj_1.recipe, servings=obj_1.servings, space=space_1, created_by=obj_1.created_by)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'note': 'for Daiquiri 11/26'}, content_type='application/json')
+
+    assert r.status_code == 200
+    assert json.loads(r.content)['note'] == 'for Daiquiri 11/26'
+
+
 def test_list_filter(obj_1, u1_s1):
     r = u1_s1.get(reverse(LIST_URL))
     assert r.status_code == 200

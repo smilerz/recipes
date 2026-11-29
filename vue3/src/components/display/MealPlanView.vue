@@ -155,6 +155,10 @@ watch(calendarDate, () => {
     refreshVisiblePeriod(false)
 })
 
+// whenever the plan changes (loaded, added to by the editor, deleted) work out which dishes have a sub-recipe nobody planned,
+// for the warning on the day list and the calendar
+watch(() => useMealPlanStore().planList, () => useMealPlanStore().refreshPrepGaps(), {immediate: true})
+
 // the day list loads the days it shows itself; only the calendar needs its period loaded
 onMounted(() => {
     if (!showList.value) refreshVisiblePeriod(true)

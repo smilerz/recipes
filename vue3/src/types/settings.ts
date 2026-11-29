@@ -19,8 +19,8 @@ export type DeviceSettings = {
     mealplan_view: 'auto' | 'list' | 'calendar'
     mealplan_displayPeriod: string
     mealplan_displayPeriodCount: number
-    // Browser-remembered fast-path: skip the editable add-to-shopping preview and add directly
-    // when a meal plan opts into shopping (D11 P2a). Off = show the preview.
+    // DEPRECATED (the silent server-side add behind it is deprecated; the preview is always shown) - ignored.
+    // Kept so a value already stored in a browser still loads; remove on or after 2026-12-28 (30 days after this ships).
     mealplan_shopping_skipPreview: boolean
     mealplan_startingDayOfWeek: number
     mealplan_displayWeekNumbers: boolean

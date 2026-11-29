@@ -37,6 +37,7 @@
                     <keywords-component variant="flat" class="ms-1" :keywords="recipe.keywords"></keywords-component>
                     <private-recipe-badge :users="recipe.shared" v-if="recipe._private"></private-recipe-badge>
                     <v-rating v-model="recipe.rating" size="x-small" v-if="recipe.rating" half-increments readonly></v-rating>
+                    <recipe-planned-chip v-if="recipe.id && useUserPreferenceStore().isAuthenticated" :recipe="recipe" class="ms-2 mb-1"></recipe-planned-chip>
                     <v-sheet class="ps-2 text-disabled">
                         {{ recipe.description }}
                     </v-sheet>
@@ -105,6 +106,8 @@
                             <v-rating v-model="recipe.rating" size="x-small" v-if="recipe.rating" readonly></v-rating>
 
                             <keywords-component variant="flat" class="mt-4" :keywords="recipe.keywords"></keywords-component>
+
+                            <recipe-planned-chip v-if="recipe.id && useUserPreferenceStore().isAuthenticated" :recipe="recipe" class="mt-2"></recipe-planned-chip>
 
                         </v-card-text>
 
@@ -223,6 +226,7 @@ import NumberScalerDialog from "@/components/inputs/NumberScalerDialog.vue"
 import StepsOverview from "@/components/display/StepsOverview.vue";
 import RecipeActivity from "@/components/display/RecipeActivity.vue";
 import RecipeContextMenu from "@/components/inputs/RecipeContextMenu.vue";
+import RecipePlannedChip from "@/components/display/RecipePlannedChip.vue";
 import KeywordsComponent from "@/components/display/KeywordsBar.vue";
 import RecipeImage from "@/components/display/RecipeImage.vue";
 import RecipeImageStrip from "@/components/display/RecipeImageStrip.vue";

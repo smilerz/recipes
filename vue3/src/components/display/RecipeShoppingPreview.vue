@@ -1,50 +1,71 @@
 <template>
     <model-select v-if="!liveMode" model="ShoppingList" mode="tags" :hint="$t('LeaveEmptyForDefaultList')" v-model="selectedShoppingLists"></model-select>
-    <v-expansion-panels variant="accordion" v-model="panel">
-        <v-expansion-panel v-for="r in dialogRecipes" :key="r.recipe.id!" :value="r.recipe.id!">
+    <!-- every related recipe has a Prep button: on the food's own line, or on a row of its own for a recipe a step embeds. Pressing it turns the
+         row into the recipe's ingredients, in place; the button then says Shop (back to the shopping line) or Skip (nothing is added). -->
+    <prep-help v-if="relatedRecipes.length && !liveMode && madeRecipeIds === undefined" class="d-flex flex-wrap justify-end mt-1"></prep-help>
+    <v-expansion-panels variant="accordion" v-model="panel" class="mt-2">
+        <v-expansion-panel v-for="r in panels" :key="r.recipe.id!" :value="r.recipe.id!">
             <v-expansion-panel-title>{{ r.recipe.name }}</v-expansion-panel-title>
             <v-expansion-panel-text>
                 <v-table density="compact">
                     <tbody>
-                    <tr v-for="e in r.entries" :key="e.ingredient?.id ?? e.entryId" @click="liveMode ? toggleEntry(e) : (e.checked = !e.checked)" class="cursor-pointer">
-                        <td style="width: 1%; text-wrap: nowrap" class="pa-0">
-                            <v-checkbox-btn v-if="!liveMode" v-model="e.checked" color="success"></v-checkbox-btn>
-                            <v-checkbox-btn v-else :model-value="e.checked" color="success" @click.stop="toggleEntry(e)"></v-checkbox-btn>
+                    <tr v-for="item in r.items" :key="item.key"
+                        :data-test="item.type === 'recipe' ? 'prep-row' : item.type === 'ingredient' ? 'prep-ingredient' : 'shopping-row'"
+                        :data-recipe-id="item.recipeId" :data-food-id="item.entry?.food?.id"
+                        :class="item.type === 'recipe' ? 'prep-recipe-row' : 'cursor-pointer'"
+                        @click="item.entry && (liveMode ? toggleEntry(item.entry) : (item.entry.checked = !item.entry.checked))">
+                        <td v-if="item.type === 'recipe'" colspan="4" class="py-1">
+                            <div class="d-flex align-center">
+                                <span class="flex-grow-1 font-weight-medium">{{ item.row!.stepNumber ? $t('StepRecipeRow', {n: item.row!.stepNumber, name: item.row!.recipe.name}) : item.row!.recipe.name }}</span>
+                                <span v-if="item.row!.locked" class="text-caption text-medium-emphasis me-2">{{ $t('AlreadyPlanned') }}</span>
+                                <prep-toggle-button :model-value="item.row!.on" :kind="item.row!.kind" :name="item.row!.recipe.name" :disabled="item.row!.locked"
+                                                    @update:model-value="setMake(item.row!.recipe.id!, $event)"></prep-toggle-button>
+                            </div>
                         </td>
-                        <td style="width: 1%; text-wrap: nowrap" class="pr-1"
-                            v-html="calculateFoodAmount(e.amount, ingredientFactor, useUserPreferenceStore().userSettings.useFractions)"></td>
-                        <td style="width: 1%; text-wrap: nowrap" class="pr-1">
-                            <template v-if="e.unit"> {{ ingredientToUnitString(e.ingredient!, ingredientFactor) }}</template>
-                        </td>
-                        <td>
-                            <template v-if="e.food"> {{ ingredientToFoodString(e.ingredient!, ingredientFactor) }}</template>
-                            <!-- Surface why an on-hand row is pre-unchecked: the pantry jar signals it's
-                                 already stocked (with expiry tint); a distinct swap icon + the first
-                                 available substitute's name signals a substitute covers it instead -
-                                 not the same as having the food itself, so it gets its own icon/color
-                                 (mirrors IngredientsTable.vue's identical distinction). Both stay
-                                 overridable via the row checkbox (D11 P1). -->
-                            <pantry-jar-indicator v-if="parseBooleanAnnotation(e.food?.inInventory)" :in-inventory="true"
-                                                  :earliest-expiry="e.food?.earliestExpiry" size="x-small" class="ml-1"></pantry-jar-indicator>
-                            <v-icon v-else-if="e.food?.substituteOnhand" icon="fa-solid fa-right-left" color="warning" size="x-small" class="ml-1"
-                                    :aria-label="substituteAvailableLabel(e.food, $t)"></v-icon>
-                            <span v-if="!parseBooleanAnnotation(e.food?.inInventory) && e.food?.substituteOnhand" class="text-caption text-medium-emphasis ml-1">
-                                ({{ e.food?.availableSubstitutes?.[0]?.name }})
-                            </span>
-                        </td>
+                        <template v-else>
+                            <td style="width: 1%; text-wrap: nowrap" class="pa-0" :class="{'ps-4': item.type === 'ingredient'}">
+                                <v-checkbox-btn v-if="!liveMode" v-model="item.entry!.checked" color="success"></v-checkbox-btn>
+                                <v-checkbox-btn v-else :model-value="item.entry!.checked" color="success" @click.stop="toggleEntry(item.entry!)"></v-checkbox-btn>
+                            </td>
+                            <td style="width: 1%; text-wrap: nowrap" class="pr-1"
+                                v-html="calculateFoodAmount(item.entry!.amount, entryFactor(item.entry!), useUserPreferenceStore().userSettings.useFractions)"></td>
+                            <td style="width: 1%; text-wrap: nowrap" class="pr-1">
+                                <template v-if="item.entry!.unit"> {{ ingredientToUnitString(item.entry!.ingredient!, entryFactor(item.entry!)) }}</template>
+                            </td>
+                            <td>
+                              <div class="d-flex align-center flex-wrap">
+                                <span class="flex-grow-1">
+                                <template v-if="item.entry!.food"> {{ ingredientToFoodString(item.entry!.ingredient!, entryFactor(item.entry!)) }}</template>
+                                <!-- Surface why an on-hand row is pre-unchecked: the pantry jar signals it's
+                                     already stocked (with expiry tint); a distinct swap icon + the first
+                                     available substitute's name signals a substitute covers it instead -
+                                     not the same as having the food itself, so it gets its own icon/color
+                                     (mirrors IngredientsTable.vue's identical distinction). Both stay
+                                     overridable via the row checkbox (D11 P1). -->
+                                <pantry-jar-indicator v-if="parseBooleanAnnotation(item.entry!.food?.inInventory)" :in-inventory="true"
+                                                      :earliest-expiry="item.entry!.food?.earliestExpiry" size="x-small" class="ml-1"></pantry-jar-indicator>
+                                <v-icon v-else-if="item.entry!.food?.substituteOnhand" icon="fa-solid fa-right-left" color="warning" size="x-small" class="ml-1"
+                                        :aria-label="substituteAvailableLabel(item.entry!.food, $t)"></v-icon>
+                                <span v-if="!parseBooleanAnnotation(item.entry!.food?.inInventory) && item.entry!.food?.substituteOnhand" class="text-caption text-medium-emphasis ml-1">
+                                    ({{ item.entry!.food?.availableSubstitutes?.[0]?.name }})
+                                </span>
+                                </span>
+                                <!-- the Prep button sits at the end of the food's own cell, so it adds no column to squeeze the names on a phone -->
+                                <span v-if="item.row" class="ms-2" @click.stop>
+                                    <prep-toggle-button :model-value="item.row.on" :kind="item.row.kind" :name="item.row.recipe.name" :disabled="item.row.locked"
+                                                        @update:model-value="setMake(item.row.recipe.id!, $event)"></prep-toggle-button>
+                                </span>
+                              </div>
+                            </td>
+                        </template>
                     </tr>
                     </tbody>
                 </v-table>
             </v-expansion-panel-text>
         </v-expansion-panel>
     </v-expansion-panels>
-    <v-number-input v-model="servings" class="mt-3" control-variant="split" :label="$t('Servings')" :precision="2" :disabled="loading || liveMode"></v-number-input>
+    <scalable-number-input v-model="servings" class="mt-3" :label="$t('Servings')" :disabled="loading || liveMode"></scalable-number-input>
     <v-row v-if="!liveMode" class="mt-1" no-gutters align="center">
-        <!-- Meal-plan auto-add preview only: opt into the browser-remembered fast path
-             that skips this preview next time (D11 P2a). -->
-        <v-checkbox v-if="props.showSkipPreview" class="skip-preview-toggle"
-                    v-model="deviceSettings.mealplan_shopping_skipPreview"
-                    :label="$t('SkipPreviewNextTime')" density="compact" hide-details></v-checkbox>
         <v-spacer></v-spacer>
         <v-btn prepend-icon="$create" color="create" @click="createShoppingListRecipe()" :disabled="loading">{{ $t('Add_to_Shopping') }}</v-btn>
     </v-row>
@@ -63,14 +84,15 @@ import {ingredientToUnitString, ingredientToFoodString, parseBooleanAnnotation} 
 import {substituteAvailableLabel} from "@/utils/pantry_utils.ts";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import PantryJarIndicator from "@/components/display/PantryJarIndicator.vue";
+import PrepToggleButton from "@/components/display/PrepToggleButton.vue";
+import PrepHelp from "@/components/display/PrepHelp.vue";
+import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 
-const emit = defineEmits(['created'])
+const emit = defineEmits(['created', 'make'])
 
 const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeFlat | RecipeOverview>, required: true},
     mealPlan: {type: Object as PropType<MealPlan>, required: false},
-    // When opened as the meal-plan auto-add preview, show the "skip preview next time" toggle (D11 P2a).
-    showSkipPreview: {type: Boolean, default: false},
     // Called on commit when mealPlan has no id yet - lets the opener persist an unsaved plan
     // (staging/reviewing ingredients never needed one) right before entries link to it.
     onBeforeCommit: {type: Function as PropType<() => Promise<MealPlan | undefined>>, required: false},
@@ -78,6 +100,18 @@ const props = defineProps({
     // real ShoppingListEntry rows (matched by ingredient id) and toggling one immediately
     // creates/deletes it via the API instead of staging a single bulk commit.
     existingEntries: {type: Array as PropType<ShoppingListEntry[]>, required: false, default: undefined},
+    // When given (even empty), the opener owns the answer to "make it?" for each related recipe (the meal plan's Prep section: a Yes
+    // plans a prep entry with its own shopping list). The question is still asked here, but it is passed up through `make` and the answer
+    // comes back through this prop. Without it the preview keeps the answer itself.
+    madeRecipeIds: {type: Array as PropType<number[]>, required: false, default: undefined},
+    // Recipes already planned in the meal plan: made, and they have their own list, so nothing is listed to tick and the answer cannot be changed here.
+    // the dish and its related recipes when the opener has already loaded them (skips fetching them again)
+    preloaded: {type: Object as PropType<{dish: Recipe, related: Recipe[]}>, required: false},
+    lockedRecipeIds: {type: Array as PropType<number[]>, required: false, default: () => []},
+    // The servings of each prep entry that is waiting to be created, by the sub-recipe's id: the ingredients listed to tick are scaled to it.
+    prepServings: {type: Object as PropType<Record<number, number>>, required: false, default: () => ({})},
+    // The prep entry the opener created for a sub-recipe, once saved: the ticked ingredients become its own shopping list.
+    prepEntryFor: {type: Function as PropType<(recipeId: number) => MealPlan | undefined>, required: false},
 })
 
 const liveMode = computed(() => props.existingEntries !== undefined)
@@ -92,8 +126,6 @@ const existingEntryByIngredient = computed(() => {
 
 const servings = defineModel<number>('servings', {default: 1})
 
-const deviceSettings = useUserPreferenceStore().deviceSettings
-
 const loading = ref(false)
 const panel = ref(0)
 
@@ -103,13 +135,144 @@ const relatedRecipes = ref([] as Recipe[])
 
 const dialogRecipes = ref([] as ShoppingDialogRecipe[])
 
+// the make / buy choice per food that is a recipe, by the recipe's id; not remembered, every opening starts at buying
+const makeChoice = ref({} as Record<number, boolean>)
+
+// every related recipe is treated alike, whether a food links to it or a step embeds it: made (its ingredients to tick) or not
+const makeRows = computed(() => relatedRecipes.value.map(r => ({recipe: r})))
+const relatedIds = computed(() => new Set(relatedRecipes.value.map(r => r.id!)))
+
+function isMade(recipeId: number): boolean {
+    return props.madeRecipeIds !== undefined ? props.madeRecipeIds.includes(recipeId) : !!makeChoice.value[recipeId]
+}
+
+function isLocked(recipeId: number): boolean {
+    return props.lockedRecipeIds.includes(recipeId)
+}
+
+function setMake(recipeId: number, make: boolean) {
+    if (props.madeRecipeIds !== undefined) {
+        emit('make', recipeId, make)  // the opener owns the answer and hands it back through madeRecipeIds
+    } else {
+        makeChoice.value[recipeId] = make
+    }
+}
+
+/**
+ * what the list shows: a recipe that is made gets a panel with its ingredients to tick, and the line of a food that links to it goes (a
+ * recipe a step embeds has no line). One that is already planned has its own list and shows no panel. Rows keep their ticks while hidden,
+ * so changing your mind loses nothing.
+ */
+const visibleRecipes = computed(() => {
+    if (liveMode.value) return dialogRecipes.value
+    return dialogRecipes.value
+        .filter(r => !relatedIds.value.has(r.recipe.id!) || (isMade(r.recipe.id!) && !isLocked(r.recipe.id!)))
+        .map(r => ({...r, entries: r.entries.filter(e => !(e.food?.recipe?.id != undefined && isMade(e.food.recipe.id)))}))
+})
+
+/** a related recipe as a row of the dish's panel: on (its ingredients replace the line), locked (already planned), and what kind of line it has */
+type RecipeRow = {recipe: Recipe, kind: 'food' | 'embedded', stepNumber?: number, on: boolean, locked: boolean, entries: ShoppingDialogRecipeEntry[]}
+type PanelItem = {key: string, type: 'entry' | 'recipe' | 'ingredient', entry?: ShoppingDialogRecipeEntry, row?: RecipeRow, recipeId?: number}
+
+/**
+ * what the panels show. Live mode: a panel per recipe, as it always was. Otherwise one panel, the dish's: its own lines, each food that is a
+ * recipe with a Prep button, and a row of its own for each recipe a step embeds. A recipe that is on turns its line into its ingredients.
+ */
+const panels = computed(() => {
+    if (liveMode.value) {
+        return dialogRecipes.value.map(r => ({recipe: r.recipe, items: r.entries.map((entry, i) => ({key: `e${r.recipe.id}-${i}`, type: 'entry', entry} as PanelItem))}))
+    }
+    const dish = dialogRecipes.value[0]
+    if (!dish) return []
+    const rowFor = (related: Recipe, kind: 'food' | 'embedded'): RecipeRow => ({
+        recipe: related, kind, on: isMade(related.id!), locked: isLocked(related.id!),
+        // a recipe a step embeds says which step it comes from, so it is not taken for an ingredient
+        stepNumber: kind === 'embedded' ? recipe.value.steps.findIndex(step => step.stepRecipe === related.id) + 1 || undefined : undefined,
+        entries: dialogRecipes.value.find(d => d.recipe.id === related.id)?.entries ?? [],
+    })
+    const items: PanelItem[] = []
+    const placed = new Set<number>()
+    const addRecipe = (row: RecipeRow) => {
+        items.push({key: `r${row.recipe.id}`, type: 'recipe', row, recipeId: row.recipe.id})
+        if (row.on && !row.locked) row.entries.forEach((entry, i) => items.push({key: `i${row.recipe.id}-${i}`, type: 'ingredient', entry, recipeId: row.recipe.id}))
+    }
+    dish.entries.forEach((entry, i) => {
+        const id = entry.food?.recipe?.id
+        const related = id != undefined ? relatedRecipes.value.find(r => r.id === id) : undefined
+        if (!related) {
+            items.push({key: `e${i}`, type: 'entry', entry})
+            return
+        }
+        const row = rowFor(related, 'food')
+        if (!row.on) {
+            items.push({key: `e${i}`, type: 'entry', entry, row})  // the line stays, with its Prep button
+        } else if (!placed.has(related.id!)) {
+            addRecipe(row)  // the line becomes the recipe, once
+        }
+        placed.add(related.id!)
+    })
+    relatedRecipes.value.filter(r => !placed.has(r.id!)).forEach(r => addRecipe(rowFor(r, 'embedded')))
+    return [{recipe: dish.recipe, items}]
+})
+
 const ingredientFactor = computed(() => {
     return servings.value / ((recipe.value.servings != undefined) ? recipe.value.servings : 1)
 })
 
+/**
+ * the factor for one row: for a prep entry's ingredients, its servings over the sub-recipe's own; otherwise the recipe's servings factor,
+ * times the fraction of an embedded recipe its step uses
+ */
+function entryFactor(entry: ShoppingDialogRecipeEntry): number {
+    if (entry.prepFor != undefined) {
+        const sub = relatedRecipes.value.find(r => r.id === entry.prepFor)
+        return (props.prepServings[entry.prepFor] ?? sub?.servings ?? 1) / (sub?.servings || 1)
+    }
+    return ingredientFactor.value * (entry.scale ?? 1)
+}
+
+/** how much of a related recipe the parent's steps use: their step_recipe_scale added up, 1 when no step embeds it */
+function embeddedScale(related: Recipe): number {
+    const scales = recipe.value.steps.filter(step => step.stepRecipe === related.id).map(step => Number(step.stepRecipeScale ?? 1))
+    return related.id === recipe.value.id || scales.length === 0 ? 1 : scales.reduce((a, b) => a + b, 0)
+}
+
 onMounted(() => {
     loadRecipeData()
 })
+
+/** the rows of the panel: each recipe's ingredients as lines that can be ticked */
+function buildDialogRecipes() {
+    let allRecipes = [recipe.value].concat(relatedRecipes.value)
+
+    allRecipes.forEach(recipe => {
+        let dialogRecipe = {
+            recipe: recipe,
+            entries: [] as ShoppingDialogRecipeEntry[]
+        } as ShoppingDialogRecipe
+
+        recipe.steps.forEach(step => {
+            step.ingredients.forEach(ingredient => {
+                if (!ingredient.isHeader) {
+                    const existing = liveMode.value ? existingEntryByIngredient.value.get(ingredient.id!) : undefined
+                    dialogRecipe.entries.push({
+                        amount: ingredient.amount,
+                        food: ingredient.food,
+                        unit: ingredient.unit,
+                        ingredient: ingredient,
+                        scale: embeddedScale(recipe),
+                        prepFor: props.madeRecipeIds !== undefined && relatedIds.value.has(recipe.id!) ? recipe.id : undefined,
+                        checked: liveMode.value ? existing != undefined
+                            : (ingredient.food ? !(ingredient.food.ignoreShopping || ingredient.food.foodOnhand || ingredient.food.substituteOnhand) : true),
+                        entryId: existing?.id,
+                    })
+                }
+            })
+        })
+
+        dialogRecipes.value.push(dialogRecipe)
+    })
+}
 
 /**
  * load data for the given recipe and all of its related recipes
@@ -118,6 +281,17 @@ function loadRecipeData() {
     let api = new ApiApi()
     let promises: Promise<any>[] = []
     loading.value = true
+
+    // the opener already has them (the meal plan's Prep section loaded the same recipes): nothing to fetch
+    if (props.preloaded && props.preloaded.dish.id === props.recipe.id) {
+        recipe.value = props.preloaded.dish
+        servings.value = props.mealPlan?.servings || (props.preloaded.dish.servings ? props.preloaded.dish.servings : 1)
+        panel.value = props.preloaded.dish.id!
+        relatedRecipes.value = [...props.preloaded.related]
+        buildDialogRecipes()
+        loading.value = false
+        return
+    }
 
     let recipeRequest = api.apiRecipeRetrieve({id: props.recipe.id!}).then(r => {
         recipe.value = r
@@ -138,54 +312,43 @@ function loadRecipeData() {
 
         Promise.allSettled(promises).then(() => {
             loading.value = false
-
-            let allRecipes = [recipe.value].concat(relatedRecipes.value)
-
-            allRecipes.forEach(recipe => {
-                let dialogRecipe = {
-                    recipe: recipe,
-                    entries: [] as ShoppingDialogRecipeEntry[]
-                } as ShoppingDialogRecipe
-
-                recipe.steps.forEach(step => {
-                    step.ingredients.forEach(ingredient => {
-                        if (!ingredient.isHeader) {
-                            const existing = liveMode.value ? existingEntryByIngredient.value.get(ingredient.id!) : undefined
-                            dialogRecipe.entries.push({
-                                amount: ingredient.amount,
-                                food: ingredient.food,
-                                unit: ingredient.unit,
-                                ingredient: ingredient,
-                                checked: liveMode.value ? existing != undefined
-                                    : (ingredient.food ? !(ingredient.food.ignoreShopping || ingredient.food.foodOnhand || ingredient.food.substituteOnhand) : true),
-                                entryId: existing?.id,
-                            })
-                        }
-                    })
-                })
-
-                dialogRecipes.value.push(dialogRecipe)
-            })
+            buildDialogRecipes()
         })
     })
 }
 
+/** one ticked row as the bulk endpoint takes it */
+function bulkEntry(entry: ShoppingDialogRecipeEntry) {
+    return {
+        amount: entry.amount * entryFactor(entry),
+        foodId: entry.food ? entry.food.id! : null,
+        unitId: entry.unit ? entry.unit.id! : null,
+        ingredientId: entry.ingredient ? entry.ingredient.id! : null,
+    }
+}
+
 /**
- * creates a shopping list recipe from all selected ingredients
+ * creates a shopping list recipe from all selected ingredients; opened from the meal plan, what is ticked under a sub-recipe that is
+ * being made becomes the shopping list of its prep entry instead
  */
 async function createShoppingListRecipe() {
     let api = new ApiApi()
     loading.value = true
 
+    // read now: saving the plan makes the opener create the prep entries, which changes what is being made
+    const prepLists = props.madeRecipeIds === undefined ? [] : visibleRecipes.value
+        .filter(r => r.entries.some(e => e.prepFor != undefined))
+        .map(r => ({recipeId: r.recipe.id!, servings: props.prepServings[r.recipe.id!], entries: r.entries.filter(e => e.checked).map(bulkEntry)}))
+
     let mealPlanId = props.mealPlan?.id
-    if (!mealPlanId && props.onBeforeCommit) {
+    if ((!mealPlanId || prepLists.length > 0) && props.onBeforeCommit) {
         const savedPlan = await props.onBeforeCommit()
         if (!savedPlan?.id) {
             // save failed (e.g. a required field) - the opener already surfaced the error
             loading.value = false
             return
         }
-        mealPlanId = savedPlan.id
+        mealPlanId = mealPlanId ?? savedPlan.id
     }
 
     let shoppingListRecipe = {
@@ -197,36 +360,36 @@ async function createShoppingListRecipe() {
         shoppingListRecipe.mealplan = mealPlanId
     }
 
+    const shoppingListsIds = selectedShoppingLists.value.map(sl => sl.id!)
     let shoppingListEntries = {
         entries: [],
-        shoppingListsIds: selectedShoppingLists.value.map(sl => sl.id!)
+        shoppingListsIds,
     } as ShoppingListEntryBulkCreate
 
-    dialogRecipes.value.forEach(dialogRecipe => {
+    visibleRecipes.value.forEach(dialogRecipe => {
         dialogRecipe.entries.forEach(entry => {
-            if (entry.checked) {
-                shoppingListEntries.entries.push({
-                    amount: entry.amount * (servings.value / (recipe.value.servings ? recipe.value.servings : 1)),
-                    foodId: entry.food ? entry.food.id! : null,
-                    unitId: entry.unit ? entry.unit.id! : null,
-                    ingredientId: entry.ingredient ? entry.ingredient.id! : null,
-                })
+            if (entry.checked && entry.prepFor == undefined) {
+                shoppingListEntries.entries.push(bulkEntry(entry))
             }
         })
     })
 
-    api.apiShoppingListRecipeCreate({shoppingListRecipe: shoppingListRecipe}).then(slr => {
-        api.apiShoppingListRecipeBulkCreateEntriesCreate({id: slr.id!, shoppingListEntryBulkCreate: shoppingListEntries}).then(r => {
-            useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
-            emit('created')
-        }).catch(err => {
-            useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-        }).finally(() => {
-            loading.value = false
-        })
-    }).catch(err => {
+    try {
+        const slr = await api.apiShoppingListRecipeCreate({shoppingListRecipe: shoppingListRecipe})
+        await api.apiShoppingListRecipeBulkCreateEntriesCreate({id: slr.id!, shoppingListEntryBulkCreate: shoppingListEntries})
+        for (const list of prepLists) {
+            const prepEntry = props.prepEntryFor?.(list.recipeId)
+            if (!prepEntry?.id || list.entries.length === 0) continue
+            const prepSlr = await api.apiShoppingListRecipeCreate({shoppingListRecipe: {recipe: list.recipeId, servings: list.servings, mealplan: prepEntry.id} as ShoppingListRecipe})
+            await api.apiShoppingListRecipeBulkCreateEntriesCreate({id: prepSlr.id!, shoppingListEntryBulkCreate: {entries: list.entries, shoppingListsIds} as ShoppingListEntryBulkCreate})
+        }
+        useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
+        emit('created')
+    } catch (err) {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-    })
+    } finally {
+        loading.value = false
+    }
 }
 
 /**
@@ -258,7 +421,7 @@ function toggleEntry(entry: ShoppingDialogRecipeEntry) {
         useShoppingStore().deleteObject(toDelete, true).finally(() => pendingToggle.delete(entry))
     } else {
         const toCreate = {
-            amount: entry.amount * ingredientFactor.value,
+            amount: entry.amount * entryFactor(entry),
             unit: entry.unit,
             food: entry.food,
             ingredient: entry.ingredient?.id,
@@ -273,3 +436,10 @@ function toggleEntry(entry: ShoppingDialogRecipeEntry) {
 }
 
 </script>
+
+<style scoped>
+/* a recipe's header row is tinted, so it reads as a different thing from the ingredient lines around it */
+.prep-recipe-row > td {
+    background: rgba(var(--v-theme-on-surface), 0.05);
+}
+</style>

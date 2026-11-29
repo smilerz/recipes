@@ -237,3 +237,45 @@ def test_recipe_shopping_refuses_a_meal_plan_of_another_user(u1_s1, u2_s1, space
     with scopes_disabled():
         assert not ShoppingListRecipe.objects.filter(mealplan=other).exists()
     assert 'U2-PRIVATE-NOTE' not in json.loads(u1_s1.get(reverse('api:shoppinglistrecipe-list')).content).__str__()
+
+
+def test_step_recipe_ingredients_are_scaled_by_the_steps_recipe_scale(u1_s1, space_1):
+    """A step that embeds a sub-recipe at scale 0.5 puts half of the sub-recipe's amounts on the list"""
+    from decimal import Decimal
+    from cookbook.models import ShoppingListEntry
+    with scopes_disabled():
+        user = auth.get_user(u1_s1)
+        sub_recipe = RecipeFactory(space=space_1, created_by=user)
+        recipe = RecipeFactory(space=space_1, created_by=user)
+        recipe.steps.add(StepFactory(step_recipe=sub_recipe, step_recipe_scale=Decimal('0.5'), ingredients__count=0, space=space_1))
+        sub_ingredients = list(Ingredient.objects.filter(step__recipe=sub_recipe))
+
+    assert u1_s1.put(reverse(SHOPPING_RECIPE_URL, args={recipe.id})).status_code == 200
+
+    with scopes_disabled():
+        entries = {e.ingredient_id: e.amount for e in ShoppingListEntry.objects.filter(ingredient__in=sub_ingredients)}
+    assert entries
+    for ingredient in sub_ingredients:
+        assert entries[ingredient.id] == ingredient.amount * Decimal('0.5')
+
+
+def test_changing_the_servings_keeps_the_step_recipe_scale(u1_s1, space_1):
+    """Rescaling a shopping list recipe must not drop the scale of an embedded sub-recipe"""
+    from decimal import Decimal
+    from cookbook.helper.shopping_helper import RecipeShoppingEditor
+    from cookbook.models import ShoppingListEntry, ShoppingListRecipe
+    with scopes_disabled():
+        user = auth.get_user(u1_s1)
+        sub_recipe = RecipeFactory(space=space_1, created_by=user)
+        recipe = RecipeFactory(space=space_1, created_by=user)
+        recipe.steps.add(StepFactory(step_recipe=sub_recipe, step_recipe_scale=Decimal('0.5'), ingredients__count=0, space=space_1))
+        sub_ingredients = list(Ingredient.objects.filter(step__recipe=sub_recipe))
+    assert u1_s1.put(reverse(SHOPPING_RECIPE_URL, args={recipe.id})).status_code == 200
+
+    with scopes_disabled():
+        list_recipe = ShoppingListRecipe.objects.get(recipe=recipe)
+        RecipeShoppingEditor(user=user, space=space_1, id=list_recipe.id).edit_servings(servings=recipe.servings * 2)
+        entries = {e.ingredient_id: e.amount for e in ShoppingListEntry.objects.filter(ingredient__in=sub_ingredients)}
+
+    for ingredient in sub_ingredients:
+        assert entries[ingredient.id] == ingredient.amount * Decimal('0.5') * 2

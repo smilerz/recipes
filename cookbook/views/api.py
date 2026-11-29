@@ -2186,6 +2186,9 @@ MealPlanViewQueryParameters = [
     OpenApiParameter(name='meal_type',
                      description=_('Filter meal plans with MealType ID. For multiple repeat parameter.'), type=str,
                      many=True),
+    OpenApiParameter(name='recipe',
+                     description=_('Filter meal plans of a recipe by its ID. For multiple repeat parameter.'), type=str,
+                     many=True),
 ]
 
 
@@ -2213,6 +2216,10 @@ class MealPlanViewSet(LoggingMixin, viewsets.ModelViewSet):
         meal_type = self.request.query_params.getlist('meal_type', [])
         if meal_type:
             queryset = queryset.filter(meal_type__in=meal_type)
+
+        recipe = self.request.query_params.getlist('recipe', [])
+        if recipe:
+            queryset = queryset.filter(recipe__in=recipe)
 
         return queryset
 
@@ -2474,6 +2481,10 @@ class RecipePagination(PageNumberPagination):
 
     OpenApiParameter(name='cookedon_gte', description=_('Filter recipes last cooked on the given date or after.'), type=OpenApiTypes.DATE),
     OpenApiParameter(name='cookedon_lte', description=_('Filter recipes last cooked on the given date or before.'), type=OpenApiTypes.DATE),
+    OpenApiParameter(name='planned', description=_('Filter recipes that are on the meal plan (true) or not on it (false), from today on unless a range is given.'),
+                     type=bool),
+    OpenApiParameter(name='plannedon_gte', description=_('With planned: the day the meal plan window starts (default today).'), type=OpenApiTypes.DATE),
+    OpenApiParameter(name='plannedon_lte', description=_('With planned: the day the meal plan window ends (default open ended).'), type=OpenApiTypes.DATE),
 
     OpenApiParameter(name='viewedon_gte', description=_('Filter recipes lasts viewed on the given date.'), type=OpenApiTypes.DATE, ),
     OpenApiParameter(name='viewedon_lte', description=_('Filter recipes lasts viewed on the given date.'), type=OpenApiTypes.DATE, ),

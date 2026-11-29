@@ -99,6 +99,20 @@ describe('RECIPE_FILTER_DEFS', () => {
     })
 })
 
+describe('meal plan filters', () => {
+    it('offers On meal plan as a tristate in the Recipe group', () => {
+        const def = RECIPE_FILTER_DEFS.find(d => d.key === 'planned')
+
+        expect(def).toMatchObject({type: 'tristate', group: 'Recipe', labelKey: 'OnMealPlan'})
+    })
+
+    it('offers a Planned on date range in the Date group', () => {
+        const def = RECIPE_FILTER_DEFS.find(d => d.key === 'plannedon')
+
+        expect(def).toMatchObject({type: 'date-range', group: 'Date', labelKey: 'PlannedOn'})
+    })
+})
+
 describe('RECIPE_SORT_DEFS', () => {
     it('covers every legacy sort field', () => {
         const keys = new Set(RECIPE_SORT_DEFS.map(s => s.key))

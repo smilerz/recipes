@@ -42,12 +42,17 @@
                  @click="emit('edit', entry.plan)" @keydown.enter="emit('edit', entry.plan)">
                 <span class="agenda-bar" :class="{'agenda-bar-none': !entry.color}" data-test="agenda-entry-bar"
                       :data-colored="entry.color ? 'true' : 'false'" :style="entry.color ? {backgroundColor: entry.color} : undefined"></span>
+                <!-- the recipe's photo, square. Not a lightbox here: tapping anywhere on the row opens the entry. A placeholder when there is no recipe, so titles line up -->
+                <recipe-image :recipe="entry.plan.recipe ?? undefined" width="56px" height="56px" rounded="sm" disable-lightbox class="agenda-entry-photo flex-shrink-0 me-3 my-2"
+                              data-test="agenda-entry-photo"></recipe-image>
                 <div class="flex-grow-1 py-2 agenda-entry-text">
                     <div>{{ entry.title }}</div>
                     <div v-if="entry.range" class="text-caption text-medium-emphasis" data-test="agenda-entry-range">
                         {{ shortDate(entry.range.from) }} – {{ shortDate(entry.range.to) }}
                     </div>
                 </div>
+                <!-- a sub-recipe of this dish is not planned: pressing the warning says which -->
+                <prep-gap-warning v-if="prepGaps(entry.plan).length" :names="prepGaps(entry.plan)" class="ms-1" data-test="agenda-entry-prep-gap"></prep-gap-warning>
                 <v-icon v-if="entry.plan.shopping" icon="$shopping" size="small" class="ms-2"></v-icon>
                 <!-- its own target: the row opens the entry, this opens the recipe in a new tab -->
                 <v-btn v-if="entry.plan.recipe" icon="$recipes" variant="text" class="ms-1" :href="recipeHref(entry.plan)" target="_blank" rel="noopener"
@@ -66,9 +71,11 @@
 import {computed, nextTick, onMounted, ref} from "vue";
 import {DateTime} from "luxon";
 import {useRouter} from "vue-router";
+import RecipeImage from "@/components/display/RecipeImage.vue";
+import PrepGapWarning from "@/components/display/PrepGapWarning.vue";
 import {MealPlan} from "@/openapi";
 import {useMealPlanStore} from "@/stores/MealPlanStore";
-import {buildAgendaDays} from "@/utils/mealplan_agenda";
+import {buildAgendaDays, recipeLocation} from "@/utils/mealplan_agenda";
 
 const emit = defineEmits<{
     add: [date: Date],
@@ -91,6 +98,11 @@ const loadingMore = ref(false)
 const loadingPrevious = ref(false)
 const jumpMenu = ref(false)
 
+/** the sub-recipes of this dish that nobody has planned, by name */
+function prepGaps(plan: MealPlan): string[] {
+    return plan.id != undefined ? store.prepGaps.get(plan.id) ?? [] : []
+}
+
 const days = computed(() => buildAgendaDays(store.planList, windowStart.value.toJSDate(), dayCount.value))
 const anchorIsToday = computed(() => anchorKey.value === DateTime.now().toISODate())
 
@@ -104,11 +116,7 @@ function shortDate(date: Date): string {
 
 /** where the entry's recipe is, scaled to the servings planned */
 function recipeHref(plan: MealPlan): string {
-    return router.resolve({
-        name: 'RecipeViewPage',
-        params: {id: plan.recipe!.id},
-        query: plan.servings != undefined ? {servings: String(plan.servings)} : undefined,
-    }).href
+    return router.resolve(recipeLocation(plan)).href
 }
 
 function scrollToAnchor() {
@@ -181,8 +189,10 @@ defineExpose({jumpTo})
 </script>
 
 <style scoped>
+/* the one scroller of the page: exactly the room between the app's top bar and bottom bar. height: 100% of a parent chain without a
+   fixed height left it taller than the screen, so the page and the list both scrolled, one inside the other, on a phone */
 .agenda-list {
-    height: 100%;
+    height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
     overflow-y: auto;
 }
 
@@ -230,6 +240,11 @@ defineExpose({jumpTo})
 .agenda-entry:focus-visible {
     outline: 2px solid rgb(var(--v-theme-primary));
     outline-offset: -2px;
+}
+
+/* a recipe without an image is a v-img, which is a flexible box and would grow to share the row with the title: pin it to its square */
+.agenda-entry-photo {
+    flex: 0 0 56px;
 }
 
 .agenda-entry-text {
