@@ -221,6 +221,16 @@ describe('MealPlanEditor', () => {
         w.unmount()
     })
 
+    // the box explained how to set up households, which is not about any field on this tab (that lives with the household settings)
+    it('has no help box on the Details tab', async () => {
+        const w = mountEditor(makeMealPlan({id: 8}))
+        await flushPromises()
+
+        expect(w.find('.stub-help-alert').exists()).toBe(false)
+
+        w.unmount()
+    })
+
     // the box said nothing about what is on the tab (how entries relate to a plan, and a setting elsewhere), so it was taken out
     it('has no help box on the Shopping tab', async () => {
         const w = mountEditor(makeMealPlan({id: 8, shopping: false}))

@@ -91,8 +91,6 @@
                             </v-col>
                         </v-row>
 
-                        <closable-help-alert :text="$t('HouseholdSettingsHelp')" :title="$t('Household')"></closable-help-alert>
-
                     </v-form>
                 </v-tabs-window-item>
 
@@ -134,7 +132,6 @@ import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore";
 import ShoppingLineItem from "@/components/display/ShoppingLineItem.vue";
 import ShoppingListEntryInput from "@/components/inputs/ShoppingListEntryInput.vue";
-import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 import {useMealPlanStore} from "@/stores/MealPlanStore";
 import RecipeShoppingPreview from "@/components/display/RecipeShoppingPreview.vue";
