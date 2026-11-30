@@ -24,12 +24,13 @@ import {defineComponent, onMounted, ref, watch} from 'vue'
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
 import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 
+// a validator says whether the arguments are valid: any number is, zero included (returning the payload would call 0 invalid)
 const emit = defineEmits({
     change(payload: number) {
-        return payload
+        return Number.isFinite(payload)
     },
     confirm(payload: number) {
-        return payload
+        return Number.isFinite(payload)
     }
 })
 
