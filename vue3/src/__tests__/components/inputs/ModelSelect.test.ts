@@ -965,7 +965,6 @@ describe('ModelSelect — tags and multiple mode (Phase 2, T1–T11)', () => {
 
         it('looks a repeated id up only once, and never again after it is cached', async () => {
             retrieveSpy.mockImplementation((id: number) => Promise.resolve({id, name: `Record ${id}`}))
-            // a repeated id renders two chips with one key: Vue warns, which is the expected consequence of this input
             const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
             const {wrapper} = tags({object: false, modelValue: [58, 58]})
             await flushPromises()
@@ -973,7 +972,8 @@ describe('ModelSelect — tags and multiple mode (Phase 2, T1–T11)', () => {
             await flushPromises()
             expect(retrieveSpy.mock.calls.filter(c => c[0] === 58)).toHaveLength(1)
             expect(retrieveSpy.mock.calls.filter(c => c[0] === 59)).toHaveLength(1)
-            expect(warn.mock.calls.every(call => String(call[0]).includes('Duplicate keys'))).toBe(true)  // and nothing else was warned about
+            // a repeated id is one selection, not two items with the same key
+            expect(warn.mock.calls.filter(call => String(call[0]).includes('Duplicate keys'))).toEqual([])
             warn.mockRestore()
         })
 
