@@ -44,6 +44,8 @@ import SearchPage from '@/pages/SearchPage.vue'
 import {setTestDisplay} from '@/__tests__/testDisplay'
 
 const HEAVY_STUBS: Record<string, any> = {
+    // a navigation drawer needs a layout around it; here it only has to render its content
+    VNavigationDrawer: {template: '<div><slot /></div>'},
     RecipeContextMenu: {render() { return h('div', {class: 'stub-recipe-context-menu'}) }},
     ClosableHelpAlert: {props: ['title', 'text'], render() { return h('div', {class: 'stub-help-alert'}) }},
     RecipeCard: {props: ['recipe'], render() { return h('div', {class: 'stub-recipe-card'}) }},
@@ -116,9 +118,6 @@ async function mountSearchPage(initialQuery: Record<string, any> = {}, viewMode:
     await flushPromises()
     return {wrapper, router}
 }
-
-// the whole page is tested in its mobile layout (the filter drawer is a sheet, not a navigation drawer that needs a layout around it)
-beforeEach(() => setTestDisplay({mobileBreakpoint: 9999}))
 
 describe('SearchPage (Phase 3 rewrite)', () => {
     beforeEach(() => {
@@ -784,9 +783,10 @@ describe('SearchPage (Phase 3 rewrite)', () => {
     // clicking Page/Panel flips the button's selected (active) state.
     describe('filter placement toggles', () => {
         it('toggles the active state on the per-filter Page button when clicked', async () => {
+            // This test is about the mobile layout: there the settings drawer is a v-bottom-sheet whose content
+            // teleports to document.body, so it queries the document.
+            setTestDisplay({mobileBreakpoint: 9999})
             const {wrapper} = await mountSearchPage()
-            // The settings drawer is a v-bottom-sheet in the test viewport; its
-            // content teleports to document.body, so query the document.
             ;(wrapper.vm as any).openSettingsPanel('settings')
             await flushPromises()
 

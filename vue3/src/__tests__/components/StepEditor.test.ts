@@ -30,10 +30,7 @@ vi.mock('@vueuse/core', async () => {
 })
 
 import StepEditor from '@/components/inputs/StepEditor.vue'
-import {setTestDisplay} from '@/__tests__/testDisplay'
-
-// these tests were written against the mobile layout (a bare Vuetify reported mobile under jsdom): say so, instead of relying on it
-beforeEach(() => setTestDisplay({mobileBreakpoint: 9999}))
+import {createTestRouter} from '@/__tests__/testRouter'
 
 describe('StepEditor', () => {
     beforeEach(() => {
@@ -55,7 +52,7 @@ describe('StepEditor', () => {
             props: {modelValue: step, recipe, stepIndex: 0},
             attachTo: document.body,
             global: {
-                plugins: [pinia, i18n],
+                plugins: [pinia, i18n, createTestRouter()],
                 stubs: {
                     StepMarkdownEditor: {template: '<div />'},
                     ModelSelect: {template: '<div />'},

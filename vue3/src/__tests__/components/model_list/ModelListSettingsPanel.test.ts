@@ -15,7 +15,6 @@ import ModelListSettingsPanel from '@/components/model_list/ModelListSettingsPan
 import {MODEL_LIST_SETTINGS_KEY} from '@/composables/modellist/useModelListSettings'
 import type {Model} from '@/types/Models'
 import type {ActionDef} from '@/composables/modellist/types'
-import {setTestDisplay} from '@/__tests__/testDisplay'
 
 const MODEL: Model = {
     name: 'Food', localizationKey: 'Food', localizationKeyDescription: 'Food',
@@ -36,6 +35,8 @@ function mountPanel() {
         props: {modelValue: true, model: MODEL, actionDefs: ACTION_DEFS},
         global: {
             plugins: [pinia, i18n],
+            // a navigation drawer needs a layout around it; here it only has to render its content
+            stubs: {VNavigationDrawer: {template: '<div><slot /></div>'}},
             provide: {
                 [MODEL_LIST_SETTINGS_KEY as unknown as string]: {
                     isPinned: ref(false), showStats: ref(false), showColumnHeaders: ref(true),
@@ -52,8 +53,6 @@ function mountPanel() {
 
 describe('ModelListSettingsPanel — swipe action picker dialog', () => {
     beforeEach(() => {
-        // the picker is tested in its mobile layout (a sheet, not a navigation drawer that needs a layout around it)
-        setTestDisplay({mobileBreakpoint: 9999})
         setActivePinia(createPinia())
     })
 
