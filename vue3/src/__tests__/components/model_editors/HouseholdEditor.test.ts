@@ -3,9 +3,7 @@ import {shallowMount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {makeUserSpace, makeSpace, makeHousehold} from '@/__tests__/factories'
 
 const {apiUserSpaceUpdateMock, addErrorMock} = vi.hoisted(() => ({
@@ -26,8 +24,8 @@ vi.mock('@vueuse/router', () => ({
     useRouteQuery: () => ({value: false}),
 }))
 
-import {createRouter, createMemoryHistory} from 'vue-router'
 import HouseholdEditor from '@/components/model_editors/HouseholdEditor.vue'
+import {createTestRouter} from '@/__tests__/testRouter'
 
 function mountEditor(userSpace = makeUserSpace({id: 7, space: 1})) {
     const space = makeSpace({id: 1})
@@ -41,10 +39,9 @@ function mountEditor(userSpace = makeUserSpace({id: 7, space: 1})) {
     pinia.use(prePopulate)
     setActivePinia(pinia)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components, directives})
-    const router = createRouter({history: createMemoryHistory(), routes: []})
+    const router = createTestRouter()
     const wrapper = shallowMount(HouseholdEditor, {
-        global: {plugins: [pinia, i18n, vuetify, router]},
+        global: {plugins: [pinia, i18n, router]},
     })
     return {wrapper, store: useUserPreferenceStore()}
 }

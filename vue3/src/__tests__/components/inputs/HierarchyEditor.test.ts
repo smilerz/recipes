@@ -10,9 +10,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {ref} from 'vue'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
@@ -48,14 +45,13 @@ import HierarchyEditor from '@/components/inputs/HierarchyEditor.vue'
 
 function mountEditor() {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(HierarchyEditor, {
         props: {
             model: 'Food' as any,
             modelValue: {id: 1, name: 'Butter'} as any,
         } as any,
         global: {
-            plugins: [createPinia(), i18n, vuetify],
+            plugins: [createPinia(), i18n],
             stubs: {
                 // The real drawer needs a v-layout ancestor, which this isolated mount doesn't have.
                 VNavigationDrawer: {template: '<div class="stub-drawer"><slot/></div>'},

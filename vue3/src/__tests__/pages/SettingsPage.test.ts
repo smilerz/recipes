@@ -6,9 +6,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createRouter, createMemoryHistory} from 'vue-router'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 
 vi.mock('@/plugin_registry.ts', () => ({TANDOOR_PLUGINS: []}))
 vi.mock('@/composables/useDjangoUrls', () => ({useDjangoUrls: () => ({getDjangoUrl: (name: string) => `/${name}/`})}))
@@ -34,8 +31,7 @@ async function mountAt(path: string, phone: boolean) {
     await router.push(path)
     await router.isReady()
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Settings: 'Settings'}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives, display: {mobileBreakpoint: 'md'}})
-    const wrapper = mount({template: '<router-view />'}, {attachTo: document.body, global: {plugins: [router, i18n, vuetify]}})
+    const wrapper = mount({template: '<router-view />'}, {attachTo: document.body, global: {plugins: [router, i18n]}})
     await flushPromises()
     return {wrapper, router}
 }

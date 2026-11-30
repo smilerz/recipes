@@ -6,9 +6,6 @@ import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeIngredient, makeStep, makeRecipe, makeUserPreference, makeSpace, makeFood, makeUnit, makeUserFileView} from '@/__tests__/factories'
 
@@ -33,6 +30,10 @@ vi.mock('@vueuse/core', async () => {
 })
 
 import StepEditor from '@/components/inputs/StepEditor.vue'
+import {setTestDisplay} from '@/__tests__/testDisplay'
+
+// these tests were written against the mobile layout (a bare Vuetify reported mobile under jsdom): say so, instead of relying on it
+beforeEach(() => setTestDisplay({mobileBreakpoint: 9999}))
 
 describe('StepEditor', () => {
     beforeEach(() => {
@@ -50,13 +51,11 @@ describe('StepEditor', () => {
         pinia.use(prePopulate)
 
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-        const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
-
         return mount(StepEditor, {
             props: {modelValue: step, recipe, stepIndex: 0},
             attachTo: document.body,
             global: {
-                plugins: [pinia, i18n, vuetify],
+                plugins: [pinia, i18n],
                 stubs: {
                     StepMarkdownEditor: {template: '<div />'},
                     ModelSelect: {template: '<div />'},

@@ -7,9 +7,6 @@ import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {resetApiMock} from '@/__tests__/api-mock'
 import {useShoppingStore} from '@/stores/ShoppingStore'
 import {useMessageStore} from '@/stores/MessageStore'
@@ -41,8 +38,7 @@ function mountButton() {
     const pinia = createPinia()
     setActivePinia(pinia)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Undo: 'Undo'}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
-    return mount(ShoppingUndoButton, {global: {plugins: [pinia, i18n, vuetify]}})
+    return mount(ShoppingUndoButton, {global: {plugins: [pinia, i18n]}})
 }
 
 const entry = (id: number, name: string) => ({id, food: {id, name}}) as any

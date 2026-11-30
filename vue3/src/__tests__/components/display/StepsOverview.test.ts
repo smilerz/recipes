@@ -7,9 +7,6 @@ import {describe, it, expect, beforeEach} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {createRouter, createMemoryHistory} from 'vue-router'
 
 import {makeUserPreference} from '@/__tests__/factories'
@@ -26,14 +23,13 @@ function mountOverview(steps: any[], deviceOverrides: Record<string, any> = {}) 
     }
     const pinia = createPinia(); pinia.use(prePopulate)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     const router = createRouter({history: createMemoryHistory(), routes: [
         {path: '/', component: {template: '<div/>'}},
         {path: '/recipe/:id', name: 'RecipeViewPage', component: {template: '<div/>'}},
     ]})
     return mount(StepsOverview, {
         props: {steps, ingredientFactor: 1},
-        global: {plugins: [pinia, i18n, vuetify, router], stubs: {IngredientsTable: true}},
+        global: {plugins: [pinia, i18n, router], stubs: {IngredientsTable: true}},
     })
 }
 

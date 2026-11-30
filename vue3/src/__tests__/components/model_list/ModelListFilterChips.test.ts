@@ -1,8 +1,6 @@
 import {describe, it, expect, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 
 // Mock the model registry — getGenericModelFromString is called by the
@@ -27,7 +25,6 @@ import ModelListFilterChips from '@/components/model_list/ModelListFilterChips.v
 import type {FilterDef} from '@/composables/modellist/types'
 
 function mountChips(defs: FilterDef[], filterValues: Record<string, string> = {}) {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({
         legacy: false, locale: 'en',
         messages: {en: {Keywords: 'Keywords', Rating: 'Rating', CookedOn: 'Cooked on', Clear_All: 'Clear All'}},
@@ -43,7 +40,7 @@ function mountChips(defs: FilterDef[], filterValues: Record<string, string> = {}
             clearAllFilters: vi.fn(),
             activeFilterCount: Object.keys(filterValues).length,
         },
-        global: {plugins: [vuetify, i18n]},
+        global: {plugins: [i18n]},
     })
 }
 

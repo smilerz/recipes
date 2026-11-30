@@ -11,7 +11,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
-import { createVuetify } from 'vuetify'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 
 // importOriginal keeps real named exports (e.g. AutomationTypeEnum, reached transitively
@@ -43,10 +42,9 @@ function mountSettings() {
     const pinia = createPinia()
     pinia.use(prePopulate)
     const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false })
-    const vuetify = createVuetify()
     return mount(StartPageSettings, {
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             stubs: {
                 // VueDraggable must render its default slot so the section cards exist
                 VueDraggable: { template: '<div><slot /></div>' },
@@ -150,10 +148,9 @@ describe('StartPageSettings — resolveFilterObjects resolves a section\'s saved
         const pinia = createPinia()
         pinia.use(prePopulate)
         const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false })
-        const vuetify = createVuetify()
         return mount(StartPageSettings, {
             global: {
-                plugins: [pinia, i18n, vuetify],
+                plugins: [pinia, i18n],
                 stubs: {
                     VueDraggable: { template: '<div><slot /></div>' },
                     ModelSelect: { template: '<div class="model-select-stub" />' },

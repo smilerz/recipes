@@ -1,8 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { createVuetify } from 'vuetify'
-import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { makeFood, makeIngredient } from '@/__tests__/factories'
 import { mountPage } from '@/__tests__/pages/page-mount-helper'
@@ -22,6 +19,7 @@ vi.mock('@vueuse/core', async () => {
 })
 
 import IngredientEditorPage from '@/pages/IngredientEditorPage.vue'
+import {setTestDisplay} from '@/__tests__/testDisplay'
 
 // None of these tests touches a picker. Each real one is an autocomplete with its field, menu and overlay (about 19 component
 // instances), and the six on this page are about half of everything it renders, enough for the first test to time out on a busy machine.
@@ -61,10 +59,10 @@ describe('IngredientEditorPage', () => {
 // last column) off-screen. Phones get a leading row menu and a Save All bar above the table; desktop is unchanged.
 describe('IngredientEditorPage on a phone', () => {
     function mountMobile() {
-        const vuetify = createVuetify({components, directives, display: { mobileBreakpoint: 9999 }})
+        setTestDisplay({mobileBreakpoint: 9999})
         // the helper's stub of the delete confirmation is inert; this one says "confirmed" when clicked
         const DeleteConfirmDialog = { emits: ['delete'], template: '<span class="stub-confirm-delete" @click="$emit(\'delete\')"/>' }
-        return mountPage(IngredientEditorPage, { global: { plugins: [vuetify], stubs: { DeleteConfirmDialog, ...PICKER_STUBS } }, attachTo: document.body })
+        return mountPage(IngredientEditorPage, { global: { plugins: [], stubs: { DeleteConfirmDialog, ...PICKER_STUBS } }, attachTo: document.body })
     }
 
     async function loaded(mount: () => ReturnType<typeof mountMobile>) {

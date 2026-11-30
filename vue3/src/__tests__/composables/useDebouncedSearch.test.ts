@@ -1,6 +1,6 @@
-// @vitest-environment node
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, nextTick } from 'vue'
+import { mount } from '@vue/test-utils'
 
 // Mock @vueuse/router before importing the composable
 vi.mock('@vueuse/router', () => ({
@@ -8,6 +8,17 @@ vi.mock('@vueuse/router', () => ({
 }))
 
 import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
+
+// the composable registers onUnmounted, so it runs inside a mounted component, as it does in the app; the hosts are unmounted after each test
+const hosts: ReturnType<typeof mount>[] = []
+function inComponent<T>(fn: () => T): T {
+    let result!: T
+    hosts.push(mount(defineComponent({setup() { result = fn(); return () => null }})))
+    return result
+}
+afterEach(() => {
+    hosts.splice(0).forEach(host => host.unmount())
+})
 
 describe('useDebouncedSearch', () => {
     beforeEach(() => {
@@ -20,19 +31,19 @@ describe('useDebouncedSearch', () => {
 
     describe('initialization', () => {
         it('starts with empty values by default', () => {
-            const { inputValue, debouncedValue } = useDebouncedSearch()
+            const { inputValue, debouncedValue } = inComponent(() => useDebouncedSearch())
             expect(inputValue.value).toBe('')
             expect(debouncedValue.value).toBe('')
         })
 
         it('accepts initial value', () => {
-            const { inputValue, debouncedValue } = useDebouncedSearch({ initialValue: 'hello' })
+            const { inputValue, debouncedValue } = inComponent(() => useDebouncedSearch({ initialValue: 'hello' }))
             expect(inputValue.value).toBe('hello')
             expect(debouncedValue.value).toBe('hello')
         })
 
         it('provides an AbortSignal', () => {
-            const { signal } = useDebouncedSearch()
+            const { signal } = inComponent(() => useDebouncedSearch())
             expect(signal.value).toBeInstanceOf(AbortSignal)
             expect(signal.value.aborted).toBe(false)
         })
@@ -40,7 +51,7 @@ describe('useDebouncedSearch', () => {
 
     describe('debouncing', () => {
         it('does not update debouncedValue immediately', async () => {
-            const { inputValue, debouncedValue } = useDebouncedSearch({ debounce: 300 })
+            const { inputValue, debouncedValue } = inComponent(() => useDebouncedSearch({ debounce: 300 }))
 
             inputValue.value = 'test'
             await nextTick()
@@ -49,7 +60,7 @@ describe('useDebouncedSearch', () => {
         })
 
         it('updates debouncedValue after debounce delay', async () => {
-            const { inputValue, debouncedValue } = useDebouncedSearch({ debounce: 300 })
+            const { inputValue, debouncedValue } = inComponent(() => useDebouncedSearch({ debounce: 300 }))
 
             inputValue.value = 'test'
             await nextTick()
@@ -61,7 +72,7 @@ describe('useDebouncedSearch', () => {
         })
 
         it('resets timer on rapid input changes', async () => {
-            const { inputValue, debouncedValue } = useDebouncedSearch({ debounce: 300 })
+            const { inputValue, debouncedValue } = inComponent(() => useDebouncedSearch({ debounce: 300 }))
 
             inputValue.value = 'a'
             await nextTick()
@@ -83,7 +94,7 @@ describe('useDebouncedSearch', () => {
 
     describe('abort', () => {
         it('aborts the current signal', () => {
-            const { signal, abort } = useDebouncedSearch()
+            const { signal, abort } = inComponent(() => useDebouncedSearch())
 
             const originalSignal = signal.value
             abort()
@@ -92,7 +103,7 @@ describe('useDebouncedSearch', () => {
         })
 
         it('provides a new signal after abort', () => {
-            const { signal, abort } = useDebouncedSearch()
+            const { signal, abort } = inComponent(() => useDebouncedSearch())
 
             const originalSignal = signal.value
             abort()
@@ -104,7 +115,7 @@ describe('useDebouncedSearch', () => {
 
     describe('flush', () => {
         it('immediately applies the current input value', async () => {
-            const { inputValue, debouncedValue, flush } = useDebouncedSearch({ debounce: 300 })
+            const { inputValue, debouncedValue, flush } = inComponent(() => useDebouncedSearch({ debounce: 300 }))
 
             inputValue.value = 'flushed'
             await nextTick()
@@ -115,7 +126,7 @@ describe('useDebouncedSearch', () => {
         })
 
         it('aborts previous signal on flush', async () => {
-            const { inputValue, signal, flush } = useDebouncedSearch({ debounce: 300 })
+            const { inputValue, signal, flush } = inComponent(() => useDebouncedSearch({ debounce: 300 }))
 
             const originalSignal = signal.value
             inputValue.value = 'test'
@@ -128,7 +139,7 @@ describe('useDebouncedSearch', () => {
 
     describe('reset', () => {
         it('clears input and debounced values', async () => {
-            const { inputValue, debouncedValue, reset } = useDebouncedSearch({ initialValue: 'hello' })
+            const { inputValue, debouncedValue, reset } = inComponent(() => useDebouncedSearch({ initialValue: 'hello' }))
 
             reset()
 
@@ -137,7 +148,7 @@ describe('useDebouncedSearch', () => {
         })
 
         it('aborts signal on reset', () => {
-            const { signal, reset } = useDebouncedSearch()
+            const { signal, reset } = inComponent(() => useDebouncedSearch())
 
             const originalSignal = signal.value
             reset()

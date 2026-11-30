@@ -2,8 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
-import { createVuetify } from 'vuetify'
-import { createRouter, createMemoryHistory } from 'vue-router'
 import { makeRecipeOverview } from '../factories'
 
 // onMounted fetches the full recipe (for the ingredients table); stub the API so
@@ -25,6 +23,7 @@ vi.mock('@/utils/model_utils', () => ({
 }))
 
 import BookEntryCard from '@/components/display/BookEntryCard.vue'
+import {createTestRouter} from '@/__tests__/testRouter'
 
 function mountBookEntryCard() {
     setActivePinia(createPinia())
@@ -33,15 +32,11 @@ function mountBookEntryCard() {
         messages: { en: { Open: 'Open' } },
         missingWarn: false, fallbackWarn: false,
     })
-    const vuetify = createVuetify()
-    const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [{ path: '/recipe/:id', name: 'RecipeViewPage', component: { template: '<div/>' } }],
-    })
+    const router = createTestRouter([{ path: '/recipe/:id', name: 'RecipeViewPage', component: { template: '<div/>' } }])
     return mount(BookEntryCard, {
         props: { recipeOverview: makeRecipeOverview({ id: 42, description: 'A tasty dish' }) },
         global: {
-            plugins: [createPinia(), i18n, vuetify, router],
+            plugins: [createPinia(), i18n, router],
             stubs: {
                 RecipeCard: { name: 'RecipeCard', props: ['recipe', 'disableLink', 'showMenu', 'height'], template: '<div class="stub-recipe-card"/>' },
                 IngredientsTable: { name: 'IngredientsTable', props: ['modelValue', 'showNotes'], template: '<div class="stub-ingredients-table"/>' },

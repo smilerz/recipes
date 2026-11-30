@@ -1,8 +1,6 @@
 import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 import {createPinia, setActivePinia} from 'pinia'
 import {ref} from 'vue'
@@ -17,6 +15,7 @@ import ModelListSettingsPanel from '@/components/model_list/ModelListSettingsPan
 import {MODEL_LIST_SETTINGS_KEY} from '@/composables/modellist/useModelListSettings'
 import type {Model} from '@/types/Models'
 import type {ActionDef} from '@/composables/modellist/types'
+import {setTestDisplay} from '@/__tests__/testDisplay'
 
 const MODEL: Model = {
     name: 'Food', localizationKey: 'Food', localizationKeyDescription: 'Food',
@@ -30,14 +29,13 @@ const ACTION_DEFS: ActionDef[] = [
 ]
 
 function mountPanel() {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     const pinia = createPinia()
 
     return mount(ModelListSettingsPanel, {
         props: {modelValue: true, model: MODEL, actionDefs: ACTION_DEFS},
         global: {
-            plugins: [pinia, vuetify, i18n],
+            plugins: [pinia, i18n],
             provide: {
                 [MODEL_LIST_SETTINGS_KEY as unknown as string]: {
                     isPinned: ref(false), showStats: ref(false), showColumnHeaders: ref(true),
@@ -54,6 +52,8 @@ function mountPanel() {
 
 describe('ModelListSettingsPanel — swipe action picker dialog', () => {
     beforeEach(() => {
+        // the picker is tested in its mobile layout (a sheet, not a navigation drawer that needs a layout around it)
+        setTestDisplay({mobileBreakpoint: 9999})
         setActivePinia(createPinia())
     })
 
@@ -63,7 +63,7 @@ describe('ModelListSettingsPanel — swipe action picker dialog', () => {
     function findSwipePickerCloseButton(): HTMLElement | undefined {
         const overlays = Array.from(document.body.querySelectorAll('.v-overlay'))
         const swipeOverlay = overlays.find(o => o.textContent?.includes('SelectAction'))
-        return swipeOverlay?.querySelector('.mdi-close')?.closest('button') as HTMLElement | undefined
+        return swipeOverlay?.querySelector('.fa-xmark')?.closest('button') as HTMLElement | undefined
     }
 
     it('uses VClosableCardTitle (with a close button), not a raw v-card-title', async () => {
@@ -72,7 +72,7 @@ describe('ModelListSettingsPanel — swipe action picker dialog', () => {
         await w.vm.$nextTick()
         await new Promise(r => setTimeout(r, 0))
 
-        // VClosableCardTitle renders a close (mdi-close) icon button; a raw v-card-title never did.
+        // VClosableCardTitle renders a close icon button ($close, which the app maps to fa-xmark); a raw v-card-title never did.
         // (VClosableCardTitle's own click-closes behavior is covered by its own component test —
         // interacting with a teleported v-dialog's content is documented as unreliable under jsdom
         // in this codebase, so this test only asserts the structural fix: which title component

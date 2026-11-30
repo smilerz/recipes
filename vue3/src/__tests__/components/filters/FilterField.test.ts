@@ -2,16 +2,13 @@ import {describe, it, expect, vi, afterEach} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {reactive} from 'vue'
 import {SEARCH_DEBOUNCE_MS} from '@/utils/utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 import {VRating} from 'vuetify/components'
 import FilterField from '@/components/filters/FilterField.vue'
 import type {FilterDef} from '@/composables/modellist/types'
 
 function mountField(def: FilterDef, filterValues: Record<string, string> = {}) {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
 
     const setFilter = vi.fn()
@@ -24,7 +21,7 @@ function mountField(def: FilterDef, filterValues: Record<string, string> = {}) {
             setFilter,
             clearFilter,
         },
-        global: {plugins: [vuetify, i18n]},
+        global: {plugins: [i18n]},
     })
     return {wrapper, setFilter, clearFilter}
 }
@@ -163,11 +160,10 @@ describe('FilterField — text (typed search)', () => {
 
     it('follows the filter when it is changed elsewhere (chip removed, Clear all)', async () => {
         const values = reactive<Record<string, string>>({query: 'amaro'})
-        const vuetify = createVuetify({components, directives})
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
         const wrapper = mount(FilterField, {
             props: {def: TEXT_DEF, getFilter: (key: string) => values[key], setFilter: vi.fn(), clearFilter: vi.fn()},
-            global: {plugins: [vuetify, i18n]},
+            global: {plugins: [i18n]},
         })
 
         delete values.query

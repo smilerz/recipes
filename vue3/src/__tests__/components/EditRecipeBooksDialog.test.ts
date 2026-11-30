@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
-import { createVuetify } from 'vuetify'
 
 const { listMock, createMock, destroyMock, addMessageMock, addErrorMock } = vi.hoisted(() => ({
     listMock: vi.fn(),
@@ -38,7 +37,7 @@ function mountDialog() {
     return mount(EditRecipeBooksDialog, {
         props: { recipe: { id: 7, name: 'Soup' } as any, modelValue: true },
         global: {
-            plugins: [createPinia(), i18n, createVuetify()],
+            plugins: [createPinia(), i18n],
             stubs: {
                 VDialog: { template: '<div class="stub-dialog"><slot/></div>' },
                 VClosableCardTitle: { template: '<div class="stub-title"/>' },

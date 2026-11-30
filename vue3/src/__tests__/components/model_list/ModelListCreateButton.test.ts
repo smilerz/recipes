@@ -1,20 +1,17 @@
 import {describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 
 import ModelListCreateButton from '@/components/model_list/ModelListCreateButton.vue'
 
 function mountButton() {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
 
     return mount(ModelListCreateButton, {
         props: {model: 'Food' as any},
         global: {
-            plugins: [vuetify, i18n],
+            plugins: [i18n],
             stubs: {
                 // Real ModelEditDialog pulls in the full editor stack; stub it but keep
                 // the v-model contract so the open-state assertions below are meaningful.

@@ -6,9 +6,6 @@ import {describe, expect, it, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {makeIngredient, makeStep} from '@/__tests__/factories'
 
 vi.mock('@vueuse/core', async () => {
@@ -29,11 +26,10 @@ function factorsOf(step: any, ingredientFactor: number): string[] {
     const pinia = createPinia()
     setActivePinia(pinia)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     const wrapper = mount(StepView, {
         props: {modelValue: step, ingredientFactor},
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             stubs: {
                 IngredientsTable: {props: ['modelValue', 'ingredientFactor'], template: '<div class="stub-table" :data-factor="ingredientFactor"/>'},
                 Instructions: true,
@@ -82,7 +78,6 @@ function mountEmbedding(extra: Record<string, any> = {}, ingredientFactor = 1) {
     const pinia = createPinia()
     setActivePinia(pinia)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {StepRecipeScaleHelp: 'The recipe itself uses {n}.'}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     const updates: any[] = []
     const wrapper = mount(StepView, {
         props: {
@@ -90,7 +85,7 @@ function mountEmbedding(extra: Record<string, any> = {}, ingredientFactor = 1) {
             'onUpdate:modelValue': (step: any) => { updates.push(step); wrapper.setProps({modelValue: step}) },
         },
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             stubs: {
                 IngredientsTable: {props: ['modelValue', 'ingredientFactor'], template: '<div class="stub-table" :data-factor="ingredientFactor"/>'},
                 Instructions: true,

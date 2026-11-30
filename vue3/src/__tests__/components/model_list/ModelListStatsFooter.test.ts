@@ -1,18 +1,15 @@
 import {describe, it, expect} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 import ModelListStatsFooter from '@/components/model_list/ModelListStatsFooter.vue'
 import type {StatDef} from '@/composables/modellist/types'
 
 function mountFooter(statDefs: StatDef[], stats: Record<string, number>) {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Showing: 'Showing'}}, missingWarn: false, fallbackWarn: false})
     return mount(ModelListStatsFooter, {
         props: {pageCount: 3, itemCount: 42, stats, statDefs},
-        global: {plugins: [vuetify, i18n]},
+        global: {plugins: [i18n]},
     })
 }
 

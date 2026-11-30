@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
-import { createVuetify } from 'vuetify'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 
 vi.mock('@/openapi', async (importOriginal) => ({
@@ -61,11 +60,9 @@ function mountSettings(sections?: any[], defaultPage = 'HOME') {
     store.updateUserSettings = vi.fn().mockResolvedValue(undefined)
 
     const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false })
-    const vuetify = createVuetify()
-
     const wrapper = mount(StartPageSettings, {
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             stubs: DEFAULT_STUBS,
         },
     })

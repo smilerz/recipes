@@ -6,18 +6,14 @@
 import {describe, it, expect} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 
 import SourceImagePicker from '@/components/inputs/SourceImagePicker.vue'
 
 function mountPicker(props: any = {}) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Cover: 'Cover'}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(SourceImagePicker, {
         props: {images: ['a.jpg', 'b.jpg', 'c.jpg'], modelValue: [], ...props},
-        global: {plugins: [i18n, vuetify]},
+        global: {plugins: [i18n]},
     })
 }
 

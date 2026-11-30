@@ -8,9 +8,6 @@ import {flushPromises} from '@vue/test-utils'
 import {mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {ref} from 'vue'
 
 const {quickPantryAddMock} = vi.hoisted(() => ({quickPantryAddMock: vi.fn()}))
@@ -40,8 +37,6 @@ function mountItem(showFoodImages: boolean, foodImage: any, checked = false) {
     const pinia = createPinia()
     pinia.use(prePopulate)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
-
     const shoppingListFood = {
         food: {id: 1, name: 'Milk', foodImage},
         entries: new Map([[1, {id: 1, amount: 1, checked, food: {id: 1, name: 'Milk'}}]]),
@@ -50,7 +45,7 @@ function mountItem(showFoodImages: boolean, foodImage: any, checked = false) {
     return mount(ShoppingLineItem, {
         props: {shoppingListFood} as any,
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             stubs: {
                 ShoppingLineItemDialog: {template: '<div/>'},
                 PantryJarIndicator: {template: '<div/>'},

@@ -8,14 +8,11 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
-import { createRouter, createMemoryHistory } from 'vue-router'
-import { createVuetify } from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import { makeSpace } from '@/__tests__/factories'
 
 import AiCreditsBar from '@/components/display/AiCreditsBar.vue'
 import AiCreditsCards from '@/components/display/AiCreditsCards.vue'
+import {createTestRouter} from '@/__tests__/testRouter'
 
 function mountBar(activeSpace = makeSpace({ aiMonthlyCreditsUsed: 5, aiCreditsMonthly: 20, aiCreditsBalance: 3 })) {
     const prePopulate: PiniaPlugin = ({ store }) => {
@@ -30,13 +27,9 @@ function mountBar(activeSpace = makeSpace({ aiMonthlyCreditsUsed: 5, aiCreditsMo
         messages: { en: { MonthlyCredits: 'Monthly Credits', AiCreditsBalance: 'AI Credits Balance', Credits: 'Credits' } },
         missingWarn: false, fallbackWarn: false,
     })
-    const vuetify = createVuetify({ components: vuetifyComponents, directives: vuetifyDirectives })
-    const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [{ path: '/list/:model', name: 'ModelListPage', component: { template: '<div/>' } }],
-    })
+    const router = createTestRouter([{ path: '/list/:model', name: 'ModelListPage', component: { template: '<div/>' } }])
     return mount(AiCreditsBar, {
-        global: { plugins: [pinia, i18n, vuetify, router] },
+        global: { plugins: [pinia, i18n, router] },
     })
 }
 

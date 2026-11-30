@@ -8,9 +8,7 @@
  */
 import {describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 import {ref} from 'vue'
 
@@ -29,7 +27,6 @@ vi.mock('vuetify', async (importOriginal) => {
 import ModelListToolbar from '@/components/model_list/ListToolbar.vue'
 
 function mountToolbar(props: Record<string, any> = {}) {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({
         legacy: false, locale: 'en',
         messages: {en: {Filters: 'Filters', Select: 'Select', Reset: 'Reset', Settings: 'Settings', Search: 'Search', sort_by: 'Sort by', Actions: 'Actions'}},
@@ -43,7 +40,7 @@ function mountToolbar(props: Record<string, any> = {}) {
             sortOptions: [{key: 'name', labelKey: 'Name'}],
             ...props,
         },
-        global: {plugins: [vuetify, i18n]},
+        global: {plugins: [i18n]},
     })
 }
 

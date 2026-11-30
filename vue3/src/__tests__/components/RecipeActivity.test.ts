@@ -10,9 +10,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {createRouter, createMemoryHistory} from 'vue-router'
 import {ref} from 'vue'
 
@@ -39,12 +36,11 @@ function mountActivity() {
     const pinia = createPinia()
     pinia.use(prePopulate)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
     return mount(RecipeActivity, {
         props: {recipe: makeRecipe({id: 42}) as any, servings: 4},
         global: {
-            plugins: [pinia, i18n, vuetify, router],
+            plugins: [pinia, i18n, router],
             stubs: {
                 'model-edit-dialog': {template: '<div/>'},
                 'v-date-input': {template: '<input type="date" />'},

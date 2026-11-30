@@ -10,9 +10,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
-import { createVuetify } from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { apiMock } from '@/__tests__/api-mock'
 
@@ -23,11 +20,10 @@ import DatabaseModelCol from '@/components/display/DatabaseModelCol.vue'
 function mountCol(disabled: boolean) {
     setActivePinia(createPinia())
     const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false })
-    const vuetify = createVuetify({ components: vuetifyComponents, directives: vuetifyDirectives })
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/list/:model', name: 'ModelListPage', component: { template: '<div/>' } }] })
     return mount(DatabaseModelCol, {
         props: { model: 'UserSpace', disabled } as any,
-        global: { plugins: [i18n, vuetify, router] },
+        global: { plugins: [i18n, router] },
     })
 }
 

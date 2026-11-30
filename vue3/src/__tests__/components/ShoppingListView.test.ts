@@ -9,10 +9,7 @@ import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
 import {VTabs} from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 
@@ -67,12 +64,10 @@ function mountView(props: Record<string, any> = {}) {
     useUserPreferenceStore().userSettings.shoppingAutoSync = 0
 
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
-
     return mount(ShoppingListView, {
         props,
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             stubs: {
                 ModelSelect: {template: '<div class="stub-model-select"/>'},
                 ShoppingLineItem: {template: '<div class="stub-shopping-line-item"/>'},

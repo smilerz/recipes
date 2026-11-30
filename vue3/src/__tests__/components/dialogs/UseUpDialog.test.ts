@@ -10,9 +10,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeUserPreference} from '@/__tests__/factories'
@@ -34,6 +31,7 @@ vi.mock('@/stores/MessageStore', async (imp) => ({...(await imp<any>()), useMess
 vi.mock('@/composables/useShoppingActions', () => ({useShoppingActions: () => ({addToShopping: addToShoppingMock, addToShoppingIfNotListed: addToShoppingMock})}))
 
 import UseUpDialog from '@/components/dialogs/UseUpDialog.vue'
+import {createTestRouter} from '@/__tests__/testRouter'
 
 const GAL = {id: 7, name: 'gallon'}
 const CUP = {id: 8, name: 'cup'}
@@ -49,11 +47,10 @@ function mountDialog() {
     pinia.use(prePopulate)
     setActivePinia(pinia)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(UseUpDialog, {
         attachTo: document.body,
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n, createTestRouter()],
             stubs: {
                 ModelSelect: {template: '<div class="model-select-stub" />'},
                 VClosableCardTitle: {template: '<div class="title-stub" />'},

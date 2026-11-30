@@ -10,9 +10,6 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
-import { createVuetify } from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import { ref } from 'vue'
 import { VListItem } from 'vuetify/components'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
@@ -80,7 +77,6 @@ function mountApp() {
     const pinia = createPinia()
     pinia.use(prePopulate)
     const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false })
-    const vuetify = createVuetify({ components: vuetifyComponents, directives: vuetifyDirectives })
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [
@@ -96,7 +92,7 @@ function mountApp() {
 
     return mount(Tandoor, {
         global: {
-            plugins: [pinia, i18n, vuetify, router],
+            plugins: [pinia, i18n, router],
             stubs: {
                 GlobalSearchDialog: { template: '<div/>' },
                 RecipeViewSettingsDrawer: { template: '<div/>' },

@@ -19,6 +19,7 @@ vi.mock('@vueuse/core', async () => {
 
 import { useFilterPlacement } from '@/composables/useFilterPlacement'
 import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
+import {createTestRouter} from '@/__tests__/testRouter'
 
 // Regression: the placement toggles read the raw device setting with no
 // fallback, so any device whose saved list was empty showed every filter as
@@ -33,7 +34,7 @@ function setup(inline?: string[], drawer?: string[]) {
     const pinia = createPinia(); pinia.use(prePopulate); setActivePinia(pinia)
     let composable!: ReturnType<typeof useFilterPlacement>
     const Wrapper = defineComponent({ setup() { composable = useFilterPlacement(); return {} }, template: '<div/>' })
-    mount(Wrapper, { global: { plugins: [pinia] } })
+    mount(Wrapper, { global: { plugins: [pinia, createTestRouter()] } })
     return { composable, store: useUserPreferenceStore() }
 }
 

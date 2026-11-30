@@ -8,9 +8,6 @@ import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeUserSpace} from '@/__tests__/factories'
 
@@ -72,12 +69,10 @@ describe('UserSpaceEditor', () => {
         ;(apiMock as any).apiUserSpaceAllPersonalList = vi.fn().mockResolvedValue([])
 
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-        const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
-
         const w = mount(UserSpaceEditor, {
             props: {item},
             global: {
-                plugins: [pinia, i18n, vuetify],
+                plugins: [pinia, i18n],
                 stubs: {
                     ModelEditorBase: {
                         template: '<div><button class="save-btn" @click="$emit(\'save\')" /></div>',

@@ -2,20 +2,42 @@ import { vi, afterEach } from 'vitest'
 import { config, enableAutoUnmount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import { vuetifyOptions } from '@/vuetify'
+import { currentTestDisplay, setTestDisplay } from './src/__tests__/testDisplay'
+import * as vuetifyComponents from 'vuetify/components'
+import * as vuetifyDirectives from 'vuetify/directives'
 import type { App } from 'vue'
 
 // Register a Vuetify instance with the production options (theme, icon aliases,
-// locale, defaults) for every test. Components and directives are NOT registered
-// here: vitest.config.ts runs vite-plugin-vuetify's autoImport like the
-// production build, so each file imports only what its templates use. A test
-// that compiles a template at runtime (a string `template:`) must import the
-// Vuetify components it uses itself.
+// locale, defaults) for every test. Components and directives are registered too, so
+// a test that compiles a template at runtime (a string `template:`) finds them;
+// templates in .vue files are still auto-imported like the production build.
 //
 // Browser-API polyfills below cover jsdom gaps Vuetify relies on at runtime
 // (matchMedia, ResizeObserver, IntersectionObserver). Without them Vuetify
 // mounts but throws on first reactive layout call.
-const testVuetify = createVuetify({
+type VuetifyOptions = NonNullable<Parameters<typeof createVuetify>[0]>
+
+const baseOptions: VuetifyOptions = {
     ...vuetifyOptions,
+    // Registered globally so a test that compiles a template at runtime (a string `template:`) finds the components it uses
+    // without installing a Vuetify of its own.
+    components: vuetifyComponents,
+    directives: vuetifyDirectives,
+}
+
+// A test that needs another display than the production one (always mobile, always desktop) says so with setTestDisplay; it applies
+// to the mounts that follow in that test and is reset after it. Each mount gets exactly one Vuetify, and a fresh one, so state (theme,
+// locale) cannot leak from one test into the next; a test never installs a second one over it.
+const vuetifyPlugin = {
+    install(app: App) {
+        const override = currentTestDisplay()
+        const display = override ? {...(baseOptions.display ?? {}), ...override} : baseOptions.display
+        createVuetify({...baseOptions, display}).install(app)
+    },
+}
+
+afterEach(() => {
+    setTestDisplay(undefined)
 })
 
 // Capture Vue runtime errors per test. `expect(w.exists()).toBe(true)` is true
@@ -33,7 +55,7 @@ const errorTrackerPlugin = {
     },
 }
 
-config.global.plugins = [...(config.global.plugins ?? []), testVuetify, errorTrackerPlugin]
+config.global.plugins = [...(config.global.plugins ?? []), vuetifyPlugin, errorTrackerPlugin]
 
 // Unmount every mounted wrapper after each test. Most tests never call wrapper.unmount(), so
 // components with lingering timers survive to global teardown — notably VImg's load-poll setTimeout

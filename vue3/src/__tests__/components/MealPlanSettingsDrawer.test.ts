@@ -7,9 +7,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 
 vi.mock('@vueuse/core', async (imp) => {
     const {ref} = await import('vue')
@@ -29,7 +26,7 @@ function mountDrawer(showingCalendar: boolean) {
         attachTo: document.body,
         props: {modelValue: true, showingCalendar},
         global: {
-            plugins: [pinia, i18n, createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})],
+            plugins: [pinia, i18n],
             stubs: {
                 // a drawer needs a layout around it; here it only has to render the tab content
                 TabbedDrawer: {

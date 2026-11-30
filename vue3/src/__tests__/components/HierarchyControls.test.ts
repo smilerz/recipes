@@ -2,7 +2,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 import {createRouter, createMemoryHistory} from 'vue-router'
 
 vi.mock('@/openapi', async (importOriginal) => ({
@@ -50,7 +49,6 @@ function mountControls(props: Partial<InstanceType<typeof HierarchyControls>['$p
         Settings: 'Settings',
         Search: 'Search',
     }}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify()
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [
@@ -69,7 +67,7 @@ function mountControls(props: Partial<InstanceType<typeof HierarchyControls>['$p
             ...props,
         },
         global: {
-            plugins: [pinia, i18n, vuetify, router],
+            plugins: [pinia, i18n, router],
             stubs: {
                 ModelSelect: {
                     props: ['modelValue'],

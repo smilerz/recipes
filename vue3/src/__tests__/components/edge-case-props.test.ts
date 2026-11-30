@@ -194,13 +194,13 @@ describe('Edge case props — minimal data', () => {
         expect(w.exists()).toBe(true)
     })
 
-    it('PrivateRecipeBadge with minimal recipe', () => {
-        const w = edgeMount(PrivateRecipeBadge, { recipe: makeMinimalRecipeOverview() })
+    it('PrivateRecipeBadge with no users', () => {
+        const w = edgeMount(PrivateRecipeBadge, { users: [] })
         expect(w.exists()).toBe(true)
     })
 
     it('PluralName with edge case values', () => {
-        const w = edgeMount(PluralName, { name: '', pluralName: null, amount: 0 })
+        const w = edgeMount(PluralName, { singular: '', plural: '', amount: 0 })
         expect(w.exists()).toBe(true)
     })
 

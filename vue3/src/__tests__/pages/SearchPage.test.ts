@@ -9,9 +9,7 @@ import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createRouter, createMemoryHistory} from 'vue-router'
 import {h} from 'vue'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
@@ -43,6 +41,7 @@ vi.mock('@/stores/MessageStore', async (importOriginal) => {
 })
 
 import SearchPage from '@/pages/SearchPage.vue'
+import {setTestDisplay} from '@/__tests__/testDisplay'
 
 const HEAVY_STUBS: Record<string, any> = {
     RecipeContextMenu: {render() { return h('div', {class: 'stub-recipe-context-menu'}) }},
@@ -103,7 +102,6 @@ async function mountSearchPage(initialQuery: Record<string, any> = {}, viewMode:
     pinia.use(prePopulatePlugin)
 
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components, directives})
     const {router} = makeRouter({}, routerDelayTurns)
 
     await router.push({path: '/advanced-search', query: initialQuery})
@@ -111,13 +109,16 @@ async function mountSearchPage(initialQuery: Record<string, any> = {}, viewMode:
 
     const wrapper = mount(SearchPage, {
         global: {
-            plugins: [pinia, i18n, vuetify, router],
+            plugins: [pinia, i18n, router],
             stubs: HEAVY_STUBS,
         },
     })
     await flushPromises()
     return {wrapper, router}
 }
+
+// the whole page is tested in its mobile layout (the filter drawer is a sheet, not a navigation drawer that needs a layout around it)
+beforeEach(() => setTestDisplay({mobileBreakpoint: 9999}))
 
 describe('SearchPage (Phase 3 rewrite)', () => {
     beforeEach(() => {
@@ -584,7 +585,6 @@ describe('SearchPage (Phase 3 rewrite)', () => {
                 pinia.use(prePopulatePlugin)
 
                 const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-                const vuetify = createVuetify({components, directives})
                 const {router} = makeRouter()
                 await router.push({path: '/advanced-search', query: {}})
                 await router.isReady()
@@ -594,7 +594,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
                 delete (stubs as any).ModelListSettingsPanel
 
                 const wrapper = mount(SearchPage, {
-                    global: {plugins: [pinia, i18n, vuetify, router], stubs},
+                    global: {plugins: [pinia, i18n, router], stubs},
                 })
                 await flushPromises()
                 await new Promise(r => setTimeout(r, 0))

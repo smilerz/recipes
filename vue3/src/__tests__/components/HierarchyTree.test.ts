@@ -1,8 +1,6 @@
 import {describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 import HierarchyTree from '@/components/hierarchy/HierarchyTree.vue'
 import type {FlatTreeNode} from '@/composables/hierarchy/types'
@@ -12,7 +10,6 @@ function makeNode(id: number, name: string, depth: number, hasChildren = false, 
 }
 
 function mountTree(props: Partial<InstanceType<typeof HierarchyTree>['$props']> = {}) {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
 
     return mount(HierarchyTree, {
@@ -24,7 +21,7 @@ function mountTree(props: Partial<InstanceType<typeof HierarchyTree>['$props']> 
             loadingIds: new Set<number | string>(),
             ...props,
         },
-        global: {plugins: [vuetify, i18n]},
+        global: {plugins: [i18n]},
     })
 }
 

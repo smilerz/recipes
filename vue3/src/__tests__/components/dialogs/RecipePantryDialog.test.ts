@@ -7,9 +7,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 
 const {addToShoppingMock, addErrorMock} = vi.hoisted(() => ({
     addToShoppingMock: vi.fn().mockResolvedValue(undefined),
@@ -30,11 +27,10 @@ const RECIPE = {
 
 function mountDialog() {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(RecipePantryDialog, {
         attachTo: document.body,
         global: {
-            plugins: [createPinia(), i18n, vuetify],
+            plugins: [createPinia(), i18n],
             stubs: {VClosableCardTitle: {template: '<div class="title-stub" />'}},
         },
     })

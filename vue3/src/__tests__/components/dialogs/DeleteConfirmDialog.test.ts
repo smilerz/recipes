@@ -1,17 +1,14 @@
 import {describe, it, expect} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 import DeleteConfirmDialog from '@/components/dialogs/DeleteConfirmDialog.vue'
 
 function mountDialog() {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     return mount(DeleteConfirmDialog, {
         props: {objectName: 'My Token', modelName: 'AccessToken'},
-        global: {plugins: [vuetify, i18n]},
+        global: {plugins: [i18n]},
     })
 }
 

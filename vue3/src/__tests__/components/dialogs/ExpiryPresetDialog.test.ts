@@ -8,19 +8,15 @@
 import {describe, it, expect} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {FREEZER_CATEGORY_PRESETS} from '@/utils/pantry_utils'
 
 import ExpiryPresetDialog from '@/components/dialogs/ExpiryPresetDialog.vue'
 
 function mountDialog(props: Record<string, any> = {}) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(ExpiryPresetDialog, {
         props: {modelValue: true, ...props},
-        global: {plugins: [i18n, vuetify]},
+        global: {plugins: [i18n]},
         attachTo: document.body,
     })
 }

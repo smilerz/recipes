@@ -7,20 +7,16 @@
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {createRouter, createMemoryHistory} from 'vue-router'
 
 import ImageLightbox from '@/components/display/ImageLightbox.vue'
 
 function mountLightbox(props: {modelValue?: boolean, images?: string[], startIndex?: number, src?: string}) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
     return mount(ImageLightbox, {
         props,
-        global: {plugins: [i18n, vuetify, router]},
+        global: {plugins: [i18n, router]},
     })
 }
 

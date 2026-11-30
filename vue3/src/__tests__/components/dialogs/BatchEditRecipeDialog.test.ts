@@ -1,8 +1,6 @@
 import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
@@ -18,13 +16,12 @@ const RECIPE_1 = {id: 1, name: 'Soup'}
 const BOOK = {id: 9, name: 'Weeknight Dinners'}
 
 function mountDialog() {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     return mount(BatchEditRecipeDialog, {
         attachTo: document.body,
         props: {items: [RECIPE_1] as any, modelValue: false},
         global: {
-            plugins: [vuetify, i18n],
+            plugins: [i18n],
             stubs: {ModelSelect: {template: '<div class="model-select-stub" />'}},
         },
     })

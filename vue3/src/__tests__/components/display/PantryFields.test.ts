@@ -1,5 +1,4 @@
 import {describe, it, expect, afterEach} from 'vitest'
-import {createVuetify} from 'vuetify'
 import {mountPage} from '@/__tests__/pages/page-mount-helper'
 
 import PantryFields from '@/components/display/PantryFields.vue'
@@ -17,7 +16,7 @@ describe('PantryFields — Food, Location and Add on one line', () => {
     function mountFields(props: Record<string, any> = {}, width = 1400) {
         window.innerWidth = width
         // a Vuetify instance created at this width, so the phone/desktop switch follows it
-        return mountPage(PantryFields, {props: {foodId: null, ...props}, global: {stubs: STUBS, plugins: [createVuetify()]}})
+        return mountPage(PantryFields, {props: {foodId: null, ...props}, global: {stubs: STUBS, plugins: []}})
     }
     const selects = (w: any) => w.findAllComponents({name: 'ModelSelect'})
 

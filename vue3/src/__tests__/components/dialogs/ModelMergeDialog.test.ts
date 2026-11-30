@@ -1,9 +1,7 @@
 import {describe, it, expect, vi, afterEach} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {nextTick} from 'vue'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 import {makeFood} from '@/__tests__/factories'
 import ModelMergeDialog from '@/components/dialogs/ModelMergeDialog.vue'
@@ -12,11 +10,10 @@ import {ApiApi} from '@/openapi'
 afterEach(() => vi.restoreAllMocks())
 
 function mountDialog() {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     return mount(ModelMergeDialog, {
         props: {model: 'Food', source: [makeFood({name: 'Milk'})], modelValue: false},
-        global: {plugins: [vuetify, i18n], stubs: {ModelSelect: true}},
+        global: {plugins: [i18n], stubs: {ModelSelect: true}},
     })
 }
 

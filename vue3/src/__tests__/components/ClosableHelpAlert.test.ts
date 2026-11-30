@@ -12,8 +12,8 @@ vi.mock('@vueuse/core', async () => {
     return {useStorage: (_key: string, defaultValue: any) => ref(defaultValue)}
 })
 
+import {createTestRouter} from '@/__tests__/testRouter'
 import ClosableHelpAlert from '@/components/display/ClosableHelpAlert.vue'
-import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 
 describe('ClosableHelpAlert', () => {
     let wrappers: ReturnType<typeof mount>[] = []
@@ -26,10 +26,12 @@ describe('ClosableHelpAlert', () => {
 
     function mountAlert(props: {text: string, title?: string}) {
         const pinia = createPinia()
+        pinia.use(({store}) => {
+            if (store.$id === 'user_preference_store') store.deviceSettings.general_closedHelpAlerts = []
+        })
         setActivePinia(pinia)
-        useUserPreferenceStore().deviceSettings.general_closedHelpAlerts = []
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-        const wrapper = mount(ClosableHelpAlert, {attachTo: document.body, props, global: {plugins: [pinia, i18n]}})
+        const wrapper = mount(ClosableHelpAlert, {attachTo: document.body, props, global: {plugins: [pinia, i18n, createTestRouter()]}})
         wrappers.push(wrapper)
         return wrapper
     }

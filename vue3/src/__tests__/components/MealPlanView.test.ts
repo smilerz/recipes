@@ -7,7 +7,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 
 import {DateTime} from 'luxon'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
@@ -41,7 +40,7 @@ function mountView(view?: 'auto' | 'list' | 'calendar') {
     return mount(MealPlanView, {
         attachTo: document.body,
         global: {
-            plugins: [pinia, i18n, createVuetify({display: {mobileBreakpoint: 'md'}})],
+            plugins: [pinia, i18n],
             stubs: {
                 MealPlanCalendarHeader: {template: '<div class="stub-calendar-header"><div class="slot-start"><slot name="actions" /></div><div class="slot-end"><slot name="end-actions" /></div></div>'},
                 MealPlanSettingsDrawer: {

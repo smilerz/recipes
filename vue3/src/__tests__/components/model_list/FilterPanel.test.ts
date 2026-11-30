@@ -1,8 +1,6 @@
 import {describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 import {h} from 'vue'
 import FilterPanel from '@/components/model_list/FilterPanel.vue'
@@ -23,7 +21,6 @@ const TriStateToggleStub = {
 }
 
 function mountPanel(defs: FilterDef[], filterValues: Record<string, string> = {}, extraProps: Record<string, any> = {}) {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
 
     const grouped = new Map<string, FilterDef[]>()
@@ -40,7 +37,7 @@ function mountPanel(defs: FilterDef[], filterValues: Record<string, string> = {}
             ...extraProps,
         },
         global: {
-            plugins: [vuetify, i18n],
+            plugins: [i18n],
             stubs: {
                 ModelSelect: ModelSelectStub,
                 TriStateToggle: TriStateToggleStub,

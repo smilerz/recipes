@@ -6,9 +6,7 @@
  */
 import {describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 import {h, nextTick, ref} from 'vue'
 
@@ -43,7 +41,6 @@ const BottomSheetStub = {
 }
 
 function mountDrawer(props: Record<string, any> = {}) {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
 
     return mount(TabbedDrawer, {
@@ -54,7 +51,7 @@ function mountDrawer(props: Record<string, any> = {}) {
             ...props,
         },
         global: {
-            plugins: [vuetify, i18n],
+            plugins: [i18n],
             stubs: {
                 VNavigationDrawer: NavDrawerStub,
                 VBottomSheet: BottomSheetStub,

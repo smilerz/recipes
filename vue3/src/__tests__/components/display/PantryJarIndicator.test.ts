@@ -1,9 +1,6 @@
 import {describe, it, expect} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 
 import PantryJarIndicator from '@/components/display/PantryJarIndicator.vue'
 
@@ -18,9 +15,8 @@ const messages = {
 }
 
 function mountJar(props: Record<string, unknown>) {
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     const i18n = createI18n({legacy: false, locale: 'en', messages, missingWarn: false, fallbackWarn: false})
-    return mount(PantryJarIndicator, {props, global: {plugins: [vuetify, i18n]}})
+    return mount(PantryJarIndicator, {props, global: {plugins: [i18n]}})
 }
 
 const icon = (w: ReturnType<typeof mountJar>) => w.findComponent({name: 'VIcon'})

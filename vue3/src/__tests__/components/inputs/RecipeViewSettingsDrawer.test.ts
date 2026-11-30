@@ -10,9 +10,6 @@ import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {createRouter, createMemoryHistory} from 'vue-router'
 import {ref} from 'vue'
 
@@ -31,6 +28,7 @@ vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { con
 import RecipeViewSettingsDrawer from '@/components/inputs/RecipeViewSettingsDrawer.vue'
 import {useRecipeViewSettings} from '@/composables/useRecipeViewSettings'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+import {setTestDisplay} from '@/__tests__/testDisplay'
 
 function mountDrawer({mobile = false} = {}) {
     const prePopulate: PiniaPlugin = ({store}) => {
@@ -81,14 +79,11 @@ function mountDrawer({mobile = false} = {}) {
         }},
         missingWarn: false, fallbackWarn: false,
     })
-    const vuetify = createVuetify({
-        components: vuetifyComponents, directives: vuetifyDirectives,
-        display: {mobileBreakpoint: mobile ? 9999 : 0}, // 9999 → always mobile, 0 → always desktop
-    })
+    setTestDisplay({mobileBreakpoint: mobile ? 9999 : 0})
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
     return mount(RecipeViewSettingsDrawer, {
         global: {
-            plugins: [pinia, i18n, vuetify, router],
+            plugins: [pinia, i18n, router],
             stubs: {
                 // The preview renders real IngredientsTable rows; its internals are
                 // covered by IngredientsTable's own tests, so stub it here.
