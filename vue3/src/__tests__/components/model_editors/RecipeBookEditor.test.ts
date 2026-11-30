@@ -2,9 +2,7 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {shallowMount} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 
 // useMessageStore lazily creates its store on first use, and the real store's setup calls
 // useI18n() - fine when first triggered from a component's own setup/render, but this test
@@ -27,9 +25,8 @@ import RecipeBookEditor from '@/components/model_editors/RecipeBookEditor.vue'
 
 function mountEditor() {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components, directives})
     return shallowMount(RecipeBookEditor, {
-        global: {plugins: [createPinia(), i18n, vuetify]},
+        global: {plugins: [createPinia(), i18n]},
     })
 }
 

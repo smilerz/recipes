@@ -2,10 +2,7 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
-import {createRouter, createMemoryHistory} from 'vue-router'
 
 const {apiIngredientParserPostCreateMock, apiFoodListMock, createObjectMock} = vi.hoisted(() => ({
     apiIngredientParserPostCreateMock: vi.fn().mockResolvedValue({ingredient: null}),
@@ -27,6 +24,7 @@ vi.mock('@vueuse/router', () => ({
 }))
 
 import ShoppingListEntryInput from '@/components/inputs/ShoppingListEntryInput.vue'
+import {createTestRouter} from '@/__tests__/testRouter'
 
 function mountPlugins(autocomplete = false) {
     const prePopulate: PiniaPlugin = ({store}) => {
@@ -38,9 +36,8 @@ function mountPlugins(autocomplete = false) {
     const pinia = createPinia()
     pinia.use(prePopulate)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components, directives})
-    const router = createRouter({history: createMemoryHistory(), routes: []})
-    return [pinia, i18n, vuetify, router]
+    const router = createTestRouter()
+    return [pinia, i18n, router]
 }
 
 function mountInput(autocomplete = false) {

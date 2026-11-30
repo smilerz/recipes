@@ -8,9 +8,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 
 vi.mock('vue-router', () => ({
     useRoute: () => ({query: {}}),
@@ -42,11 +39,10 @@ import RecipeImageEditor from '@/components/inputs/RecipeImageEditor.vue'
 
 function mountEditor(images: any[] = [], sourceUrl?: string | null) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Crop: 'Crop'}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(RecipeImageEditor, {
         props: {recipeId: 1, images, sourceUrl} as any,
         global: {
-            plugins: [createPinia(), i18n, vuetify],
+            plugins: [createPinia(), i18n],
             stubs: {
                 VueDraggable: {template: '<div class="stub-draggable"><slot/></div>', props: ['modelValue']},
                 ImageEditor: {template: '<div class="stub-image-editor"/>'},

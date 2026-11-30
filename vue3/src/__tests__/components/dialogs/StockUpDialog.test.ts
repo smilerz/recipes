@@ -11,9 +11,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeUserPreference} from '@/__tests__/factories'
@@ -28,6 +25,7 @@ const {addMessageMock, addErrorMock, confirmMock} = vi.hoisted(() => ({addMessag
 vi.mock('@/stores/MessageStore', async (imp) => ({...(await imp<any>()), useMessageStore: () => ({addMessage: addMessageMock, addError: addErrorMock})}))
 
 import StockUpDialog from '@/components/dialogs/StockUpDialog.vue'
+import {createTestRouter} from '@/__tests__/testRouter'
 
 const L = {id: 5, name: 'l'}
 const CUP = {id: 6, name: 'cup'}
@@ -43,11 +41,10 @@ function mountDialog(userPreferenceOverrides: Record<string, any> = {}) {
     setActivePinia(pinia)
 
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {StockUpOlderNotShown: '{count} older not shown'}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(StockUpDialog, {
         attachTo: document.body,
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n, createTestRouter()],
             stubs: {
                 // Declare props + emit so the freezer test can drive the location select's
                 // update:modelValue (the Unit and Location selects are both ModelSelect now,

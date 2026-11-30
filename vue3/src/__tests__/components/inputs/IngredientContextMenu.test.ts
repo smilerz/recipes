@@ -12,9 +12,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {createRouter, createMemoryHistory} from 'vue-router'
 import {ref} from 'vue'
 
@@ -55,7 +52,6 @@ function mountMenu(ingredient: any = INGREDIENT) {
         messages: {en: {IngredientMenu: 'Ingredient menu'}},
         missingWarn: false, fallbackWarn: false,
     })
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [
@@ -67,7 +63,7 @@ function mountMenu(ingredient: any = INGREDIENT) {
     return mount(IngredientContextMenu, {
         props: {ingredient, ingredientFactor: 1},
         global: {
-            plugins: [pinia, i18n, vuetify, router],
+            plugins: [pinia, i18n, router],
             stubs: {
                 ActionConfirmDialog: {template: '<div class="stub-action-confirm"/>'},
                 InventoryQuickAddDialog: {template: '<div class="stub-inventory-quickadd"/>'},

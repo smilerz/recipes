@@ -20,7 +20,7 @@ function mountCell(header: any, item: Record<string, any>) {
     })
     return mount(ModelListCellRenderer, {
         props: {item, header, displayMode: 'text', showHeaders: true},
-        global: {plugins: [i18n, router], components: {RouterLink}},
+        global: {plugins: [i18n, router]},
     })
 }
 

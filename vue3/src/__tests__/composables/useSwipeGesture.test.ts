@@ -6,8 +6,19 @@
  * full-swipe callback, and the snap/document-listener lifecycle.
  */
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
-import {effectScope, nextTick, ref} from 'vue'
+import {effectScope, type EffectScope, nextTick, ref} from 'vue'
 import {useSwipeGesture, SLOT_WIDTH} from '@/composables/useSwipeGesture'
+
+// the composable registers onScopeDispose, so it runs inside an effect scope, as it does inside a component; the scopes are stopped after each test
+const scopes: EffectScope[] = []
+function inScope<T>(fn: () => T): T {
+    const scope = effectScope()
+    scopes.push(scope)
+    return scope.run(fn)!
+}
+afterEach(() => {
+    scopes.splice(0).forEach(scope => scope.stop())
+})
 
 const SWIPE_THRESHOLD = 64  // mirrors the constant inside the composable
 const ARMED_RATIO = 0.55
@@ -31,7 +42,7 @@ describe('useSwipeGesture', () => {
 
     describe('enabled gating', () => {
         it('onTouchStart is a no-op when disabled', () => {
-            const g = useSwipeGesture(ref(false), ref(2), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(false), ref(2), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(200, 0), 1)
             expect(g.isSwiping(1)).toBe(false)
@@ -39,10 +50,10 @@ describe('useSwipeGesture', () => {
         })
 
         it('onTouchMove is a no-op when disabled', () => {
-            const g = useSwipeGesture(ref(true), ref(2), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(2), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             // Flip the enabled ref between start and move
-            const g2 = useSwipeGesture(ref(false), ref(2), ref(2))
+            const g2 = inScope(() => useSwipeGesture(ref(false), ref(2), ref(2)))
             g2.onTouchMove(touch(200, 0), 1)
             expect(g2.isSwiping(1)).toBe(false)
         })
@@ -50,7 +61,7 @@ describe('useSwipeGesture', () => {
 
     describe('direction lock', () => {
         it('vertical drag does NOT swipe', () => {
-            const g = useSwipeGesture(ref(true), ref(2), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(2), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(0, 50), 1)  // vertical drag locks to vertical
             g.onTouchMove(touch(100, 60), 1)  // subsequent moves ignored
@@ -58,7 +69,7 @@ describe('useSwipeGesture', () => {
         })
 
         it('horizontal drag updates swipingOffset', () => {
-            const g = useSwipeGesture(ref(true), ref(2), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(2), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(50, 5), 1)  // absDx > absDy → horizontal
             expect(g.isSwiping(1)).toBe(true)
@@ -68,7 +79,7 @@ describe('useSwipeGesture', () => {
 
     describe('threshold boundary', () => {
         it('offset below SWIPE_THRESHOLD does NOT snap', () => {
-            const g = useSwipeGesture(ref(true), ref(0), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(SWIPE_THRESHOLD - 1, 0), 1)
             g.onTouchEnd(touch(SWIPE_THRESHOLD - 1, 0), 1)
@@ -76,7 +87,7 @@ describe('useSwipeGesture', () => {
         })
 
         it('offset at SWIPE_THRESHOLD snaps to rightSnap (slotCount × SLOT_WIDTH)', () => {
-            const g = useSwipeGesture(ref(true), ref(0), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(SWIPE_THRESHOLD, 0), 1)
             g.onTouchEnd(touch(SWIPE_THRESHOLD, 0), 1)
@@ -84,7 +95,7 @@ describe('useSwipeGesture', () => {
         })
 
         it('negative offset at threshold snaps to leftSnap', () => {
-            const g = useSwipeGesture(ref(true), ref(2), ref(0))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(2), ref(0)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(-SWIPE_THRESHOLD, 0), 1)
             g.onTouchEnd(touch(-SWIPE_THRESHOLD, 0), 1)
@@ -94,7 +105,7 @@ describe('useSwipeGesture', () => {
 
     describe('rubber-band cap', () => {
         it('translateX past rightSnap is dampened (not a 1:1 mapping)', () => {
-            const g = useSwipeGesture(ref(true), ref(0), ref(1))  // 1 slot → snap at 64
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(1)))  // 1 slot → snap at 64
             g.onTouchStart(touch(0, 0), 1)
             // Drag finger far beyond the button area (500 px)
             g.onTouchMove(touch(500, 0), 1)
@@ -109,7 +120,7 @@ describe('useSwipeGesture', () => {
         })
 
         it('translateX past leftSnap is dampened symmetrically', () => {
-            const g = useSwipeGesture(ref(true), ref(1), ref(0))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(1), ref(0)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(-500, 0), 1)
             const transform = g.getSwipeTransform(1)
@@ -122,7 +133,7 @@ describe('useSwipeGesture', () => {
     describe('full-swipe ARMED_RATIO', () => {
         it('right-swipe past ARMED_RATIO × viewport fires onFullSwipe with "right"', () => {
             const onFullSwipe = vi.fn()
-            const g = useSwipeGesture(ref(true), ref(0), ref(1), onFullSwipe)
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(1), onFullSwipe))
             const armedDistance = VIEWPORT * ARMED_RATIO
             g.onTouchStart(touch(0, 0), 42)
             g.onTouchMove(touch(armedDistance + 10, 0), 42)
@@ -133,7 +144,7 @@ describe('useSwipeGesture', () => {
 
         it('left-swipe past ARMED_RATIO fires onFullSwipe with "left"', () => {
             const onFullSwipe = vi.fn()
-            const g = useSwipeGesture(ref(true), ref(1), ref(0), onFullSwipe)
+            const g = inScope(() => useSwipeGesture(ref(true), ref(1), ref(0), onFullSwipe))
             const armedDistance = VIEWPORT * ARMED_RATIO
             g.onTouchStart(touch(0, 0), 7)
             g.onTouchMove(touch(-armedDistance - 10, 0), 7)
@@ -143,7 +154,7 @@ describe('useSwipeGesture', () => {
 
         it('does NOT fire full-swipe below ARMED_RATIO', () => {
             const onFullSwipe = vi.fn()
-            const g = useSwipeGesture(ref(true), ref(0), ref(2), onFullSwipe)
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2), onFullSwipe))
             const almost = VIEWPORT * ARMED_RATIO - 10
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(almost, 0), 1)
@@ -158,7 +169,7 @@ describe('useSwipeGesture', () => {
     // left visually stuck mid-swipe.
     describe('touchcancel', () => {
         it('resets the row to closed instead of leaving it stuck mid-swipe', () => {
-            const g = useSwipeGesture(ref(true), ref(0), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(30, 0), 1)
             expect(g.isSwiping(1)).toBe(true)
@@ -171,7 +182,7 @@ describe('useSwipeGesture', () => {
 
         it('does NOT fire onFullSwipe even if cancelled past the armed threshold', () => {
             const onFullSwipe = vi.fn()
-            const g = useSwipeGesture(ref(true), ref(0), ref(1), onFullSwipe)
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(1), onFullSwipe))
             const armedDistance = VIEWPORT * ARMED_RATIO
             g.onTouchStart(touch(0, 0), 42)
             g.onTouchMove(touch(armedDistance + 10, 0), 42)
@@ -182,7 +193,7 @@ describe('useSwipeGesture', () => {
         })
 
         it('clears activeStates so a fresh touchstart on the same id starts clean', () => {
-            const g = useSwipeGesture(ref(true), ref(0), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(30, 0), 1)
             g.onTouchCancel(touch(30, 0), 1)
@@ -197,7 +208,7 @@ describe('useSwipeGesture', () => {
     describe('document touchstart listener install/remove', () => {
         it('installs a touchstart listener when a snap is active', async () => {
             const addSpy = vi.spyOn(document, 'addEventListener')
-            const g = useSwipeGesture(ref(true), ref(0), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(SWIPE_THRESHOLD, 0), 1)
             g.onTouchEnd(touch(SWIPE_THRESHOLD, 0), 1)
@@ -225,7 +236,7 @@ describe('useSwipeGesture', () => {
 
     describe('resetSwipe / resetAll', () => {
         it('resetSwipe(id) clears snap for that id', () => {
-            const g = useSwipeGesture(ref(true), ref(0), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
             g.onTouchStart(touch(0, 0), 3)
             g.onTouchMove(touch(SWIPE_THRESHOLD, 0), 3)
             g.onTouchEnd(touch(SWIPE_THRESHOLD, 0), 3)
@@ -235,7 +246,7 @@ describe('useSwipeGesture', () => {
         })
 
         it('resetAll clears everything', () => {
-            const g = useSwipeGesture(ref(true), ref(0), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(SWIPE_THRESHOLD, 0), 1)
             g.onTouchEnd(touch(SWIPE_THRESHOLD, 0), 1)
@@ -247,21 +258,21 @@ describe('useSwipeGesture', () => {
 
     describe('getSwipeDirection', () => {
         it('reports "right" for positive offset during horizontal drag', () => {
-            const g = useSwipeGesture(ref(true), ref(0), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(50, 0), 1)
             expect(g.getSwipeDirection(1)).toBe('right')
         })
 
         it('reports "left" for negative offset', () => {
-            const g = useSwipeGesture(ref(true), ref(2), ref(0))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(2), ref(0)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(-50, 0), 1)
             expect(g.getSwipeDirection(1)).toBe('left')
         })
 
         it('returns null when not swiping the queried id', () => {
-            const g = useSwipeGesture(ref(true), ref(0), ref(2))
+            const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
             expect(g.getSwipeDirection(99)).toBeNull()
         })
     })

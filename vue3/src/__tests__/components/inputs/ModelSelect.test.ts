@@ -8,9 +8,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {h} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {VAutocomplete} from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
 import {ErrorMessageType, PreparedMessage} from '@/stores/MessageStore'
@@ -63,7 +61,6 @@ function envelope(results: any[], next: string | null = null) {
 }
 
 function mountAutocomplete(props: Record<string, any> = {}, extra: Record<string, any> = {}) {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({
         legacy: false, locale: 'en',
         messages: {en: {Food: 'Food', Create: 'Create', No_Results: 'No results', Loading: 'Loading', ModelSelectResultsHelp: 'Search for more results'}},
@@ -71,7 +68,7 @@ function mountAutocomplete(props: Record<string, any> = {}, extra: Record<string
     })
     const wrapper = mount(ModelSelect, {
         props: {model: 'Food' as any, ...props},
-        global: {plugins: [vuetify, i18n]},
+        global: {plugins: [i18n]},
         attachTo: document.body,
         ...extra,
     })
@@ -968,12 +965,16 @@ describe('ModelSelect — tags and multiple mode (Phase 2, T1–T11)', () => {
 
         it('looks a repeated id up only once, and never again after it is cached', async () => {
             retrieveSpy.mockImplementation((id: number) => Promise.resolve({id, name: `Record ${id}`}))
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
             const {wrapper} = tags({object: false, modelValue: [58, 58]})
             await flushPromises()
             await wrapper.setProps({modelValue: [58, 58, 59]})
             await flushPromises()
             expect(retrieveSpy.mock.calls.filter(c => c[0] === 58)).toHaveLength(1)
             expect(retrieveSpy.mock.calls.filter(c => c[0] === 59)).toHaveLength(1)
+            // a repeated id is one selection, not two items with the same key
+            expect(warn.mock.calls.filter(call => String(call[0]).includes('Duplicate keys'))).toEqual([])
+            warn.mockRestore()
         })
 
         it('does not look up ids the loaded list already contains', async () => {

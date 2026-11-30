@@ -7,9 +7,6 @@ import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
@@ -43,10 +40,9 @@ import PantryPage from '@/pages/PantryPage.vue'
 function mountPage() {
     const pinia = createPinia()
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(PantryPage, {
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             stubs: {
                 'model-select': {name: 'ModelSelect', props: ['model'], template: '<div/>'},
                 'inventory-entry-table': {name: 'InventoryEntryTable', props: ['food', 'inventoryLocation', 'query', 'filters', 'selectMode', 'selected', 'sortField', 'sortDescending'], template: '<div/>', methods: {load: tableLoad, selectAll}},

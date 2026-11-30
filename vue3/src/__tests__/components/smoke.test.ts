@@ -195,7 +195,7 @@ describe('Component smoke tests', () => {
     })
 
     it('NumberScalerDialog mounts', () => {
-        const w = smokeMount(NumberScalerDialog, { modelValue: 4, label: 'Servings' })
+        const w = smokeMount(NumberScalerDialog, { number: 4, title: 'Servings' })
         expect(w.exists()).toBe(true)
     })
 

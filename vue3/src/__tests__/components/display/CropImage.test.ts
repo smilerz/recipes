@@ -6,18 +6,14 @@
  */
 import {describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 
 import CropImage from '@/components/display/CropImage.vue'
 import type {CropData} from '@/openapi'
 
 function mountCrop(props: {src?: string | null, cropData?: CropData | null, forceCrop?: boolean, width?: string, height?: string, rounded?: boolean | string}) {
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(CropImage, {
         props,
-        global: {plugins: [vuetify]},
+        global: {plugins: []},
     })
 }
 

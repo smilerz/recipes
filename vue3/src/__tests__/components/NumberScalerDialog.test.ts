@@ -2,7 +2,7 @@
  * The small dialog that scales a number (a recipe's servings, an ingredient's amount). Its ÷2 / ×2 are the shared number field's,
  * not a row of its own, so it looks and works like every other scaled number.
  */
-import {afterEach, describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import NumberScalerDialog from '@/components/inputs/NumberScalerDialog.vue'
@@ -57,5 +57,18 @@ describe('NumberScalerDialog', () => {
         await w.find('[data-test="scale-halve"]').trigger('click')
 
         expect(w.emitted('change')?.at(-1)).toEqual([2])
+    })
+
+    // the emit validators return the number itself, which Vue reads as "invalid" for 0: a zero is a legitimate answer
+    it('tells the parent a number of zero without a warning', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        const w = mountDialog({number: 0})
+        await flushPromises()
+
+        await saveButton(w).trigger('click')
+
+        expect(w.emitted('confirm')).toEqual([[0]])
+        expect(warn.mock.calls.filter(call => String(call[0]).includes('Invalid event arguments'))).toEqual([])
+        warn.mockRestore()
     })
 })

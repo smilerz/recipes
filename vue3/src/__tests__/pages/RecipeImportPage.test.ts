@@ -11,9 +11,7 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {shallowMount, mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createRouter, createMemoryHistory} from 'vue-router'
 
 const {createRecipeImageFromUrlMock, apiRecipeCreateMock, doAiImportMock, addErrorMock} = vi.hoisted(() => ({
@@ -53,7 +51,6 @@ import StepIngredientSorterDialog from '@/components/dialogs/StepIngredientSorte
 
 function mountPage() {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components, directives})
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [
@@ -63,13 +60,12 @@ function mountPage() {
         ],
     })
     const push = vi.spyOn(router, 'push')
-    const wrapper = shallowMount(RecipeImportPage, {global: {plugins: [createPinia(), i18n, vuetify, router]}})
+    const wrapper = shallowMount(RecipeImportPage, {global: {plugins: [createPinia(), i18n, router]}})
     return {wrapper, push}
 }
 
 function mountPageFull() {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components, directives})
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [
@@ -78,7 +74,7 @@ function mountPageFull() {
             {path: '/edit/:model/:id', name: 'ModelEditPage', component: {template: '<div/>'}},
         ],
     })
-    return mount(RecipeImportPage, {global: {plugins: [createPinia(), i18n, vuetify, router]}})
+    return mount(RecipeImportPage, {global: {plugins: [createPinia(), i18n, router]}})
 }
 
 describe('RecipeImportPage — post-import image attach (C3)', () => {

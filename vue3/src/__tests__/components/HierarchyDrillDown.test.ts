@@ -1,6 +1,5 @@
 import {describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import {createI18n} from 'vue-i18n'
 import HierarchyDrillDown from '@/components/hierarchy/HierarchyDrillDown.vue'
 import type {FlatTreeNode, BreadcrumbItem} from '@/composables/hierarchy/types'
@@ -10,7 +9,6 @@ function makeNode(id: number, name: string, hasChildren = false): FlatTreeNode {
 }
 
 function mountDrillDown(props: Partial<InstanceType<typeof HierarchyDrillDown>['$props']> = {}) {
-    const vuetify = createVuetify()
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {
         All: 'All', Back: 'Back', Loading: 'Loading', load_more: 'Load more', no_items: 'No items',
     }}, missingWarn: false, fallbackWarn: false})
@@ -26,7 +24,7 @@ function mountDrillDown(props: Partial<InstanceType<typeof HierarchyDrillDown>['
             hasMore: false,
             ...props,
         },
-        global: {plugins: [vuetify, i18n]},
+        global: {plugins: [i18n]},
     })
 }
 

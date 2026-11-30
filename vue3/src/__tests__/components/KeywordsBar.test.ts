@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
-import { createVuetify } from 'vuetify'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { makeKeywordLabel, makeUserPreference, makeSpace } from '../factories'
 
@@ -41,19 +40,18 @@ function createTestApp() {
     const pinia = createPinia()
     pinia.use(prePopulate)
     const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false })
-    const vuetify = createVuetify()
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [{ path: '/', name: 'StartPage', component: { template: '<div/>' } }],
     })
-    return { pinia, i18n, vuetify, router }
+    return { pinia, i18n, router }
 }
 
 function mountKeywordsBar(props: Record<string, any> = {}) {
-    const { pinia, i18n, vuetify, router } = createTestApp()
+    const { pinia, i18n, router } = createTestApp()
     return mount(KeywordsBar, {
         props,
-        global: { plugins: [pinia, i18n, vuetify, router] },
+        global: { plugins: [pinia, i18n, router] },
     })
 }
 

@@ -1,9 +1,9 @@
 import {describe, it, expect} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 
 import ListToolbar from '@/components/model_list/ListToolbar.vue'
+import {setTestDisplay} from '@/__tests__/testDisplay'
 
 function mountToolbar(props: Record<string, any> = {}) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
@@ -74,11 +74,11 @@ describe('ListToolbar — phone layout with a search slot (regression coverage, 
     // a huge mobile breakpoint makes every width count as a phone
     function mountOnPhone(slots: Record<string, string>) {
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-        const vuetify = createVuetify({display: {mobileBreakpoint: 99999}})
+        setTestDisplay({mobileBreakpoint: 99999})
         return mount(ListToolbar, {
             props: {hasFilters: true, hasMultiSelect: true},
             slots,
-            global: {plugins: [i18n, vuetify]},
+            global: {plugins: [i18n]},
         })
     }
 

@@ -8,9 +8,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {createRouter, createMemoryHistory} from 'vue-router'
 import {ref} from 'vue'
 
@@ -49,11 +46,10 @@ function mountSettings() {
         messages: {en: {Appearance: 'Appearance', Theme: 'Theme'}},
         missingWarn: false, fallbackWarn: false,
     })
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
     return mount(CosmeticSettings, {
         global: {
-            plugins: [pinia, i18n, vuetify, router],
+            plugins: [pinia, i18n, router],
             stubs: {
                 RecipeCard: {name: 'RecipeCard', props: ['recipe'], template: '<div class="stub-recipe-card"/>'},
                 VColorPicker: {template: '<div class="stub-color-picker"/>'},

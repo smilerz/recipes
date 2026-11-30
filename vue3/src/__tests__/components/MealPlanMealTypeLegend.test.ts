@@ -5,7 +5,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeMealType} from '@/__tests__/factories'
@@ -24,7 +23,7 @@ function mountLegend() {
     const pinia = createPinia()
     setActivePinia(pinia)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    return mount(MealPlanMealTypeLegend, {attachTo: document.body, global: {plugins: [pinia, i18n, createVuetify()]}})
+    return mount(MealPlanMealTypeLegend, {attachTo: document.body, global: {plugins: [pinia, i18n]}})
 }
 
 describe('MealPlanMealTypeLegend', () => {

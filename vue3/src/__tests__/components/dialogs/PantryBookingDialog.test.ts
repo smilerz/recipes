@@ -9,9 +9,6 @@ import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
 vi.mock('@/openapi', async (importOriginal) => {
@@ -53,12 +50,10 @@ function mountDialog(inventoryEntryId: number, bookingMode: string = 'edit') {
     const pinia = createPinia()
     setActivePinia(pinia)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
-
     return mount(PantryBookingDialog, {
         props: {modelValue: true, bookingMode, inventoryEntryId},
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             stubs: {
                 ModelSelect: {template: '<div class="stub-model-select"/>'},
                 ModelEditDialog: {template: '<div class="stub-model-edit-dialog"/>'},

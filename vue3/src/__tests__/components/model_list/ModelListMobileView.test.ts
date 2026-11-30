@@ -2,9 +2,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {computed, ref} from 'vue'
 
 vi.mock('vue-router', () => ({
@@ -27,7 +24,6 @@ function mountView(props: Record<string, any> = {}) {
         swipeHintDismissed: ref(false),
     } as any
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(ModelListMobileView, {
         props: {
             items: [],
@@ -51,9 +47,10 @@ function mountView(props: Record<string, any> = {}) {
             ...(props as any),
         },
         global: {
-            plugins: [createPinia(), i18n, vuetify],
+            plugins: [createPinia(), i18n],
             provide: {[MODEL_LIST_SETTINGS_KEY as unknown as string]: settings},
             stubs: {ActionMenu: {template: '<div class="stub-action-menu"/>'}},
+            components: {RouterLink: {template: '<a><slot/></a>'}},
         },
     })
 }
@@ -99,7 +96,6 @@ describe('ModelListMobileView', () => {
             swipeHintDismissed: dismissed,
         } as any
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-        const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
         const w = mount(ModelListMobileView, {
             props: {
                 items: [], itemsLength: 0, loading: false, page: 1, itemsPerPage: 10,
@@ -110,9 +106,10 @@ describe('ModelListMobileView', () => {
                 toggleExpand: vi.fn(), settingsKey: 'food', labelField: 'name',
             },
             global: {
-                plugins: [createPinia(), i18n, vuetify],
+                plugins: [createPinia(), i18n],
                 provide: {[MODEL_LIST_SETTINGS_KEY as unknown as string]: settings},
                 stubs: {ActionMenu: {template: '<div/>'}},
+                components: {RouterLink: {template: '<a><slot/></a>'}},
             },
         })
         expect(w.exists()).toBe(true)
@@ -144,7 +141,6 @@ describe('ModelListMobileView — subtitle filter links', () => {
             swipeHintDismissed: ref(false),
         } as any
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Recipes: 'Recipes'}}, missingWarn: false, fallbackWarn: false})
-        const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
         return mount(ModelListMobileView, {
             props: {
                 items: [item], itemsLength: 1, loading: false, page: 1, itemsPerPage: 10,
@@ -155,7 +151,7 @@ describe('ModelListMobileView — subtitle filter links', () => {
                 toggleExpand: vi.fn(), settingsKey: 'food', labelField: 'name',
             },
             global: {
-                plugins: [createPinia(), i18n, vuetify],
+                plugins: [createPinia(), i18n],
                 provide: {[MODEL_LIST_SETTINGS_KEY as unknown as string]: settings},
                 components: {RouterLink: RouterLinkStub},
                 stubs: {ActionMenu: {template: '<div/>'}},

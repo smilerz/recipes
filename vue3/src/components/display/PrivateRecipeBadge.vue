@@ -13,7 +13,7 @@ import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 
 const props = defineProps({
     showText: {type: Boolean, default: true},
-    users: {type: [] as PropType<Array<User>>, required: false},
+    users: {type: Array as PropType<Array<User>>, required: false},
 
     size: {type: String, default: 'x-small'},
     color: {type: String, default: ''},

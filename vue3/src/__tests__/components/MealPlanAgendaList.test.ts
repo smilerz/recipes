@@ -7,9 +7,6 @@ import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {DateTime} from 'luxon'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
@@ -37,11 +34,10 @@ function mountList() {
             AgendaAddEntryFor: 'Add entry for {date}', PrepNotPlanned: 'Not planned: {names}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
         }},
     })
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
     return mount(MealPlanAgendaList, {
         attachTo: document.body,
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             // the picker itself is Vuetify's; here it only has to hand over a chosen date
             // the menu's content is teleported and only rendered while open; render it in place so its Today button can be reached
             stubs: {

@@ -165,9 +165,9 @@ function isBlank(value: any): boolean {
     return value == null || value === '' || (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0)
 }
 
-/** What is selected, as a list: the array in tags mode, the single value (if any) otherwise. */
+/** What is selected, as a list: the array in tags mode, the single value (if any) otherwise. A repeated value is one selection: Vuetify keys its chips by value. */
 const selectedValues = computed<any[]>(() => {
-    if (isMulti.value) return Array.isArray(model.value) ? model.value : []
+    if (isMulti.value) return Array.isArray(model.value) ? uniqueByValue(model.value) : []
     return isBlank(model.value) ? [] : [model.value]
 })
 

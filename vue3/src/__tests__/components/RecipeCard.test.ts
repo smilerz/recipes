@@ -3,7 +3,6 @@ import { nextTick } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
-import { createVuetify } from 'vuetify'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { makeRecipeOverview, makeUser, makeUserPreference, makeSpace } from '../factories'
 import { vuetifyOptions } from '@/vuetify'
@@ -51,7 +50,6 @@ function mountRecipeCard(props: Record<string, any> = {}, deviceOverrides: Recor
         messages: { en: { by: 'by', New: 'New', OpenRecipe: 'Open recipe {name}' } },
         missingWarn: false, fallbackWarn: false,
     })
-    const vuetify = createVuetify()
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [
@@ -65,7 +63,7 @@ function mountRecipeCard(props: Record<string, any> = {}, deviceOverrides: Recor
     return mount(RecipeCard, {
         props: { recipe: makeRecipeOverview(), ...props },
         global: {
-            plugins: [pinia, i18n, vuetify, router],
+            plugins: [pinia, i18n, router],
             stubs: {
                 RecipeContextMenu: { name: 'RecipeContextMenu', emits: ['preview', 'update:recipe'], template: '<div class="stub-context-menu"/>' },
                 RecipePreviewDialog: { name: 'RecipePreviewDialog', props: ['recipe', 'modelValue'], template: '<div class="stub-preview-dialog"/>' },

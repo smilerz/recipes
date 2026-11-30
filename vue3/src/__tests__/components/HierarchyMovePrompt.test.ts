@@ -1,20 +1,17 @@
 import {describe, it, expect} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 import HierarchyMovePrompt from '@/components/hierarchy/HierarchyMovePrompt.vue'
 
 function mountPrompt(moving: any = {id: 1, name: 'Butter', parent: 2}, target: any = {id: 5, name: 'Dairy'}, operating = false) {
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({
         legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false,
         messages: {en: {hierarchy_move_under: 'Move {item} under {target}', hierarchy_already_under: '{item} is already under {target}'}},
     })
     return mount(HierarchyMovePrompt, {
         props: {movingItem: moving, targetItem: target, operating},
-        global: {plugins: [vuetify, i18n]},
+        global: {plugins: [i18n]},
     })
 }
 

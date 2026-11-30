@@ -9,9 +9,7 @@ import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
 vi.mock('@/openapi', async (imp) => ({
@@ -38,10 +36,9 @@ function mountField() {
         }},
         missingWarn: false, fallbackWarn: false,
     })
-    const vuetify = createVuetify({components, directives})
     return mount(UserFileField, {
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             stubs: {
                 ImageEditor: {template: '<div class="stub-image-editor" />'},
             },

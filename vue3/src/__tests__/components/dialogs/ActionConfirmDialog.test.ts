@@ -10,7 +10,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 
 vi.mock('vue-router', () => ({
     useRoute: () => ({query: {}}),
@@ -21,10 +20,9 @@ import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
 
 function mountDialog() {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify()
     return mount(ActionConfirmDialog, {
         global: {
-            plugins: [createPinia(), i18n, vuetify],
+            plugins: [createPinia(), i18n],
             stubs: {
                 VClosableCardTitle: {template: '<div class="stub-title"/>'},
             },

@@ -3,7 +3,6 @@ import { defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
-import { createVuetify } from 'vuetify'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { makeRecipeOverview, makeUserPreference, makeSpace } from '../factories'
 import { apiMock, resetApiMock } from '../api-mock'
@@ -58,7 +57,6 @@ function mountMenu(deviceOverrides: Record<string, any> = {}, props: Record<stri
         }},
         missingWarn: false, fallbackWarn: false,
     })
-    const vuetify = createVuetify()
     const router = createRouter({
         history: createMemoryHistory(),
         routes: [
@@ -73,7 +71,7 @@ function mountMenu(deviceOverrides: Record<string, any> = {}, props: Record<stri
     return mount(RecipeContextMenu, {
         props: { recipe: makeRecipeOverview(), ...props },
         global: {
-            plugins: [pinia, i18n, vuetify, router],
+            plugins: [pinia, i18n, router],
             stubs: {
                 'v-menu': { template: '<div class="stub-v-menu"><slot /></div>' },
                 ModelEditDialog: { template: '<div class="stub-model-edit-dialog"/>' },

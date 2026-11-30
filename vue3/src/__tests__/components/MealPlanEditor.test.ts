@@ -9,9 +9,6 @@ import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeMealPlan, makeRecipeOverview} from '@/__tests__/factories'
 import {useMessageStore} from '@/stores/MessageStore'
@@ -54,12 +51,10 @@ function mountEditor(item: any) {
     setActivePinia(pinia)
 
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives})
-
     return mount(MealPlanEditor, {
         props: {item},
         global: {
-            plugins: [pinia, i18n, vuetify],
+            plugins: [pinia, i18n],
             stubs: {
                 ModelEditorBase: {
                     template: '<div><button class="save-btn" @click="$emit(\'save\')" /><slot /></div>',
@@ -69,7 +64,7 @@ function mountEditor(item: any) {
                 RecipeCard: {props: {showOpenButton: Boolean, linkTarget: String}, template: '<div class="stub-recipe-card" :data-open-button="String(showOpenButton)" :data-target="linkTarget"/>'},
                 ClosableHelpAlert: {template: '<div class="stub-help-alert"/>'},
                 RecipeShoppingPreview: {
-                    props: {madeRecipeIds: Array, lockedRecipeIds: Array, prepServings: Object, prepEntryFor: Function}, emits: ['make'],
+                    props: {madeRecipeIds: Array, lockedRecipeIds: Array, prepServings: Object, prepEntryFor: Function}, emits: ['make', 'update:servings'],
                     template: '<div class="stub-recipe-shopping-preview" :data-made="JSON.stringify(madeRecipeIds)" :data-locked="JSON.stringify(lockedRecipeIds)" :data-servings="JSON.stringify(prepServings)"/>',
                 },
                 MealPlanPrepSection: {
@@ -330,6 +325,7 @@ describe('MealPlanEditor', () => {
 
     it('does not make sub-recipe choices real when the dish itself fails to save', async () => {
         ;(apiMock as any).apiMealPlanCreate = vi.fn().mockRejectedValue(new Error('nope'))
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {})  // the editor logs the failed save, as it should
         const w = mountEditor(null)
         await flushPromises()
         ;(w.vm as any).editingObj.recipe = makeMealPlan().recipe
@@ -340,6 +336,8 @@ describe('MealPlanEditor', () => {
         await flushPromises()
 
         expect(prepCommit).not.toHaveBeenCalled()
+        expect(logged).toHaveBeenCalled()  // the failed save was reported, not swallowed
+        logged.mockRestore()
 
         w.unmount()
     })

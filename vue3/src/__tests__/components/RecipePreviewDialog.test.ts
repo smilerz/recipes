@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
-import { createVuetify } from 'vuetify'
 import { makeRecipeOverview } from '../factories'
 
 import RecipePreviewDialog from '@/components/dialogs/RecipePreviewDialog.vue'
@@ -11,7 +10,7 @@ function mountDialog(modelValue = true) {
     return mount(RecipePreviewDialog, {
         props: { recipe: makeRecipeOverview({ id: 42, name: 'Lemon Chicken' }), modelValue },
         global: {
-            plugins: [createPinia(), createI18n({ legacy: false, locale: 'en', messages: { en: { Preview: 'Preview' } }, missingWarn: false, fallbackWarn: false }), createVuetify()],
+            plugins: [createPinia(), createI18n({ legacy: false, locale: 'en', messages: { en: { Preview: 'Preview' } }, missingWarn: false, fallbackWarn: false })],
             stubs: {
                 VDialog: { name: 'VDialog', props: ['modelValue'], emits: ['update:modelValue'], template: '<div class="stub-dialog"><slot/></div>' },
                 VClosableCardTitle: { name: 'VClosableCardTitle', props: ['title', 'modelValue'], emits: ['update:modelValue'], template: '<div class="stub-title">{{ title }}</div>' },

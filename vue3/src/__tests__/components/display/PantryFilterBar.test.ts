@@ -1,6 +1,5 @@
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
 import {flushPromises} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import {mountPage} from '@/__tests__/pages/page-mount-helper'
 
 // the ingredient menu links here with ?food_id=
@@ -44,7 +43,7 @@ const STUBS = {
 // a Vuetify instance created at the chosen width, so the desktop/phone layout follows it
 function mountBar(props: Record<string, any> = {}, width = 1400) {
     window.innerWidth = width
-    return mountPage(PantryFilterBar, {props, global: {stubs: STUBS, plugins: [createVuetify()]}})
+    return mountPage(PantryFilterBar, {props, global: {stubs: STUBS, plugins: []}})
 }
 
 function lastUpdate(wrapper: any) {

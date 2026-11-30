@@ -1,8 +1,6 @@
 import {describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createI18n} from 'vue-i18n'
 import {h, ref, nextTick} from 'vue'
 
@@ -34,7 +32,6 @@ function mountWidget(initialState: Partial<Record<string, string>> = {}, extraPr
     })
     const clearFilter = vi.fn((key: string) => { delete state.value[key] })
 
-    const vuetify = createVuetify({components, directives})
     const i18n = createI18n({
         legacy: false, locale: 'en',
         messages: {en: { Keywords: 'Keywords', with: 'With', without: 'Without', any: 'any', all: 'all' }},
@@ -52,7 +49,7 @@ function mountWidget(initialState: Partial<Record<string, string>> = {}, extraPr
             ...extraProps,
         },
         global: {
-            plugins: [vuetify, i18n],
+            plugins: [i18n],
             stubs: {ModelSelect: ModelSelectStub},
         },
     })

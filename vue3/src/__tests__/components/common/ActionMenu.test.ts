@@ -9,9 +9,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {createRouter, createMemoryHistory} from 'vue-router'
 import type {ActionDef, ModelItem} from '@/composables/modellist/types'
 
@@ -33,10 +30,6 @@ function mountMenu(props: {
     }
 
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({
-        components: vuetifyComponents,
-        directives: vuetifyDirectives,
-    })
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
     return mount(ActionMenu, {
         props: {
@@ -47,7 +40,7 @@ function mountMenu(props: {
             quickActionKeys: props.quickActionKeys ?? [],
         },
         global: {
-            plugins: [createPinia(), i18n, vuetify, router],
+            plugins: [createPinia(), i18n, router],
         },
     })
 }

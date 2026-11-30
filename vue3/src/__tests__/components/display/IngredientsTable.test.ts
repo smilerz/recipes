@@ -11,9 +11,6 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
-import * as vuetifyComponents from 'vuetify/components'
-import * as vuetifyDirectives from 'vuetify/directives'
 import {createRouter, createMemoryHistory} from 'vue-router'
 import {ref} from 'vue'
 
@@ -27,6 +24,7 @@ vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { con
 
 import IngredientsTable from '@/components/display/IngredientsTable.vue'
 import PantryJarIndicator from '@/components/display/PantryJarIndicator.vue'
+import {setTestDisplay} from '@/__tests__/testDisplay'
 
 function makeIngredient(overrides: any = {}): any {
     return {
@@ -58,15 +56,12 @@ function mountTable(ingredients: any[], context: 'overview' | 'step' = 'overview
     const pinia = createPinia()
     pinia.use(prePopulate)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {SubstituteAvailable: 'i18n-sub[{names}]'}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({
-        components: vuetifyComponents, directives: vuetifyDirectives,
-        display: {mobileBreakpoint: 0}, // desktop — inline status gated on !mobile
-    })
+    setTestDisplay({mobileBreakpoint: 0})
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
     return mount(IngredientsTable, {
         props: {modelValue: ingredients, ingredientFactor: 1, showCheckbox: false, showActions, context},
         global: {
-            plugins: [pinia, i18n, vuetify, router],
+            plugins: [pinia, i18n, router],
             stubs: {
                 IngredientContextMenu: {name: 'IngredientContextMenu', template: '<div class="stub-ctxmenu"/>', emits: ['scale', 'update:foodStatus']},
             },
@@ -213,15 +208,12 @@ describe('IngredientsTable note truncation', () => {
         const pinia = createPinia()
         pinia.use(prePopulate)
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {SubstituteAvailable: 'i18n-sub[{names}]'}}, missingWarn: false, fallbackWarn: false})
-        const vuetify = createVuetify({
-            components: vuetifyComponents, directives: vuetifyDirectives,
-            display: {mobileBreakpoint: 0},
-        })
+        setTestDisplay({mobileBreakpoint: 0})
         const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
         return mount(IngredientsTable, {
             props: {modelValue: ingredients, ingredientFactor: 1, showCheckbox: false, showActions: false, context: 'overview'},
             global: {
-                plugins: [pinia, i18n, vuetify, router],
+                plugins: [pinia, i18n, router],
                 stubs: {IngredientContextMenu: {template: '<div class="stub-ctxmenu"/>'}},
             },
         })
@@ -285,15 +277,12 @@ describe('IngredientsTable mobile Option-C list layout', () => {
         const pinia = createPinia()
         pinia.use(prePopulate)
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {SubstituteAvailable: 'i18n-sub[{names}]'}}, missingWarn: false, fallbackWarn: false})
-        const vuetify = createVuetify({
-            components: vuetifyComponents, directives: vuetifyDirectives,
-            display: {mobileBreakpoint: 9999}, // force mobile at any width
-        })
+        setTestDisplay({mobileBreakpoint: 9999})
         const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
         return mount(IngredientsTable, {
             props: {modelValue: ingredients, ingredientFactor: 1, showCheckbox: true, showActions: true, context, ...extraProps},
             global: {
-                plugins: [pinia, i18n, vuetify, router],
+                plugins: [pinia, i18n, router],
                 stubs: {IngredientContextMenu: {template: '<div class="stub-ctxmenu"/>'}},
             },
         })
@@ -426,11 +415,11 @@ describe('IngredientsTable showNotes on the desktop table', () => {
         const pinia = createPinia()
         pinia.use(prePopulate)
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-        const vuetify = createVuetify({components: vuetifyComponents, directives: vuetifyDirectives, display: {mobileBreakpoint: 0}})
+        setTestDisplay({mobileBreakpoint: 0})
         const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
         return mount(IngredientsTable, {
             props: {modelValue: [makeIngredient({note: 'finely chopped'})], ingredientFactor: 1, showCheckbox: false, context: 'step', ...extraProps},
-            global: {plugins: [pinia, i18n, vuetify, router], stubs: {IngredientContextMenu: {template: '<div class="stub-ctxmenu"/>'}}},
+            global: {plugins: [pinia, i18n, router], stubs: {IngredientContextMenu: {template: '<div class="stub-ctxmenu"/>'}}},
         })
     }
 

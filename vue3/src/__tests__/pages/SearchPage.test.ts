@@ -9,9 +9,7 @@ import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {createVuetify} from 'vuetify'
 import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import {createRouter, createMemoryHistory} from 'vue-router'
 import {h} from 'vue'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
@@ -43,8 +41,11 @@ vi.mock('@/stores/MessageStore', async (importOriginal) => {
 })
 
 import SearchPage from '@/pages/SearchPage.vue'
+import {setTestDisplay} from '@/__tests__/testDisplay'
 
 const HEAVY_STUBS: Record<string, any> = {
+    // a navigation drawer needs a layout around it; here it only has to render its content
+    VNavigationDrawer: {template: '<div><slot /></div>'},
     RecipeContextMenu: {render() { return h('div', {class: 'stub-recipe-context-menu'}) }},
     ClosableHelpAlert: {props: ['title', 'text'], render() { return h('div', {class: 'stub-help-alert'}) }},
     RecipeCard: {props: ['recipe'], render() { return h('div', {class: 'stub-recipe-card'}) }},
@@ -103,7 +104,6 @@ async function mountSearchPage(initialQuery: Record<string, any> = {}, viewMode:
     pinia.use(prePopulatePlugin)
 
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const vuetify = createVuetify({components, directives})
     const {router} = makeRouter({}, routerDelayTurns)
 
     await router.push({path: '/advanced-search', query: initialQuery})
@@ -111,7 +111,7 @@ async function mountSearchPage(initialQuery: Record<string, any> = {}, viewMode:
 
     const wrapper = mount(SearchPage, {
         global: {
-            plugins: [pinia, i18n, vuetify, router],
+            plugins: [pinia, i18n, router],
             stubs: HEAVY_STUBS,
         },
     })
@@ -584,7 +584,6 @@ describe('SearchPage (Phase 3 rewrite)', () => {
                 pinia.use(prePopulatePlugin)
 
                 const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-                const vuetify = createVuetify({components, directives})
                 const {router} = makeRouter()
                 await router.push({path: '/advanced-search', query: {}})
                 await router.isReady()
@@ -594,7 +593,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
                 delete (stubs as any).ModelListSettingsPanel
 
                 const wrapper = mount(SearchPage, {
-                    global: {plugins: [pinia, i18n, vuetify, router], stubs},
+                    global: {plugins: [pinia, i18n, router], stubs},
                 })
                 await flushPromises()
                 await new Promise(r => setTimeout(r, 0))
@@ -784,9 +783,10 @@ describe('SearchPage (Phase 3 rewrite)', () => {
     // clicking Page/Panel flips the button's selected (active) state.
     describe('filter placement toggles', () => {
         it('toggles the active state on the per-filter Page button when clicked', async () => {
+            // This test is about the mobile layout: there the settings drawer is a v-bottom-sheet whose content
+            // teleports to document.body, so it queries the document.
+            setTestDisplay({mobileBreakpoint: 9999})
             const {wrapper} = await mountSearchPage()
-            // The settings drawer is a v-bottom-sheet in the test viewport; its
-            // content teleports to document.body, so query the document.
             ;(wrapper.vm as any).openSettingsPanel('settings')
             await flushPromises()
 
