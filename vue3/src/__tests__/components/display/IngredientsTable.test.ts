@@ -12,7 +12,7 @@ import {mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory} from 'vue-router'
-import {ref} from 'vue'
+import {reactive, ref} from 'vue'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeUserPreference} from '@/__tests__/factories'
@@ -77,7 +77,9 @@ describe('IngredientsTable inline onhand / substitute', () => {
     })
 
     it("applies IngredientContextMenu's update:foodStatus to the ingredient food (live jar)", async () => {
-        const ing = makeIngredient({food: {inInventory: 'False', availableSubstitutes: [], substituteOnhand: false}})
+        // the table edits the ingredient in place, so it is given reactive data, as the recipe page does; a plain object is
+        // not made reactive by @vue/test-utils 2.6 any more, and would change without the table redrawing
+        const ing = reactive(makeIngredient({food: {inInventory: 'False', availableSubstitutes: [], substituteOnhand: false}}))
         const w = mountTable([ing], 'step', true)
         expect(w.findComponent(PantryJarIndicator).exists()).toBe(false)
 
