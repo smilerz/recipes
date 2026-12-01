@@ -17,11 +17,11 @@ describe('TOKEN_SCOPES', () => {
 
 describe('describeToken', () => {
     it('calls a meal plan token the calendar feed', () => {
-        expect(describeToken('mealplan')).toMatchObject({kind: 'mealplan', nameKey: 'CalendarFeed', helpKey: 'TokenScopeMealplanHelp'})
+        expect(describeToken('mealplan')).toMatchObject({kind: 'mealplan', nameKey: 'CalendarFeed'})
     })
 
     it('calls a bookmarklet token the bookmarklet', () => {
-        expect(describeToken('bookmarklet')).toMatchObject({kind: 'bookmarklet', nameKey: 'Bookmarklet', helpKey: 'TokenScopeBookmarkletHelp'})
+        expect(describeToken('bookmarklet')).toMatchObject({kind: 'bookmarklet', nameKey: 'Bookmarklet'})
     })
 
     it('calls anything else an API token and lists its scopes', () => {

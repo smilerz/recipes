@@ -1,6 +1,9 @@
 <template>
     <v-form>
-        <p class="text-h6">{{ $t('API') }}</p>
+        <div class="d-flex align-center">
+            <p class="text-h6">{{ $t('API') }}</p>
+            <api-token-help-dialog></api-token-help-dialog>
+        </div>
         <v-divider class="mb-3"></v-divider>
 
         <v-row>
@@ -12,35 +15,12 @@
         <v-row>
             <v-col>
 
-                <v-alert color="error" variant="tonal">
-                    The API is made for developers to interact with the application.
-                    It is possible to break things using the API so be careful and create a backup first.
-                    The API definition can and will change in the future, make sure to read the changelog to spot changes early
-                    on.
-                </v-alert>
+                <v-alert color="error" variant="tonal">{{ $t('ApiWarning') }}</v-alert>
             </v-col>
         </v-row>
 
         <v-row>
             <v-col>
-                Authentication works by proving the word <code>Bearer</code> followed by an API Token as a request Authorization
-                header as shown below. <br/>
-                <code>Authorization: Bearer TOKEN</code> -or-<br/>
-                <code>curl -X GET http://your.domain.com/api/recipe/ -H 'Authorization:
-                    Bearer TOKEN'</code>
-
-                <br/>
-                <br/>
-                You can have multiple tokens and each token can have its own scope. {{ $t('TokenScopesHelp') }}
-
-                <v-list density="compact" class="mt-2" data-test="scope-help">
-                    <v-list-item v-for="s in TOKEN_SCOPES" :key="s.scope">
-                        <v-list-item-title class="font-weight-bold">{{ $t(s.nameKey) }}</v-list-item-title>
-                        <div class="text-body-2 text-medium-emphasis text-wrap">{{ $t(s.helpKey) }}</div>
-                    </v-list-item>
-                </v-list>
-                <p class="mt-2">{{ $t('TokenLinkHelp') }}</p>
-
                 <v-alert color="warning" variant="tonal">Make sure to save your token after creation as they cannot be viewed afterwards.</v-alert>
             </v-col>
 
@@ -53,13 +33,10 @@
         <v-list class="mt-2" border>
             <v-list-item v-for="at in accessTokenList" :key="at.id" data-test="token-row">
                 <v-list-item-title class="font-weight-bold">{{ $t(describeToken(at.scope).nameKey) }}</v-list-item-title>
-                <div class="text-body-2 text-medium-emphasis text-wrap">
-                    {{ $t(describeToken(at.scope).helpKey) }}
-                    <span v-if="describeToken(at.scope).kind === 'api'">({{ scopeNames(at.scope) }})</span>
-                </div>
+                <div v-if="describeToken(at.scope).kind === 'api'" class="text-body-2 text-medium-emphasis">{{ scopeNames(at.scope) }}</div>
                 <code class="d-block text-body-2 text-break my-1">{{ at.token }}</code>
                 <v-chip v-if="isOldLink(at)" color="warning" size="small" data-test="old-link">
-                    {{ $t('OldLinkStopsWorking', {date: DateTime.fromJSDate(at.expires).toLocaleString(DateTime.DATE_FULL)}) }}
+                    {{ $t('OldTokenStopsWorking', {date: DateTime.fromJSDate(at.expires).toLocaleString(DateTime.DATE_FULL)}) }}
                 </v-chip>
                 <link-token-details v-else-if="describeToken(at.scope).replaceable" :created="at.created" :expires="at.expires" @rotate="replaceToken(at, $event)"></link-token-details>
                 <div v-else class="text-body-2 text-medium-emphasis">{{ $t('ExpiresOn', {date: DateTime.fromJSDate(at.expires).toLocaleString(DateTime.DATE_FULL)}) }}</div>
@@ -88,7 +65,8 @@ import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import DatabaseLinkCol from "@/components/display/DatabaseLinkCol.vue";
 import {useDjangoUrls} from "@/composables/useDjangoUrls.ts";
 import LinkTokenDetails from "@/components/display/LinkTokenDetails.vue";
-import {describeToken, scopeNameKey, TOKEN_SCOPES} from "@/utils/access_token_utils";
+import {describeToken, scopeNameKey} from "@/utils/access_token_utils";
+import ApiTokenHelpDialog from "@/components/dialogs/ApiTokenHelpDialog.vue";
 import {useI18n} from "vue-i18n";
 
 const {t} = useI18n()
