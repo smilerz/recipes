@@ -474,6 +474,9 @@
                                     <li>3. {{ $t('BookmarkletHelp3') }}</li>
                                 </ol>
 
+                                <link-token-details :created="bookmarkLink.created.value" :expires="bookmarkLink.expires.value" :loading="bookmarkLink.loading.value"
+                                                    @rotate="replaceBookmarkletToken"></link-token-details>
+
                                 <v-stepper-actions>
                                     <template #prev>
                                         <v-btn @click="stepper = 'type'">{{ $t('Back') }}</v-btn>
@@ -550,7 +553,6 @@
 import {useI18n} from "vue-i18n";
 import {computed, onMounted, ref, watch} from "vue";
 import {
-    AccessToken,
     AiProvider,
     ApiApi,
     ImportLog,
@@ -576,7 +578,8 @@ import {useUrlSearchParams} from "@vueuse/core";
 import {INTEGRATIONS} from "@/utils/integration_utils";
 import {VFileUpload} from 'vuetify/components'
 import ImportLogViewer from "@/components/display/ImportLogViewer.vue";
-import {DateTime} from "luxon";
+import LinkTokenDetails from "@/components/display/LinkTokenDetails.vue";
+import {useLinkToken} from "@/composables/useLinkToken";
 import {useDjangoUrls} from "@/composables/useDjangoUrls";
 import bookmarkletJs from '@/assets/bookmarklet_v3?url'
 import StepIngredientSorterDialog from "@/components/dialogs/StepIngredientSorterDialog.vue";
@@ -648,7 +651,7 @@ const bookmarkletContent = computed(() => {
         '} else {' +
         `localStorage.setItem("importURL", "${getFullUrl('/api/bookmarklet-import/')}");` +
         `localStorage.setItem("redirectURL", "${getFullUrl('/recipe/import/')}");` +
-        `localStorage.setItem("token", "${bookmarkletToken.value}");` +
+        `localStorage.setItem("token", "${bookmarkLink.token.value}");` +
         `document.body.appendChild(document.createElement("script")).src="${bookmarkletJs}"}` +
         `})()`
 })
@@ -678,7 +681,7 @@ const aiMode = ref<'file' | 'text'>('file')
 const selectedAiProvider = ref<undefined | AiProvider>(useUserPreferenceStore().activeSpace.aiDefaultProvider ?? undefined)
 const editAfterImport = ref(false)
 
-const bookmarkletToken = ref("")
+const bookmarkLink = useLinkToken('bookmarklet')
 
 const importResponse = ref({} as RecipeFromSourceResponse)
 
@@ -715,7 +718,10 @@ const editingStepIndex = ref(0)
 const expandedStepNames = ref<Set<number>>(new Set())
 
 onMounted(() => {
-    loadOrCreateBookmarkletToken()
+    bookmarkLink.load().catch(err => {
+        console.error(err)
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+    })
 
     // handle manifest share intend passing url to import page
     if (params.url && typeof params.url === "string") {
@@ -994,22 +1000,12 @@ function addStep() {
 
 
 /**
- * load or create an AccessToken with the bookmarklet scope for use in the bookmarklet code
+ * replace the bookmarklet's token; the old one keeps working for graceDays more days, so bookmarks already made do not stop at once
  */
-function loadOrCreateBookmarkletToken() {
-    let api = new ApiApi()
-    api.apiAccessTokenList().then(r => {
-        r.forEach(token => {
-            if (token.scope == 'bookmarklet') {
-                bookmarkletToken.value = token.token
-            }
-        })
-
-        if (bookmarkletToken.value == '') {
-            api.apiAccessTokenCreate({accessToken: {scope: 'bookmarklet', expires: DateTime.now().plus({year: 100}).toJSDate()} as AccessToken}).then(r => {
-                bookmarkletToken.value = r.token
-            })
-        }
+function replaceBookmarkletToken(graceDays: number) {
+    return bookmarkLink.rotate(graceDays).catch(err => {
+        console.error(err)
+        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
     })
 }
 

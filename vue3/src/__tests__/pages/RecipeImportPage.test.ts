@@ -7,14 +7,16 @@
  * after creating the recipe, and the image was never attached (and, for the
  * single-import path, navigation never happened).
  */
-import {describe, it, expect, vi, beforeEach} from 'vitest'
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {shallowMount, mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import * as components from 'vuetify/components'
 import {createRouter, createMemoryHistory} from 'vue-router'
 
-const {createRecipeImageFromUrlMock, apiRecipeCreateMock, doAiImportMock, addErrorMock} = vi.hoisted(() => ({
+const {createRecipeImageFromUrlMock, apiRecipeCreateMock, doAiImportMock, addErrorMock, accessTokenListMock, accessTokenRotateMock} = vi.hoisted(() => ({
+    accessTokenListMock: vi.fn(() => Promise.resolve([] as any[])),
+    accessTokenRotateMock: vi.fn(),
     createRecipeImageFromUrlMock: vi.fn(),
     apiRecipeCreateMock: vi.fn(),
     doAiImportMock: vi.fn(),
@@ -41,8 +43,9 @@ vi.mock('@/openapi', async (imp) => ({
     ...(await imp<any>()),
     ApiApi: class {
         apiRecipeCreate = apiRecipeCreateMock
-        apiAccessTokenList = vi.fn().mockResolvedValue([])
+        apiAccessTokenList = accessTokenListMock
         apiAccessTokenCreate = vi.fn().mockResolvedValue({token: 'bm'})
+        apiAccessTokenRotateCreate = accessTokenRotateMock
     },
 }))
 
@@ -116,6 +119,64 @@ describe('RecipeImportPage — post-import image attach (C3)', () => {
         expect(createRecipeImageFromUrlMock.mock.calls[0]).toEqual([123, 'http://example.com/1.jpg'])
         expect(createRecipeImageFromUrlMock.mock.calls[1]).toEqual([123, 'http://example.com/2.jpg'])
         expect(push).toHaveBeenCalledWith(expect.objectContaining({name: 'RecipeViewPage'}))
+    })
+})
+
+describe('RecipeImportPage bookmarklet token', () => {
+    const DAY = 24 * 60 * 60 * 1000
+    const bookmarkToken = (id: number) => ({id, scope: 'bookmarklet', token: `tda_${id}`, created: new Date(Date.now() - DAY), expires: new Date(Date.now() + 900 * DAY)})
+
+    beforeEach(() => {
+        accessTokenListMock.mockReset().mockResolvedValue([])
+        accessTokenRotateMock.mockReset()
+    })
+    afterEach(() => { accessTokenListMock.mockReset().mockResolvedValue([]) })
+
+    it('puts the current bookmarklet token into the bookmark', async () => {
+        accessTokenListMock.mockResolvedValue([bookmarkToken(1)])
+        const {wrapper} = mountPage()
+        await flushPromises()
+
+        expect((wrapper.vm as any).bookmarkletContent).toContain('localStorage.setItem("token", "tda_1")')
+    })
+
+    it('says so when the token could not be loaded', async () => {
+        accessTokenListMock.mockRejectedValue(new Error('nope'))
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+        addErrorMock.mockClear()
+
+        mountPage()
+        await flushPromises()
+
+        expect(addErrorMock).toHaveBeenCalled()
+        error.mockRestore()
+    })
+
+    it('puts the replacement into the bookmark once the token has been replaced', async () => {
+        accessTokenListMock.mockResolvedValue([bookmarkToken(1)])
+        accessTokenRotateMock.mockResolvedValue(bookmarkToken(2))
+        const {wrapper} = mountPage()
+        await flushPromises()
+
+        await (wrapper.vm as any).replaceBookmarkletToken(7)
+
+        expect(accessTokenRotateMock).toHaveBeenCalledWith({id: 1, accessTokenRotate: {graceDays: 7}})
+        expect((wrapper.vm as any).bookmarkletContent).toContain('localStorage.setItem("token", "tda_2")')
+    })
+
+    it('says so when the token could not be replaced, and keeps the current one', async () => {
+        accessTokenListMock.mockResolvedValue([bookmarkToken(1)])
+        accessTokenRotateMock.mockRejectedValue(new Error('nope'))
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+        addErrorMock.mockClear()
+        const {wrapper} = mountPage()
+        await flushPromises()
+
+        await (wrapper.vm as any).replaceBookmarkletToken(0)
+
+        expect(addErrorMock).toHaveBeenCalled()
+        expect((wrapper.vm as any).bookmarkletContent).toContain('"tda_1"')
+        error.mockRestore()
     })
 })
 

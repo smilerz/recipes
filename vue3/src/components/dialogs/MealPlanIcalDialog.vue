@@ -5,7 +5,7 @@
                 {{ $t('CalendarFeed') }}
             </v-list-item>
         </template>
-        <v-card :loading="loading">
+        <v-card :loading="link.loading.value">
             <v-closable-card-title v-model="dialog" :title="$t('CalendarFeed')" icon="fa-solid fa-calendar-days"></v-closable-card-title>
 
             <v-card-text>
@@ -19,6 +19,7 @@
                         <btn-copy icon variant="plain" color="" :copyValue="icalUrl"></btn-copy>
                     </template>
                 </v-text-field>
+                <link-token-details :created="link.created.value" :expires="link.expires.value" :loading="link.loading.value" @rotate="replaceLink"></link-token-details>
             </v-card-text>
             <v-card-actions>
                 <v-spacer></v-spacer>
@@ -33,44 +34,32 @@
 import {computed, onMounted, ref} from 'vue';
 
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
-import {AccessToken, ApiApi} from "@/openapi";
-
 import BtnCopy from "@/components/buttons/BtnCopy.vue";
-import {DateTime} from "luxon";
+import LinkTokenDetails from "@/components/display/LinkTokenDetails.vue";
 import {useDjangoUrls} from "@/composables/useDjangoUrls.ts";
+import {useLinkToken} from "@/composables/useLinkToken";
+import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 
 const {getFullUrl} = useDjangoUrls()
 
 const dialog = ref(false);
-const loading = ref(false);
-
-const apiToken = ref('')
+const link = useLinkToken('mealplan')
 
 const icalUrl = computed(() => {
-    return getFullUrl('/api/meal-plan/ical/') + "?access_token=" + apiToken.value
+    return getFullUrl('/api/meal-plan/ical/') + "?access_token=" + link.token.value
 })
 
 onMounted(() => {
-    loadOrCreateToken()
+    link.load().catch(err => {
+        console.error(err)
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+    })
 })
 
-/**
- * load or create an AccessToken with the mealplan scope
- */
-function loadOrCreateToken() {
-    let api = new ApiApi()
-    api.apiAccessTokenList().then(r => {
-        r.forEach(token => {
-            if (token.scope == 'mealplan') {
-                apiToken.value = token.token
-            }
-        })
-
-        if (apiToken.value == '') {
-            api.apiAccessTokenCreate({accessToken: {scope: 'mealplan', expires: DateTime.now().plus({year: 100}).toJSDate()} as AccessToken}).then(r => {
-                apiToken.value = r.token
-            })
-        }
+function replaceLink(graceDays: number) {
+    link.rotate(graceDays).catch(err => {
+        console.error(err)
+        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
     })
 }
 
