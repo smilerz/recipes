@@ -101,7 +101,7 @@ from cookbook.models import (
 from cookbook.provider.dropbox import Dropbox
 from cookbook.provider.local import Local
 from cookbook.provider.nextcloud import Nextcloud
-from cookbook.serializer import (AccessTokenSerializer, AutomationSerializer, AutoMealPlanSerializer,
+from cookbook.serializer import (AccessTokenRotateSerializer, AccessTokenSerializer, AutomationSerializer, AutoMealPlanSerializer,
                                  BookmarkletImportListSerializer, BookmarkletImportSerializer,
                                  CookLogSerializer, CustomFilterSerializer,
                                  ExportLogSerializer, FoodInheritFieldSerializer, FoodSerializer,
@@ -3572,6 +3572,28 @@ class AccessTokenViewSet(LoggingMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         return self.queryset.filter(user=self.request.user)
+
+    @extend_schema(request=AccessTokenRotateSerializer, responses=AccessTokenSerializer)
+    @decorators.action(detail=True, methods=['POST'], )
+    def rotate(self, request, pk):
+        """
+        replaces a bookmarklet or meal plan link token with a new one, the old one keeps working for grace_days (default 0 = stops at once)
+        """
+        old = self.get_object()
+        if old.scope not in ('mealplan', 'bookmarklet'):
+            return Response({'error': True, 'msg': _('Only the meal plan and bookmarklet links can be replaced.')}, status=status.HTTP_400_BAD_REQUEST)
+
+        options = AccessTokenRotateSerializer(data=request.data)
+        options.is_valid(raise_exception=True)
+
+        now = timezone.now()
+        # one transaction: a replacement must never be issued while the old link keeps working past what was asked for
+        with transaction.atomic():
+            new = self.get_serializer().create({'scope': old.scope, 'expires': now + timezone.timedelta(days=365 * 5)})
+            old.expires = min(old.expires, now + timezone.timedelta(days=options.validated_data['grace_days']))
+            old.save(update_fields=['expires'])
+
+        return Response(self.get_serializer(new).data)
 
 
 # -------------- DRF custom views --------------------

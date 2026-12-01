@@ -16,6 +16,7 @@
 import * as runtime from '../runtime';
 import type {
   AccessToken,
+  AccessTokenRotate,
   AiLog,
   AiProvider,
   AutoMealPlan,
@@ -188,6 +189,8 @@ import type {
 import {
     AccessTokenFromJSON,
     AccessTokenToJSON,
+    AccessTokenRotateFromJSON,
+    AccessTokenRotateToJSON,
     AiLogFromJSON,
     AiLogToJSON,
     AiProviderFromJSON,
@@ -541,6 +544,11 @@ export interface ApiAccessTokenPartialUpdateRequest {
 
 export interface ApiAccessTokenRetrieveRequest {
     id: number;
+}
+
+export interface ApiAccessTokenRotateCreateRequest {
+    id: number;
+    accessTokenRotate?: AccessTokenRotate;
 }
 
 export interface ApiAccessTokenUpdateRequest {
@@ -2706,6 +2714,50 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiAccessTokenRetrieve(requestParameters: ApiAccessTokenRetrieveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AccessToken> {
         const response = await this.apiAccessTokenRetrieveRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * replaces a bookmarklet or meal plan link token with a new one, the old one keeps working for grace_days (default 0 = stops at once)
+     */
+    async apiAccessTokenRotateCreateRaw(requestParameters: ApiAccessTokenRotateCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<AccessToken>> {
+        if (requestParameters['id'] == null) {
+            throw new runtime.RequiredError(
+                'id',
+                'Required parameter "id" was null or undefined when calling apiAccessTokenRotateCreate().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/access-token/{id}/rotate/`;
+        urlPath = urlPath.replace(`{${"id"}}`, encodeURIComponent(String(requestParameters['id'])));
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: AccessTokenRotateToJSON(requestParameters['accessTokenRotate']),
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => AccessTokenFromJSON(jsonValue));
+    }
+
+    /**
+     * replaces a bookmarklet or meal plan link token with a new one, the old one keeps working for grace_days (default 0 = stops at once)
+     */
+    async apiAccessTokenRotateCreate(requestParameters: ApiAccessTokenRotateCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AccessToken> {
+        const response = await this.apiAccessTokenRotateCreateRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

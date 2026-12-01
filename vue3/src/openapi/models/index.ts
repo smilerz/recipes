@@ -1,6 +1,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export * from './AccessToken';
+export * from './AccessTokenRotate';
 export * from './AiLog';
 export * from './AiProvider';
 export * from './AuthToken';

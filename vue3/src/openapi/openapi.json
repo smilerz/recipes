@@ -182,6 +182,40 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/access-token/{id}/rotate/:
+    post:
+      operationId: apiAccessTokenRotateCreate
+      description: replaces a bookmarklet or meal plan link token with a new one,
+        the old one keeps working for grace_days (default 0 = stops at once)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this access token.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessTokenRotate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccessTokenRotate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccessTokenRotate'
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+          description: ''
   /api/ai-import/:
     post:
       operationId: apiAiImportCreate
@@ -12488,6 +12522,15 @@ components:
       - expires
       - token
       - updated
+    AccessTokenRotate:
+      type: object
+      properties:
+        grace_days:
+          type: integer
+          maximum: 30
+          minimum: 0
+          default: 0
+          description: days the replaced token keeps working, 0 stops it at once
     AiImport:
       type: object
       properties:

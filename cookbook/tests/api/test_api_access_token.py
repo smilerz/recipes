@@ -111,3 +111,145 @@ def test_delete(u1_s1, u1_s2, obj_1):
         )
     )
     assert r.status_code == 204
+
+
+ROTATE_URL = 'api:accesstoken-rotate'
+
+
+def make_scoped_token(client, scope='mealplan'):
+    return AccessToken.objects.create(user=auth.get_user(client), scope=scope, token=f'tda_rot_{scope}',
+                                      expires=timezone.now() + timezone.timedelta(days=365 * 5))
+
+
+def rotate(client, token, grace_days=None):
+    body = {} if grace_days is None else {'grace_days': grace_days}
+    return client.post(reverse(ROTATE_URL, args=[token.id]), body, content_type='application/json')
+
+
+@pytest.mark.parametrize('scope', ['mealplan', 'bookmarklet'])
+def test_rotate_returns_a_new_token_of_the_same_scope(u1_s1, scope):
+    old = make_scoped_token(u1_s1, scope)
+
+    r = rotate(u1_s1, old, 0)
+
+    assert r.status_code == 200
+    new = json.loads(r.content)
+    assert new['id'] != old.id
+    assert new['scope'] == scope
+    assert new['token'] != old.token and new['token'].startswith('tda_')
+    assert timezone.datetime.fromisoformat(new['expires']) > timezone.now() + timezone.timedelta(days=365 * 4)
+
+
+def test_rotate_without_grace_stops_the_old_token_at_once(u1_s1):
+    old = make_scoped_token(u1_s1)
+
+    rotate(u1_s1, old, 0)
+
+    old.refresh_from_db()
+    assert old.expires <= timezone.now()
+    assert not old.is_valid()
+
+
+def test_rotate_with_grace_keeps_the_old_token_working_for_that_long(u1_s1):
+    old = make_scoped_token(u1_s1)
+
+    rotate(u1_s1, old, 7)
+
+    old.refresh_from_db()
+    assert old.is_valid()
+    assert timezone.timedelta(days=6) < old.expires - timezone.now() <= timezone.timedelta(days=7)
+
+
+def test_rotate_never_lengthens_an_old_token_that_expires_sooner_than_the_grace(u1_s1):
+    old = make_scoped_token(u1_s1)
+    old.expires = timezone.now() + timezone.timedelta(days=2)
+    old.save()
+
+    rotate(u1_s1, old, 30)
+
+    old.refresh_from_db()
+    assert old.expires - timezone.now() <= timezone.timedelta(days=2)
+
+
+def test_rotate_defaults_to_stopping_the_old_token_at_once(u1_s1):
+    old = make_scoped_token(u1_s1)
+
+    rotate(u1_s1, old)
+
+    old.refresh_from_db()
+    assert not old.is_valid()
+
+
+@pytest.mark.parametrize('grace_days', [-1, 31, 'a'])
+def test_rotate_rejects_a_grace_outside_0_to_30(u1_s1, grace_days):
+    old = make_scoped_token(u1_s1)
+
+    assert rotate(u1_s1, old, grace_days).status_code == 400
+    old.refresh_from_db()
+    assert old.is_valid()
+    assert AccessToken.objects.filter(user=old.user).count() == 1
+
+
+@pytest.mark.parametrize('scope', ['read write app', 'test'])
+def test_rotate_only_replaces_the_link_tokens(u1_s1, scope):
+    old = make_scoped_token(u1_s1, scope)
+
+    assert rotate(u1_s1, old, 0).status_code == 400
+    old.refresh_from_db()
+    assert old.is_valid()
+
+
+def test_rotate_is_for_the_owner_only(u1_s1, u1_s2):
+    old = make_scoped_token(u1_s1)
+
+    assert rotate(u1_s2, old, 0).status_code == 404
+    old.refresh_from_db()
+    assert old.is_valid()
+
+
+def test_rotate_needs_a_login(a_u, u1_s1):
+    old = make_scoped_token(u1_s1)
+
+    assert rotate(a_u, old, 0).status_code == 403
+
+
+ICAL_URL = 'api:mealplan-ical'
+
+
+def test_rotate_accepts_the_longest_grace_of_30_days(u1_s1):
+    old = make_scoped_token(u1_s1)
+
+    assert rotate(u1_s1, old, 30).status_code == 200
+
+    old.refresh_from_db()
+    assert timezone.timedelta(days=29) < old.expires - timezone.now() <= timezone.timedelta(days=30)
+
+
+def test_a_link_token_cannot_rotate_itself(u1_s1, a_u):
+    old = make_scoped_token(u1_s1)
+
+    r = a_u.post(reverse(ROTATE_URL, args=[old.id]), {'grace_days': 0}, content_type='application/json', HTTP_AUTHORIZATION=f'Bearer {old.token}')
+
+    assert r.status_code == 403
+    old.refresh_from_db()
+    assert old.is_valid()
+    assert AccessToken.objects.filter(user=old.user).count() == 1
+
+
+def test_the_old_link_stops_working_once_it_is_replaced_without_grace(u1_s1, a_u):
+    old = make_scoped_token(u1_s1)
+    assert a_u.get(reverse(ICAL_URL), {'access_token': old.token}).status_code == 200
+
+    new = json.loads(rotate(u1_s1, old, 0).content)
+
+    assert a_u.get(reverse(ICAL_URL), {'access_token': old.token}).status_code in (401, 403)
+    assert a_u.get(reverse(ICAL_URL), {'access_token': new['token']}).status_code == 200
+
+
+def test_both_links_work_during_the_grace_period(u1_s1, a_u):
+    old = make_scoped_token(u1_s1)
+
+    new = json.loads(rotate(u1_s1, old, 7).content)
+
+    assert a_u.get(reverse(ICAL_URL), {'access_token': old.token}).status_code == 200
+    assert a_u.get(reverse(ICAL_URL), {'access_token': new['token']}).status_code == 200
