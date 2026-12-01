@@ -1371,5 +1371,11 @@
   "HouseholdSetup4": "If you do not need sharing you can skip this setup. You can create and manage households at any time using the Database view.",
   "HouseholdWelcome": "Enter a name for your first household to create and join it. This allows easy sharing of Shopping Lists, Mealplans and more. Leave the field empty if you do not need sharing for now. ",
   "Households": "Households",
-  "Monthly": "Monthly"
+  "Monthly": "Monthly",
+  "LinkCreated": "Created {date}",
+  "NewLink": "New link",
+  "NewLinkMessage": "Whatever uses the current link, such as a calendar app or the bookmarklet, has to be given the new one. Choose how long the current link keeps working.",
+  "ReplaceLinkNow": "Replace now: the current link stops working",
+  "KeepOldLinkOneDay": "Keep the current link working for 1 day",
+  "KeepOldLinkDays": "Keep the current link working for {days} days"
 }

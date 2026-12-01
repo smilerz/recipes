@@ -2353,6 +2353,11 @@ class AccessTokenSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'token',)
 
 
+class AccessTokenRotateSerializer(serializers.Serializer):
+    grace_days = serializers.IntegerField(min_value=0, max_value=30, default=0,
+                                          help_text='days the replaced token keeps working, 0 stops it at once')
+
+
 class LocalizationSerializer(serializers.Serializer):
     code = serializers.CharField(max_length=8, read_only=True)
     language = serializers.CharField(read_only=True)

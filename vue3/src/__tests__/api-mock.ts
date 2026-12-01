@@ -1,6 +1,9 @@
 import { vi } from 'vitest'
 
 const API_METHODS = [
+    'apiAccessTokenList',
+    'apiAccessTokenCreate',
+    'apiAccessTokenRotateCreate',
     'apiUserPreferenceList',
     'apiUserPreferencePartialUpdate',
     'apiServerSettingsCurrentRetrieve',

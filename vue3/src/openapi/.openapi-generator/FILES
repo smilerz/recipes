@@ -3,6 +3,7 @@ apis/ApiTokenAuthApi.ts
 apis/index.ts
 index.ts
 models/AccessToken.ts
+models/AccessTokenRotate.ts
 models/AiLog.ts
 models/AiProvider.ts
 models/AuthToken.ts
