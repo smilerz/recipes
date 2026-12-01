@@ -38,7 +38,7 @@ python-ldap==3.4.8
 django-auth-ldap==5.4.0
 pytubefix==11.2.2
 aiohttp==3.14.5
-redis==8.1.0
+redis==8.2.0
 hiredis==3.5.0
 requests-oauthlib==2.0.0
 pyjwt==2.15.1
