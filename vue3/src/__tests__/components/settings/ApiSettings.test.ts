@@ -1,0 +1,127 @@
+/**
+ * The API settings page: every token named by what it is for and what it can do, with the scopes defined, and a way to replace the
+ * two kinds of link (the calendar feed and the bookmarklet).
+ */
+import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {defineComponent} from 'vue'
+import {flushPromises, mount} from '@vue/test-utils'
+import {createI18n} from 'vue-i18n'
+import en from '@/locales/en.json'
+import {apiMock, resetApiMock} from '../../api-mock'
+
+const addError = vi.fn()
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError}),
+}))
+vi.mock('@/openapi', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    ApiApi: class { constructor() { return apiMock } },
+}))
+vi.mock('@/composables/useDjangoUrls.ts', () => ({useDjangoUrls: () => ({getDjangoUrl: (p: string) => p, getFullUrl: (p: string) => p})}))
+
+import ApiSettings from '@/components/settings/ApiSettings.vue'
+
+const DAY = 24 * 60 * 60 * 1000
+const tokenOf = (id: number, scope: string, over: Record<string, any> = {}) => ({id, scope, token: `tda_${id}`, created: new Date(Date.now() - 3 * DAY), expires: new Date(Date.now() + 700 * DAY), ...over})
+
+// stands in for the "New link" control: it only has to ask for a replacement
+const LinkStub = defineComponent({name: 'LinkTokenDetails', props: ['created', 'expires', 'loading'], emits: ['rotate'], template: '<button class="stub-new-link" @click="$emit(\'rotate\', 3)"/>'})
+
+async function mountPage(tokens: any[]) {
+    apiMock.apiAccessTokenList.mockResolvedValue(tokens)
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en}, missingWarn: false, fallbackWarn: false})
+    const wrapper = mount(ApiSettings, {global: {plugins: [i18n], stubs: {ModelEditDialog: true, DatabaseLinkCol: true, LinkTokenDetails: LinkStub}}})
+    await flushPromises()
+    return wrapper
+}
+
+describe('ApiSettings', () => {
+    beforeEach(() => { resetApiMock(); addError.mockClear() })
+
+    it('names each token by what it is for, and says what it can do', async () => {
+        const w = await mountPage([tokenOf(1, 'mealplan'), tokenOf(2, 'bookmarklet'), tokenOf(3, 'read write')])
+        const rows = w.findAll('[data-test="token-row"]')
+
+        expect(rows[0].text()).toContain('Calendar feed')
+        expect(rows[0].text()).toContain(en.TokenScopeMealplanHelp)
+        expect(rows[1].text()).toContain('Bookmarklet')
+        expect(rows[1].text()).toContain(en.TokenScopeBookmarkletHelp)
+        expect(rows[2].text()).toContain('API token')
+        expect(rows[2].text()).toContain('Read')
+        expect(rows[2].text()).toContain('Write')
+    })
+
+    it('explains all four scopes, the meal plan one included', async () => {
+        const w = await mountPage([])
+        const help = w.find('[data-test="scope-help"]').text()
+
+        for (const key of ['TokenScopeRead', 'TokenScopeWrite', 'TokenScopeBookmarklet', 'TokenScopeMealplan'] as const) {
+            expect(help).toContain(en[key])
+            expect(help).toContain(en[`${key}Help` as keyof typeof en])
+        }
+    })
+
+    it('can replace a calendar feed or a bookmarklet, not an API token', async () => {
+        const w = await mountPage([tokenOf(1, 'mealplan'), tokenOf(2, 'bookmarklet'), tokenOf(3, 'read write')])
+        const rows = w.findAll('[data-test="token-row"]')
+
+        expect(rows[0].find('.stub-new-link').exists()).toBe(true)
+        expect(rows[1].find('.stub-new-link').exists()).toBe(true)
+        expect(rows[2].find('.stub-new-link').exists()).toBe(false)
+    })
+
+    it('replaces the token, keeping the old one for the days chosen, and shows the new list', async () => {
+        const w = await mountPage([tokenOf(1, 'mealplan')])
+        apiMock.apiAccessTokenRotateCreate.mockResolvedValue(tokenOf(9, 'mealplan'))
+        apiMock.apiAccessTokenList.mockResolvedValue([tokenOf(9, 'mealplan')])
+
+        await w.find('.stub-new-link').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiAccessTokenRotateCreate).toHaveBeenCalledWith({id: 1, accessTokenRotate: {graceDays: 3}})
+        expect(w.find('[data-test="token-row"]').text()).toContain('tda_9')
+    })
+
+    it('says so when the token could not be replaced, and keeps the list as it was', async () => {
+        const w = await mountPage([tokenOf(1, 'mealplan')])
+        apiMock.apiAccessTokenRotateCreate.mockRejectedValue(new Error('nope'))
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+        await w.find('.stub-new-link').trigger('click')
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalled()
+        expect(w.find('[data-test="token-row"]').text()).toContain('tda_1')
+        error.mockRestore()
+    })
+
+    it('says which link is the old one that is being replaced, and when it stops working', async () => {
+        const stops = new Date(Date.now() + 6 * DAY)
+        const w = await mountPage([tokenOf(9, 'mealplan'), tokenOf(1, 'mealplan', {created: new Date(Date.now() - 9 * DAY), expires: stops})])
+        const rows = w.findAll('[data-test="token-row"]')
+
+        expect(rows[0].find('[data-test="old-link"]').exists()).toBe(false)
+        expect(rows[0].find('.stub-new-link').exists()).toBe(true)
+        expect(rows[1].find('[data-test="old-link"]').text()).toContain('Old link')
+        expect(rows[1].find('[data-test="old-link"]').text()).toMatch(/\d{4}/)
+    })
+
+    it('does not offer a new link on an old link that is being replaced', async () => {
+        const w = await mountPage([tokenOf(9, 'mealplan'), tokenOf(1, 'mealplan', {created: new Date(Date.now() - 9 * DAY), expires: new Date(Date.now() + 6 * DAY)})])
+
+        expect(w.findAll('[data-test="token-row"]')[1].find('.stub-new-link').exists()).toBe(false)
+    })
+
+    it('keeps the calendar feed and the bookmarklet apart: one of each is not an old link', async () => {
+        const w = await mountPage([tokenOf(1, 'mealplan'), tokenOf(2, 'bookmarklet')])
+
+        expect(w.findAll('[data-test="old-link"]')).toHaveLength(0)
+    })
+
+    it('marks a token that has expired', async () => {
+        const w = await mountPage([tokenOf(4, 'read', {expires: new Date(Date.now() - DAY)})])
+
+        expect(w.find('[data-test="token-row"]').text()).toContain('Expired')
+    })
+})

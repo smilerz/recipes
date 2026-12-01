@@ -21,7 +21,7 @@
                     </v-col>
                 </v-row>
 
-                <v-text-field label="Scope" v-model="editingObj.scope"></v-text-field>
+                <access-token-scope-select v-model="editingObj.scope"></access-token-scope-select>
                 <v-date-input :label="$t('Valid Until')" v-model="editingObj.expires"></v-date-input>
             </v-form>
         </v-card-text>
@@ -36,6 +36,7 @@ import {AccessToken, ApiApi} from "@/openapi";
 
 import {DateTime} from "luxon";
 import BtnCopy from "@/components/buttons/BtnCopy.vue";
+import AccessTokenScopeSelect from "@/components/inputs/AccessTokenScopeSelect.vue";
 
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";

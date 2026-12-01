@@ -1377,5 +1377,19 @@
   "NewLinkMessage": "Whatever uses the current link, such as a calendar app or the bookmarklet, has to be given the new one. Choose how long the current link keeps working.",
   "ReplaceLinkNow": "Replace now: the current link stops working",
   "KeepOldLinkOneDay": "Keep the current link working for 1 day",
-  "KeepOldLinkDays": "Keep the current link working for {days} days"
+  "KeepOldLinkDays": "Keep the current link working for {days} days",
+  "ApiToken": "API token",
+  "ApiTokenHelp": "For a script or an app: it can do what its scopes allow, as you.",
+  "TokenScopes": "Scopes",
+  "TokenScopesHelp": "A token can only do what its scopes allow.",
+  "TokenScopeRead": "Read",
+  "TokenScopeReadHelp": "See everything you can see, and change nothing.",
+  "TokenScopeWrite": "Write",
+  "TokenScopeWriteHelp": "Create, change and delete what you can. It cannot see anything on its own, so add Read to see too.",
+  "TokenScopeBookmarklet": "Bookmarklet",
+  "TokenScopeBookmarkletHelp": "Only lets the import bookmarklet send recipes to Tandoor. Nothing else.",
+  "TokenScopeMealplan": "Meal plan",
+  "TokenScopeMealplanHelp": "Only lets a calendar app read your meal plan as a calendar feed. Nothing else.",
+  "TokenLinkHelp": "The calendar feed and the bookmarklet each have a token made for them. New link replaces it, and the old link can keep working for a few days.",
+  "OldLinkStopsWorking": "Old link, stops working {date}"
 }
