@@ -1,6 +1,6 @@
 /**
  * Under a link that carries its own token (the calendar feed, the bookmarklet): when the token was made and when it ends, and one
- * action, "New link", which asks how long the old link should keep working before it asks the parent to replace it.
+ * action, "Rotate token", which asks how long the old link should keep working before it asks the parent to replace it.
  */
 import {describe, expect, it, vi} from 'vitest'
 import {defineComponent, h, ref} from 'vue'
@@ -9,8 +9,8 @@ import {createI18n} from 'vue-i18n'
 import LinkTokenDetails from '@/components/display/LinkTokenDetails.vue'
 
 const messages = {
-    LinkCreated: 'Created {date}', ExpiresOn: 'Expires {date}', NewLink: 'New link', NewLinkMessage: 'Message',
-    ReplaceLinkNow: 'Replace now', KeepOldLinkOneDay: 'Keep 1 day', KeepOldLinkDays: 'Keep {days} days',
+    LinkCreated: 'Created {date}', ExpiresOn: 'Expires {date}', RotateToken: 'Rotate token', RotateTokenMessage: 'Message',
+    ReplaceTokenNow: 'Replace now', KeepOldTokenOneDay: 'Keep 1 day', KeepOldTokenDays: 'Keep {days} days',
 }
 
 /** stands in for ActionConfirmDialog: answers `answer`, having let the test choose a value in its select first */

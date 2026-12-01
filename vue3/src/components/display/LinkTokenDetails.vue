@@ -4,7 +4,7 @@
         <span v-if="props.expires" data-test="link-expires">{{ $t('ExpiresOn', {date: formatDate(props.expires)}) }}</span>
         <v-spacer></v-spacer>
         <v-btn size="small" variant="tonal" color="edit" prepend-icon="fa-solid fa-arrows-rotate" :disabled="props.loading || !props.created" data-test="link-new" @click="askToReplace">
-            {{ $t('NewLink') }}
+            {{ $t('RotateToken') }}
         </v-btn>
     </div>
     <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
@@ -33,15 +33,15 @@ function formatDate(date: Date): string {
 async function askToReplace() {
     const dialog = confirmDialog.value!
     const answer = dialog.open({
-        title: t('NewLink'),
+        title: t('RotateToken'),
         icon: 'fa-solid fa-arrows-rotate',
-        message: t('NewLinkMessage'),
-        confirmLabel: t('NewLink'),
+        message: t('RotateTokenMessage'),
+        confirmLabel: t('RotateToken'),
         confirmColor: 'edit',
     })
     dialog.setSelectOptions([
-        {value: 0, label: t('ReplaceLinkNow')},
-        ...GRACE_DAYS.map(days => ({value: days, label: days === 1 ? t('KeepOldLinkOneDay') : t('KeepOldLinkDays', {days})})),
+        {value: 0, label: t('ReplaceTokenNow')},
+        ...GRACE_DAYS.map(days => ({value: days, label: days === 1 ? t('KeepOldTokenOneDay') : t('KeepOldTokenDays', {days})})),
     ])
     dialog.selectedValue = DEFAULT_GRACE_DAYS
 
