@@ -76,17 +76,17 @@ const templates = computed(() => {
  * @param text
  */
 function insertTextAtPosition(text: string){
-    let textarea = markdownEditor.value.getTextareaDom()
-    let position = textarea.selectionStart
-    if (step.value.instruction != undefined){
-        step.value.instruction = step.value.instruction.slice(0, position) + text + step.value.instruction.slice(position)
+    const textarea = markdownEditor.value?.getTextareaDom()
+    if (!textarea || step.value.instruction == undefined) return
 
-        nextTick(() => {
-            textarea.focus()
-            textarea.selectionStart = position + text.length
-            textarea.selectionEnd = position + text.length
-        })
-    }
+    const position = textarea.selectionStart
+    step.value.instruction = step.value.instruction.slice(0, position) + text + step.value.instruction.slice(position)
+
+    nextTick(() => {
+        textarea.focus()
+        textarea.selectionStart = position + text.length
+        textarea.selectionEnd = position + text.length
+    })
 }
 
 const md_editor_toolbars = {
