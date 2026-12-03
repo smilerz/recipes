@@ -781,7 +781,6 @@
     "HostedFreeVersion": "Du använder gratisversionen av Tandoor",
     "Household": "Hushåll",
     "HouseholdHelp": "Användare i samma hushåll delar automatiskt måltidsplaner, inköpslistor och skafferi.",
-    "HouseholdSettingsHelp": "För att dela inköpslistor och måltidsplaner, skapa hushåll och tilldela de användare som ska dela med varandra till samma hushåll. ",
     "HouseholdSetup1": "Hushåll introducerades i version 2.6.0, som släpptes den 2026-03-30. De ersätter det individuella delandet av måltidsplaner och inköpslistor från tidigare versioner.",
     "HouseholdSetup2": "Hushåll gör samarbetet enklare genom att automatiskt dela måltidsplaner och inköpslistor mellan medlemmarna. ",
     "HouseholdSetup3": "Tidigare delade objekt är för tillfället inte synliga. Skapa ditt första hushåll och lägg till medlemmarna från ditt utrymme, så återställs åtkomsten till de delade elementen.",

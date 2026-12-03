@@ -1364,7 +1364,6 @@
   "not_on_hand": "Not on hand",
   "AllowedAiUrlHelp": "URLs must be allowed in Server AI_ALLOWED_URLS settings.",
   "CreateAndJoin": "Create & Join",
-  "HouseholdSettingsHelp": "To share shopping lists and meal plans create households and assign users who should share with each other to the same household. ",
   "HouseholdSetup1": "Households were introduced in Version 2.6.0 released on the 03/30/2026. They replace the individual sharing of Meal Plans and Shopping Lists in previous versions.",
   "HouseholdSetup2": "Households make collaborating easier by automatically sharing meal plans and shopping lists between members. ",
   "HouseholdSetup3": "Items previously shared are currently not visible. Create your first Household and add your space members to it, to restore access to shared elements.",
