@@ -22,6 +22,8 @@ describe('RecipeScalingDialog', () => {
         return wrapper
     }
     const button = (w: ReturnType<typeof mount>, text: string) => w.findAll('button').find(b => b.text().includes(text))!
+    // the shared number field is a v-number-input too, so the diameter is found by its label
+    const diameterField = (w: ReturnType<typeof mount>) => w.findAllComponents({name: 'VNumberInput'}).find(c => c.props('label') === 'Diameter')!
 
     it('uses the shared number field, with a single ÷ and ×', () => {
         const w = mountDialog()
@@ -51,6 +53,38 @@ describe('RecipeScalingDialog', () => {
 
         expect(w.emitted('change')?.at(-1)).toEqual([4])
     })
+
+    // regression coverage for behaviour that had no test: the servings follow the tin's area, and Reset puts the diameter back too
+    it('changing the diameter scales the servings by the tin\'s area', async () => {
+        const w = mountDialog({servings: 4, diameter: 20, diameterText: 'cm'}, 4)
+        await flushPromises()
+
+        await diameterField(w).vm.$emit('update:modelValue', 40)
+
+        expect(w.emitted('change')?.at(-1)).toEqual([16])  // twice the diameter, four times the area
+    })
+
+    it('rounds the servings from a diameter to two decimals', async () => {
+        const w = mountDialog({servings: 4, diameter: 20, diameterText: 'cm'}, 4)
+        await flushPromises()
+
+        await diameterField(w).vm.$emit('update:modelValue', 23)
+
+        expect(w.emitted('change')?.at(-1)).toEqual([4 * 1.32])  // (23/20)^2 = 1.3225
+    })
+
+    it('Reset also puts the diameter back to the recipe\'s', async () => {
+        const w = mountDialog({servings: 4, diameter: 20, diameterText: 'cm'}, 4)
+        await flushPromises()
+        await diameterField(w).vm.$emit('update:modelValue', 40)
+
+        await button(w, 'Reset').trigger('click')
+
+        expect(diameterField(w).props('modelValue')).toBe(20)
+        expect(w.emitted('change')?.at(-1)).toEqual([4])
+    })
+
+    // the wrapper must not bring a title of its own that hides the plain dialog's translated default
 
     it('has a diameter field, which is not a scaled number, only for a recipe with a diameter', () => {
         expect(mountDialog({servings: 4, diameter: 20, diameterText: 'cm'}).findAllComponents(ScalableNumberInput)).toHaveLength(1)
