@@ -122,6 +122,45 @@ describe('RecipeImportPage — post-import image attach (C3)', () => {
     })
 })
 
+describe('RecipeImportPage bookmarklet step', () => {
+    async function openBookmarkletStep() {
+        const wrapper = mountPageFull()
+        const vm = wrapper.vm as any
+        vm.importType = 'bookmarklet'
+        vm.stepper = 'bookmarklet'
+        await flushPromises()
+        return wrapper
+    }
+
+    it('lists three steps, numbered by the list and not by their text', async () => {
+        const wrapper = await openBookmarkletStep()
+        const steps = wrapper.findAll('ol > li')
+
+        expect(steps).toHaveLength(3)
+        for (const step of steps) expect(step.text()).not.toMatch(/^\d+\./)
+        wrapper.unmount()
+    })
+
+    it('puts the button to drag inside the first step, not in a step of its own', async () => {
+        const wrapper = await openBookmarkletStep()
+        const steps = wrapper.findAll('ol > li')
+
+        expect(steps[0].find('.v-btn').exists()).toBe(true)
+        expect(steps[1].find('.v-btn').exists()).toBe(false)
+        expect(steps[2].find('.v-btn').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('makes the bookmark from the current token', async () => {
+        accessTokenListMock.mockResolvedValue([{id: 1, scope: 'bookmarklet', token: 'tda_bm1', created: new Date(), expires: new Date(Date.now() + 86400000)}])
+        const wrapper = await openBookmarkletStep()
+
+        expect(wrapper.find('ol .v-btn').attributes('href')).toContain('tda_bm1')
+        wrapper.unmount()
+        accessTokenListMock.mockReset().mockResolvedValue([])
+    })
+})
+
 describe('RecipeImportPage bookmarklet token', () => {
     const DAY = 24 * 60 * 60 * 1000
     const bookmarkToken = (id: number) => ({id, scope: 'bookmarklet', token: `tda_${id}`, created: new Date(Date.now() - DAY), expires: new Date(Date.now() + 900 * DAY)})
