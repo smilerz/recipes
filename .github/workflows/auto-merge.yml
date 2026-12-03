@@ -16,6 +16,15 @@ name: Auto-merge
 # (secrets reaching untrusted checked-out code) does not apply: nothing is checked out here, only PR metadata is
 # read, and it reaches the shell through env vars rather than being interpolated into the script.
 #
+# GitHub blocks pull_request_target by default in public repositories since 2026-12-02
+# (https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2). Without an Actions
+# event policy that allows it, this workflow ends in `startup_failure` (no jobs, no log) and every PR sits at
+# REVIEW_REQUIRED. This repo has the policy "Allow pull_request_target for auto-merge" (Settings > Actions > Policies).
+# Keep it pinned to this one workflow file (conditions.workflow_path). Its rule is restrict_action_events with
+# allowed_events, which reads as an allowlist of events, so a policy that targets all workflows could block the push and
+# pull_request triggers of every other workflow (not tested: it was only ever created pinned).
+# Inspect it with: gh api -H "X-GitHub-Api-Version: 2026-03-10" repos/smilerz/recipes/actions/policies/<id>
+#
 # Auto-merge is enabled with the App token, not GITHUB_TOKEN: GitHub does not start new workflow runs for events
 # caused by GITHUB_TOKEN, and that includes the merge this triggers once checks pass, so the preview-push
 # workflows (Docker publish, CodeQL baseline) would silently stop running for auto-merged PRs.
