@@ -3,6 +3,7 @@
  * not a row of its own, so it looks and works like every other scaled number.
  */
 import {afterEach, describe, expect, it, vi} from 'vitest'
+import {defineComponent} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import NumberScalerDialog from '@/components/inputs/NumberScalerDialog.vue'
@@ -12,11 +13,12 @@ describe('NumberScalerDialog', () => {
     let wrapper: ReturnType<typeof mount> | undefined
     afterEach(() => wrapper?.unmount())
 
-    function mountDialog(props: Record<string, any> = {}) {
-        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Halve: 'Halve', Double: 'Double', Close: 'Close', Save: 'Save'}}, missingWarn: false, fallbackWarn: false})
+    function mountDialog(props: Record<string, any> = {}, slots: Record<string, string> = {}) {
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Halve: 'Halve', Double: 'Double', Cancel: 'Cancel', Save: 'Save', Scale: 'Skalieren'}}, missingWarn: false, fallbackWarn: false})
         wrapper = mount(NumberScalerDialog, {
             attachTo: document.body,
             props: {number: 4, title: 'Servings', ...props},
+            slots,
             // the dialog's content is teleported and only rendered while open; render it in place
             global: {plugins: [i18n], stubs: {VDialog: {template: '<div class="dialog-stub"><slot /></div>'}, VClosableCardTitle: true}},
         })
@@ -30,6 +32,17 @@ describe('NumberScalerDialog', () => {
         expect(w.findComponent(ScalableNumberInput).exists()).toBe(true)
         expect(w.findAll('.fa-divide')).toHaveLength(1)  // not a second row of ÷2 / ×2 buttons
         expect(w.findAll('.fa-times')).toHaveLength(1)
+    })
+
+    // the title used to default to the untranslated English "Number"
+    const titleOf = (w: ReturnType<typeof mount>) => w.findComponent({name: 'VClosableCardTitle'}).props('title')
+
+    it('is titled with the translated "Scale" when it is given no title', () => {
+        expect(titleOf(mountDialog({title: undefined}))).toBe('Skalieren')
+    })
+
+    it('uses the title it is given', () => {
+        expect(titleOf(mountDialog({title: 'Servings'}))).toBe('Servings')
     })
 
     it('starts at the number it is given', async () => {
@@ -57,6 +70,76 @@ describe('NumberScalerDialog', () => {
         await w.find('[data-test="scale-halve"]').trigger('click')
 
         expect(w.emitted('change')?.at(-1)).toEqual([2])
+    })
+
+    // the footer: nothing is applied until Save, so the way out is Cancel (not "Close"), and extras such as Reset sit on the left
+    const footer = (w: ReturnType<typeof mount>) => w.findAll('.v-card-actions button').map(b => b.text())
+
+    it('offers Cancel and Save, in that order, and no Close', () => {
+        expect(footer(mountDialog())).toEqual(['Cancel', 'Save'])
+    })
+
+    it('Cancel leaves without confirming the number', async () => {
+        const w = mountDialog({number: 4})
+        await flushPromises()
+        await w.find('[data-test="scale-double"]').trigger('click')
+
+        await w.findAll('.v-card-actions button').find(b => b.text() === 'Cancel')!.trigger('click')
+
+        expect(w.emitted('confirm')).toBeUndefined()
+    })
+
+    it('puts extra buttons from its actions-start slot on the left, before Cancel and Save', () => {
+        const w = mountDialog({}, {'actions-start': '<template #actions-start><button data-test="extra">Reset</button></template>'})
+
+        expect(footer(w)).toEqual(['Reset', 'Cancel', 'Save'])
+    })
+
+    it('shows extra content from its extra slot, which can read and set the number', async () => {
+        const w = mountDialog({number: 4}, {extra: '<template #extra="scope"><button data-test="slot-set" @click="scope.set(10)">now {{ scope.value }}</button></template>'})
+        await flushPromises()
+        expect(w.find('[data-test="slot-set"]').text()).toBe('now 4')
+
+        await w.find('[data-test="slot-set"]').trigger('click')
+
+        expect(w.find('input').element.value).toBe('10.00')
+        expect(w.emitted('change')?.at(-1)).toEqual([10])
+        expect(w.find('[data-test="slot-set"]').text()).toBe('now 10')
+    })
+
+    // a dialog the test can open and close, showing its content only while open
+    const OpenableDialog = defineComponent({name: 'OpenableDialog', props: ['modelValue'], emits: ['update:modelValue'], template: '<div class="openable"><slot v-if="modelValue" /></div>'})
+    function mountOpenable(props: Record<string, any> = {}) {
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Cancel: 'Cancel', Save: 'Save'}}, missingWarn: false, fallbackWarn: false})
+        wrapper = mount(NumberScalerDialog, {attachTo: document.body, props: {number: 4, title: 'Servings', ...props}, global: {plugins: [i18n], stubs: {VDialog: OpenableDialog, VClosableCardTitle: true}}})
+        return wrapper
+    }
+    const setOpen = async (w: ReturnType<typeof mount>, open: boolean) => { await w.findComponent(OpenableDialog).vm.$emit('update:modelValue', open); await flushPromises() }
+
+    // what was changed and then cancelled must not come back the next time the dialog opens
+    it('starts over from the current number when it is opened again after Cancel', async () => {
+        const w = mountOpenable({number: 4})
+        await setOpen(w, true)
+        await w.find('[data-test="scale-double"]').trigger('click')
+        expect(w.find('input').element.value).toBe('8.00')
+        await w.findAll('.v-card-actions button').find(b => b.text() === 'Cancel')!.trigger('click')
+        await setOpen(w, false)
+
+        await setOpen(w, true)
+
+        expect(w.find('input').element.value).toBe('4.00')
+    })
+
+    it('does not tell the parent anything when it opens again', async () => {
+        const w = mountOpenable({number: 4})
+        await setOpen(w, true)
+        await w.find('[data-test="scale-double"]').trigger('click')
+        const changesBefore = w.emitted('change')?.length
+
+        await setOpen(w, false)
+        await setOpen(w, true)
+
+        expect(w.emitted('change')?.length).toBe(changesBefore)
     })
 
     // the emit validators return the number itself, which Vue reads as "invalid" for 0: a zero is a legitimate answer

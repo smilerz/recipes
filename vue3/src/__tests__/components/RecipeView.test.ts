@@ -4,6 +4,7 @@ import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
+import { setTestDisplay } from '@/__tests__/testDisplay'
 import { makeRecipe, makeStep, makeIngredient, makeFood, makeUnit, makeKeyword, makeUserPreference, makeSpace } from '@/__tests__/factories'
 
 vi.mock('@/openapi', async (importOriginal) => ({
@@ -51,7 +52,7 @@ describe('RecipeView', () => {
         name: 'Test Recipe',
         servings: 4,
         steps: [makeStep({ ingredients: [makeIngredient()] })],
-    })) {
+    }), messages: Record<string, string> = {}) {
         const prePopulate: PiniaPlugin = ({ store }) => {
             if (store.$id === 'user_preference_store') {
                 store.userSettings = makeUserPreference() as any
@@ -61,7 +62,7 @@ describe('RecipeView', () => {
         const pinia = createPinia()
         pinia.use(prePopulate)
 
-        const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false })
+        const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: messages }, missingWarn: false, fallbackWarn: false })
         const router = createRouter({
             history: createMemoryHistory(),
             routes: [
@@ -96,6 +97,19 @@ describe('RecipeView', () => {
             },
         })
     }
+
+    // the servings dialog was titled with the English word "Servings" written into the template, whatever the language
+    it.each([['desktop', 0], ['mobile', 9999]])('titles the servings dialog from the translation on %s', async (_layout, breakpoint) => {
+        setTestDisplay({ mobileBreakpoint: breakpoint })
+        const wrapper = mountRecipeView(undefined, { Servings: 'Portionen' })
+        await flushPromises()
+
+        const dialogs = wrapper.findAll('.stub-scaling-dialog')
+
+        expect(dialogs.length).toBeGreaterThan(0)
+        for (const dialog of dialogs) expect(dialog.attributes('title')).toBe('Portionen')
+        wrapper.unmount()
+    })
 
     it('mounts without error', async () => {
         const wrapper = mountRecipeView()
