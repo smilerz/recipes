@@ -288,7 +288,6 @@
   "Hours": "Stunden",
   "Household": "Haushalt",
   "HouseholdHelp": "Nutzer eines Haushalts Teilen automatisch Speisepläne, Einkaufslisten und Vorräte. ",
-  "HouseholdSettingsHelp": "Um deine Einkaufslisten und Speisepläne mit den anderen Mitgliedern deines Spaces zu teilen, erstelle Haushalte und weise allen die miteinander Teilen sollen den gleichen Haushalt zu.",
   "HouseholdSetup1": "Haushalte wurden in Version 2.6.0 vom 30.03.2026 eingeführt. Sie ersetzen das bisherige individuelle Teilen von Essensplänen und Einkaufslisten.",
   "HouseholdSetup2": "Haushalte erleichtern die Zusammenarbeit, indem Essenspläne und Einkaufslisten automatisch zwischen den Mitgliedern geteilt werden.",
   "HouseholdSetup3": "Zuvor geteilte Einträge sind derzeit nicht sichtbar. Erstelle deinen ersten Haushalt und füge deine Space-Mitglieder hinzu, um den Zugriff auf geteilte Elemente wiederherzustellen.",

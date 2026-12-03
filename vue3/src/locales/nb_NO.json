@@ -741,7 +741,6 @@
     "Household": "Husholdning",
     "CreateAndJoin": "Opprett og bli med",
     "HouseholdHelp": "Brukere fra en husholdning deler automatisk måltidsplaner, handlelister og spisskammer.",
-    "HouseholdSettingsHelp": "For å dele handlelister og måltidsplaner, opprett en husholdning og knytt brukere til denne som skal dele med hverandre i den samme husholdningen. ",
     "HouseholdSetup1": "Husholdninger ble introdusert i versjon 2.6.0 sluppet 30. mars 2026. They erstatter individuell deling av måltidsplaner og handlelister i tidligere varsjoner.",
     "HouseholdSetup2": "Husholdninger gjør samhandling enklere ved å automatisk dele måltidsplaner og handlelister mellom deltakere. ",
     "HouseholdSetup3": "Enheter som tidligere er delt er ikke synlige. Opprett din første husholdning og legg til brukere for å gjenopprette tilgangen til delte elementer.",

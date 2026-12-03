@@ -288,7 +288,6 @@
     "Hours": "Tunnid",
     "Household": "Leibkond",
     "HouseholdHelp": "Sama leibkonna kasutajad jagavad automaatselt toiduplaane, ostunimekirju ja sahvrit.",
-    "HouseholdSettingsHelp": "Ostunimekirjade ja toidukordade kava jagamiseks loo majapidamised ning määra kasutajad, kes peaksid omavahel sisu jagama, samasse majapidamisse. ",
     "HouseholdSetup1": "Leibkonnad võeti kasutusele 30.03.2026 välja antud versioonis 2.6.0. Need asendavad varasemates versioonides olnud toidukordade kava ja ostunimekirjade individuaalset jagamist.",
     "HouseholdSetup2": "Kodumajapidamised muudavad koostöö tegemise lihtsamaks, jagades automaatselt toidukordi ja ostunimekirju liikmete vahel. ",
     "HouseholdSetup3": "Eelnevalt jagatud üksused ei ole praegu nähtavad. Loo oma esimene majapidamine ja lisa sellesse oma ruumi liikmed, et taastada juurdepääs jagatud elementidele.",
