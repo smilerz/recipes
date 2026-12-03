@@ -466,12 +466,14 @@
                                 {{ $t('BookmarkletImportSubtitle') }}
 
                                 <ol>
-                                    <li>1. {{ $t('BookmarkletHelp1') }}</li>
                                     <li>
-                                        <v-btn :href="bookmarkletContent" color="primary">{{ $t('ImportIntoTandoor') }}</v-btn>
+                                        {{ $t('BookmarkletHelp1') }}
+                                        <div class="my-2">
+                                            <v-btn :href="bookmarkletContent" color="primary">{{ $t('ImportIntoTandoor') }}</v-btn>
+                                        </div>
                                     </li>
-                                    <li>2. {{ $t('BookmarkletHelp2') }}</li>
-                                    <li>3. {{ $t('BookmarkletHelp3') }}</li>
+                                    <li>{{ $t('BookmarkletHelp2') }}</li>
+                                    <li>{{ $t('BookmarkletHelp3') }}</li>
                                 </ol>
 
                                 <link-token-details :created="bookmarkLink.created.value" :expires="bookmarkLink.expires.value" :loading="bookmarkLink.loading.value"
