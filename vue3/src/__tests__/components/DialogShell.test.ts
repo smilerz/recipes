@@ -1,0 +1,125 @@
+/**
+ * DialogShell is the one container for a standard dialog: it owns the v-dialog and its card, a header (title, icon, close), the body and an
+ * optional footer. The header and footer are pinned to the card, which is the scroller they follow, and step aside on mobile while the
+ * content scrolls. The dialog's content is only the body and the buttons.
+ */
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {h} from 'vue'
+import {mount} from '@vue/test-utils'
+import {createI18n} from 'vue-i18n'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
+import {setTestDisplay} from '../testDisplay'
+import {adoptScroller, removeScroller, scrollTo} from '../scrollContainer'
+
+// the real VDialog teleports its content to an overlay; this one renders it in place and shows what it was given
+const VDialogStub = {inheritAttrs: false, template: '<div class="dialog-stub" v-bind="$attrs"><slot /></div>'}
+
+function mountShell(props: Record<string, unknown> = {}, attrs: Record<string, unknown> = {}, slots: Record<string, unknown> = {}) {
+    return mount(DialogShell, {
+        props: {modelValue: true, title: 'Batch edit', ...props},
+        attrs,
+        slots: {default: () => h('p', {class: 'body-content'}, 'the body'), ...slots},
+        attachTo: document.body,
+        global: {
+            plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})],
+            stubs: {VDialog: VDialogStub},
+        },
+    })
+}
+
+const actions = {actions: () => [h('button', {class: 'cancel'}, 'Cancel'), h('button', {class: 'save'}, 'Save')]}
+
+beforeEach(() => {
+    setTestDisplay({mobileBreakpoint: 9999})
+})
+
+afterEach(removeScroller)
+
+describe('DialogShell', () => {
+    it('shows the title and a close button in a header bar pinned to the top', () => {
+        const w = mountShell({icon: 'fa-solid fa-carrot', subTitle: 'Editing 3 Foods'})
+        const header = w.get('.chrome-bar--top')
+        expect(header.text()).toContain('Batch edit')
+        expect(header.text()).toContain('Editing 3 Foods')
+        expect(header.find('button').exists()).toBe(true)
+    })
+
+    it('puts what it is given as content in the body of the card', () => {
+        const w = mountShell()
+        expect(w.get('.v-card-text .body-content').text()).toBe('the body')
+    })
+
+    it('puts the actions in a footer bar pinned to the bottom, and has no footer without any', () => {
+        const withActions = mountShell({}, {}, actions)
+        expect(withActions.get('.chrome-bar--bottom').text()).toContain('Cancel')
+        expect(withActions.get('.chrome-bar--bottom').text()).toContain('Save')
+        expect(mountShell().find('.chrome-bar--bottom').exists()).toBe(false)
+    })
+
+    it('lets a dialog replace the title content', () => {
+        const w = mountShell({}, {}, {title: () => h('span', {class: 'custom-title'}, 'Custom')})
+        expect(w.get('.chrome-bar--top .custom-title').text()).toBe('Custom')
+    })
+
+    it('closes the dialog from the close button, and says so', async () => {
+        const w = mountShell()
+        await w.get('.chrome-bar--top .v-card-title button').trigger('click')
+        expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
+    })
+
+    it('has no close button when told to hide it', () => {
+        // on mobile the bar also holds the small button that opens it again, so the close button is looked for in the title itself
+        const w = mountShell({hideClose: true})
+        expect(w.find('.chrome-bar--top .v-card-title button').exists()).toBe(false)
+    })
+
+    it('hands the options it does not know to the dialog, so each dialog keeps its own size, activator and persistence', () => {
+        const w = mountShell({}, {'max-width': '1200px', activator: 'parent', persistent: true})
+        const dialog = w.get('.dialog-stub')
+        expect(dialog.attributes('max-width')).toBe('1200px')
+        expect(dialog.attributes('activator')).toBe('parent')
+        expect(dialog.attributes('persistent')).toBeDefined()
+    })
+
+    it('hands a class given to it to the dialog as well', () => {
+        const w = mountShell({}, {class: 'my-dialog'})
+        expect(w.get('.dialog-stub').classes()).toContain('my-dialog')
+    })
+
+    it('warns in development that a scrollable dialog scrolls its body, so the bars of the shell would do nothing', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        mountShell({}, {scrollable: true})
+        expect(warn).toHaveBeenCalledTimes(1)
+        expect(warn.mock.calls[0][0]).toContain('scrollable')
+        warn.mockRestore()
+    })
+
+    it('does not warn for a dialog that is not scrollable', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        mountShell()
+        expect(warn).not.toHaveBeenCalled()
+        warn.mockRestore()
+    })
+
+    it('shows the card as loading while told so', () => {
+        expect(mountShell({loading: true}).get('.v-card').classes()).toContain('v-card--loading')
+        expect(mountShell({loading: false}).get('.v-card').classes()).not.toContain('v-card--loading')
+    })
+
+    it('collapses the header and the footer on mobile while the card scrolls down: the card is the scroller they follow', async () => {
+        const w = mountShell({}, {}, actions)
+        adoptScroller(w.get('.v-card').element as HTMLElement)
+        await scrollTo(200)
+        expect(w.get('.chrome-bar--top').classes()).toContain('chrome-bar--collapsed')
+        expect(w.get('.chrome-bar--bottom').classes()).toContain('chrome-bar--collapsed')
+    })
+
+    it('keeps both bars pinned on desktop, however the card scrolls', async () => {
+        setTestDisplay({mobileBreakpoint: 0})
+        const w = mountShell({}, {}, actions)
+        adoptScroller(w.get('.v-card').element as HTMLElement)
+        await scrollTo(200)
+        expect(w.get('.chrome-bar--top').classes()).not.toContain('chrome-bar--collapsed')
+        expect(w.get('.chrome-bar--bottom').classes()).not.toContain('chrome-bar--collapsed')
+    })
+})

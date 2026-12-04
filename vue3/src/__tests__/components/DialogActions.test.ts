@@ -1,0 +1,61 @@
+/**
+ * DialogActions is the footer of a dialog: its buttons sit in a bar that is pinned to the bottom of the scrolling dialog and, on mobile,
+ * collapses to one small button while the content scrolls up away from the bottom.
+ */
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {h, nextTick} from 'vue'
+import {mount} from '@vue/test-utils'
+import {createI18n} from 'vue-i18n'
+import DialogActions from '@/components/dialogs/DialogActions.vue'
+import {setTestDisplay} from '../testDisplay'
+import {makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
+
+function mountActions() {
+    return mount(DialogActions, {
+        slots: {default: '<button class="cancel">Cancel</button><button class="save">Save</button>'},
+        attachTo: scrollerHost(),
+        global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})]},
+    })
+}
+
+beforeEach(() => {
+    makeScroller()
+})
+
+afterEach(removeScroller)
+
+describe('DialogActions', () => {
+    it('shows the buttons it is given in a bar at the bottom of the dialog', () => {
+        const w = mountActions()
+        expect(w.find('.chrome-bar--bottom .v-card-actions .cancel').exists()).toBe(true)
+        expect(w.find('.chrome-bar--bottom .v-card-actions .save').exists()).toBe(true)
+    })
+
+    it('keeps its buttons working', async () => {
+        const onSave = vi.fn()
+        const w = mount(DialogActions, {
+            slots: {default: () => h('button', {class: 'save', onClick: onSave}, 'Save')},
+            attachTo: scrollerHost(),
+            global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})]},
+        })
+        await w.get('.save').trigger('click')
+        expect(onSave).toHaveBeenCalledTimes(1)
+    })
+
+    it('collapses on mobile while the content scrolls down, and is full at the very bottom', async () => {
+        setTestDisplay({mobileBreakpoint: 9999})
+        const w = mountActions()
+        await scrollTo(200)
+        expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+        await scrollTo(500)
+        expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+    })
+
+    it('stays pinned on desktop, with a divider while there is more content below', async () => {
+        setTestDisplay({mobileBreakpoint: 0})
+        const w = mountActions()
+        await nextTick()
+        expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--divider')
+    })
+})
