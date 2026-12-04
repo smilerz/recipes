@@ -1099,12 +1099,15 @@ describe('SearchPage remembers the sort with the filters', () => {
         wrapper.unmount()
     })
 
-    it('a sort that is already in the URL does not get a remembered seed next to it', async () => {
+    it.each(ROUTER_DELAY_TURNS)('a sort that is already in the URL does not get a remembered seed next to it (router takes %i turns)', async (delayTurns) => {
         remember({ordering: 'random', seed: mintSeed()})
-        const {wrapper, router} = await mountSearchPage({ordering: 'name'})
-        await settle()
+        const {wrapper, router} = await mountSearchPage({ordering: 'name'}, 'grid', {}, delayTurns)
+        // An absence can only be seen once everything that could add the seed has had its turn, and a slow router finishes some turns
+        // after it starts; a check that is true straight away would also be true just before a late seed lands.
+        for (let turn = 0; turn <= delayTurns; turn++) await settle()
         expect(lastParams().sortOrder).toBe('name')
-        await vi.waitFor(() => expect(router.currentRoute.value.query.seed).toBeUndefined())
+        expect(allCalls().every((call: any) => call.seed == null)).toBe(true)
+        expect(router.currentRoute.value.query.seed).toBeUndefined()
         wrapper.unmount()
     })
 })
