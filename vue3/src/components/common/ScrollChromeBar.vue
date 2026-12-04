@@ -4,7 +4,7 @@
         <div ref="inner" class="chrome-bar__inner">
             <slot></slot>
         </div>
-        <v-btn v-if="mobile" class="chrome-bar__compact" :class="`chrome-bar__compact--${props.edge}`" icon="$more" width="56" height="32" rounded="pill" elevation="3" :aria-label="$t('More')"
+        <v-btn v-if="collapsible" class="chrome-bar__compact" :class="`chrome-bar__compact--${props.edge}`" icon="$more" width="56" height="32" rounded="pill" elevation="3" :aria-label="$t('More')"
                aria-expanded="false" :tabindex="collapsed ? 0 : -1" @click="open"></v-btn>
     </div>
 </template>
@@ -19,9 +19,10 @@
  * The scroller is the one a container provides (DialogShell provides its card), else the nearest scrolling ancestor. Used by
  * VClosableCardTitle (header, opt-in) and DialogActions (footer), and through them by DialogShell; not meant to be used on its own.
  */
-import {inject, nextTick, ref} from 'vue'
+import {computed, inject, nextTick, ref} from 'vue'
 import {useDisplay} from 'vuetify'
 import {SCROLL_CHROME_SCROLLER_KEY, useScrollChrome} from '@/composables/useScrollChrome'
+import {usePrefersReducedMotion} from '@/composables/usePrefersReducedMotion'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -32,11 +33,14 @@ const props = defineProps({
 })
 
 const {mobile} = useDisplay()
+const reduceMotion = usePrefersReducedMotion()
+// bars only move on mobile, and not for people who asked their system for less motion: for them the bars stay pinned, as on desktop
+const collapsible = computed(() => mobile.value && !reduceMotion.value)
 
 const root = ref<HTMLElement | null>(null)
 const inner = ref<HTMLElement | null>(null)
 const providedScroller = inject(SCROLL_CHROME_SCROLLER_KEY, undefined)
-const {collapsed, divider, expand} = useScrollChrome(root, props.edge, mobile, providedScroller)
+const {collapsed, divider, expand} = useScrollChrome(root, props.edge, collapsible, providedScroller)
 
 /** opens the bar and puts focus in it: the small button hides itself once the bar is open, so it must not keep focus */
 function open() {

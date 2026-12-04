@@ -3,12 +3,13 @@
  * one small button while the content scrolls away from it, on desktop it stays put and only gains a divider.
  */
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
-import {ref} from 'vue'
+import {nextTick, ref} from 'vue'
 import {mount} from '@vue/test-utils'
 import {SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
 import {createI18n} from 'vue-i18n'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 import {setTestDisplay} from '../testDisplay'
+import {mockReducedMotion} from '../reducedMotion'
 import {CONTENT, makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
 
 const MOBILE = {mobileBreakpoint: 9999}
@@ -70,6 +71,40 @@ describe('ScrollChromeBar', () => {
             const w = mountWithProvided(element, elsewhere)
             await scrollTo(200)
             expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        })
+    })
+
+    describe('when the user prefers reduced motion', () => {
+        let motion: ReturnType<typeof mockReducedMotion>
+
+        beforeEach(() => setTestDisplay(MOBILE))
+
+        afterEach(() => motion.restore())
+
+        it('stays pinned on mobile: nothing collapses and there is no small button', async () => {
+            motion = mockReducedMotion(true)
+            const w = mountBar()
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+            expect(w.find('.chrome-bar__compact').exists()).toBe(false)
+        })
+
+        it('still collapses on mobile when the user has no such preference', async () => {
+            motion = mockReducedMotion(false)
+            const w = mountBar()
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+        })
+
+        it('brings a collapsed bar back, pinned, when the preference is turned on while it is open', async () => {
+            motion = mockReducedMotion(false)
+            const w = mountBar()
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+            motion.set(true)
+            await nextTick()
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+            expect(w.find('.chrome-bar__compact').exists()).toBe(false)
         })
     })
 
