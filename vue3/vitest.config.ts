@@ -25,6 +25,11 @@ export default defineConfig({
         // that floods the workers with Vue resolve-component warnings under
         // CI load. Forks have isolated stdio so the race doesn't surface.
         pool: 'forks',
+        // The default 5s is too tight for this suite: tests that mount a whole page (SearchPage.test.ts mounts the page for each of its
+        // 82 tests) take about a second alone, but several seconds in a full run, where one process per core runs with coverage
+        // instrumentation (measured: SearchPage tests median 3.2s, max 7s; the slowest elsewhere 4.2s). Past the limit a test fails as a
+        // timeout, and its unfinished body keeps running inside the next test, so one slow test can fail the one after it as well.
+        testTimeout: 20000,
         // Node 24+ enables a native `localStorage` global by default (no --localstorage-file
         // configured), which @vue/devtools-kit probes on Vue app init, printing a
         // "--localstorage-file was provided without a valid path" warning on every worker.

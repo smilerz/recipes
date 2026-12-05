@@ -1,0 +1,180 @@
+/**
+ * ScrollChromeBar wraps the header or footer of a dialog: it pins the bar to its edge of the scrolling dialog; on mobile the bar collapses to
+ * one small button while the content scrolls away from it, on desktop it stays put and only gains a divider.
+ */
+import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {nextTick, ref} from 'vue'
+import {mount} from '@vue/test-utils'
+import {SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
+import {createI18n} from 'vue-i18n'
+import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
+import {setTestDisplay} from '../testDisplay'
+import {mockReducedMotion} from '../reducedMotion'
+import {CONTENT, makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
+
+const MOBILE = {mobileBreakpoint: 9999}
+const DESKTOP = {mobileBreakpoint: 0}
+
+function mountBar(props: Record<string, unknown> = {}) {
+    return mount(ScrollChromeBar, {
+        props: {edge: 'top', ...props},
+        slots: {default: '<span class="content">Title</span><button class="inner-button">Close</button>'},
+        attachTo: scrollerHost(),
+        global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})]},
+    })
+}
+
+beforeEach(() => {
+    makeScroller()
+})
+
+afterEach(removeScroller)
+
+describe('ScrollChromeBar', () => {
+    it('renders only its content, with no bar, when it is not active', () => {
+        const w = mountBar({active: false})
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        expect(w.find('.content').exists()).toBe(true)
+    })
+
+    it('wraps its content in a bar on the edge it is given', () => {
+        expect(mountBar({edge: 'top'}).find('.chrome-bar--top .content').exists()).toBe(true)
+        expect(mountBar({edge: 'bottom'}).find('.chrome-bar--bottom .content').exists()).toBe(true)
+    })
+
+    describe('with a scroller a container provides', () => {
+        function mountWithProvided(element: HTMLElement, host: HTMLElement) {
+            return mount(ScrollChromeBar, {
+                props: {edge: 'top'},
+                slots: {default: '<span class="content">Title</span>'},
+                attachTo: host,
+                global: {
+                    plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})],
+                    provide: {[SCROLL_CHROME_SCROLLER_KEY as symbol]: ref(element)},
+                },
+            })
+        }
+
+        beforeEach(() => setTestDisplay(MOBILE))
+
+        it('follows it, even when no ancestor looks like a scroller', async () => {
+            const element = makeScroller(CONTENT, 'visible')
+            const w = mountWithProvided(element, scrollerHost())
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+        })
+
+        it('ignores it when the bar is not inside it, as in a dialog nested in the body of another', async () => {
+            const element = makeScroller()
+            const elsewhere = document.createElement('div')
+            document.body.appendChild(elsewhere)
+            const w = mountWithProvided(element, elsewhere)
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        })
+    })
+
+    describe('when the user prefers reduced motion', () => {
+        let motion: ReturnType<typeof mockReducedMotion>
+
+        beforeEach(() => setTestDisplay(MOBILE))
+
+        afterEach(() => motion.restore())
+
+        it('stays pinned on mobile: nothing collapses and there is no small button', async () => {
+            motion = mockReducedMotion(true)
+            const w = mountBar()
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+            expect(w.find('.chrome-bar__compact').exists()).toBe(false)
+        })
+
+        it('still collapses on mobile when the user has no such preference', async () => {
+            motion = mockReducedMotion(false)
+            const w = mountBar()
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+        })
+
+        it('brings a collapsed bar back, pinned, when the preference is turned on while it is open', async () => {
+            motion = mockReducedMotion(false)
+            const w = mountBar()
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+            motion.set(true)
+            await nextTick()
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+            expect(w.find('.chrome-bar__compact').exists()).toBe(false)
+        })
+    })
+
+    describe('on mobile', () => {
+        beforeEach(() => setTestDisplay(MOBILE))
+
+        it('starts full, without the small button showing', () => {
+            const w = mountBar()
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        })
+
+        it('collapses while the content scrolls down and brings the bar back on scrolling up', async () => {
+            const w = mountBar()
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+            await scrollTo(100)
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        })
+
+        it('has a small button that opens the bar again, with a label for screen readers', async () => {
+            const w = mountBar()
+            await scrollTo(200)
+            const button = w.get('.chrome-bar__compact')
+            expect(button.attributes('aria-label')).toBeTruthy()
+            await button.trigger('click')
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        })
+
+        it('keeps the small button out of the tab order until the bar is collapsed, and says it opens something', async () => {
+            const w = mountBar()
+            expect(w.get('.chrome-bar__compact').attributes('tabindex')).toBe('-1')
+            await scrollTo(200)
+            const button = w.get('.chrome-bar__compact')
+            expect(button.attributes('tabindex')).toBe('0')
+            expect(button.attributes('aria-expanded')).toBe('false')
+        })
+
+        it('moves focus into the bar it opens, so the small button does not keep focus while invisible', async () => {
+            const w = mountBar()
+            await scrollTo(200)
+            const button = w.get('.chrome-bar__compact')
+            ;(button.element as HTMLElement).focus()
+            await button.trigger('click')
+            expect(document.activeElement).toBe(w.get('.inner-button').element)
+        })
+
+        it('is full at its own edge: a footer at the very bottom does not collapse', async () => {
+            const w = mountBar({edge: 'bottom'})
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+            await scrollTo(500)
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        })
+    })
+
+    describe('on desktop', () => {
+        beforeEach(() => setTestDisplay(DESKTOP))
+
+        it('stays pinned and has no small button, however the content scrolls', async () => {
+            const w = mountBar()
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+            expect(w.find('.chrome-bar__compact').exists()).toBe(false)
+        })
+
+        it('draws a divider only once the content has scrolled away from the bar', async () => {
+            const w = mountBar()
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--divider')
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--divider')
+        })
+    })
+})

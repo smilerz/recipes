@@ -87,7 +87,7 @@ function makeRouter(initialQuery: Record<string, any> = {}, delayTurns = 0) {
     return {router, initialQuery}
 }
 
-async function mountSearchPage(initialQuery: Record<string, any> = {}, viewMode: 'table' | 'grid' = 'grid', deviceOverrides: Record<string, any> = {}, routerDelayTurns = 0) {
+async function mountSearchPage(initialQuery: Record<string, any> = {}, viewMode: 'table' | 'grid' = 'grid', deviceOverrides: Record<string, any> = {}, routerDelayTurns = 0, shallow = false) {
     const prePopulatePlugin: PiniaPlugin = ({store}) => {
         if (store.$id === 'user_preference_store') {
             store.userSettings = makeUserPreference() as any
@@ -110,6 +110,7 @@ async function mountSearchPage(initialQuery: Record<string, any> = {}, viewMode:
     await router.isReady()
 
     const wrapper = mount(SearchPage, {
+        shallow,
         global: {
             plugins: [pinia, i18n, router],
             stubs: HEAVY_STUBS,
@@ -117,6 +118,16 @@ async function mountSearchPage(initialQuery: Record<string, any> = {}, viewMode:
     })
     await flushPromises()
     return {wrapper, router}
+}
+
+/**
+ * The page with every component it renders stubbed, which costs a few tens of milliseconds instead of about a second (the page renders
+ * some 550 components). For tests that drive the page through `vm` and check its state and its API calls with positive assertions
+ * only: they cannot pass just because a stubbed child did nothing, and they never look at what is rendered. A test that reads the
+ * DOM, or asserts that something was NOT called (a real child might be what calls it), uses mountSearchPage.
+ */
+async function mountLogicOnly(initialQuery: Record<string, any> = {}, viewMode: 'table' | 'grid' = 'grid', deviceOverrides: Record<string, any> = {}, routerDelayTurns = 0) {
+    return mountSearchPage(initialQuery, viewMode, deviceOverrides, routerDelayTurns, true)
 }
 
 describe('SearchPage (Phase 3 rewrite)', () => {
@@ -185,7 +196,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         })
 
         it('onBatchActionComplete reloads the recipe list and exits select mode', async () => {
-            const {wrapper} = await mountSearchPage()
+            const {wrapper} = await mountLogicOnly()
             ;(wrapper.vm as any).selectMode = true
             const callsBefore = (apiMock.apiRecipeList as any).mock.calls.length
 
@@ -199,7 +210,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
 
     describe('initial fetch', () => {
         it('calls apiRecipeList on mount with default params (no filters)', async () => {
-            await mountSearchPage()
+            await mountLogicOnly()
             expect(apiMock.apiRecipeList).toHaveBeenCalled()
             const arg = (apiMock.apiRecipeList as any).mock.calls[0][0]
             expect(arg.page).toBe(1)
@@ -267,7 +278,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         it('still clears the selection and scrolls to the top for an ordinary search', async () => {
             const scrollTo = vi.fn()
             window.scrollTo = scrollTo as any
-            const {wrapper} = await mountSearchPage()
+            const {wrapper} = await mountLogicOnly()
             ;(wrapper.vm as any).selectedItems = [{id: 1}]
             scrollTo.mockClear()
             ;(wrapper.vm as any).searchRecipes({page: 2})
@@ -287,25 +298,25 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         })
 
         it('translates ?keywords=1,2 into a keywords array on the API call', async () => {
-            await mountSearchPage({keywords: '1,2'})
+            await mountLogicOnly({keywords: '1,2'})
             const arg = (apiMock.apiRecipeList as any).mock.calls[0][0]
             expect(arg.keywords).toEqual([1, 2])
         })
 
         it('translates ?ratingGte=3 into ratingGte on the API call', async () => {
-            await mountSearchPage({ratingGte: '3'})
+            await mountLogicOnly({ratingGte: '3'})
             const arg = (apiMock.apiRecipeList as any).mock.calls[0][0]
             expect(arg.ratingGte).toBe(3)
         })
 
         it('passes ?ordering=-lastcooked to the API call', async () => {
-            await mountSearchPage({ordering: '-lastcooked'})
+            await mountLogicOnly({ordering: '-lastcooked'})
             const arg = (apiMock.apiRecipeList as any).mock.calls[0][0]
             expect(arg.sortOrder).toBe('-lastcooked')
         })
 
         it('passes ?query=pasta to the API call', async () => {
-            await mountSearchPage({query: 'pasta'})
+            await mountLogicOnly({query: 'pasta'})
             const arg = (apiMock.apiRecipeList as any).mock.calls[0][0]
             expect(arg.query).toBe('pasta')
         })
@@ -314,7 +325,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         // exactly that hierarchy node - ?includeChildren=false on arrival must actually apply,
         // not get silently overridden by the persisted device default (which defaults true).
         it('honors ?includeChildren=false from a database-page deep link', async () => {
-            await mountSearchPage({foods: '5', includeChildren: 'false'})
+            await mountLogicOnly({foods: '5', includeChildren: 'false'})
             const arg = (apiMock.apiRecipeList as any).mock.calls[0][0]
             expect(arg.includeChildren).toBe(false)
         })
@@ -325,7 +336,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         })
 
         it('still defaults to includeChildren=true without the query param', async () => {
-            await mountSearchPage({foods: '5'})
+            await mountLogicOnly({foods: '5'})
             const arg = (apiMock.apiRecipeList as any).mock.calls[0][0]
             expect(arg.includeChildren).toBe(true)
         })
@@ -370,7 +381,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         it('still toasts a non-abort error', async () => {
             addErrorSpy.mockClear()
             apiMock.apiRecipeList = vi.fn().mockRejectedValue(new Error('boom'))
-            const {wrapper} = await mountSearchPage()
+            const {wrapper} = await mountLogicOnly()
             await flushPromises()
             expect(addErrorSpy).toHaveBeenCalled()
             wrapper.unmount()
@@ -380,7 +391,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
     describe('live re-query', () => {
         it('re-fetches when ordering changes', async () => {
             vi.useFakeTimers({shouldAdvanceTime: true})
-            const {wrapper, router} = await mountSearchPage()
+            const {wrapper, router} = await mountLogicOnly()
             const callsBefore = (apiMock.apiRecipeList as any).mock.calls.length
             await router.push({path: '/advanced-search', query: {ordering: '-rating'}})
             await flushPromises()
@@ -396,7 +407,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
 
         it('re-fetches when filters change', async () => {
             vi.useFakeTimers({shouldAdvanceTime: true})
-            const {wrapper, router} = await mountSearchPage()
+            const {wrapper, router} = await mountLogicOnly()
             const callsBefore = (apiMock.apiRecipeList as any).mock.calls.length
             await router.push({path: '/advanced-search', query: {internal: '1'}})
             await flushPromises()
@@ -414,7 +425,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         // unchanged until the user changed something else (query/filter/sort/page).
         it('re-fetches when includeChildren changes', async () => {
             vi.useFakeTimers({shouldAdvanceTime: true})
-            const {wrapper} = await mountSearchPage()
+            const {wrapper} = await mountLogicOnly()
             const callsBefore = (apiMock.apiRecipeList as any).mock.calls.length
 
             useUserPreferenceStore().deviceSettings.search_includeChildren = false
@@ -481,7 +492,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         // useUrlFilters initFromRoute watcher and strip filter query params.
         it('preserves active filters when pageSize changes', async () => {
             vi.useFakeTimers({shouldAdvanceTime: true})
-            const {wrapper, router} = await mountSearchPage({internal: '1', hasImage: '1', onHand: '1'})
+            const {wrapper, router} = await mountLogicOnly({internal: '1', hasImage: '1', onHand: '1'})
             const vm = wrapper.vm as any
             vm.onTableUpdate({itemsPerPage: 50, page: 1})
             await flushPromises()
@@ -538,7 +549,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         it('opens Settings tab in grid view (includes children + filter visibility)', async () => {
             // Settings tab now has include-children and filter visibility controls
             // that apply in both grid and table modes.
-            const {wrapper} = await mountSearchPage({}, 'grid')
+            const {wrapper} = await mountLogicOnly({}, 'grid')
             const vm = wrapper.vm as any
             vm.openSettingsPanel('settings')
             await flushPromises()
@@ -549,7 +560,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         it('allows Settings tab to be active when explicitly opened in table view', async () => {
             // In table view the Settings tab's column controls are meaningful,
             // so a user click on the gear should land on Settings as requested.
-            const {wrapper} = await mountSearchPage({}, 'table')
+            const {wrapper} = await mountLogicOnly({}, 'table')
             const vm = wrapper.vm as any
             vm.openSettingsPanel('settings')
             await flushPromises()
@@ -677,7 +688,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
 
         it('keeps a fresh seed from the URL', async () => {
             const seed = mintSeed()
-            const {wrapper, router} = await mountSearchPage({ordering: 'random', seed})
+            const {wrapper, router} = await mountLogicOnly({ordering: 'random', seed})
             await settle()
             expect(lastParams().seed).toBe(seed)
             expect(router.currentRoute.value.query.seed).toBe(seed)
@@ -703,7 +714,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
 
         it('keeps the seed when only the page changes', async () => {
             const seed = mintSeed()
-            const {wrapper} = await mountSearchPage({ordering: 'random', seed})
+            const {wrapper} = await mountLogicOnly({ordering: 'random', seed})
             await settle()
             ;(wrapper.vm as any).onTableUpdate({itemsPerPage: 25, page: 2})
             await settle()
@@ -870,8 +881,8 @@ describe('SearchPage (Phase 3 rewrite)', () => {
     })
 
     describe('edit-mode Save / Cancel / Delete', () => {
-        async function mountEditing() {
-            const {wrapper} = await mountSearchPage()
+        async function mountEditing(logicOnly = false) {
+            const {wrapper} = await mountSearchPage({}, 'grid', {}, 0, logicOnly)
             const vm = wrapper.vm as any
             vm.selectedCustomFilter = {id: 5, name: 'X', search: {}}
             vm.editMode = true
@@ -881,7 +892,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
 
         it('Save persists via apiCustomFilterUpdate and exits edit mode', async () => {
             apiMock.apiCustomFilterUpdate = vi.fn().mockResolvedValue({id: 5, name: 'X', search: {}})
-            const {wrapper, vm} = await mountEditing()
+            const {wrapper, vm} = await mountEditing(true)
             await vm.saveCustomFilter()
             await flushPromises()
             expect(apiMock.apiCustomFilterUpdate).toHaveBeenCalled()
@@ -900,7 +911,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
 
         it('Delete confirms, destroys, clears the selection and exits edit mode', async () => {
             apiMock.apiCustomFilterDestroy = vi.fn().mockResolvedValue(undefined)
-            const {wrapper, vm} = await mountEditing()
+            const {wrapper, vm} = await mountEditing(true)
             vm.confirmDialogRef = {open: vi.fn().mockResolvedValue(true)}  // auto-confirm
             await vm.deleteCustomFilter()
             await flushPromises()
@@ -922,7 +933,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         })
 
         it('deselecting the filter exits edit mode', async () => {
-            const {wrapper, vm} = await mountEditing()
+            const {wrapper, vm} = await mountEditing(true)
             vm.selectedCustomFilter = null
             await flushPromises()
             expect(vm.editMode).toBe(false)
@@ -949,7 +960,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         })
 
         it('resetAll clears unknownStash', async () => {
-            const {wrapper, vm} = await mountEditing()
+            const {wrapper, vm} = await mountEditing(true)
             vm.unknownStash = {legacy_key: 'stale'}
             vm.resetAll()
             await flushPromises()
@@ -959,7 +970,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
 
         it('mounting with ?editFilter=<id> fetches the filter, loads it, and enters edit mode', async () => {
             apiMock.apiCustomFilterRetrieve = vi.fn().mockResolvedValue({id: 7, name: 'F', search: {keywords: [1]}})
-            const {wrapper} = await mountSearchPage({editFilter: '7'})
+            const {wrapper} = await mountLogicOnly({editFilter: '7'})
             const vm = wrapper.vm as any
             await flushPromises()
             expect(apiMock.apiCustomFilterRetrieve).toHaveBeenCalledWith({id: 7})
@@ -975,7 +986,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         // ?editFilter=), since the user is browsing the book's filter, not editing a saved search.
         it('mounting with ?filter=<id> fetches the filter and applies its search criteria, without entering edit mode', async () => {
             apiMock.apiCustomFilterRetrieve = vi.fn().mockResolvedValue({id: 44, name: 'Quick Dinners', search: {keywords: [9]}})
-            const {wrapper} = await mountSearchPage({filter: '44'})
+            const {wrapper} = await mountLogicOnly({filter: '44'})
             const vm = wrapper.vm as any
             await flushPromises()
             expect(apiMock.apiCustomFilterRetrieve).toHaveBeenCalledWith({id: 44})
@@ -1088,12 +1099,15 @@ describe('SearchPage remembers the sort with the filters', () => {
         wrapper.unmount()
     })
 
-    it('a sort that is already in the URL does not get a remembered seed next to it', async () => {
+    it.each(ROUTER_DELAY_TURNS)('a sort that is already in the URL does not get a remembered seed next to it (router takes %i turns)', async (delayTurns) => {
         remember({ordering: 'random', seed: mintSeed()})
-        const {wrapper, router} = await mountSearchPage({ordering: 'name'})
-        await settle()
+        const {wrapper, router} = await mountSearchPage({ordering: 'name'}, 'grid', {}, delayTurns)
+        // An absence can only be seen once everything that could add the seed has had its turn, and a slow router finishes some turns
+        // after it starts; a check that is true straight away would also be true just before a late seed lands.
+        for (let turn = 0; turn <= delayTurns; turn++) await settle()
         expect(lastParams().sortOrder).toBe('name')
-        await vi.waitFor(() => expect(router.currentRoute.value.query.seed).toBeUndefined())
+        expect(allCalls().every((call: any) => call.seed == null)).toBe(true)
+        expect(router.currentRoute.value.query.seed).toBeUndefined()
         wrapper.unmount()
     })
 })

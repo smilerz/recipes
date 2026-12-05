@@ -157,6 +157,8 @@ export const vuetifyOptions = {
             recipes: 'fa-solid fa-book',
             books: 'fa-solid fa-book-bookmark',
             menu: 'fa-solid fa-ellipsis-vertical',
+            // the small button a dialog's header or footer collapses to while its content scrolls
+            more: 'fa-solid fa-bullseye',
             import: 'fa-solid fa-globe',
             properties: 'fa-solid fa-database',
             pantry: 'fas fa-jar',
