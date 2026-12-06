@@ -15,13 +15,23 @@ name: Docker build check
 on:
   pull_request:
     branches: [preview]
+    # ready_for_review: a draft PR is skipped below, so it must run when it is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
 
+concurrency:
+  # A newer push to a PR replaces its running checks; pushes to preview and scheduled runs always finish.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+
 jobs:
   docker-build:
     name: docker-build
+    # Not for a draft PR (it runs when marked ready); the check still reports, as skipped.
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

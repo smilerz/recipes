@@ -4,11 +4,13 @@ name: Mutation Testing
 # testing makes small deliberate bugs in the code and checks that the tests fail; a surviving
 # mutant is a line the tests run but do not actually pin down.
 #
-#   pull_request      only the lines the PR changed, so the run stays short
+#   pull_request      only the lines the PR changed, so the run stays short. Only for a PR labelled `mutation`: it is
+#                     report-only and took up to 90 minutes, so it is asked for, not run on every push.
 #   schedule          a fixed scope, weekly
 #   workflow_dispatch the same, with the scope typed in
 on:
   pull_request:
+    types: [labeled, synchronize]
     paths:
       - "vue3/src/**"
       - "cookbook/**/*.py"
@@ -49,6 +51,8 @@ env:
 jobs:
   frontend:
     name: Frontend mutation (Stryker)
+    # A pull request runs this only when it carries the `mutation` label; scheduled and manual runs always do.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'mutation')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     # Report-only: show the result without ever turning the PR red.
@@ -147,6 +151,8 @@ jobs:
 
   backend:
     name: Backend mutation (mutmut)
+    # A pull request runs this only when it carries the `mutation` label; scheduled and manual runs always do.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'mutation')
     runs-on: ubuntu-latest
     timeout-minutes: 120
     # Report-only: show the result without ever turning the PR red.
