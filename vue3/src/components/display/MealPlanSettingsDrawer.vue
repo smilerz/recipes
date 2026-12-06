@@ -21,14 +21,17 @@
                     {{ $t('Auto_Planner') }}
                     <auto-plan-dialog></auto-plan-dialog>
                 </v-list-item>
-                <meal-plan-ical-dialog></meal-plan-ical-dialog>
+                <v-list-item prepend-icon="fa-solid fa-calendar-days" link @click="icalOpen = true">
+                    {{ $t('CalendarFeed') }}
+                </v-list-item>
+                <meal-plan-ical-dialog v-model="icalOpen"></meal-plan-ical-dialog>
             </v-list>
         </template>
     </tabbed-drawer>
 </template>
 
 <script setup lang="ts">
-import {computed} from "vue";
+import {computed, ref} from "vue";
 import {useI18n} from "vue-i18n";
 import TabbedDrawer from "@/components/common/TabbedDrawer.vue";
 import MealPlanDeviceSettings from "@/components/settings/MealPlanDeviceSettings.vue";
@@ -45,6 +48,9 @@ defineProps({
 })
 
 const open = defineModel<boolean>({default: false})
+
+// the calendar feed dialog is opened by its row in this list, so the drawer holds whether it is open
+const icalOpen = ref(false)
 
 const settings = useModelListSettings(computed(() => 'mealplan'))
 

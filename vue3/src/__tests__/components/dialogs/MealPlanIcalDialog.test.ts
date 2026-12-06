@@ -18,11 +18,14 @@ describe('MealPlanIcalDialog', () => {
         expect(missing, `missing en keys: ${missing.join(', ')}`).toEqual([])
     })
 
-    // "Calendar" is also the meal plan's view toggle, so the feed link is named for what it is: a calendar feed to subscribe to
-    it('labels its menu item and its title "Calendar feed", not "Calendar"', () => {
-        const keys = [...source.matchAll(/\$t\(['"]([^'"]+)['"]\)/g)].map(m => m[1])
-        expect(keys.filter(k => k === 'CalendarFeed')).toHaveLength(2)
-        expect(keys).not.toContain('Calendar')
+    // "Calendar" is also the meal plan's view toggle, so the feed link is named for what it is: a calendar feed to subscribe to.
+    // The row that opens the dialog is the drawer's (it owns what opens the dialog); the dialog only has the title.
+    it('labels the drawer row that opens it and its own title "Calendar feed", not "Calendar"', () => {
+        const keysOf = (text: string) => [...text.matchAll(/\$t\(['"]([^'"]+)['"]\)/g)].map(m => m[1])
+        const drawer = readFileSync(resolve(__dirname, '../../../components/display/MealPlanSettingsDrawer.vue'), 'utf-8')
+        expect(keysOf(drawer).filter(k => k === 'CalendarFeed')).toHaveLength(1)
+        expect(keysOf(source).filter(k => k === 'CalendarFeed')).toHaveLength(1)
+        expect(keysOf(source)).not.toContain('Calendar')
         expect((en as Record<string, string>).CalendarFeed).toBe('Calendar feed')
     })
 

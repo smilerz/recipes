@@ -1,35 +1,31 @@
 <template>
-    <v-dialog max-width="400px" v-model="dialog">
-        <v-card :loading="loading">
-            <v-closable-card-title :title="$t('Export')" v-model="dialog"></v-closable-card-title>
-            <v-card-text>
-                <p>{{ $t('BatchExportSummary', {count: props.items.length}) }}</p>
-                <p v-if="exportLog.id && !exportLog.running">
-                    {{ $t('ExportedRecipesCount', {count: exportLog.exportedRecipes ?? 0}) }}
-                </p>
-            </v-card-text>
-            <v-card-actions>
-                <v-spacer></v-spacer>
-                <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-                <v-btn
-                    v-if="!exportLog.id || exportLog.running"
-                    color="create" prepend-icon="$create"
-                    :loading="loading" :disabled="props.items.length < 1"
-                    @click="doExport()"
-                >
-                    {{ $t('Export') }}
-                </v-btn>
-                <v-btn
-                    v-else
-                    color="create"
-                    data-test="batch-export-download"
-                    :href="useDjangoUrls().getDjangoUrl(`export-file/${exportLog.id}`)"
-                >
-                    {{ $t('Download') }}
-                </v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+    <dialog-shell v-model="dialog" max-width="400px" :title="$t('Export')" :loading="loading">
+        <p>{{ $t('BatchExportSummary', {count: props.items.length}) }}</p>
+        <p v-if="exportLog.id && !exportLog.running">
+            {{ $t('ExportedRecipesCount', {count: exportLog.exportedRecipes ?? 0}) }}
+        </p>
+
+        <template #actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn
+                v-if="!exportLog.id || exportLog.running"
+                color="create" prepend-icon="$create"
+                :loading="loading" :disabled="props.items.length < 1"
+                @click="doExport()"
+            >
+                {{ $t('Export') }}
+            </v-btn>
+            <v-btn
+                v-else
+                color="create"
+                data-test="batch-export-download"
+                :href="useDjangoUrls().getDjangoUrl(`export-file/${exportLog.id}`)"
+            >
+                {{ $t('Download') }}
+            </v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -37,7 +33,7 @@ import {PropType, ref, watch} from 'vue'
 import {ApiApi, ExportLog, RecipeOverview, RecipeSimple} from '@/openapi'
 import {useDjangoUrls} from '@/composables/useDjangoUrls'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
-import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 
 const props = defineProps({
     items: {type: Array as PropType<Array<RecipeOverview>>, required: true},

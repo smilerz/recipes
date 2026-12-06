@@ -1,26 +1,21 @@
 <template>
-    <v-dialog max-width="400px" v-model="dialog">
-        <v-card :loading="loading">
-            <v-closable-card-title :title="$t('Edit_Books')" v-model="dialog"></v-closable-card-title>
-            <v-card-text>
-                <model-select model="RecipeBook" v-model="selectedBook">
-                    <template #append>
-                        <v-btn icon color="create" data-testid="add-book" :aria-label="$t('Add')" :disabled="!selectedBook || loading" @click="addToBook()">
-                            <v-icon icon="$create"></v-icon>
-                        </v-btn>
-                    </template>
-                </model-select>
-                <v-list v-if="entries.length > 0">
-                    <v-list-item v-for="entry in entries" :key="entry.id" prepend-icon="$books">
-                        <span data-testid="book-name">{{ entry.bookContent?.name }}</span>
-                        <template #append>
-                            <v-btn icon="$delete" variant="text" color="delete" data-testid="remove-book" :aria-label="$t('Delete')" @click="removeFromBook(entry)"></v-btn>
-                        </template>
-                    </v-list-item>
-                </v-list>
-            </v-card-text>
-        </v-card>
-    </v-dialog>
+    <dialog-shell v-model="dialog" max-width="400px" :title="$t('Edit_Books')" :loading="loading">
+        <model-select model="RecipeBook" v-model="selectedBook">
+            <template #append>
+                <v-btn icon color="create" data-testid="add-book" :aria-label="$t('Add')" :disabled="!selectedBook || loading" @click="addToBook()">
+                    <v-icon icon="$create"></v-icon>
+                </v-btn>
+            </template>
+        </model-select>
+        <v-list v-if="entries.length > 0">
+            <v-list-item v-for="entry in entries" :key="entry.id" prepend-icon="$books">
+                <span data-testid="book-name">{{ entry.bookContent?.name }}</span>
+                <template #append>
+                    <v-btn icon="$delete" variant="text" color="delete" data-testid="remove-book" :aria-label="$t('Delete')" @click="removeFromBook(entry)"></v-btn>
+                </template>
+            </v-list-item>
+        </v-list>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -28,7 +23,7 @@ import {PropType, ref, computed, watch} from "vue";
 import {useI18n} from "vue-i18n";
 import {ApiApi, RecipeBook, RecipeBookEntry, Recipe, RecipeOverview} from "@/openapi";
 import {ErrorMessageType, MessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from "@/components/dialogs/DialogShell.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 
 const props = defineProps({
