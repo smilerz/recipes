@@ -1,53 +1,46 @@
 <template>
+    <dialog-shell v-model="dialog" :activator="props.activator" style="max-width: 75vw;" :title="$t('Export')">
+        <v-row>
+            <v-col>
 
-    <v-dialog v-model="dialog" :activator="props.activator" style="max-width: 75vw;">
-        <v-card>
+                <v-btn-toggle border divided v-model="mode">
+                    <v-btn value="md_list"><i class="fa-solid fa-list-check"></i></v-btn>
+                    <v-btn value="md_table"><i class="fa-solid fa-table-cells"></i></v-btn>
+                    <v-btn value="csv"><i class="fa-solid fa-file-csv"></i></v-btn>
+                </v-btn-toggle>
+            </v-col>
+        </v-row>
 
-            <v-closable-card-title :title="$t('Export')" v-model="dialog"></v-closable-card-title>
-            <v-card-text>
-                <v-row>
-                    <v-col>
+        <v-row>
+            <v-col>
+                <v-text-field :label="$t('csv_delim_label')" :hint="$t('csv_delim_help')" persistent-hint
+                              v-model="useUserPreferenceStore().userSettings.csvDelim"></v-text-field>
 
-                        <v-btn-toggle border divided v-model="mode">
-                            <v-btn value="md_list"><i class="fa-solid fa-list-check"></i></v-btn>
-                            <v-btn value="md_table"><i class="fa-solid fa-table-cells"></i></v-btn>
-                            <v-btn value="csv"><i class="fa-solid fa-file-csv"></i></v-btn>
-                        </v-btn-toggle>
-                    </v-col>
-                </v-row>
+            </v-col>
+            <v-col>
+                <v-text-field :label="$t('csv_prefix_label')" :hint="$t('csv_prefix_help')" persistent-hint
+                              v-model="useUserPreferenceStore().userSettings.csvPrefix"></v-text-field>
+            </v-col>
+        </v-row>
+        <v-row>
+            <v-col>
+                <v-textarea :model-value="exportText" auto-grow max-rows="25" readonly>
 
-                <v-row>
-                    <v-col>
-                        <v-text-field :label="$t('csv_delim_label')" :hint="$t('csv_delim_help')" persistent-hint
-                                      v-model="useUserPreferenceStore().userSettings.csvDelim"></v-text-field>
+                </v-textarea>
+            </v-col>
+        </v-row>
+        <btn-copy class="float-right" :copy-value="exportText"></btn-copy>
 
-                    </v-col>
-                    <v-col>
-                        <v-text-field :label="$t('csv_prefix_label')" :hint="$t('csv_prefix_help')" persistent-hint
-                                      v-model="useUserPreferenceStore().userSettings.csvPrefix"></v-text-field>
-                    </v-col>
-                </v-row>
-                <v-row>
-                    <v-col>
-                        <v-textarea :model-value="exportText" auto-grow max-rows="25" readonly>
-
-                        </v-textarea>
-                    </v-col>
-                </v-row>
-                <btn-copy class="float-right" :copy-value="exportText"></btn-copy>
-            </v-card-text>
-            <v-card-actions>
-                <v-btn @click="downloadExport()" prepend-icon="fa-solid fa-download">{{ $t('Download') }}</v-btn>
-                <v-btn @click="copy(exportText)" prepend-icon="$copy">{{ $t('Copy') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
-
+        <template #actions>
+            <v-btn @click="downloadExport()" prepend-icon="fa-solid fa-download">{{ $t('Download') }}</v-btn>
+            <v-btn @click="copy(exportText)" prepend-icon="$copy">{{ $t('Copy') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
 
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {computed, PropType, ref, shallowRef} from "vue";
 import {useShoppingStore} from "@/stores/ShoppingStore.ts";
 import {isEntryVisible, isShoppingCategoryVisible, isShoppingListFoodVisible} from "@/utils/logic_utils.ts";
@@ -103,9 +96,9 @@ const exportText = computed(() => {
         }
     })
 
-    // delete first two empty lines in md list
+    // the md list has no header, and its first category line starts with a line break
     if (mode.value == 'md_list') {
-        textArray.splice(0, 2)
+        return textArray.slice(1).join('\n').replace(/^\n/, '')
     }
 
     return textArray.join('\n')

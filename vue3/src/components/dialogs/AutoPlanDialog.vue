@@ -1,40 +1,34 @@
 <template>
-    <v-dialog max-width="600px" :activator="props.activator" v-model="dialog">
-        <v-card :loading="loading">
-            <v-closable-card-title v-model="dialog" :title="$t('Auto_Planner')" icon="fa-solid fa-calendar-plus"></v-closable-card-title>
+    <dialog-shell v-model="dialog" max-width="600px" :activator="props.activator" :title="$t('Auto_Planner')" icon="fa-solid fa-calendar-plus" :loading="loading">
+        <v-form>
+            <model-select model="MealType" :label="$t('Meal_Type')" v-model="autoMealPlan.mealTypeId" :object="false"></model-select>
+            <div class="d-flex keyword-row">
+                <model-select model="Keyword" :label="$t('Keyword')" v-model="keywordIds" mode="tags" :object="false" class="flex-grow-1 keyword-select" hide-details></model-select>
+                <v-btn-toggle v-model="keywordMode" mandatory divided border class="keyword-toggle">
+                    <v-btn value="and">AND</v-btn>
+                    <v-btn value="or">OR</v-btn>
+                </v-btn-toggle>
+            </div>
 
-            <v-card-text>
+            <v-number-input :label="$t('Servings')" v-model="autoMealPlan.servings"></v-number-input>
 
-                <v-form>
-                    <model-select model="MealType" :label="$t('Meal_Type')" v-model="autoMealPlan.mealTypeId" :object="false"></model-select>
-                    <div class="d-flex keyword-row">
-                        <model-select model="Keyword" :label="$t('Keyword')" v-model="keywordIds" mode="tags" :object="false" class="flex-grow-1 keyword-select" hide-details></model-select>
-                        <v-btn-toggle v-model="keywordMode" mandatory divided border class="keyword-toggle">
-                            <v-btn value="and">AND</v-btn>
-                            <v-btn value="or">OR</v-btn>
-                        </v-btn-toggle>
-                    </div>
+            <v-date-input :label="$t('Date')"
+                          multiple="range"
+                          v-model="dateRangeValue"
+                          :first-day-of-week="useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek"
+                          :show-week="useUserPreferenceStore().deviceSettings.mealplan_displayWeekNumbers"
+                          prepend-icon=""
+                          prepend-inner-icon="$calendar"
+            ></v-date-input>
 
-                    <v-number-input :label="$t('Servings')" v-model="autoMealPlan.servings"></v-number-input>
+            <v-checkbox v-model="autoMealPlan.addshopping" :label="$t('AddToShopping')" hide-details></v-checkbox>
+        </v-form>
 
-                    <v-date-input :label="$t('Date')"
-                                  multiple="range"
-                                  v-model="dateRangeValue"
-                                  :first-day-of-week="useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek"
-                                  :show-week="useUserPreferenceStore().deviceSettings.mealplan_displayWeekNumbers"
-                                  prepend-icon=""
-                                  prepend-inner-icon="$calendar"
-                    ></v-date-input>
-
-                    <v-checkbox v-model="autoMealPlan.addshopping" :label="$t('AddToShopping')" hide-details></v-checkbox>
-                </v-form>
-            </v-card-text>
-            <v-card-actions>
-                <v-btn @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-                <v-btn color="create" prepend-icon="fa-solid fa-person-running" @click="doAutoPlan()" :loading="loading">{{ $t('Create') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        <template #actions>
+            <v-btn @click="dialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn color="create" prepend-icon="fa-solid fa-person-running" @click="doAutoPlan()" :loading="loading">{{ $t('Create') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -43,7 +37,7 @@ import {useI18n} from "vue-i18n";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {ApiApi, AutoMealPlan, KeywordModeEnum} from "@/openapi";
 import {onMounted, ref} from "vue";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {VDateInput} from 'vuetify/components'
 import {DateTime} from "luxon";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
@@ -106,7 +100,6 @@ function doAutoPlan() {
     autoMealPlan.value.keywords = keywordIds.value
     autoMealPlan.value.keywordMode = keywordMode.value
 
-    console.log('requesting auto plan from ', autoMealPlan.value.startDate, ' to ', autoMealPlan.value.endDate)
 
     // autoMealPlan is built up incrementally (Partial<AutoMealPlan>) via initializeRequest() +
     // this function's own field assignments above; startDate/endDate/keywords/keywordMode/servings/

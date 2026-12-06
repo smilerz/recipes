@@ -1,0 +1,126 @@
+/**
+ * Regression coverage (written after the dialog moved onto DialogShell, not test-first).
+ * Renders the dialog, which the logic-only AutoPlanDialog test in components/ does not.
+ * AutoPlanDialog: asks the server to fill the meal plan for a date range from recipes matching keywords.
+ */
+import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {defineComponent, h} from 'vue'
+import {flushPromises, mount} from '@vue/test-utils'
+import {createPinia, type PiniaPlugin} from 'pinia'
+import {createI18n} from 'vue-i18n'
+import {createMemoryHistory, createRouter} from 'vue-router'
+import {DateTime} from 'luxon'
+import {apiMock, resetApiMock} from '@/__tests__/api-mock'
+import {makeUserPreference} from '@/__tests__/factories'
+
+vi.mock('@/openapi', async (importOriginal) => ({...(await importOriginal<any>()), ApiApi: class { constructor() { return apiMock } }}))
+const {addError, addPreparedMessage, refreshLastUpdatedPeriod} = vi.hoisted(() => ({addError: vi.fn(), addPreparedMessage: vi.fn(), refreshLastUpdatedPeriod: vi.fn()}))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({...(await importOriginal<any>()), useMessageStore: () => ({addError, addPreparedMessage})}))
+vi.mock('@/stores/MealPlanStore', () => ({useMealPlanStore: () => ({refreshLastUpdatedPeriod})}))
+
+import AutoPlanDialog from '@/components/dialogs/AutoPlanDialog.vue'
+import {ErrorMessageType, PreparedMessage} from '@/stores/MessageStore'
+
+const OpenDialog = defineComponent({inheritAttrs: false, setup(_, {slots}) { return () => h('div', slots.default?.()) }})
+// stands in for the model selects: one button per select that picks a fixed value
+const ModelSelectStub = defineComponent({
+    props: ['model', 'modelValue'], emits: ['update:modelValue'],
+    setup(props, {emit}) { return () => h('button', {'data-test': `pick-${props.model}`, onClick: () => emit('update:modelValue', props.model === 'MealType' ? 2 : [5, 6])}) },
+})
+
+function mountDialog() {
+    const prefs: PiniaPlugin = ({store}) => {
+        if (store.$id === 'user_preference_store') store.userSettings = makeUserPreference({mealplanAutoaddShopping: true}) as any
+    }
+    const pinia = createPinia()
+    pinia.use(prefs)
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+    const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
+    return mount(AutoPlanDialog, {
+        props: {modelValue: true},
+        global: {plugins: [pinia, i18n, router], stubs: {VDialog: OpenDialog, ModelSelect: ModelSelectStub, VDateInput: {template: '<div class="date-input-stub"/>'}}},
+    })
+}
+
+const button = (wrapper: ReturnType<typeof mountDialog>, text: string) => wrapper.findAll('button').find(b => b.text() === text)!
+
+describe('AutoPlanDialog', () => {
+    beforeEach(() => {
+        resetApiMock(); addError.mockClear(); addPreparedMessage.mockClear(); refreshLastUpdatedPeriod.mockClear()
+        apiMock.apiAutoPlanCreate = vi.fn()
+        vi.spyOn(console, 'log').mockImplementation(() => {})
+    })
+
+    it('plans the coming week for one serving, adding to shopping as the user prefers, matching all keywords', async () => {
+        apiMock.apiAutoPlanCreate.mockResolvedValue({})
+        const wrapper = mountDialog()
+
+        await button(wrapper, 'Create').trigger('click')
+        await flushPromises()
+
+        const request = apiMock.apiAutoPlanCreate.mock.calls[0][0].autoMealPlan
+        expect(request).toMatchObject({servings: 1, addshopping: true, keywords: [], keywordMode: 'and'})
+        expect(DateTime.fromJSDate(request.endDate).diff(DateTime.fromJSDate(request.startDate), 'days').days).toBeCloseTo(6, 0)
+    })
+
+    it('sends the chosen meal type, keywords and the OR mode', async () => {
+        apiMock.apiAutoPlanCreate.mockResolvedValue({})
+        const wrapper = mountDialog()
+        await wrapper.find('[data-test="pick-MealType"]').trigger('click')
+        await wrapper.find('[data-test="pick-Keyword"]').trigger('click')
+        await button(wrapper, 'OR').trigger('click')
+
+        await button(wrapper, 'Create').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiAutoPlanCreate.mock.calls[0][0].autoMealPlan).toMatchObject({mealTypeId: 2, keywords: [5, 6], keywordMode: 'or'})
+    })
+
+    it('closes, refreshes the meal plan and confirms once planned', async () => {
+        apiMock.apiAutoPlanCreate.mockResolvedValue({})
+        const wrapper = mountDialog()
+
+        await button(wrapper, 'Create').trigger('click')
+        await flushPromises()
+
+        expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
+        expect(refreshLastUpdatedPeriod).toHaveBeenCalledTimes(1)
+        expect(addPreparedMessage).toHaveBeenCalledWith(PreparedMessage.CREATE_SUCCESS)
+    })
+
+    it('reports the error and stays open when planning fails', async () => {
+        const failure = new Error('nope')
+        apiMock.apiAutoPlanCreate.mockRejectedValue(failure)
+        const wrapper = mountDialog()
+
+        await button(wrapper, 'Create').trigger('click')
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.CREATE_ERROR, failure)
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+        expect(refreshLastUpdatedPeriod).not.toHaveBeenCalled()
+    })
+
+    it('shows Create as busy while planning, and Cancel closes without planning', async () => {
+        apiMock.apiAutoPlanCreate.mockReturnValue(new Promise(() => {}))
+        const wrapper = mountDialog()
+
+        await button(wrapper, 'Create').trigger('click')
+        expect(button(wrapper, 'Create').classes()).toContain('v-btn--loading')
+
+        await button(wrapper, 'Cancel').trigger('click')
+        expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
+        expect(apiMock.apiAutoPlanCreate).toHaveBeenCalledTimes(1)
+    })
+
+    it('plans without writing to the console', async () => {
+        apiMock.apiAutoPlanCreate.mockResolvedValue({})
+        vi.mocked(console.log).mockClear()
+        const wrapper = mountDialog()
+
+        await button(wrapper, 'Create').trigger('click')
+        await flushPromises()
+
+        expect(console.log).not.toHaveBeenCalled()
+    })
+})

@@ -1,34 +1,25 @@
 <template>
-    <v-dialog max-width="900" v-model="dialog" activator="model">
-        <v-card>
+    <dialog-shell v-model="dialog" max-width="900" activator="model" icon="fas fa-jar" :title="dialogTitle">
+        <v-row v-if="['add','edit'].includes(bookingMode)">
+            <v-col>
+                <v-form>
+                    <inventory-entry-form-fields :form="form" :booking-mode="bookingMode"></inventory-entry-form-fields>
 
-            <v-closable-card-title v-model="dialog" icon="fas fa-jar" :title="dialogTitle"></v-closable-card-title>
-
-            <v-card-text>
-
-                <v-row v-if="['add','edit'].includes(bookingMode)">
-                    <v-col>
-                        <v-form>
-                            <inventory-entry-form-fields :form="form" :booking-mode="bookingMode"></inventory-entry-form-fields>
-
-                            <v-btn block @click="save" prepend-icon="$save" color="save">{{ $t('Save') }}</v-btn>
-                        </v-form>
-                    </v-col>
-                </v-row>
-                <v-row v-if="['confirm'].includes(bookingMode) && bookingConfirmEntry != null">
-                    <v-col>
-                        <inventory-entry-confirm-step :form="form" wrap-in-card @close="dialog = false; resetForm()"></inventory-entry-confirm-step>
-                    </v-col>
-                </v-row>
-            </v-card-text>
-
-        </v-card>
-    </v-dialog>
+                    <v-btn block @click="save" prepend-icon="$save" color="save">{{ $t('Save') }}</v-btn>
+                </v-form>
+            </v-col>
+        </v-row>
+        <v-row v-if="['confirm'].includes(bookingMode) && bookingConfirmEntry != null">
+            <v-col>
+                <inventory-entry-confirm-step :form="form" wrap-in-card @close="dialog = false; resetForm()"></inventory-entry-confirm-step>
+            </v-col>
+        </v-row>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
 
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {ApiApi} from "@/openapi";
 import InventoryEntryFormFields from "@/components/inputs/InventoryEntryFormFields.vue";
 import InventoryEntryConfirmStep from "@/components/inputs/InventoryEntryConfirmStep.vue";
