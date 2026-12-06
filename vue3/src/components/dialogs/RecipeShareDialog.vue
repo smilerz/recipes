@@ -1,26 +1,21 @@
 <template>
-    <v-dialog max-width="600px" v-model="dialog">
-        <v-card>
-            <v-closable-card-title :title="$t('Share')" :sub-title="recipe.name" v-model="dialog"></v-closable-card-title>
-            <v-card-text>
-                <v-text-field :label="$t('Link')" v-model="shareLink.link" :loading="loading">
-                    <template #append-inner>
-                        <btn-copy :copy-value="shareLink.link" color="" variant="plain"></btn-copy>
-                    </template>
-                </v-text-field>
+    <dialog-shell v-model="dialog" max-width="600px" :title="$t('Share')" :sub-title="recipe.name">
+        <v-text-field :label="$t('Link')" v-model="shareLink.link" :loading="loading">
+            <template #append-inner>
+                <btn-copy :copy-value="shareLink.link" color="" variant="plain"></btn-copy>
+            </template>
+        </v-text-field>
 
-            </v-card-text>
-            <v-card-actions>
-                <v-btn class="float-right" @click="dialog = false">{{ $t('Close') }}</v-btn>
-                <v-btn class="float-right" color="success" prepend-icon="fa-solid fa-share-nodes" @click="shareIntend()">{{ $t('Share') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        <template #actions>
+            <v-btn class="float-right" @click="dialog = false">{{ $t('Close') }}</v-btn>
+            <v-btn class="float-right" color="success" prepend-icon="fa-solid fa-share-nodes" @click="shareIntend()">{{ $t('Share') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
 
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {onMounted, PropType, ref, watch} from "vue";
 import {ApiApi, Recipe, RecipeFlat, RecipeOverview, ShareLink} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";

@@ -1,27 +1,20 @@
 <template>
-    <v-dialog max-width="600px" v-model="dialog">
-        <v-card :loading="loading">
-            <v-closable-card-title :title="$t('CreateUser')" :icon="TUserSpace.icon" v-model="dialog"></v-closable-card-title>
-            <v-divider></v-divider>
+    <dialog-shell v-model="dialog" max-width="600px" :title="$t('CreateUser')" :icon="TUserSpace.icon" :loading="loading">
+        <v-form @submit.prevent="createUser">
+            <v-text-field v-model="username" :label="$t('Username')" autocomplete="off" data-test="create-user-username"></v-text-field>
+            <v-text-field v-model="password" :label="$t('Password')" autocomplete="new-password" data-test="create-user-password"
+                          :type="showPassword ? 'text' : 'password'"
+                          :append-inner-icon="showPassword ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'"
+                          @click:append-inner="showPassword = !showPassword"></v-text-field>
+            <v-text-field v-model="email" :label="$t('Email')" type="email" autocomplete="off" data-test="create-user-email"></v-text-field>
+            <v-select v-model="group" :label="$t('Group')" :items="groups" data-test="create-user-group"></v-select>
+        </v-form>
 
-            <v-card-text>
-                <v-form @submit.prevent="createUser">
-                    <v-text-field v-model="username" :label="$t('Username')" autocomplete="off" data-test="create-user-username"></v-text-field>
-                    <v-text-field v-model="password" :label="$t('Password')" autocomplete="new-password" data-test="create-user-password"
-                                  :type="showPassword ? 'text' : 'password'"
-                                  :append-inner-icon="showPassword ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'"
-                                  @click:append-inner="showPassword = !showPassword"></v-text-field>
-                    <v-text-field v-model="email" :label="$t('Email')" type="email" autocomplete="off" data-test="create-user-email"></v-text-field>
-                    <v-select v-model="group" :label="$t('Group')" :items="groups" data-test="create-user-group"></v-select>
-                </v-form>
-            </v-card-text>
-
-            <v-card-actions>
-                <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-                <v-btn color="create" :loading="loading" :disabled="!canSubmit" data-test="create-user-submit" @click="createUser">{{ $t('Create') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        <template #actions>
+            <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn color="create" :loading="loading" :disabled="!canSubmit" data-test="create-user-submit" @click="createUser">{{ $t('Create') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -30,7 +23,7 @@ import {useI18n} from "vue-i18n";
 import {ApiApi, GroupEnum, UserSpaceCreateUser} from "@/openapi";
 import {TUserSpace} from "@/types/Models.ts";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore.ts";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 
 const emit = defineEmits(['created'])
 

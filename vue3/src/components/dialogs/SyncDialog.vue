@@ -1,28 +1,21 @@
 <template>
+    <dialog-shell v-model="dialogOpen" max-width="600px" :activator="activator === 'model' ? undefined : 'parent'" :title="$t('Import')">
+        <div v-if="loading" class="text-center">
+            <v-progress-circular :indeterminate="true" color="success" size="x-large"></v-progress-circular>
+        </div>
+        <template v-if="syncLog">
 
-    <v-dialog max-width="600px" :activator="activator === 'model' ? undefined : 'parent'" v-model="dialogOpen">
-        <v-card>
-            <v-closable-card-title v-model="dialogOpen" :title="$t('Import')"></v-closable-card-title>
-            <v-card-text>
-                <div v-if="loading" class="text-center">
-                    <v-progress-circular :indeterminate="true" color="success" size="x-large"></v-progress-circular>
-                </div>
-                <template v-if="syncLog">
+            <v-chip label v-if="syncLog.status == 'SUCCESS'" color="success">{{ $t('Success') }}</v-chip>
+            <v-chip label v-if="syncLog.status != 'SUCCESS'" color="danger">{{ $t('Error') }}</v-chip>
 
-                    <v-chip label v-if="syncLog.status == 'SUCCESS'" color="success">{{ $t('Success') }}</v-chip>
-                    <v-chip label v-if="syncLog.status != 'SUCCESS'" color="danger">{{ $t('Error') }}</v-chip>
+            <v-textarea auto-grow max-rows="10" v-model="syncLog.msg" :hint="DateTime.fromJSDate(syncLog.createdAt).toLocaleString(DateTime.DATETIME_SHORT)" persistent-hint readonly></v-textarea>
+        </template>
 
-                    <v-textarea auto-grow max-rows="10" v-model="syncLog.msg" :hint="DateTime.fromJSDate(syncLog.createdAt).toLocaleString(DateTime.DATETIME_SHORT)" persistent-hint readonly></v-textarea>
-                </template>
-
-            </v-card-text>
-            <v-card-actions>
-                <v-btn @click="performSync()" color="create" :loading="loading" v-if="!syncLog">{{ $t('Import') }}</v-btn>
-                <v-btn :to="{name: 'ModelListPage', params: {model: 'RecipeImport'}}" color="primary" :loading="loading" v-if="syncLog">{{ $t('View') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
-
+        <template #actions>
+            <v-btn @click="performSync()" color="create" :loading="loading" v-if="!syncLog">{{ $t('Import') }}</v-btn>
+            <v-btn :to="{name: 'ModelListPage', params: {model: 'RecipeImport'}}" color="primary" :loading="loading" v-if="syncLog">{{ $t('View') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -30,7 +23,7 @@
 import {type PropType, ref, computed, watch} from "vue";
 import {ApiApi, Sync, SyncLog} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {DateTime} from "luxon";
 
 const props = defineProps({

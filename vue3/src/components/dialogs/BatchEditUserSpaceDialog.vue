@@ -1,53 +1,38 @@
 <template>
-    <v-dialog max-width="600px" :activator="props.activator" v-model="dialog">
-        <v-card :loading="loading">
-            <v-closable-card-title
-                :title="$t('BatchEdit')"
-                :sub-title="$t('BatchEditUpdatingItemsCount', {type: TUserSpace.localizationKey, count: updateItems.length})"
-                :icon="TUserSpace.icon"
-                v-model="dialog"
-            ></v-closable-card-title>
-            <v-divider></v-divider>
+    <dialog-shell v-model="dialog" max-width="600px" :activator="props.activator" :title="$t('BatchEdit')" :sub-title="$t('BatchEditUpdatingItemsCount', {type: TUserSpace.localizationKey, count: updateItems.length})" :icon="TUserSpace.icon" :loading="loading">
+        <v-form>
+            <v-row>
 
-            <v-card-text>
+                <v-col cols="12">
 
-                <v-form>
-                    <v-row>
+                            <model-select model="Household" v-model="batchUpdateRequest.userSpaceBatchUpdate.household" :object="false" allow-create mode="single">
+                            </model-select>
 
-                        <v-col cols="12">
+                            <model-select model="Group" v-model="batchUpdateRequest.userSpaceBatchUpdate.groupSet" :object="false" mode="tags">
+                                <template #prepend>
+                                    <v-icon icon="fa-solid fa-equals"></v-icon>
+                                </template>
+                            </model-select>
 
+                            <v-spacer class="mt-10"></v-spacer>
+                </v-col>
 
-                                    <model-select model="Household" v-model="batchUpdateRequest.userSpaceBatchUpdate.household" :object="false" allow-create mode="single">
-                                    </model-select>
+            </v-row>
 
-                                    <model-select model="Group" v-model="batchUpdateRequest.userSpaceBatchUpdate.groupSet" :object="false" mode="tags">
-                                        <template #prepend>
-                                            <v-icon icon="fa-solid fa-equals"></v-icon>
-                                        </template>
-                                    </model-select>
+        </v-form>
 
-                                    <v-spacer class="mt-10"></v-spacer>
-                        </v-col>
-
-
-                    </v-row>
-
-
-                </v-form>
-            </v-card-text>
-            <v-card-actions>
-                <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-                <v-btn color="warning" :loading="loading" @click="batchUpdateFoods()" :disabled="updateItems.length < 1">{{ $t('Update') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        <template #actions>
+            <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn color="warning" :loading="loading" @click="batchUpdateFoods()" :disabled="updateItems.length < 1">{{ $t('Update') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
 
 import {onMounted, PropType, ref, watch} from "vue";
 import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromString, TFood, TKeyword, TRecipe, TUserSpace} from "@/types/Models.ts";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {useI18n} from "vue-i18n";
 import {ApiApi, ApiFoodBatchUpdateUpdateRequest, ApiRecipeBatchUpdateUpdateRequest, ApiUserSpaceBatchUpdateUpdateRequest, Food, Recipe, RecipeOverview, UserSpace} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";

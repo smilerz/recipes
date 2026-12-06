@@ -1,31 +1,27 @@
 <template>
-    <v-dialog max-width="400px" v-model="dialog">
-        <v-card :loading="loading">
-            <v-closable-card-title :title="$t('Log_Cooking')" v-model="dialog"></v-closable-card-title>
-            <v-card-text>
-                <v-number-input v-model="servings" :label="$t('Servings')" :precision="2"
-                                control-variant="split" :disabled="loading"></v-number-input>
-                <v-rating v-model="rating" hover clearable density="compact" class="mb-3"
-                          :aria-label="$t('Rating')"></v-rating>
-                <v-textarea v-model="comment" :label="$t('Comment')" rows="2" auto-grow
-                            :disabled="loading"></v-textarea>
-            </v-card-text>
-            <v-card-actions>
-                <v-spacer></v-spacer>
-                <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-                <v-btn color="create" prepend-icon="$create" @click="logCooking()" :disabled="loading">
-                    {{ $t('Save') }}
-                </v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+    <dialog-shell v-model="dialog" max-width="400px" :title="$t('Log_Cooking')" :loading="loading">
+        <v-number-input v-model="servings" :label="$t('Servings')" :precision="2"
+                        control-variant="split" :disabled="loading"></v-number-input>
+        <v-rating v-model="rating" hover clearable density="compact" class="mb-3"
+                  :aria-label="$t('Rating')"></v-rating>
+        <v-textarea v-model="comment" :label="$t('Comment')" rows="2" auto-grow
+                    :disabled="loading"></v-textarea>
+
+        <template #actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn color="create" prepend-icon="$create" @click="logCooking()" :disabled="loading">
+                {{ $t('Save') }}
+            </v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
 import {PropType, ref, computed} from "vue";
 import {ApiApi, Recipe, RecipeOverview} from "@/openapi";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 
 const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeOverview>, required: true},
