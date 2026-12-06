@@ -1,42 +1,36 @@
 <template>
-    <v-dialog :fullscreen="mobile" v-model="showDialog" max-width="560px" scrollable>
-        <v-card>
-            <v-closable-card-title :title="title" icon="$pantry" v-model="showDialog"></v-closable-card-title>
+    <dialog-shell v-model="showDialog" :fullscreen="mobile" max-width="560px" :title="title" icon="$pantry">
+        <div v-if="rows.length === 0" class="text-center text-medium-emphasis pa-6">
+            {{ $t('NoIngredients') }}
+        </div>
+        <v-list v-else density="comfortable">
+            <v-list-item v-for="(row, i) in rows" :key="i" data-test="recipe-pantry-row">
+                <template #prepend>
+                    <pantry-jar-indicator v-if="row.inPantry" :in-inventory="true" :earliest-expiry="row.earliestExpiry"></pantry-jar-indicator>
+                    <v-icon v-else icon="$shopping" class="text-disabled" size="small"></v-icon>
+                </template>
+                <v-list-item-title>{{ row.food.name }}</v-list-item-title>
+                <v-list-item-subtitle v-if="row.amount > 0">
+                    {{ $t('Needs') }}: {{ row.amount }} {{ row.unit?.name || '' }}
+                </v-list-item-subtitle>
+                <template #append>
+                    <span v-if="row.inPantry" class="text-success text-body-2">{{ $t('InPantry') }}</span>
+                    <v-btn v-else-if="row.added" variant="text" size="small" color="success" prepend-icon="fa-solid fa-check" disabled>
+                        {{ $t('Added') }}
+                    </v-btn>
+                    <v-btn v-else color="create" variant="tonal" size="small" prepend-icon="$shopping"
+                           data-test="add-missing-btn" @click="addMissing(row)">
+                        {{ $t('AddToShoppingList') }}
+                    </v-btn>
+                </template>
+            </v-list-item>
+        </v-list>
 
-            <v-card-text>
-                <div v-if="rows.length === 0" class="text-center text-medium-emphasis pa-6">
-                    {{ $t('NoIngredients') }}
-                </div>
-                <v-list v-else density="comfortable">
-                    <v-list-item v-for="(row, i) in rows" :key="i" data-test="recipe-pantry-row">
-                        <template #prepend>
-                            <pantry-jar-indicator v-if="row.inPantry" :in-inventory="true" :earliest-expiry="row.earliestExpiry"></pantry-jar-indicator>
-                            <v-icon v-else icon="$shopping" class="text-disabled" size="small"></v-icon>
-                        </template>
-                        <v-list-item-title>{{ row.food.name }}</v-list-item-title>
-                        <v-list-item-subtitle v-if="row.amount > 0">
-                            {{ $t('Needs') }}: {{ row.amount }} {{ row.unit?.name || '' }}
-                        </v-list-item-subtitle>
-                        <template #append>
-                            <span v-if="row.inPantry" class="text-success text-body-2">{{ $t('InPantry') }}</span>
-                            <v-btn v-else-if="row.added" variant="text" size="small" color="success" prepend-icon="fa-solid fa-check" disabled>
-                                {{ $t('Added') }}
-                            </v-btn>
-                            <v-btn v-else color="create" variant="tonal" size="small" prepend-icon="$shopping"
-                                   data-test="add-missing-btn" @click="addMissing(row)">
-                                {{ $t('AddToShoppingList') }}
-                            </v-btn>
-                        </template>
-                    </v-list-item>
-                </v-list>
-            </v-card-text>
-
-            <v-card-actions>
-                <v-spacer></v-spacer>
-                <v-btn variant="text" @click="showDialog = false">{{ $t('Close') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        <template #actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="showDialog = false">{{ $t('Close') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -45,7 +39,7 @@ import {ref} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import type {Recipe, RecipeOverview} from "@/openapi";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import PantryJarIndicator from "@/components/display/PantryJarIndicator.vue";
 import {recipePantryRows, type RecipePantryRow} from "@/utils/pantry_utils.ts";
 import {useShoppingActions} from "@/composables/useShoppingActions.ts";

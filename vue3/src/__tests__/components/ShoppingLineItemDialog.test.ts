@@ -116,4 +116,33 @@ describe('ShoppingLineItemDialog', () => {
             w.unmount()
         })
     })
+
+    // regression coverage (written after the dialog moved onto DialogShell, not test-first): what the dialog shows about each entry
+    it('shows when an entry was completed, where it came from and until when it is postponed', async () => {
+        const future = new Date(Date.now() + 3 * 24 * 3600 * 1000)
+        const w = mountDialog([
+            makeShoppingListEntry({id: 1, completedAt: new Date(2026, 0, 5)}),
+            makeShoppingListEntry({id: 2, listRecipe: 9, listRecipeData: {recipe: 4, servings: 2, recipeData: {name: 'Pasta al forno'}}} as any),
+            makeShoppingListEntry({id: 3, delayUntil: future}),
+        ])
+        await flushPromises()
+
+        const text = document.body.textContent ?? ''
+        expect(document.body.querySelectorAll('.fa-check').length).toBeGreaterThan(0)
+        expect(text).toContain('2 x Pasta al forno')
+        expect(text).toContain('PostponedUntil')
+        w.unmount()
+    })
+
+    it('deletes an entry from the store and from its own list', async () => {
+        const w = mountDialog([makeShoppingListEntry({id: 5})])
+        const spy = vi.spyOn(useShoppingStore(), 'deleteObject').mockImplementation(() => Promise.resolve() as any)
+
+        const remove = [...document.body.querySelectorAll('.v-btn')].find(b => b.className.includes('bg-delete')) as HTMLElement
+        remove.click()
+        await flushPromises()
+
+        expect(spy).toHaveBeenCalledWith(expect.objectContaining({id: 5}), true)
+        w.unmount()
+    })
 })

@@ -1,121 +1,112 @@
 <template>
-    <v-dialog :fullscreen="mobile" v-model="showDialog" max-width="500px">
-        <v-card>
-            <v-closable-card-title :title="shoppingListFood.food.name" v-model="showDialog"></v-closable-card-title>
+    <dialog-shell v-model="showDialog" :fullscreen="mobile" max-width="500px" :title="shoppingListFood.food.name">
+        <v-label>{{ $t('Choose_Category') }}</v-label>
+        <model-select model="SupermarketCategory" @update:modelValue="category => useShoppingStore().updateCategories([shoppingListFood], category, true)" allow-create></model-select>
 
-            <v-card-text class="pt-0 pr-4 pl-4">
+        <v-label>{{ $t('ShoppingList') }}</v-label>
+        <model-select model="ShoppingList" @update:modelValue="shoppingListUpdate" mode="tags" allow-create></model-select>
 
-                <v-label>{{ $t('Choose_Category') }}</v-label>
-                <model-select model="SupermarketCategory" @update:modelValue="category => useShoppingStore().updateCategories([shoppingListFood], category, true)" allow-create></model-select>
+        <v-row>
+            <v-col class="pr-0">
+                <v-btn height="80px" color="info" density="compact" size="small" block stacked
+                       @click="useShoppingStore().delayEntries(entriesList, !isShoppingLineDelayed, true); showDialog=false">
+                    <i class="fa-solid fa-clock-rotate-left fa-2x mb-2"></i>
+                    <span v-if="!isShoppingLineDelayed">{{ $t('ShopLater') }}</span>
+                    <span v-if="isShoppingLineDelayed">{{ $t('ShopNow') }}</span>
 
-                <v-label>{{ $t('ShoppingList') }}</v-label>
-                <model-select model="ShoppingList" @update:modelValue="shoppingListUpdate" mode="tags" allow-create></model-select>
+                </v-btn>
+            </v-col>
+            <v-col>
+                <v-btn height="80px" color="secondary" density="compact" size="small" block stacked
+                       @click="useShoppingStore().setFoodIgnoredState(entriesList,true, true);  showDialog = false">
+                    <i class="fa-solid fa-eye-slash fa-2x mb-2"></i>
+                    {{ $t('Ignore_Shopping') }}
+                </v-btn>
+            </v-col>
+        </v-row>
+        <v-row>
+            <v-col class="pr-0 pt-0">
+                <v-btn height="80px" color="primary" density="compact" size="small"
+                       :to="{name: 'ModelEditPage', params: {model: 'Food', id: shoppingListFood?.food.id!}}" target="_blank" block stacked>
+                    <i class="fa-solid fa-carrot fa-2x mb-2"></i>
+                    {{ $t('Edit') }}
+                </v-btn>
+            </v-col>
+            <v-col class="pt-0">
+                <v-btn height="80px" color="error" density="compact" size="small" @click="deleteAllEntries()" block stacked>
+                    <i class="fa-solid fa-trash fa-2x mb-2"></i>
+                    {{ $t('Delete_All') }}
+                </v-btn>
+            </v-col>
+        </v-row>
 
-                <v-row>
-                    <v-col class="pr-0">
-                        <v-btn height="80px" color="info" density="compact" size="small" block stacked
-                               @click="useShoppingStore().delayEntries(entriesList, !isShoppingLineDelayed, true); showDialog=false">
-                            <i class="fa-solid fa-clock-rotate-left fa-2x mb-2"></i>
-                            <span v-if="!isShoppingLineDelayed">{{ $t('ShopLater') }}</span>
-                            <span v-if="isShoppingLineDelayed">{{ $t('ShopNow') }}</span>
+        <div class="mt-2">
+            <v-label class="mt-3">{{ $t('Entries') }}</v-label>
+            <v-btn color="success" class="float-right" @click="addEntryForFood()">
+                <v-icon icon="$create"></v-icon>
+            </v-btn>
+        </div>
+        <v-list density="compact">
+            <template v-for="[i, e] in shoppingListFood.entries" :key="e.id">
+                <v-list-item border class="mt-1">
+                    <v-list-item-title>
+                        <b>
+                            <span v-if="e.amount != 0">{{ $n(e.amount) }}&nbsp;</span>
+                            <span v-if="e.unit">{{ e.unit.name }}&nbsp;</span>
+                        </b>
+                        <span v-if="e.food">
+                            {{ e.food.name }}
+                        </span>
+                    </v-list-item-title>
+                    <v-list-item-subtitle v-if="e.completedAt">
+                        <v-icon icon="fa-solid fa-check" size="small" color="success"></v-icon>
+                        {{ $t('Completed') }} {{ DateTime.fromJSDate(e.completedAt).toLocaleString(DateTime.DATETIME_SHORT) }}
+                    </v-list-item-subtitle>
+                    <v-list-item-subtitle v-if="e.listRecipe && e.listRecipeData.recipe">
+                        {{ e.listRecipeData.servings }} x {{ e.listRecipeData.recipeData.name }}
+                    </v-list-item-subtitle>
+                    <v-list-item-subtitle v-if="e.listRecipe && e.listRecipeData.mealplan">
+                        {{ e.listRecipeData.mealPlanData.mealType.name }} {{ DateTime.fromJSDate(e.listRecipeData.mealPlanData.fromDate).toLocaleString(DateTime.DATE_SHORT) }}
+                    </v-list-item-subtitle>
+                    <v-list-item-subtitle>
+                        {{ e.createdBy.displayName }} - {{ DateTime.fromJSDate(e.createdAt).toLocaleString(DateTime.DATETIME_SHORT) }}
+                    </v-list-item-subtitle>
+                    <v-list-item-subtitle v-if="isDelayed(e)" class="text-info font-weight-bold">
+                        {{ $t('PostponedUntil') }} {{ DateTime.fromJSDate(e.delayUntil!).toLocaleString(DateTime.DATETIME_SHORT) }}
+                    </v-list-item-subtitle>
+                    <v-list-item-subtitle v-if="(e.shoppingLists?.length ?? 0) > 0" class="text-info font-weight-bold">
+                        <shopping-lists-bar :shopping-lists="e.shoppingLists"></shopping-lists-bar>
+                    </v-list-item-subtitle>
 
+                    <div class="d-flex flex-wrap align-center ga-2 mt-1">
+                        <!-- the amount, scaled with the shared field: ÷, −, +, × (an entry from a recipe's ingredient is not changed here) -->
+                        <scalable-number-input v-if="!e.ingredient" v-model="e.amount" density="compact" hide-details class="line-item-amount"
+                                               @update:model-value="updateEntryAmount(e)"></scalable-number-input>
+                    <v-btn-group divided border>
+                        <v-btn color="edit" icon="$edit" v-if="!e.ingredient">
+                            <v-icon icon="$edit"></v-icon>
+                            <model-edit-dialog model="ShoppingListEntry" :item="e"
+                                               @delete="useShoppingStore().entries.delete(e.id!); shoppingListFood.entries.delete(e.id!)"
+                                               @save="(args: ShoppingListEntry) => { useShoppingStore().entries.set(e.id!, args); shoppingListFood.entries.set(e.id!, args) }"></model-edit-dialog>
                         </v-btn>
-                    </v-col>
-                    <v-col>
-                        <v-btn height="80px" color="secondary" density="compact" size="small" block stacked
-                               @click="useShoppingStore().setFoodIgnoredState(entriesList,true, true);  showDialog = false">
-                            <i class="fa-solid fa-eye-slash fa-2x mb-2"></i>
-                            {{ $t('Ignore_Shopping') }}
+                        <v-btn color="edit" icon="$recipes" v-if="e.listRecipe && e.listRecipeData.recipe && e.ingredient"
+                               :to="{name: 'RecipeViewPage', params: {id: e.listRecipeData.recipe}}">
+                            <v-icon icon="$recipes"></v-icon>
                         </v-btn>
-                    </v-col>
-                </v-row>
-                <v-row>
-                    <v-col class="pr-0 pt-0">
-                        <v-btn height="80px" color="primary" density="compact" size="small"
-                               :to="{name: 'ModelEditPage', params: {model: 'Food', id: shoppingListFood?.food.id!}}" target="_blank" block stacked>
-                            <i class="fa-solid fa-carrot fa-2x mb-2"></i>
-                            {{ $t('Edit') }}
+                        <v-btn icon="" @click="useShoppingStore().deleteObject(e, true); shoppingListFood.entries.delete(e.id!)" color="delete">
+                            <v-icon icon="$delete"></v-icon>
                         </v-btn>
-                    </v-col>
-                    <v-col class="pt-0">
-                        <v-btn height="80px" color="error" density="compact" size="small" @click="deleteAllEntries()" block stacked>
-                            <i class="fa-solid fa-trash fa-2x mb-2"></i>
-                            {{ $t('Delete_All') }}
-                        </v-btn>
-                    </v-col>
-                </v-row>
+                    </v-btn-group>
+                    </div>
+                </v-list-item>
+            </template>
 
-                <div class="mt-2">
-                    <v-label class="mt-3">{{ $t('Entries') }}</v-label>
-                    <v-btn color="success" class="float-right" @click="addEntryForFood()">
-                        <v-icon icon="$create"></v-icon>
-                    </v-btn>
-                </div>
-                <v-list density="compact">
-                    <template v-for="[i, e] in shoppingListFood.entries" :key="e.id">
-                        <v-list-item border class="mt-1">
-                            <v-list-item-title>
-                                <b>
-                                    <span v-if="e.amount != 0">{{ $n(e.amount) }}&nbsp;</span>
-                                    <span v-if="e.unit">{{ e.unit.name }}&nbsp;</span>
-                                </b>
-                                <span v-if="e.food">
-                                    {{ e.food.name }}
-                                </span>
-                            </v-list-item-title>
-                            <v-list-item-subtitle v-if="e.completedAt">
-                                <v-icon icon="fa-solid fa-check" size="small" color="success"></v-icon>
-                                {{ $t('Completed') }} {{ DateTime.fromJSDate(e.completedAt).toLocaleString(DateTime.DATETIME_SHORT) }}
-                            </v-list-item-subtitle>
-                            <v-list-item-subtitle v-if="e.listRecipe && e.listRecipeData.recipe">
-                                {{ e.listRecipeData.servings }} x {{ e.listRecipeData.recipeData.name }}
-                            </v-list-item-subtitle>
-                            <v-list-item-subtitle v-if="e.listRecipe && e.listRecipeData.mealplan">
-                                {{ e.listRecipeData.mealPlanData.mealType.name }} {{ DateTime.fromJSDate(e.listRecipeData.mealPlanData.fromDate).toLocaleString(DateTime.DATE_SHORT) }}
-                            </v-list-item-subtitle>
-                            <v-list-item-subtitle>
-                                {{ e.createdBy.displayName }} - {{ DateTime.fromJSDate(e.createdAt).toLocaleString(DateTime.DATETIME_SHORT) }}
-                            </v-list-item-subtitle>
-                            <v-list-item-subtitle v-if="isDelayed(e)" class="text-info font-weight-bold">
-                                {{ $t('PostponedUntil') }} {{ DateTime.fromJSDate(e.delayUntil!).toLocaleString(DateTime.DATETIME_SHORT) }}
-                            </v-list-item-subtitle>
-                            <v-list-item-subtitle v-if="(e.shoppingLists?.length ?? 0) > 0" class="text-info font-weight-bold">
-                                <shopping-lists-bar :shopping-lists="e.shoppingLists"></shopping-lists-bar>
-                            </v-list-item-subtitle>
+        </v-list>
 
-                            <div class="d-flex flex-wrap align-center ga-2 mt-1">
-                                <!-- the amount, scaled with the shared field: ÷, −, +, × (an entry from a recipe's ingredient is not changed here) -->
-                                <scalable-number-input v-if="!e.ingredient" v-model="e.amount" density="compact" hide-details class="line-item-amount"
-                                                       @update:model-value="updateEntryAmount(e)"></scalable-number-input>
-                            <v-btn-group divided border>
-                                <v-btn color="edit" icon="$edit" v-if="!e.ingredient">
-                                    <v-icon icon="$edit"></v-icon>
-                                    <model-edit-dialog model="ShoppingListEntry" :item="e"
-                                                       @delete="useShoppingStore().entries.delete(e.id!); shoppingListFood.entries.delete(e.id!)"
-                                                       @save="(args: ShoppingListEntry) => { useShoppingStore().entries.set(e.id!, args); shoppingListFood.entries.set(e.id!, args) }"></model-edit-dialog>
-                                </v-btn>
-                                <v-btn color="edit" icon="$recipes" v-if="e.listRecipe && e.listRecipeData.recipe && e.ingredient"
-                                       :to="{name: 'RecipeViewPage', params: {id: e.listRecipeData.recipe}}">
-                                    <v-icon icon="$recipes"></v-icon>
-                                </v-btn>
-                                <v-btn icon="" @click="useShoppingStore().deleteObject(e, true); shoppingListFood.entries.delete(e.id!)" color="delete">
-                                    <v-icon icon="$delete"></v-icon>
-                                </v-btn>
-                            </v-btn-group>
-                            </div>
-                        </v-list-item>
-                    </template>
-
-
-                </v-list>
-
-
-            </v-card-text>
-            <v-card-actions v-if="mobile">
-                <v-btn @click="showDialog = false">{{ $t('Close') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        <template #actions v-if="mobile">
+            <v-btn @click="showDialog = false">{{ $t('Close') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -125,7 +116,7 @@ import {ApiApi, PatchedShoppingListEntry, ShoppingList, ShoppingListEntry, Super
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 import {IShoppingListFood} from "@/types/Shopping";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {DateTime} from "luxon";
 import {useDisplay} from "vuetify";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";

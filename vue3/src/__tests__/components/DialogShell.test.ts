@@ -122,4 +122,9 @@ describe('DialogShell', () => {
         expect(w.get('.chrome-bar--top').classes()).not.toContain('chrome-bar--collapsed')
         expect(w.get('.chrome-bar--bottom').classes()).not.toContain('chrome-bar--collapsed')
     })
+
+    it('pads the body, unless the content is full-bleed (flush)', () => {
+        expect(mountShell().get('.v-card-text').classes()).not.toContain('pa-0')
+        expect(mountShell({flush: true}).get('.v-card-text').classes()).toContain('pa-0')
+    })
 })

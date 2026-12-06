@@ -1,45 +1,37 @@
 <template>
-    <v-dialog
-        v-model="dialog"
-        :max-width="(mobile) ? '100vw': '25vw'"
-        :fullscreen="mobile">
-        <v-card>
-            <v-closable-card-title :title="$t('Move')" v-model="dialog"
-                                   :sub-title="ingredientToString(step.ingredients[editingIngredientIndex] as Ingredient)"></v-closable-card-title>
-            <v-card-text>
-                <template v-if="step.ingredients.length > 1">
-                    {{$t('Order')}}
-                    <v-btn block :disabled="editingIngredientIndex== 0" @click="moveIngredient(editingIngredientIndex, props.stepIndex, 0)">{{ $t('First') }}</v-btn>
-                    <v-btn block :disabled="editingIngredientIndex == 0" class="mt-1" @click="moveIngredient(editingIngredientIndex, props.stepIndex, editingIngredientIndex - 1)">
-                        {{
-                            $t('Up')
-                        }}
-                    </v-btn>
-                    <v-btn block :disabled="editingIngredientIndex + 1 == step.ingredients.length" class="mt-1"
-                           @click="moveIngredient(editingIngredientIndex, props.stepIndex, editingIngredientIndex + 1)"> {{ $t('Down') }}
-                    </v-btn>
-                    <v-btn block :disabled="editingIngredientIndex + 1 == step.ingredients.length" class="mt-1"
-                           @click="moveIngredient(editingIngredientIndex, props.stepIndex, step.ingredients.length - 1)">{{ $t('Last') }}
-                    </v-btn>
-                </template>
+    <dialog-shell v-model="dialog" :max-width="(mobile) ? '100vw': '25vw'" :fullscreen="mobile" :title="$t('Move')" :sub-title="step.ingredients?.[editingIngredientIndex] ? ingredientToString(step.ingredients[editingIngredientIndex] as Ingredient) : ''">
+        <template v-if="step.ingredients.length > 1">
+            {{$t('Order')}}
+            <v-btn block :disabled="editingIngredientIndex== 0" @click="moveIngredient(editingIngredientIndex, props.stepIndex, 0)">{{ $t('First') }}</v-btn>
+            <v-btn block :disabled="editingIngredientIndex == 0" class="mt-1" @click="moveIngredient(editingIngredientIndex, props.stepIndex, editingIngredientIndex - 1)">
+                {{
+                    $t('Up')
+                }}
+            </v-btn>
+            <v-btn block :disabled="editingIngredientIndex + 1 == step.ingredients.length" class="mt-1"
+                   @click="moveIngredient(editingIngredientIndex, props.stepIndex, editingIngredientIndex + 1)"> {{ $t('Down') }}
+            </v-btn>
+            <v-btn block :disabled="editingIngredientIndex + 1 == step.ingredients.length" class="mt-1"
+                   @click="moveIngredient(editingIngredientIndex, props.stepIndex, step.ingredients.length - 1)">{{ $t('Last') }}
+            </v-btn>
+        </template>
 
-                {{ $t('MoveToStep') }}
-                <v-btn block v-for="(s,i) in recipe.steps" :disabled="i == props.stepIndex" class="mt-1"
-                       @click="moveIngredient(editingIngredientIndex, i, recipe.steps[i].ingredients.length)">{{ i + 1 }} <span v-if="'name' in s">{{ s.name }}</span>
-                </v-btn>
-            </v-card-text>
-            <v-card-actions>
-                <v-btn @click="dialog = false">{{ $t('Close') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        {{ $t('MoveToStep') }}
+        <v-btn block v-for="(s,i) in recipe.steps" :disabled="i == props.stepIndex" class="mt-1"
+               @click="moveIngredient(editingIngredientIndex, i, recipe.steps[i].ingredients.length)">{{ i + 1 }} <span v-if="'name' in s">{{ s.name }}</span>
+        </v-btn>
+
+        <template #actions>
+            <v-btn @click="dialog = false">{{ $t('Close') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
 
 import {Ingredient, Recipe, SourceImportRecipe, SourceImportStep, Step} from "@/openapi";
 import {ingredientToString} from "@/utils/model_utils.ts";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {ref, watch} from "vue";
 import {useDisplay} from "vuetify/framework";
 
