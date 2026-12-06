@@ -96,9 +96,9 @@ const exportText = computed(() => {
         }
     })
 
-    // delete first two empty lines in md list
+    // the md list has no header, and its first category line starts with a line break
     if (mode.value == 'md_list') {
-        textArray.splice(0, 2)
+        return textArray.slice(1).join('\n').replace(/^\n/, '')
     }
 
     return textArray.join('\n')

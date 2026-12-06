@@ -100,7 +100,6 @@ function doAutoPlan() {
     autoMealPlan.value.keywords = keywordIds.value
     autoMealPlan.value.keywordMode = keywordMode.value
 
-    console.log('requesting auto plan from ', autoMealPlan.value.startDate, ' to ', autoMealPlan.value.endDate)
 
     // autoMealPlan is built up incrementally (Partial<AutoMealPlan>) via initializeRequest() +
     // this function's own field assignments above; startDate/endDate/keywords/keywordMode/servings/
