@@ -1,47 +1,42 @@
 <template>
-    <v-dialog max-width="600px" :activator="props.activator" v-model="dialog">
-        <v-card :loading="loading">
-            <v-closable-card-title
-                :title="$t('delete_title', {type: $t(genericModel.model.localizationKey)})"
-                :sub-title="itemNames"
-                :icon="genericModel.model.icon"
-                v-model="dialog"
-            ></v-closable-card-title>
-            <v-divider></v-divider>
+    <dialog-shell v-model="dialog"
+                  max-width="600px"
+                  :activator="props.activator"
+                  :title="$t('delete_title', {type: $t(genericModel.model.localizationKey)})"
+                  :sub-title="itemNames"
+                  :icon="genericModel.model.icon"
+                  :loading="loading">
+        {{ $t('BatchDeleteConfirm') }}
 
-            <v-card-text>
-                {{ $t('BatchDeleteConfirm') }}
+        <v-list>
+            <v-list-item border v-for="item in itemsToDelete">
+                {{ genericModel.getLabel(item) }}
+                <template #append>
+                    <v-icon icon="fa-solid fa-xmark" color="error" variant="tonal" v-if="failedItems.includes(item)"></v-icon>
+                    <v-icon icon="fa-solid fa-check" color="success"  variant="tonal" v-else-if="updatedItems.includes(item)"></v-icon>
+                    <v-icon icon="fa-solid  fa-circle-notch fa-spin"  variant="tonal" color="info" v-else-if="loading"></v-icon>
 
-                <v-list>
-                    <v-list-item border v-for="item in itemsToDelete">
-                        {{ genericModel.getLabel(item) }}
-                        <template #append>
-                            <v-icon icon="fa-solid fa-xmark" color="error" variant="tonal" v-if="failedItems.includes(item)"></v-icon>
-                            <v-icon icon="fa-solid fa-check" color="success"  variant="tonal" v-else-if="updatedItems.includes(item)"></v-icon>
-                            <v-icon icon="fa-solid  fa-circle-notch fa-spin"  variant="tonal" color="info" v-else-if="loading"></v-icon>
+                    <v-btn icon="fa-solid fa-up-right-from-square" :to="{name: 'IngredientEditorPage', query: {food_id: item.id}}"
+                                         v-if="genericModel.model.name == 'Food' && failedItems.includes(item)"  size="small"></v-btn>
+                    <v-btn icon="fa-solid fa-up-right-from-square" :to="{name: 'IngredientEditorPage', query: {unit_id: item.id}}"
+                                         v-if="genericModel.model.name == 'Unit' && failedItems.includes(item)" size="small"></v-btn>
+                </template>
+            </v-list-item>
+        </v-list>
+        <p class="font-italic text-disabled">{{$t('BatchDeleteHelp')}}</p>
 
-                            <v-btn icon="fa-solid fa-up-right-from-square" :to="{name: 'IngredientEditorPage', query: {food_id: item.id}}"
-                                                 v-if="genericModel.model.name == 'Food' && failedItems.includes(item)"  size="small"></v-btn>
-                            <v-btn icon="fa-solid fa-up-right-from-square" :to="{name: 'IngredientEditorPage', query: {unit_id: item.id}}"
-                                                 v-if="genericModel.model.name == 'Unit' && failedItems.includes(item)" size="small"></v-btn>
-                        </template>
-                    </v-list-item>
-                </v-list>
-                <p class="font-italic text-disabled">{{$t('BatchDeleteHelp')}}</p>
-            </v-card-text>
-            <v-card-actions>
-                <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-                <v-btn color="error" @click="deleteAll()" :loading="loading">{{ $t('Delete_All') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        <template #actions>
+            <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn color="error" @click="deleteAll()" :loading="loading">{{ $t('Delete_All') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
 
 import {computed, onMounted, PropType, ref, watch} from "vue";
 import {EditorSupportedModels, EditorSupportedTypes, GenericModel, getGenericModelFromString} from "@/types/Models.ts";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {useI18n} from "vue-i18n";
 
 const emit = defineEmits(['change'])

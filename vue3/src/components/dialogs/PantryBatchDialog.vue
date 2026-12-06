@@ -1,22 +1,19 @@
 <template>
-    <v-dialog max-width="500" v-model="dialog">
-        <v-card>
-            <v-closable-card-title v-model="dialog" :title="mode === 'location' ? $t('Move') : $t('Expires')" :sub-title="`${$t('Selected')} ${count}`"></v-closable-card-title>
+    <dialog-shell v-model="dialog"
+                  max-width="500"
+                  :title="mode === 'location' ? $t('Move') : $t('Expires')"
+                  :sub-title="`${$t('Selected')} ${count}`">
+        <model-select v-if="mode === 'location'" model="InventoryLocation" v-model="location" hide-details></model-select>
+        <v-date-input v-else :label="$t('Expires')" v-model="date" hide-details></v-date-input>
 
-            <v-card-text>
-                <model-select v-if="mode === 'location'" model="InventoryLocation" v-model="location" hide-details></model-select>
-                <v-date-input v-else :label="$t('Expires')" v-model="date" hide-details></v-date-input>
-            </v-card-text>
-
-            <v-card-actions>
-                <v-btn v-if="mode === 'expires'" color="delete" data-test="batch-clear" @click="emit('confirm', null)">{{ $t('Clear') }}</v-btn>
-                <v-spacer></v-spacer>
-                <v-btn @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-                <v-btn color="save" variant="elevated" data-test="batch-confirm" :disabled="mode === 'location' ? !location : !date"
-                       @click="emit('confirm', (mode === 'location' ? location : date) ?? null)">{{ $t('Save') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        <template #actions>
+            <v-btn v-if="mode === 'expires'" color="delete" data-test="batch-clear" @click="emit('confirm', null)">{{ $t('Clear') }}</v-btn>
+            <v-spacer></v-spacer>
+            <v-btn @click="dialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn color="save" variant="elevated" data-test="batch-confirm" :disabled="mode === 'location' ? !location : !date"
+                   @click="emit('confirm', (mode === 'location' ? location : date) ?? null)">{{ $t('Save') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -24,7 +21,7 @@
 import {ref, watch} from "vue";
 import {VDateInput} from "vuetify/components";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from "@/components/dialogs/DialogShell.vue";
 import type {InventoryLocation} from "@/openapi";
 
 const dialog = defineModel<boolean>({default: false})

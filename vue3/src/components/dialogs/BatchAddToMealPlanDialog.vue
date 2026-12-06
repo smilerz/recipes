@@ -1,21 +1,17 @@
 <template>
-    <v-dialog max-width="400px" v-model="dialog">
-        <v-card :loading="loading">
-            <v-closable-card-title :title="$t('Add_to_Plan')" v-model="dialog"></v-closable-card-title>
-            <v-card-text>
-                <p>{{ $t('BatchAddToMealPlanSummary', {count: props.items.length}) }}</p>
-                <v-date-input v-model="date" :label="$t('Date')" prepend-icon="" prepend-inner-icon="$calendar" hide-details></v-date-input>
-                <model-select model="MealType" :label="$t('Meal_Type')" allow-create v-model="mealType"></model-select>
-            </v-card-text>
-            <v-card-actions>
-                <v-spacer></v-spacer>
-                <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-                <v-btn color="create" prepend-icon="$create" :loading="loading" :disabled="!date || !mealType" @click="addToMealPlan()">
-                    {{ $t('Add') }}
-                </v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+    <dialog-shell v-model="dialog" max-width="400px" :title="$t('Add_to_Plan')" :loading="loading">
+        <p>{{ $t('BatchAddToMealPlanSummary', {count: props.items.length}) }}</p>
+        <v-date-input v-model="date" :label="$t('Date')" prepend-icon="" prepend-inner-icon="$calendar" hide-details></v-date-input>
+        <model-select model="MealType" :label="$t('Meal_Type')" allow-create v-model="mealType"></model-select>
+
+        <template #actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn color="create" prepend-icon="$create" :loading="loading" :disabled="!date || !mealType" @click="addToMealPlan()">
+                {{ $t('Add') }}
+            </v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -23,7 +19,7 @@ import {PropType, ref, watch} from 'vue'
 import {VDateInput} from 'vuetify/components'
 import {ApiApi, MealPlan, MealType, RecipeOverview} from '@/openapi'
 import {ErrorMessageType, PreparedMessage, useMessageStore} from '@/stores/MessageStore'
-import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 
 const props = defineProps({

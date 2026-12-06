@@ -1,52 +1,46 @@
 <template>
-    <v-dialog max-width="600px" :activator="props.activator" v-model="dialog">
-        <v-card :loading="loading">
-            <v-closable-card-title
-                :title="$t('merge_title', {type: $t(genericModel.model.localizationKey)})"
-                :sub-title="sourceNames"
-                :icon="genericModel.model.icon"
-                v-model="dialog"
-            ></v-closable-card-title>
-            <v-divider></v-divider>
+    <dialog-shell v-model="dialog"
+                  max-width="600px"
+                  :activator="props.activator"
+                  :title="$t('merge_title', {type: $t(genericModel.model.localizationKey)})"
+                  :sub-title="sourceNames"
+                  :icon="genericModel.model.icon"
+                  :loading="loading">
+        {{ $t('merge_selection', {source: sourceNames, type: $t(genericModel.model.localizationKey)}) }}
+        <model-select :model="props.model" v-model="target" allow-create></model-select>
 
-            <v-card-text>
-                {{ $t('merge_selection', {source: sourceNames, type: $t(genericModel.model.localizationKey)}) }}
-                <model-select :model="props.model" v-model="target" allow-create></model-select>
+        <v-row>
+            <v-col>
+                <v-list>
+                    <v-list-item border v-for="item in sourceItems">
+                        {{ genericModel.getLabel(item) }}
 
-                <v-row>
-                    <v-col>
-                        <v-list>
-                            <v-list-item border v-for="item in sourceItems">
-                                {{ genericModel.getLabel(item) }}
+                        <template #append>
+                            <v-icon icon="fa-solid fa-xmark" color="error" variant="tonal" v-if="failedItems.includes(item)"></v-icon>
+                            <v-icon icon="fa-solid fa-check" color="success" variant="tonal" v-else-if="updatedItems.includes(item)"></v-icon>
+                            <v-icon icon="fa-solid  fa-circle-notch fa-spin" variant="tonal" color="info" v-else-if="loading"></v-icon>
+                        </template>
+                    </v-list-item>
 
-                                <template #append>
-                                    <v-icon icon="fa-solid fa-xmark" color="error" variant="tonal" v-if="failedItems.includes(item)"></v-icon>
-                                    <v-icon icon="fa-solid fa-check" color="success" variant="tonal" v-else-if="updatedItems.includes(item)"></v-icon>
-                                    <v-icon icon="fa-solid  fa-circle-notch fa-spin" variant="tonal" color="info" v-else-if="loading"></v-icon>
-                                </template>
-                            </v-list-item>
+                    <v-list-item class="text-center">
+                        <v-icon icon="fa-solid fa-arrow-down" class="mt-4 mb-4"></v-icon>
+                    </v-list-item>
 
-                            <v-list-item class="text-center">
-                                <v-icon icon="fa-solid fa-arrow-down" class="mt-4 mb-4"></v-icon>
-                            </v-list-item>
+                    <v-list-item class="text-center" border>
+                        <span v-if="!target">?</span>
+                        <span v-else>{{ genericModel.getLabel(target) }}</span>
+                    </v-list-item>
+                </v-list>
+            </v-col>
+        </v-row>
 
-                            <v-list-item class="text-center" border>
-                                <span v-if="!target">?</span>
-                                <span v-else>{{ genericModel.getLabel(target) }}</span>
-                            </v-list-item>
-                        </v-list>
-                    </v-col>
-                </v-row>
+        <v-checkbox :label="$t('Automate')" v-model="automate" :hint="$t('MergeAutomateHelp')" persistent-hint v-if="genericModel.model.mergeAutomation"></v-checkbox>
 
-                <v-checkbox :label="$t('Automate')" v-model="automate" :hint="$t('MergeAutomateHelp')" persistent-hint v-if="genericModel.model.mergeAutomation"></v-checkbox>
-
-            </v-card-text>
-            <v-card-actions>
-                <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-                <v-btn color="warning" @click="mergeModel()" :loading="loading" :disabled="!target">{{ $t('Merge') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        <template #actions>
+            <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn color="warning" @click="mergeModel()" :loading="loading" :disabled="!target">{{ $t('Merge') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -56,7 +50,7 @@ import {computed, PropType, ref, watch} from "vue";
 import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromStringOrDefault} from "@/types/Models";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useI18n} from "vue-i18n";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {ApiApi, Automation} from "@/openapi";
 
 const emit = defineEmits(['change'])

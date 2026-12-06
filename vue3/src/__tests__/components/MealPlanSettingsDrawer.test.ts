@@ -21,7 +21,7 @@ import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 function mountDrawer(showingCalendar: boolean) {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Auto_Planner: 'Auto planner'}}, missingWarn: false, fallbackWarn: false})
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Auto_Planner: 'Auto planner', CalendarFeed: 'Calendar feed'}}, missingWarn: false, fallbackWarn: false})
     return mount(MealPlanSettingsDrawer, {
         attachTo: document.body,
         props: {modelValue: true, showingCalendar},
@@ -38,7 +38,7 @@ function mountDrawer(showingCalendar: boolean) {
                 MealPlanDeviceSettings: {template: '<div class="stub-device-settings" />'},
                 MealPlanMealTypeLegend: {template: '<div class="stub-legend" />'},
                 AutoPlanDialog: {template: '<div class="stub-auto-plan" />'},
-                MealPlanIcalDialog: {template: '<div class="stub-ical" />'},
+                MealPlanIcalDialog: {props: ['modelValue'], template: '<div class="stub-ical" :data-open="String(!!modelValue)" />'},
             },
         },
     })
@@ -67,6 +67,16 @@ describe('MealPlanSettingsDrawer', () => {
         expect(w.find('.stub-legend').exists()).toBe(true)
         expect(w.find('.stub-auto-plan').exists()).toBe(true)
         expect(w.find('.stub-ical').exists()).toBe(true)
+    })
+
+    it('has a "Calendar feed" row, owned by the drawer, that opens the calendar feed dialog', async () => {
+        const w = mountDrawer(true)
+        await flushPromises()
+        expect(w.get('.stub-ical').attributes('data-open')).toBe('false')
+        const row = w.findAll('.v-list-item').find(item => item.text().includes('Calendar feed'))
+        expect(row).toBeDefined()
+        await row!.trigger('click')
+        expect(w.get('.stub-ical').attributes('data-open')).toBe('true')
     })
 
     it('is a single tab, so no tab bar is drawn', async () => {

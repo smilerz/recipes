@@ -1,20 +1,15 @@
 <template>
-    <v-dialog max-width="600px" v-model="dialog">
-        <v-card>
-            <v-closable-card-title :title="$t('Add_Servings_to_Shopping', {servings: servings})" v-model="dialog"></v-closable-card-title>
-            <v-card-text>
-                <recipe-shopping-preview :recipe="props.recipe" :meal-plan="props.mealPlan"
-                                          :on-before-commit="props.onBeforeCommit" v-model:servings="servings"
-                                          @created="dialog = false; emit('created')"></recipe-shopping-preview>
-            </v-card-text>
-        </v-card>
-    </v-dialog>
+    <dialog-shell v-model="dialog" max-width="600px" :title="$t('Add_Servings_to_Shopping', {servings: servings})">
+        <recipe-shopping-preview :recipe="props.recipe" :meal-plan="props.mealPlan"
+                                  :on-before-commit="props.onBeforeCommit" v-model:servings="servings"
+                                  @created="dialog = false; emit('created')"></recipe-shopping-preview>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
 
 import {PropType, ref} from "vue";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {MealPlan, Recipe, RecipeFlat, RecipeOverview} from "@/openapi";
 import RecipeShoppingPreview from "@/components/display/RecipeShoppingPreview.vue";
 

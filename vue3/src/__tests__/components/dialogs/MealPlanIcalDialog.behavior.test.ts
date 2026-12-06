@@ -29,9 +29,9 @@ const DetailsStub = defineComponent({emits: ['rotate'], props: ['created', 'expi
     return () => h('button', {'data-test': 'stub-rotate', onClick: () => emit('rotate', 3)})
 }})
 
-async function mountDialog() {
+async function mountDialog(props: Record<string, unknown> = {}) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-    const wrapper = mount(MealPlanIcalDialog, {global: {plugins: [i18n], stubs: {VDialog: OpenDialog, LinkTokenDetails: DetailsStub, BtnCopy: true}}})
+    const wrapper = mount(MealPlanIcalDialog, {props, global: {plugins: [i18n], stubs: {VDialog: OpenDialog, LinkTokenDetails: DetailsStub, BtnCopy: true}}})
     await flushPromises()
     return wrapper
 }
@@ -57,6 +57,15 @@ describe('MealPlanIcalDialog', () => {
 
         expect(apiMock.apiAccessTokenRotateCreate).toHaveBeenCalledWith({id: 1, accessTokenRotate: {graceDays: 3}})
         expect((wrapper.find('input').element as HTMLInputElement).value).toContain('access_token=tda_2')
+    })
+
+    it('closes from its Close button by telling the parent, which owns whether it is open', async () => {
+        apiMock.apiAccessTokenList.mockResolvedValue([tokenOf(1)])
+        const wrapper = await mountDialog({modelValue: true})
+
+        await wrapper.findAll('button').find(button => button.text() === 'Close')!.trigger('click')
+
+        expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([false])
     })
 
     it('says so when the link could not be loaded', async () => {
