@@ -1,6 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="1200px" :activator="props.activator" :loading="loading" :icon="TFood.icon" :title="$t('BatchEdit')"
-                  :sub-title="$t('BatchEditUpdatingItemsCount', {type: $t('Foods'), count: updateItems.length})">
+    <batch-action-dialog v-model="dialog" max-width="1200px" :activator="props.activator" :icon="TFood.icon" :title="$t('BatchEdit')" :sub-title="$t('BatchEditUpdatingItemsCount', {type: $t('Foods'), count: updateItems.length})" :submit="batchUpdateFoods" :submit-disabled="updateItems.length < 1" @change="emit('change')">
 
         <v-form>
             <v-row>
@@ -35,7 +34,6 @@
 
                             <v-select :items="boolUpdateOptions" :label="$t('substitute_siblings')" clearable v-model="batchUpdateRequest.foodBatchUpdate.substituteChildren"></v-select>
                             <v-select :items="boolUpdateOptions" :label="$t('substitute_children')" clearable v-model="batchUpdateRequest.foodBatchUpdate.substituteSiblings"></v-select>
-
 
                         </v-card-text>
                     </v-card>
@@ -73,7 +71,6 @@
                             <v-checkbox :label="$t('RemoveAllType', {type: $t('InheritFields')})" hide-details
                                         v-model="batchUpdateRequest.foodBatchUpdate.inheritFieldsRemoveAll"></v-checkbox>
 
-
                             <v-spacer></v-spacer>
                             <v-label :text="$t('ChildInheritFields')"></v-label>
 
@@ -101,24 +98,17 @@
 
             </v-row>
 
-
         </v-form>
-
-        <template #actions>
-            <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-            <v-btn color="warning" :loading="loading" @click="batchUpdateFoods()" :disabled="updateItems.length < 1">{{ $t('Update') }}</v-btn>
-        </template>
-    </dialog-shell>
+    </batch-action-dialog>
 </template>
 
 <script setup lang="ts">
 
 import {onMounted, PropType, ref, watch} from "vue";
 import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromString, TFood, TKeyword, TRecipe} from "@/types/Models.ts";
-import DialogShell from "@/components/dialogs/DialogShell.vue";
+import BatchActionDialog from '@/components/dialogs/BatchActionDialog.vue'
 import {useI18n} from "vue-i18n";
 import {ApiApi, ApiFoodBatchUpdateUpdateRequest, ApiRecipeBatchUpdateUpdateRequest, Food, Recipe, RecipeOverview} from "@/openapi";
-import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 
 const emit = defineEmits(['change'])
@@ -131,7 +121,6 @@ const props = defineProps({
 const {t} = useI18n()
 
 const dialog = defineModel<boolean>({default: false})
-const loading = ref(false)
 
 const updateItems = ref([] as Food[])
 const batchUpdateRequest = ref({foodBatchUpdate: {}} as ApiFoodBatchUpdateUpdateRequest)
@@ -152,20 +141,10 @@ watch(dialog, (newValue, oldValue) => {
 })
 
 /**
- * perform batch request to update recipes
+ * the batch request, run by BatchActionDialog
  */
 function batchUpdateFoods() {
-    let api = new ApiApi()
-    loading.value = true
-
-    api.apiFoodBatchUpdateUpdate(batchUpdateRequest.value).then(r => {
-
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-    }).finally(() => {
-        emit('change')
-        loading.value = false
-    })
+    return new ApiApi().apiFoodBatchUpdateUpdate(batchUpdateRequest.value)
 }
 
 </script>
