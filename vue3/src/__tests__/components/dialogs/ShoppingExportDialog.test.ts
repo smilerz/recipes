@@ -98,4 +98,10 @@ describe('ShoppingExportDialog', () => {
         expect(downloads[0].href).toContain(encodeURI('Carrot'))
         expect(downloads[1].name).toBe('Shopping_list.csv')
     })
+
+    it('starts the markdown list with the heading of the first category', () => {
+        const wrapper = mountDialog()
+
+        expect(exported(wrapper)).toMatch(/^Produce\n- 2 kg Carrot/)
+    })
 })

@@ -107,4 +107,28 @@ describe('SyncDialog', () => {
         await standalone.find('.v-card button').trigger('click')
         expect(standalone.emitted('update:modelValue')).toBeUndefined()
     })
+
+    it('shows that it is working until the import has finished', async () => {
+        let finish: (log: unknown) => void = () => {}
+        apiMock.apiSyncQuerySyncedFolderCreate.mockReturnValue(new Promise(resolve => { finish = resolve }))
+        const wrapper = mountDialog()
+
+        await button(wrapper, 'Import')!.trigger('click')
+        expect(wrapper.find('.v-progress-circular').exists()).toBe(true)
+
+        finish(LOG())
+        await flushPromises()
+        expect(wrapper.find('.v-progress-circular').exists()).toBe(false)
+    })
+
+    it('stops showing that it is working when the import fails', async () => {
+        apiMock.apiSyncQuerySyncedFolderCreate.mockRejectedValue(new Error('nope'))
+        const wrapper = mountDialog()
+
+        await button(wrapper, 'Import')!.trigger('click')
+        await flushPromises()
+
+        expect(wrapper.find('.v-progress-circular').exists()).toBe(false)
+        expect(button(wrapper, 'Import')).toBeDefined()
+    })
 })

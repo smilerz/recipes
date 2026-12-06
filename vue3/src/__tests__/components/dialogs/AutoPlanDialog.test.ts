@@ -112,4 +112,15 @@ describe('AutoPlanDialog', () => {
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
         expect(apiMock.apiAutoPlanCreate).toHaveBeenCalledTimes(1)
     })
+
+    it('plans without writing to the console', async () => {
+        apiMock.apiAutoPlanCreate.mockResolvedValue({})
+        vi.mocked(console.log).mockClear()
+        const wrapper = mountDialog()
+
+        await button(wrapper, 'Create').trigger('click')
+        await flushPromises()
+
+        expect(console.log).not.toHaveBeenCalled()
+    })
 })
