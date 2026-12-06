@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="600px" :activator="props.activator" :title="$t('BatchEdit')" :sub-title="$t('BatchEditUpdatingItemsCount', {type: TUserSpace.localizationKey, count: updateItems.length})" :icon="TUserSpace.icon" :loading="loading">
+    <batch-action-dialog v-model="dialog" max-width="600px" :activator="props.activator" :title="$t('BatchEdit')" :sub-title="$t('BatchEditUpdatingItemsCount', {type: TUserSpace.localizationKey, count: updateItems.length})" :icon="TUserSpace.icon" :submit="batchUpdateUserSpaces" :submit-disabled="updateItems.length < 1" @change="emit('change')">
         <v-form>
             <v-row>
 
@@ -20,22 +20,16 @@
             </v-row>
 
         </v-form>
-
-        <template #actions>
-            <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-            <v-btn color="warning" :loading="loading" @click="batchUpdateFoods()" :disabled="updateItems.length < 1">{{ $t('Update') }}</v-btn>
-        </template>
-    </dialog-shell>
+    </batch-action-dialog>
 </template>
 
 <script setup lang="ts">
 
 import {onMounted, PropType, ref, watch} from "vue";
 import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromString, TFood, TKeyword, TRecipe, TUserSpace} from "@/types/Models.ts";
-import DialogShell from '@/components/dialogs/DialogShell.vue'
+import BatchActionDialog from '@/components/dialogs/BatchActionDialog.vue'
 import {useI18n} from "vue-i18n";
 import {ApiApi, ApiFoodBatchUpdateUpdateRequest, ApiRecipeBatchUpdateUpdateRequest, ApiUserSpaceBatchUpdateUpdateRequest, Food, Recipe, RecipeOverview, UserSpace} from "@/openapi";
-import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 
 const emit = defineEmits(['change'])
@@ -48,7 +42,6 @@ const props = defineProps({
 const {t} = useI18n()
 
 const dialog = defineModel<boolean>({default: false})
-const loading = ref(false)
 
 const updateItems = ref([] as UserSpace[])
 const batchUpdateRequest = ref({userSpaceBatchUpdate: {}} as ApiUserSpaceBatchUpdateUpdateRequest)
@@ -65,20 +58,10 @@ watch(dialog, (newValue, oldValue) => {
 })
 
 /**
- * perform batch request to update recipes
+ * the batch request, run by BatchActionDialog
  */
-function batchUpdateFoods() {
-    let api = new ApiApi()
-    loading.value = true
-
-    api.apiUserSpaceBatchUpdateUpdate(batchUpdateRequest.value).then(r => {
-
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-    }).finally(() => {
-        emit('change')
-        loading.value = false
-    })
+function batchUpdateUserSpaces() {
+    return new ApiApi().apiUserSpaceBatchUpdateUpdate(batchUpdateRequest.value)
 }
 
 </script>

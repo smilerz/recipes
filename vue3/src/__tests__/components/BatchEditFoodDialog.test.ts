@@ -2,9 +2,14 @@
  * Regression coverage for BatchEditFoodDialog: a tall dialog, the pilot for header and footer that step aside while its content scrolls.
  * Its header must be the scroll-aware one and its footer the pinned one, and Cancel must still close it.
  */
-import {describe, expect, it} from 'vitest'
-import {mount} from '@vue/test-utils'
+import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
+import {apiMock, resetApiMock} from '../api-mock'
+
+vi.mock('@/openapi', async (importOriginal) => ({...(await importOriginal<any>()), ApiApi: class { constructor() { return apiMock } }}))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({...(await importOriginal<any>()), useMessageStore: () => ({addError: vi.fn(), addPreparedMessage: vi.fn()})}))
+
 import BatchEditFoodDialog from '@/components/dialogs/BatchEditFoodDialog.vue'
 
 function mountDialog() {
@@ -34,5 +39,20 @@ describe('BatchEditFoodDialog', () => {
         const cancel = w.findAll('.chrome-bar--bottom button').find(b => b.text().includes('Cancel'))!
         await cancel.trigger('click')
         expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
+    })
+
+    // regression coverage (written after the dialog moved onto BatchActionDialog)
+    it('updates the selected foods when Update is pressed, then reports the change', async () => {
+        resetApiMock()
+        apiMock.apiFoodBatchUpdateUpdate.mockResolvedValue({})
+        const w = mountDialog()
+        await w.setProps({items: [{id: 3}, {id: 5}] as any, modelValue: false})
+        await w.setProps({modelValue: true})
+
+        await w.findAll('.chrome-bar--bottom button').find(b => b.text().includes('Update'))!.trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiFoodBatchUpdateUpdate).toHaveBeenCalledWith(expect.objectContaining({foodBatchUpdate: expect.objectContaining({foods: [3, 5]})}))
+        expect(w.emitted('change')).toHaveLength(1)
     })
 })

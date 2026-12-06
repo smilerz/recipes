@@ -10,7 +10,8 @@ import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
 vi.mock('@/openapi', async (importOriginal) => ({...(await importOriginal<any>()), ApiApi: class { constructor() { return apiMock } }}))
 const addError = vi.hoisted(() => vi.fn())
-vi.mock('@/stores/MessageStore', async (importOriginal) => ({...(await importOriginal<any>()), useMessageStore: () => ({addError})}))
+const addPreparedMessage = vi.hoisted(() => vi.fn())
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({...(await importOriginal<any>()), useMessageStore: () => ({addError, addPreparedMessage})}))
 
 import BatchEditUserSpaceDialog from '@/components/dialogs/BatchEditUserSpaceDialog.vue'
 import {ErrorMessageType} from '@/stores/MessageStore'
@@ -32,7 +33,7 @@ async function mountOpenDialog(items: any[] = [{id: 1}, {id: 2}]) {
 const button = (wrapper: Awaited<ReturnType<typeof mountOpenDialog>>, text: string) => wrapper.findAll('button').find(b => b.text() === text)!
 
 describe('BatchEditUserSpaceDialog', () => {
-    beforeEach(() => { resetApiMock(); addError.mockClear(); apiMock.apiUserSpaceBatchUpdateUpdate = vi.fn() })
+    beforeEach(() => { resetApiMock(); addError.mockClear(); addPreparedMessage.mockClear(); apiMock.apiUserSpaceBatchUpdateUpdate = vi.fn() })
 
     it('states how many users it is about to update', async () => {
         const wrapper = await mountOpenDialog()
@@ -51,6 +52,7 @@ describe('BatchEditUserSpaceDialog', () => {
 
         expect(apiMock.apiUserSpaceBatchUpdateUpdate).toHaveBeenCalledWith({userSpaceBatchUpdate: {userSpaces: [1, 2], household: 4, groupSet: [8, 9]}})
         expect(wrapper.emitted('change')).toHaveLength(1)
+        expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
     })
 
     it('cannot update when no users were given', async () => {
@@ -59,7 +61,7 @@ describe('BatchEditUserSpaceDialog', () => {
         expect((button(wrapper, 'Update').element as HTMLButtonElement).disabled).toBe(true)
     })
 
-    it('reports a failed update', async () => {
+    it('reports a failed update, stays open and reports no change', async () => {
         const failure = new Error('nope')
         apiMock.apiUserSpaceBatchUpdateUpdate.mockRejectedValue(failure)
         const wrapper = await mountOpenDialog()
@@ -68,6 +70,7 @@ describe('BatchEditUserSpaceDialog', () => {
         await flushPromises()
 
         expect(addError).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, failure)
+        expect(wrapper.emitted('change')).toBeUndefined()
     })
 
     it('disables Cancel and shows Update as busy while the update runs', async () => {

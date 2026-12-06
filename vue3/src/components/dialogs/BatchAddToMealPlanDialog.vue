@@ -1,25 +1,18 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="400px" :title="$t('Add_to_Plan')" :loading="loading">
+    <batch-action-dialog v-model="dialog" max-width="400px" :title="$t('Add_to_Plan')" :submit="addToMealPlan" :submit-label="$t('Add')" submit-color="create" submit-icon="$create"
+                         :submit-disabled="!date || !mealType" :success-message="PreparedMessage.CREATE_SUCCESS" :error-type="ErrorMessageType.CREATE_ERROR" @change="emit('change')">
         <p>{{ $t('BatchAddToMealPlanSummary', {count: props.items.length}) }}</p>
         <v-date-input v-model="date" :label="$t('Date')" prepend-icon="" prepend-inner-icon="$calendar" hide-details></v-date-input>
         <model-select model="MealType" :label="$t('Meal_Type')" allow-create v-model="mealType"></model-select>
-
-        <template #actions>
-            <v-spacer></v-spacer>
-            <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-            <v-btn color="create" prepend-icon="$create" :loading="loading" :disabled="!date || !mealType" @click="addToMealPlan()">
-                {{ $t('Add') }}
-            </v-btn>
-        </template>
-    </dialog-shell>
+    </batch-action-dialog>
 </template>
 
 <script setup lang="ts">
 import {PropType, ref, watch} from 'vue'
 import {VDateInput} from 'vuetify/components'
 import {ApiApi, MealPlan, MealType, RecipeOverview} from '@/openapi'
-import {ErrorMessageType, PreparedMessage, useMessageStore} from '@/stores/MessageStore'
-import DialogShell from '@/components/dialogs/DialogShell.vue'
+import {ErrorMessageType, PreparedMessage} from '@/stores/MessageStore'
+import BatchActionDialog from '@/components/dialogs/BatchActionDialog.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 
 const props = defineProps({
@@ -29,7 +22,6 @@ const props = defineProps({
 const emit = defineEmits(['change'])
 
 const dialog = defineModel<boolean>({default: false})
-const loading = ref(false)
 const date = ref<Date | null>(null)
 const mealType = ref<MealType | null>(null)
 
@@ -57,10 +49,9 @@ function buildDateTime(): Date {
 
 function addToMealPlan() {
     const api = new ApiApi()
-    loading.value = true
     const fromDate = buildDateTime()
 
-    Promise.all(props.items.map(recipe => api.apiMealPlanCreate({
+    return Promise.all(props.items.map(recipe => api.apiMealPlanCreate({
         mealPlan: {
             recipe: recipe,
             mealType: mealType.value as MealType,
@@ -68,14 +59,6 @@ function addToMealPlan() {
             toDate: fromDate,
             servings: recipe.servings ?? 1,
         } as unknown as MealPlan,
-    }))).then(() => {
-        useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
-        dialog.value = false
-        emit('change')
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-    }).finally(() => {
-        loading.value = false
-    })
+    })))
 }
 </script>
