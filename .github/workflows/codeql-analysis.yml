@@ -4,12 +4,22 @@ on:
   # Pushes only on preview (the alert baseline); PR branches are covered by pull_request.
   push:
     branches: [preview]
+  # ready_for_review: a draft PR is skipped below, so it must run when it is marked ready.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   schedule:
     - cron: '0 13 * * 2'
 
+concurrency:
+  # A newer push to a PR replaces its running checks; pushes to preview and scheduled runs always finish.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+
 jobs:
   CodeQL-Build:
+    # Not for a draft PR (it runs when marked ready); the check still reports, as skipped.
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     permissions:
       # Required for github/codeql-action/analyze to upload SARIF results to the

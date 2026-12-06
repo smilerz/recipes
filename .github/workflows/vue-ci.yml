@@ -2,11 +2,20 @@ name: Vue Continuous Integration
 
 on:
   # PRs only: a push trigger as well would run everything twice per commit.
+  # ready_for_review: a draft PR is skipped below, so it must run when it is marked ready.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_call:
+
+concurrency:
+  # A newer push to a PR replaces its running checks; pushes to preview and scheduled runs always finish.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   vue-tests:
+    # Not for a draft PR (it runs when marked ready); the check still reports, as skipped.
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     # Node 24 is the project's pinned LTS version (see vue3/package.json
     # "engines" and .nvmrc). Odd-numbered Node lines ("Current", non-LTS)
