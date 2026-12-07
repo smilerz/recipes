@@ -812,6 +812,18 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
+        it('names the recipe the way the list does, by the name of its recipe', async () => {
+            confirmResult.value = true
+            const w = mountView()
+            await flushPromises()
+
+            await (w.vm as any).confirmDeleteListRecipe({id: 6, name: '', recipe: 3, recipeData: {name: 'Lasagne'}})
+            await flushPromises()
+
+            expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Lasagne', subtext: 'ShoppingListRecipe'}]}))
+            w.unmount()
+        })
+
         it('keeps it when the answer is no', async () => {
             confirmResult.value = false
             const w = mountView()
