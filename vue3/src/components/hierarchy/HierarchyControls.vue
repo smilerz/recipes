@@ -32,7 +32,7 @@
             style="width: calc(100% - 56px);"
             :disabled="operating"
             data-testid="remove-parent-btn"
-            @click="confirmRemoveParent = true"
+            @click="askRemoveParent()"
         >
             {{ $t('RemoveParent') }}
         </v-btn>
@@ -80,7 +80,7 @@
                     size="small"
                     :disabled="!mergeTargetObj || operating"
                     :aria-label="$t('Merge')"
-                    @click="confirmMerge = true"
+                    @click="askMerge()"
                 />
             </template>
         </model-select>
@@ -110,39 +110,7 @@
             </v-btn>
         </div>
 
-        <!-- Confirm Remove Parent dialog -->
-        <v-dialog v-model="confirmRemoveParent" max-width="400" role="alertdialog">
-            <v-card>
-                <v-card-title>{{ $t('RemoveParent') }}</v-card-title>
-                <v-card-text>
-                    {{ $t('confirm_remove_parent') }}
-                </v-card-text>
-                <v-card-actions>
-                    <v-spacer />
-                    <v-btn @click="confirmRemoveParent = false">{{ $t('Cancel') }}</v-btn>
-                    <v-btn color="warning" @click="confirmRemoveParent = false; $emit('removeParent')">
-                        {{ $t('RemoveParent') }}
-                    </v-btn>
-                </v-card-actions>
-            </v-card>
-        </v-dialog>
-
-        <!-- Confirm Merge dialog -->
-        <v-dialog v-model="confirmMerge" max-width="450" role="alertdialog">
-            <v-card>
-                <v-card-title>{{ $t('Merge') }}</v-card-title>
-                <v-card-text>
-                    {{ $t('confirm_merge') }}
-                </v-card-text>
-                <v-card-actions>
-                    <v-spacer />
-                    <v-btn @click="confirmMerge = false">{{ $t('Cancel') }}</v-btn>
-                    <v-btn color="error" @click="confirmMerge = false; onMerge()">
-                        {{ $t('Merge') }}
-                    </v-btn>
-                </v-card-actions>
-            </v-card>
-        </v-dialog>
+        <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
     </div>
 </template>
 
@@ -150,6 +118,8 @@
 import {ref, computed, watch} from "vue"
 import type {EditorSupportedTypes, EditorSupportedModels} from "@/types/Models"
 import ModelSelect from "@/components/inputs/ModelSelect.vue"
+import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue"
+import {useI18n} from "vue-i18n"
 
 const props = defineProps<{
     selectedItem: EditorSupportedTypes
@@ -172,8 +142,18 @@ watch(() => props.selectedItem?.id, () => {
     setParentObj.value = props.currentParent ?? undefined
 })
 const mergeTargetObj = ref<EditorSupportedTypes | undefined>(undefined)
-const confirmRemoveParent = ref(false)
-const confirmMerge = ref(false)
+const {t} = useI18n()
+const confirmDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
+
+async function askRemoveParent() {
+    const confirmed = await confirmDialog.value?.open({title: t('RemoveParent'), message: t('confirm_remove_parent'), confirmLabel: t('RemoveParent'), confirmColor: 'warning'})
+    if (confirmed) emit('removeParent')
+}
+
+async function askMerge() {
+    const confirmed = await confirmDialog.value?.open({title: t('Merge'), message: t('confirm_merge'), confirmLabel: t('Merge'), confirmColor: 'error'})
+    if (confirmed) onMerge()
+}
 
 const searchLink = computed(() => {
     if (props.model === 'Keyword') {
