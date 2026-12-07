@@ -33,7 +33,7 @@ function findScrollParent(element: HTMLElement): HTMLElement | null {
  * @param edge the edge of the dialog the bar sits at
  * @param collapsible whether the bar may collapse at all (mobile); when false it only reports whether to draw a divider
  * @param explicitScroller the element that scrolls, when the container knows it; otherwise the nearest scrolling ancestor of the bar
- * @returns collapsed whether the bar is out of the way, divider whether content has scrolled away from the bar, expand to open it again
+ * @returns collapsed whether the bar is out of the way, divider whether content has scrolled away from the bar, expand to open it again, onPage whether the page itself is what scrolls
  */
 export function useScrollChrome(
     root: Ref<HTMLElement | null>,
@@ -42,6 +42,8 @@ export function useScrollChrome(
     explicitScroller?: MaybeRefOrGetter<HTMLElement | null | undefined>,
 ) {
     const scroller = ref<HTMLElement | null>(null)
+    // the page itself scrolls (a page, not a dialog): its scroll events fire on the window, and the bar sits above the app's fixed bars
+    const onPage = ref(false)
     const collapsed = ref(false)
     const overflowing = ref(false)
     const atTop = ref(true)
@@ -135,7 +137,10 @@ export function useScrollChrome(
         // dialog teleports its DOM, so a dialog nested in another's body would otherwise follow the outer card. Else the nearest
         // scrolling ancestor is followed.
         const given = toValue(explicitScroller)
-        const element = root.value ? (given && given.contains(root.value) ? given : findScrollParent(root.value)) : null
+        const found = root.value ? (given && given.contains(root.value) ? given : findScrollParent(root.value)) : null
+        // the document scrolls the page, whether the html or the body element is the one set to scroll
+        const isPage = found === document.documentElement || found === document.body
+        const element = isPage ? (document.scrollingElement ?? document.documentElement) as HTMLElement : found
         // mounting resolves the scroller twice (on mount and when the root ref is set): finding the same one again changes nothing
         if (element === scroller.value) {
             return
@@ -147,10 +152,12 @@ export function useScrollChrome(
         opened = false
         hidesBar = false
         scroller.value = element
+        onPage.value = isPage
         if (element) {
             // listens right away, not on the next flush, so no scroll is missed between finding the container and listening to it
-            element.addEventListener('scroll', onScroll, {passive: true})
-            stopListening = () => element.removeEventListener('scroll', onScroll)
+            const target: EventTarget = isPage ? window : element
+            target.addEventListener('scroll', onScroll, {passive: true})
+            stopListening = () => target.removeEventListener('scroll', onScroll)
             resizeObserver?.observe(element)
             Array.from(element.children).forEach(child => resizeObserver?.observe(child))
         }
@@ -170,5 +177,5 @@ export function useScrollChrome(
     })
     onBeforeUnmount(stop)
 
-    return {collapsed, divider, expand}
+    return {collapsed, divider, expand, onPage}
 }

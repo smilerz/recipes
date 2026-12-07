@@ -1,6 +1,6 @@
 <template>
     <slot v-if="!props.active"></slot>
-    <div v-else ref="root" class="chrome-bar" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--divider': divider}]">
+    <div v-else ref="root" class="chrome-bar" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage}]">
         <div ref="inner" class="chrome-bar__inner">
             <slot></slot>
         </div>
@@ -11,7 +11,7 @@
 
 <script setup lang="ts">
 /**
- * Pins a header or footer bar to its edge of whatever scrolls (a dialog's card; later a page). On mobile the bar slides out of the way while the content
+ * Pins a header or footer bar to its edge of whatever scrolls (a dialog's card, or the page: a model editor's Save and Delete bar). On mobile the bar slides out of the way while the content
  * scrolls down and comes back when the scrolling reverses (for that whole gesture), leaving one small button that slides it back at
  * any time; on desktop it stays where it is and only draws a divider once content has scrolled under it. A bar with visible keyboard focus inside it is always shown, and a hidden bar is out of the tab order and the
  * accessibility tree (its small button is the way back in).
@@ -41,7 +41,7 @@ const collapsible = computed(() => mobile.value && !reduceMotion.value)
 const root = ref<HTMLElement | null>(null)
 const inner = ref<HTMLElement | null>(null)
 const providedScroller = inject(SCROLL_CHROME_SCROLLER_KEY, undefined)
-const {collapsed, divider, expand} = useScrollChrome(root, props.edge, collapsible, providedScroller)
+const {collapsed, divider, expand, onPage} = useScrollChrome(root, props.edge, collapsible, providedScroller)
 
 /** opens the bar and puts focus in it: the small button hides itself once the bar is open, so it must not keep focus */
 function open() {
@@ -69,6 +69,15 @@ function open() {
 .chrome-bar--bottom {
     bottom: 0;
     margin-top: auto;
+}
+
+/* on a page the app's own bars (the app bar, the bottom navigation) are fixed over the viewport: a pinned bar sits inside them */
+.chrome-bar--page.chrome-bar--top {
+    top: var(--v-layout-top, 0px);
+}
+
+.chrome-bar--page.chrome-bar--bottom {
+    bottom: var(--v-layout-bottom, 0px);
 }
 
 .chrome-bar__inner {

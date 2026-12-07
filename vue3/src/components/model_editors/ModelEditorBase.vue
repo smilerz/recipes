@@ -1,5 +1,6 @@
 <template>
-    <v-card ref="card" :loading="loading"  class="mb-10">
+    <!-- on a page the card must not clip: a card with hidden overflow is a scroll container of its own, and the sticky action bar would stick to it instead of to the page -->
+    <v-card ref="card" :loading="loading" class="mb-10" :class="{'overflow-visible': !dialog}">
         <!-- in a dialog the header is pinned to the card and, on mobile, steps aside while the editor scrolls (see DialogShell); on a page it is as it was -->
         <v-closable-card-title
             :scroll-aware="dialog"
@@ -19,7 +20,7 @@
 
         </slot>
         <v-divider v-if="!dialog"></v-divider>
-        <component :is="dialog ? DialogActions : VCardActions">
+        <dialog-actions>
             <v-btn color="delete" prepend-icon="$delete" v-if="isUpdate && !modelClass.model.disableDelete && !modelClass.model.isAdvancedDelete" :disabled="loading" @click="confirmDelete()">
                 {{ $t('Delete') }}
             </v-btn>
@@ -29,7 +30,7 @@
 
             <v-btn color="save" prepend-icon="$create" @click="emit('save')" v-if="!isUpdate && !modelClass.model.disableCreate" :loading="loading">{{ $t('Create') }}</v-btn>
             <v-btn color="save" prepend-icon="$save" @click="emit('save')" v-if="isUpdate && !modelClass.model.disableUpdate" :loading="loading"> {{ $t('Save') }}</v-btn>
-        </component>
+        </dialog-actions>
     </v-card>
 
     <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
@@ -45,7 +46,6 @@ import {EditorSupportedTypes, GenericModel} from "@/types/Models";
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
 import {onBeforeRouteLeave} from "vue-router";
 import {computed, onBeforeUnmount, onMounted, PropType, provide, ref} from "vue";
-import {VCardActions} from "vuetify/components";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 
@@ -53,9 +53,10 @@ const {mobile} = useDisplay()
 const {t} = useI18n()
 const {confirmDialog, askDelete} = useDeleteConfirm()
 
-// in a dialog the card is what scrolls, and the bars follow it (the card only exists once it is rendered)
+// in a dialog the card is what scrolls, and the bars follow it (the card only exists once it is rendered); on a page the page scrolls,
+// which the bar finds by itself
 const card = ref<{ $el: HTMLElement } | null>(null)
-provide(SCROLL_CHROME_SCROLLER_KEY, computed(() => card.value?.$el ?? null))
+provide(SCROLL_CHROME_SCROLLER_KEY, computed(() => (props.dialog ? card.value?.$el : null) ?? null))
 
 const emit = defineEmits(['save', 'delete', 'close'])
 

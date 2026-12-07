@@ -7,7 +7,7 @@ import {computed, defineComponent, h} from 'vue'
 import ModelEditorBase from '@/components/model_editors/ModelEditorBase.vue'
 import {GenericModel} from '@/types/Models'
 import {setTestDisplay} from '../testDisplay'
-import {adoptScroller, removeScroller, scrollTo} from '../scrollContainer'
+import {adoptScroller, makePageScroller, removeScroller, scrollTo} from '../scrollContainer'
 
 async function mountBase(overrides: Partial<any> = {}, extraStubs: Record<string, any> = {}, mountOptions: Record<string, any> = {}) {
     const modelClass = Object.assign(Object.create(GenericModel.prototype), {
@@ -158,12 +158,12 @@ describe('ModelEditorBase header and footer bars', () => {
         expect(w.get('.chrome-bar--bottom').text()).toContain('Save')
     })
 
-    it('leaves them as they were on a page', async () => {
+    it('pins only the action bar on a page: the title is content and scrolls away with it', async () => {
         const w = await mountBase({dialog: false}, REAL_TITLE)
 
-        expect(w.find('.chrome-bar').exists()).toBe(false)
+        expect(w.find('.chrome-bar--top').exists()).toBe(false)
         expect(w.get('.v-card-title').text()).toContain('Butter')
-        expect(w.get('.v-card-actions').text()).toContain('Save')
+        expect(w.get('.chrome-bar--bottom').text()).toContain('Save')
     })
 
     it('has a toolbar under the title for tabs, in the same bar as the title in a dialog', async () => {
@@ -176,6 +176,28 @@ describe('ModelEditorBase header and footer bars', () => {
         const w = await mountBase({dialog: false}, REAL_TITLE, {slots: toolbar})
 
         expect(w.get('.my-tabs').text()).toBe('tabs')
+    })
+
+    it('collapses the action bar of a page on mobile while the page scrolls down, and brings it back on the first scroll up', async () => {
+        makePageScroller()
+        const w = await mountBase({dialog: false}, REAL_TITLE, {attachTo: document.body})
+
+        await scrollTo(200)
+        expect(w.get('.chrome-bar--bottom').classes()).toContain('chrome-bar--collapsed')
+
+        await scrollTo(150)
+        expect(w.get('.chrome-bar--bottom').classes()).not.toContain('chrome-bar--collapsed')
+        w.unmount()
+    })
+
+    it('does not follow its own card on a page, only the page scrolls there', async () => {
+        const w = await mountBase({dialog: false}, REAL_TITLE, {attachTo: document.body})
+        adoptScroller(w.get('.v-card').element as HTMLElement)
+
+        await scrollTo(200)
+
+        expect(w.get('.chrome-bar--bottom').classes()).not.toContain('chrome-bar--collapsed')
+        w.unmount()
     })
 
     it('collapses both bars on mobile while the editor scrolls down: its card is the scroller they follow', async () => {

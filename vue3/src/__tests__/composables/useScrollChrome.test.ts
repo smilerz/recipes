@@ -11,7 +11,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h, MaybeRefOrGetter, nextTick, ref} from 'vue'
 import {mount, VueWrapper} from '@vue/test-utils'
 import {GESTURE_GAP, useScrollChrome} from '@/composables/useScrollChrome'
-import {CONTENT, FITS, makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
+import {CONTENT, FITS, makePageScroller, makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
 
 /** scrolling pauses: the gesture so far is over, the next scroll is a new one */
 function endGesture() {
@@ -111,6 +111,27 @@ describe('useScrollChrome', () => {
         const {chrome} = mountChrome('top', true, 3)
         await scrollTo(200)
         expect(chrome.collapsed.value).toBe(true)
+    })
+
+    it('follows the page when the document is what scrolls: its scroll events fire on the window', async () => {
+        makePageScroller()
+        const host = document.createElement('div')
+        document.body.appendChild(host)
+        let chrome!: ReturnType<typeof useScrollChrome>
+        const Bar = defineComponent({
+            setup() {
+                const root = ref<HTMLElement | null>(null)
+                chrome = useScrollChrome(root, 'bottom', true)
+                return () => h('div', {ref: root})
+            },
+        })
+        const wrapper = mount(Bar, {attachTo: host})
+
+        await scrollTo(200)
+        expect(chrome.collapsed.value).toBe(true)
+
+        wrapper.unmount()
+        host.remove()
     })
 
     it('does nothing when no ancestor scrolls', async () => {
