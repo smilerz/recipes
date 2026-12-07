@@ -122,6 +122,19 @@ describe('useModelEditorFunctions', () => {
             expect(composable.editingObjChanged.value).toBe(true)
         })
 
+        it('is unchanged for a missing id that fell back to a new object with defaults', async () => {
+            const { ResponseError } = await import('@/openapi')
+            apiMock.apiFoodRetrieve.mockRejectedValue(new (ResponseError as any)({ status: 404 }))
+            const { composable } = mountWithComposable()
+
+            await composable.setupState(null, 999, { itemDefaults: { name: 'Default' } as Food })
+            await nextTick()
+            await nextTick()
+
+            expect(composable.editingObj.value.name).toBe('Default')
+            expect(composable.editingObjChanged.value).toBe(false)
+        })
+
         it('is unchanged for an existing object until it is edited', async () => {
             const { composable } = mountWithComposable()
 

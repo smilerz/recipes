@@ -1,5 +1,5 @@
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
-import {onBeforeMount, onBeforeUnmount, onMounted, ref, shallowRef, watch} from "vue";
+import {nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref, shallowRef, watch} from "vue";
 import {EditorSupportedModels, GenericModel, getGenericModelFromString} from "@/types/Models";
 import {useI18n} from "vue-i18n";
 import {ResponseError} from "@/openapi";
@@ -141,6 +141,10 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
             loading.value = false
             title.value = editingObjName()
             editingObjChanged.value = false
+            // the defaults were written into the object in place, which the watcher above takes for an edit once it runs
+            nextTick(() => {
+                editingObjChanged.value = false
+            })
             return Promise.resolve(editingObj.value)
         } else if (item !== null) {
             // item is given so return that
