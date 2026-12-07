@@ -1,6 +1,6 @@
 <template>
     <slot v-if="!props.active"></slot>
-    <div v-else ref="root" class="chrome-bar" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage}]">
+    <div v-else ref="root" class="chrome-bar" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage, 'chrome-bar--on-background': props.tone === 'background'}]">
         <div ref="inner" class="chrome-bar__inner">
             <slot></slot>
         </div>
@@ -32,6 +32,8 @@ const props = defineProps({
     edge: {type: String as () => 'top' | 'bottom', required: true},
     /** renders the content as it is, without a bar around it */
     active: {type: Boolean, default: true},
+    /** what the bar is painted as: a surface (over a card), or the page (a bar over a transparent list on the page) */
+    tone: {type: String as () => 'surface' | 'background', default: 'surface'},
 })
 
 const {mobile} = useDisplay()
@@ -93,6 +95,11 @@ function open() {
 
 .chrome-bar--bottom.chrome-bar--divider .chrome-bar__inner {
     box-shadow: 0 -1px 0 rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+/* over the page, not a card */
+.chrome-bar--on-background .chrome-bar__inner {
+    background: rgb(var(--v-theme-background));
 }
 
 /* collapsed: slid out, then hidden from the tab order and the accessibility tree once the slide is done */

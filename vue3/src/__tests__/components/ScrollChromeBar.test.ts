@@ -37,6 +37,12 @@ describe('ScrollChromeBar', () => {
         expect(w.find('.content').exists()).toBe(true)
     })
 
+    // a bar over a card is the colour of the card; a bar over the page (a list's paging) is the colour of the page
+    it('is painted as a surface by default, and as the page when asked', () => {
+        expect(mountBar().get('.chrome-bar').classes()).not.toContain('chrome-bar--on-background')
+        expect(mountBar({tone: 'background'}).get('.chrome-bar').classes()).toContain('chrome-bar--on-background')
+    })
+
     it('wraps its content in a bar on the edge it is given', () => {
         expect(mountBar({edge: 'top'}).find('.chrome-bar--top .content').exists()).toBe(true)
         expect(mountBar({edge: 'bottom'}).find('.chrome-bar--bottom .content').exists()).toBe(true)

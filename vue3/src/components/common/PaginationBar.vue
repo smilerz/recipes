@@ -1,5 +1,5 @@
 <template>
-    <scroll-chrome-bar v-if="itemsLength > 0" edge="bottom">
+    <scroll-chrome-bar v-if="itemsLength > 0" edge="bottom" tone="background">
         <div class="d-flex align-center justify-center py-1" data-test="pagination-bar">
             <v-btn data-test="page-first" icon="$first" variant="text" :disabled="page <= 1" :aria-label="$t('First')" @click="go(1)"></v-btn>
             <v-btn data-test="page-prev" icon="$prev" variant="text" :disabled="page <= 1" :aria-label="$t('Previous')" @click="go(page - 1)"></v-btn>

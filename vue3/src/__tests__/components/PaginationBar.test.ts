@@ -23,6 +23,10 @@ describe('PaginationBar', () => {
         expect(mountBar().text()).toContain('51-100 / 2851')
     })
 
+    it('takes the colour of the page it sits on, not of a card', () => {
+        expect(mountBar().get('.chrome-bar').classes()).toContain('chrome-bar--on-background')
+    })
+
     it('ends the range at the total on the last page', () => {
         expect(mountBar({page: 58}).text()).toContain('2851-2851 / 2851')
     })
