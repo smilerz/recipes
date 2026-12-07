@@ -485,42 +485,6 @@ export function groupUseUpRowsByRecipe<R extends {food: {id?: number | null, nam
     return {groups, other}
 }
 
-export interface RecipePantryRow<F = unknown> {
-    food: F
-    amount: number
-    unit: {name?: string | null} | null
-    inPantry: boolean
-    earliestExpiry: Date | string | null
-}
-
-/**
- * One row per recipe ingredient that has a food (FR-I4, "Pantry for this recipe"): the recipe's
- * requirement plus whether the food is on hand. Reads the nested food's `inInventory` string
- * annotation and `earliestExpiry` — both already on the recipe payload — so no inventory fetch is
- * needed. Ingredients without a food (section headers) are skipped; safe on a stepless recipe.
- */
-export function recipePantryRows<F extends {inInventory?: string | boolean | null, earliestExpiry?: Date | string | null}>(
-    recipe: {steps?: Array<{ingredients?: Array<{amount?: number | null, unit?: {name?: string | null} | null, food?: F | null}>}> | null},
-): RecipePantryRow<F>[] {
-    const rows: RecipePantryRow<F>[] = []
-    for (const step of recipe.steps ?? []) {
-        for (const ingredient of step.ingredients ?? []) {
-            const food = ingredient.food
-            if (!food) continue
-            rows.push({
-                food,
-                amount: Number(ingredient.amount ?? 0),
-                unit: ingredient.unit ?? null,
-                // inInventory is a Django string annotation ("True"/"False") — parse via the
-                // shared helper the shopping/recipe jars already use, not a bare === compare.
-                inPantry: parseBooleanAnnotation(food.inInventory),
-                earliestExpiry: food.earliestExpiry ?? null,
-            })
-        }
-    }
-    return rows
-}
-
 export type JarState = 'absent' | 'in-stock' | 'expiring' | 'expired'
 
 export interface JarStateResult {

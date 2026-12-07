@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {describe, it, expect, beforeEach, afterEach} from 'vitest'
 import {DateTime, Settings} from 'luxon'
-import {expiryStatus, expiryColor, expiryDateLabel, pantryGroup, EXPIRING_SOON_DAYS, shelfLifeToDays, shelfLifeFromDays, isoDateToApiDate, stockUpRowFromFood, stockUpRowsFromEntries, stockUpItemsFromRows, useUpItemsFromRows, groupInventoryByFoodUnit, groupUseUpBySubstituteSlot, distinctRecentRecipes, foodRecipeUsageMap, recipeFoodIds, recipePantryRows, partitionUseUpRows, groupUseUpRowsByRecipe, pantryJarState, EXPIRY_PRESET_DAYS, formatShelfLifeDuration, daysFromNow, suggestedExpiryForNewLot, inventoryListParams, apiDateToLocalNoon, expiryPatchValue} from '@/utils/pantry_utils'
+import {expiryStatus, expiryColor, expiryDateLabel, pantryGroup, EXPIRING_SOON_DAYS, shelfLifeToDays, shelfLifeFromDays, isoDateToApiDate, stockUpRowFromFood, stockUpRowsFromEntries, stockUpItemsFromRows, useUpItemsFromRows, groupInventoryByFoodUnit, groupUseUpBySubstituteSlot, distinctRecentRecipes, foodRecipeUsageMap, recipeFoodIds, partitionUseUpRows, groupUseUpRowsByRecipe, pantryJarState, EXPIRY_PRESET_DAYS, formatShelfLifeDuration, daysFromNow, suggestedExpiryForNewLot, inventoryListParams, apiDateToLocalNoon, expiryPatchValue} from '@/utils/pantry_utils'
 
 const NOW = new Date('2026-07-15T12:00:00')
 const day = (iso: string) => new Date(iso)
@@ -529,44 +529,6 @@ describe('recipeFoodIds', () => {
 
     it('is safe on a recipe with no steps (RecipeOverview)', () => {
         expect(recipeFoodIds({} as any)).toEqual([])
-    })
-})
-
-describe('recipePantryRows', () => {
-    const recipe = {steps: [
-        {ingredients: [
-            {amount: 2, unit: {name: 'cup'}, food: {id: 1, name: 'Flour', inInventory: 'true'}},
-            {amount: 1, unit: null, food: {id: 2, name: 'Egg', inInventory: 'false'}},
-        ]},
-        {ingredients: [
-            {amount: 0.5, unit: {name: 'tsp'}, food: {id: 3, name: 'Salt', inInventory: 'true'}},
-            {amount: 1, unit: {name: 'pinch'}, food: null},  // no-food ingredient (header) skipped
-        ]},
-    ]}
-
-    it('builds one row per ingredient that has a food, with need + in-pantry flag', () => {
-        const rows = recipePantryRows(recipe)
-        expect(rows).toHaveLength(3)
-        expect(rows[0]).toMatchObject({amount: 2, inPantry: true})
-        expect(rows[0].food.name).toBe('Flour')
-        expect(rows[1]).toMatchObject({amount: 1, inPantry: false})
-    })
-
-    it('parses the string inInventory annotation into a boolean', () => {
-        const rows = recipePantryRows(recipe)
-        expect(rows.map(r => r.inPantry)).toEqual([true, false, true])
-    })
-
-    it("accepts Django's capitalized 'True'/'False' annotation", () => {
-        const r = recipePantryRows({steps: [{ingredients: [
-            {amount: 1, unit: null, food: {id: 1, name: 'A', inInventory: 'True'}},
-            {amount: 1, unit: null, food: {id: 2, name: 'B', inInventory: 'False'}},
-        ]}]})
-        expect(r.map(x => x.inPantry)).toEqual([true, false])
-    })
-
-    it('is safe on a recipe with no steps', () => {
-        expect(recipePantryRows({} as any)).toEqual([])
     })
 })
 
