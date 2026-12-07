@@ -2,7 +2,9 @@ from decimal import Decimal
 
 from django.contrib import auth
 from django.core.cache import caches
+from django.db.models import ProtectedError
 from django_scopes import scopes_disabled
+import pytest
 
 from cookbook.helper.cache_helper import CacheHelper
 from cookbook.helper.property_helper import FoodPropertyHelper
@@ -126,3 +128,107 @@ def test_food_property(space_1, space_2, u1_s1):
         property_values = FoodPropertyHelper(space_1).calculate_recipe_properties(recipe_2)
 
         assert property_fat.id not in property_values
+
+
+# Deleting a food or a recipe takes the property rows it owned with it. They used to stay behind with nothing pointing at them, and then
+# kept their property type from ever being deleted (the type is protected while a property row uses it).
+
+def _property(space, property_type, amount=1):
+    return Property.objects.create(property_amount=amount, property_type=property_type, space=space)
+
+
+def test_deleting_a_food_deletes_its_properties(space_1):
+    with scopes_disabled():
+        fat = PropertyType.objects.create(name='fat', space=space_1)
+        food = Food.objects.create(name='butter', space=space_1)
+        food.properties.add(_property(space_1, fat, 80), _property(space_1, fat, 1))
+
+        food.delete()
+
+        assert Property.objects.filter(property_type=fat).count() == 0
+
+
+def test_a_property_type_can_be_deleted_once_its_food_is_gone(space_1):
+    with scopes_disabled():
+        fat = PropertyType.objects.create(name='fat', space=space_1)
+        food = Food.objects.create(name='butter', space=space_1)
+        food.properties.add(_property(space_1, fat))
+
+        food.delete()
+        fat.delete()
+
+        assert not PropertyType.objects.filter(pk=fat.pk).exists()
+
+
+def test_deleting_a_recipe_deletes_its_properties(space_1, u1_s1):
+    with scopes_disabled():
+        fat = PropertyType.objects.create(name='fat', space=space_1)
+        recipe = Recipe.objects.create(name='soup', waiting_time=0, working_time=0, space=space_1, created_by=auth.get_user(u1_s1))
+        recipe.properties.add(_property(space_1, fat))
+
+        recipe.delete()
+
+        assert Property.objects.filter(property_type=fat).count() == 0
+
+
+def test_a_property_shared_with_another_owner_stays(space_1, u1_s1):
+    with scopes_disabled():
+        fat = PropertyType.objects.create(name='fat', space=space_1)
+        shared = _property(space_1, fat)
+        food = Food.objects.create(name='butter', space=space_1)
+        other_food = Food.objects.create(name='cream', space=space_1)
+        recipe = Recipe.objects.create(name='soup', waiting_time=0, working_time=0, space=space_1, created_by=auth.get_user(u1_s1))
+        food.properties.add(shared)
+        other_food.properties.add(shared)
+        recipe.properties.add(shared)
+
+        food.delete()
+        assert Property.objects.filter(pk=shared.pk).exists()
+
+        other_food.delete()
+        assert Property.objects.filter(pk=shared.pk).exists()
+
+        recipe.delete()
+        assert not Property.objects.filter(pk=shared.pk).exists()
+
+
+def test_a_property_nobody_owns_yet_is_left_alone(space_1):
+    with scopes_disabled():
+        fat = PropertyType.objects.create(name='fat', space=space_1)
+        unowned = _property(space_1, fat)
+        food = Food.objects.create(name='butter', space=space_1)
+        food.properties.add(_property(space_1, fat))
+
+        food.delete()
+
+        assert Property.objects.filter(pk=unowned.pk).exists()
+
+
+def test_a_property_type_still_in_use_stays_protected(space_1):
+    with scopes_disabled():
+        fat = PropertyType.objects.create(name='fat', space=space_1)
+        food = Food.objects.create(name='butter', space=space_1)
+        food.properties.add(_property(space_1, fat))
+
+        with pytest.raises(ProtectedError):
+            fat.delete()
+
+
+def test_a_property_taken_off_a_food_or_a_recipe_is_deleted_with_nothing_else_using_it(space_1, u1_s1):
+    with scopes_disabled():
+        fat = PropertyType.objects.create(name='fat', space=space_1)
+        food = Food.objects.create(name='butter', space=space_1)
+        recipe = Recipe.objects.create(name='soup', waiting_time=0, working_time=0, space=space_1, created_by=auth.get_user(u1_s1))
+        on_food = _property(space_1, fat)
+        on_recipe = _property(space_1, fat)
+        cleared_1 = _property(space_1, fat)
+        cleared_2 = _property(space_1, fat)
+        food.properties.add(on_food)
+        recipe.properties.add(on_recipe, cleared_1, cleared_2)
+
+        food.properties.remove(on_food)
+        recipe.properties.remove(on_recipe)
+        assert not Property.objects.filter(pk__in=[on_food.pk, on_recipe.pk]).exists()
+
+        recipe.properties.clear()
+        assert not Property.objects.filter(pk__in=[cleared_1.pk, cleared_2.pk]).exists()

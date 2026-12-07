@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.postgres.search import SearchVector
 from django.core.cache import caches
-from django.db.models.signals import m2m_changed, post_delete, post_save, pre_save
+from django.db.models.signals import m2m_changed, post_delete, post_save, pre_delete, pre_save
 from django.dispatch import receiver
 from django.utils import translation
 from django_scopes import scopes_disabled
@@ -12,7 +12,7 @@ from django_scopes import scopes_disabled
 from cookbook.helper.cache_helper import CacheHelper
 from cookbook.helper.unit_conversion_helper import UnitConversionHelper
 from cookbook.managers import DICTIONARY
-from cookbook.models import Food, PropertyType, Recipe, SearchFields, SearchPreference, Step, Unit, UserPreference, UserSpace
+from cookbook.models import Food, FoodProperty, Property, PropertyType, Recipe, SearchFields, SearchPreference, Step, Unit, UserPreference, UserSpace
 
 SQLITE = True
 if settings.DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql':
@@ -125,6 +125,52 @@ def clear_unit_cache(sender, instance=None, created=False, **kwargs):
         caches['default'].delete(CacheHelper(instance.space).BASE_UNITS_CACHE_KEY)
         # Also clear class-level cache used by UnitConversionHelper
         UnitConversionHelper._base_units_cache.pop(instance.space.id, None)
+
+
+def delete_property_if_orphaned(property_id):
+    """A property row belongs to the foods and recipes it is linked to; once the last link is gone nothing can reach it any more, and it
+    would keep its property type from ever being deleted (the type is protected while a property row uses it)."""
+    with scopes_disabled():
+        if FoodProperty.objects.filter(property_id=property_id).exists():
+            return
+        if Recipe.properties.through.objects.filter(property_id=property_id).exists():
+            return
+        Property.objects.filter(pk=property_id).delete()
+
+
+@receiver(post_delete, sender=FoodProperty)
+def delete_orphaned_property_of_food(sender, instance=None, **kwargs):
+    if instance and instance.property_id:
+        delete_property_if_orphaned(instance.property_id)
+
+
+# the links between a recipe and its properties are removed without a signal when the recipe is deleted, so what it owned is noted before
+@receiver(pre_delete, sender=Recipe)
+def note_properties_of_deleted_recipe(sender, instance=None, **kwargs):
+    if instance:
+        with scopes_disabled():
+            instance._property_ids_to_check = list(instance.properties.values_list('pk', flat=True))
+
+
+@receiver(post_delete, sender=Recipe)
+def delete_orphaned_properties_of_recipe(sender, instance=None, **kwargs):
+    for property_id in getattr(instance, '_property_ids_to_check', []):
+        delete_property_if_orphaned(property_id)
+
+
+@receiver(m2m_changed, sender=Recipe.properties.through)
+def delete_orphaned_properties_removed_from_recipe(sender, instance=None, action=None, pk_set=None, reverse=False, **kwargs):
+    if reverse or not instance:
+        return
+    if action == 'pre_clear':
+        with scopes_disabled():
+            instance._property_ids_to_check = list(instance.properties.values_list('pk', flat=True))
+    elif action == 'post_clear':
+        for property_id in getattr(instance, '_property_ids_to_check', []):
+            delete_property_if_orphaned(property_id)
+    elif action == 'post_remove':
+        for property_id in pk_set or []:
+            delete_property_if_orphaned(property_id)
 
 
 @receiver(post_save, sender=PropertyType)
