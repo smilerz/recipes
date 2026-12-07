@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { makeFood, makeIngredient } from '@/__tests__/factories'
@@ -9,12 +10,15 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ApiApi: class { constructor() { return apiMock } },
 }))
 
+// the page is opened for food 1 unless a test says otherwise
+const urlParams = vi.hoisted(() => ({ current: { food_id: '1' } as Record<string, string> }))
+
 vi.mock('@vueuse/core', async () => {
     const { ref } = await import('vue')
     return {
         useStorage: (_key: string, defaultValue: any) => ref(defaultValue),
         useTitle: () => ref(''),
-        useUrlSearchParams: () => ({ food_id: '1' }),
+        useUrlSearchParams: () => urlParams.current,
     }
 })
 
@@ -60,9 +64,9 @@ describe('IngredientEditorPage', () => {
 describe('IngredientEditorPage on a phone', () => {
     function mountMobile() {
         setTestDisplay({mobileBreakpoint: 9999})
-        // the helper's stub of the delete confirmation is inert; this one says "confirmed" when clicked
-        const DeleteConfirmDialog = { emits: ['delete'], template: '<span class="stub-confirm-delete" @click="$emit(\'delete\')"/>' }
-        return mountPage(IngredientEditorPage, { global: { plugins: [], stubs: { DeleteConfirmDialog, ...PICKER_STUBS } }, attachTo: document.body })
+        // the helper's stub of the confirmation dialog is inert; this one answers yes
+        const ActionConfirmDialog = defineComponent({ setup(_, { expose }) { expose({ open: () => Promise.resolve(true) }); return () => h('span') } })
+        return mountPage(IngredientEditorPage, { global: { plugins: [], stubs: { ActionConfirmDialog, ...PICKER_STUBS } }, attachTo: document.body })
     }
 
     async function loaded(mount: () => ReturnType<typeof mountMobile>) {
@@ -149,9 +153,9 @@ describe('IngredientEditorPage on a phone', () => {
         const wrapper = await loaded(mountMobile)
         await wrapper.findAll('[data-test="row-menu"]')[1].trigger('click')
         await flushPromises()
-        const confirm = document.body.querySelector('.stub-confirm-delete') as HTMLElement
-        expect(confirm).not.toBeNull()
-        confirm.click()
+        const remove = document.body.querySelector('[data-test="row-delete"]') as HTMLElement
+        expect(remove).not.toBeNull()
+        remove.click()
         await flushPromises()
         expect(apiMock.apiIngredientDestroy).toHaveBeenCalledWith({ id: 2 })
     })
@@ -175,3 +179,106 @@ describe('IngredientEditorPage on a desktop', () => {
         expect(wrapper.find('[data-test="row-menu"]').exists()).toBe(false)
     })
 })
+
+// deleting the food or the unit this page was opened for asks first, naming it, and only a yes deletes it
+describe('IngredientEditorPage deleting the food or the unit it is about', () => {
+    const open = vi.fn()
+    const ConfirmStub = defineComponent({ setup(_, { expose }) { expose({ open }); return () => h('span') } })
+
+    async function mountFor(params: Record<string, string>) {
+        urlParams.current = params
+        // the pickers show only what is in their `append` slot, which holds the menu with the Delete entry
+        const ModelSelect = { template: '<div class="stub-select-append"><slot name="append"/></div>' }
+        const wrapper = mountPage(IngredientEditorPage, { global: { stubs: { ActionConfirmDialog: ConfirmStub, ...PICKER_STUBS, ModelSelect } }, attachTo: document.body })
+        await flushPromises()
+        return wrapper
+    }
+
+    async function pressDeleteInMenuOf(wrapper: Awaited<ReturnType<typeof mountFor>>, which: number) {
+        await wrapper.findAll('.stub-select-append button')[which].trigger('click')
+        await flushPromises()
+        const remove = [...document.body.querySelectorAll('.v-list-item')].find(i => i.textContent?.trim() === 'Delete') as HTMLElement
+        remove.click()
+        await flushPromises()
+    }
+
+    beforeEach(() => {
+        resetApiMock()
+        open.mockReset()
+        apiMock.apiFoodRetrieve.mockResolvedValue(makeFood({ id: 1, name: 'Flour' }))
+        apiMock.apiUnitRetrieve = vi.fn().mockResolvedValue({ id: 4, name: 'cup' })
+        apiMock.apiFoodDestroy = vi.fn().mockResolvedValue({})
+        apiMock.apiUnitDestroy = vi.fn().mockResolvedValue({})
+        apiMock.apiIngredientList.mockResolvedValue({ results: [], count: 0 })
+    })
+
+    afterEach(() => { urlParams.current = { food_id: '1' } })
+
+    it('asks about the food by name, and deletes it on a yes', async () => {
+        open.mockResolvedValueOnce(true)
+        const wrapper = await mountFor({ food_id: '1' })
+
+        await (wrapper.vm as any).confirmDeleteFood()
+        await flushPromises()
+
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Flour', subtext: 'Food' }], confirmColor: 'delete' }))
+        expect(apiMock.apiFoodDestroy).toHaveBeenCalledWith({ id: 1 })
+    })
+
+    it('leaves the food when the answer is no', async () => {
+        open.mockResolvedValueOnce(false)
+        const wrapper = await mountFor({ food_id: '1' })
+
+        await (wrapper.vm as any).confirmDeleteFood()
+        await flushPromises()
+
+        expect(apiMock.apiFoodDestroy).not.toHaveBeenCalled()
+    })
+
+    it('asks about the unit by name, and deletes it on a yes', async () => {
+        open.mockResolvedValueOnce(true)
+        const wrapper = await mountFor({ unit_id: '4' })
+
+        await (wrapper.vm as any).confirmDeleteUnit()
+        await flushPromises()
+
+                expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'cup', subtext: 'Unit' }] }))
+        expect(apiMock.apiUnitDestroy).toHaveBeenCalledWith({ id: 4 })
+    })
+
+    it('asks from the Delete entry of the food menu', async () => {
+        open.mockResolvedValueOnce(true)
+        const wrapper = await mountFor({ food_id: '1' })
+
+        await pressDeleteInMenuOf(wrapper, 0)
+
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Flour', subtext: 'Food' }] }))
+        expect(apiMock.apiFoodDestroy).toHaveBeenCalledWith({ id: 1 })
+        wrapper.unmount()
+    })
+
+    it('asks from the Delete entry of the unit menu', async () => {
+        open.mockResolvedValueOnce(true)
+        const wrapper = await mountFor({ unit_id: '4' })
+
+        await pressDeleteInMenuOf(wrapper, 1)
+
+        expect(apiMock.apiUnitDestroy).toHaveBeenCalledWith({ id: 4 })
+        wrapper.unmount()
+    })
+
+    it('asks from the Delete button of a row on a desktop, and deletes the row on a yes', async () => {
+        open.mockResolvedValueOnce(true)
+        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1 }), makeIngredient({ id: 2 })], count: 2 })
+        apiMock.apiIngredientDestroy.mockResolvedValue({})
+        const wrapper = await mountFor({ food_id: '1' })
+
+        await wrapper.findAll('.v-btn-group')[1].findAll('button')[1].trigger('click')
+        await flushPromises()
+
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Ingredient' }] }))
+        expect(apiMock.apiIngredientDestroy).toHaveBeenCalledWith({ id: 2 })
+        wrapper.unmount()
+    })
+})
+

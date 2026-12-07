@@ -78,10 +78,8 @@
                                                v-if="canAdvancedDeleteRelated(item.model)"
                                                :to="{name: 'ModelDeletePage', params: {model: item.model, id: item.id}}"></v-btn>
                                         <v-btn icon="$delete" variant="plain" size="small"
-                                               v-if="canSimpleDeleteRelated(item.model)">
+                                               v-if="canSimpleDeleteRelated(item.model)" @click="confirmDeleteRelated(item)">
                                             <v-icon icon="$delete" variant="plain" size="small"></v-icon>
-                                            <delete-confirm-dialog :object-name="genericModel.getLabel(editingObj)" :model-name="$t(genericModel.model.localizationKey)"
-                                                                   @delete="deleteRelated(item.model as EditorSupportedModels, item.id!)"></delete-confirm-dialog>
                                         </v-btn>
                                         <v-btn icon="$edit" variant="plain" size="small" target="_blank"
                                                v-if="canEditRelated(item.model)"
@@ -120,10 +118,8 @@
                                                v-if="canAdvancedDeleteRelated(item.model)"
                                                :to="{name: 'ModelDeletePage', params: {model: item.model, id: item.id}}"></v-btn>
                                         <v-btn icon="$delete" variant="plain" size="small"
-                                               v-if="canSimpleDeleteRelated(item.model)">
+                                               v-if="canSimpleDeleteRelated(item.model)" @click="confirmDeleteRelated(item)">
                                             <v-icon icon="$delete" variant="plain" size="small"></v-icon>
-                                            <delete-confirm-dialog :object-name="genericModel.getLabel(editingObj)" :model-name="$t(genericModel.model.localizationKey)"
-                                                                   @delete="deleteRelated(item.model as EditorSupportedModels, item.id!)"></delete-confirm-dialog>
                                         </v-btn>
                                         <v-btn icon="$edit" variant="plain" size="small" target="_blank"
                                                v-if="canEditRelated(item.model)"
@@ -162,10 +158,8 @@
                                                v-if="canAdvancedDeleteRelated(item.model)"
                                                :to="{name: 'ModelDeletePage', params: {model: item.model, id: item.id}}"></v-btn>
                                         <v-btn icon="$delete" variant="plain" size="small"
-                                               v-if="canSimpleDeleteRelated(item.model)">
+                                               v-if="canSimpleDeleteRelated(item.model)" @click="confirmDeleteRelated(item)">
                                             <v-icon icon="$delete" variant="plain" size="small"></v-icon>
-                                            <delete-confirm-dialog :object-name="genericModel.getLabel(editingObj)" :model-name="$t(genericModel.model.localizationKey)"
-                                                                   @delete="deleteRelated(item.model as EditorSupportedModels, item.id!)"></delete-confirm-dialog>
                                         </v-btn>
                                         <v-btn icon="$edit" variant="plain" size="small" target="_blank"
                                                v-if="canEditRelated(item.model)"
@@ -233,6 +227,7 @@
         </v-row>
     </v-container>
 
+    <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 </template>
 
 <script setup lang="ts">
@@ -248,11 +243,13 @@ import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useRouter} from "vue-router";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import ModelMergeDialog from "@/components/dialogs/ModelMergeDialog.vue";
-import DeleteConfirmDialog from "@/components/dialogs/DeleteConfirmDialog.vue";
+import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
+import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 
 const router = useRouter()
 const title = useTitle()
 const {t} = useI18n()
+const {confirmDialog, askDelete} = useDeleteConfirm()
 
 const props = defineProps({
     model: {type: String as PropType<EditorSupportedModels>, required: true},
@@ -463,6 +460,15 @@ function canSimpleDeleteRelated(model: string): boolean {
 function canEditRelated(model: string): boolean {
     const gm = relatedModelFor(model)
     return gm !== false && !!gm.model.editorComponent
+}
+
+/**
+ * asks first, then deletes the related object of a row of the table
+ */
+async function confirmDeleteRelated(item: {model: string, id?: number, name?: string}) {
+    if (await askDelete(t(item.model), item.name)) {
+        deleteRelated(item.model as EditorSupportedModels, item.id!)
+    }
 }
 
 /**

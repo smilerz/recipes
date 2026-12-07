@@ -36,10 +36,8 @@
                                                                    v-if="selectedFood"></model-edit-dialog>
                                             </v-list-item>
 
-                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedFood">
+                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedFood" @click="confirmDeleteFood()">
                                                 {{ $t('Delete') }}
-                                                <delete-confirm-dialog :model-name="$t('Food')" :object-name="selectedFood.name" v-if="selectedFood"
-                                                                       @delete="deleteFood()"></delete-confirm-dialog>
                                             </v-list-item>
                                         </v-list>
                                     </v-menu>
@@ -70,10 +68,8 @@
                                                 <model-edit-dialog model="Automation" activator="parent" :item-defaults="{param1: selectedUnit.name, type: 'UNIT_ALIAS'}"
                                                                    v-if="selectedUnit"></model-edit-dialog>
                                             </v-list-item>
-                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedUnit">
+                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedUnit" @click="confirmDeleteUnit()">
                                                 {{ $t('Delete') }}
-                                                <delete-confirm-dialog :model-name="$t('Unit')" :object-name="selectedUnit.name" v-if="selectedUnit"
-                                                                       @delete="deleteUnit()"></delete-confirm-dialog>
                                             </v-list-item>
                                         </v-list>
                                     </v-menu>
@@ -148,9 +144,8 @@
                         </template>
                         <v-list density="compact">
                             <v-list-item data-test="row-save" prepend-icon="$save" :title="$t('Save')" :disabled="!item.changed" @click="updateIngredient(item)"></v-list-item>
-                            <v-list-item data-test="row-delete" prepend-icon="$delete" class="text-delete">
+                            <v-list-item data-test="row-delete" prepend-icon="$delete" class="text-delete" @click="confirmDeleteIngredient(item)">
                                 {{ $t('Delete') }}
-                                <delete-confirm-dialog :model-name="$t('Ingredient')" @delete="deleteIngredient(item)"></delete-confirm-dialog>
                             </v-list-item>
                         </v-list>
                     </v-menu>
@@ -161,9 +156,8 @@
                         <v-btn size="small" color="save" :loading="item.loading" @click="updateIngredient(item)" :disabled="!item.changed">
                             <v-icon icon="$save"></v-icon>
                         </v-btn>
-                        <v-btn size="small" color="delete" :loading="item.loading">
+                        <v-btn size="small" color="delete" :loading="item.loading" @click="confirmDeleteIngredient(item)">
                             <v-icon icon="$delete"></v-icon>
-                            <delete-confirm-dialog :model-name="$t('Ingredient')" @delete="deleteIngredient(item)"></delete-confirm-dialog>
                         </v-btn>
                     </v-btn-group>
                 </template>
@@ -174,6 +168,8 @@
 
 
     </v-container>
+
+    <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 </template>
 
 <script setup lang="ts">
@@ -186,12 +182,14 @@ import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import {useUrlSearchParams} from "@vueuse/core";
-import DeleteConfirmDialog from "@/components/dialogs/DeleteConfirmDialog.vue";
+import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
+import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import ModelMergeDialog from "@/components/dialogs/ModelMergeDialog.vue";
 import {VDataTableUpdateOptions} from "@/vuetify.ts";
 
 const {t} = useI18n()
+const {confirmDialog, askDelete} = useDeleteConfirm()
 const params = useUrlSearchParams('history', {})
 
 type EditorIngredient = Ingredient & { changed: boolean, loading: boolean }
@@ -390,6 +388,18 @@ function deleteUnit() {
             filtersLoading.value = false
         })
     }
+}
+
+async function confirmDeleteFood() {
+    if (await askDelete(t('Food'), selectedFood.value?.name)) deleteFood()
+}
+
+async function confirmDeleteUnit() {
+    if (await askDelete(t('Unit'), selectedUnit.value?.name)) deleteUnit()
+}
+
+async function confirmDeleteIngredient(ingredient: EditorIngredient) {
+    if (await askDelete(t('Ingredient'))) deleteIngredient(ingredient)
 }
 
 </script>
