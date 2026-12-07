@@ -86,6 +86,7 @@
             :width="380"
             temporary
             :scrim="true"
+            :class="{'hierarchy-panel--closed': !panelOpen}"
         >
             <v-toolbar density="compact" flat>
                 <v-icon class="ml-3 mr-2" size="small" :icon="genericModel ? genericModel.model.icon : ''" />
@@ -437,5 +438,10 @@ async function onRemoveParent() {
 
 .breadcrumb-item--current:hover {
     background: transparent;
+}
+
+/* a closed side drawer waits just outside the container it is in; in a dialog that is a few pixels inside the screen */
+.hierarchy-panel--closed {
+    visibility: hidden;
 }
 </style>

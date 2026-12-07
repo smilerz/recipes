@@ -142,4 +142,16 @@ describe('HierarchyDrillDown', () => {
         expect(items[0].find('.drill-item-chevron').exists()).toBe(true)
         expect(items[1].find('.drill-item-chevron').exists()).toBe(false)
     })
+
+    // the drill down of a new object, which has no id yet, has nothing it is the editor of
+    it('mounts without a warning for an object that has no id yet', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+        const wrapper = mountDrillDown({editingId: undefined})
+
+        expect(wrapper.exists()).toBe(true)
+        expect(warn.mock.calls.filter(c => String(c[0]).includes('Invalid prop'))).toEqual([])
+        warn.mockRestore()
+    })
 })
+

@@ -103,7 +103,7 @@ import type {FlatTreeNode} from "@/composables/hierarchy/types"
 const props = withDefaults(defineProps<{
     flatTree: FlatTreeNode[]
     selectedId: number | null
-    editingId: number
+    editingId?: number
     expandedIds: Set<number>
     loadingIds: Set<number | string>
 }>(), {

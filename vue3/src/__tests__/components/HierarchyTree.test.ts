@@ -105,4 +105,17 @@ describe('HierarchyTree', () => {
         expect(rows.length).toBeGreaterThan(0)
         expect(rows.length).toBeLessThan(bigTree.length)
     })
+
+    // the tree of a new object, which has no id yet, has nothing it is the editor of
+    it('mounts without a warning for an object that has no id yet', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+        const wrapper = mountTree({editingId: undefined, flatTree: [makeNode(1, 'Root', 0)]})
+
+        expect(wrapper.findAll('.tree-row')).toHaveLength(1)
+        expect(wrapper.find('.tree-row--editing').exists()).toBe(false)
+        expect(warn.mock.calls.filter(c => String(c[0]).includes('Invalid prop'))).toEqual([])
+        warn.mockRestore()
+    })
 })
+
