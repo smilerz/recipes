@@ -24,6 +24,7 @@ import {useDisplay} from 'vuetify'
 import {SCROLL_CHROME_SCROLLER_KEY, useScrollChrome} from '@/composables/useScrollChrome'
 import {usePrefersReducedMotion} from '@/composables/usePrefersReducedMotion'
 
+const FIELD = 'input:not([disabled]):not([type="hidden"]), textarea:not([disabled])'
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 const props = defineProps({
@@ -45,7 +46,8 @@ const {collapsed, divider, expand} = useScrollChrome(root, props.edge, collapsib
 /** opens the bar and puts focus in it: the small button hides itself once the bar is open, so it must not keep focus */
 function open() {
     expand()
-    nextTick(() => inner.value?.querySelector<HTMLElement>(FOCUSABLE)?.focus({preventScroll: true}))
+    // a field (the search box of a header) is where the user was typing, so it gets the focus before a button does
+    nextTick(() => (inner.value?.querySelector<HTMLElement>(FIELD) ?? inner.value?.querySelector<HTMLElement>(FOCUSABLE))?.focus({preventScroll: true}))
 }
 </script>
 
@@ -133,6 +135,13 @@ function open() {
     pointer-events: auto;
     visibility: visible;
     transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s;
+}
+
+/* a collapsed bar that stays shown because focus is inside it (a search box being typed in) has no use for the small button over it */
+.chrome-bar--collapsed:has(.chrome-bar__inner :focus-visible) .chrome-bar__compact {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
 }
 
 /* the hit area reaches past the 56x32 button: 8px above and below, 4px to each side, a 64x48 touch target */
