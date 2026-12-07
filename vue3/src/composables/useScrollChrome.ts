@@ -36,7 +36,7 @@ function findScrollParent(element: HTMLElement): HTMLElement | null {
  * @returns collapsed whether the bar is out of the way, divider whether content has scrolled away from the bar, expand to open it again, onPage whether the page itself is what scrolls
  */
 export function useScrollChrome(
-    root: Ref<HTMLElement | null>,
+    root: Readonly<Ref<HTMLElement | null>>,
     edge: 'top' | 'bottom',
     collapsible: MaybeRefOrGetter<boolean> = true,
     explicitScroller?: MaybeRefOrGetter<HTMLElement | null | undefined>,

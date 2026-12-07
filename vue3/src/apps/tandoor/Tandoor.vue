@@ -90,7 +90,7 @@
 
         </v-navigation-drawer>
 
-        <v-bottom-navigation grow v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode">
+        <v-bottom-navigation ref="bottomNav" grow :active="!bottomNavCollapsed" @focusin="expandBottomNav" v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode">
             <v-btn value="recent" :to="{ name: 'StartPage', params: {} }">
                 <v-icon icon="fa-fw fas fa-book "/>
             </v-btn>
@@ -133,7 +133,9 @@ import {VDivider} from "vuetify/components"
 import {toVuetifyLocale} from "@/vuetify"
 import VSnackbarQueued from "@/components/display/VSnackbarQueued.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
-import {nextTick, onMounted, ref, watch} from "vue";
+import {computed, nextTick, onMounted, ref, watch} from "vue";
+import {useScrollChrome} from "@/composables/useScrollChrome";
+import {usePrefersReducedMotion} from "@/composables/usePrefersReducedMotion";
 import {isSpaceAboveLimit} from "@/utils/logic_utils";
 import {useTitle} from "@vueuse/core";
 import HelpDialog from "@/components/dialogs/HelpDialog.vue";
@@ -144,6 +146,13 @@ import {useRecipeViewSettings} from '@/composables/useRecipeViewSettings'
 import MenuUserInfo from "@/components/display/MenuUserInfo.vue";
 
 const {mobile} = useDisplay()
+
+// on a phone the bottom navigation gives its room to the content like the action bars do: it steps aside while the page scrolls down and
+// is back on the first scroll up, and whenever focus reaches it (the page scrolls, the bar follows it)
+const reduceMotion = usePrefersReducedMotion()
+const bottomNav = ref<{ $el: HTMLElement } | null>(null)
+const bottomNavElement = computed(() => bottomNav.value?.$el ?? null)
+const {collapsed: bottomNavCollapsed, expand: expandBottomNav} = useScrollChrome(bottomNavElement, 'bottom', () => mobile.value && !reduceMotion.value)
 const {t} = useI18n()
 
 const title = useTitle()

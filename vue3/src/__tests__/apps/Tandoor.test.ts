@@ -5,7 +5,7 @@
  * forwards all four explicitly). Any plugin/future nav entry using href or onClick
  * rendered inert. This test proves both renderers now forward href and onClick.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
@@ -14,6 +14,7 @@ import { ref } from 'vue'
 import { VListItem } from 'vuetify/components'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { makeUserPreference, makeSpace } from '@/__tests__/factories'
+import { makePageScroller, removeScroller, scrollTo } from '@/__tests__/scrollContainer'
 
 // Must be a real Vue ref so the template's `!mobile`/`mobile` auto-unwrap works -
 // a plain {value} object stays truthy regardless of its value.
@@ -65,7 +66,7 @@ vi.mock('@/components/display/MenuUserInfo.vue', () => ({ default: { template: '
 
 import Tandoor from '@/apps/tandoor/Tandoor.vue'
 
-function mountApp() {
+function mountApp(options: Record<string, any> = {}) {
     const prePopulate: PiniaPlugin = ({ store }) => {
         if (store.$id === 'user_preference_store') {
             store.initCompleted = true
@@ -91,6 +92,7 @@ function mountApp() {
     })
 
     return mount(Tandoor, {
+        ...options,
         global: {
             plugins: [pinia, i18n, router],
             stubs: {
@@ -142,6 +144,47 @@ describe('Tandoor nav-item forwarding', () => {
 
         expect(bottomOnClick).toHaveBeenCalled()
 
+        wrapper.unmount()
+    })
+})
+
+// The bottom navigation is the frame of the app, but on a phone it gives its room to the content like the action bars: it steps aside
+// while the page scrolls down and is back on the first scroll up (and whenever focus reaches it)
+describe('Tandoor bottom navigation on a phone', () => {
+    beforeEach(() => {
+        resetApiMock()
+        mobileRef.value = true
+        apiMock.apiUserPreferenceList.mockResolvedValue({ results: [] })
+    })
+
+    afterEach(removeScroller)
+
+    const active = (wrapper: ReturnType<typeof mountApp>) => wrapper.find('.v-bottom-navigation').classes().includes('v-bottom-navigation--active')
+
+    it('hides while the page scrolls down and returns on the first scroll up', async () => {
+        makePageScroller()
+        const wrapper = mountApp({ attachTo: document.body })
+        await flushPromises()
+        expect(active(wrapper)).toBe(true)
+
+        await scrollTo(300)
+        expect(active(wrapper)).toBe(false)
+
+        await scrollTo(240)
+        expect(active(wrapper)).toBe(true)
+        wrapper.unmount()
+    })
+
+    it('comes back when keyboard focus reaches it', async () => {
+        makePageScroller()
+        const wrapper = mountApp({ attachTo: document.body })
+        await flushPromises()
+        await scrollTo(300)
+        expect(active(wrapper)).toBe(false)
+
+        await wrapper.get('.v-bottom-navigation .v-btn').trigger('focusin')
+
+        expect(active(wrapper)).toBe(true)
         wrapper.unmount()
     })
 })
