@@ -13,7 +13,7 @@ import ModelListMobileView from '@/components/model_list/ModelListMobileView.vue
 import {MODEL_LIST_SETTINGS_KEY} from '@/composables/modellist/useModelListSettings'
 import type {ModelItem} from '@/composables/modellist/types'
 
-function mountView(props: Record<string, any> = {}) {
+function mountView(props: Record<string, any> = {}, slots: Record<string, string> = {}) {
     const settings = {
         quickActionKeys: computed(() => []),
         mobileSubtitleKeys: computed(() => []),
@@ -25,6 +25,7 @@ function mountView(props: Record<string, any> = {}) {
     } as any
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     return mount(ModelListMobileView, {
+        slots,
         props: {
             items: [],
             itemsLength: 0,
@@ -171,5 +172,17 @@ describe('ModelListMobileView — subtitle filter links', () => {
         const w = mountWithSubtitle({id: 42, name: 'Butter', numrecipe: 0})
         expect(w.find('a.rl-stub').exists()).toBe(false)
         expect(w.text()).toContain('Recipes: 0')
+    })
+})
+
+describe('ModelListMobileView — before-footer slot', () => {
+    beforeEach(() => setActivePinia(createPinia()))
+
+    it('shows what a parent puts in the before-footer slot above the footer', () => {
+        const w = mountView({items: [{id: 1, name: 'Butter'}], itemsLength: 1}, {'before-footer': '<div class="stats-probe">stats</div>'})
+        const html = w.html()
+
+        expect(w.find('.stats-probe').exists()).toBe(true)
+        expect(html.indexOf('stats-probe')).toBeLessThan(html.indexOf('v-data-table-footer'))
     })
 })
