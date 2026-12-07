@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { defineComponent } from 'vue'
-import { mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
@@ -10,6 +10,12 @@ import { apiMock, resetApiMock } from '../api-mock'
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/openapi')>()),
     ApiApi: class { constructor() { return apiMock } },
+}))
+
+// the real store needs i18n in its setup; deleting reports its outcome through it
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/stores/MessageStore')>()),
+    useMessageStore: () => ({ addError: vi.fn(), addPreparedMessage: vi.fn() }),
 }))
 
 vi.mock('@vueuse/core', async () => {
@@ -33,6 +39,9 @@ vi.mock('@/utils/cookie', () => ({
 import RecipeContextMenu from '@/components/inputs/RecipeContextMenu.vue'
 
 const useUpOpenSpy = vi.fn()
+// the app's confirmation dialog, which answers with what the test sets
+const confirmOpen = vi.fn()
+const ConfirmStub = defineComponent({ setup(_, { expose }) { expose({ open: confirmOpen }); return () => h('div', { class: 'stub-confirm' }) } })
 
 function mountMenu(deviceOverrides: Record<string, any> = {}, props: Record<string, any> = {}) {
     const prePopulate: PiniaPlugin = ({ store }) => {
@@ -94,7 +103,7 @@ function mountMenu(deviceOverrides: Record<string, any> = {}, props: Record<stri
                 }),
                 EditRecipeBooksDialog: { template: '<div class="stub-add-book-dialog"/>' },
                 LogCookingDialog: { template: '<div class="stub-log-cooking-dialog"/>' },
-                DeleteConfirmDialog: { template: '<div class="stub-delete-confirm"/>' },
+                ActionConfirmDialog: ConfirmStub,
                 UseUpDialog: defineComponent({
                     name: 'UseUpDialog',
                     setup(_, { expose }) {
@@ -327,3 +336,39 @@ describe('share dialog isolation (#14)', () => {
         expect(stubs[0].props('modelValue'), 'RecipeShareDialog should open (modelValue=true) after click').toBe(true)
     })
 })
+
+// deleting a recipe from its menu asks first, naming it, and only a yes deletes it
+describe('RecipeContextMenu delete', () => {
+    beforeEach(() => {
+        resetApiMock()
+        confirmOpen.mockReset()
+        ;(apiMock as any).apiRecipeDestroy = vi.fn().mockResolvedValue({})
+    })
+
+    const deleteItem = (w: ReturnType<typeof mountMenu>) => w.findAll('.v-list-item').find(i => i.text().includes('Delete'))!
+
+    it('asks about the recipe by name, and deletes it on a yes', async () => {
+        confirmOpen.mockResolvedValueOnce(true)
+        const recipe = makeRecipeOverview({ id: 31, name: 'Goulash' })
+        const w = mountMenu({ card_visibleMenuItems: ['edit', 'delete'] }, { recipe })
+
+        await deleteItem(w).trigger('click')
+        await flushPromises()
+
+        expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Goulash', subtext: 'Recipe' }], confirmColor: 'delete' }))
+        expect(apiMock.apiRecipeDestroy).toHaveBeenCalledWith({ id: 31 })
+        expect(w.emitted('deleted')?.[0]).toEqual([31])
+    })
+
+    it('keeps the recipe when the answer is no', async () => {
+        confirmOpen.mockResolvedValueOnce(false)
+        const w = mountMenu({ card_visibleMenuItems: ['edit', 'delete'] }, { recipe: makeRecipeOverview({ id: 31, name: 'Goulash' }) })
+
+        await deleteItem(w).trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiRecipeDestroy).not.toHaveBeenCalled()
+        expect(w.emitted('deleted')).toBeUndefined()
+    })
+})
+

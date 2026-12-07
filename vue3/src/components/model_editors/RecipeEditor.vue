@@ -130,9 +130,9 @@
                             {{ $t('ExternalRecipe') }}
                             <v-text-field readonly v-model="editingObj.filePath"></v-text-field>
 
-                            <v-btn prepend-icon="$delete" color="error" :loading="loading">{{ $t('delete_title', {type: $t('ExternalRecipe')}) }}
-                                <delete-confirm-dialog :object-name="editingObj.filePath" :model-name="$t('ExternalRecipe')" @delete="deleteExternalFile()"></delete-confirm-dialog>
+                            <v-btn prepend-icon="$delete" color="error" :loading="loading" @click="confirmDeleteExternalFile()">{{ $t('delete_title', {type: $t('ExternalRecipe')}) }}
                             </v-btn>
+                            <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
                         </div>
 
                         <template v-if="isUpdate()">
@@ -199,7 +199,8 @@ import {useDisplay} from "vuetify";
 import {isSpaceAtRecipeLimit} from "@/utils/logic_utils";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {mergeAllSteps, mergeStep, splitAllSteps} from "@/utils/step_utils.ts";
-import DeleteConfirmDialog from "@/components/dialogs/DeleteConfirmDialog.vue";
+import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
+import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 import {ErrorMessageType, MessageType, StructuredMessage, useMessageStore} from "@/stores/MessageStore.ts";
 import AiActionButton from "@/components/buttons/AiActionButton.vue";
 import NumberScalerDialog from "@/components/inputs/NumberScalerDialog.vue";
@@ -232,6 +233,7 @@ watch([() => props.item, () => props.itemId], () => {
 // object specific data (for selects/display)
 const {mobile} = useDisplay()
 const {t} = useI18n()
+const {confirmDialog, askDelete} = useDeleteConfirm()
 
 const tab = ref("recipe")
 const dialogStepManager = ref(false)
@@ -353,6 +355,10 @@ function handleSplitAllSteps(): void {
 /**
  * deletes the external file for the recipe
  */
+async function confirmDeleteExternalFile() {
+    if (await askDelete(t('ExternalRecipe'), editingObj.value.filePath ?? '')) deleteExternalFile()
+}
+
 function deleteExternalFile() {
     let api = new ApiApi()
     loading.value = true

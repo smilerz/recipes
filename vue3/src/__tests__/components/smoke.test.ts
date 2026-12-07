@@ -62,7 +62,6 @@ import StepView from '@/components/display/StepView.vue'
 import BookEntryCard from '@/components/display/BookEntryCard.vue'
 import ExternalRecipeViewer from '@/components/display/ExternalRecipeViewer.vue'
 import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
-import DeleteConfirmDialog from '@/components/dialogs/DeleteConfirmDialog.vue'
 import ModelEditDialog from '@/components/dialogs/ModelEditDialog.vue'
 import RecipeShareDialog from '@/components/dialogs/RecipeShareDialog.vue'
 import SyncDialog from '@/components/dialogs/SyncDialog.vue'
@@ -166,11 +165,6 @@ describe('Component smoke tests', () => {
             props: { title: 'Test Title' },
             global: { plugins: [pinia, i18n, router] },
         })
-        expect(w.exists()).toBe(true)
-    })
-
-    it('DeleteConfirmDialog mounts', () => {
-        const w = smokeMount(DeleteConfirmDialog, { objectName: 'Butter', modelName: 'Food' })
         expect(w.exists()).toBe(true)
     })
 

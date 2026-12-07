@@ -73,7 +73,6 @@ function mountView(props: Record<string, any> = {}) {
                 ShoppingLineItem: {template: '<div class="stub-shopping-line-item"/>'},
                 NumberScalerDialog: {template: '<div class="stub-number-scaler"/>'},
                 SupermarketEditor: {template: '<div class="stub-supermarket-editor"/>'},
-                DeleteConfirmDialog: {template: '<div class="stub-delete-confirm"/>'},
                 ShoppingListEntryInput: {template: '<div class="stub-shopping-list-entry-input"/>'},
                 ModelEditDialog: {template: '<div class="stub-model-edit-dialog"/>'},
                 ShoppingExportDialog: {template: '<div class="stub-shopping-export-dialog"/>'},
@@ -791,4 +790,52 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
     })
+
+    // deleting a recipe from the list asks first, naming it, and only a yes deletes it
+    describe('deleting a recipe of the list', () => {
+        beforeEach(() => {
+            resetApiMock()
+            confirmOpen.mockClear()
+            apiMock.apiShoppingListRecipeDestroy.mockResolvedValue({})
+        })
+
+        it('asks about the recipe by name, and deletes it on a yes', async () => {
+            confirmResult.value = true
+            const w = mountView()
+            await flushPromises()
+
+            await (w.vm as any).confirmDeleteListRecipe({id: 5, name: 'Pasta'})
+            await flushPromises()
+
+            expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Pasta', subtext: 'ShoppingListRecipe'}], confirmColor: 'delete'}))
+            expect(apiMock.apiShoppingListRecipeDestroy).toHaveBeenCalledWith({id: 5})
+            w.unmount()
+        })
+
+        it('names the recipe the way the list does, by the name of its recipe', async () => {
+            confirmResult.value = true
+            const w = mountView()
+            await flushPromises()
+
+            await (w.vm as any).confirmDeleteListRecipe({id: 6, name: '', recipe: 3, recipeData: {name: 'Lasagne'}})
+            await flushPromises()
+
+            expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Lasagne', subtext: 'ShoppingListRecipe'}]}))
+            w.unmount()
+        })
+
+        it('keeps it when the answer is no', async () => {
+            confirmResult.value = false
+            const w = mountView()
+            await flushPromises()
+
+            await (w.vm as any).confirmDeleteListRecipe({id: 5, name: 'Pasta'})
+            await flushPromises()
+
+            expect(apiMock.apiShoppingListRecipeDestroy).not.toHaveBeenCalled()
+            confirmResult.value = true
+            w.unmount()
+        })
+    })
 })
+
