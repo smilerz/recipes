@@ -3,6 +3,7 @@
  * the scrolling dialog and, on mobile, collapses it to one small button while the content scrolls down.
  */
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {h} from 'vue'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
@@ -67,4 +68,22 @@ describe('VClosableCardTitle', () => {
             expect(w.get('.v-card-title').classes()).toContain('my-class')
         })
     })
+
+    // tabs or a search box that belong to the header and go away with it
+    it('shows a toolbar under the title, in the same bar, so both collapse together', () => {
+        const w = mount(VClosableCardTitle, {
+            props: {title: 'Edit food', scrollAware: true},
+            slots: {toolbar: () => h('div', {class: 'my-tabs'}, 'tabs')},
+            attachTo: scrollerHost(),
+            global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})]},
+        })
+
+        expect(w.get('.chrome-bar--top .my-tabs').text()).toBe('tabs')
+        expect(w.get('.chrome-bar--top .v-card-title').text()).toContain('Edit food')
+    })
+
+    it('has no toolbar without one', () => {
+        expect(mountTitle({scrollAware: true}).find('.my-tabs').exists()).toBe(false)
+    })
 })
+

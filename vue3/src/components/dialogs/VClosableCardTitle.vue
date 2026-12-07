@@ -15,6 +15,8 @@
                 <v-btn class="flex-shrink-0" icon="$close" variant="plain" @click="model = false; emit('close')" v-if="!props.hideClose"></v-btn>
             </div>
         </v-card-title>
+        <!-- tabs or a search box that belong to the header: inside the same bar, so both go away and come back together -->
+        <slot name="toolbar"></slot>
     </scroll-chrome-bar>
 </template>
 
@@ -24,6 +26,9 @@
  * emit a close event a parent dialog can listen to
  *
  * Should be used for all dialogs that have a "close" function (which likely all dialogs should have)
+ *
+ * The `toolbar` slot holds what belongs to the header besides the title (the tabs of a dialog, its search box): it sits under the title in the same
+ * bar, so with scroll-aware it is pinned and collapses together with the title.
  */
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
