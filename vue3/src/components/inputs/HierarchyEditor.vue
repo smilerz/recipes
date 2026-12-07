@@ -195,19 +195,7 @@
         </v-bottom-sheet>
 
         <!-- Help dialog (overlay, doesn't navigate away) -->
-        <v-dialog v-model="showHelpDialog" max-width="1200">
-            <v-card>
-                <v-card-title class="d-flex align-center">
-                    <span>{{ $t('Help') }}: {{ $t('Hierarchy') }}</span>
-                    <v-spacer />
-                    <v-btn icon="fa-solid fa-times" variant="plain" size="small" @click="showHelpDialog = false" />
-                </v-card-title>
-                <v-divider />
-                <v-card-text class="pa-0">
-                    <HelpView v-model="helpDrawer" default-section="hierarchy" />
-                </v-card-text>
-            </v-card>
-        </v-dialog>
+        <help-dialog v-model="showHelpDialog" default-section="hierarchy" :title="`${$t('Help')}: ${$t('Hierarchy')}`"></help-dialog>
     </div>
 </template>
 
@@ -223,11 +211,11 @@ import HierarchyTree from "@/components/hierarchy/HierarchyTree.vue"
 import HierarchyDrillDown from "@/components/hierarchy/HierarchyDrillDown.vue"
 import HierarchyControls from "@/components/hierarchy/HierarchyControls.vue"
 import HierarchyMovePrompt from "@/components/hierarchy/HierarchyMovePrompt.vue"
-// Static import: HelpView is already loaded eagerly via Tandoor.vue → HelpDialog,
+// Static import: HelpDialog (and its HelpView) is already loaded eagerly via Tandoor.vue,
 // so defineAsyncComponent here adds no runtime savings — and produces a lazy chunk
 // that hits a Rollup tree-shake bug stripping makeDimensionProps from the main
 // bundle ("R is not a function" at runtime when the lazy chunk loads).
-import HelpView from "@/components/display/HelpView.vue"
+import HelpDialog from "@/components/dialogs/HelpDialog.vue"
 
 const props = defineProps<{
     model: EditorSupportedModels
@@ -247,7 +235,6 @@ const tree = useHierarchyTree({
 
 const panelOpen = ref(false)
 const showHelpDialog = ref(false)
-const helpDrawer = ref(!mobile.value)
 const searchInput = ref('')
 
 const currentParent = computed(() => {

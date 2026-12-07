@@ -153,27 +153,21 @@
                            @selected="(fdcId:number) => {fdcSelectedIngredient!.food.fdcId = fdcId; updateFoodFdcData(fdcSelectedIngredient!)}"></fdc-search-dialog>
     </v-container>
 
-    <v-dialog v-model="dialog" max-width="600">
-        <v-card>
-            <v-closable-card-title v-model="dialog" :title="$t('Update')"></v-closable-card-title>
-            <v-card-text>
-                <p>{{ $t('Update_Existing_Data') }}</p>
+    <dialog-shell v-model="dialog" max-width="600" :title="$t('Update')">
+        <p>{{ $t('Update_Existing_Data') }}</p>
 
-                <model-select model="Unit" :label="$t('Properties_Food_Unit')" v-model="dialogUnit">
-                    <template v-slot:append>
-                        <v-btn @click="changeAllUnits(dialogUnit!)" icon="$save" color="save" :disabled="dialogUnit == undefined"></v-btn>
-                    </template>
-                </model-select>
+        <model-select model="Unit" :label="$t('Properties_Food_Unit')" v-model="dialogUnit">
+            <template v-slot:append>
+                <v-btn @click="changeAllUnits(dialogUnit!)" icon="$save" color="save" :disabled="dialogUnit == undefined"></v-btn>
+            </template>
+        </model-select>
 
-                <v-text-field type="number" :label="$t('Properties_Food_Amount')" v-model="dialogAmount">
-                    <template v-slot:append>
-                        <v-btn @click="changeAllPropertyFoodAmounts(dialogAmount)" icon="$save" color="save"></v-btn>
-                    </template>
-                </v-text-field>
-
-            </v-card-text>
-        </v-card>
-    </v-dialog>
+        <v-text-field type="number" :label="$t('Properties_Food_Amount')" v-model="dialogAmount">
+            <template v-slot:append>
+                <v-btn @click="changeAllPropertyFoodAmounts(dialogAmount)" icon="$save" color="save"></v-btn>
+            </template>
+        </v-text-field>
+    </dialog-shell>
 
 </template>
 
@@ -184,7 +178,7 @@ import {ApiApi, Food, Ingredient, Property, PropertyType, Recipe, Unit} from "@/
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {useUrlSearchParams} from "@vueuse/core";
 import BtnCopy from "@/components/buttons/BtnCopy.vue";
 import FdcSearchDialog from "@/components/dialogs/FdcSearchDialog.vue";

@@ -1,0 +1,125 @@
+/**
+ * Regression coverage (written after the dialog moved onto DialogShell, not test-first):
+ * the message list (filter, search, table, Delete all, Close) and the detail dialog of one message.
+ */
+import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {defineComponent, h, nextTick} from 'vue'
+import {flushPromises, mount} from '@vue/test-utils'
+import {createI18n} from 'vue-i18n'
+
+// the real store needs i18n in its setup; a reactive stand-in with the same messages / addMessage / deleteAllMessages is enough
+const fakeStore = vi.hoisted(() => ({current: null as any}))
+vi.mock('@/stores/MessageStore', async (importOriginal) => {
+    const original = await importOriginal<any>()
+    const {reactive} = await import('vue')
+    fakeStore.current = reactive({
+        messages: [] as any[],
+        addMessage(type: any, msg: any, timeout?: number, data?: any) {
+            if (typeof msg == 'string') msg = {title: '', text: msg}
+            this.messages.push(new original.Message(type, msg, timeout, data))
+        },
+        deleteAllMessages() { this.messages = [] },
+    })
+    return {...original, useMessageStore: () => fakeStore.current}
+})
+import {MessageType, useMessageStore} from '@/stores/MessageStore'
+import MessageListDialog from '@/components/dialogs/MessageListDialog.vue'
+
+// shows its content only while open, like the real dialog (which teleports it)
+const DialogStub = defineComponent({
+    inheritAttrs: false,
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
+    setup(props, {slots}) { return () => h('div', {class: 'dialog-stub'}, props.modelValue ? slots.default?.() : []) },
+})
+
+function mountDialog() {
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+    const store = useMessageStore()
+    store.deleteAllMessages()
+    const wrapper = mount(MessageListDialog, {global: {plugins: [i18n], stubs: {VDialog: DialogStub}}})
+    return {wrapper, store}
+}
+
+const stubs = (w: ReturnType<typeof mountDialog>['wrapper']) => w.findAllComponents(DialogStub)
+const buttonWithText = (root: any, text: string) => root.findAll('button').find((b: any) => b.text().trim() === text)
+
+describe('MessageListDialog', () => {
+    beforeEach(() => { localStorage.clear() })
+
+    it('lists the stored messages with their type and text, and Delete all empties the list', async () => {
+        const {wrapper, store} = mountDialog()
+        store.deleteAllMessages()
+        store.addMessage(MessageType.ERROR, {title: 'Boom', text: 'it broke'})
+        store.addMessage(MessageType.SUCCESS, 'all fine')
+
+        expect(stubs(wrapper)[0].text()).toBe('')
+        await stubs(wrapper)[0].vm.$emit('update:modelValue', true)
+        await flushPromises()
+        const list = stubs(wrapper)[0]
+
+        expect(list.text()).toContain('Messages')
+        expect(list.text()).toContain('Filter')
+        expect(list.find('input[type="text"]').exists()).toBe(true)
+        expect(list.text()).toContain('Boom')
+        expect(list.text()).toContain('it broke')
+        expect(list.text()).toContain('all fine')
+
+        await buttonWithText(list, 'Delete_All')!.trigger('click')
+        await flushPromises()
+
+        expect(store.messages).toHaveLength(0)
+        expect(stubs(wrapper)[0].text()).not.toContain('it broke')
+    })
+
+    it('narrows the list to the rows matching the typed search text (the type column)', async () => {
+        const {wrapper, store} = mountDialog()
+        store.deleteAllMessages()
+        store.addMessage(MessageType.INFO, 'apples are red')
+        store.addMessage(MessageType.ERROR, 'bananas are yellow')
+        await stubs(wrapper)[0].vm.$emit('update:modelValue', true)
+        await flushPromises()
+
+        await stubs(wrapper)[0].find('input[type="text"]').setValue('error')
+        await flushPromises()
+
+        expect(stubs(wrapper)[0].text()).toContain('bananas are yellow')
+        expect(stubs(wrapper)[0].text()).not.toContain('apples are red')
+    })
+
+    it('closes from its Close button', async () => {
+        const {wrapper} = mountDialog()
+        await stubs(wrapper)[0].vm.$emit('update:modelValue', true)
+        await flushPromises()
+
+        await buttonWithText(stubs(wrapper)[0], 'Close')!.trigger('click')
+
+        expect(stubs(wrapper)[0].text()).toBe('')
+    })
+
+    it('shows the details of one message in a second dialog from the search icon of its row, and closes it again', async () => {
+        const {wrapper, store} = mountDialog()
+        store.deleteAllMessages()
+        store.addMessage(MessageType.WARNING, {title: 'Careful', text: 'line one'}, 0, {code: 42})
+        await stubs(wrapper)[0].vm.$emit('update:modelValue', true)
+        await flushPromises()
+        expect(stubs(wrapper)[1].text()).toBe('')
+
+        await stubs(wrapper)[0].find('tbody tr td:last-child .v-icon').trigger('click')
+        await flushPromises()
+        const detail = stubs(wrapper)[1]
+
+        expect(detail.text()).toContain('Created')
+        expect(detail.text()).toContain('Type')
+        expect(detail.text()).toContain('warning')
+        expect(detail.text()).toContain('Careful')
+        expect(detail.text()).toContain('line one')
+        expect(detail.text()).toContain('Information')
+        expect(detail.find('pre').text()).toContain('"code": 42')
+
+        await buttonWithText(detail, 'Close Dialog')!.trigger('click')
+        await nextTick()
+
+        expect(stubs(wrapper)[1].text()).toBe('')
+    })
+})

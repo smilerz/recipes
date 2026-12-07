@@ -294,21 +294,18 @@
             </template>
 
             <!-- Swipe action picker dialog -->
-            <v-dialog v-model="swipePickerOpen" max-width="320">
-                <v-card>
-                    <v-closable-card-title v-model="swipePickerOpen" :title="$t('SelectAction')" />
-                    <v-list density="compact">
-                        <v-list-item
-                            v-for="action in availableSwipeActions"
-                            :key="action.key"
-                            :prepend-icon="action.icon"
-                            @click="addSwipeAction(action.key)"
-                        >
-                            <v-list-item-title>{{ $t(action.labelKey) }}</v-list-item-title>
-                        </v-list-item>
-                    </v-list>
-                </v-card>
-            </v-dialog>
+            <dialog-shell v-model="swipePickerOpen" max-width="320" :title="$t('SelectAction')" flush>
+                <v-list density="compact">
+                    <v-list-item
+                        v-for="action in availableSwipeActions"
+                        :key="action.key"
+                        :prepend-icon="action.icon"
+                        @click="addSwipeAction(action.key)"
+                    >
+                        <v-list-item-title>{{ $t(action.labelKey) }}</v-list-item-title>
+                    </v-list-item>
+                </v-list>
+            </dialog-shell>
         </template>
 
         <template #footer="{ activeTab }">
@@ -341,7 +338,7 @@ import {useTouchDetect} from '@/composables/useTouchDetect'
 import TabbedDrawer from '@/components/common/TabbedDrawer.vue'
 import CollapsibleSection from '@/components/common/CollapsibleSection.vue'
 import FilterPanel from '@/components/model_list/FilterPanel.vue'
-import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 
 const {t} = useI18n()
 const {mobile} = useDisplay()
