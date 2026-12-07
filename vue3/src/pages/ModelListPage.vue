@@ -1,69 +1,6 @@
 <template>
     <v-container v-if="genericModel.model">
-        <v-row v-if="selectMode">
-            <v-col>
-                <SelectionBar
-                    :selected-count="selectedItems.length"
-                    @close="exitSelectMode"
-                    @select-all="selectedItems = items.filter(i => !i._isLoadMore)"
-                    @select-none="selectedItems = []"
-                >
-                    <template #actions>
-                        <v-btn v-for="ba in genericModel.model.batchActions" :key="ba.key" variant="text" :prepend-icon="ba.icon" class="text-none" @click="handleBatchAction(ba.key)">
-                            {{ $t(ba.labelKey) }}
-                        </v-btn>
-                        <v-btn variant="text" prepend-icon="fa-solid fa-arrows-to-dot" class="text-none" @click="batchMergeDialog = true" v-if="genericModel.model.isMerge">
-                            {{ $t('Merge') }}
-                        </v-btn>
-                        <v-btn variant="text" prepend-icon="$delete" class="text-none" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete">
-                            {{ $t('Delete_All') }}
-                        </v-btn>
-                    </template>
-                    <template #actions-menu>
-                        <v-list-item v-for="ba in genericModel.model.batchActions" :key="ba.key" :prepend-icon="ba.icon" @click="handleBatchAction(ba.key)">
-                            {{ $t(ba.labelKey) }}
-                        </v-list-item>
-                        <v-list-item prepend-icon="fa-solid fa-arrows-to-dot" @click="batchMergeDialog = true" v-if="genericModel.model.isMerge">
-                            {{ $t('Merge') }}
-                        </v-list-item>
-                        <v-list-item prepend-icon="$delete" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete">
-                            {{ $t('Delete_All') }}
-                        </v-list-item>
-                    </template>
-                </SelectionBar>
-            </v-col>
-        </v-row>
-
-        <v-row v-else-if="!showDescription">
-            <v-col>
-                <v-card>
-                    <v-card-text class="d-flex align-center pt-2 pb-2">
-                        <v-btn variant="flat" @click="router.go(-1)" prepend-icon="fa-solid fa-arrow-left">{{ $t('Back') }}</v-btn>
-                        <v-spacer />
-                        <v-icon :icon="genericModel.model.icon" size="small" class="mr-2" />
-                        <span class="text-title-medium font-weight-medium">{{ $t(genericModel.model.localizationKey) }}</span>
-                        <v-btn
-                            v-if="genericModel.model.localizationKeyDescription"
-                            icon="fa-solid fa-circle-info"
-                            variant="plain"
-                            size="small"
-                            @click="showDescription = true"
-                        />
-                        <template v-for="ha in visibleHeaderActions" :key="ha.type === 'button' ? ha.key : 'widget'">
-                            <v-btn v-if="ha.type === 'button'" :prepend-icon="ha.icon" :color="ha.color" :size="ha.size ?? 'small'"
-                                   v-bind="ha.routeName ? {to: {name: ha.routeName, params: ha.routeParams}} : {}"
-                                   @click="onHeaderAction(ha)">{{ $t(ha.labelKey) }}</v-btn>
-                        </template>
-                        <model-list-create-button :model="model" :disable-create="genericModel.model.disableCreate" compact @change="loadItems({page: page}); loadStats()" />
-                    </v-card-text>
-                    <template v-for="ha in visibleHeaderActions" :key="'cw-' + (ha.type === 'button' ? ha.key : 'widget')">
-                        <component v-if="ha.type === 'widget'" :is="ha.component" />
-                    </template>
-                </v-card>
-            </v-col>
-        </v-row>
-
-        <template v-else>
+        <template v-if="!selectMode && showDescription">
             <v-row>
                 <v-col>
                     <v-card>
@@ -105,36 +42,94 @@
                 </v-col>
             </v-row>
         </template>
+        <!-- the actions at the top (the selection bar, or Back and the create button; the search and filter toolbar; the filter chips) are
+             one bar: it steps aside while the page scrolls down and is back on the first scroll up -->
+        <scroll-chrome-bar edge="top" tone="background">
+            <div class="d-flex flex-column ga-2 py-2">
+            <SelectionBar v-if="selectMode"
+                :selected-count="selectedItems.length"
+                @close="exitSelectMode"
+                @select-all="selectedItems = items.filter(i => !i._isLoadMore)"
+                @select-none="selectedItems = []"
+            >
+                <template #actions>
+                    <v-btn v-for="ba in genericModel.model.batchActions" :key="ba.key" variant="text" :prepend-icon="ba.icon" class="text-none" @click="handleBatchAction(ba.key)">
+                        {{ $t(ba.labelKey) }}
+                    </v-btn>
+                    <v-btn variant="text" prepend-icon="fa-solid fa-arrows-to-dot" class="text-none" @click="batchMergeDialog = true" v-if="genericModel.model.isMerge">
+                        {{ $t('Merge') }}
+                    </v-btn>
+                    <v-btn variant="text" prepend-icon="$delete" class="text-none" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete">
+                        {{ $t('Delete_All') }}
+                    </v-btn>
+                </template>
+                <template #actions-menu>
+                    <v-list-item v-for="ba in genericModel.model.batchActions" :key="ba.key" :prepend-icon="ba.icon" @click="handleBatchAction(ba.key)">
+                        {{ $t(ba.labelKey) }}
+                    </v-list-item>
+                    <v-list-item prepend-icon="fa-solid fa-arrows-to-dot" @click="batchMergeDialog = true" v-if="genericModel.model.isMerge">
+                        {{ $t('Merge') }}
+                    </v-list-item>
+                    <v-list-item prepend-icon="$delete" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete">
+                        {{ $t('Delete_All') }}
+                    </v-list-item>
+                </template>
+            </SelectionBar>
+            <v-card v-else-if="!showDescription">
+                <v-card-text class="d-flex align-center pt-2 pb-2">
+                    <v-btn variant="flat" @click="router.go(-1)" prepend-icon="fa-solid fa-arrow-left">{{ $t('Back') }}</v-btn>
+                    <v-spacer />
+                    <v-icon :icon="genericModel.model.icon" size="small" class="mr-2" />
+                    <span class="text-title-medium font-weight-medium">{{ $t(genericModel.model.localizationKey) }}</span>
+                    <v-btn
+                        v-if="genericModel.model.localizationKeyDescription"
+                        icon="fa-solid fa-circle-info"
+                        variant="plain"
+                        size="small"
+                        @click="showDescription = true"
+                    />
+                    <template v-for="ha in visibleHeaderActions" :key="ha.type === 'button' ? ha.key : 'widget'">
+                        <v-btn v-if="ha.type === 'button'" :prepend-icon="ha.icon" :color="ha.color" :size="ha.size ?? 'small'"
+                               v-bind="ha.routeName ? {to: {name: ha.routeName, params: ha.routeParams}} : {}"
+                               @click="onHeaderAction(ha)">{{ $t(ha.labelKey) }}</v-btn>
+                    </template>
+                    <model-list-create-button :model="model" :disable-create="genericModel.model.disableCreate" compact @change="loadItems({page: page}); loadStats()" />
+                </v-card-text>
+                <template v-for="ha in visibleHeaderActions" :key="'cw-' + (ha.type === 'button' ? ha.key : 'widget')">
+                    <component v-if="ha.type === 'widget'" :is="ha.component" />
+                </template>
+            </v-card>
+            <ListToolbar
+                v-if="showListToolbar"
+                v-model:query="query"
+                v-model:ordering="ordering"
+                :sort-options="genericModel.model.sortDefs ?? []"
+                :has-filters="hasEnhancedList"
+                :active-filter-count="activeFilterCount"
+                :has-multi-select="!genericModel.model.disableDelete || genericModel.model.isMerge"
+                :select-mode="selectMode"
+                :show-reset="hasActiveSearchState"
+                :disable-search="genericModel.model.disableSearch"
+                @open-filters="openSettingsPanel('filters')"
+                @open-settings="openSettingsPanel('settings')"
+                @toggle-select="selectMode = !selectMode"
+                @reset="resetAll"
+            />
+
+            <ModelListFilterChips
+                v-if="hasEnhancedList && activeFilterCount > 0"
+                :filter-defs="filterDefs"
+                :get-filter="getFilter"
+                :set-filter="setFilter"
+                :clear-filter="clearFilter"
+                :clear-all-filters="clearAllFilters"
+                :active-filter-count="activeFilterCount"
+                @open-filters="openSettingsPanel('filters')"
+            />
+            </div>
+        </scroll-chrome-bar>
         <v-row>
             <v-col>
-                <ListToolbar
-                    v-if="showListToolbar"
-                    v-model:query="query"
-                    v-model:ordering="ordering"
-                    :sort-options="genericModel.model.sortDefs ?? []"
-                    :has-filters="hasEnhancedList"
-                    :active-filter-count="activeFilterCount"
-                    :has-multi-select="!genericModel.model.disableDelete || genericModel.model.isMerge"
-                    :select-mode="selectMode"
-                    :show-reset="hasActiveSearchState"
-                    :disable-search="genericModel.model.disableSearch"
-                    @open-filters="openSettingsPanel('filters')"
-                    @open-settings="openSettingsPanel('settings')"
-                    @toggle-select="selectMode = !selectMode"
-                    @reset="resetAll"
-                />
-
-                <ModelListFilterChips
-                    v-if="hasEnhancedList && activeFilterCount > 0"
-                    :filter-defs="filterDefs"
-                    :get-filter="getFilter"
-                    :set-filter="setFilter"
-                    :clear-filter="clearFilter"
-                    :clear-all-filters="clearAllFilters"
-                    :active-filter-count="activeFilterCount"
-                    @open-filters="openSettingsPanel('filters')"
-                />
-
                 <model-list-mobile-view
                     v-if="useMobileList"
                     class="mt-2"
@@ -323,6 +318,7 @@ import ActionMenu from "@/components/common/ActionMenu.vue";
 import ModelListMobileView from "@/components/model_list/ModelListMobileView.vue";
 import ModelListStatsFooter from "@/components/model_list/ModelListStatsFooter.vue";
 import PaginationBar from "@/components/common/PaginationBar.vue";
+import ScrollChromeBar from "@/components/common/ScrollChromeBar.vue";
 import {useModelListActions} from "@/composables/modellist/useModelListActions";
 import {useModelListSettings, MODEL_LIST_SETTINGS_KEY} from "@/composables/modellist/useModelListSettings";
 import {useModelListTree, CHILD_PAGE_SIZE} from "@/composables/modellist/useModelListTree";

@@ -6,6 +6,7 @@ import { mountPage } from '@/__tests__/pages/page-mount-helper'
 import { makeUser, makeGroup, makeSpace, makeUserSpace, makeUserPreference } from '@/__tests__/factories'
 import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
 import { setTestDisplay } from '@/__tests__/testDisplay'
+import { makePageScroller, removeScroller, scrollTo } from '@/__tests__/scrollContainer'
 
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<any>()),
@@ -302,6 +303,41 @@ describe('ModelListPage', () => {
             const { stats, footer } = order(wrapper, '.stub-phone-list')
             expect(stats).toBeGreaterThanOrEqual(0)
             expect(stats).toBeLessThan(footer)
+        })
+    })
+
+    // the actions at the top of a list (Back and the create button, the search and filter toolbar, the selection bar) are one bar: it steps
+    // aside while the page scrolls down and is back on the first scroll up
+    describe('top bar', () => {
+        afterEach(removeScroller)
+
+        it('holds the toolbar, and with the description folded away the header too', async () => {
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+            await flushPromises()
+            // the description is open at first: its card is content, the toolbar alone is in the bar
+            expect(wrapper.get('.chrome-bar--top').find('.stub-list-toolbar').exists()).toBe(true)
+            expect(wrapper.get('.chrome-bar--top').text()).not.toContain('Back')
+
+            await wrapper.get('.fa-chevron-up').element.closest('button')!.click()
+            await flushPromises()
+
+            const bar = wrapper.get('.chrome-bar--top')
+            expect(bar.text()).toContain('Back')
+            expect(bar.find('.stub-list-toolbar').exists()).toBe(true)
+        })
+
+        it('collapses as one while the page scrolls down on a phone, and returns on the first scroll up', async () => {
+            setTestDisplay({ mobileBreakpoint: 9999 })
+            makePageScroller()
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, attachTo: document.body })
+            await flushPromises()
+
+            await scrollTo(300)
+            expect(wrapper.get('.chrome-bar--top').classes()).toContain('chrome-bar--collapsed')
+
+            await scrollTo(240)
+            expect(wrapper.get('.chrome-bar--top').classes()).not.toContain('chrome-bar--collapsed')
+            wrapper.unmount()
         })
     })
 })
