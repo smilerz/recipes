@@ -12,7 +12,7 @@
             <closable-help-alert :title="$t('UseUp')" :text="$t('UseUpHelp')"></closable-help-alert>
 
             <template v-for="section in sections" :key="section.key">
-                <div v-if="section.header" class="text-overline text-medium-emphasis mt-1 mb-1">{{ section.header }}</div>
+                <div v-if="section.header" class="text-label-medium text-uppercase text-medium-emphasis mt-1 mb-1">{{ section.header }}</div>
                 <v-btn v-if="section.expandable" variant="text" size="small" prepend-icon="fa-solid fa-boxes-stacked"
                        class="mb-2" @click="showAll = true">
                     {{ $t('ShowWholePantry', {count: section.expandable}) }}
@@ -30,7 +30,7 @@
                                              density="compact" hide-details variant="plain" class="font-weight-medium substitute-picker"
                                              :menu-props="{maxHeight: 300}"></v-autocomplete>
                             <div v-else class="font-weight-medium text-truncate">{{ row.food.name }}</div>
-                            <div class="text-caption text-medium-emphasis">
+                            <div class="text-body-small text-medium-emphasis">
                                 {{ $t('InStock') }}: {{ row.original }} {{ row.unit?.name || '' }}
                                 <span v-if="rowChanged(row)" class="text-warning">
                                     → {{ row.amount }} {{ (row.newUnit ?? row.unit)?.name || '' }}
@@ -42,7 +42,7 @@
                                     :color="skipShopping.has(row.food.id!) ? undefined : 'success'" @click="toggleShopping(row.food.id!)">
                                 {{ $t(skipShopping.has(row.food.id!) ? 'NotAddedToList' : 'AddsToShoppingList') }}
                             </v-chip>
-                            <div v-if="row.substituteFor" class="text-caption text-info text-truncate">
+                            <div v-if="row.substituteFor" class="text-body-small text-info text-truncate">
                                 {{ $t('UsedAsSubstituteFor', {food: row.substituteFor}) }}
                             </div>
                         </div>

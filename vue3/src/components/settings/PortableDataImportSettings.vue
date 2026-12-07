@@ -1,5 +1,5 @@
 <template>
-    <p class="text-h6">{{ $t('PortableDataImport') }}</p>
+    <p class="text-title-large">{{ $t('PortableDataImport') }}</p>
     <v-divider></v-divider>
 
     <v-stepper v-model="stepper" class="mt-2" flat>

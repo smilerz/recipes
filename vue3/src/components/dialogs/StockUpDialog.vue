@@ -21,7 +21,7 @@
                 </v-btn>
             </div>
             <template v-for="group in groupedRows" :key="group.key">
-                <div v-if="group.label" class="text-caption text-medium-emphasis mt-2 mb-1 px-1">{{ group.label }}</div>
+                <div v-if="group.label" class="text-body-small text-medium-emphasis mt-2 mb-1 px-1">{{ group.label }}</div>
                 <v-card v-for="row in group.rows" :key="`${row.food.id}-${row.unit?.id ?? 'none'}`" border class="mb-2">
                 <v-card-text class="pb-1">
                     <div class="d-flex align-center">
@@ -53,7 +53,7 @@
                 </v-card-text>
                 </v-card>
             </template>
-            <div v-if="olderCount > 0" class="text-caption text-medium-emphasis text-center mt-2" data-test="stock-up-older-not-shown">
+            <div v-if="olderCount > 0" class="text-body-small text-medium-emphasis text-center mt-2" data-test="stock-up-older-not-shown">
                 {{ $t('StockUpOlderNotShown', {count: olderCount}) }}
             </div>
             <expiry-preset-dialog v-model="freezerDialog" v-model:date="freezerDate"></expiry-preset-dialog>

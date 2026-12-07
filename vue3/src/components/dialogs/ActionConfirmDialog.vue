@@ -3,7 +3,7 @@
         <v-card :loading="loading">
             <v-closable-card-title :title="title" :icon="icon" v-model="dialog" />
 
-            <v-card-text v-if="message" class="pb-2 text-body-1">{{ message }}</v-card-text>
+            <v-card-text v-if="message" class="pb-2 text-body-large">{{ message }}</v-card-text>
 
             <v-card-text v-if="selectOptions.length > 0" class="pb-2">
                 <v-select
@@ -28,7 +28,7 @@
                             class="me-2"
                         />
                     </template>
-                    <v-list-item-title class="text-body-2 font-italic">{{ allSelected ? $t('DeselectAll') : $t('SelectAll') }}</v-list-item-title>
+                    <v-list-item-title class="text-body-medium font-italic">{{ allSelected ? $t('DeselectAll') : $t('SelectAll') }}</v-list-item-title>
                 </v-list-item>
                 <v-divider v-if="selectable && selectableEntryIds.length > 1" />
                 <v-list-item v-for="(entry, idx) in entries" :key="idx" :prepend-icon="selectable ? undefined : entry.icon">

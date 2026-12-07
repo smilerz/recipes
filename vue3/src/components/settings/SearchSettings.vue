@@ -1,6 +1,6 @@
 <template>
     <v-form>
-        <p class="text-h6">{{ $t('Search') }}</p>
+        <p class="text-title-large">{{ $t('Search') }}</p>
         <v-divider class="mb-3"></v-divider>
 
         <v-alert variant="tonal" color="warning" :text="$t('SearchSettingsWarning')"></v-alert>
@@ -17,7 +17,7 @@
             </template>
         </v-card>
 
-        <p class="text-h6 mt-4">{{ $t('Advanced Search Settings') }}</p>
+        <p class="text-title-large mt-4">{{ $t('Advanced Search Settings') }}</p>
         <v-divider class="mb-3"></v-divider>
 
         <v-form v-if="searchPreferences">

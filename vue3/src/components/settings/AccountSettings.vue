@@ -1,6 +1,6 @@
 <template>
     <v-form>
-        <p class="text-h6">{{ $t('Profile') }}</p>
+        <p class="text-title-large">{{ $t('Profile') }}</p>
         <v-divider class="mb-3"></v-divider>
 
         <thank-you-note></thank-you-note>
@@ -11,7 +11,7 @@
         <div class="d-flex align-center ga-4 mb-3">
             <v-avatar size="64" color="primary">
                 <v-img v-if="userPrefs.userSettings.image?.preview" :src="userPrefs.userSettings.image.preview" />
-                <span v-else class="text-h5">{{ userPrefs.userSettings.user.displayName?.charAt(0) }}</span>
+                <span v-else class="text-headline-small">{{ userPrefs.userSettings.user.displayName?.charAt(0) }}</span>
             </v-avatar>
             <div class="flex-grow-1">
                 <user-file-field v-model="userPrefs.userSettings.image" :label="$t('Avatar')" />
@@ -22,7 +22,7 @@
         <v-text-field :label="$t('Last_name')" v-model="user.lastName"></v-text-field>
         <v-btn color="success" prepend-icon="$save" @click="save()">{{ $t('Save') }}</v-btn>
 
-        <p class="text-h6 mt-3">{{ $t('Account') }}</p>
+        <p class="text-title-large mt-3">{{ $t('Account') }}</p>
         <v-divider class="mb-3"></v-divider>
         <v-btn color="primary" class="mt-1" :href="getDjangoUrl('accounts/email/')" target="_blank">{{ $t('Manage_Emails') }}</v-btn>
         <br/>
@@ -33,7 +33,7 @@
         <v-btn color="primary" class="mt-1" :href="getDjangoUrl('accounts/sessions/')" target="_blank">{{ $t('Manage_Sessions') }}</v-btn>
         <br/>
 
-        <p class="text-h6 mt-3">{{ $t('DeviceSettings') }}</p>
+        <p class="text-title-large mt-3">{{ $t('DeviceSettings') }}</p>
         <closable-help-alert class="mt-2 mb-2" :title="$t('Help')" :text="$t('DeviceSettingsHelp')"></closable-help-alert>
 
         <v-btn @click="useUserPreferenceStore().resetDeviceSettings()" color="warning">{{ $t('Reset') }}</v-btn>  <br/>

@@ -1,5 +1,5 @@
 <template>
-    <div class="d-flex align-center flex-wrap ga-2 text-body-2 text-medium-emphasis" data-test="link-token-details">
+    <div class="d-flex align-center flex-wrap ga-2 text-body-medium text-medium-emphasis" data-test="link-token-details">
         <span v-if="props.created" data-test="link-created">{{ $t('LinkCreated', {date: formatDate(props.created)}) }}</span>
         <span v-if="props.expires" data-test="link-expires">{{ $t('ExpiresOn', {date: formatDate(props.expires)}) }}</span>
         <v-spacer></v-spacer>

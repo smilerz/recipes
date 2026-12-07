@@ -53,7 +53,7 @@
                                data-test="add-pantry-chip" @click.stop="addToPantry">
                             {{ $t('AddToPantry') }}
                         </v-btn>
-                        <span v-else class="text-success text-caption text-no-wrap">
+                        <span v-else class="text-success text-body-small text-no-wrap">
                             <v-icon icon="fa-solid fa-check" size="small"></v-icon> {{ $t('InPantry') }}
                         </span>
                     </span>

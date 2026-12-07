@@ -70,7 +70,7 @@
                         {{ tab.label }}
                     </v-tab>
                 </v-tabs>
-                <span v-else class="text-subtitle-2 px-4 flex-grow-1">{{ tabs[0]?.label }}</span>
+                <span v-else class="text-title-small px-4 flex-grow-1">{{ tabs[0]?.label }}</span>
             </v-card-title>
 
             <v-divider />

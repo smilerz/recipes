@@ -17,9 +17,9 @@
             <v-stepper-window>
                 <v-stepper-window-item value="1">
                     <v-card flat>
-                        <v-card-title class="text-h4">{{ $t('WelcometoTandoor') }} <span class="text-tandoor">{{useUserPreferenceStore().userSettings.user.displayName}}</span></v-card-title>
+                        <v-card-title class="text-headline-large">{{ $t('WelcometoTandoor') }} <span class="text-tandoor">{{useUserPreferenceStore().userSettings.user.displayName}}</span></v-card-title>
                         <v-card-text v-if="space">
-                            <p class="text-subtitle-1 mb-4">{{ $t('WelcomeSettingsHelp') }}</p>
+                            <p class="text-title-medium mb-4">{{ $t('WelcomeSettingsHelp') }}</p>
 
                             <v-text-field v-model="space.name" :label="$t('Name')"></v-text-field>
 
@@ -68,28 +68,28 @@
                     <v-card flat>
                         <v-card-text class="text-center">
                             <v-card variant="outlined">
-                                <v-card-title class="text-h4 pb-0 mb-0 text-center">{{ $t('Space') }}</v-card-title>
-                                <v-card-subtitle class="text-subtitle-1 text-center mb-4 text-wrap">{{ $t('SpaceHelp') }}</v-card-subtitle>
+                                <v-card-title class="text-headline-large pb-0 mb-0 text-center">{{ $t('Space') }}</v-card-title>
+                                <v-card-subtitle class="text-title-medium text-center mb-4 text-wrap">{{ $t('SpaceHelp') }}</v-card-subtitle>
                                 <v-card-text>
                                     <v-row>
                                         <v-col class="text-center" v-for="model in [TRecipe, TFood, TUnit, TSupermarket, TKeyword]">
                                             <v-icon :icon="model.icon" size="x-large"></v-icon>
-                                            <p class="text-h6">{{ $t(model.localizationKey) }}</p>
+                                            <p class="text-title-large">{{ $t(model.localizationKey) }}</p>
                                         </v-col>
                                         <v-col class="text-center">
                                             <v-icon icon="fa-solid fa-ellipsis" size="x-large"></v-icon>
-                                            <p class="text-h6">{{ $t('More') }}</p>
+                                            <p class="text-title-large">{{ $t('More') }}</p>
                                         </v-col>
                                     </v-row>
 
                                     <div class="border-md border-opacity-75 border-dotted rounded mt-5 w-md-75 ml-auto mr-auto">
-                                        <v-card-subtitle class="text-subtitle-1 text-center mb-4 mt-2 text-wrap">
+                                        <v-card-subtitle class="text-title-medium text-center mb-4 mt-2 text-wrap">
                                             {{ $t('SpaceHouseholdHelp') }}
                                         </v-card-subtitle>
                                         <v-row>
                                             <v-col class="text-center" v-for="model in [TMealPlan, TShoppingListEntry, TInventoryEntry]">
                                                 <v-icon :icon="model.icon" size="x-large"></v-icon>
-                                                <p class="text-h6">{{ $t(model.localizationKey) }}</p>
+                                                <p class="text-title-large">{{ $t(model.localizationKey) }}</p>
                                             </v-col>
                                         </v-row>
                                     </div>

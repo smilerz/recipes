@@ -46,7 +46,7 @@
                 </v-list-item>
                 <template v-if="substitutesExpanded">
                     <v-list-item v-for="sub in allSubstitutes" :key="sub.id" class="pl-8" density="compact">
-                        <v-list-item-title class="text-body-2">{{ sub.name }}</v-list-item-title>
+                        <v-list-item-title class="text-body-medium">{{ sub.name }}</v-list-item-title>
                     </v-list-item>
                 </template>
 

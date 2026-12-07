@@ -1,6 +1,6 @@
 <template>
     <v-form>
-        <p class="text-h6">{{ $t('Home') }}</p>
+        <p class="text-title-large">{{ $t('Home') }}</p>
         <v-divider class="mb-3" />
 
         <!-- Default page -->
@@ -17,10 +17,10 @@
         />
 
         <!-- Meal Plan toggle -->
-        <v-label class="text-overline text-medium-emphasis d-block mb-1">{{ $t('Meal_Plan') }}</v-label>
+        <v-label class="text-label-medium text-uppercase text-medium-emphasis d-block mb-1">{{ $t('Meal_Plan') }}</v-label>
         <v-card variant="outlined" class="d-flex align-center ga-2 pa-3 mb-2">
             <v-icon icon="fa-solid fa-calendar-days" size="small" />
-            <span class="text-body-2 font-weight-medium flex-grow-1">{{ $t('show_meal_plan_on_home') }}</span>
+            <span class="text-body-medium font-weight-medium flex-grow-1">{{ $t('show_meal_plan_on_home') }}</span>
             <v-switch
                 v-model="showMealPlan"
                 density="compact"
@@ -31,8 +31,8 @@
         </v-card>
 
         <!-- Recipe Sections -->
-        <v-label class="text-overline text-medium-emphasis d-block mb-1 mt-4">{{ $t('Sections') }}</v-label>
-        <p class="text-body-2 text-medium-emphasis mb-2">{{ $t('home_sections_help') }}</p>
+        <v-label class="text-label-medium text-uppercase text-medium-emphasis d-block mb-1 mt-4">{{ $t('Sections') }}</v-label>
+        <p class="text-body-medium text-medium-emphasis mb-2">{{ $t('home_sections_help') }}</p>
 
         <VueDraggable
             v-model="localSections"
@@ -52,8 +52,8 @@
                 />
 
                 <div class="flex-grow-1 d-flex flex-column ga-1" style="min-height: 48px" @click.stop @mousedown.stop>
-                    <span class="text-body-2 font-weight-medium">{{ modeLabel(section.mode) }}</span>
-                    <span class="text-caption text-medium-emphasis">{{ modeDescription(section.mode) }}</span>
+                    <span class="text-body-medium font-weight-medium">{{ modeLabel(section.mode) }}</span>
+                    <span class="text-body-small text-medium-emphasis">{{ modeDescription(section.mode) }}</span>
 
                     <div v-if="MODEL_FOR_MODE[section.mode]" style="max-width: 280px">
                         <model-select

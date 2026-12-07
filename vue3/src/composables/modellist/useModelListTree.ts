@@ -194,7 +194,7 @@ export function useModelListTree(
             return h('div', {class: 'd-flex align-center', style: {paddingLeft: `${depth * step}px`}}, [
                 h('button', {
                     type: 'button',
-                    class: 'text-primary text-caption font-weight-medium',
+                    class: 'text-primary text-body-small font-weight-medium',
                     style: {cursor: 'pointer', appearance: 'none', border: 'none', background: 'none', padding: '4px 8px'},
                     disabled: isLoading,
                     'aria-label': t('Load_More'),

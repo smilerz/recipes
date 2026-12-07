@@ -1,7 +1,7 @@
 <template>
     <div>
         <button
-            class="collapsible-header text-subtitle-2 font-weight-bold text-uppercase px-4 py-2 d-flex align-center w-100 text-start"
+            class="collapsible-header text-title-small font-weight-bold text-uppercase px-4 py-2 d-flex align-center w-100 text-start"
             :aria-expanded="isOpen"
             @click="isOpen = !isOpen"
         >

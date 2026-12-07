@@ -66,7 +66,7 @@
         </template>
 
         <template v-if="hasMoreItems && !loading" #append-item>
-            <v-list-item class="text-disabled font-italic text-caption" :title="$t('ModelSelectResultsHelp')"></v-list-item>
+            <v-list-item class="text-disabled font-italic text-body-small" :title="$t('ModelSelectResultsHelp')"></v-list-item>
         </template>
     </v-autocomplete>
 </template>

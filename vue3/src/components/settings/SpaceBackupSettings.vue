@@ -1,5 +1,5 @@
 <template>
-    <p class="text-h6">{{ $t('Backup') }}</p>
+    <p class="text-title-large">{{ $t('Backup') }}</p>
     <v-divider></v-divider>
     <closable-help-alert class="mt-2" :title="$t('Help')" :text="$t('SpaceBackupHelp')"></closable-help-alert>
 
@@ -50,7 +50,7 @@
                 </v-table>
 
                 <template v-if="restorePreview.users.length > 0">
-                    <p class="text-subtitle-2 mt-4">{{ $t('UserReLink') }}</p>
+                    <p class="text-title-small mt-4">{{ $t('UserReLink') }}</p>
                     <v-table density="compact">
                         <tbody>
                         <tr v-for="u in restorePreview.users" :key="u.username">

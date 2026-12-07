@@ -31,7 +31,7 @@
         <section v-for="day in days" :key="day.key" class="agenda-day" data-test="agenda-day" :data-date="day.key" :data-today="day.isToday ? 'true' : 'false'">
             <!-- today is set apart by colour and weight, not by a word; assistive tech gets it as the current date -->
             <header class="agenda-day-header d-flex align-center px-3" :aria-current="day.isToday ? 'date' : undefined">
-                <span class="text-subtitle-1" :class="day.isToday ? 'text-primary font-weight-bold' : 'font-weight-medium'">{{ dayLabel(day.date) }}</span>
+                <span class="text-title-medium" :class="day.isToday ? 'text-primary font-weight-bold' : 'font-weight-medium'">{{ dayLabel(day.date) }}</span>
                 <v-spacer></v-spacer>
                 <v-btn icon="$create" size="small" variant="text" :aria-label="$t('AgendaAddEntryFor', {date: dayLabel(day.date)})" data-test="agenda-add"
                        @click="emit('add', day.date)"></v-btn>
@@ -47,7 +47,7 @@
                               data-test="agenda-entry-photo"></recipe-image>
                 <div class="flex-grow-1 py-2 agenda-entry-text">
                     <div>{{ entry.title }}</div>
-                    <div v-if="entry.range" class="text-caption text-medium-emphasis" data-test="agenda-entry-range">
+                    <div v-if="entry.range" class="text-body-small text-medium-emphasis" data-test="agenda-entry-range">
                         {{ shortDate(entry.range.from) }} – {{ shortDate(entry.range.to) }}
                     </div>
                 </div>

@@ -12,7 +12,7 @@
            </template>
 
            <v-card v-else data-test="recipe-not-found" variant="flat" class="mt-md-4 text-center pa-8">
-               <div class="text-h6 mb-4">{{ loadError === 'notfound' ? $t('NotFound') : $t('err_fetching_resource') }}</div>
+               <div class="text-title-large mb-4">{{ loadError === 'notfound' ? $t('NotFound') : $t('err_fetching_resource') }}</div>
                <v-btn :to="{name: 'SearchPage'}" color="primary" variant="tonal">{{ $t('Recipes') }}</v-btn>
            </v-card>
         </v-defaults-provider>

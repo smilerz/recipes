@@ -1,6 +1,6 @@
 <template>
     <v-form>
-        <p class="text-h6">{{ $t('Shopping_list') }}</p>
+        <p class="text-title-large">{{ $t('Shopping_list') }}</p>
         <v-divider class="mb-3"></v-divider>
 
         <closable-help-alert :text="$t('HouseholdHelp')" :title="$t('Household')"></closable-help-alert>

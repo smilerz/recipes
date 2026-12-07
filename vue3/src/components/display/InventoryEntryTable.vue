@@ -10,7 +10,7 @@
 
         <template v-for="group in groups" :key="group.key">
             <div v-if="group.items.length" class="mb-6">
-                <div class="text-overline text-medium-emphasis px-1 mb-1">{{ group.title }}</div>
+                <div class="text-label-medium text-uppercase text-medium-emphasis px-1 mb-1">{{ group.title }}</div>
 
                 <!-- desktop -->
                 <v-table v-if="!mobile" density="comfortable">
@@ -35,7 +35,7 @@
                             <td>
                                 {{ item.inventoryLocation.name }}
                                 <v-icon v-if="item.inventoryLocation.isFreezer" icon="fa-solid fa-snowflake" size="x-small" class="ms-1"></v-icon>
-                                <span v-if="item.subLocation" class="text-body-2 text-disabled">· {{ item.subLocation }}</span>
+                                <span v-if="item.subLocation" class="text-body-medium text-disabled">· {{ item.subLocation }}</span>
                             </td>
                             <td>
                                 <v-chip v-if="effectiveExpires(item)" size="small" label :color="expiryColor(expiryStatus(effectiveExpires(item), now))">

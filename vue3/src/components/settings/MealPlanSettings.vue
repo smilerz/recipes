@@ -1,6 +1,6 @@
 <template>
     <v-form>
-        <p class="text-h6">{{ $t('Meal_Plan') }}</p>
+        <p class="text-title-large">{{ $t('Meal_Plan') }}</p>
         <v-divider class="mb-3"></v-divider>
 
         <closable-help-alert :text="$t('HouseholdHelp')" :title="$t('Household')"></closable-help-alert>
@@ -9,7 +9,7 @@
 
         <v-btn class="mt-3" color="success" @click="useUserPreferenceStore().updateUserSettings()" prepend-icon="$save">{{ $t('Save') }}</v-btn>
 
-        <p class="text-h6 mt-2">{{ $t('DeviceSettings') }}</p>
+        <p class="text-title-large mt-2">{{ $t('DeviceSettings') }}</p>
         <v-divider></v-divider>
         <closable-help-alert class="mt-2 mb-2" :title="$t('Help')" :text="$t('DeviceSettingsHelp')"></closable-help-alert>
 

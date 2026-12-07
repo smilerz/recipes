@@ -2,7 +2,7 @@
     <v-card v-bind="$attrs" class="pa-2" style="overflow: visible">
         <div class="d-flex align-center" style="min-height: 32px">
             <v-badge :model-value="totalCount > 0" :content="totalCount" color="primary" inline>
-                <span class="text-subtitle-2 flex-shrink-0">{{ label }}</span>
+                <span class="text-title-small flex-shrink-0">{{ label }}</span>
             </v-badge>
             <v-spacer />
             <template v-if="expandable">

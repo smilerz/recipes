@@ -33,7 +33,7 @@
                         <model-select :label="$t('Category')" v-model="editingObj.supermarketCategory" model="SupermarketCategory" allow-create></model-select>
                         <model-select :label="$t('ShoppingList')" :hint="$t('DefaultShoppingListHelp')" v-model="editingObj.shoppingLists" model="ShoppingList" mode="tags" allow-create></model-select>
 
-                        <div class="text-caption text-medium-emphasis mb-1">{{ $t('ShelfLife') }}</div>
+                        <div class="text-body-small text-medium-emphasis mb-1">{{ $t('ShelfLife') }}</div>
 
                         <v-row density="compact" align="center">
                             <v-col cols="7">
@@ -187,7 +187,7 @@
                     <hierarchy-editor v-model="editingObj" :model="modelClass.model.name"></hierarchy-editor>
 
                     <v-divider class="my-4" />
-                    <div class="text-caption text-medium-emphasis mb-2">
+                    <div class="text-body-small text-medium-emphasis mb-2">
                         <v-icon size="x-small" class="mr-1" icon="fa-solid fa-location-crosshairs" />
                         {{ $t('Settings') }}: <strong>{{ editingObj.name }}</strong>
                     </div>

@@ -5,7 +5,7 @@
         </template>
 
         <div class="d-flex flex-column w-100">
-            <label v-if="label" class="v-label text-caption mb-1">{{ label }}</label>
+            <label v-if="label" class="v-label text-body-small mb-1">{{ label }}</label>
             <v-rating v-model="model" :readonly="readonly"></v-rating>
         </div>
 

@@ -17,7 +17,7 @@
                         <td v-if="item.type === 'recipe'" colspan="4" class="py-1">
                             <div class="d-flex align-center">
                                 <span class="flex-grow-1 font-weight-medium">{{ item.row!.stepNumber ? $t('StepRecipeRow', {n: item.row!.stepNumber, name: item.row!.recipe.name}) : item.row!.recipe.name }}</span>
-                                <span v-if="item.row!.locked" class="text-caption text-medium-emphasis me-2">{{ $t('AlreadyPlanned') }}</span>
+                                <span v-if="item.row!.locked" class="text-body-small text-medium-emphasis me-2">{{ $t('AlreadyPlanned') }}</span>
                                 <prep-toggle-button :model-value="item.row!.on" :kind="item.row!.kind" :name="item.row!.recipe.name" :disabled="item.row!.locked"
                                                     @update:model-value="setMake(item.row!.recipe.id!, $event)"></prep-toggle-button>
                             </div>
@@ -46,7 +46,7 @@
                                                       :earliest-expiry="item.entry!.food?.earliestExpiry" size="x-small" class="ml-1"></pantry-jar-indicator>
                                 <v-icon v-else-if="item.entry!.food?.substituteOnhand" icon="fa-solid fa-right-left" color="warning" size="x-small" class="ml-1"
                                         :aria-label="substituteAvailableLabel(item.entry!.food, $t)"></v-icon>
-                                <span v-if="!parseBooleanAnnotation(item.entry!.food?.inInventory) && item.entry!.food?.substituteOnhand" class="text-caption text-medium-emphasis ml-1">
+                                <span v-if="!parseBooleanAnnotation(item.entry!.food?.inInventory) && item.entry!.food?.substituteOnhand" class="text-body-small text-medium-emphasis ml-1">
                                     ({{ item.entry!.food?.availableSubstitutes?.[0]?.name }})
                                 </span>
                                 </span>

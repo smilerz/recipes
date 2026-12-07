@@ -1,7 +1,7 @@
 <template>
     <div class="pa-4">
         <!-- Parent + Remove Parent (tightly grouped) -->
-        <v-label class="text-overline text-medium-emphasis d-block mb-2">
+        <v-label class="text-label-medium text-uppercase text-medium-emphasis d-block mb-2">
             {{ $t('Parent') }}
         </v-label>
         <model-select
@@ -38,7 +38,7 @@
         </v-btn>
 
         <!-- Add Child -->
-        <v-label class="text-overline text-medium-emphasis d-block mb-2">
+        <v-label class="text-label-medium text-uppercase text-medium-emphasis d-block mb-2">
             {{ $t('AddChild') }}
         </v-label>
         <model-select
@@ -62,7 +62,7 @@
         </model-select>
 
         <!-- Merge -->
-        <v-label class="text-overline text-medium-emphasis d-block mb-2">
+        <v-label class="text-label-medium text-uppercase text-medium-emphasis d-block mb-2">
             {{ $t('Merge') }}
         </v-label>
         <model-select

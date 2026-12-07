@@ -1,5 +1,5 @@
 <template>
-    <p class="text-h4">{{ $t('Open_Data_Import') }}</p>
+    <p class="text-headline-large">{{ $t('Open_Data_Import') }}</p>
     <v-divider></v-divider>
 
     <v-alert v-if="permissionDenied" data-test="open-data-permission-denied" type="warning" variant="tonal" class="mt-4">
@@ -7,7 +7,7 @@
     </v-alert>
 
     <template v-else>
-        <p class="text-subtitle-1">{{ $t('Data_Import_Info') }} <a href="https://github.com/TandoorRecipes/open-tandoor-data" target="_blank" rel="noreferrer nofollow">{{ $t('Learn_More') }}</a></p>
+        <p class="text-title-medium">{{ $t('Data_Import_Info') }} <a href="https://github.com/TandoorRecipes/open-tandoor-data" target="_blank" rel="noreferrer nofollow">{{ $t('Learn_More') }}</a></p>
 
         <v-select :items="metadata.versions" :label="$t('Language')" class="mt-4" v-model="requestData.selectedVersion" :loading="loading"></v-select>
 

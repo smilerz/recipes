@@ -6,7 +6,7 @@
             <v-col class="py-1 order-0" cols md="auto">
                 <slot name="actions"></slot>
             </v-col>
-            <v-col class="align-center d-none d-md-flex text-h5 order-md-1">
+            <v-col class="align-center d-none d-md-flex text-headline-small order-md-1">
                 {{ DateTime.fromJSDate(props.headerProps?.displayFirstDate).toLocaleString(DateTime.DATE_MED) }} -
                 {{ DateTime.fromJSDate(props.headerProps?.displayLastDate).toLocaleString(DateTime.DATE_MED) }}
             </v-col>

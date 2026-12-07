@@ -8,7 +8,7 @@
         @update:model-value="setFilter(def.key, $event)"
     />
     <div v-else-if="def.type === 'model-select' && def.modelName" :class="wrapClass" @click.stop>
-        <span class="text-body-2 text-medium-emphasis">{{ $t(def.labelKey) }}</span>
+        <span class="text-body-medium text-medium-emphasis">{{ $t(def.labelKey) }}</span>
         <ModelSelect
             :model="def.modelName"
             :model-value="getFilter(def.key) ? Number(getFilter(def.key)) : null"

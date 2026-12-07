@@ -34,7 +34,7 @@
             <!-- Quick Actions -->
             <template v-if="actionDefs.length > 0">
                 <CollapsibleSection :label="$t('QuickActions')">
-                    <div class="text-caption px-4 text-medium-emphasis">{{ t('QuickActionsDescription_N', { n: maxQuickActions }) }}</div>
+                    <div class="text-body-small px-4 text-medium-emphasis">{{ t('QuickActionsDescription_N', { n: maxQuickActions }) }}</div>
                     <div class="d-flex flex-wrap ga-2 px-4 py-2">
                         <v-chip
                             v-for="action in actionDefs"
@@ -50,7 +50,7 @@
                             {{ $t(action.labelKey) }}
                         </v-chip>
                     </div>
-                    <div class="text-caption px-4 pb-1 text-medium-emphasis">{{ quickActionSelectedCount }}/{{ maxQuickActions }} {{ $t('Selected') }}</div>
+                    <div class="text-body-small px-4 pb-1 text-medium-emphasis">{{ quickActionSelectedCount }}/{{ maxQuickActions }} {{ $t('Selected') }}</div>
                 </CollapsibleSection>
                 <v-divider class="my-2" />
             </template>
@@ -87,7 +87,7 @@
                 <v-divider class="my-2" />
 
                 <CollapsibleSection :label="$t('Subtitle')">
-                    <div class="text-caption px-4 text-medium-emphasis">{{ $t('Subtitle_Description') }}</div>
+                    <div class="text-body-small px-4 text-medium-emphasis">{{ $t('Subtitle_Description') }}</div>
                     <div class="d-flex flex-wrap ga-2 px-4 py-2">
                         <v-chip
                             v-for="col in toggleableColumns"
@@ -103,7 +103,7 @@
                             {{ $t(col.title) }}
                         </v-chip>
                     </div>
-                    <div class="text-caption px-4 pb-1 text-medium-emphasis">{{ desktopSubtitleKeys.length }}/2 {{ $t('Selected') }}</div>
+                    <div class="text-body-small px-4 pb-1 text-medium-emphasis">{{ desktopSubtitleKeys.length }}/2 {{ $t('Selected') }}</div>
                 </CollapsibleSection>
                 <v-divider class="my-2" />
 
@@ -126,7 +126,7 @@
                 <template v-for="[group, defs] in configurableFiltersByGroup" :key="group">
                     <CollapsibleSection :label="$t(group)">
                         <div v-for="def in defs" :key="def.key" class="d-flex align-center px-4 py-1 ga-1">
-                            <span class="text-body-2 flex-grow-1">{{ $t(def.labelKey) }}</span>
+                            <span class="text-body-medium flex-grow-1">{{ $t(def.labelKey) }}</span>
                             <v-btn-toggle density="compact" multiple>
                                 <v-btn
                                     size="x-small"
@@ -202,7 +202,7 @@
 
                 <!-- Mobile: Subtitle -->
                 <CollapsibleSection :label="$t('Subtitle')">
-                    <div class="text-caption px-4 text-medium-emphasis">{{ $t('Subtitle_Description') }}</div>
+                    <div class="text-body-small px-4 text-medium-emphasis">{{ $t('Subtitle_Description') }}</div>
                     <div class="d-flex flex-wrap ga-2 px-4 py-2">
                         <v-chip
                             v-for="col in toggleableColumns"
@@ -218,7 +218,7 @@
                             {{ $t(col.title) }}
                         </v-chip>
                     </div>
-                    <div class="text-caption px-4 pb-1 text-medium-emphasis">{{ mobileSubtitleKeys.length }}/2 {{ $t('Selected') }}</div>
+                    <div class="text-body-small px-4 pb-1 text-medium-emphasis">{{ mobileSubtitleKeys.length }}/2 {{ $t('Selected') }}</div>
                 </CollapsibleSection>
 
                 <!-- Mobile: Swipe (touch only) -->
@@ -240,14 +240,14 @@
                                 <div class="d-flex px-4 py-2 ga-2">
                                     <!-- Swipe right (left-side actions) -->
                                     <div class="flex-grow-1">
-                                        <div class="text-caption text-success mb-1">{{ $t('SwipeRight') }} &rarr;</div>
+                                        <div class="text-body-small text-success mb-1">{{ $t('SwipeRight') }} &rarr;</div>
                                         <div
                                             v-for="(key, idx) in swipeRightKeys"
                                             :key="'swr-' + idx"
                                             class="d-flex align-center mb-1"
                                         >
                                             <v-icon :icon="getActionIcon(key)" size="x-small" class="mr-1" />
-                                            <span class="text-caption flex-grow-1">{{ getActionLabel(key) }}</span>
+                                            <span class="text-body-small flex-grow-1">{{ getActionLabel(key) }}</span>
                                             <v-btn
                                                 icon="fa-solid fa-xmark"
                                                 variant="plain"
@@ -272,14 +272,14 @@
 
                                     <!-- Swipe left (right-side actions) -->
                                     <div class="flex-grow-1">
-                                        <div class="text-caption text-error mb-1">&larr; {{ $t('SwipeLeft') }}</div>
+                                        <div class="text-body-small text-error mb-1">&larr; {{ $t('SwipeLeft') }}</div>
                                         <div
                                             v-for="(key, idx) in swipeLeftKeys"
                                             :key="'swl-' + idx"
                                             class="d-flex align-center mb-1"
                                         >
                                             <v-icon :icon="getActionIcon(key)" size="x-small" class="mr-1" />
-                                            <span class="text-caption flex-grow-1">{{ getActionLabel(key) }}</span>
+                                            <span class="text-body-small flex-grow-1">{{ getActionLabel(key) }}</span>
                                             <v-btn
                                                 icon="fa-solid fa-xmark"
                                                 variant="plain"

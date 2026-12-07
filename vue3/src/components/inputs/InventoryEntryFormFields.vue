@@ -28,7 +28,7 @@
     <closable-help-alert :text="$t('CodeHelp')" class="mb-2" v-if="bookingMode === 'add'"></closable-help-alert>
     <v-text-field :label="$t('Code')" v-model="form.code.value" v-if="bookingMode === 'add'"></v-text-field>
 
-    <div v-if="bookingMode === 'edit' && form.editTab.value === 'amount'" class="text-caption text-medium-emphasis mb-2 d-flex align-center justify-space-between">
+    <div v-if="bookingMode === 'edit' && form.editTab.value === 'amount'" class="text-body-small text-medium-emphasis mb-2 d-flex align-center justify-space-between">
         <span>
             {{ $t('InStock') }}: {{ form.entryOriginalAmount.value }} {{ form.entryOriginalUnit.value?.name || '' }}
             <span v-if="form.amountChanged.value" class="text-warning">→ {{ form.amount.value }} {{ form.unit.value?.name || '' }}</span>

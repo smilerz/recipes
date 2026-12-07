@@ -7,7 +7,7 @@
                 </p>
 
                 <p class="text-disabled mt-4">{{ $t('Code') }}</p>
-                <p class="text-h3 text-pre">
+                <p class="text-display-medium text-pre">
                     #{{ form.bookingConfirmEntry.value.code }}
                 </p>
 
@@ -27,7 +27,7 @@
             </p>
 
             <p class="text-disabled mt-4">{{ $t('Code') }}</p>
-            <p class="text-h3 text-pre">
+            <p class="text-display-medium text-pre">
                 #{{ form.bookingConfirmEntry.value.code }}
             </p>
 

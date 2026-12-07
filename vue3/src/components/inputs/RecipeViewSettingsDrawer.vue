@@ -17,14 +17,14 @@
                              table, which can't be shown faithfully in the narrow drawer, so on
                              desktop we rely on the labelled Overview/Steps controls below. -->
                         <div v-if="mobile" class="settings-preview mb-4">
-                            <div class="text-caption text-medium-emphasis">{{ $t('Overview') }}</div>
+                            <div class="text-body-small text-medium-emphasis">{{ $t('Overview') }}</div>
                             <div data-test="preview-summary" class="preview-pane">
                                 <IngredientsTable
                                     :model-value="previewSummary" :ingredient-factor="1" context="overview"
                                     :show-checkbox="deviceSettings.recipe_overviewShowCheckboxes" :show-actions="deviceSettings.recipe_overviewShowActions"
                                 />
                             </div>
-                            <div class="text-caption text-medium-emphasis mt-2">{{ $t('Steps') }}</div>
+                            <div class="text-body-small text-medium-emphasis mt-2">{{ $t('Steps') }}</div>
                             <div data-test="preview-detail" class="preview-pane">
                                 <IngredientsTable
                                     :model-value="previewDetail" :ingredient-factor="1" context="step"
@@ -213,7 +213,7 @@
                             hide-details density="compact" variant="outlined"
                             class="py-2"
                         />
-                        <div class="text-caption pt-2 pb-1 text-medium-emphasis">{{ $t('Menu_Items') }}</div>
+                        <div class="text-body-small pt-2 pb-1 text-medium-emphasis">{{ $t('Menu_Items') }}</div>
                         <v-checkbox
                             v-for="item in menuItemDefs"
                             :key="item.key"

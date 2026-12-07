@@ -27,14 +27,14 @@
                             <v-chip label size="small" color="success" v-if="item.bookingType == 'add'">{{ $t('Added') }}</v-chip>
                             <v-chip label size="small" color="error" v-else-if="item.bookingType == 'remove'">{{ $t('Removed') }}</v-chip>
                             <v-chip label size="small" color="info" v-else>{{ $t('Moved') }}</v-chip>
-                            <div class="text-caption text-medium-emphasis mt-1">{{ DateTime.fromJSDate(item.createdAt).toLocaleString(DateTime.DATE_MED) }}</div>
+                            <div class="text-body-small text-medium-emphasis mt-1">{{ DateTime.fromJSDate(item.createdAt).toLocaleString(DateTime.DATE_MED) }}</div>
                         </div>
                         <div class="text-end">
                             <div>
                                 <template v-if="item.oldAmount != item.newAmount">{{ $n(item.oldAmount ?? 0) }} <i class="fa-solid fa-arrow-right"></i> {{ $n(item.newAmount ?? 0) }}</template>
                                 <template v-else>{{ $n(item.newAmount ?? 0) }}</template>
                             </div>
-                            <div class="text-caption text-medium-emphasis">
+                            <div class="text-body-small text-medium-emphasis">
                                 <template v-if="item.oldInventoryLocation.id != item.newInventoryLocation.id">{{ item.oldInventoryLocation.name }} <i class="fa-solid fa-arrow-right"></i> {{ item.newInventoryLocation.name }}</template>
                                 <template v-else>{{ item.newInventoryLocation.name }}</template>
                             </div>

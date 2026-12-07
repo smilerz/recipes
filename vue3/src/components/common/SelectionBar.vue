@@ -25,7 +25,7 @@
                 </v-menu>
             </v-btn>
 
-            <span :class="mobile ? 'text-caption ml-1' : 'text-body-2 ml-2'" aria-live="polite">
+            <span :class="mobile ? 'text-body-small ml-1' : 'text-body-medium ml-2'" aria-live="polite">
                 {{ $t('Selected') }} {{ selectedCount }}
             </span>
 

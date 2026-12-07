@@ -186,11 +186,11 @@
                             <v-stepper-window-item value="image_chooser">
                                 <v-row>
                                     <v-col cols="12" md="6">
-                                        <h2 class="text-h5">{{ $t('Cover') }}</h2>
+                                        <h2 class="text-headline-small">{{ $t('Cover') }}</h2>
                                         <v-img max-height="30vh" :src="selectedImages[0]"></v-img>
                                     </v-col>
                                     <v-col cols="12" md="6">
-                                        <h2 class="text-h5">{{ $t('Available') }}</h2>
+                                        <h2 class="text-headline-small">{{ $t('Available') }}</h2>
                                         <source-image-picker :images="importResponse.images || []" v-model="selectedImages" show-cover-badge />
                                     </v-col>
                                 </v-row>

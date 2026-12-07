@@ -24,7 +24,7 @@
                         class="mx-2 my-1"
                     />
                     <div v-else-if="def.type === 'tag-select' && def.modelName" class="px-4 py-1" @click.stop>
-                        <span class="text-body-2 text-medium-emphasis">{{ $t(def.labelKey) }}</span>
+                        <span class="text-body-medium text-medium-emphasis">{{ $t(def.labelKey) }}</span>
                         <ModelSelect
                             :model="def.modelName"
                             :model-value="parseTagSelect(def.key)"

@@ -28,7 +28,7 @@
 
                 <v-card>
                     <div class="d-flex align-center">
-                    <span class="ps-2 text-h5  flex-grow-1 pa-1" style="min-width: 0" :class="{'text-truncate': !showFullRecipeName}" @click="showFullRecipeName = !showFullRecipeName">
+                    <span class="ps-2 text-headline-small  flex-grow-1 pa-1" style="min-width: 0" :class="{'text-truncate': !showFullRecipeName}" @click="showFullRecipeName = !showFullRecipeName">
                         {{ recipe.name }}
                     </span>
                         <recipe-context-menu :recipe="recipe" :servings="servings" context="view" ref="contextMenuRef" v-if="useUserPreferenceStore().isAuthenticated"
@@ -46,7 +46,7 @@
 
             <v-card class="mt-1" v-if="deviceSettings.recipe_showTimeChips || deviceSettings.recipe_showServings">
                 <v-container>
-                    <v-row class="text-center text-body-2">
+                    <v-row class="text-center text-body-medium">
                         <v-col class="pt-1 pb-1" v-if="deviceSettings.recipe_showTimeChips">
                             <i class="fas fa-cogs fa-fw mr-1"></i> {{ recipe.workingTime }} min<br/>
                             <div class="text-grey">{{ $t('WorkingTime') }}</div>
@@ -111,7 +111,7 @@
 
                         </v-card-text>
 
-                        <v-row class="text-center text-body-2 mb-1 flex-grow-0" v-if="deviceSettings.recipe_showTimeChips || deviceSettings.recipe_showServings">
+                        <v-row class="text-center text-body-medium mb-1 flex-grow-0" v-if="deviceSettings.recipe_showTimeChips || deviceSettings.recipe_showServings">
                             <v-col v-if="deviceSettings.recipe_showTimeChips">
                                 <i class="fas fa-cogs fa-fw mr-1"></i> {{ recipe.workingTime }} {{ $t('min') }}<br/>
                                 <div class="text-grey">{{ $t('WorkingTime') }}</div>

@@ -12,7 +12,7 @@
                     class="px-0"
                     density="compact"
                 >
-                    <v-list-item-title class="text-body-2">
+                    <v-list-item-title class="text-body-medium">
                         {{ entryLabel(entry) }}
                     </v-list-item-title>
                     <template #append>
@@ -29,7 +29,7 @@
                     </template>
                 </v-list-item>
             </v-list>
-            <p v-else class="text-body-2 text-medium-emphasis mb-3">{{ $t('NoEntries') }}</p>
+            <p v-else class="text-body-medium text-medium-emphasis mb-3">{{ $t('NoEntries') }}</p>
             <v-divider class="mb-3" />
         </template>
 

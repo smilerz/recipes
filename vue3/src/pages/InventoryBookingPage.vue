@@ -90,7 +90,7 @@
                             </template>
                             <template #item.inventoryLocation="{ item }">
                                 {{ item.inventoryLocation.name }}
-                                <span class="text-body-2 text-disabled">
+                                <span class="text-body-medium text-disabled">
                                     <br/>
                                 {{ item.subLocation }}
                                 </span>

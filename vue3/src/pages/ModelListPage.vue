@@ -41,7 +41,7 @@
                         <v-btn variant="flat" @click="router.go(-1)" prepend-icon="fa-solid fa-arrow-left">{{ $t('Back') }}</v-btn>
                         <v-spacer />
                         <v-icon :icon="genericModel.model.icon" size="small" class="mr-2" />
-                        <span class="text-subtitle-1 font-weight-medium">{{ $t(genericModel.model.localizationKey) }}</span>
+                        <span class="text-title-medium font-weight-medium">{{ $t(genericModel.model.localizationKey) }}</span>
                         <v-btn
                             v-if="genericModel.model.localizationKeyDescription"
                             icon="fa-solid fa-circle-info"
@@ -597,7 +597,7 @@ function renderNameContent(item: ModelItem, col: ModelTableHeaders) {
     if (treeActive.value && !effectiveTreeActive.value) {
         const path = getAncestorPath(item)
         if (path) {
-            lines.push(h('span', {class: 'text-caption text-disabled text-truncate'}, path))
+            lines.push(h('span', {class: 'text-body-small text-disabled text-truncate'}, path))
         }
     }
 
@@ -612,7 +612,7 @@ function renderNameContent(item: ModelItem, col: ModelTableHeaders) {
                 children.push(part.text)
             }
         })
-        lines.push(h('span', {class: 'text-caption text-medium-emphasis text-truncate'}, children))
+        lines.push(h('span', {class: 'text-body-small text-medium-emphasis text-truncate'}, children))
     }
 
     if (lines.length === 1) return renderer

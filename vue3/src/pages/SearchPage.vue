@@ -200,8 +200,8 @@
             <v-col cols="12" md="6" offset-md="3">
                 <v-card class="pa-6 text-center" variant="outlined">
                     <v-icon size="64" color="grey" icon="fa-solid fa-utensils" class="mb-3" />
-                    <div class="text-h6 mb-2">{{ $t('NoRecipesMatch') }}</div>
-                    <div class="text-body-2 text-medium-emphasis mb-4">{{ $t('NoRecipesMatchHint') }}</div>
+                    <div class="text-title-large mb-2">{{ $t('NoRecipesMatch') }}</div>
+                    <div class="text-body-medium text-medium-emphasis mb-4">{{ $t('NoRecipesMatchHint') }}</div>
                     <v-btn
                         data-test="empty-state-reset"
                         color="primary"
@@ -329,7 +329,7 @@
                 </div>
 
                 <div class="d-flex align-center px-4 py-1 ga-1">
-                    <span class="text-body-2 flex-grow-1">{{ $t('View') }}</span>
+                    <span class="text-body-medium flex-grow-1">{{ $t('View') }}</span>
                     <v-btn-toggle density="compact" mandatory color="primary"
                         :model-value="useUserPreferenceStore().deviceSettings.search_viewMode"
                         @update:model-value="useUserPreferenceStore().deviceSettings.search_viewMode = $event">
@@ -339,7 +339,7 @@
                 </div>
 
                 <div class="d-flex align-center px-4 py-1 ga-1">
-                    <span class="text-body-2 flex-grow-1">{{ $t('SavedSearch') }}</span>
+                    <span class="text-body-medium flex-grow-1">{{ $t('SavedSearch') }}</span>
                     <v-btn-toggle density="compact" mandatory color="primary" :model-value="savedSearchInline ? 'page' : 'panel'" @update:model-value="savedSearchInline = $event === 'page'">
                         <v-btn value="page" size="x-small">{{ $t('Page') }}</v-btn>
                         <v-btn value="panel" size="x-small">{{ $t('Panel') }}</v-btn>
@@ -352,7 +352,7 @@
                 <template v-for="[group, defs] in configurableFiltersByGroup" :key="group">
                     <CollapsibleSection :label="$t(group)">
                         <div v-for="def in defs" :key="def.key" class="d-flex align-center px-4 py-1 ga-1">
-                            <span class="text-body-2 flex-grow-1">{{ $t(def.labelKey) }}</span>
+                            <span class="text-body-medium flex-grow-1">{{ $t(def.labelKey) }}</span>
                             <!-- Page and Panel are independent placements (both/either/neither),
                                  so a multiple v-btn-toggle driven by model-value — matching the
                                  View / Saved Search toggles above — stays compact and highlights

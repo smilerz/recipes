@@ -53,7 +53,7 @@
 
                 </v-tabs-window-item>
                 <v-tabs-window-item value="ai">
-                    <p class="text-disabled font-italic text-body-2">
+                    <p class="text-disabled font-italic text-body-medium">
                         <span v-if="useUserPreferenceStore().serverSettings.hosted">
                             {{ $t('AISettingsHostedHelp') }}
                         </span>

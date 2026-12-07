@@ -11,7 +11,7 @@
         <v-list density="compact">
             <v-list-item v-for="s in TOKEN_SCOPES" :key="s.scope">
                 <v-list-item-title class="font-weight-bold">{{ $t(s.nameKey) }}</v-list-item-title>
-                <div class="text-body-2 text-medium-emphasis text-wrap">{{ $t(s.helpKey) }}</div>
+                <div class="text-body-medium text-medium-emphasis text-wrap">{{ $t(s.helpKey) }}</div>
             </v-list-item>
         </v-list>
 

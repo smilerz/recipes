@@ -149,7 +149,7 @@
                 </div>
                 <v-card-title class="d-flex align-center py-1">
                     <v-icon start size="small" :icon="genericModel ? genericModel.model.icon : ''" />
-                    <span class="text-subtitle-1">{{ (tree.selectedItem.value as any)?.name }}</span>
+                    <span class="text-title-medium">{{ (tree.selectedItem.value as any)?.name }}</span>
                     <v-spacer />
                     <v-btn
                         icon="$help"

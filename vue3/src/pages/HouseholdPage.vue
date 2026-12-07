@@ -1,11 +1,11 @@
 <template>
     <v-container>
         <v-card>
-            <v-card-title class="text-h5">
+            <v-card-title class="text-headline-small">
                 <v-icon :icon="THousehold.icon" size="small" class="mr-3"></v-icon>
                 {{ $t('Households') }}
             </v-card-title>
-            <v-card-text class="text-body-1">
+            <v-card-text class="text-body-large">
                 <p>{{ $t('HouseholdSetup1') }}</p>
                 <p class="mt-2">{{ $t('HouseholdSetup2') }}</p>
                 <p class="mt-2">{{ $t('HouseholdSetup3') }}</p>

@@ -1,7 +1,7 @@
 <template>
     <v-form>
         <div class="d-flex align-center">
-            <p class="text-h6">{{ $t('API') }}</p>
+            <p class="text-title-large">{{ $t('API') }}</p>
             <api-token-help-dialog></api-token-help-dialog>
         </div>
         <v-divider class="mb-3"></v-divider>
@@ -33,13 +33,13 @@
         <v-list class="mt-2" border>
             <v-list-item v-for="at in accessTokenList" :key="at.id" data-test="token-row">
                 <v-list-item-title class="font-weight-bold">{{ $t(describeToken(at.scope).nameKey) }}</v-list-item-title>
-                <div v-if="describeToken(at.scope).kind === 'api'" class="text-body-2 text-medium-emphasis">{{ scopeNames(at.scope) }}</div>
-                <code class="d-block text-body-2 text-break my-1">{{ at.token }}</code>
+                <div v-if="describeToken(at.scope).kind === 'api'" class="text-body-medium text-medium-emphasis">{{ scopeNames(at.scope) }}</div>
+                <code class="d-block text-body-medium text-break my-1">{{ at.token }}</code>
                 <v-chip v-if="isOldLink(at)" color="warning" size="small" data-test="old-link">
                     {{ $t('OldTokenStopsWorking', {date: DateTime.fromJSDate(at.expires).toLocaleString(DateTime.DATE_FULL)}) }}
                 </v-chip>
                 <link-token-details v-else-if="describeToken(at.scope).replaceable" :created="at.created" :expires="at.expires" @rotate="replaceToken(at, $event)"></link-token-details>
-                <div v-else class="text-body-2 text-medium-emphasis">{{ $t('ExpiresOn', {date: DateTime.fromJSDate(at.expires).toLocaleString(DateTime.DATE_FULL)}) }}</div>
+                <div v-else class="text-body-medium text-medium-emphasis">{{ $t('ExpiresOn', {date: DateTime.fromJSDate(at.expires).toLocaleString(DateTime.DATE_FULL)}) }}</div>
                 <template #append>
                     <v-chip color="error" class="me-2" v-if="at.expires < DateTime.now().toJSDate()">{{ $t('Expired') }}</v-chip>
                     <v-btn color="edit">

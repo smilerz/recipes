@@ -1,7 +1,7 @@
 <template>
     <div>
         <div class="d-flex align-center mb-2">
-            <span class="text-subtitle-1">{{ $t('Images') }}</span>
+            <span class="text-title-medium">{{ $t('Images') }}</span>
             <v-spacer />
             <v-btn v-if="canImportFromSource" size="small" prepend-icon="fa-solid fa-globe" variant="text" @click="openSourceImport">{{ $t('ImportFromSource') }}</v-btn>
             <v-btn size="small" prepend-icon="$create" variant="text" @click="showUpload = true">{{ $t('add_image') }}</v-btn>
@@ -12,7 +12,7 @@
             <div v-for="(img, idx) in localImages" :key="img.id ?? idx" class="d-flex align-center ga-2 mb-1 pa-1 border-sm rounded">
                 <v-icon icon="fa-solid fa-grip-vertical" class="drag-handle cursor-grab" size="small" />
                 <div class="crop-thumb" :style="cropPreviewStyle(imageUrl(img), img.cropData, true)" />
-                <div class="flex-grow-1 text-truncate text-body-2">
+                <div class="flex-grow-1 text-truncate text-body-medium">
                     {{ imageName(img) }}
                 </div>
                 <v-btn :icon="img.isPrimary ? 'fa-solid fa-star' : 'fa-regular fa-star'"

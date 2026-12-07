@@ -1,5 +1,5 @@
 <template>
-    <p class="text-h6">{{ $t('Export') }}</p>
+    <p class="text-title-large">{{ $t('Export') }}</p>
     <v-divider></v-divider>
 
     <v-btn-toggle v-model="scope" mandatory color="primary" class="mt-2 mb-4" density="comfortable" data-test="export-scope-toggle">

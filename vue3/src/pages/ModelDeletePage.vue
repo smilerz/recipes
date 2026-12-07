@@ -19,7 +19,7 @@
         <v-row v-if="editingObj" density="compact">
             <v-col>
                 <v-card>
-                    <v-card-title class="text-h4">{{ $t('Delete') }} {{ $t(genericModel.model.localizationKey) }}{{ deleteLabel ? ': ' + deleteLabel : '' }}</v-card-title>
+                    <v-card-title class="text-headline-large">{{ $t('Delete') }} {{ $t(genericModel.model.localizationKey) }}{{ deleteLabel ? ': ' + deleteLabel : '' }}</v-card-title>
                 </v-card>
             </v-col>
         </v-row>
@@ -220,7 +220,7 @@
         <v-row v-else density="compact">
             <v-col>
                 <v-card data-test="model-not-found" variant="flat" class="mt-md-4 text-center pa-8">
-                    <div class="text-h6 mb-4">{{ loadError === 'notfound' ? $t('NotFound') : $t('err_fetching_resource') }}</div>
+                    <div class="text-title-large mb-4">{{ loadError === 'notfound' ? $t('NotFound') : $t('err_fetching_resource') }}</div>
                     <v-btn :to="{name: 'ModelListPage', params: {model}}" color="primary" variant="tonal">{{ $t('Back') }}</v-btn>
                 </v-card>
             </v-col>

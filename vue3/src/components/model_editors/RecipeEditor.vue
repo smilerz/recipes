@@ -138,7 +138,7 @@
                         <template v-if="isUpdate()">
                             <v-divider class="my-4"></v-divider>
                             <v-label>{{ $t('Create Food') }}</v-label>
-                            <div v-if="linkedFood" class="text-body-2 mt-1" data-test="linked-food-message">
+                            <div v-if="linkedFood" class="text-body-medium mt-1" data-test="linked-food-message">
                                 {{ $t('RecipeTrackedAsFood', {name: linkedFood.name}) }}
                             </div>
                             <template v-else>
@@ -146,7 +146,7 @@
                                 <v-btn color="create" prepend-icon="$create" :loading="creatingFood" @click="createFoodFromRecipe" data-test="create-food-button">
                                     {{ $t('Create Food') }}
                                 </v-btn>
-                                <div class="text-caption text-medium-emphasis mt-1">{{ $t('create_food_desc') }}</div>
+                                <div class="text-body-small text-medium-emphasis mt-1">{{ $t('create_food_desc') }}</div>
                             </template>
                         </template>
 

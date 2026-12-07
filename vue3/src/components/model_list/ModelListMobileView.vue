@@ -2,7 +2,7 @@
     <div>
         <v-progress-linear v-if="loading || childrenLoading" indeterminate color="primary" />
 
-        <div v-if="showSwipeHint" class="d-flex align-center px-3 py-1 text-caption text-medium-emphasis">
+        <div v-if="showSwipeHint" class="d-flex align-center px-3 py-1 text-body-small text-medium-emphasis">
             <v-icon icon="fa-solid fa-hand-pointer" size="x-small" class="mr-2" />
             <span class="flex-grow-1">{{ $t('SwipeHint') }}</span>
             <v-btn
@@ -32,7 +32,7 @@
                         @update:model-value="toggleSelectAll"
                     />
                 </template>
-                <v-list-item-title class="text-caption text-medium-emphasis font-weight-medium">
+                <v-list-item-title class="text-body-small text-medium-emphasis font-weight-medium">
                     {{ $t('Name') }}
                 </v-list-item-title>
             </v-list-item>
@@ -52,7 +52,7 @@
                     variant="text"
                     size="small"
                     color="primary"
-                    class="text-none text-caption"
+                    class="text-none text-body-small"
                     :loading="loadingIds?.has(item._parentId)"
                     @click="$emit('load-more', item._parentId)"
                 >
