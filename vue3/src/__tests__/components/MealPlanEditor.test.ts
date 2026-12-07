@@ -57,7 +57,7 @@ function mountEditor(item: any) {
             plugins: [pinia, i18n],
             stubs: {
                 ModelEditorBase: {
-                    template: '<div><button class="save-btn" @click="$emit(\'save\')" /><slot /></div>',
+                    template: '<div><button class="save-btn" @click="$emit(\'save\')" /><slot name="toolbar" /><slot /></div>',
                     emits: ['save'],
                 },
                 ModelSelect: {template: '<div class="stub-model-select"/>'},

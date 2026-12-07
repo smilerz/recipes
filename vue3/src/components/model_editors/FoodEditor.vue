@@ -11,7 +11,7 @@
         :object-name="editingObjName()"
         :editing-object="editingObj">
 
-        <v-card-text class="pa-0">
+        <template #toolbar>
             <v-tabs v-model="tab" :disabled="loading" grow>
                 <v-tab value="food">{{ $t('Food') }}</v-tab>
                 <v-tab value="properties" :disabled="!isUpdate()">{{ $t('Properties') }}</v-tab>
@@ -19,7 +19,7 @@
                 <v-tab value="hierarchy" :disabled="!isUpdate()">{{ $t('Hierarchy') }}</v-tab>
                 <v-tab value="misc" :disabled="!isUpdate()">{{ $t('Miscellaneous') }}</v-tab>
             </v-tabs>
-        </v-card-text>
+        </template>
 
         <v-card-text>
             <v-tabs-window v-model="tab">

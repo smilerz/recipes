@@ -11,14 +11,14 @@
         :object-name="editingObjName()"
         :editing-object="editingObj">
 
-        <v-card-text class="pa-0">
+        <template #toolbar>
             <v-tabs v-model="tab" :disabled="loading" grow>
                 <v-tab value="recipe">{{ $t('Recipe') }}</v-tab>
                 <v-tab value="steps">{{ $t('Steps') }}</v-tab>
                 <v-tab value="properties" :disabled="!isUpdate()">{{ $t('Properties') }}</v-tab>
                 <v-tab value="settings" :disabled="!isUpdate()">{{ $t('Miscellaneous') }}</v-tab>
             </v-tabs>
-        </v-card-text>
+        </template>
         <v-card-text v-if="!isSpaceAtRecipeLimit(useUserPreferenceStore().activeSpace)">
             <v-tabs-window v-model="tab">
                 <v-tabs-window-item value="recipe">

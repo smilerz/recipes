@@ -11,12 +11,12 @@
         :object-name="editingObjName()"
         :editing-object="editingObj">
 
-        <v-card-text class="pa-0">
+        <template #toolbar>
             <v-tabs v-model="tab" :disabled="loading" grow>
                 <v-tab value="keyword">{{ $t('Keyword') }}</v-tab>
                 <v-tab value="hierarchy">{{ $t('Hierarchy') }}</v-tab>
             </v-tabs>
-        </v-card-text>
+        </template>
 
 
         <v-card-text>
