@@ -85,5 +85,19 @@ describe('VClosableCardTitle', () => {
     it('has no toolbar without one', () => {
         expect(mountTitle({scrollAware: true}).find('.my-tabs').exists()).toBe(false)
     })
+
+    // dialogs name their icon either as font classes ('fa-solid fa-carrot') or as an alias of the app ('$pantry')
+    it('draws an icon given as font classes', () => {
+        const w = mountTitle({icon: 'fa-solid fa-carrot'})
+
+        expect(w.get('.v-card-title i.fa-carrot').exists()).toBe(true)
+    })
+
+    it('draws an icon given as an alias of the app, not as a class that does not exist', () => {
+        const w = mountTitle({icon: '$save'})
+
+        expect(w.find('.v-card-title i[class*="$save"]').exists()).toBe(false)
+        expect(w.get('.v-card-title .v-icon').exists()).toBe(true)
+    })
 })
 
