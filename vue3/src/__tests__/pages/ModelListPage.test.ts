@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { mountPage } from '@/__tests__/pages/page-mount-helper'
 import { makeUser, makeGroup, makeSpace, makeUserSpace, makeUserPreference } from '@/__tests__/factories'
 import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
+import { setTestDisplay } from '@/__tests__/testDisplay'
 
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<any>()),
@@ -32,6 +33,7 @@ const mockTreeModel = {
         tableHeaders: [{ title: 'Name', key: 'name' }, { title: 'Actions', key: 'action' }],
     },
     list: mockList,
+    stats: vi.fn().mockResolvedValue({}),
     getTableHeaders: () => [{ title: 'Name', key: 'name' }, { title: 'Actions', key: 'action' }],
     getLabel: (obj: any) => obj?.name ?? '',
 }
@@ -242,5 +244,50 @@ describe('ModelListPage', () => {
             calls.some(c => c?.page === 1 && c?.query === 'choc'),
             `expected a page-1 reload for the new query: ${JSON.stringify(calls)}`
         ).toBe(true)
+    })
+
+    // the stats of the list sit above the footer with the page buttons, on a desktop table and on a phone list alike: the page fills the slot of
+    // the table (its bottom) or of the phone list (before its footer) with the card
+    describe('stats card of the list', () => {
+        const listSettings = mockTreeModel.model.listSettings
+        // the table and the phone list show the slots the page fills, in the order they put them
+        const stubs = {
+            ModelListDataTable: { template: '<div class="stub-table"><slot name="bottom"/><div class="v-data-table-footer"/></div>' },
+            ModelListMobileView: { template: '<div class="stub-phone-list"><slot name="before-footer"/><div class="mobile-list-footer"/></div>' },
+            VDataTableFooter: { template: '<div class="v-data-table-footer"/>' },
+        }
+        const order = (wrapper: any, list: string) => {
+            const children = Array.from(wrapper.get(list).element.children as HTMLCollection).map(c => c.className)
+            return { stats: children.findIndex(c => c.includes('stub-model-list-stats-footer')), footer: children.findIndex(c => c.includes('footer') && !c.includes('stats')) }
+        }
+
+        beforeEach(() => {
+            mockList.mockResolvedValue({ results: [{ id: 1, name: 'Butter' }], count: 1 })
+            // the model of these lists has a stats card and a list for phones, as Food does
+            mockTreeModel.model.listSettings = { ...listSettings, statsFooter: true, mobileList: true, defaults: { showStats: true } } as any
+        })
+
+        afterEach(() => {
+            mockTreeModel.model.listSettings = listSettings
+        })
+
+        it('is above the footer of the table on a desktop', async () => {
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs } })
+            await flushPromises()
+
+            const { stats, footer } = order(wrapper, '.stub-table')
+            expect(stats).toBeGreaterThanOrEqual(0)
+            expect(stats).toBeLessThan(footer)
+        })
+
+        it('is above the footer of the list on a phone', async () => {
+            setTestDisplay({ mobileBreakpoint: 9999 })
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs } })
+            await flushPromises()
+
+            const { stats, footer } = order(wrapper, '.stub-phone-list')
+            expect(stats).toBeGreaterThanOrEqual(0)
+            expect(stats).toBeLessThan(footer)
+        })
     })
 })
