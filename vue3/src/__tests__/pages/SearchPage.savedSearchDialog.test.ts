@@ -46,7 +46,7 @@ const DialogStub = defineComponent({
     inheritAttrs: false,
     props: ['modelValue'],
     emits: ['update:modelValue'],
-    setup(props, {slots}) { return () => h('div', {class: 'dialog-stub'}, props.modelValue ? slots.default?.() : []) },
+    setup(props, {slots, attrs}) { return () => h('div', {class: 'dialog-stub', 'data-max-width': attrs['max-width'] as string}, props.modelValue ? slots.default?.() : []) },
 })
 
 const HEAVY_STUBS: Record<string, any> = {
@@ -199,5 +199,13 @@ describe('SearchPage SavedSearch dialog', () => {
 
         expect(savedSearchDialog(wrapper)).toBeUndefined()
         expect(apiMock.apiCustomFilterCreate).not.toHaveBeenCalled()
+    })
+
+    it('is a small dialog, not as wide as the page', async () => {
+        const {wrapper} = await mountSearchPage()
+        ;(wrapper.vm as any).dialog = true
+        await flushPromises()
+
+        expect(Number.parseInt(savedSearchDialog(wrapper)!.attributes('data-max-width') ?? '9999')).toBeLessThanOrEqual(600)
     })
 })

@@ -152,4 +152,16 @@ describe('MessageListDialog', () => {
         expect(stubs(wrapper)[0].text()).toContain('something else')
         expect(stubs(wrapper)[0].text()).not.toContain('apples are red')
     })
+
+    it('keeps the message and its information apart in the detail dialog', async () => {
+        const {wrapper, store} = mountDialog()
+        store.deleteAllMessages()
+        store.addMessage(MessageType.INFO, {title: 'Added', text: 'to the shopping list'}, 0, {code: 7})
+        await stubs(wrapper)[0].vm.$emit('update:modelValue', true)
+        await flushPromises()
+        await stubs(wrapper)[0].find('tbody tr td:last-child .v-icon').trigger('click')
+        await flushPromises()
+
+        expect(stubs(wrapper)[1].html()).toMatch(/to the shopping list<\/span>\s*<br[^>]*>\s*<label[^>]*>[^<]*Information/)
+    })
 })
