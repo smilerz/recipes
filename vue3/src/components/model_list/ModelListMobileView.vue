@@ -195,6 +195,9 @@
             {{ $t('No_Results') }}
         </v-card>
 
+        <!-- what belongs above the footer, such as the stats of the list -->
+        <slot name="before-footer"></slot>
+
         <div v-if="itemsLength > 0" class="v-data-table-footer" style="background: transparent;">
             <div class="v-data-table-footer__items-per-page">
                 <span>{{ $t('Items_per_page') }}</span>
