@@ -31,61 +31,49 @@
         </v-card>
 
         <!-- Upload dialog -->
-        <v-dialog v-model="showUpload" max-width="1000" scrollable>
-            <v-card>
-                <v-closable-card-title v-model="showUpload" :title="$t('add_image')" @close="uploadEditorRef?.reset()" />
-                <v-card-text>
-                    <image-editor ref="uploadEditorRef" @file-selected="onNonImageFile" />
-                </v-card-text>
-                <v-card-actions>
-                    <v-btn color="save" prepend-icon="$save" @click="uploadImage()" :loading="uploading">{{ $t('Save') }}</v-btn>
-                    <v-btn @click="showUpload = false; uploadEditorRef?.reset()">{{ $t('Cancel') }}</v-btn>
-                </v-card-actions>
-            </v-card>
-        </v-dialog>
+        <dialog-shell v-model="showUpload" max-width="1000" :title="$t('add_image')">
+            <image-editor ref="uploadEditorRef" @file-selected="onNonImageFile" />
+
+            <template #actions>
+                <v-btn color="save" prepend-icon="$save" @click="uploadImage()" :loading="uploading">{{ $t('Save') }}</v-btn>
+                <v-btn @click="showUpload = false">{{ $t('Cancel') }}</v-btn>
+            </template>
+        </dialog-shell>
 
         <!-- Import from source dialog -->
-        <v-dialog v-model="showSourceImport" max-width="1000" scrollable>
-            <v-card :loading="sourceLoading">
-                <v-closable-card-title v-model="showSourceImport" :title="$t('ImportFromSource')" />
-                <v-card-text>
-                    <div v-if="!sourceLoading && sourceImages.length === 0" class="text-center text-disabled pa-4">
-                        {{ $t('NoNewImages') }}
-                    </div>
-                    <source-image-picker v-else :images="sourceImages" v-model="selectedSourceImages" />
-                </v-card-text>
-                <v-card-actions>
-                    <v-btn color="save" prepend-icon="$save" @click="importSelectedSourceImages"
-                           :loading="sourceLoading" :disabled="selectedSourceImages.length === 0">{{ $t('Save') }}</v-btn>
-                    <v-btn @click="showSourceImport = false">{{ $t('Cancel') }}</v-btn>
-                </v-card-actions>
-            </v-card>
-        </v-dialog>
+        <dialog-shell v-model="showSourceImport" max-width="1000" :title="$t('ImportFromSource')" :loading="sourceLoading">
+            <div v-if="!sourceLoading && sourceImages.length === 0" class="text-center text-disabled pa-4">
+                {{ $t('NoNewImages') }}
+            </div>
+            <source-image-picker v-else :images="sourceImages" v-model="selectedSourceImages" />
+
+            <template #actions>
+                <v-btn color="save" prepend-icon="$save" @click="importSelectedSourceImages"
+                       :loading="sourceLoading" :disabled="selectedSourceImages.length === 0">{{ $t('Save') }}</v-btn>
+                <v-btn @click="showSourceImport = false">{{ $t('Cancel') }}</v-btn>
+            </template>
+        </dialog-shell>
 
         <!-- Crop dialog -->
-        <v-dialog v-model="cropDialog" max-width="1000" scrollable>
-            <v-card>
-                <v-closable-card-title v-model="cropDialog" :title="$t('Crop')" />
-                <v-card-text>
-                    <image-editor
-                        ref="cropEditorRef"
-                        :image-src="cropImageSrc"
-                        :existing-crop-data="cropExistingData"
-                    />
-                </v-card-text>
-                <v-card-actions>
-                    <v-btn color="save" prepend-icon="$save" @click="saveCrop()" :loading="uploading">{{ $t('Save') }}</v-btn>
-                    <v-btn @click="cropDialog = false">{{ $t('Cancel') }}</v-btn>
-                </v-card-actions>
-            </v-card>
-        </v-dialog>
+        <dialog-shell v-model="cropDialog" max-width="1000" :title="$t('Crop')">
+            <image-editor
+                ref="cropEditorRef"
+                :image-src="cropImageSrc"
+                :existing-crop-data="cropExistingData"
+            />
+
+            <template #actions>
+                <v-btn color="save" prepend-icon="$save" @click="saveCrop()" :loading="uploading">{{ $t('Save') }}</v-btn>
+                <v-btn @click="cropDialog = false">{{ $t('Cancel') }}</v-btn>
+            </template>
+        </dialog-shell>
 
         <action-confirm-dialog ref="confirmDialogRef" />
     </div>
 </template>
 
 <script setup lang="ts">
-import {computed, ref} from "vue"
+import {computed, ref, watch} from "vue"
 import {VueDraggable} from "vue-draggable-plus"
 import type {CropData, RecipeImage as RecipeImageType} from "@/openapi"
 import {useFileApi} from "@/composables/useFileApi"
@@ -93,7 +81,7 @@ import {cropPosition, cropPreviewStyle} from "@/utils/image_crop"
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore"
 import ImageEditor from "@/components/inputs/ImageEditor.vue"
 import SourceImagePicker from "@/components/inputs/SourceImagePicker.vue"
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue"
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue"
 import {useI18n} from "vue-i18n"
 
@@ -112,6 +100,11 @@ const confirmDialogRef = ref<InstanceType<typeof ActionConfirmDialog> | null>(nu
 const uploading = ref(false)
 const showUpload = ref(false)
 const uploadEditorRef = ref<InstanceType<typeof ImageEditor> | null>(null)
+
+// whichever way the dialog is closed (its close button, Cancel, Escape, a click outside), the uploader starts empty next time
+watch(showUpload, open => {
+    if (!open) uploadEditorRef.value?.reset()
+})
 
 // Crop state
 const cropDialog = ref(false)
