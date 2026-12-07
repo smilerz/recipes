@@ -127,4 +127,21 @@ describe('DialogShell', () => {
         expect(mountShell().get('.v-card-text').classes()).not.toContain('pa-0')
         expect(mountShell({flush: true}).get('.v-card-text').classes()).toContain('pa-0')
     })
+
+    it('puts a toolbar (tabs, a search box) in the header bar under the title, and has none without one', () => {
+        const w = mountShell({}, {}, {toolbar: () => h('div', {class: 'my-toolbar'}, 'tabs')})
+
+        expect(w.get('.chrome-bar--top .my-toolbar').text()).toBe('tabs')
+        expect(mountShell().find('.my-toolbar').exists()).toBe(false)
+    })
+
+    it('collapses the toolbar with the header on mobile while the card scrolls down', async () => {
+        const w = mountShell({}, {}, {toolbar: () => h('div', {class: 'my-toolbar'}, 'tabs')})
+        adoptScroller(w.get('.v-card').element as HTMLElement)
+        await scrollTo(200)
+
+        expect(w.get('.chrome-bar--top').classes()).toContain('chrome-bar--collapsed')
+        expect(w.get('.chrome-bar--top').find('.my-toolbar').exists()).toBe(true)
+    })
 })
+

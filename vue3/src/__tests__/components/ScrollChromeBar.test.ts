@@ -151,6 +151,21 @@ describe('ScrollChromeBar', () => {
             expect(document.activeElement).toBe(w.get('.inner-button').element)
         })
 
+        // a header with a search box: opening it again should leave the cursor where the user types, not on the close button before it
+        it('puts the focus in the field when the bar has one, as a search box in a header', async () => {
+            const w = mount(ScrollChromeBar, {
+                props: {edge: 'top'},
+                slots: {default: '<button class="close-button">Close</button><input class="search-field" />'},
+                attachTo: scrollerHost(),
+                global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})]},
+            })
+            await scrollTo(200)
+
+            await w.get('.chrome-bar__compact').trigger('click')
+
+            expect(document.activeElement).toBe(w.get('.search-field').element)
+        })
+
         it('is full at its own edge: a footer at the very bottom does not collapse', async () => {
             const w = mountBar({edge: 'bottom'})
             await scrollTo(200)

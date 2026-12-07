@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
@@ -36,4 +37,46 @@ describe('GlobalSearchDialog', () => {
         await flushPromises()
         expect(apiMock.apiRecipeList).toHaveBeenCalledWith(expect.objectContaining({ query: 'soup', makenowBadge: false }), expect.anything())
     })
+
+    // regression coverage (written after the dialog moved onto DialogShell, not test-first): the search box is part of the header, the results
+    // are the body, and the way to the advanced search and Close are the footer
+    describe('as a dialog', () => {
+        // shows its content only while open, like the real dialog (which teleports it)
+        const DialogStub = defineComponent({inheritAttrs: false, props: ['modelValue'], setup(props, {slots}) { return () => h('div', {class: 'dialog-stub'}, props.modelValue ? slots.default?.() : []) }})
+
+        async function openDialog() {
+            const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/advanced-search', name: 'SearchPage', component: { template: '<div/>' } }, { path: '/view/recipe/:id', name: 'RecipeViewPage', component: { template: '<div/>' } }] })
+            const wrapper = mount(GlobalSearchDialog, {
+                global: {
+                    plugins: [createPinia(), createI18n({ legacy: false, locale: 'en', messages: { en: { Search: 'Search', Advanced: 'Advanced', Close: 'Close', to_navigate: 'to navigate' } }, missingWarn: false, fallbackWarn: false }), router],
+                    stubs: { VDialog: DialogStub },
+                },
+            })
+            ;(wrapper.vm as any).dialog = true
+            await flushPromises()
+            return wrapper
+        }
+
+        it('has the search box in the header bar, under the title', async () => {
+            const wrapper = await openDialog()
+
+            const header = wrapper.get('.chrome-bar--top')
+            expect(header.text()).toContain('Search')
+            expect(header.find('input#id_global_search_input').exists()).toBe(true)
+        })
+
+        it('lists the results of what is typed and offers the advanced search and Close in the footer', async () => {
+            apiMock.apiRecipeFlatList = vi.fn().mockResolvedValue([{ id: 3, name: 'Goulash' }])
+            const wrapper = await openDialog()
+            ;(wrapper.vm as any).searchQuery = 'goul'
+            await vi.advanceTimersByTimeAsync(2000)
+            await flushPromises()
+
+            expect(wrapper.get('.dialog-stub').text()).toContain('to navigate')
+            const footer = wrapper.get('.chrome-bar--bottom')
+            expect(footer.text()).toContain('Advanced')
+            expect(footer.text()).toContain('Close')
+        })
+    })
 })
+

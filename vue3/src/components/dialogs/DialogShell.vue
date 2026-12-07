@@ -5,6 +5,9 @@
                 <template #content v-if="$slots.title">
                     <slot name="title"></slot>
                 </template>
+                <template #toolbar v-if="$slots.toolbar">
+                    <slot name="toolbar"></slot>
+                </template>
             </v-closable-card-title>
             <v-divider></v-divider>
 
@@ -22,7 +25,8 @@
 <script setup lang="ts">
 /**
  * The container for a standard dialog: it owns the v-dialog and its card, a header (title, icon, close), the body and an optional footer.
- * A dialog supplies only its content (default slot) and its buttons (`actions` slot).
+ * A dialog supplies only its content (default slot) and its buttons (`actions` slot); tabs or a search box that belong to the header go in the
+ * `toolbar` slot, under the title in the same bar.
  *
  * The card is what scrolls, and the shell hands it to the header and footer bars, which pin to it and, on mobile, step aside while the
  * content scrolls (see ScrollChromeBar). Everything else a v-dialog takes (activator, max-width, persistent, ...) is passed through.
