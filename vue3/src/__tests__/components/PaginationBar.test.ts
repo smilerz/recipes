@@ -1,0 +1,56 @@
+/**
+ * PaginationBar is the one way a list pages: first, previous, the range of the items on the page and their total, next, last.
+ * The range ("51-100 / 2851") says which items are on the page whatever the page size is, so there are no page numbers.
+ */
+import {describe, expect, it} from 'vitest'
+import {mount} from '@vue/test-utils'
+import {createPinia} from 'pinia'
+import {createI18n} from 'vue-i18n'
+import PaginationBar from '@/components/common/PaginationBar.vue'
+
+function mountBar(props: Record<string, any> = {}) {
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+    return mount(PaginationBar, {
+        props: {page: 2, itemsLength: 2851, itemsPerPage: 50, ...props},
+        global: {plugins: [createPinia(), i18n]},
+    })
+}
+
+const button = (w: ReturnType<typeof mountBar>, name: string) => w.get(`[data-test="page-${name}"]`)
+
+describe('PaginationBar', () => {
+    it('shows the range of the items on the page and their total', () => {
+        expect(mountBar().text()).toContain('51-100 / 2851')
+    })
+
+    it('ends the range at the total on the last page', () => {
+        expect(mountBar({page: 58}).text()).toContain('2851-2851 / 2851')
+    })
+
+    it('shows nothing when there are no items', () => {
+        expect(mountBar({itemsLength: 0}).find('[data-test="pagination-bar"]').exists()).toBe(false)
+    })
+
+    it.each([
+        ['first', 1],
+        ['prev', 1],
+        ['next', 3],
+        ['last', 58],
+    ])('the %s button goes to page %i', async (name, target) => {
+        const w = mountBar()
+        await button(w, name).trigger('click')
+        expect(w.emitted('update:page')![0]).toEqual([target])
+    })
+
+    it('has no way back from the first page, nor forward from the last', () => {
+        const first = mountBar({page: 1})
+        expect(button(first, 'first').attributes('disabled')).toBeDefined()
+        expect(button(first, 'prev').attributes('disabled')).toBeDefined()
+        expect(button(first, 'next').attributes('disabled')).toBeUndefined()
+
+        const last = mountBar({page: 58})
+        expect(button(last, 'next').attributes('disabled')).toBeDefined()
+        expect(button(last, 'last').attributes('disabled')).toBeDefined()
+        expect(button(last, 'prev').attributes('disabled')).toBeUndefined()
+    })
+})

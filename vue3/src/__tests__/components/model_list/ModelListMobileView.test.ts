@@ -147,11 +147,19 @@ describe('ModelListMobileView — subtitle filter links', () => {
 describe('ModelListMobileView — before-footer slot', () => {
     beforeEach(() => setActivePinia(createPinia()))
 
-    it('shows what a parent puts in the before-footer slot above the footer', () => {
+    it('shows what a parent puts in the before-footer slot above the paging bar', () => {
         const w = mountView({items: [{id: 1, name: 'Butter'}], itemsLength: 1}, {'before-footer': '<div class="stats-probe">stats</div>'})
         const html = w.html()
 
         expect(w.find('.stats-probe').exists()).toBe(true)
-        expect(html.indexOf('stats-probe')).toBeLessThan(html.indexOf('v-data-table-footer'))
+        expect(html.indexOf('stats-probe')).toBeLessThan(html.indexOf('pagination-bar'))
+    })
+
+    it('pages through the paging bar, keeping the page size', async () => {
+        const w = mountView({items: [{id: 1, name: 'Butter'}], itemsLength: 100, page: 1, itemsPerPage: 25})
+
+        await w.get('[data-test="page-next"]').trigger('click')
+
+        expect(w.emitted('update:options')!.at(-1)).toEqual([{page: 2, itemsPerPage: 25}])
     })
 })

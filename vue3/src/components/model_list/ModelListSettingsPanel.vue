@@ -167,6 +167,19 @@
                 />
             </div>
 
+            <!-- Items per page (the paging bar has no control for it) -->
+            <div class="px-4 py-2" v-if="pageSizeOptions.length > 0">
+                <v-select
+                    data-test="page-size-select"
+                    :model-value="pageSize"
+                    :items="pageSizeOptions"
+                    :label="$t('Items_per_page')"
+                    density="compact"
+                    variant="outlined"
+                    hide-details
+                    @update:model-value="emit('update:pageSize', $event)"
+                />
+            </div>
 
             <!-- Mobile-specific settings -->
             <template v-if="hasMobileList && mobile">
@@ -363,6 +376,9 @@ const props = withDefaults(defineProps<{
     clearAllFilters?: () => void
     activeFilterCount?: number
     actionDefs?: ActionDef[]
+    /** how many items a page shows, and the sizes to pick from; a page without page sizes shows no such setting */
+    pageSize?: number
+    pageSizeOptions?: number[]
 }>(), {
     activeTab: 'settings',
     allColumns: () => [],
@@ -377,11 +393,14 @@ const props = withDefaults(defineProps<{
     clearAllFilters: () => () => {},
     activeFilterCount: 0,
     actionDefs: () => [],
+    pageSize: undefined,
+    pageSizeOptions: () => [],
 })
 
 const emit = defineEmits<{
     'update:modelValue': [val: boolean]
     'update:activeTab': [val: string]
+    'update:pageSize': [val: number]
 }>()
 
 const isOpen = computed({

@@ -252,7 +252,8 @@ describe('ModelListPage', () => {
         const listSettings = mockTreeModel.model.listSettings
         // the table and the phone list show the slots the page fills, in the order they put them
         const stubs = {
-            ModelListDataTable: { template: '<div class="stub-table"><slot name="bottom"/><div class="v-data-table-footer"/></div>' },
+            // like the real table, it asks for its first page as soon as it is shown
+            ModelListDataTable: { emits: ['update:options'], mounted() { (this as any).$emit('update:options', { page: 1, itemsPerPage: 25 }) }, template: '<div class="stub-table"><slot name="bottom"/><div class="v-data-table-footer"/></div>' },
             ModelListMobileView: { template: '<div class="stub-phone-list"><slot name="before-footer"/><div class="mobile-list-footer"/></div>' },
             VDataTableFooter: { template: '<div class="v-data-table-footer"/>' },
         }
@@ -265,10 +266,12 @@ describe('ModelListPage', () => {
             mockList.mockResolvedValue({ results: [{ id: 1, name: 'Butter' }], count: 1 })
             // the model of these lists has a stats card and a list for phones, as Food does
             mockTreeModel.model.listSettings = { ...listSettings, statsFooter: true, mobileList: true, defaults: { showStats: true } } as any
+            ;(mockTreeModel.model as any).isPaginated = true
         })
 
         afterEach(() => {
             mockTreeModel.model.listSettings = listSettings
+            delete (mockTreeModel.model as any).isPaginated
         })
 
         it('is above the footer of the table on a desktop', async () => {
@@ -278,6 +281,17 @@ describe('ModelListPage', () => {
             const { stats, footer } = order(wrapper, '.stub-table')
             expect(stats).toBeGreaterThanOrEqual(0)
             expect(stats).toBeLessThan(footer)
+        })
+
+        it('is followed by the paging bar, which pages the table', async () => {
+            mockList.mockResolvedValue({ results: [{ id: 1, name: 'Butter' }], count: 100 })
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs } })
+            await flushPromises()
+
+            await wrapper.get('.stub-table [data-test="page-next"]').trigger('click')
+            await flushPromises()
+
+            expect(mockList.mock.calls.at(-1)![0].page).toBe(2)
         })
 
         it('is above the footer of the list on a phone', async () => {

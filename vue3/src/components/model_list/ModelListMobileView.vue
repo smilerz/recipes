@@ -198,34 +198,7 @@
         <!-- what belongs above the footer, such as the stats of the list -->
         <slot name="before-footer"></slot>
 
-        <div v-if="itemsLength > 0" class="v-data-table-footer mobile-list-footer" style="background: transparent;">
-            <div class="v-data-table-footer__items-per-page">
-                <span>{{ $t('Items_per_page') }}</span>
-                <v-select
-                    :model-value="itemsPerPage"
-                    :items="[10, 25, 50, 100]"
-                    density="compact"
-                    variant="outlined"
-                    hide-details
-                    @update:model-value="onPageSizeChange"
-                />
-            </div>
-            <div class="v-data-table-footer__info">
-                {{ rangeText }}
-            </div>
-            <div class="v-data-table-footer__pagination">
-                <v-pagination
-                    :model-value="page"
-                    :length="totalPages"
-                    density="comfortable"
-                    rounded
-                    show-first-last-page
-                    :total-visible="0"
-                    variant="plain"
-                    @update:model-value="onPageChange"
-                />
-            </div>
-        </div>
+        <pagination-bar :page="page" :items-length="itemsLength" :items-per-page="itemsPerPage" @update:page="onPageChange"></pagination-bar>
     </div>
 </template>
 
@@ -236,6 +209,7 @@ import type {ActionDef, ModelItem} from '@/composables/modellist/types'
 import {getAncestorPath} from '@/composables/modellist/types'
 import type {ModelTableHeaders} from '@/types/Models'
 import {buildSubtitleParts} from '@/utils/utils'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import {useSwipeGesture, SLOT_WIDTH} from '@/composables/useSwipeGesture'
 import {useTouchDetect} from '@/composables/useTouchDetect'
 import {MODEL_LIST_SETTINGS_KEY} from '@/composables/modellist/useModelListSettings'
@@ -356,23 +330,8 @@ function onActionClick(e: Event, key: string, item: ModelItem) {
     emit('action', key, item)
 }
 
-const totalPages = computed(() =>
-    props.itemsPerPage > 0 ? Math.ceil(props.itemsLength / props.itemsPerPage) : 1
-)
-
 const childrenLoading = computed(() => props.items.some(item => item._isLoading))
 
-
-const rangeText = computed(() => {
-    if (props.itemsLength === 0) return `0 / 0`
-    const start = (props.page - 1) * props.itemsPerPage + 1
-    const end = Math.min(props.page * props.itemsPerPage, props.itemsLength)
-    return `${start}-${end} / ${props.itemsLength}`
-})
-
-function onPageSizeChange(size: number) {
-    emit('update:options', {page: 1, itemsPerPage: size})
-}
 
 // Select-all header logic — compare by ID to handle cross-page selections
 // Filter out sentinel rows (Load More) which have string IDs and no real data
@@ -454,28 +413,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* two rows on a phone: items per page, then the range at the left and the page buttons at the right */
-.mobile-list-footer {
-    justify-content: space-between;
-}
-.mobile-list-footer .v-data-table-footer__items-per-page {
-    flex-basis: 100%;
-    margin: 0;
-    padding: 0;
-}
-.mobile-list-footer .v-data-table-footer__info {
-    margin: 0;
-    padding: 0;
-    min-width: 0;
-    white-space: nowrap;
-}
-.mobile-list-footer .v-data-table-footer__pagination {
-    flex: 1 1 auto;
-    display: flex;
-    justify-content: flex-end;
-    margin-inline-start: 0;
-}
-
 .tree-chevron-spacer {
     width: 28px;
     min-width: 28px;

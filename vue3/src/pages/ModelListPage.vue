@@ -178,7 +178,6 @@
                     :items-length="itemCount"
                     :loading="loading || anyItemLoading"
                     :headers="visibleHeaders"
-                    :items-per-page-options="itemsPerPageOptions"
                     :show-select="selectMode"
                     :page="page"
                     :items-per-page="pageSize"
@@ -186,13 +185,11 @@
                 >
                     <!-- Non-paginated models (e.g. User/Group) return a bare array, not a server
                          page — suppress VDataTableServer's server-pagination footer for them. -->
-                    <!-- the stats of the list sit above the footer; a non-paginated model (User/Group) has no footer to show -->
+                    <!-- the stats of the list sit above the paging; a non-paginated model (User/Group) has none -->
                     <template #bottom>
                         <model-list-stats-footer v-if="statsAvailable && showStats" v-bind="statsFooterProps" />
-                        <template v-if="genericModel.model.isPaginated">
-                            <v-divider></v-divider>
-                            <v-data-table-footer :items-per-page-options="itemsPerPageOptions"></v-data-table-footer>
-                        </template>
+                        <pagination-bar v-if="genericModel.model.isPaginated" :page="page" :items-length="itemCount" :items-per-page="pageSize"
+                                        @update:page="loadItems({page: $event, itemsPerPage: pageSize})"></pagination-bar>
                     </template>
                     <template v-slot:header.action v-if="selectedItems.length > 0">
                         <v-btn icon="fa-solid fa-ellipsis-v" variant="plain" color="info">
@@ -261,6 +258,9 @@
             :set-filter="setFilter"
             :clear-all-filters="clearAllFilters"
             :active-filter-count="activeFilterCount"
+            :page-size="pageSize"
+            :page-size-options="itemsPerPageOptions.map(o => o.value)"
+            @update:page-size="loadItems({page: 1, itemsPerPage: $event})"
             :action-defs="actionDefs"
         />
 
@@ -322,6 +322,7 @@ import SelectionBar from "@/components/common/SelectionBar.vue";
 import ActionMenu from "@/components/common/ActionMenu.vue";
 import ModelListMobileView from "@/components/model_list/ModelListMobileView.vue";
 import ModelListStatsFooter from "@/components/model_list/ModelListStatsFooter.vue";
+import PaginationBar from "@/components/common/PaginationBar.vue";
 import {useModelListActions} from "@/composables/modellist/useModelListActions";
 import {useModelListSettings, MODEL_LIST_SETTINGS_KEY} from "@/composables/modellist/useModelListSettings";
 import {useModelListTree, CHILD_PAGE_SIZE} from "@/composables/modellist/useModelListTree";
@@ -792,17 +793,6 @@ async function executeHeaderAction(handler: () => Promise<void> | void) {
     background-size: 100% 1px;
     background-repeat: no-repeat;
     background-position: bottom;
-}
-:deep(.bg-transparent .v-data-table-footer) {
-    background: transparent;
-}
-/* the footer is one line: items per page at the left, the range and the page buttons at the right, all centred on it */
-:deep(.v-data-table-footer) {
-    align-items: center;
-    flex-wrap: wrap;
-}
-:deep(.v-data-table-footer__items-per-page) {
-    margin-inline-end: auto;
 }
 :deep(.bg-transparent > .v-divider) {
     border-color: rgba(var(--v-theme-on-surface), 0.08);

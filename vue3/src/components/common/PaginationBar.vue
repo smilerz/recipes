@@ -1,0 +1,43 @@
+<template>
+    <scroll-chrome-bar v-if="itemsLength > 0" edge="bottom">
+        <div class="d-flex align-center justify-center py-1" data-test="pagination-bar">
+            <v-btn data-test="page-first" icon="$first" variant="text" :disabled="page <= 1" :aria-label="$t('First')" @click="go(1)"></v-btn>
+            <v-btn data-test="page-prev" icon="$prev" variant="text" :disabled="page <= 1" :aria-label="$t('Previous')" @click="go(page - 1)"></v-btn>
+            <span class="px-3 text-no-wrap" data-test="page-range">{{ range }}</span>
+            <v-btn data-test="page-next" icon="$next" variant="text" :disabled="page >= totalPages" :aria-label="$t('Next')" @click="go(page + 1)"></v-btn>
+            <v-btn data-test="page-last" icon="$last" variant="text" :disabled="page >= totalPages" :aria-label="$t('Last')" @click="go(totalPages)"></v-btn>
+        </div>
+    </scroll-chrome-bar>
+</template>
+
+<script setup lang="ts">
+/**
+ * How a list pages: first, previous, the range of the items on the page and their total ("51-100 / 2851"), next, last. The range says
+ * which items are on the page whatever the page size is, so there are no page numbers. It is an action bar: pinned to the bottom of the
+ * page and, on mobile, collapsed while the page scrolls down and back on the first scroll up (see ScrollChromeBar).
+ */
+import {computed} from 'vue'
+import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
+
+const props = defineProps<{
+    page: number
+    itemsLength: number
+    itemsPerPage: number
+}>()
+
+const emit = defineEmits<{
+    'update:page': [page: number]
+}>()
+
+const totalPages = computed(() => (props.itemsPerPage > 0 ? Math.max(1, Math.ceil(props.itemsLength / props.itemsPerPage)) : 1))
+
+const range = computed(() => {
+    const start = (props.page - 1) * props.itemsPerPage + 1
+    const end = Math.min(props.page * props.itemsPerPage, props.itemsLength)
+    return `${start}-${end} / ${props.itemsLength}`
+})
+
+function go(target: number) {
+    emit('update:page', Math.min(Math.max(target, 1), totalPages.value))
+}
+</script>

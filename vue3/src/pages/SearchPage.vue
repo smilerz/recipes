@@ -156,7 +156,7 @@
                         :page="page"
                         :items-per-page="pageSize"
                         :items-length="tableItemCount"
-                        :items-per-page-options="[10, 25, 50, 100]"
+                        hide-default-footer
                         @click:row="handleRowClick"
                         disable-sort
                         :show-select="selectMode"
@@ -230,14 +230,12 @@
 
         <v-row>
             <v-col cols="12" md="6" offset-md="3" class="text-center">
-                <v-pagination
-                    v-if="tableItemCount > 0"
-                    v-model="page"
-                    :length="Math.ceil(tableItemCount / pageSize)"
-                    @update:model-value="searchRecipes({page})"
-                    class="ms-2 me-2"
-                    size="small"
-                />
+                <pagination-bar
+                    :page="page"
+                    :items-length="tableItemCount"
+                    :items-per-page="pageSize"
+                    @update:page="searchRecipes({page: $event})"
+                ></pagination-bar>
                 <v-btn
                     v-if="isRandomOrdering"
                     size="x-large"
@@ -314,6 +312,19 @@
                         color="primary"
                         hide-details
                         density="compact"
+                    />
+                </div>
+
+                <div class="px-4 py-2">
+                    <v-select
+                        data-test="page-size-select"
+                        :model-value="pageSize"
+                        :items="PAGE_SIZES"
+                        :label="$t('Items_per_page')"
+                        density="compact"
+                        variant="outlined"
+                        hide-details
+                        @update:model-value="pageSize = $event"
                     />
                 </div>
 
@@ -443,6 +454,7 @@ import InlineFilterCard from '@/components/search/InlineFilterCard.vue'
 import ModelListToolbar from '@/components/model_list/ListToolbar.vue'
 import ModelListFilterChips from '@/components/model_list/ModelListFilterChips.vue'
 import ModelListStatsFooter from '@/components/model_list/ModelListStatsFooter.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import FilterPanel from '@/components/model_list/FilterPanel.vue'
 import TabbedDrawer from '@/components/common/TabbedDrawer.vue'
 import CollapsibleSection from '@/components/common/CollapsibleSection.vue'
@@ -490,6 +502,7 @@ const seed = useRouteQuery<string>('seed', '')
 // The sort and its random seed come back with the filters; apply them now so the first fetch already uses them
 if (urlFilters.restoredExtras.ordering) ordering.value = urlFilters.restoredExtras.ordering
 if (urlFilters.restoredExtras.seed) seed.value = urlFilters.restoredExtras.seed
+const PAGE_SIZES = [10, 25, 50, 100]
 const page = useRouteQuery('page', 1, {transform: Number})
 const pageSize = useRouteQuery('pageSize', useUserPreferenceStore().deviceSettings.search_itemsPerPage, {transform: Number})
 

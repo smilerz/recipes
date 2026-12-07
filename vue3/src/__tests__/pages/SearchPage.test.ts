@@ -545,6 +545,23 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         })
     })
 
+    describe('items per page', () => {
+        // the paging bar has no items-per-page control, so the settings tab has it
+        it('is set in the settings tab', async () => {
+            const {wrapper} = await mountSearchPage({}, 'grid')
+            const vm = wrapper.vm as any
+            vm.openSettingsPanel('settings')
+            await flushPromises()
+
+            const select: any = wrapper.findComponent('[data-test="page-size-select"]')
+            expect(select.exists()).toBe(true)
+            select.vm.$emit('update:modelValue', 50)
+            await flushPromises()
+
+            expect(vm.pageSize).toBe(50)
+        })
+    })
+
     describe('settings panel default tab (UX Critical #1)', () => {
         it('opens Settings tab in grid view (includes children + filter visibility)', async () => {
             // Settings tab now has include-children and filter visibility controls
@@ -630,7 +647,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         // Random used to reshuffle on every request, so paging was hidden and only a Shuffle
         // button was offered. With a seed, pages of one random order are stable, so the pager
         // is shown again and Shuffle stays as the re-roll.
-        it('shows v-pagination and the Shuffle re-roll when ordering is random', async () => {
+        it('shows the paging bar and the Shuffle re-roll when ordering is random', async () => {
             apiMock.apiRecipeList = vi.fn().mockResolvedValue({
                 results: [{id: 1, name: 'Test', image: null, keywords: []}],
                 count: 100,
@@ -639,11 +656,11 @@ describe('SearchPage (Phase 3 rewrite)', () => {
             })
             const {wrapper} = await mountSearchPage({ordering: 'random'})
             await flushPromises()
-            expect(wrapper.find('.v-pagination').exists()).toBe(true)
+            expect(wrapper.find('[data-test="pagination-bar"]').exists()).toBe(true)
             expect(wrapper.text()).toContain('Shuffle')
         })
 
-        it('shows v-pagination for non-random ordering', async () => {
+        it('shows the paging bar for non-random ordering', async () => {
             // Need at least 1 result for pagination to render at all
             apiMock.apiRecipeList = vi.fn().mockResolvedValue({
                 results: [{id: 1, name: 'Test', image: null, keywords: []}],
@@ -653,7 +670,26 @@ describe('SearchPage (Phase 3 rewrite)', () => {
             })
             const {wrapper} = await mountSearchPage({ordering: '-lastcooked'})
             await flushPromises()
-            expect(wrapper.find('.v-pagination').exists()).toBe(true)
+            expect(wrapper.find('[data-test="pagination-bar"]').exists()).toBe(true)
+        })
+
+        // the paging bar is first, previous, the range of the items on the page and their total, next, last: no page numbers
+        it('shows the range of the page and pages forward through the bar', async () => {
+            apiMock.apiRecipeList = vi.fn().mockResolvedValue({
+                results: [{id: 1, name: 'Test', image: null, keywords: []}],
+                count: 100,
+                next: null,
+                previous: null,
+            })
+            const {wrapper} = await mountSearchPage({ordering: '-lastcooked'})
+            await flushPromises()
+            expect(wrapper.get('[data-test="page-range"]').text()).toBe('1-25 / 100')
+
+            await wrapper.get('[data-test="page-next"]').trigger('click')
+            await flushPromises()
+
+            const calls = (apiMock.apiRecipeList as any).mock.calls
+            expect(calls[calls.length - 1][0].page).toBe(2)
         })
     })
 
