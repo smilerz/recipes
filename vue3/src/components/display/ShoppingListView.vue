@@ -340,10 +340,8 @@
                                         </div>
 
                                         <template #append>
-                                            <v-btn icon color="delete">
+                                            <v-btn icon color="delete" @click="confirmDeleteListRecipe(r)">
                                                 <v-icon icon="$delete"></v-icon>
-                                                <delete-confirm-dialog :object-name="r.name" :model-name="$t('ShoppingListRecipe')"
-                                                                       @delete="deleteListRecipe(r)"></delete-confirm-dialog>
                                             </v-btn>
                                         </template>
                                     </v-list-item>
@@ -387,7 +385,6 @@ import SupermarketSwitchMenu from "@/components/display/SupermarketSwitchMenu.vu
 import {useI18n} from "vue-i18n";
 import NumberScalerDialog from "@/components/inputs/NumberScalerDialog.vue";
 import SupermarketEditor from "@/components/model_editors/SupermarketEditor.vue";
-import DeleteConfirmDialog from "@/components/dialogs/DeleteConfirmDialog.vue";
 import ShoppingListEntryInput from "@/components/inputs/ShoppingListEntryInput.vue";
 import {DateTime} from "luxon";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
@@ -406,6 +403,7 @@ import CollapsibleSection from "@/components/common/CollapsibleSection.vue";
 import {useShoppingFilters} from "@/composables/useShoppingFilters";
 import {useModelListSettings} from "@/composables/modellist/useModelListSettings";
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
+import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 import {parseBooleanAnnotation} from "@/utils/model_utils";
 
 const {t} = useI18n()
@@ -604,6 +602,10 @@ onBeforeUnmount(() => {
 /**
  * delete shopping list recipe
  */
+async function confirmDeleteListRecipe(slr: ShoppingListRecipe) {
+    if (await askDelete(t('ShoppingListRecipe'), slr.name)) deleteListRecipe(slr)
+}
+
 function deleteListRecipe(slr: ShoppingListRecipe) {
     let api = new ApiApi()
 
@@ -625,7 +627,7 @@ function toggleSelectMode() {
     selectedLines.value = []
 }
 
-const confirmDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
+const {confirmDialog, askDelete} = useDeleteConfirm()
 
 /** every entry of the selected foods: the batch actions work on whole foods, not on single entries */
 const selectedEntries = computed(() => selectedLines.value.flatMap(slf => Array.from(slf.entries.values())))

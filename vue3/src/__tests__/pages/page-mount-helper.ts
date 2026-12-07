@@ -20,7 +20,6 @@ const DEFAULT_STUBS: Record<string, Component> = {
     ExternalRecipeViewer: { template: '<div class="stub-external-recipe-viewer"/>' },
     ModelEditDialog: { template: '<div class="stub-model-edit-dialog"/>' },
     ImportTandoorDialog: { template: '<div class="stub-import-dialog"/>' },
-    DeleteConfirmDialog: { template: '<div class="stub-delete-confirm-dialog"/>' },
     BatchDeleteDialog: { template: '<div class="stub-batch-delete-dialog"/>' },
     BatchEditFoodDialog: { template: '<div class="stub-batch-edit-food-dialog"/>' },
     BatchEditRecipeDialog: { template: '<div class="stub-batch-edit-recipe-dialog"/>' },

@@ -11,6 +11,7 @@ import {createI18n} from 'vue-i18n'
 import * as vuetifyComponents from 'vuetify/components'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeRecipe, makeFood} from '@/__tests__/factories'
+import {defineComponent, h} from 'vue'
 
 vi.mock('@/openapi', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/openapi')>()
@@ -45,6 +46,10 @@ import RecipeEditor from '@/components/model_editors/RecipeEditor.vue'
 import ModelEditorBase from '@/components/model_editors/ModelEditorBase.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 
+// the app's confirmation dialog, which answers with what the test sets
+const confirmOpen = vi.fn()
+const ConfirmStub = defineComponent({setup(_, {expose}) { expose({open: confirmOpen}); return () => h('div', {class: 'stub-confirm'}) }})
+
 function mountEditor(item: any) {
     const pinia = createPinia()
     setActivePinia(pinia)
@@ -61,7 +66,7 @@ function mountEditor(item: any) {
                 StepEditor: {template: '<div class="stub-step-editor"/>'},
                 PropertiesEditor: {template: '<div class="stub-properties-editor"/>'},
                 ClosableHelpAlert: {template: '<div class="stub-help-alert"/>'},
-                DeleteConfirmDialog: {template: '<div class="stub-delete-confirm"/>'},
+                ActionConfirmDialog: ConfirmStub,
                 AiActionButton: {template: '<div class="stub-ai-action-button"/>'},
                 NumberScalerDialog: {template: '<div class="stub-number-scaler"/>'},
                 VueDraggable: {template: '<div><slot /></div>'},
@@ -235,3 +240,44 @@ describe('RecipeEditor - servings', () => {
         w.unmount()
     })
 })
+
+// deleting the external file of a recipe asks first, naming it, and only a yes deletes it
+describe('RecipeEditor - delete the external file', () => {
+    beforeEach(() => {
+        resetApiMock()
+        confirmOpen.mockReset()
+        ;(apiMock as any).apiRecipeDeleteExternalPartialUpdate = vi.fn().mockResolvedValue(makeRecipe({id: 5, filePath: ''}))
+    })
+
+    async function mountWithFile() {
+        const w = mountEditor(makeRecipe({id: 5, name: 'Scan', filePath: '/data/scan.pdf'}))
+        ;(w.vm as any).tab = 'settings'
+        await flushPromises()
+        return w
+    }
+    const deleteButton = (w: Awaited<ReturnType<typeof mountWithFile>>) => w.findAll('button').find(b => b.text().includes('delete_title'))!
+
+    it('asks about the file, and deletes it on a yes', async () => {
+        confirmOpen.mockResolvedValueOnce(true)
+        const w = await mountWithFile()
+
+        await deleteButton(w).trigger('click')
+        await flushPromises()
+
+        expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: '/data/scan.pdf', subtext: 'ExternalRecipe'}], confirmColor: 'delete'}))
+        expect((apiMock as any).apiRecipeDeleteExternalPartialUpdate).toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('keeps the file when the answer is no', async () => {
+        confirmOpen.mockResolvedValueOnce(false)
+        const w = await mountWithFile()
+
+        await deleteButton(w).trigger('click')
+        await flushPromises()
+
+        expect((apiMock as any).apiRecipeDeleteExternalPartialUpdate).not.toHaveBeenCalled()
+        w.unmount()
+    })
+})
+

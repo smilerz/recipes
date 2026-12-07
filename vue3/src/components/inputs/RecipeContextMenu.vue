@@ -63,7 +63,7 @@
                 </v-list-item>
                 <v-divider v-if="isVisible('delete')"></v-divider>
                 <v-list-item v-if="isVisible('delete')"
-                             prepend-icon="fa-solid fa-trash-can" class="text-error" @click="deleteDialog = true">
+                             prepend-icon="fa-solid fa-trash-can" class="text-error" @click="confirmDeleteRecipe()">
                     {{ $t('Delete') }}
                 </v-list-item>
                 <v-divider />
@@ -82,8 +82,7 @@
     <edit-recipe-books-dialog v-if="editBooksDialog" :recipe="props.recipe" v-model="editBooksDialog"></edit-recipe-books-dialog>
     <log-cooking-dialog v-if="logCookingDialog" :recipe="props.recipe" v-model="logCookingDialog"></log-cooking-dialog>
     <use-up-dialog v-if="props.context === 'view'" ref="useUpDialog"></use-up-dialog>
-    <delete-confirm-dialog v-if="deleteDialog" :object-name="props.recipe.name" model-name="Recipe"
-                           @delete="confirmDelete" v-model="deleteDialog"></delete-confirm-dialog>
+    <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 
     <dialog-shell v-model="photoEditorDialog" v-if="isVisible('photo') && (props.context === 'card' || props.context === 'view')" max-width="800" :title="$t('Edit_Photo')">
         <recipe-image-editor v-if="photoEditorDialog" :recipe-id="props.recipe.id!" v-model:images="photoEditorImages" />
@@ -101,7 +100,8 @@ import EditRecipeBooksDialog from "@/components/dialogs/EditRecipeBooksDialog.vu
 import LogCookingDialog from "@/components/dialogs/LogCookingDialog.vue";
 import UseUpDialog from "@/components/dialogs/UseUpDialog.vue";
 import {recipeFoodIds} from "@/utils/pantry_utils";
-import DeleteConfirmDialog from "@/components/dialogs/DeleteConfirmDialog.vue";
+import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
+import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 import RecipeImageEditor from "@/components/inputs/RecipeImageEditor.vue";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore.ts";
@@ -136,7 +136,7 @@ const shoppingDialog = ref(false)
 const shareDialog = ref(false)
 const editBooksDialog = ref(false)
 const logCookingDialog = ref(false)
-const deleteDialog = ref(false)
+const {confirmDialog, askDelete} = useDeleteConfirm()
 const photoEditorDialog = ref(false)
 const photoEditorImages = ref<any[]>([])
 const duplicateLoading = ref(false)
@@ -250,7 +250,11 @@ function exportRecipe() {
     })
 }
 
-function confirmDelete() {
+async function confirmDeleteRecipe() {
+    if (await askDelete(t('Recipe'), props.recipe.name)) deleteRecipe()
+}
+
+function deleteRecipe() {
     let api = new ApiApi()
     api.apiRecipeDestroy({id: props.recipe.id!}).then(() => {
         useMessageStore().addPreparedMessage(PreparedMessage.DELETE_SUCCESS)
