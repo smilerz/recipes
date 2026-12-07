@@ -100,5 +100,15 @@ describe('ModelDeletePage deleting a related object', () => {
         expect(open).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Stew', subtext: 'Recipe'}]}))
         expect(destroy).toHaveBeenCalledWith(8)
     })
+
+    // the backend names the related objects by their model, including the link tables Django makes for many-to-many fields,
+    // and those have no translation
+    it('shows a readable name for a related model that has no translation', async () => {
+        getProtecting.mockResolvedValue({results: [{model: 'Step_ingredients', id: 3, name: 'Step_ingredients object (3)'}], count: 1})
+        const wrapper = await mountWithOneRelatedRecipe()
+
+        const modelCell = wrapper.get('tbody td')
+        expect(modelCell.text()).toBe('Step ingredients')
+    })
 })
 
