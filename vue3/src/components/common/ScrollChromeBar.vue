@@ -17,7 +17,8 @@
  * accessibility tree (its small button is the way back in).
  *
  * The scroller is the one a container provides (DialogShell provides its card), else the nearest scrolling ancestor. Used by
- * VClosableCardTitle (header, opt-in) and DialogActions (footer), and through them by DialogShell; not meant to be used on its own.
+ * VClosableCardTitle (header, opt-in) and DialogActions (footer), and through them by DialogShell, and directly by a page's action bar (the
+ * ingredient editor's Save All); anything else should use one of those.
  */
 import {computed, inject, nextTick, ref} from 'vue'
 import {useDisplay} from 'vuetify'

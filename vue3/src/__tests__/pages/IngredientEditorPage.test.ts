@@ -24,6 +24,7 @@ vi.mock('@vueuse/core', async () => {
 
 import IngredientEditorPage from '@/pages/IngredientEditorPage.vue'
 import {setTestDisplay} from '@/__tests__/testDisplay'
+import {makePageScroller, removeScroller, scrollTo} from '@/__tests__/scrollContainer'
 
 // None of these tests touches a picker. Each real one is an autocomplete with its field, menu and overlay (about 19 component
 // instances), and the six on this page are about half of everything it renders, enough for the first test to time out on a busy machine.
@@ -120,6 +121,24 @@ describe('IngredientEditorPage on a phone', () => {
         await wrapper.find('[data-test="save-bar"] [data-test="save-all-button"]').trigger('click')
         await flushPromises()
         expect(apiMock.apiIngredientUpdate).toHaveBeenCalledTimes(2)
+    })
+
+    // Save All is an action: it steps aside while the page scrolls down and is back on the first scroll up, not only at the top of the page
+    it('collapses the Save All bar while the page scrolls down and brings it back on the first scroll up', async () => {
+        makePageScroller()
+        try {
+            const wrapper = await loaded(mountMobile)
+            const bar = () => wrapper.get('.chrome-bar--top')
+            expect(bar().find('[data-test="save-bar"]').exists()).toBe(true)
+
+            await scrollTo(300)
+            expect(bar().classes()).toContain('chrome-bar--collapsed')
+
+            await scrollTo(240)
+            expect(bar().classes()).not.toContain('chrome-bar--collapsed')
+        } finally {
+            removeScroller()
+        }
     })
 
     it('marks a changed row so the unsaved edit can be seen', async () => {

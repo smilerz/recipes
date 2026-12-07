@@ -82,14 +82,17 @@
             </v-card-text>
         </v-card>
 
-        <!-- phones: the table scrolls sideways, so Save All cannot live in its last column -->
-        <v-sheet v-if="mobile" class="save-bar d-flex align-center px-3 py-2 mt-2" data-test="save-bar" border rounded>
-            <v-chip v-if="changedCount > 0" size="small" color="warning" variant="tonal" data-test="unsaved-count">{{ changedCount }} {{ $t('unsaved') }}</v-chip>
-            <v-spacer></v-spacer>
-            <v-btn size="small" color="save" data-test="save-all-button" :disabled="!hasChanges" @click="updateAllIngredients()">
-                <v-icon icon="$save"></v-icon>
-            </v-btn>
-        </v-sheet>
+        <!-- phones: the table scrolls sideways, so Save All cannot live in its last column. It is an action: pinned under the app bar, it
+             steps aside while the page scrolls down and is back on the first scroll up -->
+        <scroll-chrome-bar v-if="mobile" edge="top" class="mt-2">
+            <v-sheet class="save-bar d-flex align-center px-3 py-2" data-test="save-bar" border rounded>
+                <v-chip v-if="changedCount > 0" size="small" color="warning" variant="tonal" data-test="unsaved-count">{{ changedCount }} {{ $t('unsaved') }}</v-chip>
+                <v-spacer></v-spacer>
+                <v-btn size="small" color="save" data-test="save-all-button" :disabled="!hasChanges" @click="updateAllIngredients()">
+                    <v-icon icon="$save"></v-icon>
+                </v-btn>
+            </v-sheet>
+        </scroll-chrome-bar>
 
         <v-card class="mt-2">
             <v-data-table-server
@@ -173,6 +176,7 @@
 </template>
 
 <script setup lang="ts">
+import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
@@ -407,12 +411,6 @@ async function confirmDeleteIngredient(ingredient: EditorIngredient) {
 <style scoped>
 .note-input :deep(input) {
     text-overflow: ellipsis;
-}
-
-.save-bar {
-    position: sticky;
-    top: var(--v-layout-top, 56px);
-    z-index: 4;
 }
 
 :deep(.ingredient-row--changed td:first-child) {
