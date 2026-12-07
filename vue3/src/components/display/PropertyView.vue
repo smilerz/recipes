@@ -122,7 +122,6 @@ const hasFoodProperties = computed(() => {
     let propertiesFound = false
     for (const [key, fp] of Object.entries(recipe.value.foodProperties as Record<string, any>)) {
         if (fp.total_value !== 0) {
-            console.log(fp, fp.total_value)
             propertiesFound = true
         }
     }

@@ -42,6 +42,7 @@
             :items="displayItems"
             :sort-by="sortBy"
             :search="search"
+            :custom-filter="matchesSearch"
         >
 
             <template v-slot:item.createdAt="{ value }">
@@ -131,6 +132,15 @@ const displayItems = computed(() => {
     })
     return items
 })
+
+/**
+ * a message is found by its type, its title or its text (the message column holds an object, which the table cannot search itself)
+ */
+function matchesSearch(_value: unknown, query: string, item?: {raw: Message}): boolean {
+    if (!item) return false
+    const words = `${item.raw.type} ${item.raw.msg?.title ?? ''} ${item.raw.msg?.text ?? ''}`.toLowerCase()
+    return words.includes(query.toLowerCase())
+}
 
 const sortBy = ref([{key: 'createdAt', order: 'desc' as const}])
 const search = ref('')
