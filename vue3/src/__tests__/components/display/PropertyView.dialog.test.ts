@@ -129,4 +129,14 @@ describe('PropertyView detail dialog', () => {
 
         expect(apiMock.apiRecipeRetrieve).toHaveBeenCalledWith({id: 7})
     })
+
+    it('does not write to the console while it works out what the recipe lacks', async () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+        mountView()
+        await flushPromises()
+
+        expect(log).not.toHaveBeenCalled()
+        log.mockRestore()
+    })
 })

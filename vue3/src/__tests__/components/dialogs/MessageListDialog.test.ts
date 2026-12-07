@@ -122,4 +122,34 @@ describe('MessageListDialog', () => {
 
         expect(stubs(wrapper)[1].text()).toBe('')
     })
+
+    it('finds a message by the words of its text', async () => {
+        const {wrapper, store} = mountDialog()
+        store.deleteAllMessages()
+        store.addMessage(MessageType.INFO, 'apples are red')
+        store.addMessage(MessageType.INFO, {title: 'Fruit', text: 'bananas are yellow'})
+        await stubs(wrapper)[0].vm.$emit('update:modelValue', true)
+        await flushPromises()
+
+        await stubs(wrapper)[0].find('input[type="text"]').setValue('banana')
+        await flushPromises()
+
+        expect(stubs(wrapper)[0].text()).toContain('bananas are yellow')
+        expect(stubs(wrapper)[0].text()).not.toContain('apples are red')
+    })
+
+    it('finds a message by its title as well', async () => {
+        const {wrapper, store} = mountDialog()
+        store.deleteAllMessages()
+        store.addMessage(MessageType.INFO, 'apples are red')
+        store.addMessage(MessageType.INFO, {title: 'Fruit basket', text: 'something else'})
+        await stubs(wrapper)[0].vm.$emit('update:modelValue', true)
+        await flushPromises()
+
+        await stubs(wrapper)[0].find('input[type="text"]').setValue('basket')
+        await flushPromises()
+
+        expect(stubs(wrapper)[0].text()).toContain('something else')
+        expect(stubs(wrapper)[0].text()).not.toContain('apples are red')
+    })
 })
