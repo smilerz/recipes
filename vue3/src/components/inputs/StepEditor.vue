@@ -178,20 +178,13 @@
         </v-card>
     </v-dialog>
 
-    <v-dialog
-        v-model="dialogIngredientParser"
-        :max-width="(mobile) ? '100vw': '75vw'"
-        :fullscreen="mobile">
-        <v-card :loading="ingredientParserLoading">
-            <v-closable-card-title :title="$t('Ingredients')" v-model="dialogIngredientParser"></v-closable-card-title>
-            <v-card-text>
-                <v-textarea v-model="ingredientTextInput" :placeholder="$t('paste_ingredients_placeholder')"></v-textarea>
-            </v-card-text>
-            <v-card-actions>
-                <v-btn @click="parseAndInsertIngredients()" color="save" :loading="ingredientParserLoading">{{ $t('Add') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+    <dialog-shell v-model="dialogIngredientParser" :max-width="(mobile) ? '100vw': '75vw'" :fullscreen="mobile" :title="$t('Ingredients')" :loading="ingredientParserLoading">
+        <v-textarea v-model="ingredientTextInput" :placeholder="$t('paste_ingredients_placeholder')"></v-textarea>
+
+        <template #actions>
+            <v-btn @click="parseAndInsertIngredients()" color="save" :loading="ingredientParserLoading">{{ $t('Add') }}</v-btn>
+        </template>
+    </dialog-shell>
 
     <step-ingredient-sorter-dialog :step-index="props.stepIndex" v-model:step="step" v-model:recipe="recipe" v-model="dialogIngredientSorter"
                                    :ingredient-index="editingIngredientIndex"></step-ingredient-sorter-dialog>
@@ -249,6 +242,7 @@ import CropImage from "@/components/display/CropImage.vue";
 import {useDisplay} from "vuetify";
 import {VueDraggable} from "vue-draggable-plus";
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import IngredientString from "@/components/display/IngredientString.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";

@@ -119,17 +119,14 @@
 
     <inventory-entry-log-dialog v-model="entryLogDialog" :inventory-entry="entryLogEntry ?? undefined"></inventory-entry-log-dialog>
 
-    <v-dialog max-width="400" v-model="bookingConfirmDialog" persistent>
-        <v-card prepend-icon="$save" :title="$t('Saved')">
-            <v-card-text class="text-center">
-                <inventory-entry-confirm-step :form="form" @close="bookingConfirmDialog = false; resetFormAndReload()">
-                    <template #extra-actions>
-                        <v-btn color="primary" prepend-icon="$pantry" block :to="{name: 'PantryPage'}">{{ $t('Pantry') }}</v-btn>
-                    </template>
-                </inventory-entry-confirm-step>
-            </v-card-text>
-        </v-card>
-    </v-dialog>
+    <!-- the choice after saving has to be made: there is no close button, and a click outside does not close it -->
+    <dialog-shell v-model="bookingConfirmDialog" max-width="400" persistent hide-close :title="$t('Saved')" icon="$save">
+        <inventory-entry-confirm-step :form="form" @close="bookingConfirmDialog = false; resetFormAndReload()">
+            <template #extra-actions>
+                <v-btn color="primary" prepend-icon="$pantry" block :to="{name: 'PantryPage'}">{{ $t('Pantry') }}</v-btn>
+            </template>
+        </inventory-entry-confirm-step>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -146,7 +143,7 @@ import {ingredientToString} from "@/utils/model_utils.ts";
 import InventoryEntryFormFields from "@/components/inputs/InventoryEntryFormFields.vue";
 import InventoryEntryConfirmStep from "@/components/inputs/InventoryEntryConfirmStep.vue";
 import InventoryEntryLogDialog from "@/components/dialogs/InventoryEntryLogDialog.vue";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {useRouteQuery} from "@vueuse/router";
 import {toNumberArray} from "@/utils/utils.ts";
 import InventoryEntryLogTable from "@/components/tables/InventoryEntryLogTable.vue";

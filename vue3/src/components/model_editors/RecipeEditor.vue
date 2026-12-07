@@ -162,24 +162,21 @@
         </v-card-text>
     </model-editor-base>
 
-    <v-dialog max-width="600px" v-model="dialogStepManager">
-        <v-card>
-            <v-card-title>{{ $t('Steps') }}</v-card-title>
-            <v-list>
-                <vue-draggable handle=".drag-handle" v-model="editingObj.steps" :on-sort="sortSteps">
-                    <v-list-item v-for="(s,i) in editingObj.steps" :key="s.id">
-                        <v-chip color="primary">{{ i + 1 }}</v-chip>
-                        <span class="ms-2" v-if="s.name"> {{ s.name }}</span>
-                        <span class="ms-2" v-else>{{ $t('Step') }} {{ i + 1 }}</span>
+    <dialog-shell v-model="dialogStepManager" max-width="600px" :title="$t('Steps')" flush>
+        <v-list>
+            <vue-draggable handle=".drag-handle" v-model="editingObj.steps" :on-sort="sortSteps">
+                <v-list-item v-for="(s,i) in editingObj.steps" :key="s.id">
+                    <v-chip color="primary">{{ i + 1 }}</v-chip>
+                    <span class="ms-2" v-if="s.name"> {{ s.name }}</span>
+                    <span class="ms-2" v-else>{{ $t('Step') }} {{ i + 1 }}</span>
 
-                        <template #append>
-                            <v-icon class="drag-handle" icon="$dragHandle"></v-icon>
-                        </template>
-                    </v-list-item>
-                </vue-draggable>
-            </v-list>
-        </v-card>
-    </v-dialog>
+                    <template #append>
+                        <v-icon class="drag-handle" icon="$dragHandle"></v-icon>
+                    </template>
+                </v-list-item>
+            </vue-draggable>
+        </v-list>
+    </dialog-shell>
 
 </template>
 
@@ -200,6 +197,7 @@ import {isSpaceAtRecipeLimit} from "@/utils/logic_utils";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {mergeAllSteps, mergeStep, splitAllSteps} from "@/utils/step_utils.ts";
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 import {ErrorMessageType, MessageType, StructuredMessage, useMessageStore} from "@/stores/MessageStore.ts";
 import AiActionButton from "@/components/buttons/AiActionButton.vue";
