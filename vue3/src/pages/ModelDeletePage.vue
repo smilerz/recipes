@@ -63,7 +63,7 @@
                                     @update:options="loadProtected"
                                 >
                                     <template #item.model="{item}">
-                                        {{ $t(item.model) }}
+                                        {{ modelLabel(item.model) }}
                                     </template>
                                     <template #item.name="{item}">
                                         <div class="d-flex align-center cursor-pointer" @click="toggleRelationName(item)">
@@ -103,7 +103,7 @@
                                     @update:options="loadCascading"
                                 >
                                     <template #item.model="{item}">
-                                        {{ $t(item.model) }}
+                                        {{ modelLabel(item.model) }}
                                     </template>
                                     <template #item.name="{item}">
                                         <div class="d-flex align-center cursor-pointer" @click="toggleRelationName(item)">
@@ -143,7 +143,7 @@
                                     @update:options="loadNulling"
                                 >
                                     <template #item.model="{item}">
-                                        {{ $t(item.model) }}
+                                        {{ modelLabel(item.model) }}
                                     </template>
                                     <template #item.name="{item}">
                                         <div class="d-flex align-center cursor-pointer" @click="toggleRelationName(item)">
@@ -248,7 +248,7 @@ import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 
 const router = useRouter()
 const title = useTitle()
-const {t} = useI18n()
+const {t, te} = useI18n()
 const {confirmDialog, askDelete} = useDeleteConfirm()
 
 const props = defineProps({
@@ -463,10 +463,17 @@ function canEditRelated(model: string): boolean {
 }
 
 /**
+ * the backend names a related object by its model, which for the link table of a many-to-many field (Step_ingredients) has no translation
+ */
+function modelLabel(model: string): string {
+    return te(model) ? t(model) : model.replaceAll('_', ' ')
+}
+
+/**
  * asks first, then deletes the related object of a row of the table
  */
 async function confirmDeleteRelated(item: {model: string, id?: number, name?: string}) {
-    if (await askDelete(t(item.model), item.name)) {
+    if (await askDelete(modelLabel(item.model), item.name)) {
         deleteRelated(item.model as EditorSupportedModels, item.id!)
     }
 }
