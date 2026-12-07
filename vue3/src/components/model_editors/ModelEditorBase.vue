@@ -1,19 +1,25 @@
 <template>
-    <v-card :loading="loading"  class="mb-10">
+    <v-card ref="card" :loading="loading"  class="mb-10">
+        <!-- in a dialog the header is pinned to the card and, on mobile, steps aside while the editor scrolls (see DialogShell); on a page it is as it was -->
         <v-closable-card-title
+            :scroll-aware="dialog"
             :sub-title="$t(modelClass.model.localizationKey) + ((isChanged) ? ` (${$t('unsaved')})` : '')"
             :title="objectName"
             :icon="modelClass.model.icon"
             @close="closeDialog()"
             :hide-close="!dialog"
-        ></v-closable-card-title>
+        >
+            <template #toolbar v-if="$slots.toolbar">
+                <slot name="toolbar"></slot>
+            </template>
+        </v-closable-card-title>
 
         <v-divider></v-divider>
         <slot name="default">
 
         </slot>
-        <v-divider></v-divider>
-        <v-card-actions>
+        <v-divider v-if="!dialog"></v-divider>
+        <component :is="dialog ? DialogActions : VCardActions">
             <v-btn color="delete" prepend-icon="$delete" v-if="isUpdate && !modelClass.model.disableDelete && !modelClass.model.isAdvancedDelete" :disabled="loading" @click="confirmDelete()">
                 {{ $t('Delete') }}
             </v-btn>
@@ -23,7 +29,7 @@
 
             <v-btn color="save" prepend-icon="$create" @click="emit('save')" v-if="!isUpdate && !modelClass.model.disableCreate" :loading="loading">{{ $t('Create') }}</v-btn>
             <v-btn color="save" prepend-icon="$save" @click="emit('save')" v-if="isUpdate && !modelClass.model.disableUpdate" :loading="loading"> {{ $t('Save') }}</v-btn>
-        </v-card-actions>
+        </component>
     </v-card>
 
     <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
@@ -32,17 +38,24 @@
 <script setup lang="ts">
 
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
+import DialogActions from "@/components/dialogs/DialogActions.vue";
+import {SCROLL_CHROME_SCROLLER_KEY} from "@/composables/useScrollChrome";
 import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 import {EditorSupportedTypes, GenericModel} from "@/types/Models";
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
 import {onBeforeRouteLeave} from "vue-router";
-import {onBeforeUnmount, onMounted, PropType} from "vue";
+import {computed, onBeforeUnmount, onMounted, PropType, provide, ref} from "vue";
+import {VCardActions} from "vuetify/components";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 
 const {mobile} = useDisplay()
 const {t} = useI18n()
 const {confirmDialog, askDelete} = useDeleteConfirm()
+
+// in a dialog the card is what scrolls, and the bars follow it (the card only exists once it is rendered)
+const card = ref<{ $el: HTMLElement } | null>(null)
+provide(SCROLL_CHROME_SCROLLER_KEY, computed(() => card.value?.$el ?? null))
 
 const emit = defineEmits(['save', 'delete', 'close'])
 

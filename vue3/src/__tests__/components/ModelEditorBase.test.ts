@@ -1,4 +1,4 @@
-import {describe, it, expect, beforeEach, vi} from 'vitest'
+import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory, matchedRouteKey} from 'vue-router'
@@ -6,8 +6,10 @@ import {computed, defineComponent, h} from 'vue'
 
 import ModelEditorBase from '@/components/model_editors/ModelEditorBase.vue'
 import {GenericModel} from '@/types/Models'
+import {setTestDisplay} from '../testDisplay'
+import {adoptScroller, removeScroller, scrollTo} from '../scrollContainer'
 
-async function mountBase(overrides: Partial<any> = {}, extraStubs: Record<string, any> = {}) {
+async function mountBase(overrides: Partial<any> = {}, extraStubs: Record<string, any> = {}, mountOptions: Record<string, any> = {}) {
     const modelClass = Object.assign(Object.create(GenericModel.prototype), {
         model: {
             name: 'Recipe',
@@ -31,6 +33,7 @@ async function mountBase(overrides: Partial<any> = {}, extraStubs: Record<string
     await router.push('/')
     await router.isReady()
     const wrapper = mount(ModelEditorBase, {
+        ...mountOptions,
         props: {
             loading: false,
             dialog: false,
@@ -136,6 +139,54 @@ describe('ModelEditorBase confirmations', () => {
 
         expect(open).not.toHaveBeenCalled()
         expect(w.router.currentRoute.value.path).toBe('/edit/Food/1')
+    })
+})
+
+// in a dialog the editor's header and footer are pinned to its card and, on mobile, step aside while the content scrolls (like DialogShell);
+// as a page they are what they always were
+describe('ModelEditorBase header and footer bars', () => {
+    const REAL_TITLE = {'v-closable-card-title': false}
+    const toolbar = {toolbar: () => h('div', {class: 'my-tabs'}, 'tabs')}
+
+    beforeEach(() => setTestDisplay({mobileBreakpoint: 9999}))
+    afterEach(removeScroller)
+
+    it('pins the header and the footer in a dialog', async () => {
+        const w = await mountBase({dialog: true}, REAL_TITLE)
+
+        expect(w.get('.chrome-bar--top').text()).toContain('Butter')
+        expect(w.get('.chrome-bar--bottom').text()).toContain('Save')
+    })
+
+    it('leaves them as they were on a page', async () => {
+        const w = await mountBase({dialog: false}, REAL_TITLE)
+
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        expect(w.get('.v-card-title').text()).toContain('Butter')
+        expect(w.get('.v-card-actions').text()).toContain('Save')
+    })
+
+    it('has a toolbar under the title for tabs, in the same bar as the title in a dialog', async () => {
+        const w = await mountBase({dialog: true}, REAL_TITLE, {slots: toolbar})
+
+        expect(w.get('.chrome-bar--top .my-tabs').text()).toBe('tabs')
+    })
+
+    it('has the toolbar on a page too', async () => {
+        const w = await mountBase({dialog: false}, REAL_TITLE, {slots: toolbar})
+
+        expect(w.get('.my-tabs').text()).toBe('tabs')
+    })
+
+    it('collapses both bars on mobile while the editor scrolls down: its card is the scroller they follow', async () => {
+        const w = await mountBase({dialog: true}, REAL_TITLE, {attachTo: document.body})
+        adoptScroller(w.get('.v-card').element as HTMLElement)
+
+        await scrollTo(200)
+
+        expect(w.get('.chrome-bar--top').classes()).toContain('chrome-bar--collapsed')
+        expect(w.get('.chrome-bar--bottom').classes()).toContain('chrome-bar--collapsed')
+        w.unmount()
     })
 })
 
