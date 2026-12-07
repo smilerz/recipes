@@ -60,7 +60,7 @@ function mountEditor(item: any) {
         global: {
             plugins: [pinia, i18n],
             stubs: {
-                ModelEditorBase: {template: '<div><slot /></div>'},
+                ModelEditorBase: {template: '<div><slot name="toolbar" /><slot /></div>'},
                 ModelSelect: {template: '<div class="stub-model-select"/>'},
                 RecipeImageEditor: {template: '<div class="stub-recipe-image-editor"/>'},
                 StepEditor: {template: '<div class="stub-step-editor"/>'},
