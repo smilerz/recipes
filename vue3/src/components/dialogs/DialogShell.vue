@@ -8,7 +8,7 @@
             </v-closable-card-title>
             <v-divider></v-divider>
 
-            <v-card-text>
+            <v-card-text :class="{'pa-0': props.flush}">
                 <slot></slot>
             </v-card-text>
 
@@ -41,6 +41,8 @@ const props = defineProps({
     subTitle: {type: String, default: ''},
     hideClose: {type: Boolean, default: false},
     loading: {type: Boolean, default: false},
+    // full-bleed content (a preview, a help page) that brings its own spacing
+    flush: {type: Boolean, default: false},
 })
 
 const dialog = defineModel<boolean>({default: false})

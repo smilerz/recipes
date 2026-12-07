@@ -1,79 +1,73 @@
 <template>
-    <v-dialog :fullscreen="mobile" v-model="showDialog" max-width="640px" scrollable>
-        <v-card>
-            <v-closable-card-title :title="$t('StockUp')" icon="$pantry" v-model="showDialog"></v-closable-card-title>
-
-            <v-card-text>
-                <lookback-period-select class="mb-3" :model-value="days" :options="options" @update:model-value="onPeriodChange"></lookback-period-select>
-                <div v-if="loading" class="text-center pa-6">
-                    <v-progress-circular indeterminate color="primary"></v-progress-circular>
-                </div>
-                <div v-else-if="rows.length === 0" class="text-center text-medium-emphasis pa-6">
-                    {{ $t('NoRecentPurchases') }}
-                </div>
-                <template v-else>
-                    <closable-help-alert :title="$t('StockUp')" :text="$t('StockUpHelp')"></closable-help-alert>
-                    <div class="d-flex justify-end mb-1">
-                        <v-btn variant="text" size="small" class="text-none" append-icon="fa-solid fa-caret-down">
-                            {{ $t('Select') }}
-                            <v-menu activator="parent" close-on-content-click>
-                                <v-list density="compact">
-                                    <v-list-item @click="setAllChecked(true)">{{ $t('SelectAll') }}</v-list-item>
-                                    <v-list-item @click="setAllChecked(false)">{{ $t('SelectNone') }}</v-list-item>
-                                </v-list>
-                            </v-menu>
-                        </v-btn>
-                    </div>
-                    <template v-for="group in groupedRows" :key="group.key">
-                        <div v-if="group.label" class="text-caption text-medium-emphasis mt-2 mb-1 px-1">{{ group.label }}</div>
-                        <v-card v-for="row in group.rows" :key="`${row.food.id}-${row.unit?.id ?? 'none'}`" border class="mb-2">
-                        <v-card-text class="pb-1">
-                            <div class="d-flex align-center">
-                                <v-checkbox v-model="row.checked" :label="row.food.name" hide-details density="compact"></v-checkbox>
-                                <pantry-jar-indicator :in-inventory="parseBooleanAnnotation(row.food.inInventory)" :earliest-expiry="row.food.earliestExpiry" class="ms-2"></pantry-jar-indicator>
-                            </div>
-                        </v-card-text>
-                        <v-card-text class="pt-0" :class="{'text-medium-emphasis': !row.checked}">
-                            <v-row density="compact" align="center">
-                                <v-col cols="12" sm="2">
-                                    <v-number-input :label="$t('Amount')" v-model="row.amount" :precision="2" :min="0" control-variant="hidden" hide-details density="compact" :disabled="!row.checked"></v-number-input>
-                                </v-col>
-                                <v-col cols="6" sm="4">
-                                    <model-select :label="$t('Unit')" v-model="row.unit" model="Unit" hide-details density="compact" inline :disabled="!row.checked"></model-select>
-                                </v-col>
-                                <v-col cols="6" sm="3">
-                                    <model-select :label="$t('Location')" v-model="row.location" model="InventoryLocation" :items="locations"
-                                                  hide-details density="compact" inline :disabled="!row.checked" @update:model-value="onRowLocationChange(row)"></model-select>
-                                </v-col>
-                                <v-col cols="12" sm="3">
-                                    <v-text-field :label="$t('Expires')" v-model="row.expires" type="date" hide-details density="compact" :disabled="!row.checked">
-                                        <template #append-inner v-if="row.location?.isFreezer">
-                                            <v-btn icon="fa-solid fa-snowflake" size="small" density="compact" variant="plain"
-                                                   data-test="freezer-expiry-btn" :title="$t('Freezer')" :aria-label="$t('Freezer')" @click.stop="openFreezerPrefill(row)"></v-btn>
-                                        </template>
-                                    </v-text-field>
-                                </v-col>
-                            </v-row>
-                        </v-card-text>
-                        </v-card>
-                    </template>
-                    <div v-if="olderCount > 0" class="text-caption text-medium-emphasis text-center mt-2" data-test="stock-up-older-not-shown">
-                        {{ $t('StockUpOlderNotShown', {count: olderCount}) }}
-                    </div>
-                    <expiry-preset-dialog v-model="freezerDialog" v-model:date="freezerDate"></expiry-preset-dialog>
-                </template>
-            </v-card-text>
-
-            <v-card-actions>
-                <v-spacer></v-spacer>
-                <v-btn variant="text" @click="showDialog = false">{{ $t('Cancel') }}</v-btn>
-                <v-btn color="save" variant="flat" :loading="saving" :disabled="checkedCount === 0" @click="confirm">
-                    {{ $t('StockUp') }} ({{ checkedCount }})
+    <dialog-shell v-model="showDialog" :fullscreen="mobile" max-width="640px" :title="$t('StockUp')" icon="$pantry">
+        <lookback-period-select class="mb-3" :model-value="days" :options="options" @update:model-value="onPeriodChange"></lookback-period-select>
+        <div v-if="loading" class="text-center pa-6">
+            <v-progress-circular indeterminate color="primary"></v-progress-circular>
+        </div>
+        <div v-else-if="rows.length === 0" class="text-center text-medium-emphasis pa-6">
+            {{ $t('NoRecentPurchases') }}
+        </div>
+        <template v-else>
+            <closable-help-alert :title="$t('StockUp')" :text="$t('StockUpHelp')"></closable-help-alert>
+            <div class="d-flex justify-end mb-1">
+                <v-btn variant="text" size="small" class="text-none" append-icon="fa-solid fa-caret-down">
+                    {{ $t('Select') }}
+                    <v-menu activator="parent" close-on-content-click>
+                        <v-list density="compact">
+                            <v-list-item @click="setAllChecked(true)">{{ $t('SelectAll') }}</v-list-item>
+                            <v-list-item @click="setAllChecked(false)">{{ $t('SelectNone') }}</v-list-item>
+                        </v-list>
+                    </v-menu>
                 </v-btn>
-            </v-card-actions>
-        </v-card>
+            </div>
+            <template v-for="group in groupedRows" :key="group.key">
+                <div v-if="group.label" class="text-caption text-medium-emphasis mt-2 mb-1 px-1">{{ group.label }}</div>
+                <v-card v-for="row in group.rows" :key="`${row.food.id}-${row.unit?.id ?? 'none'}`" border class="mb-2">
+                <v-card-text class="pb-1">
+                    <div class="d-flex align-center">
+                        <v-checkbox v-model="row.checked" :label="row.food.name" hide-details density="compact"></v-checkbox>
+                        <pantry-jar-indicator :in-inventory="parseBooleanAnnotation(row.food.inInventory)" :earliest-expiry="row.food.earliestExpiry" class="ms-2"></pantry-jar-indicator>
+                    </div>
+                </v-card-text>
+                <v-card-text class="pt-0" :class="{'text-medium-emphasis': !row.checked}">
+                    <v-row density="compact" align="center">
+                        <v-col cols="12" sm="2">
+                            <v-number-input :label="$t('Amount')" v-model="row.amount" :precision="2" :min="0" control-variant="hidden" hide-details density="compact" :disabled="!row.checked"></v-number-input>
+                        </v-col>
+                        <v-col cols="6" sm="4">
+                            <model-select :label="$t('Unit')" v-model="row.unit" model="Unit" hide-details density="compact" inline :disabled="!row.checked"></model-select>
+                        </v-col>
+                        <v-col cols="6" sm="3">
+                            <model-select :label="$t('Location')" v-model="row.location" model="InventoryLocation" :items="locations"
+                                          hide-details density="compact" inline :disabled="!row.checked" @update:model-value="onRowLocationChange(row)"></model-select>
+                        </v-col>
+                        <v-col cols="12" sm="3">
+                            <v-text-field :label="$t('Expires')" v-model="row.expires" type="date" hide-details density="compact" :disabled="!row.checked">
+                                <template #append-inner v-if="row.location?.isFreezer">
+                                    <v-btn icon="fa-solid fa-snowflake" size="small" density="compact" variant="plain"
+                                           data-test="freezer-expiry-btn" :title="$t('Freezer')" :aria-label="$t('Freezer')" @click.stop="openFreezerPrefill(row)"></v-btn>
+                                </template>
+                            </v-text-field>
+                        </v-col>
+                    </v-row>
+                </v-card-text>
+                </v-card>
+            </template>
+            <div v-if="olderCount > 0" class="text-caption text-medium-emphasis text-center mt-2" data-test="stock-up-older-not-shown">
+                {{ $t('StockUpOlderNotShown', {count: olderCount}) }}
+            </div>
+            <expiry-preset-dialog v-model="freezerDialog" v-model:date="freezerDate"></expiry-preset-dialog>
+        </template>
         <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
-    </v-dialog>
+
+        <template #actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="showDialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn color="save" variant="flat" :loading="saving" :disabled="checkedCount === 0" @click="confirm">
+                {{ $t('StockUp') }} ({{ checkedCount }})
+            </v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -85,7 +79,7 @@ import {DateTime} from "luxon";
 import {ApiApi, FoodShopping, InventoryLocation, Unit} from "@/openapi";
 import {parseBooleanAnnotation} from "@/utils/model_utils";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
 import ExpiryPresetDialog from "@/components/dialogs/ExpiryPresetDialog.vue";
 import LookbackPeriodSelect from "@/components/inputs/LookbackPeriodSelect.vue";

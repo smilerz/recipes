@@ -1,84 +1,78 @@
 <template>
-    <v-dialog :fullscreen="mobile" v-model="showDialog" max-width="700px" scrollable>
-        <v-card>
-            <v-closable-card-title :title="title" icon="$pantry" v-model="showDialog"></v-closable-card-title>
+    <dialog-shell v-model="showDialog" :fullscreen="mobile" max-width="700px" :title="title" icon="$pantry">
+        <!-- a recipe-scoped open has no "recently cooked" section, so no period to choose -->
+        <lookback-period-select v-if="!scoped" class="mb-3" :model-value="days" :options="options" @update:model-value="onPeriodChange"></lookback-period-select>
+        <div v-if="loading" class="text-center pa-6">
+            <v-progress-circular indeterminate color="primary"></v-progress-circular>
+        </div>
+        <div v-else-if="rows.length === 0" class="text-center text-medium-emphasis pa-6">
+            {{ scoped ? $t('NoRecipePantryItems') : $t('NoPantryEntries') }}
+        </div>
+        <template v-else>
+            <closable-help-alert :title="$t('UseUp')" :text="$t('UseUpHelp')"></closable-help-alert>
 
-            <v-card-text>
-                <!-- a recipe-scoped open has no "recently cooked" section, so no period to choose -->
-                <lookback-period-select v-if="!scoped" class="mb-3" :model-value="days" :options="options" @update:model-value="onPeriodChange"></lookback-period-select>
-                <div v-if="loading" class="text-center pa-6">
-                    <v-progress-circular indeterminate color="primary"></v-progress-circular>
-                </div>
-                <div v-else-if="rows.length === 0" class="text-center text-medium-emphasis pa-6">
-                    {{ scoped ? $t('NoRecipePantryItems') : $t('NoPantryEntries') }}
-                </div>
-                <template v-else>
-                    <closable-help-alert :title="$t('UseUp')" :text="$t('UseUpHelp')"></closable-help-alert>
-
-                    <template v-for="section in sections" :key="section.key">
-                        <div v-if="section.header" class="text-overline text-medium-emphasis mt-1 mb-1">{{ section.header }}</div>
-                        <v-btn v-if="section.expandable" variant="text" size="small" prepend-icon="fa-solid fa-boxes-stacked"
-                               class="mb-2" @click="showAll = true">
-                            {{ $t('ShowWholePantry', {count: section.expandable}) }}
-                        </v-btn>
-                        <v-card v-for="row in section.rows" :key="row.key ?? `${row.food.id}-${row.unit?.id ?? 'none'}`" border class="mb-2" data-test="useup-row">
-                            <v-card-text class="useup-grid">
-                                <div class="overflow-hidden">
-                                    <!-- several on-hand foods can satisfy this one recipe ingredient (e.g. many
-                                         substitutable rums) - a picker beats a row per bottle, which stops
-                                         scaling past a handful (D-substitute-select). -->
-                                    <v-autocomplete v-if="row.substituteOptions" data-test="substitute-picker"
-                                                     :model-value="row.food.id"
-                                                     :items="row.substituteOptions.map(o => ({title: o.food.name, value: o.food.id}))"
-                                                     @update:model-value="(id: number) => selectSubstitute(row, id)"
-                                                     density="compact" hide-details variant="plain" class="font-weight-medium substitute-picker"
-                                                     :menu-props="{maxHeight: 300}"></v-autocomplete>
-                                    <div v-else class="font-weight-medium text-truncate">{{ row.food.name }}</div>
-                                    <div class="text-caption text-medium-emphasis">
-                                        {{ $t('InStock') }}: {{ row.original }} {{ row.unit?.name || '' }}
-                                        <span v-if="rowChanged(row)" class="text-warning">
-                                            → {{ row.amount }} {{ (row.newUnit ?? row.unit)?.name || '' }}
-                                        </span>
-                                    </div>
-                                    <!-- the automatic add-back made visible, and overridable per food -->
-                                    <v-chip v-if="row.amount === 0 && goesBackOnList(row.food.id!)" data-test="useup-shopping-chip" size="x-small" label class="mt-1"
-                                            prepend-icon="$shopping" :variant="skipShopping.has(row.food.id!) ? 'outlined' : 'tonal'"
-                                            :color="skipShopping.has(row.food.id!) ? undefined : 'success'" @click="toggleShopping(row.food.id!)">
-                                        {{ $t(skipShopping.has(row.food.id!) ? 'NotAddedToList' : 'AddsToShoppingList') }}
-                                    </v-chip>
-                                    <div v-if="row.substituteFor" class="text-caption text-info text-truncate">
-                                        {{ $t('UsedAsSubstituteFor', {food: row.substituteFor}) }}
-                                    </div>
-                                </div>
-                                <!-- re-declared rows are a new measurement in a new unit — the old
-                                     unit's count is not a meaningful bound (1 gallon -> 16 cups) -->
-                                <v-number-input v-model="row.amount" :precision="2" :min="0" :max="row.newUnit ? undefined : row.original"
-                                                control-variant="stacked" hide-details density="compact"></v-number-input>
-                                <model-select :label="$t('Unit')" :placeholder="row.unit?.name || undefined" v-model="row.newUnit"
-                                              model="Unit" hide-details density="compact" inline></model-select>
-                                <v-btn icon="fa-solid fa-minus" variant="text" size="small" data-test="consumed-btn"
-                                       :color="row.amount === 0 && row.original !== 0 ? 'warning' : undefined"
-                                       :title="$t('Consumed')" :aria-label="$t('Consumed')"
-                                       @click="toggleConsumed(row)"></v-btn>
-                                <v-btn icon="$shopping" variant="text" size="small" data-test="useup-add-shopping"
-                                       :title="$t('AddToShopping')" :aria-label="$t('AddToShopping')"
-                                       @click="addRowToShopping(row)"></v-btn>
-                            </v-card-text>
-                        </v-card>
-                    </template>
-                </template>
-            </v-card-text>
-
-            <v-card-actions>
-                <v-spacer></v-spacer>
-                <v-btn variant="text" @click="showDialog = false">{{ $t('Cancel') }}</v-btn>
-                <v-btn color="save" variant="flat" :loading="saving" :disabled="changedCount === 0" @click="confirm">
-                    {{ $t('Save') }} ({{ changedCount }})
+            <template v-for="section in sections" :key="section.key">
+                <div v-if="section.header" class="text-overline text-medium-emphasis mt-1 mb-1">{{ section.header }}</div>
+                <v-btn v-if="section.expandable" variant="text" size="small" prepend-icon="fa-solid fa-boxes-stacked"
+                       class="mb-2" @click="showAll = true">
+                    {{ $t('ShowWholePantry', {count: section.expandable}) }}
                 </v-btn>
-            </v-card-actions>
-        </v-card>
+                <v-card v-for="row in section.rows" :key="row.key ?? `${row.food.id}-${row.unit?.id ?? 'none'}`" border class="mb-2" data-test="useup-row">
+                    <v-card-text class="useup-grid">
+                        <div class="overflow-hidden">
+                            <!-- several on-hand foods can satisfy this one recipe ingredient (e.g. many
+                                 substitutable rums) - a picker beats a row per bottle, which stops
+                                 scaling past a handful (D-substitute-select). -->
+                            <v-autocomplete v-if="row.substituteOptions" data-test="substitute-picker"
+                                             :model-value="row.food.id"
+                                             :items="row.substituteOptions.map(o => ({title: o.food.name, value: o.food.id}))"
+                                             @update:model-value="(id: number) => selectSubstitute(row, id)"
+                                             density="compact" hide-details variant="plain" class="font-weight-medium substitute-picker"
+                                             :menu-props="{maxHeight: 300}"></v-autocomplete>
+                            <div v-else class="font-weight-medium text-truncate">{{ row.food.name }}</div>
+                            <div class="text-caption text-medium-emphasis">
+                                {{ $t('InStock') }}: {{ row.original }} {{ row.unit?.name || '' }}
+                                <span v-if="rowChanged(row)" class="text-warning">
+                                    → {{ row.amount }} {{ (row.newUnit ?? row.unit)?.name || '' }}
+                                </span>
+                            </div>
+                            <!-- the automatic add-back made visible, and overridable per food -->
+                            <v-chip v-if="row.amount === 0 && goesBackOnList(row.food.id!)" data-test="useup-shopping-chip" size="x-small" label class="mt-1"
+                                    prepend-icon="$shopping" :variant="skipShopping.has(row.food.id!) ? 'outlined' : 'tonal'"
+                                    :color="skipShopping.has(row.food.id!) ? undefined : 'success'" @click="toggleShopping(row.food.id!)">
+                                {{ $t(skipShopping.has(row.food.id!) ? 'NotAddedToList' : 'AddsToShoppingList') }}
+                            </v-chip>
+                            <div v-if="row.substituteFor" class="text-caption text-info text-truncate">
+                                {{ $t('UsedAsSubstituteFor', {food: row.substituteFor}) }}
+                            </div>
+                        </div>
+                        <!-- re-declared rows are a new measurement in a new unit — the old
+                             unit's count is not a meaningful bound (1 gallon -> 16 cups) -->
+                        <v-number-input v-model="row.amount" :precision="2" :min="0" :max="row.newUnit ? undefined : row.original"
+                                        control-variant="stacked" hide-details density="compact"></v-number-input>
+                        <model-select :label="$t('Unit')" :placeholder="row.unit?.name || undefined" v-model="row.newUnit"
+                                      model="Unit" hide-details density="compact" inline></model-select>
+                        <v-btn icon="fa-solid fa-minus" variant="text" size="small" data-test="consumed-btn"
+                               :color="row.amount === 0 && row.original !== 0 ? 'warning' : undefined"
+                               :title="$t('Consumed')" :aria-label="$t('Consumed')"
+                               @click="toggleConsumed(row)"></v-btn>
+                        <v-btn icon="$shopping" variant="text" size="small" data-test="useup-add-shopping"
+                               :title="$t('AddToShopping')" :aria-label="$t('AddToShopping')"
+                               @click="addRowToShopping(row)"></v-btn>
+                    </v-card-text>
+                </v-card>
+            </template>
+        </template>
         <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
-    </v-dialog>
+
+        <template #actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="showDialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn color="save" variant="flat" :loading="saving" :disabled="changedCount === 0" @click="confirm">
+                {{ $t('Save') }} ({{ changedCount }})
+            </v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -88,7 +82,7 @@ import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {ApiApi, Food, Unit} from "@/openapi";
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import LookbackPeriodSelect from "@/components/inputs/LookbackPeriodSelect.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";

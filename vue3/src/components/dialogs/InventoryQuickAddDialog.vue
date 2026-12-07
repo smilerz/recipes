@@ -1,126 +1,120 @@
 <template>
-    <v-dialog v-model="dialog" max-width="400" persistent>
-        <v-card>
-            <v-closable-card-title :title="title" icon="$pantry" v-model="dialog" />
-
-            <v-card-text class="pb-2">
-                <!-- Manage mode: existing entries list -->
-                <template v-if="isManageMode">
-                    <div v-if="loadingEntries" class="d-flex justify-center py-2">
-                        <v-progress-circular indeterminate size="24" width="2" />
-                    </div>
-                    <v-list v-else-if="existingEntries.length" density="compact" class="mb-3 pa-0">
-                        <v-list-item
-                            v-for="entry in existingEntries"
-                            :key="entry.id"
-                            class="px-0"
-                            density="compact"
-                        >
-                            <v-list-item-title class="text-body-2">
-                                {{ entryLabel(entry) }}
-                            </v-list-item-title>
-                            <template #append>
-                                <v-btn
-                                    icon
-                                    density="compact"
-                                    variant="plain"
-                                    color="error"
-                                    :loading="deletingId === entry.id"
-                                    @click="handleDeleteEntry(entry.id!)"
-                                >
-                                    <v-icon icon="fa-solid fa-trash" size="small" />
-                                </v-btn>
-                            </template>
-                        </v-list-item>
-                    </v-list>
-                    <p v-else class="text-body-2 text-medium-emphasis mb-3">{{ $t('NoEntries') }}</p>
-                    <v-divider class="mb-3" />
-                </template>
-
-                <model-select
-                    v-model="selectedLocationId"
-                    model="InventoryLocation"
-                    :items="msLocationItems"
-                    :object="false"
-                    :can-clear="false"
-                    :label="$t('InventoryLocation')"
-                    variant="outlined"
+    <dialog-shell v-model="dialog" max-width="400" persistent :title="title" icon="$pantry">
+        <!-- Manage mode: existing entries list -->
+        <template v-if="isManageMode">
+            <div v-if="loadingEntries" class="d-flex justify-center py-2">
+                <v-progress-circular indeterminate size="24" width="2" />
+            </div>
+            <v-list v-else-if="existingEntries.length" density="compact" class="mb-3 pa-0">
+                <v-list-item
+                    v-for="entry in existingEntries"
+                    :key="entry.id"
+                    class="px-0"
                     density="compact"
-                    hide-details
-                    class="mb-3"
-                />
-
-                <v-number-input
-                    v-model="amount"
-                    :label="$t('Amount')"
-                    control-variant="split"
-                    :precision="2"
-                    :min="0"
-                    variant="outlined"
-                    density="compact"
-                    hide-details
-                    class="mb-3"
-                />
-
-                <model-select
-                    model="Unit"
-                    v-model="selectedUnit"
-                    :label="$t('Unit')"
-                    variant="outlined"
-                    density="compact"
-                    can-clear
-                    hide-details
-                />
-
-                <v-text-field
-                    v-model="expires"
-                    :label="$t('Expires')"
-                    type="date"
-                    variant="outlined"
-                    density="compact"
-                    hide-details
-                    class="mt-3"
                 >
-                    <template #append-inner v-if="selectedLocationIsFreezer">
+                    <v-list-item-title class="text-body-2">
+                        {{ entryLabel(entry) }}
+                    </v-list-item-title>
+                    <template #append>
                         <v-btn
-                            icon="fa-solid fa-snowflake"
-                            size="small"
+                            icon
                             density="compact"
                             variant="plain"
-                            data-test="freezer-expiry-btn"
-                            :title="$t('Freezer')"
-                            :aria-label="$t('Freezer')"
-                            @click.stop="freezerDialog = true"
-                        />
+                            color="error"
+                            :loading="deletingId === entry.id"
+                            @click="handleDeleteEntry(entry.id!)"
+                        >
+                            <v-icon icon="fa-solid fa-trash" size="small" />
+                        </v-btn>
                     </template>
-                </v-text-field>
-                <expiry-preset-dialog v-model="freezerDialog" v-model:date="freezerDate" />
-            </v-card-text>
+                </v-list-item>
+            </v-list>
+            <p v-else class="text-body-2 text-medium-emphasis mb-3">{{ $t('NoEntries') }}</p>
+            <v-divider class="mb-3" />
+        </template>
 
-            <v-card-actions>
-                <v-spacer />
-                <v-btn variant="text" @click="isManageMode ? closeManage() : cancel()">
-                    {{ $t(isManageMode ? 'Close' : 'Cancel') }}
-                </v-btn>
+        <model-select
+            v-model="selectedLocationId"
+            model="InventoryLocation"
+            :items="msLocationItems"
+            :object="false"
+            :can-clear="false"
+            :label="$t('InventoryLocation')"
+            variant="outlined"
+            density="compact"
+            hide-details
+            class="mb-3"
+        />
+
+        <v-number-input
+            v-model="amount"
+            :label="$t('Amount')"
+            control-variant="split"
+            :precision="2"
+            :min="0"
+            variant="outlined"
+            density="compact"
+            hide-details
+            class="mb-3"
+        />
+
+        <model-select
+            model="Unit"
+            v-model="selectedUnit"
+            :label="$t('Unit')"
+            variant="outlined"
+            density="compact"
+            can-clear
+            hide-details
+        />
+
+        <v-text-field
+            v-model="expires"
+            :label="$t('Expires')"
+            type="date"
+            variant="outlined"
+            density="compact"
+            hide-details
+            class="mt-3"
+        >
+            <template #append-inner v-if="selectedLocationIsFreezer">
                 <v-btn
-                    color="success"
-                    prepend-icon="$pantry"
-                    variant="flat"
-                    :disabled="selectedLocationId == null || amount <= 0"
-                    :loading="addingEntry"
-                    @click="isManageMode ? handleManageAdd() : confirm()"
-                >
-                    {{ $t('Add') }}
-                </v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+                    icon="fa-solid fa-snowflake"
+                    size="small"
+                    density="compact"
+                    variant="plain"
+                    data-test="freezer-expiry-btn"
+                    :title="$t('Freezer')"
+                    :aria-label="$t('Freezer')"
+                    @click.stop="freezerDialog = true"
+                />
+            </template>
+        </v-text-field>
+        <expiry-preset-dialog v-model="freezerDialog" v-model:date="freezerDate" />
+
+        <template #actions>
+            <v-spacer />
+            <v-btn variant="text" @click="isManageMode ? closeManage() : cancel()">
+                {{ $t(isManageMode ? 'Close' : 'Cancel') }}
+            </v-btn>
+            <v-btn
+                color="success"
+                prepend-icon="$pantry"
+                variant="flat"
+                :disabled="selectedLocationId == null || amount <= 0"
+                :loading="addingEntry"
+                @click="isManageMode ? handleManageAdd() : confirm()"
+            >
+                {{ $t('Add') }}
+            </v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
 import {computed, ref, watch} from 'vue'
 import {DateTime} from 'luxon'
-import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import ExpiryPresetDialog from '@/components/dialogs/ExpiryPresetDialog.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 import {useI18n} from 'vue-i18n'
