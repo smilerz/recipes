@@ -77,6 +77,18 @@ describe('HierarchyEditor', () => {
         expect(w.exists()).toBe(true)
     })
 
+    // a closed side drawer waits just outside the container it is in; in a dialog that is a few pixels inside the screen, so it is hidden
+    it('hides its side drawer while it is closed, and shows it once a row has been chosen', async () => {
+        const wrapper = mountEditor()
+        const drawer = () => wrapper.get('.stub-drawer')
+        expect(drawer().classes()).toContain('hierarchy-panel--closed')
+
+        ;(wrapper.vm as any).panelOpen = true
+        await wrapper.vm.$nextTick()
+
+        expect(drawer().classes()).not.toContain('hierarchy-panel--closed')
+    })
+
     it('renders at least one of the hierarchy child stubs', () => {
         const w = mountEditor()
         const hasStub = w.find('.stub-tree').exists()
