@@ -374,7 +374,7 @@
             </template>
         </TabbedDrawer>
 
-        <dialog-shell v-model="dialog" :title="$t('SavedSearch')">
+        <dialog-shell v-model="dialog" max-width="500px" :title="$t('SavedSearch')">
             <v-text-field :label="$t('Name')" v-model="newFilterName" />
             <v-checkbox v-if="ordering" v-model="includeSort" :label="$t('IncludeSortOrder')" hide-details density="compact" />
 

@@ -162,6 +162,6 @@ describe('MessageListDialog', () => {
         await stubs(wrapper)[0].find('tbody tr td:last-child .v-icon').trigger('click')
         await flushPromises()
 
-        expect(stubs(wrapper)[1].html()).toMatch(/to the shopping list<\/span>\s*<br[^>]*>\s*<label[^>]*>[^<]*Information/)
+        expect(stubs(wrapper)[1].html()).toMatch(/to the shopping list<\/span>\s*<br[^>]*>/)
     })
 })

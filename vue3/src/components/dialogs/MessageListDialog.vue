@@ -89,6 +89,7 @@
         <br/>
         <b v-if="detailItem.msg.title">{{ detailItem.msg.title }}<br/></b>
         <span class="text-pre">{{ detailItem.msg.text }}</span>
+        <br/>
 
         <v-label class="mt-2">{{ $t('Information')}}</v-label>
         <pre style="white-space: pre-wrap;" v-if="detailItem.data != null">{{ detailItem.data }}</pre>
