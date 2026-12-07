@@ -106,6 +106,49 @@ describe('useModelEditorFunctions', () => {
         })
     })
 
+    describe('changed state', () => {
+        // the defaults are written into the new object in place, which must not count as an edit by the user
+        it('is unchanged for a new object given defaults, until it is edited', async () => {
+            const { composable } = mountWithComposable()
+
+            await composable.setupState(null, undefined, { itemDefaults: { name: 'Butter', description: 'salted' } as any })
+            await nextTick()
+            await nextTick()
+            expect(composable.editingObj.value).toMatchObject({ name: 'Butter', description: 'salted' })
+            expect(composable.editingObjChanged.value).toBe(false)
+
+            composable.editingObj.value.name = 'Cream'
+            await nextTick()
+            expect(composable.editingObjChanged.value).toBe(true)
+        })
+
+        it('is unchanged for a missing id that fell back to a new object with defaults', async () => {
+            const { ResponseError } = await import('@/openapi')
+            apiMock.apiFoodRetrieve.mockRejectedValue(new (ResponseError as any)({ status: 404 }))
+            const { composable } = mountWithComposable()
+
+            await composable.setupState(null, 999, { itemDefaults: { name: 'Default' } as Food })
+            await nextTick()
+            await nextTick()
+
+            expect(composable.editingObj.value.name).toBe('Default')
+            expect(composable.editingObjChanged.value).toBe(false)
+        })
+
+        it('is unchanged for an existing object until it is edited', async () => {
+            const { composable } = mountWithComposable()
+
+            await composable.setupState(makeFood({ name: 'Butter' }), undefined)
+            await nextTick()
+            await nextTick()
+            expect(composable.editingObjChanged.value).toBe(false)
+
+            composable.editingObj.value.name = 'Cream'
+            await nextTick()
+            expect(composable.editingObjChanged.value).toBe(true)
+        })
+    })
+
     describe('setupState with itemId', () => {
         it('fetches item from API', async () => {
             const food = makeFood({ id: 5, name: 'Cheese' })
