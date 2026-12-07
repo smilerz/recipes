@@ -50,7 +50,7 @@ import ModelSelect from '@/components/inputs/ModelSelect.vue'
 const confirmOpen = vi.fn()
 const ConfirmStub = defineComponent({setup(_, {expose}) { expose({open: confirmOpen}); return () => h('div', {class: 'stub-confirm'}) }})
 
-function mountEditor(item: any) {
+function mountEditor(item: any, extraStubs: Record<string, any> = {}) {
     const pinia = createPinia()
     setActivePinia(pinia)
 
@@ -70,6 +70,7 @@ function mountEditor(item: any) {
                 AiActionButton: {template: '<div class="stub-ai-action-button"/>'},
                 NumberScalerDialog: {template: '<div class="stub-number-scaler"/>'},
                 VueDraggable: {template: '<div><slot /></div>'},
+                ...extraStubs,
             },
         },
     })
@@ -277,6 +278,31 @@ describe('RecipeEditor - delete the external file', () => {
         await flushPromises()
 
         expect((apiMock as any).apiRecipeDeleteExternalPartialUpdate).not.toHaveBeenCalled()
+        w.unmount()
+    })
+})
+
+// regression coverage (written after the dialog moved onto DialogShell, not test-first): the dialog to put the steps in order
+describe('RecipeEditor - the order of the steps', () => {
+    // shows its content only while open, like the real dialog (which teleports it)
+    const DialogStub = defineComponent({inheritAttrs: false, props: ['modelValue'], setup(props, {slots}) { return () => h('div', {class: 'dialog-stub'}, props.modelValue ? slots.default?.() : []) }})
+
+    beforeEach(() => {
+        resetApiMock()
+    })
+
+    it('lists the steps by their name, or by their number, in a dialog with a close button', async () => {
+        const w = mountEditor(makeRecipe({id: 5, name: 'Soup', steps: [{id: 1, name: 'Mix', ingredients: []}, {id: 2, name: '', ingredients: []}] as any}), {VDialog: DialogStub})
+        ;(w.vm as any).dialogStepManager = true
+        await flushPromises()
+
+        const dialog = w.findAll('.dialog-stub').find(d => d.text().includes('Mix'))!
+        expect(dialog.get('.chrome-bar--top, .v-card-title').text()).toContain('Steps')
+        expect(dialog.text()).toContain('Step 2')
+
+        await dialog.get('.v-card-title button').trigger('click')
+        await flushPromises()
+        expect(w.findAll('.dialog-stub').some(d => d.text().includes('Mix'))).toBe(false)
         w.unmount()
     })
 })

@@ -90,14 +90,14 @@ describe('VClosableCardTitle', () => {
     it('draws an icon given as font classes', () => {
         const w = mountTitle({icon: 'fa-solid fa-carrot'})
 
-        expect(w.get('.v-card-title i.fa-carrot').exists()).toBe(true)
+        expect(w.find('.v-card-title i.fa-carrot').exists()).toBe(true)
     })
 
     it('draws an icon given as an alias of the app, not as a class that does not exist', () => {
         const w = mountTitle({icon: '$save'})
 
         expect(w.find('.v-card-title i[class*="$save"]').exists()).toBe(false)
-        expect(w.get('.v-card-title .v-icon').exists()).toBe(true)
+        expect(w.find('.v-card-title .v-icon').exists()).toBe(true)
     })
 })
 
