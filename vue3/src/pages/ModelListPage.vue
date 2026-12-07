@@ -161,7 +161,11 @@
                     @update:options="loadItems"
                     @action="handleActionWithConfirmation"
                     @load-more="loadMoreChildren"
-                />
+                >
+                    <template #before-footer>
+                        <model-list-stats-footer v-if="statsAvailable && showStats" v-bind="statsFooterProps" />
+                    </template>
+                </model-list-mobile-view>
                 <model-list-data-table
                     v-else
                     :key="props.model"
@@ -182,7 +186,14 @@
                 >
                     <!-- Non-paginated models (e.g. User/Group) return a bare array, not a server
                          page — suppress VDataTableServer's server-pagination footer for them. -->
-                    <template v-if="!genericModel.model.isPaginated" #bottom></template>
+                    <!-- the stats of the list sit above the footer; a non-paginated model (User/Group) has no footer to show -->
+                    <template #bottom>
+                        <model-list-stats-footer v-if="statsAvailable && showStats" v-bind="statsFooterProps" />
+                        <template v-if="genericModel.model.isPaginated">
+                            <v-divider></v-divider>
+                            <v-data-table-footer :items-per-page-options="itemsPerPageOptions"></v-data-table-footer>
+                        </template>
+                    </template>
                     <template v-slot:header.action v-if="selectedItems.length > 0">
                         <v-btn icon="fa-solid fa-ellipsis-v" variant="plain" color="info">
                             <v-icon icon="fa-solid fa-ellipsis-v"></v-icon>
@@ -232,15 +243,6 @@
                         />
                     </template>
                 </model-list-data-table>
-
-                <model-list-stats-footer
-                    v-if="statsAvailable && showStats"
-                    :page-count="rawItems.length"
-                    :item-count="itemCount"
-                    :stats="stats"
-                    :stat-defs="currentModel?.statDefs ?? []"
-                    :loading="statsLoading"
-                />
             </v-col>
         </v-row>
 
@@ -400,6 +402,14 @@ const {isPinned, showStats, showColumnHeaders, quickActionKeys, desktopSubtitleK
 provide(MODEL_LIST_SETTINGS_KEY, settings)
 const useMobileList = computed(() => mobile.value && hasEnhancedList.value && !!currentModel.value?.listSettings?.mobileList)
 const statsAvailable = computed(() => !!currentModel.value?.listSettings?.statsFooter)
+// what the stats card shows, for the table's footer and for the list of a phone
+const statsFooterProps = computed(() => ({
+    pageCount: rawItems.value.length,
+    itemCount: itemCount.value,
+    stats: stats.value,
+    statDefs: currentModel.value?.statDefs ?? [],
+    loading: statsLoading.value,
+}))
 const fetchChildren = (parentId: number, page: number) =>
     genericModel.value.list({...filterParams.value, root: parentId, pageSize: CHILD_PAGE_SIZE, page} as any)
         .then((r: any) => ({results: r.results ?? [], hasMore: !!r.next}))
@@ -785,6 +795,14 @@ async function executeHeaderAction(handler: () => Promise<void> | void) {
 }
 :deep(.bg-transparent .v-data-table-footer) {
     background: transparent;
+}
+/* the footer is one line: items per page at the left, the range and the page buttons at the right, all centred on it */
+:deep(.v-data-table-footer) {
+    align-items: center;
+    flex-wrap: wrap;
+}
+:deep(.v-data-table-footer__items-per-page) {
+    margin-inline-end: auto;
 }
 :deep(.bg-transparent > .v-divider) {
     border-color: rgba(var(--v-theme-on-surface), 0.08);

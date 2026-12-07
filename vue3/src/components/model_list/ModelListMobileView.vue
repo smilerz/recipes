@@ -195,7 +195,10 @@
             {{ $t('No_Results') }}
         </v-card>
 
-        <div v-if="itemsLength > 0" class="v-data-table-footer" style="background: transparent;">
+        <!-- what belongs above the footer, such as the stats of the list -->
+        <slot name="before-footer"></slot>
+
+        <div v-if="itemsLength > 0" class="v-data-table-footer mobile-list-footer" style="background: transparent;">
             <div class="v-data-table-footer__items-per-page">
                 <span>{{ $t('Items_per_page') }}</span>
                 <v-select
@@ -451,6 +454,28 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* two rows on a phone: items per page, then the range at the left and the page buttons at the right */
+.mobile-list-footer {
+    justify-content: space-between;
+}
+.mobile-list-footer .v-data-table-footer__items-per-page {
+    flex-basis: 100%;
+    margin: 0;
+    padding: 0;
+}
+.mobile-list-footer .v-data-table-footer__info {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    white-space: nowrap;
+}
+.mobile-list-footer .v-data-table-footer__pagination {
+    flex: 1 1 auto;
+    display: flex;
+    justify-content: flex-end;
+    margin-inline-start: 0;
+}
+
 .tree-chevron-spacer {
     width: 28px;
     min-width: 28px;
