@@ -603,7 +603,7 @@ onBeforeUnmount(() => {
  * delete shopping list recipe
  */
 async function confirmDeleteListRecipe(slr: ShoppingListRecipe) {
-    if (await askDelete(t('ShoppingListRecipe'), slr.name)) deleteListRecipe(slr)
+    if (await askDelete(t('ShoppingListRecipe'), slr.recipeData?.name || slr.name)) deleteListRecipe(slr)
 }
 
 function deleteListRecipe(slr: ShoppingListRecipe) {
