@@ -85,14 +85,9 @@
     <delete-confirm-dialog v-if="deleteDialog" :object-name="props.recipe.name" model-name="Recipe"
                            @delete="confirmDelete" v-model="deleteDialog"></delete-confirm-dialog>
 
-    <v-dialog v-if="isVisible('photo') && (props.context === 'card' || props.context === 'view')" v-model="photoEditorDialog" max-width="800">
-        <v-card>
-            <v-closable-card-title :title="$t('Edit_Photo')" v-model="photoEditorDialog" />
-            <v-card-text>
-                <recipe-image-editor v-if="photoEditorDialog" :recipe-id="props.recipe.id!" v-model:images="photoEditorImages" />
-            </v-card-text>
-        </v-card>
-    </v-dialog>
+    <dialog-shell v-model="photoEditorDialog" v-if="isVisible('photo') && (props.context === 'card' || props.context === 'view')" max-width="800" :title="$t('Edit_Photo')">
+        <recipe-image-editor v-if="photoEditorDialog" :recipe-id="props.recipe.id!" v-model:images="photoEditorImages" />
+    </dialog-shell>
 
 </template>
 
@@ -108,7 +103,7 @@ import UseUpDialog from "@/components/dialogs/UseUpDialog.vue";
 import {recipeFoodIds} from "@/utils/pantry_utils";
 import DeleteConfirmDialog from "@/components/dialogs/DeleteConfirmDialog.vue";
 import RecipeImageEditor from "@/components/inputs/RecipeImageEditor.vue";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore.ts";
 import {useRouter, useRoute} from "vue-router";
 import {useI18n} from "vue-i18n";

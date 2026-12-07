@@ -374,18 +374,14 @@
             </template>
         </TabbedDrawer>
 
-        <v-dialog v-model="dialog">
-            <v-card>
-                <v-closable-card-title :title="$t('SavedSearch')" v-model="dialog" />
-                <v-card-text>
-                    <v-text-field :label="$t('Name')" v-model="newFilterName" />
-                    <v-checkbox v-if="ordering" v-model="includeSort" :label="$t('IncludeSortOrder')" hide-details density="compact" />
-                </v-card-text>
-                <v-card-actions>
-                    <v-btn prepend-icon="$create" color="create" @click="createCustomFilter()">{{ $t('Create') }}</v-btn>
-                </v-card-actions>
-            </v-card>
-        </v-dialog>
+        <dialog-shell v-model="dialog" max-width="500px" :title="$t('SavedSearch')">
+            <v-text-field :label="$t('Name')" v-model="newFilterName" />
+            <v-checkbox v-if="ordering" v-model="includeSort" :label="$t('IncludeSortOrder')" hide-details density="compact" />
+
+            <template #actions>
+                <v-btn prepend-icon="$create" color="create" @click="createCustomFilter()">{{ $t('Create') }}</v-btn>
+            </template>
+        </dialog-shell>
 
         <action-confirm-dialog ref="confirmDialogRef" />
 
@@ -455,7 +451,7 @@ import ModelSelect from '@/components/inputs/ModelSelect.vue'
 import ClosableHelpAlert from '@/components/display/ClosableHelpAlert.vue'
 import RecipeContextMenu from '@/components/inputs/RecipeContextMenu.vue'
 import KeywordsBar from '@/components/display/KeywordsBar.vue'
-import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
 import BatchEditRecipeDialog from '@/components/dialogs/BatchEditRecipeDialog.vue'
 import BatchAddToMealPlanDialog from '@/components/dialogs/BatchAddToMealPlanDialog.vue'

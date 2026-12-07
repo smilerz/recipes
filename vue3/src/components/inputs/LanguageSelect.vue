@@ -27,22 +27,7 @@
         </template>
     </v-select>
 
-    <v-dialog v-model="helpDialog" max-width="1200px">
-        <v-card>
-            <v-closable-card-title v-model="helpDialog" :title="$t('Help')" icon="fa-solid fa-question">
-                <template #content>
-                    <div class="d-flex align-center">
-                        <v-btn variant="text" icon="fa-solid fa-bars" @click.stop="helpDrawer = !helpDrawer"></v-btn>
-                        <span>{{ $t('Help') }}</span>
-                    </div>
-                </template>
-            </v-closable-card-title>
-            <v-divider></v-divider>
-            <v-card-text class="pa-0">
-                <help-view v-model="helpDrawer" default-section="translations"></help-view>
-            </v-card-text>
-        </v-card>
-    </v-dialog>
+    <help-dialog v-model="helpDialog" default-section="translations"></help-dialog>
 </template>
 
 <script setup lang="ts">
@@ -52,8 +37,7 @@ import {ApiApi, Localization} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useI18n} from "vue-i18n";
 import {SUPPORT_LOCALES, resolveLocale, localeCoverage, LOCALE_MIN_COVERAGE} from "@/i18n.ts";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
-import HelpView from "@/components/display/HelpView.vue";
+import HelpDialog from "@/components/dialogs/HelpDialog.vue";
 
 interface LocalizationWithCoverage {
     code: string
@@ -65,7 +49,6 @@ interface LocalizationWithCoverage {
 const availableLocalizations = ref([] as LocalizationWithCoverage[])
 const {locale} = useI18n()
 const helpDialog = ref(false)
-const helpDrawer = ref(true)
 
 const currentCoverage = computed(() => {
     const resolved = resolveLocale(locale.value)

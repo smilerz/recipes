@@ -320,28 +320,24 @@
                                         <v-btn icon="$add" color="create" @click="addStep()"></v-btn>
                                     </v-col>
                                 </v-row>
-                                <v-dialog max-width="450px" v-model="dialog">
-                                    <v-card>
-                                        <v-closable-card-title v-model="dialog" :title="$t('Ingredient Editor')"></v-closable-card-title>
-                                        <v-card-text>
-                                            <v-text-field :label="$t('Original_Text')" v-model="editingIngredient.originalText" readonly></v-text-field>
-                                            <v-text-field :label="$t('Amount')" v-model="editingIngredient.amount"></v-text-field>
+                                <dialog-shell v-model="dialog" max-width="450px" :title="$t('Ingredient Editor')">
+                                    <v-text-field :label="$t('Original_Text')" v-model="editingIngredient.originalText" readonly></v-text-field>
+                                    <v-text-field :label="$t('Amount')" v-model="editingIngredient.amount"></v-text-field>
 
-                                            <v-text-field :label="$t('Unit')" v-model="editingIngredient.unit.name" :rules="['required']" v-if="editingIngredient.unit">
-                                                <template #append-inner>
-                                                    <v-btn icon="$delete" color="delete" @click="editingIngredient.unit = undefined"></v-btn>
-                                                </template>
-                                            </v-text-field>
-                                            <v-btn prepend-icon="$create" color="create" class="mb-4" @click="editingIngredient.unit = {name: ''}" v-else>{{ $t('Unit') }}</v-btn>
+                                    <v-text-field :label="$t('Unit')" v-model="editingIngredient.unit.name" :rules="['required']" v-if="editingIngredient.unit">
+                                        <template #append-inner>
+                                            <v-btn icon="$delete" color="delete" @click="editingIngredient.unit = undefined"></v-btn>
+                                        </template>
+                                    </v-text-field>
+                                    <v-btn prepend-icon="$create" color="create" class="mb-4" @click="editingIngredient.unit = {name: ''}" v-else>{{ $t('Unit') }}</v-btn>
 
-                                            <v-text-field :label="$t('Food')" v-model="editingIngredient.food.name"></v-text-field>
-                                            <v-text-field :label="$t('Note')" v-model="editingIngredient.note"></v-text-field>
-                                        </v-card-text>
-                                        <v-card-actions>
-                                            <v-btn class="float-right" color="save" @click="dialog = false">{{ $t('Save') }}</v-btn>
-                                        </v-card-actions>
-                                    </v-card>
-                                </v-dialog>
+                                    <v-text-field :label="$t('Food')" v-model="editingIngredient.food.name"></v-text-field>
+                                    <v-text-field :label="$t('Note')" v-model="editingIngredient.note"></v-text-field>
+
+                                    <template #actions>
+                                        <v-btn class="float-right" color="save" @click="dialog = false">{{ $t('Save') }}</v-btn>
+                                    </template>
+                                </dialog-shell>
                                 <v-stepper-actions>
                                     <template #prev>
                                         <v-btn @click="stepper = 'keywords_chooser'">{{ $t('Back') }}</v-btn>
@@ -571,7 +567,7 @@ import {ErrorMessageType, MessageType, PreparedMessage, useMessageStore} from "@
 import {useRouter} from "vue-router";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {VueDraggable} from "vue-draggable-plus";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {useFileApi} from "@/composables/useFileApi";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import SourceImagePicker from "@/components/inputs/SourceImagePicker.vue";

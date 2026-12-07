@@ -1,33 +1,25 @@
 <template>
-    <v-dialog width="500" activator="parent" v-model="dialog">
+    <dialog-shell v-model="dialog" width="500" activator="parent" :title="props.title || $t('Scale')">
+        <p v-if="props.text">{{ props.text}}</p>
+        <scalable-number-input v-model="mutableNumber" @update:model-value="notifyChange"></scalable-number-input>
+        <!-- more controls that work on the number, given what it is now and a way to set it -->
+        <slot name="extra" :value="mutableNumber" :set="setNumber"></slot>
 
-            <v-card>
-                <v-closable-card-title :title="props.title || $t('Scale')" v-model="dialog"></v-closable-card-title>
-
-                <v-card-text>
-                    <p v-if="props.text">{{ props.text}}</p>
-                    <scalable-number-input v-model="mutableNumber" @update:model-value="notifyChange"></scalable-number-input>
-                    <!-- more controls that work on the number, given what it is now and a way to set it -->
-                    <slot name="extra" :value="mutableNumber" :set="setNumber"></slot>
-
-                </v-card-text>
-                <v-card-actions>
-                    <!-- extra buttons on the left, e.g. Reset -->
-                    <slot name="actions-start" :value="mutableNumber" :set="setNumber"></slot>
-                    <v-spacer></v-spacer>
-                    <!-- nothing is applied until Save, so leaving is Cancel -->
-                    <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-                    <v-btn color="save" prepend-icon="$save" @click="emit('confirm', mutableNumber); dialog=false">{{ $t('Save') }}</v-btn>
-                </v-card-actions>
-            </v-card>
-
-    </v-dialog>
+        <template #actions>
+            <!-- extra buttons on the left, e.g. Reset -->
+            <slot name="actions-start" :value="mutableNumber" :set="setNumber"></slot>
+            <v-spacer></v-spacer>
+            <!-- nothing is applied until Save, so leaving is Cancel -->
+            <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
+            <v-btn color="save" prepend-icon="$save" @click="emit('confirm', mutableNumber); dialog=false">{{ $t('Save') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
 
 import {defineComponent, onMounted, ref, watch} from 'vue'
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 
 // a validator says whether the arguments are valid: any number is, zero included (returning the payload would call 0 invalid)
