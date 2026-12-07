@@ -122,7 +122,7 @@ withDefaults(defineProps<{
     items: FlatTreeNode[]
     parent: EditorSupportedTypes | null
     breadcrumbs: BreadcrumbItem[]
-    editingId: number
+    editingId?: number
     selectedId: number | null
     loading: boolean
     hasMore: boolean
