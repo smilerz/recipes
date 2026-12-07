@@ -212,3 +212,23 @@ def test_a_property_type_still_in_use_stays_protected(space_1):
 
         with pytest.raises(ProtectedError):
             fat.delete()
+
+
+def test_a_property_taken_off_a_food_or_a_recipe_is_deleted_with_nothing_else_using_it(space_1, u1_s1):
+    with scopes_disabled():
+        fat = PropertyType.objects.create(name='fat', space=space_1)
+        food = Food.objects.create(name='butter', space=space_1)
+        recipe = Recipe.objects.create(name='soup', waiting_time=0, working_time=0, space=space_1, created_by=auth.get_user(u1_s1))
+        on_food = _property(space_1, fat)
+        on_recipe = _property(space_1, fat)
+        cleared_1 = _property(space_1, fat)
+        cleared_2 = _property(space_1, fat)
+        food.properties.add(on_food)
+        recipe.properties.add(on_recipe, cleared_1, cleared_2)
+
+        food.properties.remove(on_food)
+        recipe.properties.remove(on_recipe)
+        assert not Property.objects.filter(pk__in=[on_food.pk, on_recipe.pk]).exists()
+
+        recipe.properties.clear()
+        assert not Property.objects.filter(pk__in=[cleared_1.pk, cleared_2.pk]).exists()
