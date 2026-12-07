@@ -7,7 +7,9 @@
                      for the button than it needs and truncated the title prematurely -->
                 <div class="flex-grow-1 text-truncate pl-2" style="min-width: 0;">
                     <slot name="content">
-                        <i :class="props.icon" v-if="props.icon != ''"></i>
+                        <!-- an alias of the app ('$pantry') is drawn by v-icon, font classes ('fa-solid fa-carrot') as they are -->
+                        <v-icon v-if="props.icon.startsWith('$')" :icon="props.icon" size="small" class="me-1"></v-icon>
+                        <i :class="props.icon" v-else-if="props.icon != ''"></i>
                         {{ props.title }}
                         <v-card-subtitle class="pa-0" v-if="props.subTitle != ''">{{ props.subTitle }}</v-card-subtitle>
                     </slot>
