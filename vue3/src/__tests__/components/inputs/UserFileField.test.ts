@@ -6,6 +6,7 @@
  * Prior behavior fetched the first 50 and filtered client-side.
  */
 import {describe, it, expect, beforeEach, vi} from 'vitest'
+import {defineComponent, h} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -100,3 +101,57 @@ describe('UserFileField server-driven Search tab', () => {
         expect(w.vm.userFiles).toHaveLength(1)
     })
 })
+
+// regression coverage (written after the dialog moved onto DialogShell, not test-first): the tabs are the toolbar of the header,
+// and what the footer offers follows the tab
+describe('UserFileField dialog tabs and footer', () => {
+    // shows its content only while open, like the real dialog (which teleports it)
+    const DialogStub = defineComponent({inheritAttrs: false, props: ['modelValue'], setup(props, {slots}) { return () => h('div', {class: 'dialog-stub'}, props.modelValue ? slots.default?.() : []) }})
+    const file = {id: 4, name: 'Menu.pdf', fileSizeKb: 2000, preview: 'http://x/p.png', fileDownload: 'http://x/d', createdAt: new Date(2026, 0, 5), createdBy: {displayName: 'Ann'}}
+
+    beforeEach(() => {
+        resetApiMock()
+        apiMock.apiUserFileList.mockResolvedValue(okResponse([], 0))
+    })
+
+    function mountOpen(modelValue: any) {
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Files: 'Files', Preview: 'Preview', New: 'New', Search: 'Search', Save: 'Save', Cancel: 'Cancel', Close: 'Close', Crop: 'Crop', Download: 'Download', Remove: 'Remove', Delete: 'Delete'}}, missingWarn: false, fallbackWarn: false})
+        return mount(UserFileField, {props: {modelValue}, global: {plugins: [createPinia(), i18n], stubs: {VDialog: DialogStub, ImageEditor: {template: '<div class="stub-image-editor"/>'}}}})
+    }
+    const footerButtons = (w: ReturnType<typeof mountOpen>) => w.get('.chrome-bar--bottom').findAll('.v-btn').map(b => b.text())
+
+    it('has its tabs in the header bar', async () => {
+        const w = mountOpen(file)
+        ;(w.vm as any).dialog = true
+        await flushPromises()
+
+        expect(w.get('.chrome-bar--top').findAll('.v-tab').map(t => t.text())).toEqual(['Preview', 'New', 'Search'])
+    })
+
+    it('offers Download, Crop, Remove, Delete and Close on the preview of a file, and Cancel and Save while cropping', async () => {
+        const w = mountOpen(file)
+        ;(w.vm as any).dialog = true
+        ;(w.vm as any).tab = 'preview'
+        await flushPromises()
+        expect(w.get('.dialog-stub').text()).toContain('Menu.pdf')
+        expect(footerButtons(w)).toEqual(['Download', 'Crop', 'Remove', 'Delete', 'Close'])
+
+        await w.get('.chrome-bar--bottom').findAll('.v-btn')[1].trigger('click')
+        await flushPromises()
+
+        expect(footerButtons(w)).toEqual(['Cancel', 'Save'])
+    })
+
+    it('offers Cancel and Save for a new file, and Close while searching', async () => {
+        const w = mountOpen(null)
+        ;(w.vm as any).dialog = true
+        ;(w.vm as any).tab = 'new'
+        await flushPromises()
+        expect(footerButtons(w)).toEqual(['Cancel', 'Save'])
+
+        ;(w.vm as any).tab = 'search'
+        await flushPromises()
+        expect(footerButtons(w)).toEqual(['Close'])
+    })
+})
+

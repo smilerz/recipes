@@ -21,106 +21,97 @@
         </v-card>
     </v-input>
 
-    <v-dialog max-width="1000px" v-model="dialog">
-        <v-card max-height="90vh" :loading="loading" class="user-file-dialog-card d-flex flex-column">
-            <v-closable-card-title :title="$t('Files')" icon="fa-solid fa-file" v-model="dialog" />
-            <v-divider />
+    <dialog-shell v-model="dialog" max-width="1000px" :title="$t('Files')" icon="fa-solid fa-file" :loading="loading">
+        <template #toolbar>
             <v-tabs v-model="tab" grow>
                 <v-tab v-if="model?.id" value="preview">{{ $t('Preview') }}</v-tab>
                 <v-tab value="new">{{ $t('New') }}</v-tab>
                 <v-tab value="search">{{ $t('Search') }}</v-tab>
             </v-tabs>
-            <v-tabs-window v-model="tab" class="user-file-dialog-window">
-                <!-- Preview tab -->
-                <v-tabs-window-item v-if="model?.id" value="preview" class="user-file-dialog-item">
-                    <v-card class="user-file-dialog-inner d-flex flex-column">
-                        <v-card-title>{{ model.name }}</v-card-title>
-                        <v-card-text class="flex-grow-1 overflow-y-auto">
-                            {{ model.fileSizeKb ? $n(model.fileSizeKb / 1000) + ' MB' : '' }} <br/>
-                            {{ model.createdBy?.displayName }} <br/>
-                            {{ model.createdAt ? DateTime.fromJSDate(model.createdAt).toLocaleString(DateTime.DATETIME_SHORT) : '' }}
+        </template>
 
-                            <!-- Re-crop mode -->
-                            <template v-if="recropActive">
-                                <div class="mx-4">
-                                    <image-editor
-                                        ref="recropEditor"
-                                        :image-src="model.preview"
-                                        :existing-crop-data="model.cropData"
-                                    />
-                                </div>
-                            </template>
+        <v-tabs-window v-model="tab">
+            <!-- Preview tab -->
+            <v-tabs-window-item v-if="model?.id" value="preview">
+                <v-card-title class="px-0">{{ model.name }}</v-card-title>
+                {{ model.fileSizeKb ? $n(model.fileSizeKb / 1000) + ' MB' : '' }} <br/>
+                {{ model.createdBy?.displayName }} <br/>
+                {{ model.createdAt ? DateTime.fromJSDate(model.createdAt).toLocaleString(DateTime.DATETIME_SHORT) : '' }}
 
-                            <!-- Normal preview -->
-                            <template v-else>
-                                <v-img class="mr-4 ml-4" max-height="50vh" rounded :src="model.preview" />
-                            </template>
-                        </v-card-text>
-                        <v-card-actions v-if="recropActive">
-                            <v-btn @click="recropActive = false">{{ $t('Cancel') }}</v-btn>
-                            <v-btn color="save" prepend-icon="$save" @click="saveRecrop()" :loading="uploading">{{ $t('Save') }}</v-btn>
-                        </v-card-actions>
-                        <v-card-actions v-else>
-                            <v-btn :href="model.fileDownload" target="_blank" color="success" prepend-icon="fa-solid fa-file-arrow-down">{{ $t('Download') }}</v-btn>
-                            <v-btn v-if="model.preview" color="info" prepend-icon="fa-solid fa-crop" @click="recropActive = true">{{ $t('Crop') }}</v-btn>
-                            <v-btn color="warning" prepend-icon="fa-solid fa-link-slash" @click="model = null">{{ $t('Remove') }}</v-btn>
-                            <v-btn color="delete" prepend-icon="$delete" @click="model = null">{{ $t('Delete') }}</v-btn>
-                            <v-btn @click="dialog = false">{{ $t('Close') }}</v-btn>
-                        </v-card-actions>
-                    </v-card>
-                </v-tabs-window-item>
+                <!-- Re-crop mode -->
+                <template v-if="recropActive">
+                    <div class="mx-4">
+                        <image-editor
+                            ref="recropEditor"
+                            :image-src="model.preview"
+                            :existing-crop-data="model.cropData"
+                        />
+                    </div>
+                </template>
 
-                <!-- New upload tab -->
-                <v-tabs-window-item value="new" class="user-file-dialog-item">
-                    <v-card class="user-file-dialog-inner d-flex flex-column">
-                        <v-card-text class="flex-grow-1 overflow-y-auto">
-                            <v-text-field :label="$t('Name')" v-model="newFileName" />
-                            <image-editor
-                                ref="uploadEditor"
-                                :allowed-extensions="allowedExtensions"
-                                @file-selected="onNonImageFileSelected"
-                            />
-                        </v-card-text>
-                        <v-card-actions>
-                            <v-btn @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-                            <v-btn color="save" prepend-icon="$save" @click="uploadFile()" :loading="uploading">{{ $t('Save') }}</v-btn>
-                        </v-card-actions>
-                    </v-card>
-                </v-tabs-window-item>
+                <!-- Normal preview -->
+                <template v-else>
+                    <v-img class="mr-4 ml-4" max-height="50vh" rounded :src="model.preview" />
+                </template>
+            </v-tabs-window-item>
 
-                <!-- Search existing tab -->
-                <v-tabs-window-item value="search" class="user-file-dialog-item">
-                    <v-card class="user-file-dialog-inner d-flex flex-column">
-                        <v-card-text class="flex-grow-1 overflow-y-auto">
-                            <v-text-field :label="$t('Search')" prepend-inner-icon="$search" v-model="tableSearch" clearable />
-                            <v-data-table-server
-                                density="compact"
-                                :headers="tableHeaders"
-                                :items="userFiles"
-                                :items-length="itemCount"
-                                :loading="loading"
-                                :page="page"
-                                :items-per-page="pageSize"
-                                @update:options="loadItems"
-                            >
-                                <template #item.preview="{item}">
-                                    <v-avatar>
-                                        <v-img :src="item.preview" cover :position="cropPosition(item?.cropData)" />
-                                    </v-avatar>
-                                </template>
-                                <template #item.actions="{item}">
-                                    <v-btn icon="fa-solid fa-hand-pointer" color="save" density="comfortable" @click="model = item; tab='preview'" />
-                                </template>
-                            </v-data-table-server>
-                        </v-card-text>
-                        <v-card-actions>
-                            <v-btn @click="dialog = false">{{ $t('Close') }}</v-btn>
-                        </v-card-actions>
-                    </v-card>
-                </v-tabs-window-item>
-            </v-tabs-window>
-        </v-card>
-    </v-dialog>
+            <!-- New upload tab -->
+            <v-tabs-window-item value="new">
+                <v-text-field :label="$t('Name')" v-model="newFileName" />
+                <image-editor
+                    ref="uploadEditor"
+                    :allowed-extensions="allowedExtensions"
+                    @file-selected="onNonImageFileSelected"
+                />
+            </v-tabs-window-item>
+
+            <!-- Search existing tab -->
+            <v-tabs-window-item value="search">
+                <v-text-field :label="$t('Search')" prepend-inner-icon="$search" v-model="tableSearch" clearable />
+                <v-data-table-server
+                    density="compact"
+                    :headers="tableHeaders"
+                    :items="userFiles"
+                    :items-length="itemCount"
+                    :loading="loading"
+                    :page="page"
+                    :items-per-page="pageSize"
+                    @update:options="loadItems"
+                >
+                    <template #item.preview="{item}">
+                        <v-avatar>
+                            <v-img :src="item.preview" cover :position="cropPosition(item?.cropData)" />
+                        </v-avatar>
+                    </template>
+                    <template #item.actions="{item}">
+                        <v-btn icon="fa-solid fa-hand-pointer" color="save" density="comfortable" @click="model = item; tab='preview'" />
+                    </template>
+                </v-data-table-server>
+            </v-tabs-window-item>
+        </v-tabs-window>
+
+        <!-- what the dialog offers depends on the tab -->
+        <template #actions>
+            <template v-if="tab === 'preview' && recropActive">
+                <v-btn @click="recropActive = false">{{ $t('Cancel') }}</v-btn>
+                <v-btn color="save" prepend-icon="$save" @click="saveRecrop()" :loading="uploading">{{ $t('Save') }}</v-btn>
+            </template>
+            <template v-else-if="tab === 'preview'">
+                <v-btn :href="model?.fileDownload" target="_blank" color="success" prepend-icon="fa-solid fa-file-arrow-down">{{ $t('Download') }}</v-btn>
+                <v-btn v-if="model?.preview" color="info" prepend-icon="fa-solid fa-crop" @click="recropActive = true">{{ $t('Crop') }}</v-btn>
+                <v-btn color="warning" prepend-icon="fa-solid fa-link-slash" @click="model = null">{{ $t('Remove') }}</v-btn>
+                <v-btn color="delete" prepend-icon="$delete" @click="model = null">{{ $t('Delete') }}</v-btn>
+                <v-btn @click="dialog = false">{{ $t('Close') }}</v-btn>
+            </template>
+            <template v-else-if="tab === 'new'">
+                <v-btn @click="dialog = false">{{ $t('Cancel') }}</v-btn>
+                <v-btn color="save" prepend-icon="$save" @click="uploadFile()" :loading="uploading">{{ $t('Save') }}</v-btn>
+            </template>
+            <template v-else>
+                <v-btn @click="dialog = false">{{ $t('Close') }}</v-btn>
+            </template>
+        </template>
+    </dialog-shell>
     </div>
 </template>
 
@@ -134,7 +125,7 @@ import {useI18n} from "vue-i18n"
 import {cropPosition} from "@/utils/image_crop"
 import {useFileApi} from "@/composables/useFileApi"
 import ImageEditor from "@/components/inputs/ImageEditor.vue"
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue"
+import DialogShell from "@/components/dialogs/DialogShell.vue"
 
 interface TableOptions {
     page: number
@@ -289,58 +280,3 @@ async function uploadFile() {
 
 defineExpose({dialog, tab, tableSearch, userFiles, itemCount, page, pageSize, loading, loadItems})
 </script>
-
-<!-- Non-scoped: v-dialog teleports its content out of this component's DOM
-     subtree into a body-level overlay, so scoped [data-v-*] selectors never
-     match the teleported elements in the production bundle. The class names
-     below are unique (user-file-dialog-*) so collision with other components
-     is not a concern. -->
-<style>
-/* Force every nested flex level to allow shrinking below content size so the
- * scrollable v-card-text inside each tab item actually scrolls instead of
- * pushing the v-card-actions below the viewport. Without min-height: 0 at each
- * level, flex children default to min-content and the chain never constrains.
- * v-tabs-window + v-window-item also need explicit height + overflow reset
- * because Vuetify's default window styles set their own overflow on the
- * internal container, which traps the scroll above the action bar in the
- * production bundle. */
-.user-file-dialog-card {
-    min-height: 0;
-    /* Vuetify's default v-card has overflow-y: auto, which makes the WHOLE
-     * card scroll — including the v-card-actions inside the tab item — so
-     * Save is inside the scroll region instead of pinned. Force visible so
-     * the inner flex chain (v-card-text scrollable, v-card-actions pinned)
-     * actually determines layout. */
-    overflow: hidden !important;
-}
-.user-file-dialog-window {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-}
-.user-file-dialog-window .v-window__container {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: hidden;
-}
-.user-file-dialog-item {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    height: 100%;
-}
-.user-file-dialog-inner {
-    /* !important needed: in the production CSS bundle Vuetify's
-     * `.v-card { display: block }` loads AFTER the `d-flex` utility class and
-     * wins the cascade, leaving the inner card in block layout. Verified live:
-     * without !important, computed display was `block` and v-card-text
-     * (790px) overflowed its parent (736px), pushing v-card-actions below
-     * the visible card. */
-    display: flex !important;
-    flex-direction: column !important;
-    flex: 1 1 auto;
-    min-height: 0;
-    width: 100%;
-}
-</style>
-

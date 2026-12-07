@@ -8,16 +8,15 @@
         </v-btn>
     </slot>
 
-    <v-dialog v-model="dialog"
-              location-strategy="connected"
-              :max-width="(mobile) ? '100vw': '800px'"
-              :fullscreen="mobile"
+    <dialog-shell v-model="dialog"
+                  location-strategy="connected"
+                  :max-width="(mobile) ? '100vw': '800px'"
+                  :fullscreen="mobile"
+                  :title="$t('Search')"
     >
-
-        <v-card>
-            <v-closable-card-title :title="$t('Search')" v-model="dialog"></v-closable-card-title>
-            <!-- search input -->
-            <v-card-text class="pt-0 pt-md-2">
+        <!-- the search box belongs to the header: it stays where it is while the results scroll -->
+        <template #toolbar>
+            <div class="px-4 pb-2 pt-0 pt-md-2">
                 <v-text-field
                     id="id_global_search_input"
                     v-model="searchQuery"
@@ -27,37 +26,35 @@
                     prepend-inner-icon="fas fa-search"
                     variant="solo"
                 ></v-text-field>
+            </div>
+        </template>
 
-                <v-card :variant="cardVariant(index)" v-for="(item, index) in searchResults" hover class="mt-1" @click="selectedResult = index" :key="index">
-                    <v-card-title @click="goToSelectedRecipe(index)">
-                        <v-avatar v-if="item.image" :image="item.image"></v-avatar>
-                        <v-avatar v-else-if="item.recipeId !== undefined" color="tandoor">{{ item.name.charAt(0) }}</v-avatar>
-                        <v-icon :icon="item.icon" v-if="item.icon"></v-icon>
-                        {{ item.name }}
-                    </v-card-title>
-                </v-card>
-            </v-card-text>
-
-            <v-divider class="d-none d-sm-block"></v-divider>
-            <!-- keybind info shown on screens at least sm -->
-            <v-card-text class="d-none d-sm-block pt-2">
-                <v-chip size="x-small" class="mr-1" label><i class="fas fa-arrow-up"></i></v-chip>
-                <v-chip size="x-small" class="mr-1" label><i class="fas fa-arrow-down"></i></v-chip>
-                <small class="mr-2">{{ $t('to_navigate') }}</small>
-                <v-chip size="x-small" class="mr-1" label><i class="fas fa-level-down-alt fa-rotate-90"></i></v-chip>
-                <small class="mr-2">{{ $t('to_select') }}</small>
-                <v-chip size="x-small" class="mr-1" label> esc</v-chip>
-                <small>{{ $t('to_close') }}</small>
-
-            </v-card-text>
-            <v-card-actions>
-                <v-btn @click="dialog=false"  :to="{name: 'SearchPage'}" variant="plain" prepend-icon="$search">{{ $t('Advanced') }}</v-btn>
-                <v-btn @click="dialog=false" variant="plain">{{ $t('Close') }}</v-btn>
-            </v-card-actions>
+        <v-card :variant="cardVariant(index)" v-for="(item, index) in searchResults" hover class="mt-1" @click="selectedResult = index" :key="index">
+            <v-card-title @click="goToSelectedRecipe(index)">
+                <v-avatar v-if="item.image" :image="item.image"></v-avatar>
+                <v-avatar v-else-if="item.recipeId !== undefined" color="tandoor">{{ item.name.charAt(0) }}</v-avatar>
+                <v-icon :icon="item.icon" v-if="item.icon"></v-icon>
+                {{ item.name }}
+            </v-card-title>
         </v-card>
+        <v-divider class="d-none d-sm-block mt-2"></v-divider>
+        <!-- keybind info shown on screens at least sm -->
+        <div class="d-none d-sm-block pt-2">
+            <v-chip size="x-small" class="mr-1" label><i class="fas fa-arrow-up"></i></v-chip>
+            <v-chip size="x-small" class="mr-1" label><i class="fas fa-arrow-down"></i></v-chip>
+            <small class="mr-2">{{ $t('to_navigate') }}</small>
+            <v-chip size="x-small" class="mr-1" label><i class="fas fa-level-down-alt fa-rotate-90"></i></v-chip>
+            <small class="mr-2">{{ $t('to_select') }}</small>
+            <v-chip size="x-small" class="mr-1" label> esc</v-chip>
+            <small>{{ $t('to_close') }}</small>
 
+        </div>
 
-    </v-dialog>
+        <template #actions>
+        <v-btn @click="dialog=false"  :to="{name: 'SearchPage'}" variant="plain" prepend-icon="$search">{{ $t('Advanced') }}</v-btn>
+        <v-btn @click="dialog=false" variant="plain">{{ $t('Close') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -67,7 +64,7 @@ import {SearchResult} from "@/types/SearchTypes";
 import {ApiApi, Recipe, RecipeFlat, RecipeOverview} from "@/openapi";
 import {useRouter} from "vue-router";
 import {useDisplay} from "vuetify";
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
+import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import {useI18n} from "vue-i18n";
 import {useDebouncedSearch} from "@/composables/useDebouncedSearch";
