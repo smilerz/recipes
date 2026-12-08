@@ -240,6 +240,19 @@ describe('PantryFilterBar', () => {
         })
     })
 
+    // Reset sits with the chips of what it resets, as on the other lists, not in the toolbar
+    it('has Reset in the chip row once a filter is set, and none in the toolbar', async () => {
+        const wrapper = mountBar()
+        await flushPromises()
+        expect(wrapper.find('.stub-model-list-filter-chips').exists()).toBe(false)
+
+        state.filterParams.value = {expired: true}
+        await flushPromises()
+
+        expect(wrapper.get('.stub-model-list-filter-chips').attributes('show-reset')).toBe('true')
+        expect(wrapper.get('.stub-list-toolbar').attributes('show-reset')).not.toBe('true')
+    })
+
     // a drawer cannot sit inside a bar that follows the scroll (the drawer is positioned against the nearest positioned ancestor), so a page
     // that puts the bar in its head says where the drawer goes
     describe('drawer target', () => {

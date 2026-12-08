@@ -12,10 +12,8 @@
             has-multi-select
             :select-mode="selectMode"
             :active-filter-count="activeFilterCount"
-            :show-reset="activeFilterCount > 0"
             @toggle-select="emit('toggle-select')"
             @open-filters="drawerOpen = true"
-            @reset="clearAllFilters"
         >
             <template #search>
                 <pantry-fields v-if="!mobile" :food-id="foodId" v-model:inventory-location="inventoryLocation"
@@ -36,7 +34,9 @@
             :clear-filter="clearFilter"
             :clear-all-filters="clearAllFilters"
             :active-filter-count="activeFilterCount"
+            :show-reset="true"
             @open-filters="drawerOpen = true"
+            @reset="clearAllFilters"
         />
 
         <!-- a drawer cannot sit inside a bar that follows the scroll, so a page that puts this bar in its head says where the drawer goes -->
