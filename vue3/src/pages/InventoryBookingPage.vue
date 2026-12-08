@@ -1,16 +1,11 @@
 <template>
     <v-container>
-        <v-row density="compact">
-            <v-col>
-                <v-card prepend-icon="fa-solid fa-boxes-stacked" :title="$t('InventoryBooking')">
-                    <template #append>
-                        <v-btn class="float-right" icon="$pantry" color="create" :to="{name: 'PantryPage'}">
-                        </v-btn>
-                    </template>
-                </v-card>
-                <closable-help-alert class="mt-2" :title="$t('Help')" :text="$t('InventoryBookingHelp')"></closable-help-alert>
-            </v-col>
-        </v-row>
+        <page-header :title="$t('InventoryBooking')" icon="fa-solid fa-boxes-stacked" :show-back="false">
+            <template #actions>
+                <v-btn icon="$pantry" color="create" size="small" :to="{name: 'PantryPage'}"></v-btn>
+            </template>
+        </page-header>
+        <closable-help-alert class="mb-2" :title="$t('Help')" :text="$t('InventoryBookingHelp')"></closable-help-alert>
         <v-row>
             <v-col cols="12" md="6">
                 <v-card :loading="formLoading">
@@ -130,6 +125,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
 
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {onMounted, ref, watch} from "vue";

@@ -1,17 +1,12 @@
 <template>
     <v-container>
-        <v-row>
-            <v-col>
-                <v-card>
-                    <v-card-text class="pt-2 pb-2">
-                        <v-btn variant="flat" @click="router.go(-1)" prepend-icon="fa-solid fa-arrow-left">{{ $t('Back') }}</v-btn>
-                        <v-btn variant="flat" @click="router.push({name : 'RecipeViewPage', params: {id: props.id}})" class="float-right" prepend-icon="fa-solid fa-eye"
-                               v-if="props.id && model.toLowerCase() == 'recipe'">{{ $t('View') }}
-                        </v-btn>
-                    </v-card-text>
-                </v-card>
-            </v-col>
-        </v-row>
+        <page-header>
+            <template #actions>
+            <v-btn variant="flat" @click="router.push({name : 'RecipeViewPage', params: {id: props.id}})" prepend-icon="fa-solid fa-eye"
+                   v-if="props.id && model.toLowerCase() == 'recipe'">{{ $t('View') }}
+            </v-btn>
+            </template>
+        </page-header>
         <v-row density="compact">
             <v-col>
                 <component :is="editorComponent" :item-id="id" @delete="objectDeleted" @create="(obj: any) => objectCreated(obj)"></component>
@@ -22,6 +17,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
 
 import {useRouter} from "vue-router";
 import {EditorSupportedModels, getGenericModelFromStringOrDefault} from "@/types/Models";

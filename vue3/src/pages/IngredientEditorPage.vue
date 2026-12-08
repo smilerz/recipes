@@ -1,7 +1,7 @@
 <template>
     <v-container>
+        <page-header :title="$t('Ingredient Editor')" :show-back="false"></page-header>
         <v-card :loading="filtersLoading">
-            <v-card-title>{{ $t('Ingredient Editor') }}</v-card-title>
             <v-card-text>
                 <v-row>
                     <v-col>
@@ -176,6 +176,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
 import ModelSelect from "@/components/inputs/ModelSelect.vue";

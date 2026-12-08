@@ -1,7 +1,7 @@
 <template>
     <v-container>
+        <page-header :title="$t('Property_Editor')" :show-back="false"></page-header>
         <v-card :loading="recipeLoading || propertyTypesLoading">
-            <v-card-title>{{ $t('Property_Editor') }}</v-card-title>
             <v-card-text>
                 <model-select model="Recipe" v-model="recipe" @update:model-value="recipe != undefined && loadRecipe(recipe.id!)">
                     <template #append>
@@ -172,6 +172,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
 
 import {computed, onMounted, ref} from "vue";
 import {ApiApi, Food, Ingredient, Property, PropertyType, Recipe, Unit} from "@/openapi";

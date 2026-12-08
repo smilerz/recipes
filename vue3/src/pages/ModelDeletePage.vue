@@ -2,20 +2,14 @@
 
     <v-container>
         <template v-if="!loadError">
-        <v-row>
-            <v-col>
-                <v-card>
-                    <v-card-text class="pt-2 pb-2">
-                        <v-btn variant="flat" @click="router.go(-1)" prepend-icon="fa-solid fa-arrow-left">{{ $t('Back') }}</v-btn>
-                        <v-btn variant="flat" @click="reloadAll()"
-                               :loading="protectingObjectsLoading||cascadingObjectsLoading||nullingObjectsLoading" class="float-right" prepend-icon="fa-solid fa-arrows-rotate">
-                            {{ $t('Refresh') }}
-                        </v-btn>
-
-                    </v-card-text>
-                </v-card>
-            </v-col>
-        </v-row>
+        <page-header>
+            <template #actions>
+            <v-btn variant="flat" @click="reloadAll()"
+                   :loading="protectingObjectsLoading||cascadingObjectsLoading||nullingObjectsLoading" prepend-icon="fa-solid fa-arrows-rotate">
+                {{ $t('Refresh') }}
+            </v-btn>
+            </template>
+        </page-header>
         <v-row v-if="editingObj" density="compact">
             <v-col>
                 <v-card>
@@ -231,6 +225,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
 
 import {computed, onBeforeMount, onMounted, PropType, ref, shallowRef} from "vue";
 import {DateTime} from "luxon";
