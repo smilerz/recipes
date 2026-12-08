@@ -545,6 +545,30 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         })
     })
 
+    // the head is one bar: the title (no Back, it is a top-level page), the search and filter toolbar and, once something is set, the chips with Reset
+    describe('head', () => {
+        it('is one bar with the Search title, no Back button and the toolbar', async () => {
+            const {wrapper} = await mountSearchPage({}, 'grid')
+            const bar = wrapper.get('.chrome-bar--top')
+
+            expect(bar.text()).toContain('Search')
+            expect(bar.find('[data-test="page-back"]').exists()).toBe(false)
+            expect(bar.find('.model-list-toolbar-desktop, .model-list-toolbar-carousel').exists()).toBe(true)
+            expect(bar.find('.stub-filter-chips').exists()).toBe(false)
+            wrapper.unmount()
+        })
+
+        it('has the chips, with Reset, in the same bar once the search is changed, and no Reset in the toolbar', async () => {
+            const {wrapper} = await mountSearchPage({query: 'butter'}, 'grid')
+            const bar = wrapper.get('.chrome-bar--top')
+
+            expect(bar.get('.stub-filter-chips').exists()).toBe(true)
+            expect(bar.html()).toContain('show-reset="true"')
+            expect(bar.findAll('button').some(b => b.text().trim() === 'Reset')).toBe(false)
+            wrapper.unmount()
+        })
+    })
+
     describe('items per page', () => {
         // the paging bar has no items-per-page control, so the settings tab has it
         it('is set in the settings tab', async () => {

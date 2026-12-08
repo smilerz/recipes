@@ -1,7 +1,10 @@
 <template>
     <v-container>
-        <v-row v-if="selectMode">
-            <v-col>
+        <!-- the head: the title (the selection bar replaces it in select mode), the search and filter toolbar and the active-filter chips, in one
+             bar that follows the scroll. The chips stay OUTSIDE the collapsible input panel below, so an active filter is always surfaced and
+             removable, even when the filter inputs are collapsed (D02); Reset sits with them. -->
+        <page-header :title="$t('Search')" icon="$search" :show-back="false">
+            <template #header v-if="selectMode">
                 <SelectionBar
                     :selected-count="selectedItems.length"
                     @close="selectedItems = []; selectMode = false"
@@ -29,11 +32,8 @@
                         <v-list-item data-test="batch-delete-action" prepend-icon="$delete" @click="batchDeleteDialog = true">{{ $t('Delete_All') }}</v-list-item>
                     </template>
                 </SelectionBar>
-            </v-col>
-        </v-row>
-
-        <v-row>
-            <v-col>
+            </template>
+            <template #toolbar>
                 <ModelListToolbar
                     v-model:query="query"
                     v-model:ordering="ordering"
@@ -42,11 +42,9 @@
                     :active-filter-count="activeFilterCount"
                     :has-multi-select="true"
                     :select-mode="selectMode"
-                    :show-reset="hasActiveSearchState"
                     @open-filters="openSettingsPanel('filters')"
                     @open-settings="openSettingsPanel('settings')"
                     @toggle-select="selectMode = !selectMode"
-                    @reset="resetAll"
                 >
                     <template #below-search v-if="savedSearchInline && !selectMode">
                         <model-select v-show="!filtersCollapsed" model="CustomFilter" v-model="selectedCustomFilter" density="compact" class="mt-1" />
@@ -86,20 +84,26 @@
                         />
                     </template>
                 </ModelListToolbar>
-
+            </template>
+            <template #chips v-if="hasActiveSearchState && !selectMode">
                 <!-- Active-filter chips live OUTSIDE the collapsible input panel so an active filter
                      is always surfaced and removable, even when the filter inputs are collapsed (D02). -->
                 <ModelListFilterChips
-                    v-if="activeFilterCount > 0 && !selectMode"
                     :filter-defs="filterDefs"
                     :get-filter="getFilter"
                     :set-filter="setFilter"
                     :clear-filter="clearFilter"
                     :clear-all-filters="clearAllFilters"
                     :active-filter-count="activeFilterCount"
+                    :show-reset="true"
                     @open-filters="openSettingsPanel('filters')"
+                    @reset="resetAll"
                 />
+            </template>
+        </page-header>
 
+        <v-row>
+            <v-col>
                 <v-expand-transition>
                 <div v-show="!filtersCollapsed && !selectMode">
                     <closable-help-alert
@@ -452,6 +456,7 @@ import RecipeTagFilterGroup from '@/components/search/RecipeTagFilterGroup.vue'
 import InlineFilterCard from '@/components/search/InlineFilterCard.vue'
 
 import ModelListToolbar from '@/components/model_list/ListToolbar.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
 import ModelListFilterChips from '@/components/model_list/ModelListFilterChips.vue'
 import ModelListStatsFooter from '@/components/model_list/ModelListStatsFooter.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
