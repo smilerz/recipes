@@ -112,8 +112,7 @@
             <slot name="below-search-actions" />
         </div>
 
-        <div class="model-list-toolbar-carousel-wrapper mt-2">
-        <div ref="carouselRef" class="model-list-toolbar-carousel" role="toolbar" :aria-label="$t('Actions')" @scroll.passive="onCarouselScroll">
+        <horizontal-scroll-row class="model-list-toolbar-carousel mt-2" role="toolbar" :aria-label="$t('Actions')">
             <v-btn
                 v-if="showReset"
                 variant="text"
@@ -175,41 +174,21 @@
             >
                 {{ $t('Settings') }}
             </v-btn>
-        </div>
-        <v-icon
-            v-if="canScrollRight"
-            icon="fa-solid fa-chevron-right"
-            size="x-small"
-            class="carousel-scroll-hint"
-        />
-        </div>
+        </horizontal-scroll-row>
     </div>
 </template>
 
 <script setup lang="ts">
-import {computed, onMounted, ref} from 'vue'
+import {computed, ref} from 'vue'
 import {useDisplay} from 'vuetify'
 import SortMenuButton from '@/components/common/SortMenuButton.vue'
 import {useI18n} from 'vue-i18n'
 import type {SortDef} from '@/composables/modellist/types'
-import {useDebounceFn, useResizeObserver} from '@vueuse/core'
+import {useDebounceFn} from '@vueuse/core'
+import HorizontalScrollRow from '@/components/common/HorizontalScrollRow.vue'
 
 const {t} = useI18n()
 const {mobile} = useDisplay()
-
-const carouselRef = ref<HTMLElement | null>(null)
-const canScrollRight = ref(false)
-
-function checkCarouselOverflow() {
-    const el = carouselRef.value
-    if (!el) { canScrollRight.value = false; return }
-    canScrollRight.value = el.scrollWidth > el.clientWidth + el.scrollLeft + 4
-}
-
-function onCarouselScroll() { checkCarouselOverflow() }
-
-onMounted(() => checkCarouselOverflow())
-useResizeObserver(carouselRef, () => checkCarouselOverflow())
 
 const props = withDefaults(defineProps<{
     query?: string
@@ -307,30 +286,7 @@ function onSortSelect(key: string) {
     grid-column: 2;
 }
 
-.model-list-toolbar-carousel-wrapper {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
 .model-list-toolbar-carousel {
-    display: flex;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
     gap: 4px;
-    align-items: center;
-    flex: 1;
-    min-width: 0;
-}
-
-.model-list-toolbar-carousel::-webkit-scrollbar {
-    display: none;
-}
-
-.carousel-scroll-hint {
-    flex-shrink: 0;
-    opacity: 0.4;
-    margin-left: 2px;
 }
 </style>
