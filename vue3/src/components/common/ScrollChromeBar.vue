@@ -55,6 +55,12 @@ function open() {
 </script>
 
 <style scoped>
+/* every bar that moves with the page (these, the bottom navigation, the layout under them) uses Vuetify's own layout motion, so they
+   arrive together; a different duration or easing reads as bars moving independently */
+.chrome-bar {
+    --chrome-bar-motion: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 /* the bar clips its own sliding content, so sliding never adds scrollable overflow (which made the content jump) */
 .chrome-bar {
     position: sticky;
@@ -77,16 +83,19 @@ function open() {
 /* on a page the app's own bars (the app bar, the bottom navigation) are fixed over the viewport: a pinned bar sits inside them */
 .chrome-bar--page.chrome-bar--top {
     top: var(--v-layout-top, 0px);
+    transition: top var(--chrome-bar-motion);
 }
 
+/* the navigation under it hides and shows: the layout offset changes at once, the bar glides to it with the navigation's motion instead of jumping */
 .chrome-bar--page.chrome-bar--bottom {
     bottom: var(--v-layout-bottom, 0px);
+    transition: bottom var(--chrome-bar-motion);
 }
 
 .chrome-bar__inner {
     pointer-events: auto;
     background: rgb(var(--v-theme-surface));
-    transition: transform 0.24s ease, box-shadow 0.2s ease;
+    transition: transform var(--chrome-bar-motion), box-shadow 0.2s ease;
 }
 
 .chrome-bar--top.chrome-bar--divider .chrome-bar__inner {
@@ -107,14 +116,14 @@ function open() {
     transform: translateY(-100%);
     pointer-events: none;
     visibility: hidden;
-    transition: transform 0.24s ease, box-shadow 0.2s ease, visibility 0s 0.24s;
+    transition: transform var(--chrome-bar-motion), box-shadow 0.2s ease, visibility 0s 0.2s;
 }
 
 .chrome-bar--bottom.chrome-bar--collapsed .chrome-bar__inner {
     transform: translateY(100%);
     pointer-events: none;
     visibility: hidden;
-    transition: transform 0.24s ease, box-shadow 0.2s ease, visibility 0s 0.24s;
+    transition: transform var(--chrome-bar-motion), box-shadow 0.2s ease, visibility 0s 0.2s;
 }
 
 /* visible keyboard focus inside the bar (not a tap or click, which leave focus behind): it is shown in full */
