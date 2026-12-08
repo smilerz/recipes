@@ -57,6 +57,27 @@ function mountPage() {
     })
 }
 
+describe('PantryPage head', () => {
+    // the title, its actions and the filter bar are one bar that follows the scroll; the filter drawer cannot sit in it, so the page gives it a target
+    it('has the title and the filter bar in one bar', () => {
+        const w = mountPage()
+        const bar = w.get('.chrome-bar--top')
+
+        expect(bar.text()).toContain('Pantry')
+        expect(bar.findComponent({name: 'PantryFilterBar'}).exists()).toBe(true)
+        w.unmount()
+    })
+
+    it('has a target for the filter drawer outside the bar, and tells the filter bar about it', () => {
+        const w = mountPage()
+
+        expect(w.find('.chrome-bar--top #pantry-drawer').exists()).toBe(false)
+        expect(w.find('#pantry-drawer').exists()).toBe(true)
+        expect(w.findComponent({name: 'PantryFilterBar'}).attributes('drawer-target')).toBe('#pantry-drawer')
+        w.unmount()
+    })
+})
+
 describe('PantryPage', () => {
     beforeEach(() => {
         setActivePinia(createPinia())

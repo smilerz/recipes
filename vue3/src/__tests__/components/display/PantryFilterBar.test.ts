@@ -239,4 +239,30 @@ describe('PantryFilterBar', () => {
             expect(wrapper.emitted('update:inventoryLocation')![0]).toEqual([{id: 4, name: 'Fridge'}])
         })
     })
+
+    // a drawer cannot sit inside a bar that follows the scroll (the drawer is positioned against the nearest positioned ancestor), so a page
+    // that puts the bar in its head says where the drawer goes
+    describe('drawer target', () => {
+        afterEach(() => {
+            document.body.innerHTML = ''
+        })
+
+        it('keeps the drawer in the bar unless the page names a target', async () => {
+            const wrapper = mountBar()
+            await flushPromises()
+            expect(wrapper.find('.stub-drawer').exists()).toBe(true)
+        })
+
+        it('renders the drawer in the target the page names, outside the bar', async () => {
+            const target = document.createElement('div')
+            target.id = 'pantry-drawer'
+            document.body.appendChild(target)
+
+            const wrapper = mountBar({drawerTarget: '#pantry-drawer'})
+            await flushPromises()
+
+            expect(target.querySelector('.stub-drawer')).not.toBeNull()
+            expect(wrapper.find('.stub-drawer').exists()).toBe(false)
+        })
+    })
 })

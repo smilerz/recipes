@@ -39,6 +39,8 @@
             @open-filters="drawerOpen = true"
         />
 
+        <!-- a drawer cannot sit inside a bar that follows the scroll, so a page that puts this bar in its head says where the drawer goes -->
+        <teleport :to="drawerTarget ?? 'body'" :disabled="!drawerTarget" defer>
         <tabbed-drawer v-model="drawerOpen" :tabs="TABS" :pinnable="false">
             <template #filters>
                 <filter-panel
@@ -51,6 +53,7 @@
                 />
             </template>
         </tabbed-drawer>
+        </teleport>
     </div>
 </template>
 
@@ -74,6 +77,8 @@ import type {ApiInventoryEntryListRequest, InventoryLocation} from "@/openapi";
 
 defineProps<{
     selectMode?: boolean
+    /** a selector for where the filter drawer is rendered; without it the drawer stays in the bar */
+    drawerTarget?: string
 }>()
 
 // shared with the page, which hands them to the table
