@@ -175,6 +175,20 @@ describe('Tandoor bottom navigation on a phone', () => {
         wrapper.unmount()
     })
 
+    it('appears without sliding when the page is scrolled to its end, where it already has its place', async () => {
+        makePageScroller()
+        const wrapper = mountApp({ attachTo: document.body })
+        await flushPromises()
+        await scrollTo(100)
+        await scrollTo(500)
+        expect(active(wrapper)).toBe(true)
+        expect(wrapper.get('.v-bottom-navigation').classes()).toContain('app-bottom-nav--at-edge')
+
+        await scrollTo(300)
+        expect(wrapper.get('.v-bottom-navigation').classes()).not.toContain('app-bottom-nav--at-edge')
+        wrapper.unmount()
+    })
+
     it('comes back when keyboard focus reaches it', async () => {
         makePageScroller()
         const wrapper = mountApp({ attachTo: document.body })

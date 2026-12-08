@@ -43,6 +43,14 @@ describe('ScrollChromeBar', () => {
         expect(mountBar({tone: 'background'}).get('.chrome-bar').classes()).toContain('chrome-bar--on-background')
     })
 
+    it('is marked while it is at its own edge, where it appears without sliding', async () => {
+        const header = mountBar({edge: 'top'})
+        expect(header.get('.chrome-bar').classes()).toContain('chrome-bar--at-edge')
+
+        await scrollTo(200)
+        expect(header.get('.chrome-bar').classes()).not.toContain('chrome-bar--at-edge')
+    })
+
     it('wraps its content in a bar on the edge it is given', () => {
         expect(mountBar({edge: 'top'}).find('.chrome-bar--top .content').exists()).toBe(true)
         expect(mountBar({edge: 'bottom'}).find('.chrome-bar--bottom .content').exists()).toBe(true)

@@ -33,7 +33,7 @@ function findScrollParent(element: HTMLElement): HTMLElement | null {
  * @param edge the edge of the dialog the bar sits at
  * @param collapsible whether the bar may collapse at all (mobile); when false it only reports whether to draw a divider
  * @param explicitScroller the element that scrolls, when the container knows it; otherwise the nearest scrolling ancestor of the bar
- * @returns collapsed whether the bar is out of the way, divider whether content has scrolled away from the bar, expand to open it again, onPage whether the page itself is what scrolls
+ * @returns collapsed whether the bar is out of the way, divider whether content has scrolled away from the bar, expand to open it again, onPage whether the page itself is what scrolls, atEdge whether the bar is at its own edge (where it appears without sliding)
  */
 export function useScrollChrome(
     root: Readonly<Ref<HTMLElement | null>>,
@@ -177,5 +177,5 @@ export function useScrollChrome(
     })
     onBeforeUnmount(stop)
 
-    return {collapsed, divider, expand, onPage}
+    return {collapsed, divider, expand, onPage, atEdge}
 }

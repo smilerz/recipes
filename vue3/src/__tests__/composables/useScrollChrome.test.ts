@@ -62,6 +62,20 @@ describe('useScrollChrome', () => {
         expect(footer.chrome.collapsed.value).toBe(true)
     })
 
+    // at its own edge a bar is already where the content leaves room for it, so it appears there at once instead of sliding in again
+    it('says when a bar is at its own edge: a header at the top, a footer at the bottom', async () => {
+        makeScroller()
+        const header = mountChrome('top')
+        const footer = mountChrome('bottom')
+        expect([header.chrome.atEdge.value, footer.chrome.atEdge.value]).toEqual([true, false])
+
+        await scrollTo(200)
+        expect([header.chrome.atEdge.value, footer.chrome.atEdge.value]).toEqual([false, false])
+
+        await scrollTo(500)
+        expect([header.chrome.atEdge.value, footer.chrome.atEdge.value]).toEqual([false, true])
+    })
+
     it('keeps the header full while the scroll is still at the top edge', async () => {
         makeScroller()
         const {chrome} = mountChrome('top')

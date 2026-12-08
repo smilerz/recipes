@@ -90,7 +90,7 @@
 
         </v-navigation-drawer>
 
-        <v-bottom-navigation ref="bottomNav" grow :active="!bottomNavCollapsed" @focusin="expandBottomNav" v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode">
+        <v-bottom-navigation ref="bottomNav" grow :active="!bottomNavCollapsed" :class="{'app-bottom-nav--at-edge': bottomNavAtEdge}" @focusin="expandBottomNav" v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode">
             <v-btn value="recent" :to="{ name: 'StartPage', params: {} }">
                 <v-icon icon="fa-fw fas fa-book "/>
             </v-btn>
@@ -152,7 +152,7 @@ const {mobile} = useDisplay()
 const reduceMotion = usePrefersReducedMotion()
 const bottomNav = ref<{ $el: HTMLElement } | null>(null)
 const bottomNavElement = computed(() => bottomNav.value?.$el ?? null)
-const {collapsed: bottomNavCollapsed, expand: expandBottomNav} = useScrollChrome(bottomNavElement, 'bottom', () => mobile.value && !reduceMotion.value)
+const {collapsed: bottomNavCollapsed, expand: expandBottomNav, atEdge: bottomNavAtEdge} = useScrollChrome(bottomNavElement, 'bottom', () => mobile.value && !reduceMotion.value)
 const {t} = useI18n()
 
 const title = useTitle()
@@ -198,6 +198,11 @@ router.afterEach((to, from) => {
 </script>
 
 <style>
+/* at the end of the page the bottom navigation has its place already: it appears there at once instead of sliding in again */
+.app-bottom-nav--at-edge {
+    transition: none;
+}
+
 
 .v-theme--dark {
 

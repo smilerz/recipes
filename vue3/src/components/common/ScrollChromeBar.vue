@@ -1,6 +1,6 @@
 <template>
     <slot v-if="!props.active"></slot>
-    <div v-else ref="root" class="chrome-bar" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage, 'chrome-bar--on-background': props.tone === 'background'}]">
+    <div v-else ref="root" class="chrome-bar" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage, 'chrome-bar--on-background': props.tone === 'background', 'chrome-bar--at-edge': atEdge}]">
         <div ref="inner" class="chrome-bar__inner">
             <slot></slot>
         </div>
@@ -44,7 +44,7 @@ const collapsible = computed(() => mobile.value && !reduceMotion.value)
 const root = ref<HTMLElement | null>(null)
 const inner = ref<HTMLElement | null>(null)
 const providedScroller = inject(SCROLL_CHROME_SCROLLER_KEY, undefined)
-const {collapsed, divider, expand, onPage} = useScrollChrome(root, props.edge, collapsible, providedScroller)
+const {collapsed, divider, expand, onPage, atEdge} = useScrollChrome(root, props.edge, collapsible, providedScroller)
 
 /** opens the bar and puts focus in it: the small button hides itself once the bar is open, so it must not keep focus */
 function open() {
@@ -104,6 +104,13 @@ function open() {
 
 .chrome-bar--bottom.chrome-bar--divider .chrome-bar__inner {
     box-shadow: 0 -1px 0 rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+/* at its own edge a bar is where the content leaves room for it already, so it appears there at once: sliding in again as the edge is reached
+   looked like the bar jumping about (leaving the edge still slides it away) */
+.chrome-bar--at-edge,
+.chrome-bar--at-edge .chrome-bar__inner {
+    transition: none !important;
 }
 
 /* over the page, not a card */
