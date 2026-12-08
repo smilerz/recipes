@@ -148,8 +148,9 @@ describe('Tandoor nav-item forwarding', () => {
     })
 })
 
-// The bottom navigation is the frame of the app, but on a phone it gives its room to the content like the action bars: it steps aside
-// while the page scrolls down and is back on the first scroll up (and whenever focus reaches it)
+// The bottom navigation is the frame of the app, but on a phone it moves with the scroll like the action bars: it follows the page by exactly
+// the distance scrolled, up to its own height, and is back as the page scrolls up (and whenever focus reaches it). It keeps its place in the
+// layout, so the page does not change height while it moves.
 describe('Tandoor bottom navigation on a phone', () => {
     beforeEach(() => {
         resetApiMock()
@@ -159,33 +160,32 @@ describe('Tandoor bottom navigation on a phone', () => {
 
     afterEach(removeScroller)
 
-    const active = (wrapper: ReturnType<typeof mountApp>) => wrapper.find('.v-bottom-navigation').classes().includes('v-bottom-navigation--active')
+    const offset = (wrapper: ReturnType<typeof mountApp>) => wrapper.find('.v-bottom-navigation').attributes('style') ?? ''
 
-    it('hides while the page scrolls down and returns on the first scroll up', async () => {
+    it('follows the page down by the distance scrolled, and back up as it scrolls up', async () => {
         makePageScroller()
         const wrapper = mountApp({ attachTo: document.body })
         await flushPromises()
-        expect(active(wrapper)).toBe(true)
+        expect(offset(wrapper)).not.toMatch(/translateY\([1-9]\d*px\)/)
 
-        await scrollTo(300)
-        expect(active(wrapper)).toBe(false)
+        await scrollTo(20)
+        await scrollTo(30)
+        expect(offset(wrapper)).toContain('translateY(30px)')
 
-        await scrollTo(240)
-        expect(active(wrapper)).toBe(true)
+        await scrollTo(10)
+        expect(offset(wrapper)).toContain('translateY(10px)')
         wrapper.unmount()
     })
 
-    it('appears without sliding when the page is scrolled to its end, where it already has its place', async () => {
+    it('is out of sight after scrolling its own height, and keeps its place in the layout', async () => {
         makePageScroller()
         const wrapper = mountApp({ attachTo: document.body })
         await flushPromises()
-        await scrollTo(100)
-        await scrollTo(500)
-        expect(active(wrapper)).toBe(true)
-        expect(wrapper.get('.v-bottom-navigation').classes()).toContain('app-bottom-nav--at-edge')
 
         await scrollTo(300)
-        expect(wrapper.get('.v-bottom-navigation').classes()).not.toContain('app-bottom-nav--at-edge')
+
+        expect(offset(wrapper)).toContain('translateY(56px)')
+        expect(wrapper.get('.v-bottom-navigation').classes()).toContain('v-bottom-navigation--active')
         wrapper.unmount()
     })
 
@@ -194,11 +194,11 @@ describe('Tandoor bottom navigation on a phone', () => {
         const wrapper = mountApp({ attachTo: document.body })
         await flushPromises()
         await scrollTo(300)
-        expect(active(wrapper)).toBe(false)
+        expect(offset(wrapper)).toContain('translateY(56px)')
 
         await wrapper.get('.v-bottom-navigation .v-btn').trigger('focusin')
 
-        expect(active(wrapper)).toBe(true)
+        expect(offset(wrapper)).not.toContain('translateY(56px)')
         wrapper.unmount()
     })
 })

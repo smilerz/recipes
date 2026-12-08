@@ -2,13 +2,13 @@ import {computed, InjectionKey, MaybeRefOrGetter, onBeforeUnmount, onMounted, Re
 
 /** distance in px from an edge of the content that still counts as being at that edge */
 const EDGE_TOLERANCE = 4
-/** a container (a dialog, later a page) that owns the scrolling element provides it under this key, so the bars inside need not search for it */
+/** a container (a dialog, a page) that owns the scrolling element provides it under this key, so the bars inside need not search for it */
 export const SCROLL_CHROME_SCROLLER_KEY: InjectionKey<Ref<HTMLElement | null>> = Symbol('scrollChromeScroller')
 
-/** movement in px below which a scroll in the middle of the content is ignored as jitter */
-const JITTER = 6
-/** ms without any scrolling after which the next scroll is a new gesture; a swipe and its momentum scroll without such a pause */
-export const GESTURE_GAP = 200
+/** ms without any scrolling after which a half-hidden bar settles to the nearer state */
+export const SETTLE_DELAY = 150
+/** ms a settling bar takes to get there (the length of the transition it is given meanwhile) */
+export const SETTLE_DURATION = 200
 
 /** the nearest ancestor that scrolls vertically, the dialog's card or its body, or null if none does */
 function findScrollParent(element: HTMLElement): HTMLElement | null {
@@ -24,40 +24,44 @@ function findScrollParent(element: HTMLElement): HTMLElement | null {
 }
 
 /**
- * Lets the header or footer of a scrolling dialog step aside: the first gesture hides it; when the scrolling reverses (up or down) it
- * comes back and stays for that whole gesture (a swipe and its momentum); the next gesture in the same direction hides it again.
- * At the bar's own edge (the top for a header, the bottom for a footer) it is always full, so a footer's Save is reachable at
- * the end of the content.
+ * Lets the header or footer of something that scrolls (a dialog's card, or the page) step aside, scroll-linked: the bar's hidden offset
+ * follows the scroll one to one, clamped to the bar's own height, so the bar moves at exactly the pace of the content. Scrolling down hides
+ * it, scrolling up brings it back by the same distance. At the bar's own edge (the top for a header, the bottom for a footer) it is always
+ * fully shown, at once, so a footer's Save is reachable at the end of the content. When the scrolling stops, a half-hidden bar settles to the
+ * nearer state, with a transition (`settling`); while the scroll drives it there is none.
  *
  * @param root the bar's element; the nearest scrolling ancestor of it is the one followed
- * @param edge the edge of the dialog the bar sits at
- * @param collapsible whether the bar may collapse at all (mobile); when false it only reports whether to draw a divider
+ * @param edge the edge of the container the bar sits at
+ * @param collapsible whether the bar may hide at all (mobile); when false it only reports whether to draw a divider
  * @param explicitScroller the element that scrolls, when the container knows it; otherwise the nearest scrolling ancestor of the bar
- * @returns collapsed whether the bar is out of the way, divider whether content has scrolled away from the bar, expand to open it again, onPage whether the page itself is what scrolls, atEdge whether the bar is at its own edge (where it appears without sliding)
+ * @param travel how many px the bar has to move to be out of sight (its height); unknown (before layout, jsdom) it is 1px, so the bar hides at
+ *   the first pixel scrolled down and shows at the first pixel back
+ * @returns hidden how many px the bar is out of sight, collapsed whether it is fully out of sight, settling whether it is settling (and
+ *   so should animate), divider whether content has scrolled away from the bar, expand to bring it back, onPage whether the page itself
+ *   scrolls, atEdge whether the bar is at its own edge
  */
 export function useScrollChrome(
     root: Readonly<Ref<HTMLElement | null>>,
     edge: 'top' | 'bottom',
     collapsible: MaybeRefOrGetter<boolean> = true,
     explicitScroller?: MaybeRefOrGetter<HTMLElement | null | undefined>,
+    travel?: MaybeRefOrGetter<number | undefined>,
 ) {
     const scroller = ref<HTMLElement | null>(null)
     // the page itself scrolls (a page, not a dialog): its scroll events fire on the window, and the bar sits above the app's fixed bars
     const onPage = ref(false)
-    const collapsed = ref(false)
+    const hidden = ref(0)
+    const settling = ref(false)
     const overflowing = ref(false)
     const atTop = ref(true)
     const atBottom = ref(false)
 
     let lastTop = 0
-    // a bar opened by hand survives the next gesture that would hide it, so the scroll right after the tap does not undo it
-    let opened = false
-    // the gesture in progress: its direction, whether it hides the bar, and the pause that ends it
-    let gestureDirection: 'up' | 'down' | null = null
-    let inGesture = false
-    let hidesBar = false
-    let gestureTimer: ReturnType<typeof setTimeout> | undefined
+    let settleTimer: ReturnType<typeof setTimeout> | undefined
+    let settlingTimer: ReturnType<typeof setTimeout> | undefined
 
+    const travelPx = () => Math.max(1, toValue(travel) ?? 0)
+    const collapsed = computed(() => hidden.value >= travelPx())
     const atEdge = computed(() => (edge === 'top' ? atTop.value : atBottom.value))
     const divider = computed(() => overflowing.value && !atEdge.value)
 
@@ -71,6 +75,28 @@ export function useScrollChrome(
         atBottom.value = element.scrollTop >= element.scrollHeight - element.clientHeight - EDGE_TOLERANCE
     }
 
+    function clearTimers() {
+        clearTimeout(settleTimer)
+        clearTimeout(settlingTimer)
+    }
+
+    /** moves the bar to a state with a transition (it settles there), for as long as the transition takes */
+    function settleTo(value: number) {
+        settling.value = true
+        hidden.value = value
+        clearTimeout(settlingTimer)
+        settlingTimer = setTimeout(() => {
+            settling.value = false
+        }, SETTLE_DURATION)
+    }
+
+    function settle() {
+        const total = travelPx()
+        if (hidden.value > 0 && hidden.value < total) {
+            settleTo(hidden.value >= total / 2 ? total : 0)
+        }
+    }
+
     function onScroll() {
         const element = scroller.value
         if (!element) {
@@ -79,45 +105,25 @@ export function useScrollChrome(
         measure()
 
         const delta = element.scrollTop - lastTop
+        lastTop = element.scrollTop
         if (delta === 0) {
-            return // no movement is not scrolling up (rubber-banding, repeated events)
+            return // no movement is not scrolling (rubber-banding, repeated events)
         }
-        if (Math.abs(delta) < JITTER && !atTop.value && !atBottom.value) {
+
+        clearTimers()
+        settling.value = false
+        if (!toValue(collapsible) || !overflowing.value || atEdge.value) {
+            // at its own edge a bar is fully shown, at once: it is where the content leaves room for it, so there is nothing to slide into
+            hidden.value = 0
             return
         }
-        lastTop = element.scrollTop
-
-        const direction = delta > 0 ? 'down' : 'up'
-        if (!inGesture || direction !== gestureDirection) {
-            startGesture(direction)
-        }
-        clearTimeout(gestureTimer)
-        gestureTimer = setTimeout(() => {
-            inGesture = false
-        }, GESTURE_GAP)
-
-        collapsed.value = hidesBar && toValue(collapsible) && overflowing.value && !atEdge.value
-    }
-
-    /**
-     * A change of direction (a reversal), up or down, shows the bar for that whole gesture; a new gesture in the same direction as the
-     * one before hides it, as does the first gesture. So the bar appears at a reversal and is otherwise out of the way, whichever way
-     * the content is going.
-     */
-    function startGesture(direction: 'up' | 'down') {
-        const reversal = gestureDirection !== null && direction !== gestureDirection
-        hidesBar = !reversal
-        if (opened) {
-            hidesBar = false
-            opened = false
-        }
-        gestureDirection = direction
-        inGesture = true
+        hidden.value = Math.min(Math.max(hidden.value + delta, 0), travelPx())
+        settleTimer = setTimeout(settle, SETTLE_DELAY)
     }
 
     function expand() {
-        opened = true
-        collapsed.value = false
+        clearTimeout(settleTimer)
+        settleTo(0)
     }
 
     let stopListening: (() => void) | null = null
@@ -128,8 +134,7 @@ export function useScrollChrome(
         stopListening?.()
         stopListening = null
         resizeObserver?.disconnect()
-        clearTimeout(gestureTimer)
-        inGesture = false
+        clearTimers()
     }
 
     function findScroller() {
@@ -146,11 +151,9 @@ export function useScrollChrome(
             return
         }
         stop()
-        // a different scroller, or none, starts afresh: nothing of the old one's gestures carries over
-        collapsed.value = false
-        gestureDirection = null
-        opened = false
-        hidesBar = false
+        // a different scroller, or none, starts afresh: nothing of the old one's scrolling carries over
+        hidden.value = 0
+        settling.value = false
         scroller.value = element
         onPage.value = isPage
         if (element) {
@@ -169,13 +172,13 @@ export function useScrollChrome(
     watch(root, findScroller, {flush: 'post'})
     // a container's card only exists once it has rendered, which can be after the bar inside it mounted
     watch(() => toValue(explicitScroller), findScroller, {flush: 'post'})
-    // e.g. the window is resized from phone to desktop width while a bar is collapsed: it must not stay hidden
+    // e.g. the window is resized from phone to desktop width while a bar is hidden: it must not stay out of sight
     watch(() => toValue(collapsible), isCollapsible => {
         if (!isCollapsible) {
-            collapsed.value = false
+            hidden.value = 0
         }
     })
     onBeforeUnmount(stop)
 
-    return {collapsed, divider, expand, onPage, atEdge}
+    return {hidden, collapsed, settling, divider, expand, onPage, atEdge}
 }

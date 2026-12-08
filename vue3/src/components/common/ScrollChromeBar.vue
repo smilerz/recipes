@@ -1,7 +1,7 @@
 <template>
     <slot v-if="!props.active"></slot>
-    <div v-else ref="root" class="chrome-bar" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage, 'chrome-bar--on-background': props.tone === 'background', 'chrome-bar--at-edge': atEdge}]">
-        <div ref="inner" class="chrome-bar__inner">
+    <div v-else ref="root" class="chrome-bar" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--settling': settling, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage, 'chrome-bar--on-background': props.tone === 'background', 'chrome-bar--at-edge': atEdge}]">
+        <div ref="inner" class="chrome-bar__inner" :style="innerStyle">
             <slot></slot>
         </div>
         <v-btn v-if="collapsible" class="chrome-bar__compact" :class="`chrome-bar__compact--${props.edge}`" icon="$more" width="56" height="32" rounded="pill" elevation="3" :aria-label="$t('More')"
@@ -20,7 +20,7 @@
  * VClosableCardTitle (header, opt-in) and DialogActions (footer), and through them by DialogShell, and directly by a page's action bar (the
  * ingredient editor's Save All); anything else should use one of those.
  */
-import {computed, inject, nextTick, ref} from 'vue'
+import {computed, inject, nextTick, onBeforeUnmount, onMounted, ref} from 'vue'
 import {useDisplay} from 'vuetify'
 import {SCROLL_CHROME_SCROLLER_KEY, useScrollChrome} from '@/composables/useScrollChrome'
 import {usePrefersReducedMotion} from '@/composables/usePrefersReducedMotion'
@@ -44,7 +44,18 @@ const collapsible = computed(() => mobile.value && !reduceMotion.value)
 const root = ref<HTMLElement | null>(null)
 const inner = ref<HTMLElement | null>(null)
 const providedScroller = inject(SCROLL_CHROME_SCROLLER_KEY, undefined)
-const {collapsed, divider, expand, onPage, atEdge} = useScrollChrome(root, props.edge, collapsible, providedScroller)
+// the bar moves by exactly the distance scrolled, up to its own height: that is how far it has to go to be out of sight
+const height = ref(0)
+const measureHeight = () => { height.value = inner.value?.offsetHeight ?? 0 }
+const heightObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measureHeight)
+onMounted(() => {
+    measureHeight()
+    if (inner.value) heightObserver?.observe(inner.value)
+})
+onBeforeUnmount(() => heightObserver?.disconnect())
+const {hidden, collapsed, settling, divider, expand, onPage, atEdge} = useScrollChrome(root, props.edge, collapsible, providedScroller, () => height.value)
+// a header leaves upwards, a footer downwards
+const innerStyle = computed(() => (hidden.value > 0 ? {transform: `translateY(${props.edge === 'top' ? -hidden.value : hidden.value}px)`} : undefined))
 
 /** opens the bar and puts focus in it: the small button hides itself once the bar is open, so it must not keep focus */
 function open() {
@@ -55,8 +66,8 @@ function open() {
 </script>
 
 <style scoped>
-/* every bar that moves with the page (these, the bottom navigation, the layout under them) uses Vuetify's own layout motion, so they
-   arrive together; a different duration or easing reads as bars moving independently */
+/* a bar follows the scroll one to one, so it has no transition while it does; only when the scrolling stops and a half-hidden bar settles to
+   the nearer state, and when it is opened, it moves over Vuetify's own layout motion */
 .chrome-bar {
     --chrome-bar-motion: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -83,18 +94,19 @@ function open() {
 /* on a page the app's own bars (the app bar, the bottom navigation) are fixed over the viewport: a pinned bar sits inside them */
 .chrome-bar--page.chrome-bar--top {
     top: var(--v-layout-top, 0px);
-    transition: top var(--chrome-bar-motion);
 }
 
-/* the navigation under it hides and shows: the layout offset changes at once, the bar glides to it with the navigation's motion instead of jumping */
 .chrome-bar--page.chrome-bar--bottom {
     bottom: var(--v-layout-bottom, 0px);
-    transition: bottom var(--chrome-bar-motion);
 }
 
 .chrome-bar__inner {
     pointer-events: auto;
     background: rgb(var(--v-theme-surface));
+    transition: box-shadow 0.2s ease;
+}
+
+.chrome-bar--settling .chrome-bar__inner {
     transition: transform var(--chrome-bar-motion), box-shadow 0.2s ease;
 }
 
@@ -118,24 +130,15 @@ function open() {
     background: rgb(var(--v-theme-background));
 }
 
-/* collapsed: slid out, then hidden from the tab order and the accessibility tree once the slide is done */
-.chrome-bar--top.chrome-bar--collapsed .chrome-bar__inner {
-    transform: translateY(-100%);
+/* fully out of sight: hidden from the tab order and the accessibility tree too (its small button is the way back in) */
+.chrome-bar--collapsed .chrome-bar__inner {
     pointer-events: none;
     visibility: hidden;
-    transition: transform var(--chrome-bar-motion), box-shadow 0.2s ease, visibility 0s 0.2s;
-}
-
-.chrome-bar--bottom.chrome-bar--collapsed .chrome-bar__inner {
-    transform: translateY(100%);
-    pointer-events: none;
-    visibility: hidden;
-    transition: transform var(--chrome-bar-motion), box-shadow 0.2s ease, visibility 0s 0.2s;
 }
 
 /* visible keyboard focus inside the bar (not a tap or click, which leave focus behind): it is shown in full */
 .chrome-bar .chrome-bar__inner:has(:focus-visible) {
-    transform: none;
+    transform: none !important;
     pointer-events: auto;
     visibility: visible;
 }

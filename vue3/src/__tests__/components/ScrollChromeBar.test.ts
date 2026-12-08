@@ -2,7 +2,7 @@
  * ScrollChromeBar wraps the header or footer of a dialog: it pins the bar to its edge of the scrolling dialog; on mobile the bar collapses to
  * one small button while the content scrolls away from it, on desktop it stays put and only gains a divider.
  */
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {nextTick, ref} from 'vue'
 import {mount} from '@vue/test-utils'
 import {SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
@@ -49,6 +49,44 @@ describe('ScrollChromeBar', () => {
 
         await scrollTo(200)
         expect(header.get('.chrome-bar').classes()).not.toContain('chrome-bar--at-edge')
+    })
+
+    // scroll-linked: the bar's offset is the distance scrolled, up to its own height, so it moves at exactly the pace of the content
+    describe('moving with the scroll', () => {
+        const barHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        beforeEach(() => {
+            setTestDisplay(MOBILE)
+            barHeight.mockReturnValue(100)
+        })
+        afterEach(() => barHeight.mockReset())
+
+        it('moves a header up and a footer down by the distance scrolled, up to its own height', async () => {
+            const header = mountBar({edge: 'top'})
+            const footer = mountBar({edge: 'bottom'})
+            await scrollTo(40)
+            await scrollTo(70)
+            expect(header.get('.chrome-bar__inner').attributes('style')).toContain('translateY(-70px)')
+            expect(footer.get('.chrome-bar__inner').attributes('style')).toContain('translateY(70px)')
+            expect(header.get('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+
+            await scrollTo(300)
+            expect(header.get('.chrome-bar__inner').attributes('style')).toContain('translateY(-100px)')
+            expect(header.get('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+        })
+
+        it('has no transition while it follows the scroll, and one while it settles', async () => {
+            vi.useFakeTimers()
+            try {
+                const header = mountBar({edge: 'top'})
+                await scrollTo(30)
+                expect(header.get('.chrome-bar').classes()).not.toContain('chrome-bar--settling')
+                vi.advanceTimersByTime(170)
+                await nextTick()
+                expect(header.get('.chrome-bar').classes()).toContain('chrome-bar--settling')
+            } finally {
+                vi.useRealTimers()
+            }
+        })
     })
 
     it('wraps its content in a bar on the edge it is given', () => {

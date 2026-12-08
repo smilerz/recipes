@@ -90,7 +90,7 @@
 
         </v-navigation-drawer>
 
-        <v-bottom-navigation ref="bottomNav" grow :active="!bottomNavCollapsed" :class="{'app-bottom-nav--at-edge': bottomNavAtEdge}" @focusin="expandBottomNav" v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode">
+        <v-bottom-navigation ref="bottomNav" grow class="app-bottom-nav" :class="{'app-bottom-nav--settling': bottomNavSettling}" :style="bottomNavStyle" @focusin="expandBottomNav" v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode">
             <v-btn value="recent" :to="{ name: 'StartPage', params: {} }">
                 <v-icon icon="fa-fw fas fa-book "/>
             </v-btn>
@@ -147,12 +147,16 @@ import MenuUserInfo from "@/components/display/MenuUserInfo.vue";
 
 const {mobile} = useDisplay()
 
-// on a phone the bottom navigation gives its room to the content like the action bars do: it steps aside while the page scrolls down and
-// is back on the first scroll up, and whenever focus reaches it (the page scrolls, the bar follows it)
+// on a phone the bottom navigation moves with the scroll like the action bars do: it follows the page by exactly the distance scrolled, up to its
+// own height, and is back as the page scrolls up (and whenever focus reaches it). It keeps its place in the layout, so the page does not change
+// height while it moves.
 const reduceMotion = usePrefersReducedMotion()
 const bottomNav = ref<{ $el: HTMLElement } | null>(null)
 const bottomNavElement = computed(() => bottomNav.value?.$el ?? null)
-const {collapsed: bottomNavCollapsed, expand: expandBottomNav, atEdge: bottomNavAtEdge} = useScrollChrome(bottomNavElement, 'bottom', () => mobile.value && !reduceMotion.value)
+const {hidden: bottomNavHidden, settling: bottomNavSettling, expand: expandBottomNav} = useScrollChrome(
+    bottomNavElement, 'bottom', () => mobile.value && !reduceMotion.value, undefined, () => bottomNavElement.value?.offsetHeight || 56,
+)
+const bottomNavStyle = computed(() => (bottomNavHidden.value > 0 ? {transform: `translateY(${bottomNavHidden.value}px)`} : undefined))
 const {t} = useI18n()
 
 const title = useTitle()
@@ -198,9 +202,14 @@ router.afterEach((to, from) => {
 </script>
 
 <style>
-/* at the end of the page the bottom navigation has its place already: it appears there at once instead of sliding in again */
-.app-bottom-nav--at-edge {
+/* the bottom navigation follows the scroll one to one, so it has no transition while it does; it moves over Vuetify's layout motion only
+   when the scrolling stops and it settles */
+.app-bottom-nav {
     transition: none;
+}
+
+.app-bottom-nav--settling {
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 
