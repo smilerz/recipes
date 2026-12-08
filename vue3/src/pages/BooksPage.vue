@@ -1,17 +1,17 @@
 <template>
     <v-container >
-        <v-row>
-            <v-col cols="12" md="6" offset-md="3">
-                <v-text-field v-model="query" :label="$t('Search')" clearable>
-                    <template #append>
-                        <v-btn icon color="create">
-                            <v-icon icon="$create"></v-icon>
-                            <model-edit-dialog model="RecipeBook" @create="(arg: RecipeBook) => {books.push(arg)}"></model-edit-dialog>
-                        </v-btn>
-                    </template>
-                </v-text-field>
-            </v-col>
-        </v-row>
+        <!-- the head: the title with the create button, and the search, in one bar that follows the scroll -->
+        <page-header :title="$t('Books')" icon="$books" :show-back="false">
+            <template #actions>
+                <v-btn icon color="create" size="small" :aria-label="$t('Create')">
+                    <v-icon icon="$create"></v-icon>
+                    <model-edit-dialog model="RecipeBook" @create="(arg: RecipeBook) => {books.push(arg)}"></model-edit-dialog>
+                </v-btn>
+            </template>
+            <template #search>
+                <v-text-field v-model="query" :label="$t('Search')" clearable hide-details prepend-inner-icon="$search"></v-text-field>
+            </template>
+        </page-header>
         <v-row>
             <v-col cols="12" md="3" v-for="(b, i) in books">
                 <v-card>
@@ -41,6 +41,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
 
 
 import {onMounted, ref, watch} from "vue";

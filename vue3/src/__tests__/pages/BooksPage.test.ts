@@ -28,6 +28,26 @@ describe('BooksPage', () => {
         resetApiMock()
     })
 
+    it('mounts without error', async () => {
+        apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+        expect(wrapper.exists()).toBe(true)
+    })
+
+    // the head is one bar: the Books title with the create button, and the search
+    it('has the title, the create button and the search in one bar', async () => {
+        apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+        const bar = wrapper.get('.chrome-bar--top')
+
+        expect(bar.text()).toContain('Books')
+        expect(bar.find('[data-test="page-back"]').exists()).toBe(false)
+        expect(bar.find('input').exists()).toBe(true)
+        expect(bar.find('.v-btn.bg-create').exists()).toBe(true)
+    })
+
     it('calls apiRecipeBookList on mount', async () => {
         apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
         mountPage(BooksPage)
