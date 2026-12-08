@@ -106,24 +106,23 @@
                     :active-filter-count="activeFilterCount"
                     :has-multi-select="!genericModel.model.disableDelete || genericModel.model.isMerge"
                     :select-mode="selectMode"
-                    :show-reset="hasActiveSearchState"
                     :disable-search="genericModel.model.disableSearch"
                     @open-filters="openSettingsPanel('filters')"
                     @open-settings="openSettingsPanel('settings')"
                     @toggle-select="selectMode = !selectMode"
-                    @reset="resetAll"
                 />
             </template>
-            <template #chips v-if="hasEnhancedList && activeFilterCount > 0">
+            <template #chips v-if="hasEnhancedList && hasActiveSearchState">
                 <ModelListFilterChips
-                    v-if="hasEnhancedList && activeFilterCount > 0"
                     :filter-defs="filterDefs"
                     :get-filter="getFilter"
                     :set-filter="setFilter"
                     :clear-filter="clearFilter"
                     :clear-all-filters="clearAllFilters"
                     :active-filter-count="activeFilterCount"
+                    :show-reset="true"
                     @open-filters="openSettingsPanel('filters')"
+                    @reset="resetAll"
                 />
             </template>
         </page-header>
@@ -436,10 +435,12 @@ const showListToolbar = computed(() => {
     return !m.disableSearch || hasMultiSelect || hasEnhancedList.value || (m.sortDefs?.length ?? 0) > 0
 })
 
-function resetAll() {
+// clearing the filters rewrites the URL from what the route holds at that moment, so the search and the sort are cleared after it has
+// settled; written together they were overwritten by that stale copy and came back on reload
+async function resetAll() {
+    await clearAllFilters()
     query.value = ''
     ordering.value = ''
-    clearAllFilters()
 }
 
 // Always return a fresh array reference so that triggerRef(rawItems) propagates

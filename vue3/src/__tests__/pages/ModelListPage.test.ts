@@ -326,6 +326,42 @@ describe('ModelListPage', () => {
             expect(bar.find('.stub-list-toolbar').exists()).toBe(true)
         })
 
+        // Reset (search, filters and sort) sits with the chips of what it resets, not in the toolbar
+        it('has Reset in the chip row, not the toolbar, once the search is changed', async () => {
+            routeQueryOverrides['query'] = 'butter'
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+            await flushPromises()
+
+            const bar = wrapper.get('.chrome-bar--top')
+            expect(bar.get('.stub-model-list-filter-chips').attributes('show-reset')).toBe('true')
+            expect(bar.get('.stub-list-toolbar').attributes('show-reset')).not.toBe('true')
+        })
+
+        // clearing the filters rewrites the whole URL from what the route holds at that moment; the search and the sort written at once with it
+        // were overwritten by that stale copy, so a reset left the search in the URL and it came back on reload
+        it('resets the filters first and the search and the sort after, so the one does not overwrite the other', async () => {
+            routeQueryOverrides['query'] = 'butter'
+            routeQueryOverrides['ordering'] = '-name'
+            const chips = { emits: ['reset'], template: '<button class="stub-reset" @click="$emit(\'reset\')"/>' }
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs: { ModelListFilterChips: chips } } })
+            await flushPromises()
+
+            await wrapper.get('.stub-reset').trigger('click')
+            expect(routeQueryRefs['query'].value).toBe('butter')
+            expect(routeQueryRefs['ordering'].value).toBe('-name')
+
+            await flushPromises()
+            expect(routeQueryRefs['query'].value).toBe('')
+            expect(routeQueryRefs['ordering'].value).toBe('')
+        })
+
+        it('has no chip row when nothing is set', async () => {
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+            await flushPromises()
+
+            expect(wrapper.find('.chrome-bar--top .stub-model-list-filter-chips').exists()).toBe(false)
+        })
+
         it('collapses as one while the page scrolls down on a phone, and returns on the first scroll up', async () => {
             setTestDisplay({ mobileBreakpoint: 9999 })
             makePageScroller()
