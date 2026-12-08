@@ -562,7 +562,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
             const {wrapper} = await mountSearchPage({query: 'butter'}, 'grid')
             const bar = wrapper.get('.chrome-bar--top')
 
-            expect(bar.get('.stub-filter-chips').exists()).toBe(true)
+            expect(bar.find('.stub-filter-chips').exists()).toBe(true)
             expect(bar.html()).toContain('show-reset="true"')
             expect(bar.findAll('button').some(b => b.text().trim() === 'Reset')).toBe(false)
             wrapper.unmount()

@@ -589,18 +589,38 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
+        // Reset sits with the chips of what it resets, not in the toolbar
         it('Reset clears the search and the filters', async () => {
             const w = await mountWithList()
             w.findComponent(ListToolbar).vm.$emit('update:query', 'milk')
             ;(w.vm as any).shoppingFilters.setFilter('category', '3')
             await flushPromises()
-            expect(w.findComponent(ListToolbar).props('showReset')).toBe(true)
+            expect(w.findComponent('.stub-filter-chips').attributes('show-reset')).toBe('true')
+            expect(w.findComponent(ListToolbar).props('showReset')).toBe(false)
 
-            w.findComponent(ListToolbar).vm.$emit('reset')
+            ;(w.findComponent('.stub-filter-chips') as any).vm.$emit('reset')
             await flushPromises()
 
             expect(w.findAll('.stub-shopping-line-item').length).toBe(3)
-            expect(w.findComponent(ListToolbar).props('showReset')).toBe(false)
+            expect(w.find('.stub-filter-chips').exists()).toBe(false)
+            w.unmount()
+        })
+
+        // the tabs and, on the shopping tab, the toolbar are one bar that follows the scroll; the embedded meal plan list has no head
+        it('has the tabs and the toolbar in one bar on the page', async () => {
+            const w = await mountWithList()
+            const bar = w.get('.chrome-bar--top')
+
+            expect(bar.find('.v-tabs').exists()).toBe(true)
+            expect(bar.findComponent(ListToolbar).exists()).toBe(true)
+            w.unmount()
+        })
+
+        it('has no head bar in the meal plan list, which has its own toolbar', async () => {
+            const w = await mountWithList({mealPlanId: 42})
+
+            expect(w.find('.chrome-bar--top').exists()).toBe(false)
+            expect(w.findComponent(ListToolbar).exists()).toBe(true)
             w.unmount()
         })
 

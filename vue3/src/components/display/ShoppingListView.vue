@@ -1,72 +1,54 @@
 <template>
-    <!-- the top row (tabs, or the select bar in select mode) sits in a container like the rest of the page, so it has the same side margins -->
-    <v-container v-if="selectEnabled || props.mealPlanId == undefined" class="py-2">
-    <!-- show-arrows: on a phone the bar can be wider than the screen; the arrow appears when it overflows, as a hint that there is more -->
-    <v-tabs v-model="currentTab" v-if="!selectEnabled && props.mealPlanId == undefined" class="shopping-top-bar" show-arrows
-            next-icon="fa-solid fa-chevron-right" prev-icon="fa-solid fa-chevron-left">
-        <v-tab value="shopping"><i class="fas fa-fw"
-                                   :class="{'fa-circle-notch fa-spin':useShoppingStore().currentlyUpdating, 'fa-shopping-cart ': !useShoppingStore().currentlyUpdating}"></i> <span
-            class="d-none d-md-block ms-1">{{ $t('Shopping_list') }} ({{ useShoppingStore().totalFoods }})</span></v-tab>
-        <v-tab value="recipes"><i class="fas fa-book fa-fw"></i> <span class="d-none d-md-block ms-1">{{
-                $t('Recipes')
-            }} ({{ useShoppingStore().getAssociatedRecipes().length }})</span></v-tab>
-        <v-tab value="selected_supermarket" v-if="useUserPreferenceStore().deviceSettings.shopping_selected_supermarket != null">
-            <i class="fa-solid fa-store fa-fw"></i> <span class="d-none d-md-block ms-1">{{ useUserPreferenceStore().deviceSettings.shopping_selected_supermarket?.name }}</span>
-            <!-- the arrow switches supermarkets; clicking the tab itself still opens the supermarket editor -->
-            <span class="ms-1" data-test="switch-supermarket" @click.stop>
-                <v-icon icon="fa-solid fa-caret-down" size="small"></v-icon>
-                <supermarket-switch-menu :supermarkets="useShoppingStore().supermarkets" :selected-id="useUserPreferenceStore().deviceSettings.shopping_selected_supermarket?.id"
-                                         @select="switchSupermarket"></supermarket-switch-menu>
-            </span>
-        </v-tab>
-        <v-btn v-else variant="text" rounded="0" height="100%" class="text-none" prepend-icon="fa-solid fa-store" append-icon="fa-solid fa-caret-down" data-test="pick-supermarket">
-            <span class="d-none d-md-block">{{ $t('Supermarket') }}</span>
-            <supermarket-switch-menu :supermarkets="useShoppingStore().supermarkets" :selected-id="null" @select="switchSupermarket"></supermarket-switch-menu>
-        </v-btn>
+    <!-- the head of the page: the tabs (or the selection bar in select mode), and under them the search and filter toolbar and the chips of the
+         shopping tab, in one bar that follows the scroll. The embedded list (a meal plan's) has no tabs: only its selection bar is a head. -->
+    <page-header v-if="selectEnabled || props.mealPlanId == undefined" contained :title="$t('Shopping_list')" icon="$shopping" :show-back="false">
+        <template #header>
+        <!-- show-arrows: on a phone the bar can be wider than the screen; the arrow appears when it overflows, as a hint that there is more -->
+        <v-tabs v-model="currentTab" v-if="!selectEnabled && props.mealPlanId == undefined" class="shopping-top-bar" show-arrows
+                next-icon="fa-solid fa-chevron-right" prev-icon="fa-solid fa-chevron-left">
+            <v-tab value="shopping"><i class="fas fa-fw"
+                                       :class="{'fa-circle-notch fa-spin':useShoppingStore().currentlyUpdating, 'fa-shopping-cart ': !useShoppingStore().currentlyUpdating}"></i> <span
+                class="d-none d-md-block ms-1">{{ $t('Shopping_list') }} ({{ useShoppingStore().totalFoods }})</span></v-tab>
+            <v-tab value="recipes"><i class="fas fa-book fa-fw"></i> <span class="d-none d-md-block ms-1">{{
+                    $t('Recipes')
+                }} ({{ useShoppingStore().getAssociatedRecipes().length }})</span></v-tab>
+            <v-tab value="selected_supermarket" v-if="useUserPreferenceStore().deviceSettings.shopping_selected_supermarket != null">
+                <i class="fa-solid fa-store fa-fw"></i> <span class="d-none d-md-block ms-1">{{ useUserPreferenceStore().deviceSettings.shopping_selected_supermarket?.name }}</span>
+                <!-- the arrow switches supermarkets; clicking the tab itself still opens the supermarket editor -->
+                <span class="ms-1" data-test="switch-supermarket" @click.stop>
+                    <v-icon icon="fa-solid fa-caret-down" size="small"></v-icon>
+                    <supermarket-switch-menu :supermarkets="useShoppingStore().supermarkets" :selected-id="useUserPreferenceStore().deviceSettings.shopping_selected_supermarket?.id"
+                                             @select="switchSupermarket"></supermarket-switch-menu>
+                </span>
+            </v-tab>
+            <v-btn v-else variant="text" rounded="0" height="100%" class="text-none" prepend-icon="fa-solid fa-store" append-icon="fa-solid fa-caret-down" data-test="pick-supermarket">
+                <span class="d-none d-md-block">{{ $t('Supermarket') }}</span>
+                <supermarket-switch-menu :supermarkets="useShoppingStore().supermarkets" :selected-id="null" @select="switchSupermarket"></supermarket-switch-menu>
+            </v-btn>
 
-        <v-btn class="float-right" height="100%" rounded="0" variant="text"
-               prepend-icon="$pantry" @click="stockUpDialog?.open()">
-            <span>{{ $t('StockUp') }}</span>
-        </v-btn>
+            <v-btn class="float-right" height="100%" rounded="0" variant="text"
+                   prepend-icon="$pantry" @click="stockUpDialog?.open()">
+                <span>{{ $t('StockUp') }}</span>
+            </v-btn>
 
-        <shopping-undo-button tall class="float-right"></shopping-undo-button>
+            <shopping-undo-button tall class="float-right"></shopping-undo-button>
 
-        <!--        <v-btn height="100%" rounded="0" variant="plain">-->
-        <!--            <i class="fa-solid fa-download"></i>-->
-        <!--            <shopping-export-dialog></shopping-export-dialog>-->
-        <!--        </v-btn>-->
+            <!--        <v-btn height="100%" rounded="0" variant="plain">-->
+            <!--            <i class="fa-solid fa-download"></i>-->
+            <!--            <shopping-export-dialog></shopping-export-dialog>-->
+            <!--        </v-btn>-->
 
-        <!--        <v-btn height="100%" rounded="0" variant="plain" @click="useShoppingStore().undoChange()">-->
-        <!--            <i class="fa-solid fa-arrow-rotate-left"></i>-->
-        <!--        </v-btn>-->
+            <!--        <v-btn height="100%" rounded="0" variant="plain" @click="useShoppingStore().undoChange()">-->
+            <!--            <i class="fa-solid fa-arrow-rotate-left"></i>-->
+            <!--        </v-btn>-->
 
-    </v-tabs>
-    <selection-bar v-if="selectEnabled" class="mb-2" :selected-count="selectedLines.length"
-                   @close="selectEnabled = false; selectedLines = []" @select-all="selectAll()" @select-none="selectedLines = []">
-        <template #actions>
-            <v-btn v-for="a in batchActions" :key="a.key" variant="text" class="text-none" :prepend-icon="a.icon" :data-test="`batch-${a.key}`"
-                   :disabled="!selectedLines.length" @click="a.run()">{{ $t(a.labelKey) }}</v-btn>
+        </v-tabs>
+        <selection-bar v-if="selectEnabled" class="mb-2" :selected-count="selectedLines.length"
+                       @close="selectEnabled = false; selectedLines = []" @select-all="selectAll()" @select-none="selectedLines = []">
+            <template #actions>
+                <v-btn v-for="a in batchActions" :key="a.key" variant="text" class="text-none" :prepend-icon="a.icon" :data-test="`batch-${a.key}`"
+                       :disabled="!selectedLines.length" @click="a.run()">{{ $t(a.labelKey) }}</v-btn>
 
-            <shopping-list-select-chip
-                v-model="selectedShoppingLists"
-                :shopping-lists="useShoppingStore().shoppingLists"
-                show-update
-                hide-edit
-                @refresh="useShoppingStore().loadShoppingLists()"
-                @update="batchUpdateShoppingLists"
-            ></shopping-list-select-chip>
-
-            <category-select-chip
-                :categories="useShoppingStore().supermarketCategories"
-                @update="batchUpdateCategories"
-            ></category-select-chip>
-
-            <shopping-undo-button></shopping-undo-button>
-        </template>
-        <template #actions-menu>
-            <v-list-item v-for="a in batchActions" :key="a.key" :prepend-icon="a.icon" :title="$t(a.labelKey)" :data-test="`batch-${a.key}`"
-                         :disabled="!selectedLines.length" @click="a.run()"></v-list-item>
-            <div class="px-3 py-1">
                 <shopping-list-select-chip
                     v-model="selectedShoppingLists"
                     :shopping-lists="useShoppingStore().shoppingLists"
@@ -75,19 +57,58 @@
                     @refresh="useShoppingStore().loadShoppingLists()"
                     @update="batchUpdateShoppingLists"
                 ></shopping-list-select-chip>
-            </div>
-            <div class="px-3 py-1">
+
                 <category-select-chip
                     :categories="useShoppingStore().supermarketCategories"
                     @update="batchUpdateCategories"
                 ></category-select-chip>
-            </div>
-            <div class="px-3 py-1">
+
                 <shopping-undo-button></shopping-undo-button>
-            </div>
+            </template>
+            <template #actions-menu>
+                <v-list-item v-for="a in batchActions" :key="a.key" :prepend-icon="a.icon" :title="$t(a.labelKey)" :data-test="`batch-${a.key}`"
+                             :disabled="!selectedLines.length" @click="a.run()"></v-list-item>
+                <div class="px-3 py-1">
+                    <shopping-list-select-chip
+                        v-model="selectedShoppingLists"
+                        :shopping-lists="useShoppingStore().shoppingLists"
+                        show-update
+                        hide-edit
+                        @refresh="useShoppingStore().loadShoppingLists()"
+                        @update="batchUpdateShoppingLists"
+                    ></shopping-list-select-chip>
+                </div>
+                <div class="px-3 py-1">
+                    <category-select-chip
+                        :categories="useShoppingStore().supermarketCategories"
+                        @update="batchUpdateCategories"
+                    ></category-select-chip>
+                </div>
+                <div class="px-3 py-1">
+                    <shopping-undo-button></shopping-undo-button>
+                </div>
+            </template>
+        </selection-bar>
         </template>
-    </selection-bar>
-    </v-container>
+        <template #toolbar v-if="props.mealPlanId == undefined && currentTab === 'shopping'">
+        <list-toolbar v-model:query="query" :disable-search="!searchVisible" :has-filters="props.mealPlanId == undefined" has-multi-select :select-mode="selectEnabled"
+                      :active-filter-count="shoppingFilters.activeFilterCount.value"
+                      @toggle-select="toggleSelectMode" @open-filters="openDrawer('filters')" @open-settings="openDrawer('settings')"></list-toolbar>
+        </template>
+        <template #chips v-if="props.mealPlanId == undefined && currentTab === 'shopping' && hasActiveSearchState">
+        <model-list-filter-chips
+            :filter-defs="shoppingFilters.filterDefs.value"
+            :get-filter="shoppingFilters.getFilter"
+            :set-filter="shoppingFilters.setFilter"
+            :clear-filter="shoppingFilters.clearFilter"
+            :clear-all-filters="shoppingFilters.clearAllFilters"
+            :active-filter-count="shoppingFilters.activeFilterCount.value"
+            :show-reset="true"
+            @open-filters="openDrawer('filters')"
+            @reset="resetSearchAndFilters"
+        />
+        </template>
+    </page-header>
 
     <shopping-export-dialog v-model="exportDialog" activator="model"></shopping-export-dialog>
     <stock-up-dialog ref="stockUpDialog"></stock-up-dialog>
@@ -109,20 +130,9 @@
                     <shopping-undo-button></shopping-undo-button>
                 </div>
 
-                <list-toolbar v-model:query="query" :disable-search="!searchVisible" :has-filters="props.mealPlanId == undefined" has-multi-select :select-mode="selectEnabled"
+                <list-toolbar v-if="props.mealPlanId != undefined" v-model:query="query" :disable-search="!searchVisible" :has-filters="props.mealPlanId == undefined" has-multi-select :select-mode="selectEnabled"
                               :active-filter-count="shoppingFilters.activeFilterCount.value" :show-reset="hasActiveSearchState"
                               @toggle-select="toggleSelectMode" @open-filters="openDrawer('filters')" @open-settings="openDrawer('settings')" @reset="resetSearchAndFilters"></list-toolbar>
-
-                <model-list-filter-chips
-                    v-if="props.mealPlanId == undefined && shoppingFilters.activeFilterCount.value > 0"
-                    :filter-defs="shoppingFilters.filterDefs.value"
-                    :get-filter="shoppingFilters.getFilter"
-                    :set-filter="shoppingFilters.setFilter"
-                    :clear-filter="shoppingFilters.clearFilter"
-                    :clear-all-filters="shoppingFilters.clearAllFilters"
-                    :active-filter-count="shoppingFilters.activeFilterCount.value"
-                    @open-filters="openDrawer('filters')"
-                />
 
                 <tabbed-drawer v-if="props.mealPlanId == undefined" v-model="drawerOpen" v-model:active-tab="drawerTab" v-model:pinned="shoppingSettings.isPinned.value" :tabs="DRAWER_TABS">
                     <template #filters>
@@ -396,6 +406,7 @@ import ShoppingListSelectChip from "@/components/inputs/ShoppingListSelectChip.v
 import CategorySelectChip from "@/components/inputs/CategorySelectChip.vue";
 import SelectionBar from "@/components/common/SelectionBar.vue";
 import ListToolbar from "@/components/model_list/ListToolbar.vue";
+import PageHeader from '@/components/common/PageHeader.vue'
 import ModelListFilterChips from "@/components/model_list/ModelListFilterChips.vue";
 import FilterPanel from "@/components/model_list/FilterPanel.vue";
 import TabbedDrawer from "@/components/common/TabbedDrawer.vue";

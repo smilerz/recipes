@@ -8,8 +8,7 @@ import {mount} from '@vue/test-utils'
 import {createPinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 
-const back = vi.fn()
-vi.mock('vue-router', () => ({useRoute: () => ({query: {}}), useRouter: () => ({go: back, push: vi.fn()})}))
+const back = vi.spyOn(window.history, 'go').mockImplementation(() => {})
 
 import PageHeader from '@/components/common/PageHeader.vue'
 
@@ -25,7 +24,7 @@ function mountHeader(props: Record<string, any> = {}, slots: Record<string, stri
 describe('PageHeader', () => {
     it('shows the icon, the title and the subtitle', () => {
         const w = mountHeader({subTitle: '2851 foods'})
-        expect(w.text()).toContain('Foods')
+        expect(w.get('[data-test="page-title"]').text()).toContain('Foods')
         expect(w.text()).toContain('2851 foods')
         expect(w.find('.fa-carrot').exists()).toBe(true)
     })
@@ -72,5 +71,21 @@ describe('PageHeader', () => {
     it('has room under the title row, in the same card, for what belongs to it', () => {
         const w = mountHeader({}, {extra: '<div class="my-extra">widget</div>'})
         expect(w.get('.v-card .my-extra').text()).toBe('widget')
+    })
+
+    // a page whose content is several containers side by side has no one container to put the head in: the head brings its own, so the bar
+    // spans the page and its content lines up with the rest
+    it('can bring its own page-width container, so the bar spans the page and the content lines up with the rest', () => {
+        const w = mountHeader({contained: true}, {toolbar: '<div class="my-toolbar">x</div>'})
+        expect(w.find('.chrome-bar--top .v-container .my-toolbar').exists()).toBe(true)
+        expect(mountHeader({}, {toolbar: '<div class="my-toolbar">x</div>'}).find('.v-container').exists()).toBe(false)
+    })
+
+    // a page whose content below carries its own title (an editor) has only Back and its actions in the head
+    it('has Back and the actions but no title block when the page gives no title', () => {
+        const w = mountHeader({title: undefined, icon: undefined}, {actions: '<button class="my-action">View</button>'})
+        expect(w.find('[data-test="page-back"]').exists()).toBe(true)
+        expect(w.find('.my-action').exists()).toBe(true)
+        expect(w.find('[data-test="page-title"]').exists()).toBe(false)
     })
 })
