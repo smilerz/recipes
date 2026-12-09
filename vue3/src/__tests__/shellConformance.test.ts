@@ -24,6 +24,18 @@ const source = (path: string): string => {
 }
 const pages = Object.keys(sources).filter(k => k.startsWith('../pages/'))
 
+/** what a component renders: the text between its first <template> and its last </template>, wherever its <script> is */
+const template = (text: string): string => {
+    const start = text.indexOf('<template>')
+    const end = text.lastIndexOf('</template>')
+    return start >= 0 && end > start ? text.slice(start, end) : ''
+}
+/** whether a template uses a component as a tag (kebab or Pascal case), not just mentions its name in a comment or an unused import */
+const usesTag = (text: string, name: string): boolean => {
+    const kebab = name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
+    return new RegExp(`<(${name}|${kebab})[\\s>/]`).test(template(text))
+}
+
 /** pages without a PageHeader of their own: the page it is delegated to, or nothing, with the reason */
 const PAGE_EXCEPTIONS: Record<string, {delegatesTo?: {file: string, uses: string}, reason: string}> = {
     '404Page.vue': {reason: 'an error state: no head and no actions at the top'},
@@ -52,19 +64,20 @@ describe('every page has the shared head or says why not', () => {
     it.each(pages.map(p => p.split('/').pop()!))('%s', page => {
         const text = source('pages/' + page)
         if (!(page in PAGE_EXCEPTIONS)) {
-            expect(text, `${page} has no PageHeader: use it, or list the page in PAGE_EXCEPTIONS with the reason`).toContain('PageHeader')
+            expect(usesTag(text, 'PageHeader'), `${page} does not render a PageHeader: use it, or list the page in PAGE_EXCEPTIONS with the reason`).toBe(true)
             return
         }
-        expect(text, `${page} has a PageHeader now: remove it from PAGE_EXCEPTIONS`).not.toContain('PageHeader')
+        expect(usesTag(text, 'PageHeader'), `${page} has a PageHeader now: remove it from PAGE_EXCEPTIONS`).toBe(false)
+        expect(PAGE_EXCEPTIONS[page].reason.length, `${page} is excused without a reason`).toBeGreaterThan(15)
         const delegate = PAGE_EXCEPTIONS[page].delegatesTo
         if (delegate) {
-            expect(source(delegate.file), `${delegate.file} no longer uses ${delegate.uses}, which ${page} relies on`).toContain(delegate.uses)
+            expect(usesTag(source(delegate.file), delegate.uses), `${delegate.file} no longer renders ${delegate.uses}, which ${page} relies on`).toBe(true)
         }
     })
 })
 
 describe('every dialog is a shell, and every sheet a shell sheet, or says why not', () => {
-    const usesRaw = (tag: string) => Object.entries(sources).filter(([key, text]) => !key.endsWith('/DialogShell.vue') && text.split('<script')[0].includes(tag))
+    const usesRaw = (tag: string) => Object.entries(sources).filter(([key, text]) => !key.endsWith('/DialogShell.vue') && template(text).includes(tag))
     const relative = (key: string) => key.replace(/^\.\.\//, '')
 
     it('has no raw v-dialog outside the listed files', () => {
@@ -78,10 +91,12 @@ describe('every dialog is a shell, and every sheet a shell sheet, or says why no
     })
 
     it.each(Object.keys(DIALOG_EXCEPTIONS))('%s still has the raw v-dialog it is excused for', path => {
-        expect(source(path).split('<script')[0], `${path} has no raw v-dialog any more: remove it from DIALOG_EXCEPTIONS`).toContain('<v-dialog')
+        expect(template(source(path)), `${path} has no raw v-dialog any more: remove it from DIALOG_EXCEPTIONS`).toContain('<v-dialog')
+        expect(DIALOG_EXCEPTIONS[path].length, `${path} is excused without a reason`).toBeGreaterThan(15)
     })
 
     it.each(Object.keys(SHEET_EXCEPTIONS))('%s still has the raw v-bottom-sheet it is excused for', path => {
-        expect(source(path).split('<script')[0], `${path} has no raw v-bottom-sheet any more: remove it from SHEET_EXCEPTIONS`).toContain('<v-bottom-sheet')
+        expect(template(source(path)), `${path} has no raw v-bottom-sheet any more: remove it from SHEET_EXCEPTIONS`).toContain('<v-bottom-sheet')
+        expect(SHEET_EXCEPTIONS[path].length, `${path} is excused without a reason`).toBeGreaterThan(15)
     })
 })
