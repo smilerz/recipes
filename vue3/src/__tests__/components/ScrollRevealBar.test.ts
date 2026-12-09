@@ -1,0 +1,127 @@
+/**
+ * ScrollRevealBar is a bar that does not exist at rest: it is added once an element of the page (its head) has scrolled out of view above, it
+ * starts hidden, so it never pops in while the user is scrolling down, and from then on follows the scroll like any other bar: back as the
+ * page scrolls up. It is removed again when the element is back in view.
+ */
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {nextTick} from 'vue'
+import {flushPromises, mount} from '@vue/test-utils'
+import {createI18n} from 'vue-i18n'
+import ScrollRevealBar from '@/components/common/ScrollRevealBar.vue'
+import {setTestDisplay} from '../testDisplay'
+import {makePageScroller, removeScroller, scrollTo} from '../scrollContainer'
+
+// what an IntersectionObserver would report: the page's head in view, below the viewport, or scrolled out above it
+let callback: (entries: any[]) => void
+let observed: Element[]
+const disconnect = vi.fn()
+
+class FakeObserver {
+    constructor(cb: (entries: any[]) => void) {
+        callback = cb
+        observed = []
+    }
+    observe(element: Element) { observed.push(element) }
+    disconnect = disconnect
+    unobserve() {}
+}
+
+const IN_VIEW = {isIntersecting: true, boundingClientRect: {bottom: 100}, rootBounds: {top: 56}}
+const BELOW = {isIntersecting: false, boundingClientRect: {bottom: 900}, rootBounds: {top: 56}}
+const ABOVE = {isIntersecting: false, boundingClientRect: {bottom: 20}, rootBounds: {top: 56}}
+
+function mountBar(target: HTMLElement | null) {
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})
+    return mount(ScrollRevealBar, {
+        props: {target},
+        slots: {default: '<span class="content">Actions</span>'},
+        attachTo: document.body,
+        global: {plugins: [i18n]},
+    })
+}
+
+beforeEach(() => {
+    vi.stubGlobal('IntersectionObserver', FakeObserver)
+    disconnect.mockClear()
+    setTestDisplay({mobileBreakpoint: 9999})
+    makePageScroller()
+})
+
+afterEach(() => {
+    vi.unstubAllGlobals()
+    removeScroller()
+})
+
+describe('ScrollRevealBar', () => {
+    it('watches the element it is given, and is not there while the element is in view', async () => {
+        const head = document.createElement('div')
+        const w = mountBar(head)
+        await nextTick()
+
+        expect(observed).toEqual([head])
+        callback([IN_VIEW])
+        await nextTick()
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        w.unmount()
+    })
+
+    it('is not there either while the element is still below the viewport: it has not been scrolled past', async () => {
+        const w = mountBar(document.createElement('div'))
+        await nextTick()
+
+        callback([BELOW])
+        await nextTick()
+
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        w.unmount()
+    })
+
+    it('is added once the element has scrolled out above, and starts hidden', async () => {
+        const w = mountBar(document.createElement('div'))
+        await nextTick()
+
+        callback([ABOVE])
+        await flushPromises()
+
+        expect(w.get('.chrome-bar--top .content').text()).toBe('Actions')
+        expect(w.get('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+        w.unmount()
+    })
+
+    it('comes back as the page scrolls up', async () => {
+        const w = mountBar(document.createElement('div'))
+        await nextTick()
+        callback([ABOVE])
+        await flushPromises()
+
+        await scrollTo(300)
+        expect(w.get('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+        await scrollTo(200)
+
+        expect(w.get('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        w.unmount()
+    })
+
+    it('is removed again when the element is back in view', async () => {
+        const w = mountBar(document.createElement('div'))
+        await nextTick()
+        callback([ABOVE])
+        await nextTick()
+        expect(w.find('.chrome-bar').exists()).toBe(true)
+
+        callback([IN_VIEW])
+        await nextTick()
+
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        w.unmount()
+    })
+
+    it('stops watching when it is unmounted', async () => {
+        const w = mountBar(document.createElement('div'))
+        await nextTick()
+
+        w.unmount()
+
+        expect(disconnect).toHaveBeenCalled()
+    })
+})

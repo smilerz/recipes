@@ -53,12 +53,13 @@ onMounted(() => {
     if (inner.value) heightObserver?.observe(inner.value)
 })
 onBeforeUnmount(() => heightObserver?.disconnect())
-const {hidden, collapsed, settling, divider, expand, ignoreNextScroll, onPage, atEdge} = useScrollChrome(root, props.edge, collapsible, providedScroller, () => height.value)
+const {hidden, collapsed, settling, divider, expand, hideNow, ignoreNextScroll, onPage, atEdge} = useScrollChrome(root, props.edge, collapsible, providedScroller, () => height.value)
 // a header leaves upwards, a footer downwards
 const innerStyle = computed(() => (hidden.value > 0 ? {transform: `translateY(${props.edge === 'top' ? -hidden.value : hidden.value}px)`} : undefined))
 
-/** for a page that scrolls itself (a list scrolling today into place): that scroll is not the user's, the bar does not follow it */
-defineExpose({ignoreNextScroll})
+/** ignoreNextScroll: for a page that scrolls itself (a list scrolling today into place), that scroll is not the user's. hideNow: for a bar added
+ * while the user scrolls down, which must start out of sight. */
+defineExpose({ignoreNextScroll, hideNow})
 
 /** opens the bar and puts focus in it: the small button hides itself once the bar is open, so it must not keep focus */
 function open() {

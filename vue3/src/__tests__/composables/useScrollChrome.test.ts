@@ -169,6 +169,34 @@ describe('useScrollChrome', () => {
         expect(chrome.hidden.value).toBe(60)
     })
 
+    // a bar that appears after the page's head has scrolled away must not pop in while the user is scrolling down: it starts fully hidden
+    describe('starting hidden', () => {
+        it('hides the bar at once, whatever height it turns out to have, and scrolling up brings it back by the distance', async () => {
+            makeScroller()
+            const travel = ref(1)
+            const {chrome} = mountChrome('top', true, 0, travel)
+
+            chrome.hideNow()
+            travel.value = TRAVEL // the bar is measured after it is shown
+            await nextTick()
+            expect(chrome.hidden.value).toBe(TRAVEL)
+            expect(chrome.collapsed.value).toBe(true)
+
+            await scrollTo(300)
+            await scrollTo(270)
+            expect(chrome.hidden.value).toBe(TRAVEL - 30)
+        })
+
+        it('does nothing for a bar that is not collapsible, which is always shown', () => {
+            makeScroller()
+            const {chrome} = mountChrome('top', false)
+
+            chrome.hideNow()
+
+            expect(chrome.hidden.value).toBe(0)
+        })
+    })
+
     it('says when a bar is at its own edge: a header at the top, a footer at the bottom', async () => {
         makeScroller()
         const header = mountChrome('top')

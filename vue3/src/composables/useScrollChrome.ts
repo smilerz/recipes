@@ -52,7 +52,9 @@ export function useScrollChrome(
     const scroller = ref<HTMLElement | null>(null)
     // the page itself scrolls (a page, not a dialog): its scroll events fire on the window, and the bar sits above the app's fixed bars
     const onPage = ref(false)
-    const hidden = ref(0)
+    // how far the bar has been moved out of sight; it can be more than the bar is high (a bar told to start hidden before it was measured), so
+    // what is reported is clamped to the height
+    const rawHidden = ref(0)
     const settling = ref(false)
     const overflowing = ref(false)
     const atTop = ref(true)
@@ -65,6 +67,7 @@ export function useScrollChrome(
     let ignoring = false
 
     const travelPx = () => Math.max(1, toValue(travel) ?? 0)
+    const hidden = computed(() => Math.min(rawHidden.value, travelPx()))
     const collapsed = computed(() => hidden.value >= travelPx())
     const atEdge = computed(() => (edge === 'top' ? atTop.value : atBottom.value))
     const divider = computed(() => overflowing.value && !atEdge.value)
@@ -89,7 +92,7 @@ export function useScrollChrome(
     /** moves the bar to a state with a transition (it settles there), for as long as the transition takes */
     function settleTo(value: number) {
         settling.value = true
-        hidden.value = value
+        rawHidden.value = value
         clearTimeout(settlingTimer)
         settlingTimer = setTimeout(() => {
             settling.value = false
@@ -123,10 +126,10 @@ export function useScrollChrome(
         settling.value = false
         if (!toValue(collapsible) || !overflowing.value || atEdge.value) {
             // at its own edge a bar is fully shown, at once: it is where the content leaves room for it, so there is nothing to slide into
-            hidden.value = 0
+            rawHidden.value = 0
             return
         }
-        hidden.value = Math.min(Math.max(hidden.value + delta, 0), travelPx())
+        rawHidden.value = Math.min(Math.max(hidden.value + delta, 0), travelPx())
         settleTimer = setTimeout(settle, SETTLE_DELAY)
     }
 
@@ -137,6 +140,19 @@ export function useScrollChrome(
         ignoreTimer = setTimeout(() => {
             ignoring = false
         }, IGNORE_WINDOW)
+    }
+
+    /**
+     * Hides the bar at once, whatever its height turns out to be: for a bar that appears after the page's head has scrolled away, which
+     * must not pop in while the user is scrolling down (scrolling up then brings it back by the distance, as ever)
+     */
+    function hideNow() {
+        if (!toValue(collapsible)) {
+            return
+        }
+        clearTimers()
+        settling.value = false
+        rawHidden.value = Number.MAX_SAFE_INTEGER
     }
 
     function expand() {
@@ -170,7 +186,7 @@ export function useScrollChrome(
         }
         stop()
         // a different scroller, or none, starts afresh: nothing of the old one's scrolling carries over
-        hidden.value = 0
+        rawHidden.value = 0
         settling.value = false
         scroller.value = element
         onPage.value = isPage
@@ -193,10 +209,10 @@ export function useScrollChrome(
     // e.g. the window is resized from phone to desktop width while a bar is hidden: it must not stay out of sight
     watch(() => toValue(collapsible), isCollapsible => {
         if (!isCollapsible) {
-            hidden.value = 0
+            rawHidden.value = 0
         }
     })
     onBeforeUnmount(stop)
 
-    return {hidden, collapsed, settling, divider, expand, ignoreNextScroll, onPage, atEdge}
+    return {hidden, collapsed, settling, divider, expand, hideNow, ignoreNextScroll, onPage, atEdge}
 }
