@@ -1,5 +1,5 @@
 <template>
-    <v-dialog v-model="dialog" v-bind="$attrs">
+    <component :is="props.sheet ? VBottomSheet : VDialog" v-model="dialog" v-bind="$attrs">
         <v-card ref="card" :loading="props.loading">
             <v-closable-card-title scroll-aware v-model="dialog" :title="props.title" :icon="props.icon" :sub-title="props.subTitle" :hide-close="props.hideClose">
                 <template #content v-if="$slots.title">
@@ -19,10 +19,11 @@
                 <slot name="actions"></slot>
             </dialog-actions>
         </v-card>
-    </v-dialog>
+    </component>
 </template>
 
 <script setup lang="ts">
+import {VBottomSheet, VDialog} from 'vuetify/components'
 /**
  * The container for a standard dialog: it owns the v-dialog and its card, a header (title, icon, close), the body and an optional footer.
  * A dialog supplies only its content (default slot) and its buttons (`actions` slot); tabs or a search box that belong to the header go in the
@@ -47,6 +48,8 @@ const props = defineProps({
     loading: {type: Boolean, default: false},
     // full-bleed content (a preview, a help page) that brings its own spacing
     flush: {type: Boolean, default: false},
+    /** a bottom sheet instead of a dialog: the same header, body and footer, sliding up from the bottom */
+    sheet: {type: Boolean, default: false},
 })
 
 const dialog = defineModel<boolean>({default: false})

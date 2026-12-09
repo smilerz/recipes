@@ -22,7 +22,7 @@ function mountShell(props: Record<string, unknown> = {}, attrs: Record<string, u
         attachTo: document.body,
         global: {
             plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})],
-            stubs: {VDialog: VDialogStub},
+            stubs: {VDialog: VDialogStub, VBottomSheet: {inheritAttrs: false, template: '<div class="sheet-stub" v-bind="$attrs"><slot /></div>'}},
         },
     })
 }
@@ -143,5 +143,21 @@ describe('DialogShell', () => {
         expect(w.get('.chrome-bar--top').classes()).toContain('chrome-bar--collapsed')
         expect(w.get('.chrome-bar--top').find('.my-toolbar').exists()).toBe(true)
     })
-})
 
+    // a bottom sheet is a dialog that slides up from the bottom: the same header, body and footer, the same scroll behaviour
+    it('can be a bottom sheet, with the same header, body and footer', () => {
+        const w = mountShell({sheet: true}, {}, actions)
+
+        expect(w.find('.dialog-stub').exists()).toBe(false)
+        expect(w.get('.sheet-stub .chrome-bar--top').text()).toContain('Batch edit')
+        expect(w.get('.sheet-stub .v-card-text .body-content').text()).toBe('the body')
+        expect(w.find('.sheet-stub .chrome-bar--bottom .save').exists()).toBe(true)
+    })
+
+    it('is a dialog unless it is told it is a sheet', () => {
+        const w = mountShell()
+
+        expect(w.find('.sheet-stub').exists()).toBe(false)
+        expect(w.find('.dialog-stub').exists()).toBe(true)
+    })
+})

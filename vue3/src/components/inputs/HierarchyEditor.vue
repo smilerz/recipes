@@ -137,63 +137,40 @@
         </v-navigation-drawer>
 
         <!-- Mobile: Bottom sheet -->
-        <v-bottom-sheet
-            v-if="mobile"
-            v-model="panelOpen"
-            scrollable
-        >
-            <v-card>
-                <!-- Drag handle -->
-                <div class="sheet-drag-handle">
-                    <div class="sheet-handle-bar" />
-                </div>
-                <v-card-title class="d-flex align-center py-1">
+        <!-- the item's panel on a phone: a bottom sheet with the dialog shell's header and body (the shell's card scrolls) -->
+        <dialog-shell v-if="mobile" v-model="panelOpen" sheet flush :title="(tree.selectedItem.value as any)?.name ?? ''"
+                      :icon="genericModel ? genericModel.model.icon : ''">
+            <template #title>
+                <div class="d-flex align-center flex-grow-1">
                     <v-icon start size="small" :icon="genericModel ? genericModel.model.icon : ''" />
                     <span class="text-title-medium">{{ (tree.selectedItem.value as any)?.name }}</span>
                     <v-spacer />
-                    <v-btn
-                        icon="$help"
-                        variant="text"
-                        size="small"
-                        density="comfortable"
-                        :aria-label="$t('Help')"
-                        @click="showHelpDialog = true"
-                    >
+                    <v-btn icon="$help" variant="text" size="small" density="comfortable" :aria-label="$t('Help')" @click.stop="showHelpDialog = true">
                         <v-icon size="20">$help</v-icon>
                     </v-btn>
-                    <v-btn
-                        icon="fa-solid fa-times"
-                        variant="plain"
-                        size="small"
-                        aria-label="Close"
-                        @click="panelOpen = false"
-                    />
-                </v-card-title>
-                <v-divider />
-                <v-card-text style="max-height: 60vh; overflow-y: auto;" class="pa-0">
-                    <HierarchyMovePrompt
-                        v-if="movePromptTarget"
-                        :moving-item="movingItem"
-                        :target-item="movePromptTarget"
-                        :operating="tree.operating.value"
-                        @move="onMoveHere"
-                        @make-root="onMakeRoot"
-                        @manage="manageSelected = true"
-                    />
-                    <HierarchyControls
-                        v-else-if="tree.selectedItem.value"
-                        :selected-item="tree.selectedItem.value"
-                        :editing-item="editingObj"
-                        :model="model"
-                        :operating="tree.operating.value"
-                        @add-child="onAddChild"
-                        @set-parent="onSetParent"
-                        @merge="onMerge"
-                        @remove-parent="onRemoveParent"
-                    />
-                </v-card-text>
-            </v-card>
-        </v-bottom-sheet>
+                </div>
+            </template>
+                <HierarchyMovePrompt
+                    v-if="movePromptTarget"
+                    :moving-item="movingItem"
+                    :target-item="movePromptTarget"
+                    :operating="tree.operating.value"
+                    @move="onMoveHere"
+                    @make-root="onMakeRoot"
+                    @manage="manageSelected = true"
+                />
+                <HierarchyControls
+                    v-else-if="tree.selectedItem.value"
+                    :selected-item="tree.selectedItem.value"
+                    :editing-item="editingObj"
+                    :model="model"
+                    :operating="tree.operating.value"
+                    @add-child="onAddChild"
+                    @set-parent="onSetParent"
+                    @merge="onMerge"
+                    @remove-parent="onRemoveParent"
+                />
+        </dialog-shell>
 
         <!-- Help dialog (overlay, doesn't navigate away) -->
         <help-dialog v-model="showHelpDialog" default-section="hierarchy" :title="`${$t('Help')}: ${$t('Hierarchy')}`"></help-dialog>
@@ -201,6 +178,7 @@
 </template>
 
 <script setup lang="ts">
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {computed, onMounted, ref, watch} from "vue"
 import {useDisplay} from "vuetify"
 import {useI18n} from "vue-i18n"
@@ -385,21 +363,6 @@ async function onRemoveParent() {
 </script>
 
 <style scoped>
-.sheet-drag-handle {
-    display: flex;
-    justify-content: center;
-    padding: 12px 0 4px;
-    cursor: grab;
-    touch-action: none;
-}
-
-.sheet-handle-bar {
-    width: 40px;
-    height: 4px;
-    border-radius: 2px;
-    background: rgba(var(--v-theme-on-surface), 0.3);
-}
-
 .hierarchy-breadcrumbs {
     display: flex;
     align-items: center;

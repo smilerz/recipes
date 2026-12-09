@@ -189,10 +189,9 @@
     <step-ingredient-sorter-dialog :step-index="props.stepIndex" v-model:step="step" v-model:recipe="recipe" v-model="dialogIngredientSorter"
                                    :ingredient-index="editingIngredientIndex"></step-ingredient-sorter-dialog>
 
-    <v-bottom-sheet v-model="dialogIngredientEditor">
-        <v-card v-if="editingIngredientIndex >= 0">
-            <v-closable-card-title :title="$t('Ingredient Editor')" v-model="dialogIngredientEditor"></v-closable-card-title>
-            <v-card-text>
+    <!-- the ingredient editor: a bottom sheet with the dialog shell's header, body and footer, which follow the scroll like the dialogs' do -->
+    <dialog-shell v-model="dialogIngredientEditor" sheet :title="$t('Ingredient Editor')">
+        <template v-if="editingIngredientIndex >= 0">
                 <v-form>
                     <v-text-field :label="$t('Original_Text')" readonly v-model="step.ingredients[editingIngredientIndex].originalText"
                                   v-if="step.ingredients[editingIngredientIndex].originalText"></v-text-field>
@@ -222,15 +221,15 @@
                     ></v-checkbox>
                 </v-form>
                 <v-btn color="info" class="mt-2" @click="dialogIngredientEditor = false; dialogIngredientSorter = true" prepend-icon="fa-solid fa-sort">{{ $t('Move') }}</v-btn>
-            </v-card-text>
-            <v-card-actions>
+        </template>
+
+        <template #actions v-if="editingIngredientIndex >= 0">
                 <v-btn @click="dialogIngredientEditor = false; deleteIngredientAtIndex(editingIngredientIndex); editingIngredientIndex = -1" color="delete" prepend-icon="$delete">
                     {{ $t('Delete') }}
                 </v-btn>
                 <v-btn @click="dialogIngredientEditor = false" color="save" prepend-icon="$save">{{ $t('Save') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-bottom-sheet>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
