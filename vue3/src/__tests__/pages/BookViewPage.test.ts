@@ -71,6 +71,18 @@ describe('BookViewPage', () => {
         expect(wrapper.text()).toContain('Holiday Recipes')
     })
 
+    // the book's name is the title of the page's head, with Back (it is reached from the books)
+    it('has the book name as the title of its head, with a Back button', async () => {
+        apiMock.apiRecipeBookRetrieve.mockResolvedValue(makeRecipeBook({ name: 'Holiday Recipes' }))
+        apiMock.apiRecipeBookEntryList.mockResolvedValue({ results: [], count: 0, next: null })
+
+        const wrapper = mountBookPage()
+        await flushPromises()
+
+        expect(wrapper.get('[data-test="page-title"]').text()).toBe('Holiday Recipes')
+        expect(wrapper.find('[data-test="page-back"]').exists()).toBe(true)
+    })
+
     it('calls apiRecipeBookRetrieve with bookId prop', async () => {
         apiMock.apiRecipeBookRetrieve.mockResolvedValue(makeRecipeBook())
         apiMock.apiRecipeBookEntryList.mockResolvedValue({ results: [], count: 0, next: null })

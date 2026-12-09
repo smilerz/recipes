@@ -41,6 +41,7 @@ function mountSheet(props: Record<string, any> = {}) {
     return mount(StepIngredientsSheet, {
         props: {modelValue: true, steps: STEPS, stepIndex: 0, ingredientFactor: 2, ...props},
         global: {plugins: [i18n], stubs: {VBottomSheet: SheetStub, IngredientsTable: TableStub}},
+        attachTo: document.body,
     })
 }
 
@@ -98,10 +99,11 @@ describe('StepIngredientsSheet', () => {
         expect(w.emitted('scale')![0]).toEqual([3])
     })
 
-    it('closes from its close button', async () => {
+    // the sheet is a DialogShell sheet: its close button is the shell's, after previous and next in the header
+    it('closes from the close button of the shell', async () => {
         const w = mountSheet()
 
-        await w.get('[data-test="sheet-close"]').trigger('click')
+        await w.findAll('.chrome-bar--top button').at(-1)!.trigger('click')
 
         expect(w.emitted('update:modelValue')![0]).toEqual([false])
     })

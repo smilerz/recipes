@@ -1,22 +1,20 @@
 <template>
-    <v-bottom-sheet v-model="open">
-        <v-card>
-            <div class="d-flex align-center ga-1 px-2 pt-2">
+    <dialog-shell v-model="open" sheet :title="title">
+        <!-- previous and next in the header; the shell's close button is after them -->
+        <template #title>
+            <div class="d-flex align-center ga-1 flex-grow-1 min-width-0">
                 <v-btn data-test="sheet-prev" icon="fa-solid fa-chevron-left" variant="text" size="small" :disabled="previousIndex === undefined"
                        :aria-label="$t('Previous')" @click="previousIndex !== undefined && emit('update:stepIndex', previousIndex)"></v-btn>
                 <div data-test="sheet-title" class="flex-grow-1 text-center text-title-medium text-truncate">{{ title }}</div>
                 <v-btn data-test="sheet-next" icon="fa-solid fa-chevron-right" variant="text" size="small" :disabled="nextIndex === undefined"
                        :aria-label="$t('Next')" @click="nextIndex !== undefined && emit('update:stepIndex', nextIndex)"></v-btn>
-                <v-btn data-test="sheet-close" icon="$close" variant="text" size="small" :aria-label="$t('Close')" @click="open = false"></v-btn>
             </div>
-            <v-card-text v-if="step">
-                <ingredients-table v-model="step.ingredients" :ingredient-factor="ingredientFactor"
-                                   :show-actions="deviceSettings.recipe_stepShowActions"
-                                   :show-checkbox="deviceSettings.recipe_stepShowCheckboxes"
-                                   @scale="(factor: number) => emit('scale', factor)"></ingredients-table>
-            </v-card-text>
-        </v-card>
-    </v-bottom-sheet>
+        </template>
+        <ingredients-table v-if="step" v-model="step.ingredients" :ingredient-factor="ingredientFactor"
+                           :show-actions="deviceSettings.recipe_stepShowActions"
+                           :show-checkbox="deviceSettings.recipe_stepShowCheckboxes"
+                           @scale="(factor: number) => emit('scale', factor)"></ingredients-table>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
@@ -30,6 +28,7 @@ import {computed} from 'vue'
 import {useI18n} from 'vue-i18n'
 import type {Step} from '@/openapi'
 import IngredientsTable from '@/components/display/IngredientsTable.vue'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 
 const props = defineProps<{

@@ -1,11 +1,9 @@
 <template>
     <v-container>
+        <page-header :title="book.name" icon="$books"></page-header>
         <v-row>
             <v-col>
                 <v-card>
-                    <v-card-title>{{ book.name }}
-                        <v-btn class="float-right" variant="flat" :to="{name: 'BooksPage'}" prepend-icon="$books" v-if="mdAndUp">{{ $t('Books') }}</v-btn>
-                    </v-card-title>
                     <v-card-text v-if="book.shared && book.shared.length > 0">
                         <v-chip-group>
                             <v-label class="me-2">{{ $t('shared_with') }}</v-label>
@@ -75,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
 
 
 import {computed, onMounted, ref} from "vue";
