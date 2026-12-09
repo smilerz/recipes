@@ -447,7 +447,7 @@ function initializeDateRange() {
 
 @media (min-width: 600px) {
     .datetime-joined-group {
-        background: rgba(0, 0, 0, 0.04);
+        background: rgba(var(--v-theme-on-surface), 0.04);
         border-radius: 4px 4px 0 0;
     }
     .datetime-joined-group :deep(.v-field__overlay) {

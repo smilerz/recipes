@@ -778,7 +778,7 @@ function isAllSelected(category: IShoppingListCategory | undefined = undefined) 
 }
 
 .shopping-top-bar :deep(.v-slide-group__next .v-icon) {
-    font-size: 0.75em;
+    --v-icon-size-multiplier: 0.75;
     opacity: 0.4;
 }
 

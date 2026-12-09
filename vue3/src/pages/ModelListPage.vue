@@ -798,6 +798,5 @@ async function executeHeaderAction(handler: () => Promise<void> | void) {
 }
 .tree-expand-btn i {
     transition: transform 0.2s;
-    font-size: 12px;
 }
 </style>

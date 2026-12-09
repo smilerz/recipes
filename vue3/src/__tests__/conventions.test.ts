@@ -1,19 +1,11 @@
 /**
- * The design-system conventions that can be checked in the sources, so a new violation fails the test that adds it (decided 2026-12-09).
+ * The design-system conventions that can be checked in the sources: no file breaks them, except those listed in EXCEPTIONS with the reason
+ * (decided 2026-12-09: the existing variations were fixed, not baselined, so a new one fails the test that adds it).
  *
- * STRICT rules have no violations now and allow none (a listed exception names the file and the reason).
- *
- * RATCHET rules already have violations in old code: each file may have no more than the number recorded in conventionBaseline.json, so nothing
- * new gets in, and a file that improves must lower its number (the test says so), so the baseline only goes down and what was fixed stays
- * fixed. After a fix: UPDATE_CONVENTION_BASELINE=1 yarn test conventions, and commit the file.
- *
- * The checks are heuristics over the text of the components, not a parser: they look at the template and the styles (not the script, where a
- * colour swatch array is data), and a false hit in old code is simply in the baseline.
+ * The checks are heuristics over the text of the components (the template and the styles, not the script, where a colour swatch array is data),
+ * not a parser. An exception that is no longer needed, or has no reason, fails too.
  */
 import {describe, expect, it} from 'vitest'
-import {writeFileSync} from 'node:fs'
-import {join} from 'node:path'
-import baseline from './conventionBaseline.json'
 
 const sources = import.meta.glob(['../**/*.vue', '!../__tests__/**'], {query: '?raw', import: 'default', eager: true}) as Record<string, string>
 const relative = (key: string) => key.replace(/^\.\.\//, '')
@@ -49,36 +41,50 @@ const STRICT: Rule[] = [
         count: text => count(section(text, 'template'), /<v-btn[^>]*\bcolor="(?:success|error)"/g),
     },
     {
+        name: 'a hex colour',
+        advice: 'use a theme token: color="<token>" or rgb(var(--v-theme-<token>)) (see .claude/rules/design-system.md)',
+        // a colour swatch list is data, not styling
+        count: text => count(markup(text).replace(/:?swatches="[^"]*"/g, ''), /(?<=[:\s'"(,])#[0-9a-fA-F]{6}\b|(?<=[:\s'"(,])#[0-9a-fA-F]{3}(?![\w-])/g),
+    },
+    {
+        name: 'an rgb() or rgba() colour',
+        advice: 'use a theme token: rgba(var(--v-theme-<token>), <alpha>) (a shadow or scrim: rgba(var(--v-shadow-color), <alpha>))',
+        count: text => count(markup(text), /\brgba?\(\s*\d/g),
+    },
+    {
+        name: 'an ad-hoc font-size',
+        advice: 'use a Vuetify text-* class (text-body-medium, text-title-large, ...); for a Vuetify icon, --v-icon-size-multiplier',
+        count: text => count(section(text, 'style'), /font-size\s*:(?!\s*(?:inherit|unset|initial))/g) + count(section(text, 'template'), /style="[^"]*font-size/g),
+    },
+    {
+        name: 'window.confirm',
+        advice: 'ask through ActionConfirmDialog (useDeleteConfirm for a delete), not the browser\'s dialog',
+        count: text => count(text, /window\.confirm\(/g),
+    },
+    {
         name: 'a raw v-pagination',
         advice: 'a list pages with PaginationBar (first, previous, the range, next, last), not numbered pages',
         count: text => count(section(text, 'template'), /<v-pagination/g),
     },
 ]
+const VENDORED_MARKDOWN = 'a vendored copy of the GitHub markdown stylesheet (its own colours and sizes), not first-party styling'
+const DARK_OVERRIDES = 'the dark-theme overrides of third-party widgets, which the design rules put in Tandoor.vue'
+const CALENDAR_THEME = 'the theme stylesheet of the calendar widget'
 const EXCEPTIONS: Record<string, Record<string, string>> = {
     'a raw v-pagination': {'pages/BookViewPage.vue': 'a book: the pages are to be turned, so numbered pages are its metaphor'},
-}
-
-/** violations that already exist: each file keeps its number or lowers it */
-const RATCHET: Record<string, Rule> = {
-    hexColour: {
-        name: 'a hex colour',
-        advice: 'use a theme token: color="<token>" or rgb(var(--v-theme-<token>)) (see .claude/rules/design-system.md)',
-        count: text => count(markup(text), /(?<=[:\s'"(,])#[0-9a-fA-F]{6}\b|(?<=[:\s'"(,])#[0-9a-fA-F]{3}(?![\w-])/g),
+    'a hex colour': {
+        'components/inputs/StepMarkdownEditor.vue': VENDORED_MARKDOWN,
+        'apps/tandoor/Tandoor.vue': DARK_OVERRIDES,
+        'components/display/MealPlanView.vue': CALENDAR_THEME,
     },
-    rgbColour: {
-        name: 'an rgb() or rgba() colour',
-        advice: 'use a theme token: rgb(var(--v-theme-<token>)) (see .claude/rules/design-system.md)',
-        count: text => count(markup(text), /\brgba?\(\s*\d/g),
+    'an rgb() or rgba() colour': {
+        'components/inputs/StepMarkdownEditor.vue': VENDORED_MARKDOWN,
+        'apps/tandoor/Tandoor.vue': DARK_OVERRIDES,
+        'components/display/MealPlanView.vue': CALENDAR_THEME,
     },
-    fontSize: {
-        name: 'an ad-hoc font-size',
-        advice: 'use a Vuetify text-* class (text-body-medium, text-title-large, ...)',
-        count: text => count(section(text, 'style'), /font-size\s*:/g) + count(section(text, 'template'), /style="[^"]*font-size/g),
-    },
-    windowConfirm: {
-        name: 'window.confirm',
-        advice: 'ask through ActionConfirmDialog (useDeleteConfirm for a delete), not the browser\'s dialog',
-        count: text => count(text, /window\.confirm\(/g),
+    'an ad-hoc font-size': {
+        'components/inputs/StepMarkdownEditor.vue': VENDORED_MARKDOWN,
+        'components/display/MealPlanView.vue': CALENDAR_THEME,
     },
 }
 
@@ -98,36 +104,6 @@ describe('strict conventions', () => {
                 expect(rule.count(sources[key!]), `${path} no longer has ${rule.name}: remove it from EXCEPTIONS`).toBeGreaterThan(0)
                 expect(reason.length, `${path} is excused without a reason`).toBeGreaterThan(15)
             }
-        })
-    }
-})
-
-const measured: Record<string, Record<string, number>> = {}
-for (const [id, rule] of Object.entries(RATCHET)) {
-    measured[id] = Object.fromEntries(
-        Object.entries(sources).map(([key, text]) => [relative(key), rule.count(text)] as const).filter(([, n]) => n > 0).sort(([a], [b]) => a.localeCompare(b)),
-    )
-}
-
-if (process.env.UPDATE_CONVENTION_BASELINE) {
-    // the tests run from the vue3 folder
-    writeFileSync(join(process.cwd(), 'src/__tests__/conventionBaseline.json'), JSON.stringify(measured, null, 2) + '\n')
-}
-
-describe('ratcheted conventions: no new violation, and what was fixed stays fixed', () => {
-    for (const [id, rule] of Object.entries(RATCHET)) {
-        const recorded = (baseline as Record<string, Record<string, number>>)[id] ?? {}
-
-        it(`${rule.name}: no new ones`, () => {
-            const worse = Object.entries(measured[id]).filter(([path, n]) => n > (recorded[path] ?? 0))
-                .map(([path, n]) => `${path} has ${n}, the baseline allows ${recorded[path] ?? 0}`)
-            expect(worse, `${rule.advice}.`).toEqual([])
-        })
-
-        it(`${rule.name}: the baseline is not higher than the code (lower it when you fix one)`, () => {
-            const better = Object.entries(recorded).filter(([path, n]) => (measured[id][path] ?? 0) < n)
-                .map(([path, n]) => `${path} has ${measured[id][path] ?? 0}, the baseline says ${n}`)
-            expect(better, 'run UPDATE_CONVENTION_BASELINE=1 yarn test conventions, and commit conventionBaseline.json').toEqual([])
         })
     }
 })

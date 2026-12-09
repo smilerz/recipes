@@ -436,7 +436,7 @@ onMounted(async () => {
    than Vuetify's 24 px near-black defaults. */
 .model-select :deep(.v-field__clearable .v-icon),
 .model-select :deep(.v-autocomplete__menu-icon) {
-    font-size: 14px;
+    --v-icon-size-multiplier: 0.875;
     opacity: 1;
     color: rgba(var(--v-theme-on-surface), 0.4);
 }
@@ -444,7 +444,7 @@ onMounted(async () => {
 /* The chip's close x is Vuetify's 18px, one and a half times the 12px chip text. It is drawn at 14px like the field's own icons,
    inside the same 18px tap area so it is no harder to hit. */
 .model-select :deep(.v-chip__close) {
-    font-size: 14px;
+    --v-icon-size-multiplier: 0.875;
     width: 14px;
     height: 14px;
     padding: 2px;

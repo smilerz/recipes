@@ -29,7 +29,7 @@
         </v-card>
 
         <!-- Breadcrumbs (desktop only — mobile has its own in HierarchyDrillDown) -->
-        <nav v-if="!mobile && tree.breadcrumbs.value.length > 1" class="hierarchy-breadcrumbs mb-2" :aria-label="$t('Hierarchy')">
+        <nav v-if="!mobile && tree.breadcrumbs.value.length > 1" class="hierarchy-breadcrumbs mb-2 text-body-small" :aria-label="$t('Hierarchy')">
             <template v-for="(crumb, i) in tree.breadcrumbs.value" :key="crumb.id ?? 'root'">
                 <v-icon v-if="i > 0" size="x-small" class="breadcrumb-sep" icon="fa-solid fa-chevron-right" />
                 <span
@@ -368,7 +368,6 @@ async function onRemoveParent() {
     align-items: center;
     flex-wrap: wrap;
     gap: 4px;
-    font-size: 0.8rem;
     color: rgba(var(--v-theme-on-surface), 0.6);
     padding: 4px 0;
 }

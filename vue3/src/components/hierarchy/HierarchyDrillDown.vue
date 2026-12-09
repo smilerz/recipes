@@ -1,7 +1,7 @@
 <template>
     <div class="drill-down">
         <!-- Breadcrumbs -->
-        <div v-if="breadcrumbs.length > 0" class="drill-breadcrumbs">
+        <div v-if="breadcrumbs.length > 0" class="drill-breadcrumbs text-body-small">
             <span
                 class="drill-crumb drill-crumb--root"
                 role="button"
@@ -39,7 +39,7 @@
             />
             <span
                 v-if="parent"
-                class="drill-title drill-title--tappable"
+                class="drill-title drill-title--tappable text-body-large"
                 role="button"
                 tabindex="0"
                 @click="$emit('selectParent', parent)"
@@ -47,7 +47,7 @@
             >
                 {{ (parent as any).name }}
             </span>
-            <span v-else class="drill-title">
+            <span v-else class="drill-title text-body-large">
                 {{ $t('All') }}
             </span>
         </div>
@@ -56,7 +56,7 @@
         <Transition name="drill-left" mode="out-in">
             <div :key="parent?.id ?? 'root'" class="drill-list">
                 <!-- Loading -->
-                <div v-if="loading && items.length === 0" class="drill-loading">
+                <div v-if="loading && items.length === 0" class="drill-loading text-body-medium">
                     <v-progress-circular indeterminate size="20" width="2" class="mr-2" />
                     {{ $t('Loading') }}...
                 </div>
@@ -75,7 +75,7 @@
                         @click="item.hasChildren ? $emit('drillInto', item.id) : $emit('select', item)"
                         @keydown.enter="item.hasChildren ? $emit('drillInto', item.id) : $emit('select', item)"
                     >
-                        <span class="drill-item-name">{{ item.name }}</span>
+                        <span class="drill-item-name text-body-large">{{ item.name }}</span>
                         <v-icon
                             v-if="item.id === editingId"
                             size="x-small"
@@ -94,7 +94,7 @@
                     <!-- Load more -->
                     <div
                         v-if="hasMore"
-                        class="drill-load-more"
+                        class="drill-load-more text-body-medium"
                         role="button"
                         tabindex="0"
                         @click="$emit('loadMore')"
@@ -105,7 +105,7 @@
                     </div>
 
                     <!-- Empty state -->
-                    <div v-if="!loading && items.length === 0" class="drill-empty">
+                    <div v-if="!loading && items.length === 0" class="drill-empty text-body-medium">
                         {{ $t('no_items') }}
                     </div>
                 </template>
@@ -150,7 +150,6 @@ defineEmits<{
     flex-wrap: wrap;
     gap: 4px;
     padding: 8px 12px;
-    font-size: 0.75rem;
     color: rgba(var(--v-theme-on-surface), 0.6);
     border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
 }
@@ -197,7 +196,6 @@ defineEmits<{
 }
 
 .drill-title {
-    font-size: 1rem;
     font-weight: 500;
     flex: 1;
 }
@@ -249,7 +247,6 @@ defineEmits<{
 
 .drill-item-name {
     flex: 1;
-    font-size: 0.95rem;
 }
 
 .drill-item-chevron {
@@ -264,7 +261,6 @@ defineEmits<{
     min-height: 48px;
     cursor: pointer;
     color: rgb(var(--v-theme-primary));
-    font-size: 0.85rem;
     font-weight: 500;
     transition: background 0.15s;
 }
@@ -285,7 +281,6 @@ defineEmits<{
     padding: 24px 16px;
     color: rgba(var(--v-theme-on-surface), 0.5);
     font-style: italic;
-    font-size: 0.875rem;
 }
 
 /* Slide animations */

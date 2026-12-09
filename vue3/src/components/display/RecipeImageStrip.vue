@@ -56,7 +56,7 @@ function imageUrl(img: RecipeImageType): string {
     display: none;
 }
 .recipe-image-strip :deep(.v-avatar) {
-    border: 2px solid rgba(255, 255, 255, 0.8);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    border: 2px solid rgba(var(--v-theme-surface), 0.8);
+    box-shadow: 0 1px 4px rgba(var(--v-shadow-color), 0.4);
 }
 </style>

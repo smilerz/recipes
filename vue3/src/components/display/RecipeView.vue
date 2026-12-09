@@ -438,7 +438,7 @@ function aiConvertRecipe() {
     top: 8px;
     right: 8px;
     z-index: 2;
-    background: rgba(0, 0, 0, 0.5);
+    background: rgba(var(--v-shadow-color), 0.5);
     border-radius: 50%;
 }
 </style>

@@ -36,16 +36,16 @@
                         <!-- Per-setting Overview / Steps controls. -->
                         <div class="settings-grid">
                             <div></div>
-                            <div class="col-head">{{ $t('Overview') }}</div>
-                            <div class="col-head">{{ $t('Steps') }}</div>
+                            <div class="col-head text-label-small">{{ $t('Overview') }}</div>
+                            <div class="col-head text-label-small">{{ $t('Steps') }}</div>
 
-                            <div class="setting-label">{{ $t('StartExpanded') }}</div>
+                            <div class="setting-label text-body-medium">{{ $t('StartExpanded') }}</div>
                             <div class="setting-cell" data-test="summary-expanded">
                                 <v-switch v-model="deviceSettings.recipe_overviewExpanded" hide-details density="compact" color="primary" />
                             </div>
                             <div class="setting-cell text-disabled">—</div>
 
-                            <div class="setting-label">{{ $t('Checkboxes') }}</div>
+                            <div class="setting-label text-body-medium">{{ $t('Checkboxes') }}</div>
                             <div class="setting-cell" data-test="summary-checkboxes">
                                 <v-switch v-model="deviceSettings.recipe_overviewShowCheckboxes" hide-details density="compact" color="primary" />
                             </div>
@@ -53,7 +53,7 @@
                                 <v-switch v-model="deviceSettings.recipe_stepShowCheckboxes" hide-details density="compact" color="primary" />
                             </div>
 
-                            <div class="setting-label">{{ $t('IngredientMenu') }}</div>
+                            <div class="setting-label text-body-medium">{{ $t('IngredientMenu') }}</div>
                             <div class="setting-cell" data-test="summary-actions">
                                 <v-switch v-model="deviceSettings.recipe_overviewShowActions" hide-details density="compact" color="primary" />
                             </div>
@@ -86,7 +86,7 @@
                             <!-- Notes selects need more room than the switch columns, so they
                                  break to a full-width row with their own Overview/Steps labels. -->
                             <div class="full-row">
-                                <div class="setting-label mb-1">{{ $t('IngredientNotes') }}</div>
+                                <div class="setting-label mb-1 text-body-medium">{{ $t('IngredientNotes') }}</div>
                                 <div class="notes-selects">
                                     <v-select
                                         v-model="deviceSettings.recipe_overviewNotesDisplay"
@@ -114,7 +114,7 @@
                                 />
                             </div>
 
-                            <div class="setting-label">{{ $t('StatusIcons') }}</div>
+                            <div class="setting-label text-body-medium">{{ $t('StatusIcons') }}</div>
                             <div class="setting-cell" data-test="summary-status">
                                 <v-switch v-model="deviceSettings.recipe_overviewInlineStatus" hide-details density="compact" color="primary" />
                             </div>
@@ -356,7 +356,6 @@ const previewDetail = [sample()]
 
 .col-head {
     text-align: center;
-    font-size: 0.7rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -364,7 +363,6 @@ const previewDetail = [sample()]
 }
 
 .setting-label {
-    font-size: 0.875rem;
 }
 
 .setting-cell {

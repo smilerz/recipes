@@ -89,7 +89,7 @@
                         @click.prevent
                     >
                         <v-icon :icon="action.icon" size="small" color="white" />
-                        <span class="swipe-action-label">{{ $t(action.labelKey) }}</span>
+                        <span class="swipe-action-label text-label-small">{{ $t(action.labelKey) }}</span>
                     </button>
                 </div>
 
@@ -117,7 +117,7 @@
                         @click.prevent
                     >
                         <v-icon :icon="action.icon" size="small" color="white" />
-                        <span class="swipe-action-label">{{ $t(action.labelKey) }}</span>
+                        <span class="swipe-action-label text-label-small">{{ $t(action.labelKey) }}</span>
                     </button>
                 </div>
 
@@ -474,7 +474,6 @@ onMounted(() => {
 }
 
 .swipe-action-label {
-    font-size: 10px;
     color: white;
     white-space: nowrap;
     overflow: hidden;

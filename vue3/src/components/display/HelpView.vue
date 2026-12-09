@@ -439,7 +439,7 @@
                                                 style="max-width: 100px"
                                             >
                                                 <template #default>
-                                                    <span class="text-body-small" style="font-size: 10px !important">{{ lang.fe }}%</span>
+                                                    <span class="text-label-small">{{ lang.fe }}%</span>
                                                 </template>
                                             </v-progress-linear>
                                         </div>
@@ -454,7 +454,7 @@
                                                 style="max-width: 100px"
                                             >
                                                 <template #default>
-                                                    <span class="text-body-small" style="font-size: 10px !important">{{ lang.be }}%</span>
+                                                    <span class="text-label-small">{{ lang.be }}%</span>
                                                 </template>
                                             </v-progress-linear>
                                         </div>

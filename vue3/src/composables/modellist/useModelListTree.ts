@@ -200,7 +200,7 @@ export function useModelListTree(
                     'aria-label': t('Load_More'),
                     onClick: (e: Event) => { e.stopPropagation(); loadMoreChildren(item._parentId) },
                 }, [
-                    h('i', {class: isLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-ellipsis', style: {fontSize: '12px', marginRight: '6px'}}),
+                    h('i', {class: (isLoading ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-ellipsis') + ' text-body-small', style: {marginRight: '6px'}}),
                     t('Load_More'),
                 ]),
             ])
@@ -216,7 +216,7 @@ export function useModelListTree(
         if (hasChildren) {
             if (isLoading) {
                 children.push(h('span', {class: 'tree-expand-btn', style: {width: '28px', display: 'inline-flex', justifyContent: 'center', alignItems: 'center', opacity: '0.4'}},
-                    [h('i', {class: 'fa-solid fa-chevron-down', style: {fontSize: '12px'}})]
+                    [h('i', {class: 'fa-solid fa-chevron-down text-body-small'})]
                 ))
             } else {
                 children.push(h('button', {
@@ -226,7 +226,7 @@ export function useModelListTree(
                     'aria-label': t('Toggle'),
                     onClick: (e: Event) => { e.stopPropagation(); toggleExpand(item.id) },
                     onKeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleExpand(item.id) } },
-                }, [h('i', {class: 'fa-solid fa-chevron-right', style: {fontSize: '12px'}})]))
+                }, [h('i', {class: 'fa-solid fa-chevron-right text-body-small'})]))
             }
         } else {
             children.push(h('span', {style: {width: '28px', display: 'inline-block'}}))

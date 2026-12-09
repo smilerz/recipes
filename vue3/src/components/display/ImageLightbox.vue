@@ -23,7 +23,7 @@
                     :aria-label="$t('Next')"
                     @click.stop="next"
                 />
-                <div class="lightbox-counter">{{ currentIndex + 1 }} / {{ images.length }}</div>
+                <div class="lightbox-counter text-body-medium">{{ currentIndex + 1 }} / {{ images.length }}</div>
             </template>
 
             <v-btn
@@ -134,7 +134,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeyDown))
     left: 50%;
     transform: translateX(-50%);
     color: white;
-    font-size: 14px;
     opacity: 0.7;
 }
 </style>

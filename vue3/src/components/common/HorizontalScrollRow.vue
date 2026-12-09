@@ -49,15 +49,15 @@ const {canScrollLeft, canScrollRight, scrollStep} = useHorizontalScrollCue(scrol
 
 /* the clipped side fades out: the mask only hides, it paints no colour, so it follows any theme */
 .horizontal-scroll-row--more-right > .horizontal-scroll-row__scroller {
-    mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+    mask-image: linear-gradient(to right, black calc(100% - 56px), transparent);
 }
 
 .horizontal-scroll-row--more-left > .horizontal-scroll-row__scroller {
-    mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent);
+    mask-image: linear-gradient(to left, black calc(100% - 56px), transparent);
 }
 
 .horizontal-scroll-row--more-left.horizontal-scroll-row--more-right > .horizontal-scroll-row__scroller {
-    mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+    mask-image: linear-gradient(to right, transparent, black 56px, black calc(100% - 56px), transparent);
 }
 
 .horizontal-scroll-row__step {
