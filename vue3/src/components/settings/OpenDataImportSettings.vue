@@ -1,6 +1,5 @@
 <template>
-    <p class="text-headline-large">{{ $t('Open_Data_Import') }}</p>
-    <v-divider></v-divider>
+    <settings-section-header :title="$t('Open_Data_Import')"></settings-section-header>
 
     <v-alert v-if="permissionDenied" data-test="open-data-permission-denied" type="warning" variant="tonal" class="mt-4">
         {{ $t('OpenDataImportPermissionDenied') }}
@@ -51,6 +50,7 @@
 </template>
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 
 import {ApiApi, ImportOpenData, ImportOpenDataMetaData, ImportOpenDataResponse} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";

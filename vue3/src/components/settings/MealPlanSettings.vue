@@ -1,7 +1,6 @@
 <template>
     <v-form>
-        <p class="text-title-large">{{ $t('Meal_Plan') }}</p>
-        <v-divider class="mb-3"></v-divider>
+        <settings-section-header :title="$t('Meal_Plan')"></settings-section-header>
 
         <closable-help-alert :text="$t('HouseholdHelp')" :title="$t('Household')"></closable-help-alert>
 
@@ -20,6 +19,7 @@
 
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import MealPlanDeviceSettings from "@/components/settings/MealPlanDeviceSettings.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";

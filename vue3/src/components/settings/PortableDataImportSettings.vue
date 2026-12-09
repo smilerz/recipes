@@ -1,6 +1,5 @@
 <template>
-    <p class="text-title-large">{{ $t('PortableDataImport') }}</p>
-    <v-divider></v-divider>
+    <settings-section-header :title="$t('PortableDataImport')"></settings-section-header>
 
     <v-stepper v-model="stepper" class="mt-2" flat>
         <v-stepper-header>
@@ -76,6 +75,7 @@
 </template>
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 
 import {ref} from "vue"
 import {ApiApi} from "@/openapi"

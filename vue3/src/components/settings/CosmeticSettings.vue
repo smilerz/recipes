@@ -1,5 +1,6 @@
 <template>
     <v-form>
+        <settings-section-header :title="$t('Appearance')"></settings-section-header>
         <v-expansion-panels multiple v-model="openPanels">
 
             <!-- Appearance -->
@@ -121,6 +122,7 @@
 </template>
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 import {onMounted, ref} from "vue"
 import {useI18n} from "vue-i18n"
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore"

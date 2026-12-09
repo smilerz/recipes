@@ -1,6 +1,5 @@
 <template>
-    <p class="text-title-large">{{ $t('Backup') }}</p>
-    <v-divider></v-divider>
+    <settings-section-header :title="$t('Backup')"></settings-section-header>
     <closable-help-alert class="mt-2" :title="$t('Help')" :text="$t('SpaceBackupHelp')"></closable-help-alert>
 
     <v-btn class="mt-2 mb-4" color="save" @click="createBackup()" :loading="creating" data-test="create-backup-btn">
@@ -85,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {onMounted, onUnmounted, ref} from "vue"

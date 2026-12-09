@@ -1,7 +1,6 @@
 <template>
     <v-form>
-        <p class="text-title-large">{{ $t('Profile') }}</p>
-        <v-divider class="mb-3"></v-divider>
+        <settings-section-header :title="$t('Profile')"></settings-section-header>
 
         <thank-you-note></thank-you-note>
 
@@ -48,6 +47,7 @@
 
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {onMounted, ref, watch} from "vue";

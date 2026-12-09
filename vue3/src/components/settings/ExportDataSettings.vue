@@ -1,6 +1,5 @@
 <template>
-    <p class="text-title-large">{{ $t('Export') }}</p>
-    <v-divider></v-divider>
+    <settings-section-header :title="$t('Export')"></settings-section-header>
 
     <v-btn-toggle v-model="scope" mandatory color="primary" class="mt-2 mb-4" density="comfortable" data-test="export-scope-toggle">
         <v-btn value="recipes" data-test="export-scope-recipes">{{ $t('Recipes') }}</v-btn>
@@ -44,6 +43,7 @@
 </template>
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 
 import {computed, ref} from "vue";
 import {INTEGRATIONS} from "@/utils/integration_utils.ts";

@@ -1,10 +1,10 @@
 <template>
     <v-form>
-        <div class="d-flex align-center">
-            <p class="text-title-large">{{ $t('API') }}</p>
-            <api-token-help-dialog></api-token-help-dialog>
-        </div>
-        <v-divider class="mb-3"></v-divider>
+        <settings-section-header :title="$t('API')">
+            <template #actions>
+                <api-token-help-dialog></api-token-help-dialog>
+            </template>
+        </settings-section-header>
 
         <v-row>
             <database-link-col prepend-icon="fa-solid fa-terminal" :href="useDjangoUrls().getDjangoUrl('api')" :lg="6" :title="$t('API_Browser')"></database-link-col>
@@ -56,6 +56,7 @@
 
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 
 import {computed, onMounted, ref} from "vue";
 import {AccessToken, ApiApi} from "@/openapi";

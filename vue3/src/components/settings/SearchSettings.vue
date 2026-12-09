@@ -1,7 +1,6 @@
 <template>
     <v-form>
-        <p class="text-title-large">{{ $t('Search') }}</p>
-        <v-divider class="mb-3"></v-divider>
+        <settings-section-header :title="$t('Search')"></settings-section-header>
 
         <v-alert variant="tonal" color="warning" :text="$t('SearchSettingsWarning')"></v-alert>
 
@@ -43,6 +42,7 @@
 
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 
 import {onMounted, ref} from "vue";
 import {ApiApi, SearchFields, SearchPreference} from "@/openapi";

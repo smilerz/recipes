@@ -1,7 +1,6 @@
 <template>
     <v-form>
-        <p class="text-title-large">{{ $t('Home') }}</p>
-        <v-divider class="mb-3" />
+        <settings-section-header :title="$t('Home')"></settings-section-header>
 
         <!-- Default page -->
         <v-select
@@ -165,6 +164,7 @@
 </template>
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 import {ref, onMounted, computed} from "vue"
 import {VueDraggable} from "vue-draggable-plus"
 import {useI18n} from "vue-i18n"
