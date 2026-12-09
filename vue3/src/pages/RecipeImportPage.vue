@@ -94,10 +94,10 @@
                                         <v-spacer></v-spacer>
                                     </template>
                                     <template #next>
-                                        <v-btn @click="stepper = 'url'" v-if="['url','ai', 'source'].includes(importType)" color="success">{{ $t('Next') }}</v-btn>
-                                        <v-btn @click="stepper = 'app'" v-if="importType == 'app'" color="success">{{ $t('Next') }}</v-btn>
-                                        <v-btn @click="stepper = 'bookmarklet'" v-if="importType == 'bookmarklet'" color="success">{{ $t('Next') }}</v-btn>
-                                        <v-btn @click="stepper = 'url_list_input'" v-if="importType == 'url-list'" color="success">{{ $t('Next') }}</v-btn>
+                                        <v-btn @click="stepper = 'url'" v-if="['url','ai', 'source'].includes(importType)" color="primary">{{ $t('Next') }}</v-btn>
+                                        <v-btn @click="stepper = 'app'" v-if="importType == 'app'" color="primary">{{ $t('Next') }}</v-btn>
+                                        <v-btn @click="stepper = 'bookmarklet'" v-if="importType == 'bookmarklet'" color="primary">{{ $t('Next') }}</v-btn>
+                                        <v-btn @click="stepper = 'url_list_input'" v-if="importType == 'url-list'" color="primary">{{ $t('Next') }}</v-btn>
                                     </template>
                                 </v-stepper-actions>
                             </v-stepper-window-item>
@@ -115,7 +115,7 @@
                                         <v-col cols="12" md="6">
                                             <ModelSelect model="AiProvider" v-model="selectedAiProvider" hide-details>
                                                 <template #append>
-                                                    <v-btn icon="$settings" :to="{name:'ModelListPage', params: {model: 'AiProvider'}}" color="success"></v-btn>
+                                                    <v-btn icon="$settings" :to="{name:'ModelListPage', params: {model: 'AiProvider'}}" color="primary"></v-btn>
                                                 </template>
                                             </ModelSelect>
                                         </v-col>
@@ -219,7 +219,7 @@
                                     <v-col>
                                         <model-select model="Keyword" v-model="keywordSelect" allow-create>
                                             <template #append>
-                                                <v-btn icon="$add" color="success"
+                                                <v-btn icon="$add" color="create"
                                                        @click="keywordSelect!.importKeyword = true; importResponse.recipe!.keywords!.push(keywordSelect!); keywordSelect = null"
                                                        :disabled="keywordSelect == null"></v-btn>
                                             </template>
@@ -386,7 +386,7 @@
                                         <v-btn @click="stepper = 'step_editor'">{{ $t('Back') }}</v-btn>
                                     </template>
                                     <template #next>
-                                        <v-btn @click="createRecipeFromImport()" :disabled="false" color="success">{{ $t('Import') }}</v-btn>
+                                        <v-btn @click="createRecipeFromImport()" :disabled="false" color="primary">{{ $t('Import') }}</v-btn>
                                     </template>
                                 </v-stepper-actions>
                             </v-stepper-window-item>

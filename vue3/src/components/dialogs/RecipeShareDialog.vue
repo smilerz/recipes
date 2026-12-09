@@ -8,7 +8,7 @@
 
         <template #actions>
             <v-btn class="float-right" @click="dialog = false">{{ $t('Close') }}</v-btn>
-            <v-btn class="float-right" color="success" prepend-icon="fa-solid fa-share-nodes" @click="shareIntend()">{{ $t('Share') }}</v-btn>
+            <v-btn class="float-right" color="primary" prepend-icon="fa-solid fa-share-nodes" @click="shareIntend()">{{ $t('Share') }}</v-btn>
         </template>
     </dialog-shell>
 </template>

@@ -38,34 +38,5 @@
     "components/search/RecipeTagFilterGroup.vue": 1,
     "pages/ModelListPage.vue": 1
   },
-  "windowConfirm": {},
-  "actionColour": {
-    "apps/tandoor/Tandoor.vue": 2,
-    "components/dialogs/BatchDeleteDialog.vue": 1,
-    "components/dialogs/FdcSearchDialog.vue": 1,
-    "components/dialogs/InventoryQuickAddDialog.vue": 2,
-    "components/dialogs/MessageListDialog.vue": 1,
-    "components/dialogs/RecipeShareDialog.vue": 1,
-    "components/dialogs/ShoppingLineItemDialog.vue": 2,
-    "components/display/ClosableHelpAlert.vue": 1,
-    "components/display/HelpView.vue": 1,
-    "components/display/RecipeView.vue": 1,
-    "components/display/ShoppingLineItem.vue": 1,
-    "components/display/StepView.vue": 1,
-    "components/hierarchy/HierarchyControls.vue": 1,
-    "components/inputs/UserFileField.vue": 1,
-    "components/model_editors/RecipeEditor.vue": 2,
-    "components/model_editors/UserFileEditor.vue": 1,
-    "components/settings/AccountSettings.vue": 1,
-    "components/settings/CosmeticSettings.vue": 4,
-    "components/settings/ExportDataSettings.vue": 1,
-    "components/settings/MealPlanSettings.vue": 1,
-    "components/settings/OpenDataImportSettings.vue": 1,
-    "components/settings/SearchSettings.vue": 3,
-    "components/settings/ShoppingSettings.vue": 1,
-    "components/settings/StartPageSettings.vue": 1,
-    "pages/HouseholdPage.vue": 1,
-    "pages/RecipeImportPage.vue": 7,
-    "pages/WelcomePage.vue": 6
-  }
+  "windowConfirm": {}
 }

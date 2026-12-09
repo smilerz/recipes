@@ -69,7 +69,7 @@
 
         <template #actions>
             <v-spacer></v-spacer>
-            <v-btn @click="useMessageStore().deleteAllMessages()" color="error">{{$t('Delete_All')}}</v-btn>
+            <v-btn @click="useMessageStore().deleteAllMessages()" color="delete">{{$t('Delete_All')}}</v-btn>
             <!--<v-btn @click="addTestMessage()" color="warning">{{$t('Add')}}</v-btn>-->
             <v-btn @click="listDialog = false">{{ $t('Close')}}</v-btn>
         </template>

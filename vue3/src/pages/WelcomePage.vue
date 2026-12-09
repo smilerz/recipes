@@ -40,7 +40,7 @@
                         </template>
                         <template #next>
                             <v-btn @click="finishWelcome()" color="warning" class="me-2" :loading="loading">{{ $t('Skip') }}</v-btn>
-                            <v-btn @click="updateSpaceAndUserSettings()" :loading="loading" color="success">{{ $t('Next') }}</v-btn>
+                            <v-btn @click="updateSpaceAndUserSettings()" :loading="loading" color="primary">{{ $t('Next') }}</v-btn>
                         </template>
                     </v-stepper-actions>
 
@@ -58,7 +58,7 @@
                             <v-btn @click="stepper = '1'">{{ $t('Back') }}</v-btn>
                         </template>
                         <template #next>
-                            <v-btn @click="stepper = '3'" color="success">{{ $t('Next') }}</v-btn>
+                            <v-btn @click="stepper = '3'" color="primary">{{ $t('Next') }}</v-btn>
                         </template>
                     </v-stepper-actions>
 
@@ -104,10 +104,10 @@
 
                     <v-stepper-actions>
                         <template #prev>
-                            <v-btn @click="stepper = '2'" color="success">{{ $t('Back') }}</v-btn>
+                            <v-btn @click="stepper = '2'" color="primary">{{ $t('Back') }}</v-btn>
                         </template>
                         <template #next>
-                            <v-btn @click="stepper = '4'" color="success">{{ $t('Next') }}</v-btn>
+                            <v-btn @click="stepper = '4'" color="primary">{{ $t('Next') }}</v-btn>
                         </template>
                     </v-stepper-actions>
                 </v-stepper-window-item>
@@ -150,10 +150,10 @@
 
                     <v-stepper-actions>
                         <template #prev>
-                            <v-btn @click="stepper = '2'" color="success">{{ $t('Back') }}</v-btn>
+                            <v-btn @click="stepper = '2'" color="primary">{{ $t('Back') }}</v-btn>
                         </template>
                         <template #next>
-                            <v-btn @click="finishWelcome()" color="success" :disabled="false">{{ $t('Finish') }}</v-btn>
+                            <v-btn @click="finishWelcome()" color="primary" :disabled="false">{{ $t('Finish') }}</v-btn>
                         </template>
                     </v-stepper-actions>
 

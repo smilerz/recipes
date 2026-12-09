@@ -20,7 +20,7 @@
                             icon
                             density="compact"
                             variant="plain"
-                            color="error"
+                            color="delete"
                             :loading="deletingId === entry.id"
                             @click="handleDeleteEntry(entry.id!)"
                         >
@@ -98,7 +98,7 @@
                 {{ $t(isManageMode ? 'Close' : 'Cancel') }}
             </v-btn>
             <v-btn
-                color="success"
+                color="create"
                 prepend-icon="$pantry"
                 variant="flat"
                 :disabled="selectedLocationId == null || amount <= 0"

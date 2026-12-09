@@ -2,7 +2,7 @@
     <dialog-shell v-model="dialog" max-width="900" :title="$t('Search')" icon="$search">
         <v-text-field v-model="query" :loading="loading" :label="$t('Search')" @keydown.enter="fdcSearch()">
             <template #append>
-                <v-btn icon="$search" color="success" @click="fdcSearch()"></v-btn>
+                <v-btn icon="$search" color="primary" @click="fdcSearch()"></v-btn>
             </template>
         </v-text-field>
         <v-select multiple v-model="fdcDataTypeSelection" :items="fdcDataTypeOptions" chips></v-select>

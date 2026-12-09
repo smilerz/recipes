@@ -33,7 +33,7 @@
                 </v-btn>
             </v-col>
             <v-col class="pt-0">
-                <v-btn height="80px" color="error" density="compact" size="small" @click="deleteAllEntries()" block stacked>
+                <v-btn height="80px" color="delete" density="compact" size="small" @click="deleteAllEntries()" block stacked>
                     <i class="fa-solid fa-trash fa-2x mb-2"></i>
                     {{ $t('Delete_All') }}
                 </v-btn>
@@ -42,7 +42,7 @@
 
         <div class="mt-2">
             <v-label class="mt-3">{{ $t('Entries') }}</v-label>
-            <v-btn color="success" class="float-right" @click="addEntryForFood()">
+            <v-btn color="create" class="float-right" @click="addEntryForFood()">
                 <v-icon icon="$create"></v-icon>
             </v-btn>
         </div>

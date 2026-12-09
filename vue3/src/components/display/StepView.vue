@@ -11,7 +11,7 @@
                         <v-btn size="small" color="info" v-if="step.time != undefined && step.time > 0" @click="timerRunning = true"><i
                             class="fas fa-stopwatch mr-1 fa-fw"></i> {{ step.time }}
                         </v-btn>
-                        <v-btn size="small" color="success" v-if="hasDetails" @click="stepChecked = !stepChecked"><i class="fas fa-fw"
+                        <v-btn size="small" color="primary" v-if="hasDetails" @click="stepChecked = !stepChecked"><i class="fas fa-fw"
                                                                                                                      :class="{'fa-check': !stepChecked, 'fa-times': stepChecked}"></i>
                         </v-btn>
                     </v-btn-group>

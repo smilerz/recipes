@@ -42,7 +42,7 @@
                         <language-select />
                     </div>
 
-                    <v-btn class="mt-4" color="success" @click="userPrefs.updateUserSettings()" prepend-icon="$save">{{ $t('Save') }}</v-btn>
+                    <v-btn class="mt-4" color="save" @click="userPrefs.updateUserSettings()" prepend-icon="$save">{{ $t('Save') }}</v-btn>
                 </v-expansion-panel-text>
             </v-expansion-panel>
 
@@ -60,7 +60,7 @@
                     <v-checkbox :label="$t('Comments_setting')" v-model="userPrefs.userSettings.comments" />
                     <v-checkbox :label="$t('left_handed')" :hint="$t('left_handed_help')" persistent-hint v-model="userPrefs.userSettings.leftHanded" />
 
-                    <v-btn class="mt-4" color="success" @click="userPrefs.updateUserSettings()" prepend-icon="$save">{{ $t('Save') }}</v-btn>
+                    <v-btn class="mt-4" color="save" @click="userPrefs.updateUserSettings()" prepend-icon="$save">{{ $t('Save') }}</v-btn>
                 </v-expansion-panel-text>
             </v-expansion-panel>
 
@@ -96,7 +96,7 @@
                                       :label="$t('Keywords')" density="compact" hide-details class="mt-2"
                                       :items="[{title: '3', value: 3}, {title: '5', value: 5}, {title: '10', value: 10}, {title: $t('All'), value: 0}]" />
 
-                            <v-btn class="mt-4" color="success" @click="userPrefs.updateUserSettings()" prepend-icon="$save">{{ $t('Save') }}</v-btn>
+                            <v-btn class="mt-4" color="save" @click="userPrefs.updateUserSettings()" prepend-icon="$save">{{ $t('Save') }}</v-btn>
                         </v-col>
                     </v-row>
                 </v-expansion-panel-text>
@@ -113,7 +113,7 @@
                                 v-model="deviceSettings.card_visibleMenuItems"
                                 :label="$t(item.label)" :value="item.key" density="compact" hide-details />
 
-                    <v-btn class="mt-4" color="success" @click="userPrefs.updateUserSettings()" prepend-icon="$save">{{ $t('Save') }}</v-btn>
+                    <v-btn class="mt-4" color="save" @click="userPrefs.updateUserSettings()" prepend-icon="$save">{{ $t('Save') }}</v-btn>
                 </v-expansion-panel-text>
             </v-expansion-panel>
 

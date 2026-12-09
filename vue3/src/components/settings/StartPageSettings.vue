@@ -142,7 +142,7 @@
         <!-- Actions -->
         <div class="d-flex align-center mt-4 ga-2">
             <v-btn
-                color="success"
+                color="save"
                 prepend-icon="$save"
                 @click="save"
             >

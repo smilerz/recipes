@@ -42,7 +42,7 @@
                 </tr>
                 </tbody>
             </v-table>
-            <v-btn @click="importOpenData()" class="mt-2 float-right" color="success" :loading="loading">{{ $t('Import') }}</v-btn>
+            <v-btn @click="importOpenData()" class="mt-2 float-right" color="primary" :loading="loading">{{ $t('Import') }}</v-btn>
         </v-col>
     </v-row>
     </template>

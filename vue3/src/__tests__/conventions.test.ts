@@ -44,6 +44,11 @@ const STRICT: Rule[] = [
         count: text => count(section(text, 'template'), /v-data-table-footer|items-per-page-options/g),
     },
     {
+        name: 'a button coloured success or error',
+        advice: 'use the action-intent tokens save / create / edit / delete / cancel (or primary for an action with no intent of its own, such as Next)',
+        count: text => count(section(text, 'template'), /<v-btn[^>]*\bcolor="(?:success|error)"/g),
+    },
+    {
         name: 'a raw v-pagination',
         advice: 'a list pages with PaginationBar (first, previous, the range, next, last), not numbered pages',
         count: text => count(section(text, 'template'), /<v-pagination/g),
@@ -74,11 +79,6 @@ const RATCHET: Record<string, Rule> = {
         name: 'window.confirm',
         advice: 'ask through ActionConfirmDialog (useDeleteConfirm for a delete), not the browser\'s dialog',
         count: text => count(text, /window\.confirm\(/g),
-    },
-    actionColour: {
-        name: 'a button coloured success or error',
-        advice: 'use the action-intent tokens save / create / edit / delete / cancel',
-        count: text => count(section(text, 'template'), /<v-btn[^>]*\bcolor="(?:success|error)"/g),
     },
 }
 

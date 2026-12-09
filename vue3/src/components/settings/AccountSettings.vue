@@ -19,7 +19,7 @@
 
         <v-text-field :label="$t('First_name')" v-model="user.firstName"></v-text-field>
         <v-text-field :label="$t('Last_name')" v-model="user.lastName"></v-text-field>
-        <v-btn color="success" prepend-icon="$save" @click="save()">{{ $t('Save') }}</v-btn>
+        <v-btn color="save" prepend-icon="$save" @click="save()">{{ $t('Save') }}</v-btn>
 
         <p class="text-title-large mt-3">{{ $t('Account') }}</p>
         <v-divider class="mb-3"></v-divider>

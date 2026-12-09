@@ -130,7 +130,7 @@
                             {{ $t('ExternalRecipe') }}
                             <v-text-field readonly v-model="editingObj.filePath"></v-text-field>
 
-                            <v-btn prepend-icon="$delete" color="error" :loading="loading" @click="confirmDeleteExternalFile()">{{ $t('delete_title', {type: $t('ExternalRecipe')}) }}
+                            <v-btn prepend-icon="$delete" color="delete" :loading="loading" @click="confirmDeleteExternalFile()">{{ $t('delete_title', {type: $t('ExternalRecipe')}) }}
                             </v-btn>
                             <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
                         </div>
@@ -157,7 +157,7 @@
         <v-card-text v-if="isSpaceAtRecipeLimit(useUserPreferenceStore().activeSpace)">
             <v-alert color="warning" icon="fa-solid fa-triangle-exclamation">
                 {{ $t('SpaceLimitReached') }}
-                <v-btn color="success" variant="flat" :to="{name: 'SpaceSettings'}">{{ $t('SpaceSettings') }}</v-btn>
+                <v-btn color="primary" variant="flat" :to="{name: 'SpaceSettings'}">{{ $t('SpaceSettings') }}</v-btn>
             </v-alert>
         </v-card-text>
     </model-editor-base>

@@ -27,7 +27,7 @@
                     <v-col cols="12" md="6">
                         <v-label> {{ $t('Preview') }}</v-label>
                         <v-img max-height="25vh" rounded :src="editingObj.preview"></v-img>
-                        <v-btn :href="editingObj.fileDownload" target="_blank" color="success" class="float-right" prepend-icon="fa-solid fa-file-arrow-down"
+                        <v-btn :href="editingObj.fileDownload" target="_blank" color="primary" class="float-right" prepend-icon="fa-solid fa-file-arrow-down"
                                v-if="editingObj.fileDownload != undefined">
                             {{ $t('Download') }}
                         </v-btn>

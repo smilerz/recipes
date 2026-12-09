@@ -27,7 +27,7 @@
 
         <template #actions>
             <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-            <v-btn color="error" @click="deleteAll()" :loading="loading">{{ $t('Delete_All') }}</v-btn>
+            <v-btn color="delete" @click="deleteAll()" :loading="loading">{{ $t('Delete_All') }}</v-btn>
         </template>
     </dialog-shell>
 </template>
