@@ -7,6 +7,8 @@ export const SCROLL_CHROME_SCROLLER_KEY: InjectionKey<Ref<HTMLElement | null>> =
 
 /** ms without any scrolling after which a half-hidden bar settles to the nearer state */
 export const SETTLE_DELAY = 150
+/** ms during which the scroll a page makes itself (told with ignoreNextScroll) is ignored */
+const IGNORE_WINDOW = 100
 /** ms a settling bar takes to get there (the length of the transition it is given meanwhile) */
 export const SETTLE_DURATION = 200
 
@@ -37,7 +39,7 @@ function findScrollParent(element: HTMLElement): HTMLElement | null {
  * @param travel how many px the bar has to move to be out of sight (its height); unknown (before layout, jsdom) it is 1px, so the bar hides at
  *   the first pixel scrolled down and shows at the first pixel back
  * @returns hidden how many px the bar is out of sight, collapsed whether it is fully out of sight, settling whether it is settling (and
- *   so should animate), divider whether content has scrolled away from the bar, expand to bring it back, onPage whether the page itself
+ *   so should animate), divider whether content has scrolled away from the bar, expand to bring it back, ignoreNextScroll for a scroll the page makes itself, onPage whether the page itself
  *   scrolls, atEdge whether the bar is at its own edge
  */
 export function useScrollChrome(
@@ -59,6 +61,8 @@ export function useScrollChrome(
     let lastTop = 0
     let settleTimer: ReturnType<typeof setTimeout> | undefined
     let settlingTimer: ReturnType<typeof setTimeout> | undefined
+    let ignoreTimer: ReturnType<typeof setTimeout> | undefined
+    let ignoring = false
 
     const travelPx = () => Math.max(1, toValue(travel) ?? 0)
     const collapsed = computed(() => hidden.value >= travelPx())
@@ -78,6 +82,8 @@ export function useScrollChrome(
     function clearTimers() {
         clearTimeout(settleTimer)
         clearTimeout(settlingTimer)
+        clearTimeout(ignoreTimer)
+        ignoring = false
     }
 
     /** moves the bar to a state with a transition (it settles there), for as long as the transition takes */
@@ -106,6 +112,9 @@ export function useScrollChrome(
 
         const delta = element.scrollTop - lastTop
         lastTop = element.scrollTop
+        if (ignoring) {
+            return // the page scrolled itself: the content is where it put it, the bar stays as it is
+        }
         if (delta === 0) {
             return // no movement is not scrolling (rubber-banding, repeated events)
         }
@@ -119,6 +128,15 @@ export function useScrollChrome(
         }
         hidden.value = Math.min(Math.max(hidden.value + delta, 0), travelPx())
         settleTimer = setTimeout(settle, SETTLE_DELAY)
+    }
+
+    /** the page is about to scroll itself (a list scrolls today into place): that is not the user scrolling, so the bar does not follow it */
+    function ignoreNextScroll() {
+        ignoring = true
+        clearTimeout(ignoreTimer)
+        ignoreTimer = setTimeout(() => {
+            ignoring = false
+        }, IGNORE_WINDOW)
     }
 
     function expand() {
@@ -180,5 +198,5 @@ export function useScrollChrome(
     })
     onBeforeUnmount(stop)
 
-    return {hidden, collapsed, settling, divider, expand, onPage, atEdge}
+    return {hidden, collapsed, settling, divider, expand, ignoreNextScroll, onPage, atEdge}
 }

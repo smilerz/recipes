@@ -155,6 +155,20 @@ describe('useScrollChrome', () => {
         })
     })
 
+    // a page that scrolls itself (a list that scrolls today into place) is not the user scrolling down: it says so, and the bar follows only what comes after
+    it('ignores the scroll it is told about, and follows the user from where that left the content', async () => {
+        makeScroller()
+        const {chrome} = mountChrome('top')
+
+        chrome.ignoreNextScroll()
+        await scrollTo(200)
+        expect(chrome.hidden.value).toBe(0)
+
+        stopScrolling()
+        await scrollTo(260)
+        expect(chrome.hidden.value).toBe(60)
+    })
+
     it('says when a bar is at its own edge: a header at the top, a footer at the bottom', async () => {
         makeScroller()
         const header = mountChrome('top')

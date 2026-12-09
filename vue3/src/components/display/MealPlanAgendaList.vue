@@ -2,25 +2,28 @@
     <!-- the phone's meal plan: a list of days instead of a calendar grid. Scrolled so today is at the top, which leaves
          "Load previous" just above the first screen; "Load more" is at the end. -->
     <div ref="container" class="agenda-list" data-test="agenda-list">
-        <div class="agenda-toolbar d-flex align-center">
-            <slot name="toolbar-start"></slot>
-            <v-spacer></v-spacer>
-            <v-btn v-if="!anchorIsToday" variant="text" class="text-none" data-test="agenda-go-today" @click="goToToday">
-                {{ $t('Today') }}
-            </v-btn>
-            <v-btn icon variant="text" :aria-label="$t('JumpToDate')" data-test="agenda-jump">
-                <v-icon icon="fa-solid fa-calendar-day"></v-icon>
-                <v-menu activator="parent" :close-on-content-click="false" v-model="jumpMenu">
-                    <v-card>
-                        <v-date-picker :model-value="windowStart.toJSDate()" hide-header @update:model-value="onPickDate"></v-date-picker>
-                        <v-card-actions>
-                            <v-btn class="text-none" data-test="agenda-picker-today" @click="onPickerToday">{{ $t('Today') }}</v-btn>
-                        </v-card-actions>
-                    </v-card>
-                </v-menu>
-            </v-btn>
-            <slot name="toolbar-end"></slot>
-        </div>
+        <!-- the bar of the list: it follows the scroll of the list like the other bars -->
+        <scroll-chrome-bar ref="bar" edge="top">
+            <div class="agenda-toolbar d-flex align-center">
+                <slot name="toolbar-start"></slot>
+                <v-spacer></v-spacer>
+                <v-btn v-if="!anchorIsToday" variant="text" class="text-none" data-test="agenda-go-today" @click="goToToday">
+                    {{ $t('Today') }}
+                </v-btn>
+                <v-btn icon variant="text" :aria-label="$t('JumpToDate')" data-test="agenda-jump">
+                    <v-icon icon="fa-solid fa-calendar-day"></v-icon>
+                    <v-menu activator="parent" :close-on-content-click="false" v-model="jumpMenu">
+                        <v-card>
+                            <v-date-picker :model-value="windowStart.toJSDate()" hide-header @update:model-value="onPickDate"></v-date-picker>
+                            <v-card-actions>
+                                <v-btn class="text-none" data-test="agenda-picker-today" @click="onPickerToday">{{ $t('Today') }}</v-btn>
+                            </v-card-actions>
+                        </v-card>
+                    </v-menu>
+                </v-btn>
+                <slot name="toolbar-end"></slot>
+            </div>
+        </scroll-chrome-bar>
 
         <!-- at least as tall as the list itself, so there is always room to scroll today to the top, even with few days -->
         <div class="agenda-content">
@@ -68,7 +71,9 @@
 </template>
 
 <script setup lang="ts">
-import {computed, nextTick, onMounted, ref} from "vue";
+import {computed, nextTick, onMounted, provide, ref} from "vue";
+import ScrollChromeBar from "@/components/common/ScrollChromeBar.vue";
+import {SCROLL_CHROME_SCROLLER_KEY} from "@/composables/useScrollChrome";
 import {DateTime} from "luxon";
 import {useRouter} from "vue-router";
 import RecipeImage from "@/components/display/RecipeImage.vue";
@@ -90,6 +95,9 @@ const store = useMealPlanStore()
 const router = useRouter()
 
 const container = ref<HTMLElement | null>(null)
+const bar = ref<InstanceType<typeof ScrollChromeBar> | null>(null)
+// the list is the one scroller of the page (see the style below), and the bar in it follows it
+provide(SCROLL_CHROME_SCROLLER_KEY, container)
 const windowStart = ref<DateTime>(DateTime.now().startOf('day'))
 const dayCount = ref(INITIAL_DAYS)
 // the day the list was last opened at (today, or a day jumped to): the one scrolled to the top
@@ -120,6 +128,8 @@ function recipeHref(plan: MealPlan): string {
 }
 
 function scrollToAnchor() {
+    // the list scrolls itself here, which is not the user scrolling down
+    bar.value?.ignoreNextScroll()
     container.value?.querySelector(`[data-date="${anchorKey.value}"]`)?.scrollIntoView({block: 'start'})
 }
 
@@ -150,6 +160,7 @@ async function loadPrevious() {
     await loadDays(newStart, PAGE_DAYS)
 
     const heightBefore = container.value?.scrollHeight ?? 0
+    bar.value?.ignoreNextScroll()
     windowStart.value = newStart
     dayCount.value += PAGE_DAYS
     await nextTick()
@@ -196,13 +207,10 @@ defineExpose({jumpTo})
     overflow-y: auto;
 }
 
-/* stays in view; the scroll margin below keeps a day header that is scrolled to from sitting underneath it */
+/* the bar around it keeps it in view and moves it with the scroll; the scroll margin below keeps a day header that is scrolled to from
+   sitting underneath it */
 .agenda-toolbar {
-    position: sticky;
-    top: 0;
-    z-index: 1;
     min-height: 48px;
-    background: rgb(var(--v-theme-surface));
 }
 
 /* a readable column on wide screens with a gutter at the sides (the page container has none, for the calendar's sake);
