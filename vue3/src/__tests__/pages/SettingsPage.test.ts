@@ -45,6 +45,13 @@ describe('SettingsPage', () => {
         document.body.innerHTML = ''
     })
 
+    // the page has a title like the others, on a phone and on a desktop
+    it.each([true, false])('has the Settings title (phone: %s)', async (phone) => {
+        const {wrapper} = await mountAt('/settings', phone)
+        expect(wrapper.get('[data-test="page-title"]').text()).toBe('Settings')
+        expect(wrapper.find('[data-test="page-back"]').exists()).toBe(false)
+    })
+
     it('shows only the menu on a phone at /settings', async () => {
         const {wrapper} = await mountAt('/settings', true)
         expect(menu(wrapper).exists()).toBe(true)

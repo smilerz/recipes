@@ -1,5 +1,6 @@
 <template>
     <v-container>
+        <page-header :title="$t('Import')" icon="$import" :show-back="false"></page-header>
         <v-row>
             <v-col>
 
@@ -547,6 +548,7 @@
 </template>
 
 <script lang="ts" setup>
+import PageHeader from '@/components/common/PageHeader.vue'
 
 import {useI18n} from "vue-i18n";
 import {computed, onMounted, ref, watch} from "vue";

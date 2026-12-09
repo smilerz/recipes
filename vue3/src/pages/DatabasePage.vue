@@ -1,11 +1,7 @@
 <template>
     <v-container>
-        <v-row>
-            <v-col>
-                <v-card prepend-icon="fa-solid fa-folder-tree" :title="$t('Database')"></v-card>
-                <closable-help-alert class="mt-2" :title="$t('Help')" :text="$t('DatabaseHelp')"></closable-help-alert>
-            </v-col>
-        </v-row>
+        <page-header :title="$t('Database')" icon="fa-solid fa-folder-tree" :show-back="false"></page-header>
+        <closable-help-alert class="mb-2" :title="$t('Help')" :text="$t('DatabaseHelp')"></closable-help-alert>
 
         <v-row>
             <v-col>
@@ -120,6 +116,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
 
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import DatabaseModelCol from "@/components/display/DatabaseModelCol.vue";

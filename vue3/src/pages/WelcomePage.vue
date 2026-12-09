@@ -1,6 +1,6 @@
 <template>
     <v-container>
-
+        <page-header :title="$t('WelcometoTandoor')" :show-back="false"></page-header>
 
         <v-stepper editable v-model="stepper">
             <v-stepper-header>
@@ -167,6 +167,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
 
 
 import {ApiApi, Space} from "@/openapi";

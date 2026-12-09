@@ -80,6 +80,14 @@ function mountPageFull() {
     return mount(RecipeImportPage, {global: {plugins: [createPinia(), i18n, router]}})
 }
 
+describe('RecipeImportPage head', () => {
+    it('has the Import title, without a Back button', () => {
+        const wrapper = mountPageFull()
+        expect(wrapper.get('[data-test="page-title"]').text()).toBe('Import')
+        expect(wrapper.find('[data-test="page-back"]').exists()).toBe(false)
+    })
+})
+
 describe('RecipeImportPage — post-import image attach (C3)', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
