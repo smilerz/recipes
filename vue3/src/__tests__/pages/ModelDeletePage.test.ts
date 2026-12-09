@@ -97,6 +97,20 @@ describe('ModelDeletePage', () => {
         expect(mockGetDeleteNulling).toHaveBeenCalled()
     })
 
+    // each of the three tables pages in place with the shared bar (first, previous, the range, next, last), not a pinned one per table
+    it('pages the table of cascading objects through its bar, in place', async () => {
+        mockGetDeleteCascading.mockResolvedValue({ results: [], count: 120 })
+        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        await flushPromises()
+        expect(wrapper.get('[data-test="page-range"]').text()).toMatch(/^1-\d+ \/ 120$/)
+        expect(wrapper.find('.chrome-bar').exists()).toBe(false)
+
+        await wrapper.get('[data-test="page-next"]').trigger('click')
+        await flushPromises()
+
+        expect(mockGetDeleteCascading.mock.calls.at(-1)![0].page).toBe(2)
+    })
+
     it('shows delete button when no protecting objects', async () => {
         const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
         await flushPromises()

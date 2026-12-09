@@ -98,6 +98,11 @@
                                 </v-btn-group>
 
                             </template>
+                            <!-- the table pages itself in place with the shared bar (it is in a card, which does not pin it) -->
+                            <template #bottom>
+                                <pagination-bar :pinned="false" :page="page" :items-length="itemCount" :items-per-page="pageSize"
+                                                @update:page="loadItems({page: $event, itemsPerPage: pageSize})"></pagination-bar>
+                            </template>
                         </v-data-table-server>
                     </v-card-text>
                 </v-card>
@@ -125,6 +130,7 @@
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";

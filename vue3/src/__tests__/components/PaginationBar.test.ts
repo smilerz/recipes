@@ -57,4 +57,12 @@ describe('PaginationBar', () => {
         expect(button(last, 'last').attributes('disabled')).toBeDefined()
         expect(button(last, 'prev').attributes('disabled')).toBeUndefined()
     })
+
+    // a page with several tables cannot pin one bar per table (they would stack at the bottom): each pages in place, under its table
+    it('can sit in place, without being pinned, for a page with several tables', () => {
+        const w = mountBar({pinned: false})
+
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        expect(w.get('[data-test="page-range"]').text()).toBe('51-100 / 2851')
+    })
 })

@@ -54,6 +54,8 @@
                                     :loading="protectingObjectsLoading"
                                     :items-length="protectingObjectsCount"
                                     :items="protectingObjects"
+                                    :items-per-page="pageSize"
+                                    :page="protectingPage"
                                     @update:options="loadProtected"
                                 >
                                     <template #item.model="{item}">
@@ -79,6 +81,11 @@
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
                                     </template>
+                                    <!-- each table pages itself in place with the shared bar (three pinned bars would stack at the bottom) -->
+                                    <template #bottom>
+                                        <pagination-bar :pinned="false" :page="protectingPage" :items-length="protectingObjectsCount" :items-per-page="pageSize"
+                                                        @update:page="loadProtected({page: $event, itemsPerPage: pageSize})"></pagination-bar>
+                                    </template>
                                 </v-data-table-server>
                             </v-card-text>
                         </v-card>
@@ -94,6 +101,8 @@
                                     :loading="cascadingObjectsLoading"
                                     :items-length="cascadingObjectsCount"
                                     :items="cascadingObjects"
+                                    :items-per-page="pageSize"
+                                    :page="cascadingPage"
                                     @update:options="loadCascading"
                                 >
                                     <template #item.model="{item}">
@@ -119,6 +128,11 @@
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
                                     </template>
+                                    <!-- each table pages itself in place with the shared bar (three pinned bars would stack at the bottom) -->
+                                    <template #bottom>
+                                        <pagination-bar :pinned="false" :page="cascadingPage" :items-length="cascadingObjectsCount" :items-per-page="pageSize"
+                                                        @update:page="loadCascading({page: $event, itemsPerPage: pageSize})"></pagination-bar>
+                                    </template>
                                 </v-data-table-server>
                             </v-card-text>
                         </v-card>
@@ -134,6 +148,7 @@
                                     :items-length="nullingObjectsCount"
                                     :items="nullingObjects"
                                     :items-per-page="pageSize"
+                                    :page="nullingPage"
                                     @update:options="loadNulling"
                                 >
                                     <template #item.model="{item}">
@@ -158,6 +173,11 @@
                                         <v-btn icon="$edit" variant="plain" size="small" target="_blank"
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
+                                    </template>
+                                    <!-- each table pages itself in place with the shared bar (three pinned bars would stack at the bottom) -->
+                                    <template #bottom>
+                                        <pagination-bar :pinned="false" :page="nullingPage" :items-length="nullingObjectsCount" :items-per-page="pageSize"
+                                                        @update:page="loadNulling({page: $event, itemsPerPage: pageSize})"></pagination-bar>
                                     </template>
                                 </v-data-table-server>
                             </v-card-text>
@@ -225,6 +245,7 @@
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 
 import {computed, onBeforeMount, onMounted, PropType, ref, shallowRef} from "vue";
@@ -302,6 +323,9 @@ const pageSize = ref(useUserPreferenceStore().deviceSettings.general_tableItemsP
 
 const protectingObjects = ref([] as GenericModelReference[])
 const protectingObjectsCount = ref(0)
+const protectingPage = ref(1)
+const cascadingPage = ref(1)
+const nullingPage = ref(1)
 const protectingObjectsLoading = ref(false)
 
 const cascadingObjects = ref([] as GenericModelReference[])
@@ -388,6 +412,7 @@ function reloadAll(cache: boolean = true) {
  * @param cache if reload should occur using cached data or not
  */
 function loadProtected(options: VDataTableUpdateOptions, cache: boolean = true) {
+    protectingPage.value = options.page
     protectingObjectsLoading.value = true
     genericModel.value.getDeleteProtecting({id: Number(props.id), page: options.page, pageSize: options.itemsPerPage!, cache: cache}).then(r => {
         protectingObjects.value = r.results
@@ -405,6 +430,7 @@ function loadProtected(options: VDataTableUpdateOptions, cache: boolean = true) 
  * @param cache if reload should occur using cached data or not
  */
 function loadCascading(options: VDataTableUpdateOptions, cache: boolean = true) {
+    cascadingPage.value = options.page
 
     cascadingObjectsLoading.value = true
     genericModel.value.getDeleteCascading({id: Number(props.id), page: options.page, pageSize: options.itemsPerPage!, cache: cache}).then(r => {
@@ -424,6 +450,7 @@ function loadCascading(options: VDataTableUpdateOptions, cache: boolean = true) 
  * @param cache if reload should occur using cached data or not
  */
 function loadNulling(options: VDataTableUpdateOptions, cache: boolean = true) {
+    nullingPage.value = options.page
 
     nullingObjectsLoading.value = true
     genericModel.value.getDeleteNulling({id: Number(props.id), page: options.page, pageSize: options.itemsPerPage!, cache: cache}).then(r => {

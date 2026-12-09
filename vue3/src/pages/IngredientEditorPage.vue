@@ -165,6 +165,11 @@
                     </v-btn-group>
                 </template>
 
+                <!-- the table pages itself in place with the shared bar (it is in a card, which does not pin it) -->
+                <template #bottom>
+                    <pagination-bar :pinned="false" :page="tablePage" :items-length="tableItemCount" :items-per-page="tablePageSize"
+                                    @update:page="loadItems({page: $event, itemsPerPage: tablePageSize})"></pagination-bar>
+                </template>
             </v-data-table-server>
 
         </v-card>
@@ -176,6 +181,7 @@
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 

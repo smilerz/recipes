@@ -1,5 +1,5 @@
 <template>
-    <scroll-chrome-bar v-if="itemsLength > 0" edge="bottom" tone="background">
+    <scroll-chrome-bar v-if="itemsLength > 0" edge="bottom" tone="background" :active="pinned">
         <div class="d-flex align-center justify-center py-1" data-test="pagination-bar">
             <v-btn data-test="page-first" icon="$first" variant="text" size="small" :disabled="page <= 1" :aria-label="$t('First')" @click="go(1)"></v-btn>
             <v-btn data-test="page-prev" icon="$prev" variant="text" size="small" :disabled="page <= 1" :aria-label="$t('Previous')" @click="go(page - 1)"></v-btn>
@@ -19,11 +19,15 @@
 import {computed} from 'vue'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     page: number
     itemsLength: number
     itemsPerPage: number
-}>()
+    /** pinned to the bottom of the page and following the scroll; false for a page with several tables, where each pages in place */
+    pinned?: boolean
+}>(), {
+    pinned: true,
+})
 
 const emit = defineEmits<{
     'update:page': [page: number]
