@@ -13,6 +13,9 @@
         <template v-if="mobile">
 
             <!-- mobile layout -->
+            <!-- the actions of the name row, once it has scrolled away (labelled buttons for what is used while cooking) -->
+            <recipe-quick-action-bar v-if="useUserPreferenceStore().isAuthenticated && !useUserPreferenceStore().isPrintMode"
+                                     :target="nameRow" :recipe="recipe" :servings="servings" @update:recipe="recipe = ($event as Recipe)"></recipe-quick-action-bar>
             <v-card class="rounded-0">
                 <div class="position-relative">
                     <recipe-image :recipe="recipe" width="100%" height="25vh" disable-lightbox
@@ -27,7 +30,7 @@
                 </div>
 
                 <v-card>
-                    <div class="d-flex align-center">
+                    <div ref="nameRow" class="d-flex align-center">
                     <span class="ps-2 text-headline-small  flex-grow-1 pa-1" style="min-width: 0" :class="{'text-truncate': !showFullRecipeName}" @click="showFullRecipeName = !showFullRecipeName">
                         {{ recipe.name }}
                     </span>
@@ -226,6 +229,7 @@ import NumberScalerDialog from "@/components/inputs/NumberScalerDialog.vue"
 import StepsOverview from "@/components/display/StepsOverview.vue";
 import RecipeActivity from "@/components/display/RecipeActivity.vue";
 import RecipeContextMenu from "@/components/inputs/RecipeContextMenu.vue";
+import RecipeQuickActionBar from "@/components/display/RecipeQuickActionBar.vue";
 import RecipePlannedChip from "@/components/display/RecipePlannedChip.vue";
 import KeywordsComponent from "@/components/display/KeywordsBar.vue";
 import RecipeImage from "@/components/display/RecipeImage.vue";
@@ -264,6 +268,8 @@ const props = defineProps<{
 
 const servings = ref(props.servings ?? recipe.value.servings ?? 1)
 const showFullRecipeName = ref(false)
+// the recipe's name row on a phone: the action bar is there once it has scrolled out of view
+const nameRow = ref<HTMLElement | null>(null)
 
 const deviceSettings = useUserPreferenceStore().deviceSettings
 

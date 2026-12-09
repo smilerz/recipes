@@ -1,7 +1,10 @@
 <template>
-    <scroll-chrome-bar v-if="revealed" ref="bar" :edge="edge" :tone="tone">
-        <slot></slot>
-    </scroll-chrome-bar>
+    <!-- the slot takes no room: a bar added in the page's flow would push the content down by its height while the user is scrolling -->
+    <div v-if="revealed" class="scroll-reveal-slot">
+        <scroll-chrome-bar ref="bar" edge="top" :tone="tone">
+            <slot></slot>
+        </scroll-chrome-bar>
+    </div>
 </template>
 
 <script setup lang="ts">
@@ -17,7 +20,6 @@ import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 const props = defineProps({
     /** the element whose scrolling out of view above brings the bar */
     target: {type: Object as PropType<HTMLElement | null>, default: null},
-    edge: {type: String as PropType<'top' | 'bottom'>, default: 'top'},
     tone: {type: String as PropType<'surface' | 'background'>, default: 'surface'},
 })
 
@@ -51,3 +53,13 @@ watch(revealed, async isRevealed => {
     }
 })
 </script>
+
+<style scoped>
+/* zero height, stuck under the app bar: the bar inside hangs from it and moves with the scroll */
+.scroll-reveal-slot {
+    position: sticky;
+    top: var(--v-layout-top, 0px);
+    height: 0;
+    z-index: 3;
+}
+</style>

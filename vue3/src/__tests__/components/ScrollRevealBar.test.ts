@@ -88,6 +88,18 @@ describe('ScrollRevealBar', () => {
         w.unmount()
     })
 
+    // a bar added in the page's flow would push the content down by its height at the moment the user is scrolling: it takes no room of its own
+    it('sits in a slot that takes no room in the page', async () => {
+        const w = mountBar(document.createElement('div'))
+        await nextTick()
+
+        callback([ABOVE])
+        await flushPromises()
+
+        expect(w.find('.scroll-reveal-slot .chrome-bar').exists()).toBe(true)
+        w.unmount()
+    })
+
     it('comes back as the page scrolls up', async () => {
         const w = mountBar(document.createElement('div'))
         await nextTick()

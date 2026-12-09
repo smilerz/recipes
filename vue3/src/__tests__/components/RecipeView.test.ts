@@ -5,6 +5,7 @@ import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { setTestDisplay } from '@/__tests__/testDisplay'
+import RecipeQuickActionBar from '@/components/display/RecipeQuickActionBar.vue'
 import { makeRecipe, makeStep, makeIngredient, makeFood, makeUnit, makeKeyword, makeUserPreference, makeSpace } from '@/__tests__/factories'
 
 vi.mock('@/openapi', async (importOriginal) => ({
@@ -220,6 +221,7 @@ describe('photo edit icon overlay on the hero image (#10 follow-up)', () => {
                 store.userSettings = makeUserPreference() as any
                 store.activeSpace = makeSpace() as any
                 store.isAuthenticated = true
+                store.isPrintMode = false
             }
         }
         const pinia = createPinia()
@@ -313,6 +315,26 @@ describe('photo edit icon overlay on the hero image (#10 follow-up)', () => {
         })
         await flushPromises()
         expect(wrapper.find('[data-test="photo-edit-overlay-btn"]').exists()).toBe(false)
+    })
+
+    // on a phone the recipe's actions leave the screen with its name row: a bar brings them back once that row has scrolled away
+    it('has the action bar on a phone, watching the name row', async () => {
+        setTestDisplay({ mobileBreakpoint: 9999 })
+        const w = mountAuthenticated()
+        await flushPromises()
+
+        const bar = w.findComponent(RecipeQuickActionBar)
+        expect(bar.exists()).toBe(true)
+        expect(bar.props('target')).toBeInstanceOf(HTMLElement)
+        expect(bar.props('recipe')).toMatchObject({ id: 1, name: 'Test Recipe' })
+    })
+
+    it('has no action bar on a desktop, where the layout keeps its actions in view', async () => {
+        setTestDisplay({ mobileBreakpoint: 0 })
+        const w = mountAuthenticated()
+        await flushPromises()
+
+        expect(w.findComponent(RecipeQuickActionBar).exists()).toBe(false)
     })
 })
 
