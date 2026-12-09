@@ -6,6 +6,7 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { setTestDisplay } from '@/__tests__/testDisplay'
 import RecipeQuickActionBar from '@/components/display/RecipeQuickActionBar.vue'
+import StepIngredientsSheet from '@/components/display/StepIngredientsSheet.vue'
 import { makeRecipe, makeStep, makeIngredient, makeFood, makeUnit, makeKeyword, makeUserPreference, makeSpace } from '@/__tests__/factories'
 
 vi.mock('@/openapi', async (importOriginal) => ({
@@ -327,6 +328,42 @@ describe('photo edit icon overlay on the hero image (#10 follow-up)', () => {
         expect(bar.exists()).toBe(true)
         expect(bar.props('target')).toBeInstanceOf(HTMLElement)
         expect(bar.props('recipe')).toMatchObject({ id: 1, name: 'Test Recipe' })
+    })
+
+    // reading a step's instructions on a phone its ingredients have scrolled out of view above: a button brings them back, in a sheet
+    describe('ingredients of the current step (phone)', () => {
+        const withIngredients = () => makeRecipe({
+            id: 1, name: 'Test Recipe', servings: 4,
+            steps: [makeStep({ ingredients: [makeIngredient({ food: makeFood({ name: 'Flour' }) })] })],
+        })
+
+        it('has a button for them, which opens the sheet', async () => {
+            setTestDisplay({ mobileBreakpoint: 9999 })
+            const w = mountAuthenticated(withIngredients())
+            await flushPromises()
+            expect(w.findComponent(StepIngredientsSheet).props('modelValue')).toBe(false)
+
+            await w.get('[data-test="step-ingredients-button"]').trigger('click')
+
+            expect(w.findComponent(StepIngredientsSheet).props('modelValue')).toBe(true)
+            expect(w.findComponent(StepIngredientsSheet).props('steps')).toHaveLength(1)
+        })
+
+        it('has none on a desktop, where the ingredients sit beside the instructions', async () => {
+            setTestDisplay({ mobileBreakpoint: 0 })
+            const w = mountAuthenticated(withIngredients())
+            await flushPromises()
+
+            expect(w.find('[data-test="step-ingredients-button"]').exists()).toBe(false)
+        })
+
+        it('has none when no step has ingredients', async () => {
+            setTestDisplay({ mobileBreakpoint: 9999 })
+            const w = mountAuthenticated()
+            await flushPromises()
+
+            expect(w.find('[data-test="step-ingredients-button"]').exists()).toBe(false)
+        })
     })
 
     it('has no action bar on a desktop, where the layout keeps its actions in view', async () => {

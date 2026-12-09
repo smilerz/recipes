@@ -162,10 +162,23 @@
             <steps-overview :steps="recipe.steps" :ingredient-factor="ingredientFactor" @scale="(factor: number) => {servings = (recipe.servings ?? 1) * factor}"></steps-overview>
         </v-card>
 
-        <v-card class="mt-1" v-for="(step, index) in recipe.steps" :key="step.id">
+        <v-card class="mt-1" v-for="(step, index) in recipe.steps" :key="step.id" :ref="(el: any) => setStepElement(el, index)">
             <step-view v-model="recipe.steps[index]" :step-number="index+1" :ingredientFactor="ingredientFactor"
                        @scale="(factor: number) => {servings = (recipe.servings ?? 1) * factor}"></step-view>
         </v-card>
+
+        <!-- on a phone a step's ingredients are above its instructions, out of view while they are read: a button brings them back in a sheet. It
+             follows the scroll like the bars, and goes with the steps (it scrolls off after the last one) -->
+        <template v-if="mobile && hasStepIngredients && !useUserPreferenceStore().isPrintMode">
+            <scroll-floating-bar>
+                <div class="d-flex justify-end pa-3">
+                    <v-btn data-test="step-ingredients-button" icon="fa-solid fa-list-ul" color="primary" size="large" elevation="4"
+                           :aria-label="$t('Ingredients')" @click="ingredientsSheet = true"></v-btn>
+                </div>
+            </scroll-floating-bar>
+            <step-ingredients-sheet v-model="ingredientsSheet" v-model:step-index="currentStep" :steps="recipe.steps" :ingredient-factor="ingredientFactor"
+                                    @scale="(factor: number) => {servings = (recipe.servings ?? 1) * factor}"></step-ingredients-sheet>
+        </template>
 
         <property-view v-model="recipe" :ingredientFactor="ingredientFactor"></property-view>
 
@@ -230,6 +243,9 @@ import StepsOverview from "@/components/display/StepsOverview.vue";
 import RecipeActivity from "@/components/display/RecipeActivity.vue";
 import RecipeContextMenu from "@/components/inputs/RecipeContextMenu.vue";
 import RecipeQuickActionBar from "@/components/display/RecipeQuickActionBar.vue";
+import StepIngredientsSheet from "@/components/display/StepIngredientsSheet.vue";
+import ScrollFloatingBar from "@/components/common/ScrollFloatingBar.vue";
+import {useCurrentStep} from "@/composables/useCurrentStep";
 import RecipePlannedChip from "@/components/display/RecipePlannedChip.vue";
 import KeywordsComponent from "@/components/display/KeywordsBar.vue";
 import RecipeImage from "@/components/display/RecipeImage.vue";
@@ -270,6 +286,16 @@ const servings = ref(props.servings ?? recipe.value.servings ?? 1)
 const showFullRecipeName = ref(false)
 // the recipe's name row on a phone: the action bar is there once it has scrolled out of view
 const nameRow = ref<HTMLElement | null>(null)
+
+// the phone's ingredients button: the step the reader is in, and the sheet of its ingredients
+const stepElements = ref<(HTMLElement | null)[]>([])
+const {current: currentStep} = useCurrentStep(stepElements)
+const ingredientsSheet = ref(false)
+const hasStepIngredients = computed(() => (recipe.value.steps ?? []).some(step => step.ingredients?.length))
+
+function setStepElement(component: any, index: number) {
+    stepElements.value[index] = component?.$el ?? null
+}
 
 const deviceSettings = useUserPreferenceStore().deviceSettings
 
