@@ -14,9 +14,7 @@
                 <template v-if="form.bookingConfirmEntry.value.expires">
                     <p class="text-disabled mt-4">{{ $t('Expires') }}</p>
                     <p>
-                        <v-chip label :color="(DateTime.fromJSDate(form.bookingConfirmEntry.value.expires) < DateTime.now() ? 'error' : 'success')">
-                            {{ DateTime.fromJSDate(form.bookingConfirmEntry.value.expires).toLocaleString(DateTime.DATE_MED) }}
-                        </v-chip>
+                        <expiry-chip size="default" :expires="form.bookingConfirmEntry.value.expires"></expiry-chip>
                     </p>
                 </template>
             </v-card-text>
@@ -34,9 +32,7 @@
             <template v-if="form.bookingConfirmEntry.value.expires">
                 <p class="text-disabled mt-4">{{ $t('Expires') }}</p>
                 <p>
-                    <v-chip label :color="(DateTime.fromJSDate(form.bookingConfirmEntry.value.expires) < DateTime.now() ? 'error' : 'success')">
-                        {{ DateTime.fromJSDate(form.bookingConfirmEntry.value.expires).toLocaleString(DateTime.DATE_MED) }}
-                    </v-chip>
+                    <expiry-chip size="default" :expires="form.bookingConfirmEntry.value.expires"></expiry-chip>
                 </p>
             </template>
         </template>
@@ -60,6 +56,7 @@
 </template>
 
 <script setup lang="ts">
+import ExpiryChip from '@/components/display/ExpiryChip.vue'
 import {DateTime} from "luxon";
 import {ingredientToString} from "@/utils/model_utils.ts";
 import type {Ingredient} from "@/openapi";

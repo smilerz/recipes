@@ -38,9 +38,7 @@
                                 <span v-if="item.subLocation" class="text-body-medium text-disabled">· {{ item.subLocation }}</span>
                             </td>
                             <td>
-                                <v-chip v-if="effectiveExpires(item)" size="small" label :color="expiryColor(expiryStatus(effectiveExpires(item), now))">
-                                    {{ expiryDateLabel(effectiveExpires(item)!) }}
-                                </v-chip>
+                                <expiry-chip v-if="effectiveExpires(item)" :expires="effectiveExpires(item)" :now="now"></expiry-chip>
                                 <span v-else class="text-disabled">—</span>
                                 <v-chip v-if="item.openedAt" size="x-small" variant="tonal" color="warning" class="ms-1" closable
                                         :data-test="`opened-chip-${item.id}`" @click:close="unopenLot(item)">
@@ -72,9 +70,7 @@
                             {{ qtyLabel(item) }} · {{ item.inventoryLocation.name }}
                         </v-list-item-subtitle>
                         <template #append>
-                            <v-chip v-if="effectiveExpires(item)" size="small" label class="me-2" :color="expiryColor(expiryStatus(effectiveExpires(item), now))">
-                                {{ expiryDateLabel(effectiveExpires(item)!) }}
-                            </v-chip>
+                            <expiry-chip :expires="effectiveExpires(item)" :now="now" class="me-2"></expiry-chip>
                             <v-chip v-if="item.openedAt" size="x-small" variant="tonal" color="warning" class="me-2" closable
                                     :data-test="`opened-chip-${item.id}`" @click:close="unopenLot(item)">
                                 {{ t('Opened') }} {{ expiryDateLabel(item.openedAt) }}
@@ -103,6 +99,7 @@
 </template>
 
 <script setup lang="ts">
+import ExpiryChip from '@/components/display/ExpiryChip.vue'
 
 import {ApiApi, ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
 import {computed, PropType, ref, watch} from "vue";

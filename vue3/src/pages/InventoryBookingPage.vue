@@ -29,9 +29,7 @@
                                         <v-card-text>
                                             <v-chip size="small" label color="warning" class="me-2" prepend-icon="fa-solid fa-barcode">{{inventoryEntry.code}}</v-chip>
                                             <v-chip size="small" label color="info" class="me-2" :prepend-icon="TInventoryLocation.icon">{{inventoryEntry.inventoryLocation.name}}</v-chip>
-                                            <v-chip size="small" label :color="(DateTime.fromJSDate(inventoryEntry.expires) < DateTime.now() ? 'error' : 'success')" v-if="inventoryEntry.expires">
-                                                {{ DateTime.fromJSDate(inventoryEntry.expires).toLocaleString(DateTime.DATE_MED) }}
-                                            </v-chip>
+                                            <expiry-chip :expires="inventoryEntry.expires"></expiry-chip>
                                         </v-card-text>
                                     </v-card>
                                 </template>
@@ -72,15 +70,11 @@
                                 {{ ingredientToString({food: item.food, unit: item.unit, amount: item.amount} as Ingredient) }} <br/>
                                 <v-chip size="small" label color="warning" class="me-2" prepend-icon="fa-solid fa-barcode">{{item.code}}</v-chip>
                                     <v-chip size="small" label color="info" class="me-2" :prepend-icon="TInventoryLocation.icon">{{item.inventoryLocation.name}}</v-chip>
-                                    <v-chip size="small" label :color="(DateTime.fromJSDate(item.expires) < DateTime.now() ? 'error' : 'success')" v-if="item.expires">
-                                        {{ DateTime.fromJSDate(item.expires).toLocaleString(DateTime.DATE_MED) }}
-                                    </v-chip>
+                                    <expiry-chip :expires="item.expires"></expiry-chip>
                             </template>
                             <template #item.expires="{item}">
                                 <template v-if="item.expires ">
-                                    <v-chip size="small" label :color="(DateTime.fromJSDate(item.expires) < DateTime.now() ? 'error' : 'success')">
-                                        {{ DateTime.fromJSDate(item.expires).toLocaleString(DateTime.DATE_MED) }}
-                                    </v-chip>
+                                    <expiry-chip :expires="item.expires"></expiry-chip>
                                 </template>
                             </template>
                             <template #item.inventoryLocation="{ item }">
@@ -130,6 +124,7 @@
 </template>
 
 <script setup lang="ts">
+import ExpiryChip from '@/components/display/ExpiryChip.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 
