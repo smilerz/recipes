@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {h, nextTick} from 'vue'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
+import {VBtn} from 'vuetify/components'
 import DialogActions from '@/components/dialogs/DialogActions.vue'
 import {setTestDisplay} from '../testDisplay'
 import {makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
@@ -25,6 +26,18 @@ beforeEach(() => {
 afterEach(removeScroller)
 
 describe('DialogActions', () => {
+    // card actions make their buttons plain text by default, so a footer button's look depended on whether its dialog remembered a variant
+    it('fills a button that says nothing about its variant, and leaves one that does as it is', () => {
+        const w = mount(DialogActions, {
+            slots: {default: () => [h(VBtn, {class: 'save', color: 'save'}, () => 'Save'), h(VBtn, {class: 'dismiss', variant: 'tonal'}, () => 'Cancel')]},
+            attachTo: scrollerHost(),
+            global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})]},
+        })
+
+        expect(w.get('.save').classes()).toContain('v-btn--variant-flat')
+        expect(w.get('.dismiss').classes()).toContain('v-btn--variant-tonal')
+    })
+
     it('shows the buttons it is given in a bar at the bottom of the dialog', () => {
         const w = mountActions()
         expect(w.find('.chrome-bar--bottom .v-card-actions .cancel').exists()).toBe(true)

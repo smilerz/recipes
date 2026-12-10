@@ -28,6 +28,11 @@
                    :to="{name: 'ModelDeletePage', params: {model: modelClass.model.name, id: props.editingObject.id!}}" :disabled="loading">{{ $t('Delete') }}
             </v-btn>
 
+            <template v-if="dialog">
+                <v-spacer></v-spacer>
+                <v-btn class="dialog-dismiss" variant="tonal" @click="closeDialog()">{{ $t('Cancel') }}</v-btn>
+            </template>
+
             <v-btn color="save" prepend-icon="$create" @click="emit('save')" v-if="!isUpdate && !modelClass.model.disableCreate" :loading="loading">{{ $t('Create') }}</v-btn>
             <v-btn color="save" prepend-icon="$save" @click="emit('save')" v-if="isUpdate && !modelClass.model.disableUpdate" :loading="loading"> {{ $t('Save') }}</v-btn>
         </dialog-actions>

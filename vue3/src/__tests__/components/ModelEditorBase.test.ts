@@ -212,3 +212,29 @@ describe('ModelEditorBase header and footer bars', () => {
     })
 })
 
+// an editor in a dialog is left the same way as any other dialog: the header's close button and a neutral Cancel
+describe('ModelEditorBase footer in a dialog', () => {
+    const labels = (w: Awaited<ReturnType<typeof mountBase>>) => w.findAll('.v-card-actions .v-btn').map(b => b.text())
+
+    it('has Delete apart at the left, then Cancel and Save', async () => {
+        const w = await mountBase({dialog: true})
+
+        expect(labels(w)).toEqual(['Delete', 'Cancel', 'Save'])
+        expect(w.get('.dialog-dismiss').classes()).toContain('v-btn--variant-tonal')
+    })
+
+    it('closes from Cancel as it does from the header', async () => {
+        const w = await mountBase({dialog: true})
+
+        await w.get('.dialog-dismiss').trigger('click')
+        await flushPromises()
+
+        expect(w.emitted('close')).toHaveLength(1)
+    })
+
+    it('has no Cancel on a page of its own: there is no dialog to leave', async () => {
+        const w = await mountBase({dialog: false})
+
+        expect(labels(w)).not.toContain('Cancel')
+    })
+})

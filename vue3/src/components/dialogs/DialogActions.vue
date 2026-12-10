@@ -1,7 +1,10 @@
 <template>
     <scroll-chrome-bar edge="bottom">
         <v-card-actions class="dialog-actions">
-            <slot></slot>
+            <!-- card actions default their buttons to plain text: here every button is filled unless it says otherwise -->
+            <v-defaults-provider :defaults="{VBtn: {variant: 'flat'}}">
+                <slot></slot>
+            </v-defaults-provider>
         </v-card-actions>
     </scroll-chrome-bar>
 </template>
@@ -12,6 +15,7 @@
  * the scrolling dialog and, on mobile, collapses to one small button while the content scrolls down (it is always full at the very
  * bottom, so Save is reachable at the end of the content).
  */
+import {VDefaultsProvider} from 'vuetify/components'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 </script>
 
