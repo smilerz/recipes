@@ -62,7 +62,6 @@
 
         <template #actions>
             <v-spacer></v-spacer>
-            <v-btn variant="text" @click="showDialog = false">{{ $t('Cancel') }}</v-btn>
             <v-btn color="save" variant="flat" :loading="saving" :disabled="checkedCount === 0" @click="confirm">
                 {{ $t('StockUp') }} ({{ checkedCount }})
             </v-btn>

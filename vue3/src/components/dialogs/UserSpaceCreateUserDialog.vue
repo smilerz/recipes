@@ -11,7 +11,6 @@
         </v-form>
 
         <template #actions>
-            <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
             <v-btn color="create" :loading="loading" :disabled="!canSubmit" data-test="create-user-submit" @click="createUser">{{ $t('Create') }}</v-btn>
         </template>
     </dialog-shell>

@@ -10,7 +10,6 @@
             <slot name="actions-start" :value="mutableNumber" :set="setNumber"></slot>
             <v-spacer></v-spacer>
             <!-- nothing is applied until Save, so leaving is Cancel -->
-            <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
             <v-btn color="save" prepend-icon="$save" @click="emit('confirm', mutableNumber); dialog=false">{{ $t('Save') }}</v-btn>
         </template>
     </dialog-shell>

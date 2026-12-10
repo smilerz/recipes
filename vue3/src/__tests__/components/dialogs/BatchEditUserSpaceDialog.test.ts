@@ -73,20 +73,20 @@ describe('BatchEditUserSpaceDialog', () => {
         expect(wrapper.emitted('change')).toBeUndefined()
     })
 
-    it('disables Cancel and shows Update as busy while the update runs', async () => {
+    it('shows Update as busy while the update runs', async () => {
         apiMock.apiUserSpaceBatchUpdateUpdate.mockReturnValue(new Promise(() => {}))
         const wrapper = await mountOpenDialog()
 
         await button(wrapper, 'Update').trigger('click')
 
-        expect((button(wrapper, 'Cancel').element as HTMLButtonElement).disabled).toBe(true)
         expect(button(wrapper, 'Update').classes()).toContain('v-btn--loading')
     })
 
-    it('closes from Cancel without updating anything', async () => {
+    it('closes from its close button without updating anything', async () => {
         const wrapper = await mountOpenDialog()
 
-        await button(wrapper, 'Cancel').trigger('click')
+        expect(button(wrapper, 'Cancel')).toBeUndefined()
+        await wrapper.get('.v-card-title button').trigger('click')
 
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
         expect(apiMock.apiUserSpaceBatchUpdateUpdate).not.toHaveBeenCalled()

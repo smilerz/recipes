@@ -62,6 +62,11 @@ const STRICT: Rule[] = [
         count: text => count(text, /window\.confirm\(/g),
     },
     {
+        name: 'a Cancel button in a dialog shell',
+        advice: 'a dialog has its close button in the header (and Escape, and a click outside): do not add Cancel beside the action; a confirmation (ActionConfirmDialog) and an inline edit mode, which have no header close, keep theirs',
+        count: text => (section(text, 'template').includes('<dialog-shell') ? count(section(text, 'template'), /\$t\('Cancel'\)/g) : 0),
+    },
+    {
         name: 'a raw v-pagination',
         advice: 'a list pages with PaginationBar (first, previous, the range, next, last), not numbered pages',
         count: text => count(section(text, 'template'), /<v-pagination/g),
@@ -71,6 +76,7 @@ const VENDORED_MARKDOWN = 'a vendored copy of the GitHub markdown stylesheet (it
 const DARK_OVERRIDES = 'the dark-theme overrides of third-party widgets, which the design rules put in Tandoor.vue'
 const CALENDAR_THEME = 'the theme stylesheet of the calendar widget'
 const EXCEPTIONS: Record<string, Record<string, string>> = {
+    'a Cancel button in a dialog shell': {'pages/SearchPage.vue': 'the Cancel of the saved-search edit mode, which is inline on the page, not a dialog (the page also hosts dialogs)'},
     'a raw v-pagination': {'pages/BookViewPage.vue': 'a book: the pages are to be turned, so numbered pages are its metaphor'},
     'a hex colour': {
         'components/inputs/StepMarkdownEditor.vue': VENDORED_MARKDOWN,

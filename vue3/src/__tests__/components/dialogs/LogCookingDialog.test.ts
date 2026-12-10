@@ -83,7 +83,7 @@ describe('LogCookingDialog', () => {
         expect((button(wrapper, 'Save').element as HTMLButtonElement).disabled).toBe(false)
     })
 
-    it('disables Save and the comment while the log is being saved, and Cancel closes without saving', async () => {
+    it('disables Save and the comment while the log is being saved, and the close button closes without saving', async () => {
         apiMock.apiCookLogCreate.mockReturnValue(new Promise(() => {}))
         const wrapper = mountDialog()
 
@@ -92,7 +92,8 @@ describe('LogCookingDialog', () => {
         expect((button(wrapper, 'Save').element as HTMLButtonElement).disabled).toBe(true)
         expect((wrapper.find('textarea').element as HTMLTextAreaElement).disabled).toBe(true)
 
-        await button(wrapper, 'Cancel').trigger('click')
+        expect(button(wrapper, 'Cancel')).toBeUndefined()
+        await wrapper.get('.v-card-title button').trigger('click')
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
         expect(apiMock.apiCookLogCreate).toHaveBeenCalledTimes(1)
     })

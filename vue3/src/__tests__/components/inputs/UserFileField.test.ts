@@ -128,7 +128,7 @@ describe('UserFileField dialog tabs and footer', () => {
         expect(w.get('.chrome-bar--top').findAll('.v-tab').map(t => t.text())).toEqual(['Preview', 'New', 'Search'])
     })
 
-    it('offers Download, Crop, Remove, Delete and Close on the preview of a file, and Cancel and Save while cropping', async () => {
+    it('offers Download, Crop, Remove, Delete and Close on the preview of a file, and only Save while cropping', async () => {
         const w = mountOpen(file)
         ;(w.vm as any).dialog = true
         ;(w.vm as any).tab = 'preview'
@@ -139,15 +139,15 @@ describe('UserFileField dialog tabs and footer', () => {
         await w.get('.chrome-bar--bottom').findAll('.v-btn')[1].trigger('click')
         await flushPromises()
 
-        expect(footerButtons(w)).toEqual(['Cancel', 'Save'])
+        expect(footerButtons(w)).toEqual(['Save'])
     })
 
-    it('offers Cancel and Save for a new file, and Close while searching', async () => {
+    it('offers Save alone for a new file, and Close while searching', async () => {
         const w = mountOpen(null)
         ;(w.vm as any).dialog = true
         ;(w.vm as any).tab = 'new'
         await flushPromises()
-        expect(footerButtons(w)).toEqual(['Cancel', 'Save'])
+        expect(footerButtons(w)).toEqual(['Save'])
 
         ;(w.vm as any).tab = 'search'
         await flushPromises()

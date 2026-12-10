@@ -98,16 +98,16 @@ describe('RecipeScalingDialog', () => {
         expect(titleOf(wrapper)).toBe('Skalieren')
     })
 
-    it('has Reset on the left and Cancel and Save on the right, like the plain scaling dialog', () => {
-        expect(mountDialog().findAll('.v-card-actions button').map(b => b.text())).toEqual(['Reset', 'Cancel', 'Save'])
+    it('has Reset on the left and Save on the right, like the plain scaling dialog', () => {
+        expect(mountDialog().findAll('.v-card-actions button').map(b => b.text())).toEqual(['Reset', 'Save'])
     })
 
-    it('Cancel leaves without confirming the number', async () => {
+    it('the close button leaves without confirming the number', async () => {
         const w = mountDialog({servings: 4}, 4)
         await flushPromises()
         await w.find('[data-test="scale-double"]').trigger('click')
 
-        await button(w, 'Cancel').trigger('click')
+        await w.findComponent({name: 'VClosableCardTitle'}).vm.$emit('update:modelValue', false)
 
         expect(w.emitted('confirm')).toBeUndefined()
     })
@@ -129,14 +129,14 @@ describe('RecipeScalingDialog', () => {
     const OpenableDialog = defineComponent({name: 'OpenableDialog', props: ['modelValue'], emits: ['update:modelValue'], template: '<div class="openable"><slot v-if="modelValue" /></div>'})
     const setOpen = async (w: ReturnType<typeof mount>, open: boolean) => { await w.findComponent(OpenableDialog).vm.$emit('update:modelValue', open); await flushPromises() }
 
-    it('starts over, servings and diameter, when it is opened again after Cancel', async () => {
+    it('starts over, servings and diameter, when it is opened again after the close button', async () => {
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Cancel: 'Cancel', Save: 'Save', Reset: 'Reset', Diameter: 'Diameter'}}, missingWarn: false, fallbackWarn: false})
         const w = mount(RecipeScalingDialog, {attachTo: document.body, props: {recipe: {servings: 4, diameter: 20, diameterText: 'cm'} as any, number: 4, title: 'Servings'}, global: {plugins: [i18n], stubs: {VDialog: OpenableDialog, VClosableCardTitle: true}}})
         wrapper = w
         await setOpen(w, true)
         await diameterField(w).vm.$emit('update:modelValue', 40)
         expect(w.findComponent(ScalableNumberInput).props('modelValue')).toBe(16)
-        await button(w, 'Cancel').trigger('click')
+        await w.findComponent({name: 'VClosableCardTitle'}).vm.$emit('update:modelValue', false)
         await setOpen(w, false)
 
         await setOpen(w, true)

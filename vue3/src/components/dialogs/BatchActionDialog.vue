@@ -3,7 +3,6 @@
         <slot></slot>
 
         <template #actions>
-            <v-btn variant="text" :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
             <v-btn :color="props.submitColor" :prepend-icon="props.submitIcon || undefined" :loading="loading" :disabled="props.submitDisabled" @click="run()">
                 {{ props.submitLabel || $t('Update') }}
             </v-btn>

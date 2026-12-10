@@ -9,7 +9,6 @@
 
         <template #actions>
             <v-spacer></v-spacer>
-            <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
             <v-btn color="create" prepend-icon="$create" @click="logCooking()" :disabled="loading">
                 {{ $t('Save') }}
             </v-btn>

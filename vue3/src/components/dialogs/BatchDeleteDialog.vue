@@ -26,7 +26,6 @@
         <p class="font-italic text-disabled">{{$t('BatchDeleteHelp')}}</p>
 
         <template #actions>
-            <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
             <v-btn color="delete" @click="deleteAll()" :loading="loading">{{ $t('Delete_All') }}</v-btn>
         </template>
     </dialog-shell>

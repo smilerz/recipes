@@ -36,7 +36,6 @@
 
             <template #actions>
                 <v-btn color="save" prepend-icon="$save" @click="uploadImage()" :loading="uploading">{{ $t('Save') }}</v-btn>
-                <v-btn @click="showUpload = false">{{ $t('Cancel') }}</v-btn>
             </template>
         </dialog-shell>
 
@@ -50,7 +49,6 @@
             <template #actions>
                 <v-btn color="save" prepend-icon="$save" @click="importSelectedSourceImages"
                        :loading="sourceLoading" :disabled="selectedSourceImages.length === 0">{{ $t('Save') }}</v-btn>
-                <v-btn @click="showSourceImport = false">{{ $t('Cancel') }}</v-btn>
             </template>
         </dialog-shell>
 
@@ -64,7 +62,6 @@
 
             <template #actions>
                 <v-btn color="save" prepend-icon="$save" @click="saveCrop()" :loading="uploading">{{ $t('Save') }}</v-btn>
-                <v-btn @click="cropDialog = false">{{ $t('Cancel') }}</v-btn>
             </template>
         </dialog-shell>
 

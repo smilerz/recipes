@@ -1,6 +1,6 @@
 /**
  * BatchActionDialog is the container of a dialog that applies one action to a batch of selected items (batch edit, add to meal plan):
- * it owns the shell, the Cancel and submit buttons and what happens around the action. The dialog supplies its fields and the action.
+ * it owns the shell, the submit button and what happens around the action. The dialog supplies its fields and the action.
  * On success it says so, closes and reports the change; on failure it says why, stays open so the user can retry, and reports nothing.
  */
 import {beforeEach, describe, expect, it, vi} from 'vitest'
@@ -88,18 +88,17 @@ describe('BatchActionDialog', () => {
         expect(addError).toHaveBeenCalledWith(ErrorMessageType.CREATE_ERROR, failure)
     })
 
-    it('shows the submit button as busy and disables Cancel while the action runs, and not before or after', async () => {
+    it('shows the submit button as busy while the action runs, and not before or after', async () => {
         let finish: () => void = () => {}
         const wrapper = mountDialog({submit: () => new Promise<void>(resolve => { finish = resolve })})
         expect(button(wrapper, 'Update').classes()).not.toContain('v-btn--loading')
 
         await button(wrapper, 'Update').trigger('click')
         expect(button(wrapper, 'Update').classes()).toContain('v-btn--loading')
-        expect(button(wrapper, 'Cancel').attributes('disabled')).toBeDefined()
 
         finish()
         await flushPromises()
-        expect(button(wrapper, 'Cancel').attributes('disabled')).toBeUndefined()
+        expect(button(wrapper, 'Update').classes()).not.toContain('v-btn--loading')
     })
 
     it('cannot be submitted while told it is not ready', async () => {
@@ -112,12 +111,13 @@ describe('BatchActionDialog', () => {
         expect(submit).not.toHaveBeenCalled()
     })
 
-    it('labels the submit button as told, and closes from Cancel without running the action', async () => {
+    it('labels the submit button as told, and closes from its close button without running the action', async () => {
         const submit = vi.fn().mockResolvedValue(undefined)
         const wrapper = mountDialog({submit, submitLabel: 'Add'})
 
         expect(button(wrapper, 'Update')).toBeUndefined()
-        await button(wrapper, 'Cancel').trigger('click')
+        expect(button(wrapper, 'Cancel')).toBeUndefined()
+        await wrapper.get('.v-card-title button').trigger('click')
 
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
         expect(submit).not.toHaveBeenCalled()

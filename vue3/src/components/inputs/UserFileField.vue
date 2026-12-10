@@ -93,7 +93,6 @@
         <!-- what the dialog offers depends on the tab -->
         <template #actions>
             <template v-if="tab === 'preview' && recropActive">
-                <v-btn @click="recropActive = false">{{ $t('Cancel') }}</v-btn>
                 <v-btn color="save" prepend-icon="$save" @click="saveRecrop()" :loading="uploading">{{ $t('Save') }}</v-btn>
             </template>
             <template v-else-if="tab === 'preview'">
@@ -104,7 +103,6 @@
                 <v-btn @click="dialog = false">{{ $t('Close') }}</v-btn>
             </template>
             <template v-else-if="tab === 'new'">
-                <v-btn @click="dialog = false">{{ $t('Cancel') }}</v-btn>
                 <v-btn color="save" prepend-icon="$save" @click="uploadFile()" :loading="uploading">{{ $t('Save') }}</v-btn>
             </template>
             <template v-else>

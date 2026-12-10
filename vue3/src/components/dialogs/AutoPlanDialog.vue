@@ -25,7 +25,6 @@
         </v-form>
 
         <template #actions>
-            <v-btn @click="dialog = false">{{ $t('Cancel') }}</v-btn>
             <v-btn color="create" prepend-icon="fa-solid fa-person-running" @click="doAutoPlan()" :loading="loading">{{ $t('Create') }}</v-btn>
         </template>
     </dialog-shell>
