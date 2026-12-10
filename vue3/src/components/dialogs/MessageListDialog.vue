@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="listDialog" max-width="70vw" min-height="80vh" :activator="activator" :title="$t('Messages')">
+    <dialog-shell v-model="listDialog" dismiss="close" max-width="70vw" min-height="80vh" :activator="activator" :title="$t('Messages')">
         <h4>Filter</h4>
 
         <v-text-field
@@ -68,14 +68,12 @@
         </v-data-table>
 
         <template #actions>
-            <v-spacer></v-spacer>
             <v-btn @click="useMessageStore().deleteAllMessages()" color="delete">{{$t('Delete_All')}}</v-btn>
             <!--<v-btn @click="addTestMessage()" color="warning">{{$t('Add')}}</v-btn>-->
-            <v-btn @click="listDialog = false">{{ $t('Close')}}</v-btn>
         </template>
     </dialog-shell>
 
-    <dialog-shell v-model="showDetailDialog" max-width="50vw">
+    <dialog-shell v-model="showDetailDialog" dismiss="close" max-width="50vw">
         <template #title>
             {{$t('Created')}} <small>{{ DateTime.fromSeconds(detailItem.createdAt).toLocaleString(DateTime.DATETIME_MED) }}</small>
         </template>
@@ -93,15 +91,6 @@
 
         <v-label class="mt-2">{{ $t('Information')}}</v-label>
         <pre style="white-space: pre-wrap;" v-if="detailItem.data != null">{{ detailItem.data }}</pre>
-
-        <template #actions>
-            <v-spacer></v-spacer>
-
-            <v-btn
-                text="Close Dialog"
-                @click="showDetailDialog = false"
-            ></v-btn>
-        </template>
     </dialog-shell>
 
 </template>

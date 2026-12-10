@@ -72,27 +72,27 @@ describe('NumberScalerDialog', () => {
         expect(w.emitted('change')?.at(-1)).toEqual([2])
     })
 
-    // the footer: nothing is applied until Save; the way out without it is the header's close button (there is no Cancel), and extras such as Reset sit on the left
+    // the footer: nothing is applied until Save, so the way out is Cancel (not "Close"), and extras such as Reset sit on the left
     const footer = (w: ReturnType<typeof mount>) => w.findAll('.v-card-actions button').map(b => b.text())
 
-    it('offers Save alone, with no Cancel and no Close', () => {
-        expect(footer(mountDialog())).toEqual(['Save'])
+    it('offers Cancel and Save, in that order, and no Close', () => {
+        expect(footer(mountDialog())).toEqual(['Cancel', 'Save'])
     })
 
-    it('the close button leaves without confirming the number', async () => {
+    it('Cancel leaves without confirming the number', async () => {
         const w = mountDialog({number: 4})
         await flushPromises()
         await w.find('[data-test="scale-double"]').trigger('click')
 
-        await w.findComponent({name: 'VClosableCardTitle'}).vm.$emit('update:modelValue', false)
+        await w.findAll('.v-card-actions button').find(b => b.text() === 'Cancel')!.trigger('click')
 
         expect(w.emitted('confirm')).toBeUndefined()
     })
 
-    it('puts extra buttons from its actions-start slot on the left, before Save', () => {
+    it('puts extra buttons from its actions-start slot on the left, before Cancel and Save', () => {
         const w = mountDialog({}, {'actions-start': '<template #actions-start><button data-test="extra">Reset</button></template>'})
 
-        expect(footer(w)).toEqual(['Reset', 'Save'])
+        expect(footer(w)).toEqual(['Reset', 'Cancel', 'Save'])
     })
 
     it('shows extra content from its extra slot, which can read and set the number', async () => {
@@ -117,12 +117,12 @@ describe('NumberScalerDialog', () => {
     const setOpen = async (w: ReturnType<typeof mount>, open: boolean) => { await w.findComponent(OpenableDialog).vm.$emit('update:modelValue', open); await flushPromises() }
 
     // what was changed and then cancelled must not come back the next time the dialog opens
-    it('starts over from the current number when it is opened again after the close button', async () => {
+    it('starts over from the current number when it is opened again after Cancel', async () => {
         const w = mountOpenable({number: 4})
         await setOpen(w, true)
         await w.find('[data-test="scale-double"]').trigger('click')
         expect(w.find('input').element.value).toBe('8.00')
-        await w.findComponent({name: 'VClosableCardTitle'}).vm.$emit('update:modelValue', false)
+        await w.findAll('.v-card-actions button').find(b => b.text() === 'Cancel')!.trigger('click')
         await setOpen(w, false)
 
         await setOpen(w, true)

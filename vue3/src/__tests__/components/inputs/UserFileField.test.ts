@@ -128,26 +128,26 @@ describe('UserFileField dialog tabs and footer', () => {
         expect(w.get('.chrome-bar--top').findAll('.v-tab').map(t => t.text())).toEqual(['Preview', 'New', 'Search'])
     })
 
-    it('offers Download, Crop, Remove, Delete and Close on the preview of a file, and only Save while cropping', async () => {
+    it('offers Download, Crop, Remove, Delete and Close on the preview of a file, and Cancel and Save while cropping', async () => {
         const w = mountOpen(file)
         ;(w.vm as any).dialog = true
         ;(w.vm as any).tab = 'preview'
         await flushPromises()
         expect(w.get('.dialog-stub').text()).toContain('Menu.pdf')
-        expect(footerButtons(w)).toEqual(['Download', 'Crop', 'Remove', 'Delete', 'Close'])
+        expect(footerButtons(w)).toEqual(['Close', 'Download', 'Crop', 'Remove', 'Delete'])
 
-        await w.get('.chrome-bar--bottom').findAll('.v-btn')[1].trigger('click')
+        await w.get('.chrome-bar--bottom').findAll('.v-btn')[2].trigger('click')
         await flushPromises()
 
-        expect(footerButtons(w)).toEqual(['Save'])
+        expect(footerButtons(w)).toEqual(['Cancel', 'Save'])
     })
 
-    it('offers Save alone for a new file, and Close while searching', async () => {
+    it('offers Cancel and Save for a new file, and Close while searching', async () => {
         const w = mountOpen(null)
         ;(w.vm as any).dialog = true
         ;(w.vm as any).tab = 'new'
         await flushPromises()
-        expect(footerButtons(w)).toEqual(['Save'])
+        expect(footerButtons(w)).toEqual(['Cancel', 'Save'])
 
         ;(w.vm as any).tab = 'search'
         await flushPromises()

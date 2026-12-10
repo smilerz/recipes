@@ -21,7 +21,7 @@
         </v-card>
     </v-input>
 
-    <dialog-shell v-model="dialog" max-width="1000px" :title="$t('Files')" icon="fa-solid fa-file" :loading="loading">
+    <dialog-shell v-model="dialog" :dismiss="(tab === 'preview' && recropActive) || tab === 'new' ? 'cancel' : 'close'" max-width="1000px" :title="$t('Files')" icon="fa-solid fa-file" :loading="loading">
         <template #toolbar>
             <v-tabs v-model="tab" grow>
                 <v-tab v-if="model?.id" value="preview">{{ $t('Preview') }}</v-tab>
@@ -100,13 +100,9 @@
                 <v-btn v-if="model?.preview" color="info" prepend-icon="fa-solid fa-crop" @click="recropActive = true">{{ $t('Crop') }}</v-btn>
                 <v-btn color="warning" prepend-icon="fa-solid fa-link-slash" @click="model = null">{{ $t('Remove') }}</v-btn>
                 <v-btn color="delete" prepend-icon="$delete" @click="model = null">{{ $t('Delete') }}</v-btn>
-                <v-btn @click="dialog = false">{{ $t('Close') }}</v-btn>
             </template>
             <template v-else-if="tab === 'new'">
                 <v-btn color="save" prepend-icon="$save" @click="uploadFile()" :loading="uploading">{{ $t('Save') }}</v-btn>
-            </template>
-            <template v-else>
-                <v-btn @click="dialog = false">{{ $t('Close') }}</v-btn>
             </template>
         </template>
     </dialog-shell>

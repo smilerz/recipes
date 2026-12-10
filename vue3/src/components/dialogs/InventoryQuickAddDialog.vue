@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="400" persistent :title="title" icon="$pantry">
+    <dialog-shell v-model="dialog" dismiss="none" max-width="400" persistent :title="title" icon="$pantry">
         <!-- Manage mode: existing entries list -->
         <template v-if="isManageMode">
             <div v-if="loadingEntries" class="d-flex justify-center py-2">
@@ -93,7 +93,6 @@
         <expiry-preset-dialog v-model="freezerDialog" v-model:date="freezerDate" />
 
         <template #actions>
-            <v-spacer />
             <v-btn variant="text" @click="isManageMode ? closeManage() : cancel()">
                 {{ $t(isManageMode ? 'Close' : 'Cancel') }}
             </v-btn>

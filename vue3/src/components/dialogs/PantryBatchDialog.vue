@@ -8,7 +8,6 @@
 
         <template #actions>
             <v-btn v-if="mode === 'expires'" color="delete" data-test="batch-clear" @click="emit('confirm', null)">{{ $t('Clear') }}</v-btn>
-            <v-spacer></v-spacer>
             <v-btn color="save" variant="elevated" data-test="batch-confirm" :disabled="mode === 'location' ? !location : !date"
                    @click="emit('confirm', (mode === 'location' ? location : date) ?? null)">{{ $t('Save') }}</v-btn>
         </template>

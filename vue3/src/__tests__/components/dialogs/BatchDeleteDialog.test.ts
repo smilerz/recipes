@@ -29,7 +29,7 @@ describe('BatchDeleteDialog, open', () => {
         return {wrapper, vm, items}
     }
 
-    it('lists each item to delete, with Delete all alone in the footer', async () => {
+    it('lists each item to delete, with Cancel and Delete all in the footer', async () => {
         const {wrapper} = mountOpen()
         await nextTick()
         const rows = wrapper.findAll('.v-list-item')
@@ -37,7 +37,7 @@ describe('BatchDeleteDialog, open', () => {
         expect(rows[0].text()).toContain('Milk')
         expect(rows[1].text()).toContain('Eggs')
         const footer = wrapper.get('.chrome-bar--bottom').text()
-        expect(footer).not.toContain('Cancel')
+        expect(footer).toContain('Cancel')
         expect(footer).toContain('Delete all')
     })
 

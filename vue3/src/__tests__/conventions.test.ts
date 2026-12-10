@@ -63,8 +63,8 @@ const STRICT: Rule[] = [
     },
     {
         name: 'a Cancel button in a dialog shell',
-        advice: 'a dialog has its close button in the header (and Escape, and a click outside): do not add Cancel beside the action; a confirmation (ActionConfirmDialog) and an inline edit mode, which have no header close, keep theirs',
-        count: text => (section(text, 'template').includes('<dialog-shell') ? count(section(text, 'template'), /\$t\('Cancel'\)/g) : 0),
+        advice: 'the shell draws the dismiss button (Cancel or Close, see DialogShell dismiss): do not write one beside the action (a dialog whose own button has to do more than close sets dismiss="none"); a confirmation (ActionConfirmDialog) and an inline edit mode, which have no header close, keep theirs',
+        count: text => (section(text, 'template').includes('<dialog-shell') ? count(section(text, 'template'), /\bt\('Cancel'\)/g) : 0),
     },
     {
         name: 'a raw v-pagination',

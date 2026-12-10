@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" :title="props.title" :sub-title="props.subTitle" :icon="props.icon" :loading="loading">
+    <dialog-shell v-model="dialog" :title="props.title" :sub-title="props.subTitle" :icon="props.icon" :loading="loading" :dismiss-disabled="loading">
         <slot></slot>
 
         <template #actions>

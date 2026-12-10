@@ -15,7 +15,10 @@
                 <slot></slot>
             </v-card-text>
 
-            <dialog-actions v-if="$slots.actions">
+            <dialog-actions v-if="hasFooter">
+                <slot name="actions-start"></slot>
+                <v-spacer></v-spacer>
+                <v-btn v-if="dismissMode !== 'none'" class="dialog-dismiss" variant="tonal" :disabled="props.dismissDisabled" @click="dialog = false">{{ dismissMode === 'close' ? $t('Close') : $t('Cancel') }}</v-btn>
                 <slot name="actions"></slot>
             </dialog-actions>
         </v-card>
@@ -26,13 +29,14 @@
 import {VBottomSheet, VDialog} from 'vuetify/components'
 /**
  * The container for a standard dialog: it owns the v-dialog and its card, a header (title, icon, close), the body and an optional footer.
- * A dialog supplies only its content (default slot) and its buttons (`actions` slot); tabs or a search box that belong to the header go in the
+ * A dialog supplies only its content (default slot) and its buttons (`actions` slot: the main action last; `actions-start` for what sits apart at
+ * the far left, such as a Reset); the shell draws the Cancel (or Close) between them, see `dismiss`; tabs or a search box that belong to the header go in the
  * `toolbar` slot, under the title in the same bar.
  *
  * The card is what scrolls, and the shell hands it to the header and footer bars, which pin to it and, on mobile, step aside while the
  * content scrolls (see ScrollChromeBar). Everything else a v-dialog takes (activator, max-width, persistent, ...) is passed through.
  */
-import {computed, provide, ref, useAttrs} from 'vue'
+import {computed, PropType, provide, ref, useAttrs, useSlots} from 'vue'
 import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
 import DialogActions from '@/components/dialogs/DialogActions.vue'
 import {SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
@@ -50,9 +54,21 @@ const props = defineProps({
     flush: {type: Boolean, default: false},
     /** a bottom sheet instead of a dialog: the same header, body and footer, sliding up from the bottom */
     sheet: {type: Boolean, default: false},
+    /**
+     * The one neutral button that leaves the dialog, drawn beside the actions so no dialog writes its own: `cancel` (a pending action is given up;
+     * the default when the dialog has actions), `close` (nothing is pending: a Close, alone in the footer if there are no actions) or `none` (the
+     * dialog has its own way out). The header's close button is always there as well, unless hide-close.
+     */
+    dismiss: {type: String as PropType<'cancel' | 'close' | 'none'>, default: undefined},
+    /** the dismiss button is not usable (while an action that must not be walked away from runs) */
+    dismissDisabled: {type: Boolean, default: false},
 })
 
 const dialog = defineModel<boolean>({default: false})
+
+const slots = useSlots()
+const dismissMode = computed(() => props.dismiss ?? (slots.actions ? 'cancel' : 'none'))
+const hasFooter = computed(() => !!slots.actions || !!slots['actions-start'] || dismissMode.value !== 'none')
 
 // a scrollable dialog scrolls its body, not its card, which the bars follow: they would silently do nothing
 if (import.meta.env.DEV && useAttrs().scrollable !== undefined) {

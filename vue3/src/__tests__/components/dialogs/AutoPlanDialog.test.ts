@@ -101,15 +101,14 @@ describe('AutoPlanDialog', () => {
         expect(refreshLastUpdatedPeriod).not.toHaveBeenCalled()
     })
 
-    it('shows Create as busy while planning, and the close button closes without planning', async () => {
+    it('shows Create as busy while planning, and Cancel closes without planning', async () => {
         apiMock.apiAutoPlanCreate.mockReturnValue(new Promise(() => {}))
         const wrapper = mountDialog()
 
         await button(wrapper, 'Create').trigger('click')
         expect(button(wrapper, 'Create').classes()).toContain('v-btn--loading')
 
-        expect(button(wrapper, 'Cancel')).toBeUndefined()
-        await wrapper.get('.v-card-title button').trigger('click')
+        await button(wrapper, 'Cancel').trigger('click')
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
         expect(apiMock.apiAutoPlanCreate).toHaveBeenCalledTimes(1)
     })

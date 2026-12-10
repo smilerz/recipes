@@ -1,6 +1,6 @@
 /**
  * The three dialogs of the recipe image editor: add an image, import images from the recipe's source, and crop an image.
- * Whichever way the add-image dialog is closed (its close button, Escape, a click outside), the uploader starts empty next time.
+ * Whichever way the add-image dialog is closed (its close button, Cancel, Escape, a click outside), the uploader starts empty next time.
  * The rest is regression coverage (written after the dialogs moved onto DialogShell, not test-first).
  */
 import {beforeEach, describe, expect, it, vi} from 'vitest'
@@ -90,7 +90,7 @@ describe('RecipeImageEditor dialogs', () => {
         expect(resetSpy).toHaveBeenCalled()
     })
 
-    it('shows the add-image dialog with Save and no Cancel, and its close button closes it', async () => {
+    it('shows the add-image dialog with Save and Cancel, and Cancel closes it', async () => {
         const w = mountEditor()
         ;(w.vm as any).showUpload = true
         await flushPromises()
@@ -98,9 +98,8 @@ describe('RecipeImageEditor dialogs', () => {
 
         expect(dialog.find('.stub-image-editor').exists()).toBe(true)
         expect(button(dialog, 'Save')).toBeDefined()
-        expect(button(dialog, 'Cancel')).toBeUndefined()
 
-        await dialog.get('.v-card-title button').trigger('click')
+        await button(dialog, 'Cancel').trigger('click')
         await flushPromises()
 
         expect(opened(w, 'add_image')).toBeUndefined()
@@ -115,12 +114,12 @@ describe('RecipeImageEditor dialogs', () => {
         expect(dialog.find('.stub-source-picker').exists()).toBe(true)
         expect(button(dialog, 'Save').attributes('disabled')).toBeDefined()
 
-        await dialog.get('.v-card-title button').trigger('click')
+        await button(dialog, 'Cancel').trigger('click')
         await flushPromises()
         expect(opened(w, 'ImportFromSource')).toBeUndefined()
     })
 
-    it('shows the crop dialog with its editor and closes it from its close button', async () => {
+    it('shows the crop dialog with its editor and closes it from Cancel', async () => {
         const w = mountEditor()
         ;(w.vm as any).cropDialog = true
         await flushPromises()
@@ -129,7 +128,7 @@ describe('RecipeImageEditor dialogs', () => {
         expect(dialog.find('.stub-image-editor').exists()).toBe(true)
         expect(button(dialog, 'Save')).toBeDefined()
 
-        await dialog.get('.v-card-title button').trigger('click')
+        await button(dialog, 'Cancel').trigger('click')
         await flushPromises()
         expect(opened(w, 'Crop')).toBeUndefined()
     })

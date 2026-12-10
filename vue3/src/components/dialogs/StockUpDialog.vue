@@ -61,7 +61,6 @@
         <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 
         <template #actions>
-            <v-spacer></v-spacer>
             <v-btn color="save" variant="flat" :loading="saving" :disabled="checkedCount === 0" @click="confirm">
                 {{ $t('StockUp') }} ({{ checkedCount }})
             </v-btn>

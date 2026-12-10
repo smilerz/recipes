@@ -35,7 +35,7 @@
         </v-card-text>
     </v-card>
 
-    <dialog-shell v-model="dialog" max-width="900px" :title="dialogProperty ? `${roundDecimals(dialogProperty.propertyAmountTotal)} ${(dialogProperty.unit != null) ? dialogProperty.unit : ''} ${dialogProperty.name}` : ''" :sub-title="$t('total')" icon="$properties" :loading="loading">
+    <dialog-shell v-model="dialog" dismiss="close" max-width="900px" :title="dialogProperty ? `${roundDecimals(dialogProperty.propertyAmountTotal)} ${(dialogProperty.unit != null) ? dialogProperty.unit : ''} ${dialogProperty.name}` : ''" :sub-title="$t('total')" icon="$properties" :loading="loading">
         <v-list v-if="dialogProperty">
             <v-list-item border v-for="fv in dialogProperty.foodValues" :key="`${dialogProperty.id}_${fv.id}`">
                 <template #prepend>

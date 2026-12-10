@@ -8,7 +8,7 @@
         </v-btn>
     </slot>
 
-    <dialog-shell v-model="dialog"
+    <dialog-shell v-model="dialog" dismiss="close"
                   location-strategy="connected"
                   :max-width="(mobile) ? '100vw': '800px'"
                   :fullscreen="mobile"
@@ -52,7 +52,6 @@
 
         <template #actions>
         <v-btn @click="dialog=false"  :to="{name: 'SearchPage'}" variant="plain" prepend-icon="$search">{{ $t('Advanced') }}</v-btn>
-        <v-btn @click="dialog=false" variant="plain">{{ $t('Close') }}</v-btn>
         </template>
     </dialog-shell>
 </template>

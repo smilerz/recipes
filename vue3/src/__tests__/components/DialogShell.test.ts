@@ -21,13 +21,13 @@ function mountShell(props: Record<string, unknown> = {}, attrs: Record<string, u
         slots: {default: () => h('p', {class: 'body-content'}, 'the body'), ...slots},
         attachTo: document.body,
         global: {
-            plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})],
+            plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More', Cancel: 'Cancel', Close: 'Close'}}, missingWarn: false, fallbackWarn: false})],
             stubs: {VDialog: VDialogStub, VBottomSheet: {inheritAttrs: false, template: '<div class="sheet-stub" v-bind="$attrs"><slot /></div>'}},
         },
     })
 }
 
-const actions = {actions: () => [h('button', {class: 'cancel'}, 'Cancel'), h('button', {class: 'save'}, 'Save')]}
+const actions = {actions: () => [h('button', {class: 'save'}, 'Save')]}
 
 beforeEach(() => {
     setTestDisplay({mobileBreakpoint: 9999})
@@ -159,5 +159,49 @@ describe('DialogShell', () => {
 
         expect(w.find('.sheet-stub').exists()).toBe(false)
         expect(w.find('.dialog-stub').exists()).toBe(true)
+    })
+
+    // the way out of a dialog is one neutral button the shell draws, so no dialog writes (and styles) its own
+    describe('dismiss button', () => {
+        const footerButtons = (w: ReturnType<typeof mountShell>) => w.get('.chrome-bar--bottom .v-card-actions').findAll('button').map(b => b.text())
+
+        it('is a Cancel beside the actions, before them', () => {
+            expect(footerButtons(mountShell({}, {}, actions))).toEqual(['Cancel', 'Save'])
+        })
+
+        it('closes the dialog and does nothing else', async () => {
+            const w = mountShell({}, {}, actions)
+
+            await w.get('.chrome-bar--bottom .dialog-dismiss').trigger('click')
+
+            expect(w.emitted('update:modelValue')?.at(-1)).toEqual([false])
+        })
+
+        it('is a Close where nothing is pending, with or without actions, and is then the footer on its own', () => {
+            expect(footerButtons(mountShell({dismiss: 'close'}))).toEqual(['Close'])
+            expect(footerButtons(mountShell({dismiss: 'close'}, {}, actions))).toEqual(['Close', 'Save'])
+        })
+
+        it('can be left out, for a dialog that has its own way out', () => {
+            expect(footerButtons(mountShell({dismiss: 'none'}, {}, actions))).toEqual(['Save'])
+            expect(mountShell({dismiss: 'none'}).find('.chrome-bar--bottom').exists()).toBe(false)
+        })
+
+        it('has no footer for a dialog without actions, as before', () => {
+            expect(mountShell().find('.chrome-bar--bottom').exists()).toBe(false)
+        })
+
+        it('puts what the actions-start slot holds at the far left, before the dismiss button', () => {
+            const w = mountShell({}, {}, {...actions, 'actions-start': () => h('button', {class: 'reset'}, 'Reset')})
+
+            expect(footerButtons(w)).toEqual(['Reset', 'Cancel', 'Save'])
+        })
+
+        it('is neutral, not coloured like an action', () => {
+            const classes = mountShell({}, {}, actions).get('.dialog-dismiss').classes()
+
+            expect(classes).toContain('v-btn--variant-tonal')
+            expect(classes.some(c => /^text-(save|create|edit|delete|cancel)$/.test(c))).toBe(false)
+        })
     })
 })

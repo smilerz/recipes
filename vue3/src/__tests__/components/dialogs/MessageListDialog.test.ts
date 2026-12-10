@@ -117,7 +117,7 @@ describe('MessageListDialog', () => {
         expect(detail.text()).toContain('Information')
         expect(detail.find('pre').text()).toContain('"code": 42')
 
-        await buttonWithText(detail, 'Close Dialog')!.trigger('click')
+        await buttonWithText(detail, 'Close')!.trigger('click')
         await nextTick()
 
         expect(stubs(wrapper)[1].text()).toBe('')

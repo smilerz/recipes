@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="600px" :title="$t('Share')" :sub-title="recipe.name">
+    <dialog-shell v-model="dialog" dismiss="close" max-width="600px" :title="$t('Share')" :sub-title="recipe.name">
         <v-text-field :label="$t('Link')" v-model="shareLink.link" :loading="loading">
             <template #append-inner>
                 <btn-copy :copy-value="shareLink.link" color="" variant="plain"></btn-copy>
@@ -7,7 +7,6 @@
         </v-text-field>
 
         <template #actions>
-            <v-btn class="float-right" @click="dialog = false">{{ $t('Close') }}</v-btn>
             <v-btn class="float-right" color="primary" prepend-icon="fa-solid fa-share-nodes" @click="shareIntend()">{{ $t('Share') }}</v-btn>
         </template>
     </dialog-shell>

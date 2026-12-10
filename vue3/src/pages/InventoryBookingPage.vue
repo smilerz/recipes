@@ -114,7 +114,7 @@
     <inventory-entry-log-dialog v-model="entryLogDialog" :inventory-entry="entryLogEntry ?? undefined"></inventory-entry-log-dialog>
 
     <!-- the choice after saving has to be made: there is no close button, and a click outside does not close it -->
-    <dialog-shell v-model="bookingConfirmDialog" max-width="400" persistent hide-close :title="$t('Saved')" icon="$save">
+    <dialog-shell v-model="bookingConfirmDialog" dismiss="none" max-width="400" persistent hide-close :title="$t('Saved')" icon="$save">
         <inventory-entry-confirm-step :form="form" @close="bookingConfirmDialog = false; resetFormAndReload()">
             <template #extra-actions>
                 <v-btn color="primary" prepend-icon="$pantry" block :to="{name: 'PantryPage'}">{{ $t('Pantry') }}</v-btn>

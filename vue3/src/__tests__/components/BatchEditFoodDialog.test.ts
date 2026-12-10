@@ -1,6 +1,6 @@
 /**
  * Regression coverage for BatchEditFoodDialog: a tall dialog, the pilot for header and footer that step aside while its content scrolls.
- * Its header must be the scroll-aware one and its footer the pinned one, and its close button must still close it (there is no Cancel).
+ * Its header must be the scroll-aware one and its footer the pinned one, and Cancel must still close it.
  */
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
@@ -27,16 +27,17 @@ describe('BatchEditFoodDialog', () => {
         expect(w.find('.chrome-bar--top button').exists()).toBe(true)
     })
 
-    it('has its Update button alone in a footer pinned to the bottom of the dialog', () => {
+    it('has its Cancel and Update buttons in a footer pinned to the bottom of the dialog', () => {
         const w = mountDialog()
         const footer = w.get('.chrome-bar--bottom')
-        expect(footer.text()).not.toContain('Cancel')
+        expect(footer.text()).toContain('Cancel')
         expect(footer.text()).toContain('Update')
     })
 
-    it('closes with its close button', async () => {
+    it('closes with Cancel', async () => {
         const w = mountDialog()
-        await w.get('.v-card-title button').trigger('click')
+        const cancel = w.findAll('.chrome-bar--bottom button').find(b => b.text().includes('Cancel'))!
+        await cancel.trigger('click')
         expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
     })
 

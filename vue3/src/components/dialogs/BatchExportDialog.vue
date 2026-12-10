@@ -6,7 +6,6 @@
         </p>
 
         <template #actions>
-            <v-spacer></v-spacer>
             <v-btn
                 v-if="!exportLog.id || exportLog.running"
                 color="create" prepend-icon="$create"

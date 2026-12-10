@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="600px" :title="$t('CalendarFeed')" icon="fa-solid fa-calendar-days" :loading="link.loading.value">
+    <dialog-shell v-model="dialog" dismiss="close" max-width="600px" :title="$t('CalendarFeed')" icon="fa-solid fa-calendar-days" :loading="link.loading.value">
         <p class="mb-4">{{ $t('CalendarIcsHelp') }}</p>
         <v-text-field
             v-model="icalUrl"
@@ -13,9 +13,7 @@
         <link-token-details :created="link.created.value" :expires="link.expires.value" :loading="link.loading.value" @rotate="replaceLink"></link-token-details>
 
         <template #actions>
-            <v-spacer></v-spacer>
             <v-btn prepend-icon="$download" :href="icalUrl">{{$t('Download')}}</v-btn>
-            <v-btn @click="dialog = false">{{ $t('Close') }}</v-btn>
         </template>
     </dialog-shell>
 </template>
