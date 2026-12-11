@@ -3,31 +3,11 @@
             <template #header v-if="selectMode">
                 <SelectionBar
                     :selected-count="selectedItems.length"
+                    :actions="batchActions"
                     @close="selectedItems = []; selectMode = false"
                     @select-all="selectedItems = recipes.map(r => r as any)"
                     @select-none="selectedItems = []"
-                >
-                    <template #actions>
-                        <v-btn data-test="batch-edit-action" variant="text" prepend-icon="$edit" class="text-none" @click="batchEditDialog = true">
-                            {{ $t('BatchEdit') }}
-                        </v-btn>
-                        <v-btn data-test="batch-mealplan-action" variant="text" prepend-icon="$mealplan" class="text-none" @click="batchMealPlanDialog = true">
-                            {{ $t('Add_to_Plan') }}
-                        </v-btn>
-                        <v-btn data-test="batch-export-action" variant="text" prepend-icon="fa-solid fa-file-export" class="text-none" @click="batchExportDialog = true">
-                            {{ $t('Export') }}
-                        </v-btn>
-                        <v-btn data-test="batch-delete-action" variant="text" prepend-icon="$delete" class="text-none" @click="batchDeleteDialog = true">
-                            {{ $t('Delete_All') }}
-                        </v-btn>
-                    </template>
-                    <template #actions-menu>
-                        <v-list-item data-test="batch-edit-action" prepend-icon="$edit" @click="batchEditDialog = true">{{ $t('BatchEdit') }}</v-list-item>
-                        <v-list-item data-test="batch-mealplan-action" prepend-icon="$mealplan" @click="batchMealPlanDialog = true">{{ $t('Add_to_Plan') }}</v-list-item>
-                        <v-list-item data-test="batch-export-action" prepend-icon="fa-solid fa-file-export" @click="batchExportDialog = true">{{ $t('Export') }}</v-list-item>
-                        <v-list-item data-test="batch-delete-action" prepend-icon="$delete" @click="batchDeleteDialog = true">{{ $t('Delete_All') }}</v-list-item>
-                    </template>
-                </SelectionBar>
+                ></SelectionBar>
             </template>
             <template #toolbar>
                 <ModelListToolbar
@@ -597,6 +577,13 @@ const batchEditDialog = ref(false)
 const batchMealPlanDialog = ref(false)
 const batchExportDialog = ref(false)
 const batchDeleteDialog = ref(false)
+
+const batchActions = [
+    {key: 'edit', dataTest: 'batch-edit-action', labelKey: 'BatchEdit', icon: '$edit', run: () => { batchEditDialog.value = true }},
+    {key: 'mealplan', dataTest: 'batch-mealplan-action', labelKey: 'Add_to_Plan', icon: '$mealplan', run: () => { batchMealPlanDialog.value = true }},
+    {key: 'export', dataTest: 'batch-export-action', labelKey: 'Export', icon: 'fa-solid fa-file-export', run: () => { batchExportDialog.value = true }},
+    {key: 'delete', dataTest: 'batch-delete-action', labelKey: 'Delete_All', icon: '$delete', danger: true, run: () => { batchDeleteDialog.value = true }},
+]
 
 /** Shared @change handler for the batch edit/delete dialogs — reload the list (which also
  * clears selectedItems, see searchRecipes()) and drop out of select mode. */

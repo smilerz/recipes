@@ -58,9 +58,9 @@ const HEAVY_STUBS: Record<string, any> = {
     // That responsive behavior is covered by SelectionBar's own test file - here we only need
     // SearchPage's dialog-wiring logic, so render both slots unconditionally and inline.
     SelectionBar: {
-        props: ['selectedCount'],
+        props: ['selectedCount', 'actions'],
         emits: ['close', 'select-all', 'select-none'],
-        template: '<div><slot name="actions"/><slot name="actions-menu"/></div>',
+        template: '<div><button v-for="a in actions" :key="a.key" :data-test="a.dataTest" @click="a.run()"></button><slot name="actions"/><slot name="actions-menu"/></div>',
     },
     ModelSelect: {props: ['model', 'modelValue'], render() { return h('div', {class: 'stub-model-select'}) }},
     ModelListSettingsPanel: {render() { return h('div', {class: 'stub-settings-panel'}) }},

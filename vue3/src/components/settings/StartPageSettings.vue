@@ -140,13 +140,7 @@
 
         <!-- Actions -->
         <div class="d-flex align-center mt-4 ga-2">
-            <v-btn
-                color="success"
-                prepend-icon="$save"
-                @click="save"
-            >
-                {{ $t('Save') }}
-            </v-btn>
+            <settings-save-bar class="mt-0" :dirty="changed" @save="save"></settings-save-bar>
             <v-spacer />
             <v-btn
                 variant="text"
@@ -164,6 +158,7 @@
 
 <script setup lang="ts">
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
+import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 import {ref, onMounted, computed} from "vue"
 import {VueDraggable} from "vue-draggable-plus"
 import {useI18n} from "vue-i18n"
@@ -312,9 +307,8 @@ function addSection() {
 
 // --- Save (explicit only) ---
 
-async function save() {
-    try {
-        // Serialize sections: meal plan first (if enabled), then recipe sections
+/** the sections as they are saved: meal plan first (if enabled), then recipe sections */
+function serializeSections(): StartPageSection[] {
         const serialized: StartPageSection[] = []
 
         if (showMealPlan.value) {
@@ -338,10 +332,23 @@ async function save() {
             serialized.push(out)
         }
 
+        return serialized
+}
+
+// the sections and default page as the server last had them, to tell whether what is shown was changed and not saved
+const savedSnapshot = ref('')
+const currentSnapshot = () => JSON.stringify({sections: serializeSections(), defaultPage: defaultPage.value})
+const changed = computed(() => savedSnapshot.value !== '' && currentSnapshot() !== savedSnapshot.value)
+
+async function save() {
+    try {
+        const serialized = serializeSections()
+
         // Save sections and default page
         userPrefs.userSettings.startPageSections = serialized
         userPrefs.userSettings.defaultPage = defaultPage.value as DefaultPageEnum
         await userPrefs.updateUserSettings()
+        savedSnapshot.value = currentSnapshot()
     } catch (err: any) {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
     }
@@ -389,6 +396,7 @@ function loadFromStore() {
     resolveFilterObjects()
 
     defaultPage.value = (userPrefs.userSettings.defaultPage as string) || 'HOME'
+    savedSnapshot.value = currentSnapshot()
 }
 
 // --- Init ---

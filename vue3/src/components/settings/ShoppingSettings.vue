@@ -47,15 +47,14 @@
         <v-text-field :label="$t('csv_delim_label')" :hint="$t('csv_delim_help')" persistent-hint v-model="useUserPreferenceStore().userSettings.csvDelim"></v-text-field>
         <v-text-field :label="$t('csv_prefix_label')" :hint="$t('csv_prefix_help')" persistent-hint v-model="useUserPreferenceStore().userSettings.csvPrefix"></v-text-field>
 
-        <v-btn class="mt-3" color="success" @click="useUserPreferenceStore().updateUserSettings()" prepend-icon="$save">
-            {{ $t('Save') }}
-        </v-btn>
+        <settings-save-bar :dirty="useUserPreferenceStore().userSettingsDirty" @save="useUserPreferenceStore().updateUserSettings()"></settings-save-bar>
     </v-form>
 </template>
 
 
 <script setup lang="ts">
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
+import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 
 
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";

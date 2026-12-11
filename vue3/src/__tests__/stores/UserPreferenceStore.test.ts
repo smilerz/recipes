@@ -180,6 +180,44 @@ describe('UserPreferenceStore', () => {
         })
     })
 
+    // the settings screens ask whether what is shown has been saved: it differs from what the server last had
+    describe('userSettingsDirty', () => {
+        it('is clean right after the settings are loaded, and dirty once one is changed', async () => {
+            const store = useUserPreferenceStore()
+            apiMock.apiUserPreferenceList.mockResolvedValue([makeUserPreference()])
+            apiMock.apiUnitList.mockResolvedValue({ results: [] })
+            await store.loadUserSettings()
+            expect(store.userSettingsDirty).toBe(false)
+
+            store.userSettings.navSticky = !store.userSettings.navSticky
+
+            expect(store.userSettingsDirty).toBe(true)
+        })
+
+        it('is clean again once they are saved, and when the change is put back', async () => {
+            const store = useUserPreferenceStore()
+            const prefs = makeUserPreference()
+            apiMock.apiUserPreferenceList.mockResolvedValue([prefs])
+            apiMock.apiUnitList.mockResolvedValue({ results: [] })
+            await store.loadUserSettings()
+            const before = store.userSettings.navSticky
+
+            store.userSettings.navSticky = !before
+            apiMock.apiUserPreferencePartialUpdate.mockResolvedValue({...prefs, navSticky: !before})
+            await store.updateUserSettings(true)
+            expect(store.userSettingsDirty).toBe(false)
+
+            store.userSettings.navSticky = before
+            expect(store.userSettingsDirty).toBe(true)
+            store.userSettings.navSticky = !before
+            expect(store.userSettingsDirty).toBe(false)
+        })
+
+        it('is not dirty before any settings were loaded', () => {
+            expect(useUserPreferenceStore().userSettingsDirty).toBe(false)
+        })
+    })
+
     describe('activeUserSpace', () => {
         it('returns matching userSpace or null', () => {
             const store = useUserPreferenceStore()

@@ -23,7 +23,7 @@ vi.mock('@vueuse/core', async () => {
     const { ref } = await import('vue')
     return { useStorage: (_k: string, d: any) => ref(d) }
 })
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn().mockResolvedValue(undefined) }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn().mockResolvedValue(undefined) }), onBeforeRouteLeave: vi.fn() }))
 vi.mock('@vueuse/router', () => ({ useRouteQuery: () => ({ value: false }) }))
 
 import StartPageSettings from '@/components/settings/StartPageSettings.vue'

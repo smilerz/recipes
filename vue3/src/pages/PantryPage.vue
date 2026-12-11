@@ -3,17 +3,8 @@
          scroll. The filter drawer cannot sit inside it, so it is rendered into the target below. -->
     <page-header :title="$t('Pantry')" icon="$pantry" :sub-title="mobile ? undefined : $t('PantryHelp')" :show-back="false">
         <template #header v-if="selectMode">
-            <selection-bar :selected-count="selected.length"
-                           @close="exitSelectMode" @select-all="selectAll" @select-none="selected = []">
-                <template #actions>
-                    <v-btn v-for="a in batchActions" :key="a.key" variant="text" class="text-none" :prepend-icon="a.icon"
-                           :data-test="`batch-${a.key}`" :disabled="!selected.length" @click="a.run()">{{ $t(a.labelKey) }}</v-btn>
-                </template>
-                <template #actions-menu>
-                    <v-list-item v-for="a in batchActions" :key="a.key" :prepend-icon="a.icon" :title="$t(a.labelKey)"
-                                 :data-test="`batch-${a.key}`" :disabled="!selected.length" @click="a.run()"></v-list-item>
-                </template>
-            </selection-bar>
+            <selection-bar :selected-count="selected.length" :actions="batchActions"
+                           @close="exitSelectMode" @select-all="selectAll" @select-none="selected = []"></selection-bar>
         </template>
         <!-- Desktop: the actions are in the title row. On mobile the 3 full-size buttons overflow the row (collapsing the title), so they move
              to one compact row below: the least-used one is icon-only so all three fit on a single line. -->
@@ -75,7 +66,7 @@ import InventoryQuickAddDialog from "@/components/dialogs/InventoryQuickAddDialo
 import PantryBatchDialog from "@/components/dialogs/PantryBatchDialog.vue";
 import PantryBookingDialog from "@/components/dialogs/PantryBookingDialog.vue";
 import SelectionBar from "@/components/common/SelectionBar.vue";
-import {ref, watch} from "vue";
+import {computed, ref, watch} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {ApiApi, ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
@@ -163,11 +154,11 @@ async function onBatchConfirm(value: InventoryLocation | Date | null) {
     finishBatch(updated, failed, t('PantryBatchUpdated', {count: updated}))
 }
 
-const batchActions = [
+const batchActions = computed(() => [
     {key: 'shopping', labelKey: 'AddToShopping', icon: '$shopping', run: batchAddToShopping},
     {key: 'move', labelKey: 'Move', icon: 'fa-solid fa-location-dot', run: () => openBatchDialog('location')},
     {key: 'expiry', labelKey: 'Expires', icon: 'fa-solid fa-calendar-day', run: () => openBatchDialog('expires')},
-]
+].map(a => ({...a, disabled: !selected.value.length})))
 
 const addDialog = ref(false)
 

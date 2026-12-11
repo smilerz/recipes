@@ -6,33 +6,11 @@
             <template #header v-if="selectMode">
                 <SelectionBar
                     :selected-count="selectedItems.length"
+                    :actions="selectionActions"
                     @close="exitSelectMode"
                     @select-all="selectedItems = items.filter(i => !i._isLoadMore)"
                     @select-none="selectedItems = []"
-                >
-                    <template #actions>
-                        <v-btn v-for="ba in genericModel.model.batchActions" :key="ba.key" variant="text" :prepend-icon="ba.icon" class="text-none" @click="handleBatchAction(ba.key)">
-                            {{ $t(ba.labelKey) }}
-                        </v-btn>
-                        <v-btn variant="text" prepend-icon="fa-solid fa-arrows-to-dot" class="text-none" @click="batchMergeDialog = true" v-if="genericModel.model.isMerge">
-                            {{ $t('Merge') }}
-                        </v-btn>
-                        <v-btn variant="text" prepend-icon="$delete" class="text-none" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete">
-                            {{ $t('Delete_All') }}
-                        </v-btn>
-                    </template>
-                    <template #actions-menu>
-                        <v-list-item v-for="ba in genericModel.model.batchActions" :key="ba.key" :prepend-icon="ba.icon" @click="handleBatchAction(ba.key)">
-                            {{ $t(ba.labelKey) }}
-                        </v-list-item>
-                        <v-list-item prepend-icon="fa-solid fa-arrows-to-dot" @click="batchMergeDialog = true" v-if="genericModel.model.isMerge">
-                            {{ $t('Merge') }}
-                        </v-list-item>
-                        <v-list-item prepend-icon="$delete" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete">
-                            {{ $t('Delete_All') }}
-                        </v-list-item>
-                    </template>
-                </SelectionBar>
+                ></SelectionBar>
             </template>
             <template #actions>
                 <v-btn
@@ -157,7 +135,7 @@
                                     <v-list-item prepend-icon="fa-solid fa-arrows-to-dot" @click="batchMergeDialog = true" v-if="genericModel.model.isMerge">
                                         {{ $t('Merge') }}
                                     </v-list-item>
-                                    <v-list-item prepend-icon="$delete" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete">
+                                    <v-list-item prepend-icon="$delete" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete" class="text-error">
                                         {{ $t('Delete_All') }}
                                     </v-list-item>
                                 </v-list>
@@ -330,6 +308,12 @@ const batchDeleteDialog = ref(false)
 const batchMergeDialog = ref(false)
 const batchEditDialog = ref(false)
 const createUserDialog = ref(false)
+
+const selectionActions = computed(() => [
+    ...(genericModel.value.model.batchActions ?? []).map(ba => ({key: ba.key, labelKey: ba.labelKey, icon: ba.icon, run: () => handleBatchAction(ba.key)})),
+    ...(genericModel.value.model.isMerge ? [{key: 'merge', labelKey: 'Merge', icon: 'fa-solid fa-arrows-to-dot', run: () => { batchMergeDialog.value = true }}] : []),
+    ...(!genericModel.value.model.disableDelete ? [{key: 'delete', labelKey: 'Delete_All', icon: '$delete', danger: true, run: () => { batchDeleteDialog.value = true }}] : []),
+])
 
 function handleBatchAction(key: string) {
     switch (key) {

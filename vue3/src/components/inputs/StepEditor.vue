@@ -29,7 +29,7 @@
                             {{ $t('Move') }}
                         </v-list-item>
 
-                        <v-list-item prepend-icon="$delete" @click="emit('delete')">{{ $t('Delete') }}</v-list-item>
+                        <v-list-item prepend-icon="$delete" @click="emit('delete')" class="text-error">{{ $t('Delete') }}</v-list-item>
                     </v-list>
                 </v-menu>
             </v-btn>
@@ -113,7 +113,7 @@
                                                         <v-list-item @click="editingIngredientIndex = index; dialogIngredientSorter = true" prepend-icon="fa-solid fa-sort">
                                                             {{ $t('Move') }}
                                                         </v-list-item>
-                                                        <v-list-item @click="step.ingredients.splice(index, 1)" prepend-icon="$delete">{{ $t('Delete') }}</v-list-item>
+                                                        <v-list-item @click="step.ingredients.splice(index, 1)" prepend-icon="$delete" class="text-error">{{ $t('Delete') }}</v-list-item>
                                                     </v-list>
                                                 </v-menu>
                                             </v-btn>

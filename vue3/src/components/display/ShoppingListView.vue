@@ -43,12 +43,9 @@
             <!--        </v-btn>-->
 
         </v-tabs>
-        <selection-bar v-if="selectEnabled" class="mb-2" :selected-count="selectedLines.length"
+        <selection-bar v-if="selectEnabled" class="mb-2" :selected-count="selectedLines.length" :actions="batchActions"
                        @close="selectEnabled = false; selectedLines = []" @select-all="selectAll()" @select-none="selectedLines = []">
             <template #actions>
-                <v-btn v-for="a in batchActions" :key="a.key" variant="text" class="text-none" :prepend-icon="a.icon" :data-test="`batch-${a.key}`"
-                       :disabled="!selectedLines.length" @click="a.run()">{{ $t(a.labelKey) }}</v-btn>
-
                 <shopping-list-select-chip
                     v-model="selectedShoppingLists"
                     :shopping-lists="useShoppingStore().shoppingLists"
@@ -66,8 +63,6 @@
                 <shopping-undo-button></shopping-undo-button>
             </template>
             <template #actions-menu>
-                <v-list-item v-for="a in batchActions" :key="a.key" :prepend-icon="a.icon" :title="$t(a.labelKey)" :data-test="`batch-${a.key}`"
-                             :disabled="!selectedLines.length" @click="a.run()"></v-list-item>
                 <div class="px-3 py-1">
                     <shopping-list-select-chip
                         v-model="selectedShoppingLists"
@@ -700,13 +695,13 @@ async function batchBought() {
     }
 }
 
-const batchActions = [
+const batchActions = computed(() => [
     {key: 'delay', icon: 'fa-solid fa-clock', labelKey: 'Postpone', run: batchDelay},
     {key: 'double', icon: 'fa-solid fa-angles-up', labelKey: 'Double', run: () => batchScale(2)},
     {key: 'halve', icon: 'fa-solid fa-angles-down', labelKey: 'Halve', run: () => batchScale(0.5)},
     {key: 'ignore', icon: 'fa-solid fa-ban', labelKey: 'Ignore_Shopping', run: batchIgnore},
     {key: 'bought', icon: 'fa-solid fa-circle-check', labelKey: 'Bought', run: batchBought},
-]
+].map(a => ({...a, disabled: !selectedLines.value.length})))
 
 /** adds the chosen lists to the entries (it used to replace their lists) */
 function batchUpdateShoppingLists() {

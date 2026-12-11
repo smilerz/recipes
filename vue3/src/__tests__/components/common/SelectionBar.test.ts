@@ -3,7 +3,7 @@
  *
  * Tests selected-count rendering + close/select-all/select-none emits.
  */
-import {describe, it, expect, beforeEach} from 'vitest'
+import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -11,11 +11,11 @@ import {createRouter, createMemoryHistory} from 'vue-router'
 
 import SelectionBar from '@/components/common/SelectionBar.vue'
 
-function mountBar(selectedCount = 0) {
+function mountBar(selectedCount = 0, extra: Record<string, unknown> = {}) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
     return mount(SelectionBar, {
-        props: {selectedCount},
+        props: {selectedCount, ...extra},
         global: {plugins: [createPinia(), i18n, router]},
     })
 }
@@ -48,5 +48,40 @@ describe('SelectionBar', () => {
         // The v-btn with "Select" text is the activator for the select menu.
         const selectBtn = w.findAll('.v-btn').find(b => b.text().includes('Select'))
         expect(selectBtn).toBeDefined()
+    })
+
+    // the hosts used to write each action twice (a button for the desktop bar, a list item for the phone menu); they now give the list once
+    describe('actions given as a list', () => {
+        const run = vi.fn()
+        const actions = [
+            {key: 'move', labelKey: 'Move', icon: 'fa-solid fa-location-dot', run},
+            {key: 'delete', labelKey: 'Delete_All', icon: '$delete', run: vi.fn(), danger: true, dataTest: 'batch-delete-action'},
+            {key: 'off', labelKey: 'Off', icon: 'fa-solid fa-ban', run: vi.fn(), disabled: true},
+        ]
+
+        it('draws a button for each action, runs it on a click, and does not run a disabled one', async () => {
+            const w = mountBar(2, {actions})
+            const buttons = w.findAll('.v-btn').filter(b => ['Move', 'Delete_All', 'Off'].includes(b.text()))
+            expect(buttons.map(b => b.text())).toEqual(['Move', 'Delete_All', 'Off'])
+            await buttons[0]!.trigger('click')
+            expect(run).toHaveBeenCalledTimes(1)
+            expect(buttons[2]!.attributes('disabled')).toBeDefined()
+            expect(w.find('[data-test="batch-delete-action"]').exists()).toBe(true)
+        })
+
+        it('colours a destructive action red', () => {
+            const w = mountBar(2, {actions})
+            const del = w.find('[data-test="batch-delete-action"]')
+            expect(del.classes().join(' ')).toMatch(/text-error/)
+        })
+
+        it('still draws what a host puts in the actions slot, after the list', () => {
+            const w = mount(SelectionBar, {
+                props: {selectedCount: 1, actions},
+                slots: {actions: '<span data-test="extra">chip</span>'},
+                global: {plugins: [createPinia(), createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false}), createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})]},
+            })
+            expect(w.find('[data-test="extra"]').exists()).toBe(true)
+        })
     })
 })

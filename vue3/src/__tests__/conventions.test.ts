@@ -96,6 +96,23 @@ const STRICT: Rule[] = [
         count: text => count(section(text, 'template'), /<v-container\b[^>]*(?:\bfluid\b|max-width|[\s"';]width\s*:)/g),
     },
     {
+        name: 'a settings section with a Save button of its own',
+        advice: 'a settings section saves through <settings-save-bar :dirty="..." @save="...">: it is disabled until something changed and asks before the page is left',
+        files: /^components\/settings\/(?!SettingsSaveBar)/,
+        count: text => count(section(text, 'template'), /\$t\('Save'\)/g),
+    },
+    {
+        name: 'a menu item that deletes and is not red',
+        advice: 'a destructive menu item is red: give the <v-list-item> class="text-error" (the ActionMenu does the same for isDanger)',
+        count: text => [...section(text, 'template').matchAll(/<v-list-item\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/g)]
+            .filter(m => /(?<![\w-])prepend-icon="\$delete"/.test(m[1]!) && !/text-error|color="error"/.test(m[1]!)).length,
+    },
+    {
+        name: 'a class of a colour name that is gone',
+        advice: 'the theme has no save/create/edit/delete/cancel colours (decided 2026-12-11): use the colour of the meaning, text-error, bg-success, ...',
+        count: text => count(markup(text), /(?<![\w-])(?:text|bg|border)-(?:save|create|edit|delete|cancel)(?![\w-])/g),
+    },
+    {
         name: 'an icon-only button without a name',
         advice: 'a button that is only an icon has no text for a screen reader or a hover: give it :aria-label and :title (use $t(...), an existing key such as Close, Edit, Delete, Add)',
         count: text => [...section(text, 'template').matchAll(/<v-btn\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/g)]

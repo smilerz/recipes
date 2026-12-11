@@ -33,9 +33,7 @@
             <ModelSelect model="SearchFields" mode="tags" v-model="searchPreferences.fulltext" :label="$t('Fulltext')" :hint="$t('FulltextHelp')"></ModelSelect>
             <ModelSelect model="SearchFields" mode="tags" v-model="searchPreferences.trigram" :label="$t('TrigramFields')" :hint="$t('TrigramFieldsHelp')"></ModelSelect>
 
-            <v-btn class="mt-3" color="success" @click="updateSearchSettings()" prepend-icon="$save" :loading="loading">
-                {{ $t('Save') }}
-            </v-btn>
+            <settings-save-bar :dirty="searchChanged" :saving="loading" @save="updateSearchSettings()"></settings-save-bar>
         </v-form>
     </v-form>
 </template>
@@ -43,8 +41,9 @@
 
 <script setup lang="ts">
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
+import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 
-import {onMounted, ref} from "vue";
+import {computed, onMounted, ref} from "vue";
 import {ApiApi, SearchFields, SearchPreference} from "@/openapi";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
@@ -59,6 +58,9 @@ const searchMethods = ref([
 
 const loading = ref(false)
 const searchPreferences = ref<undefined | SearchPreference>(undefined)
+// as the server last had them, to tell whether they were changed and not saved
+const savedSearchPreferences = ref('')
+const searchChanged = computed(() => savedSearchPreferences.value !== '' && JSON.stringify(searchPreferences.value) !== savedSearchPreferences.value)
 const searchFields = ref<SearchFields[]>([])
 
 onMounted(() => {
@@ -75,6 +77,7 @@ function loadSearchSettings() {
     api.apiSearchPreferenceList().then(r => {
         if (r.length == 1) {
             searchPreferences.value = r[0]
+            savedSearchPreferences.value = JSON.stringify(r[0])
         }
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
@@ -95,6 +98,7 @@ function updateSearchSettings() {
 
         api.apiSearchPreferencePartialUpdate({patchedSearchPreference: searchPreferences.value, user: useUserPreferenceStore().userSettings.user.id!}).then(r => {
             searchPreferences.value = r
+            savedSearchPreferences.value = JSON.stringify(r)
             useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)

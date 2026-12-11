@@ -36,7 +36,7 @@
                                                                    v-if="selectedFood"></model-edit-dialog>
                                             </v-list-item>
 
-                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedFood" @click="confirmDeleteFood()">
+                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedFood" @click="confirmDeleteFood()" class="text-error">
                                                 {{ $t('Delete') }}
                                             </v-list-item>
                                         </v-list>
@@ -68,7 +68,7 @@
                                                 <model-edit-dialog model="Automation" activator="parent" :item-defaults="{param1: selectedUnit.name, type: 'UNIT_ALIAS'}"
                                                                    v-if="selectedUnit"></model-edit-dialog>
                                             </v-list-item>
-                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedUnit" @click="confirmDeleteUnit()">
+                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedUnit" @click="confirmDeleteUnit()" class="text-error">
                                                 {{ $t('Delete') }}
                                             </v-list-item>
                                         </v-list>
@@ -147,7 +147,7 @@
                         </template>
                         <v-list density="compact">
                             <v-list-item data-test="row-save" prepend-icon="$save" :title="$t('Save')" :disabled="!item.changed" @click="updateIngredient(item)"></v-list-item>
-                            <v-list-item data-test="row-delete" prepend-icon="$delete" class="text-delete" @click="confirmDeleteIngredient(item)">
+                            <v-list-item data-test="row-delete" prepend-icon="$delete" class="text-error" @click="confirmDeleteIngredient(item)">
                                 {{ $t('Delete') }}
                             </v-list-item>
                         </v-list>

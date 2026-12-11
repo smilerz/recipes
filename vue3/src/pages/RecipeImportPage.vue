@@ -263,7 +263,7 @@
                                             <v-icon icon="$menu"></v-icon>
                                             <v-menu activator="parent">
                                                 <v-list>
-                                                    <v-list-item prepend-icon="$delete" @click="deleteStep(s)">{{ $t('Delete') }}</v-list-item>
+                                                    <v-list-item prepend-icon="$delete" @click="deleteStep(s)" class="text-error">{{ $t('Delete') }}</v-list-item>
                                                     <v-list-item prepend-icon="fa-solid fa-maximize" @click="handleSplitStep(s)">{{ $t('Split') }}</v-list-item>
                                                     <v-list-item prepend-icon="fa-solid fa-arrow-down"
                                                                  @click="mergeStep(s)" v-if="stepIndex < importResponse.recipe!.steps.length - 1" data-test="merge-next">
@@ -298,7 +298,7 @@
                                                             <v-menu activator="parent">
                                                                 <v-list>
                                                                     <v-list-item prepend-icon="$edit" @click="editingIngredient = i; dialog=true">{{ $t('Edit') }}</v-list-item>
-                                                                    <v-list-item prepend-icon="$delete" @click="deleteIngredient(s,i)">{{ $t('Delete') }}</v-list-item>
+                                                                    <v-list-item prepend-icon="$delete" @click="deleteIngredient(s,i)" class="text-error">{{ $t('Delete') }}</v-list-item>
                                                                     <v-list-item prepend-icon="fa-solid fa-sort"
                                                                                  @click="editingIngredientIndex = ingredientIndex; editingStepIndex = stepIndex; editingStep = s;  dialogIngredientSorter = true">
                                                                         {{ $t('Move') }}

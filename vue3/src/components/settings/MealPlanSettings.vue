@@ -6,7 +6,7 @@
 
         <model-select model="MealType" v-model="useUserPreferenceStore().userSettings.defaultMealType"></model-select>
 
-        <v-btn class="mt-3" color="success" @click="useUserPreferenceStore().updateUserSettings()" prepend-icon="$save">{{ $t('Save') }}</v-btn>
+        <settings-save-bar :dirty="useUserPreferenceStore().userSettingsDirty" @save="useUserPreferenceStore().updateUserSettings()"></settings-save-bar>
 
         <p class="text-title-large mt-2">{{ $t('DeviceSettings') }}</p>
         <v-divider></v-divider>
@@ -20,6 +20,7 @@
 
 <script setup lang="ts">
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
+import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import MealPlanDeviceSettings from "@/components/settings/MealPlanDeviceSettings.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
