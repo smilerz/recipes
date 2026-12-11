@@ -32,9 +32,10 @@ vi.mock('@/composables/useUrlFilters', async () => {
 })
 
 import PantryFilterBar from '@/components/display/PantryFilterBar.vue'
+import {PANTRY_SORT_OPTIONS} from '@/utils/pantry_utils'
 
 const STUBS = {
-    ListToolbar: {name: 'ListToolbar', props: {hasMultiSelect: Boolean, selectMode: Boolean, disableSearch: Boolean}, template: '<div class="stub-list-toolbar"><slot name="search"/></div>'},
+    ListToolbar: {name: 'ListToolbar', props: {hasMultiSelect: Boolean, selectMode: Boolean, disableSearch: Boolean, sortOptions: Array, ordering: String}, emits: ['update:ordering'], template: '<div class="stub-list-toolbar"><slot name="search"/></div>'},
     ModelSelect: {name: 'ModelSelect', props: ['modelValue', 'model'], emits: ['update:modelValue'], template: '<div class="stub-model-select"/>'},
     TabbedDrawer: {name: 'TabbedDrawer', props: ['modelValue'], template: '<div class="stub-drawer"><slot name="filters"/></div>'},
     FilterPanel: {name: 'FilterPanel', template: '<div class="stub-filter-panel"/>'},
@@ -195,19 +196,19 @@ describe('PantryFilterBar', () => {
         const toolbar = (w: any) => w.findComponent({name: 'ListToolbar'})
         const fields = (w: any) => w.findComponent({name: 'PantryFields'})
 
-        it('desktop: the fields share the toolbar row, and there is no sort icon (the column titles sort)', async () => {
+        it('desktop: the fields share the toolbar row, and there is no sort menu (the column titles sort)', async () => {
             const wrapper = mountBar({}, 1400)
             await flushPromises()
 
             expect(toolbar(wrapper).findComponent({name: 'PantryFields'}).exists()).toBe(true)
-            expect(wrapper.find('[data-test="pantry-sort"]').exists()).toBe(false)
+            expect(toolbar(wrapper).props('sortOptions')).toEqual([])
         })
 
-        it('phone: the toolbar row holds a sort icon, and the fields get their own row below it', async () => {
+        it('phone: the toolbar is the one the other lists have, with the pantry sort fields, and the fields get their own row below it', async () => {
             const wrapper = mountBar({}, 600)
             await flushPromises()
 
-            expect(toolbar(wrapper).find('[data-test="pantry-sort"]').exists()).toBe(true)
+            expect(toolbar(wrapper).props('sortOptions')).toEqual(PANTRY_SORT_OPTIONS)
             expect(toolbar(wrapper).findComponent({name: 'PantryFields'}).exists()).toBe(false)
             expect(fields(wrapper).exists()).toBe(true)
         })
@@ -216,7 +217,7 @@ describe('PantryFilterBar', () => {
             const wrapper = mountBar({}, 600)
             await flushPromises()
 
-            wrapper.findComponent({name: 'SortMenuButton'}).vm.$emit('select', 'amount')
+            toolbar(wrapper).vm.$emit('update:ordering', 'amount')
 
             expect(wrapper.emitted('update:sortField')![0]).toEqual(['amount'])
         })
@@ -225,9 +226,16 @@ describe('PantryFilterBar', () => {
             const wrapper = mountBar({sortField: 'amount', sortDescending: false}, 600)
             await flushPromises()
 
-            wrapper.findComponent({name: 'SortMenuButton'}).vm.$emit('select', 'amount')
+            toolbar(wrapper).vm.$emit('update:ordering', '-amount')
 
             expect(wrapper.emitted('update:sortDescending')![0]).toEqual([true])
+        })
+
+        it('phone: the toolbar shows the page sort as its ordering', async () => {
+            const wrapper = mountBar({sortField: 'amount', sortDescending: true}, 600)
+            await flushPromises()
+
+            expect(toolbar(wrapper).props('ordering')).toBe('-amount')
         })
 
         it('passes the chosen location up to the page', async () => {

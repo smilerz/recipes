@@ -300,6 +300,18 @@ describe('RecipeShoppingPreview', () => {
         })
     })
 
+    // it is an add beside the editor's own Save, so it is not a second main button: tonal, with the cart
+    it('draws Add to Shopping as a tonal button with the shopping icon', async () => {
+        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({id: 1, steps: [makeStep({ingredients: [makeIngredient()]})], servings: 4}))
+        apiMock.apiRecipeRelatedList.mockResolvedValue([])
+        const wrapper = mountPreview()
+        await flushPromises()
+        const add = wrapper.findAllComponents({name: 'VBtn'}).find(b => b.text().includes('Add_to_Shopping'))!
+        expect(add.props('variant')).toBe('tonal')
+        expect(add.props('prependIcon')).toBe('$shopping')
+        wrapper.unmount()
+    })
+
     // Once entries already exist for this recipe+meal plan, the same component switches to
     // live mode: checkboxes reflect the real ShoppingListEntry rows and toggling one immediately
     // creates/deletes it via the API - there's no separate "commit" step to review/undo.

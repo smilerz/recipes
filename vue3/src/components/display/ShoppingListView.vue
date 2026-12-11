@@ -3,9 +3,9 @@
          shopping tab, in one bar that follows the scroll. The embedded list (a meal plan's) has no tabs: only its selection bar is a head. -->
     <page-header v-if="selectEnabled || props.mealPlanId == undefined" :title="$t('Shopping_list')" icon="$shopping" :show-back="false">
         <template #header>
-        <!-- show-arrows: on a phone the bar can be wider than the screen; the arrow appears when it overflows, as a hint that there is more -->
-        <v-tabs v-model="currentTab" v-if="!selectEnabled && props.mealPlanId == undefined" class="shopping-top-bar" show-arrows
-                next-icon="fa-solid fa-chevron-right" prev-icon="fa-solid fa-chevron-left">
+        <!-- on a phone the bar can be wider than the screen: show-arrows only makes the slide group say which side has more
+             (its arrow buttons are hidden, and the side with more fades instead) -->
+        <v-tabs v-model="currentTab" v-if="!selectEnabled && props.mealPlanId == undefined" class="shopping-top-bar" show-arrows>
             <v-tab value="shopping"><i class="fas fa-fw"
                                        :class="{'fa-circle-notch fa-spin':useShoppingStore().currentlyUpdating, 'fa-shopping-cart ': !useShoppingStore().currentlyUpdating}"></i> <span
                 class="d-none d-md-block ms-1">{{ $t('Shopping_list') }} ({{ useShoppingStore().totalFoods }})</span></v-tab>
@@ -766,20 +766,22 @@ function isAllSelected(category: IShoppingListCategory | undefined = undefined) 
 </script>
 
 <style scoped>
-/* The top bar's overflow hint looks like the search toolbar's: a single plain, small, faint chevron on the right
-   (no left arrow, and not the default 52px arrow button). */
-.shopping-top-bar :deep(.v-slide-group__prev) {
+/* The top bar says there is more the way every sideways row does: the side with more fades out (no arrow buttons). */
+.shopping-top-bar :deep(.v-slide-group__prev),
+.shopping-top-bar :deep(.v-slide-group__next) {
     display: none;
 }
 
-.shopping-top-bar :deep(.v-slide-group__next) {
-    flex: 0 0 auto;
-    min-width: 20px;
+.shopping-top-bar:has(.v-slide-group__next:not(.v-slide-group__next--disabled)) :deep(.v-slide-group__container) {
+    mask-image: linear-gradient(to right, black calc(100% - 56px), transparent);
 }
 
-.shopping-top-bar :deep(.v-slide-group__next .v-icon) {
-    --v-icon-size-multiplier: 0.75;
-    opacity: 0.4;
+.shopping-top-bar:has(.v-slide-group__prev:not(.v-slide-group__prev--disabled)) :deep(.v-slide-group__container) {
+    mask-image: linear-gradient(to left, black calc(100% - 56px), transparent);
+}
+
+.shopping-top-bar:has(.v-slide-group__next:not(.v-slide-group__next--disabled)):has(.v-slide-group__prev:not(.v-slide-group__prev--disabled)) :deep(.v-slide-group__container) {
+    mask-image: linear-gradient(to right, transparent, black 56px, black calc(100% - 56px), transparent);
 }
 
 /* Q2/DEC-5: make supermarket-category subheaders read as real section headers — bolder,

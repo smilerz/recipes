@@ -512,14 +512,13 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
-        // On a phone the top bar (tabs, Undo, Stock up) can be wider than the screen: show the slide group's arrows
-        // whenever it overflows, as a hint that there is more (the search toolbar has the same kind of hint).
-        it('shows arrows on the top bar when it overflows, as a hint that there is more', async () => {
+        // On a phone the top bar (tabs, Undo, Stock up) can be wider than the screen. Like every sideways row it says so by
+        // fading at the edge with more to show, not with an arrow button of its own.
+        it('has no arrow icons of its own on the top bar: the overflow shows as a fade', async () => {
             const w = await mountWithList()
             const tabs = w.findComponent(VTabs)
-            expect(tabs.props('showArrows')).toBe(true)
-            // the same plain chevrons as the search toolbar's scroll hint, not the default arrow buttons
-            expect(tabs.props('nextIcon')).toBe('fa-solid fa-chevron-right')
+            expect(tabs.props('nextIcon')).not.toBe('fa-solid fa-chevron-right')
+            expect(tabs.props('prevIcon')).not.toBe('fa-solid fa-chevron-left')
             w.unmount()
         })
 

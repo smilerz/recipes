@@ -50,7 +50,6 @@ const PAGE_EXCEPTIONS: Record<string, {delegatesTo?: {file: string, uses: string
 const DIALOG_EXCEPTIONS: Record<string, string> = {
     'components/dialogs/ModelEditDialog.vue': 'it only hosts a model editor, and ModelEditorBase draws the header and footer with the same scroll bars',
     'components/inputs/StepEditor.vue': 'the full-screen markdown editor of a step\'s instructions (its other dialogs and its sheet are shells)',
-    'components/dialogs/ActionConfirmDialog.vue': 'the one shared confirmation: a small card, not a form',
     'components/display/ImageLightbox.vue': 'a full-screen image viewer, no header or footer',
 }
 

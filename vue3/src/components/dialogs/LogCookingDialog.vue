@@ -8,7 +8,7 @@
                     :disabled="loading"></v-textarea>
 
         <template #actions>
-            <v-btn color="success" prepend-icon="$create" @click="logCooking()" :disabled="loading">
+            <v-btn color="success" prepend-icon="$save" @click="logCooking()" :disabled="loading">
                 {{ $t('Save') }}
             </v-btn>
         </template>

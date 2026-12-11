@@ -67,7 +67,7 @@
     <scalable-number-input v-model="servings" class="mt-3" :label="$t('Servings')" :disabled="loading || liveMode"></scalable-number-input>
     <v-row v-if="!liveMode" class="mt-1" no-gutters align="center">
         <v-spacer></v-spacer>
-        <v-btn prepend-icon="$create" color="success" @click="createShoppingListRecipe()" :disabled="loading">{{ $t('Add_to_Shopping') }}</v-btn>
+        <v-btn prepend-icon="$shopping" variant="tonal" color="success" @click="createShoppingListRecipe()" :disabled="loading">{{ $t('Add_to_Shopping') }}</v-btn>
     </v-row>
 </template>
 
