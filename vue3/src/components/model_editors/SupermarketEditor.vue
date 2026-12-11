@@ -12,83 +12,85 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <v-tabs v-model="tab" :disabled="loading" grow>
+            <editor-tabs v-model="tab" :loading="loading">
                 <v-tab value="supermarket">{{ $t('Supermarket') }}</v-tab>
                 <v-tab value="categories" :disabled="!isUpdate()">{{ $t('Categories') }}</v-tab>
-            </v-tabs>
+            </editor-tabs>
         </template>
 
-        <v-card-text>
-            <v-tabs-window v-model="tab">
-                <v-tabs-window-item value="supermarket">
-                    <v-form :disabled="loading">
-                        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                        <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
-                        <v-text-field :label="$t('Open_Data_Slug')" :hint="$t('open_data_help_text')" persistent-hint v-model="editingObj.openDataSlug" disabled></v-text-field>
-                    </v-form>
-                </v-tabs-window-item>
+        <template #body>
+            <v-card-text>
+                <v-tabs-window v-model="tab">
+                    <v-tabs-window-item value="supermarket">
+                        <v-form :disabled="loading">
+                            <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+                            <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
+                            <v-text-field :label="$t('Open_Data_Slug')" :hint="$t('open_data_help_text')" persistent-hint v-model="editingObj.openDataSlug" disabled></v-text-field>
+                        </v-form>
+                    </v-tabs-window-item>
 
-                <v-tabs-window-item value="categories">
-                    <v-row>
-                        <v-col cols="0" md="6">
-                            <h3>{{ $t('AvailableCategories') }}</h3>
+                    <v-tabs-window-item value="categories">
+                        <v-row>
+                            <v-col cols="0" md="6">
+                                <h3>{{ $t('AvailableCategories') }}</h3>
 
-                            <vue-draggable class="mt-4" v-model="availableCategories" handle=".drag-handle" group="categories"
-                            >
-                                    <v-list-item v-for="element in availableCategories" :key="element.category.id" border>
-                                        <template #prepend>
-                                            <v-icon class="drag-handle cursor-grab" icon="$dragHandle"></v-icon>
-                                        </template>
-                                        {{ element.category.name }}
-                                        <template #append>
-                                            <v-btn color="success" size="small" @click="addCategoryRelation(element)">
-                                                <i class="fa-solid fa-plus"></i>
-                                            </v-btn>
-                                        </template>
-                                    </v-list-item>
-                            </vue-draggable>
-                            <v-list-item class="cursor-pointer" border prepend-icon="$create" variant="tonal" base-color="success">
-                                {{ $t('New_Supermarket_Category') }}
-                                <model-edit-dialog model="SupermarketCategory"
-                                                   @create="(args: SupermarketCategory) => supermarketCategories.push(args)"></model-edit-dialog>
-                            </v-list-item>
+                                <vue-draggable class="mt-4" v-model="availableCategories" handle=".drag-handle" group="categories"
+                                >
+                                        <v-list-item v-for="element in availableCategories" :key="element.category.id" border>
+                                            <template #prepend>
+                                                <v-icon class="drag-handle cursor-grab" icon="$dragHandle"></v-icon>
+                                            </template>
+                                            {{ element.category.name }}
+                                            <template #append>
+                                                <v-btn color="success" size="small" @click="addCategoryRelation(element)">
+                                                    <i class="fa-solid fa-plus"></i>
+                                                </v-btn>
+                                            </template>
+                                        </v-list-item>
+                                </vue-draggable>
+                                <v-list-item class="cursor-pointer" border prepend-icon="$create" variant="tonal" base-color="success">
+                                    {{ $t('New_Supermarket_Category') }}
+                                    <model-edit-dialog model="SupermarketCategory"
+                                                       @create="(args: SupermarketCategory) => supermarketCategories.push(args)"></model-edit-dialog>
+                                </v-list-item>
 
-                        </v-col>
-                        <v-col cols="12" md="6">
-                            <h3> {{ $t('SelectedCategories') }} </h3>
-                            <vue-draggable
-                                v-model="editingObjectSupermarketCategoriesRelations"
-                                handle=".drag-handle" group="categories"
-                                :empty-insert-threshold="20"
-                                :on-sort="() => sortCategoryRelations()"
-                                :on-add="onCategoryAdded"
-                                :on-remove="onCategoryRemoved"
-                            >
-                                    <v-list-item v-for="element in editingObjectSupermarketCategoriesRelations" :key="element.category.id" border>
-                                        <template #prepend>
-                                            <v-icon class="drag-handle cursor-grab" icon="$dragHandle"></v-icon>
-                                        </template>
-                                        {{ element.category.name }}
-                                        <v-chip>{{ element.order }}</v-chip>
+                            </v-col>
+                            <v-col cols="12" md="6">
+                                <h3> {{ $t('SelectedCategories') }} </h3>
+                                <vue-draggable
+                                    v-model="editingObjectSupermarketCategoriesRelations"
+                                    handle=".drag-handle" group="categories"
+                                    :empty-insert-threshold="20"
+                                    :on-sort="() => sortCategoryRelations()"
+                                    :on-add="onCategoryAdded"
+                                    :on-remove="onCategoryRemoved"
+                                >
+                                        <v-list-item v-for="element in editingObjectSupermarketCategoriesRelations" :key="element.category.id" border>
+                                            <template #prepend>
+                                                <v-icon class="drag-handle cursor-grab" icon="$dragHandle"></v-icon>
+                                            </template>
+                                            {{ element.category.name }}
+                                            <v-chip>{{ element.order }}</v-chip>
 
-                                        <template #append>
-                                            <v-btn color="warning" size="small" @click="removeCategoryRelation(element)">
-                                                <i class="fa-solid fa-minus"></i>
-                                            </v-btn>
-                                        </template>
-                                    </v-list-item>
-                            </vue-draggable>
-                            <v-list class="mt-4">
+                                            <template #append>
+                                                <v-btn color="warning" size="small" @click="removeCategoryRelation(element)">
+                                                    <i class="fa-solid fa-minus"></i>
+                                                </v-btn>
+                                            </template>
+                                        </v-list-item>
+                                </vue-draggable>
+                                <v-list class="mt-4">
 
-                            </v-list>
-                        </v-col>
-                    </v-row>
+                                </v-list>
+                            </v-col>
+                        </v-row>
 
 
-                </v-tabs-window-item>
-            </v-tabs-window>
+                    </v-tabs-window-item>
+                </v-tabs-window>
 
-        </v-card-text>
+            </v-card-text>
+        </template>
     </model-editor-base>
 
 </template>
@@ -98,6 +100,7 @@
 import {computed, onMounted, PropType, ref, watch} from "vue";
 import {ApiApi, Supermarket, SupermarketCategory, SupermarketCategoryRelation} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
+import EditorTabs from "@/components/common/EditorTabs.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import {VueDraggable} from "vue-draggable-plus";

@@ -10,15 +10,11 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
 
-                <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
-                <v-text-field :label="$t('Open_Data_Slug')" :hint="$t('open_data_help_text')" persistent-hint v-model="editingObj.openDataSlug" disabled></v-text-field>
+        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+        <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
+        <v-text-field :label="$t('Open_Data_Slug')" :hint="$t('open_data_help_text')" persistent-hint v-model="editingObj.openDataSlug" disabled></v-text-field>
 
-            </v-form>
-        </v-card-text>
     </model-editor-base>
 
 </template>

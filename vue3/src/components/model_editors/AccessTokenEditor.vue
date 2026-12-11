@@ -10,21 +10,17 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
-                <v-row>
-                    <v-col cols="10">
-                        <v-text-field label="Token" v-model="editingObj.token" :title="editingObj.token" class="token-field" disabled></v-text-field>
-                    </v-col>
-                    <v-col cols="2">
-                        <btn-copy :copy-value="editingObj.token" class="me-1"></btn-copy>
-                    </v-col>
-                </v-row>
+        <v-row>
+            <v-col cols="10">
+                <v-text-field label="Token" v-model="editingObj.token" :title="editingObj.token" class="token-field" disabled></v-text-field>
+            </v-col>
+            <v-col cols="2">
+                <btn-copy :copy-value="editingObj.token" class="me-1"></btn-copy>
+            </v-col>
+        </v-row>
 
-                <access-token-scope-select v-model="editingObj.scope"></access-token-scope-select>
-                <v-date-input :label="$t('Valid Until')" v-model="editingObj.expires"></v-date-input>
-            </v-form>
-        </v-card-text>
+        <access-token-scope-select v-model="editingObj.scope"></access-token-scope-select>
+        <v-date-input :label="$t('Valid Until')" v-model="editingObj.expires"></v-date-input>
     </model-editor-base>
 </template>
 

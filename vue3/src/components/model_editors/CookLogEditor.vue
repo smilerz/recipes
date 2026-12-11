@@ -10,27 +10,23 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
 
-                <v-textarea :label="$t('Comment')" rows="2" v-model="editingObj.comment"></v-textarea>
-                <v-row density="compact">
-                    <v-col cols="12" md="4">
-                        <v-label>{{ $t('Rating') }}</v-label>
-                        <br/>
-                        <v-rating v-model="editingObjRating" clearable hover density="compact"></v-rating>
-                    </v-col>
-                    <v-col cols="12" md="4">
-                        <v-number-input :label="$t('Servings')" v-model="editingObj.servings" :precision="2"></v-number-input>
-                    </v-col>
-                    <v-col cols="12" md="4">
-                        <v-date-input :label="$t('Date')" v-model="editingObj.createdAt"></v-date-input>
+        <v-textarea :label="$t('Comment')" rows="2" v-model="editingObj.comment"></v-textarea>
+        <v-row density="compact">
+            <v-col cols="12" md="4">
+                <v-label>{{ $t('Rating') }}</v-label>
+                <br/>
+                <v-rating v-model="editingObjRating" clearable hover density="compact"></v-rating>
+            </v-col>
+            <v-col cols="12" md="4">
+                <v-number-input :label="$t('Servings')" v-model="editingObj.servings" :precision="2"></v-number-input>
+            </v-col>
+            <v-col cols="12" md="4">
+                <v-date-input :label="$t('Date')" v-model="editingObj.createdAt"></v-date-input>
 
-                    </v-col>
-                </v-row>
+            </v-col>
+        </v-row>
 
-            </v-form>
-        </v-card-text>
     </model-editor-base>
 
 </template>

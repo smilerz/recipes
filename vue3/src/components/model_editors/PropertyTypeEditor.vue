@@ -10,18 +10,14 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
 
-                <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
-                <v-text-field :label="$t('Unit')" v-model="editingObj.unit"></v-text-field>
-                <v-autocomplete :label="$t('FDC_ID')" :hint="$t('property_type_fdc_hint')" v-model="editingObj.fdcId" :items="FDC_PROPERTY_TYPES" item-title="text"></v-autocomplete>
-                <v-number-input :label="$t('Order')" :step="10" v-model="editingObj.order" :hint="$t('OrderInformation')" control-variant="stacked"></v-number-input>
-                <v-text-field :label="$t('Open_Data_Slug')" :hint="$t('open_data_help_text')" persistent-hint v-model="editingObj.openDataSlug" disabled></v-text-field>
+        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+        <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
+        <v-text-field :label="$t('Unit')" v-model="editingObj.unit"></v-text-field>
+        <v-autocomplete :label="$t('FDC_ID')" :hint="$t('property_type_fdc_hint')" v-model="editingObj.fdcId" :items="FDC_PROPERTY_TYPES" item-title="text"></v-autocomplete>
+        <v-number-input :label="$t('Order')" :step="10" v-model="editingObj.order" :hint="$t('OrderInformation')" control-variant="stacked"></v-number-input>
+        <v-text-field :label="$t('Open_Data_Slug')" :hint="$t('open_data_help_text')" persistent-hint v-model="editingObj.openDataSlug" disabled></v-text-field>
 
-            </v-form>
-        </v-card-text>
     </model-editor-base>
 
 </template>

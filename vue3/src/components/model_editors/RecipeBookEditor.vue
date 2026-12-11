@@ -12,49 +12,51 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <v-tabs v-model="tab" :disabled="loading" grow>
+            <editor-tabs v-model="tab" :loading="loading">
                 <v-tab value="book">{{ $t('Book') }}</v-tab>
                 <v-tab value="recipes" :disabled="!isUpdate()">{{ $t('Recipes') }}</v-tab>
-            </v-tabs>
+            </editor-tabs>
         </template>
 
-        <v-card-text>
-            <v-tabs-window v-model="tab">
+        <template #body>
+            <v-card-text>
+                <v-tabs-window v-model="tab">
 
-                <v-tabs-window-item value="book">
-                    <closable-help-alert :title="$t('Book')" :text="$t('BookHelp')"></closable-help-alert>
-                    <v-form :disabled="loading" class="mt-5">
-                        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                        <v-textarea :label="$t('Description')" v-model="editingObj.description" rows="3"></v-textarea>
-                        <user-file-field v-model="editingObj.image" :label="$t('Image')" />
-                        <model-select model="User" :label="$t('Shared')" :hint="$t('SharedHelp')" v-model="editingObj.shared" mode="tags"></model-select>
-                        <model-select model="CustomFilter" :label="$t('SavedSearch')" v-model="editingObj.filter"></model-select>
-                        <v-number-input :label="$t('Order')" :hint="$t('OrderInformation')" v-model="editingObj.order"></v-number-input>
-                    </v-form>
-                </v-tabs-window-item>
+                    <v-tabs-window-item value="book">
+                        <closable-help-alert :title="$t('Book')" :text="$t('BookHelp')"></closable-help-alert>
+                        <v-form :disabled="loading" class="mt-5">
+                            <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+                            <v-textarea :label="$t('Description')" v-model="editingObj.description" rows="3"></v-textarea>
+                            <user-file-field v-model="editingObj.image" :label="$t('Image')" />
+                            <model-select model="User" :label="$t('Shared')" :hint="$t('SharedHelp')" v-model="editingObj.shared" mode="tags"></model-select>
+                            <model-select model="CustomFilter" :label="$t('SavedSearch')" v-model="editingObj.filter"></model-select>
+                            <v-number-input :label="$t('Order')" :hint="$t('OrderInformation')" v-model="editingObj.order"></v-number-input>
+                        </v-form>
+                    </v-tabs-window-item>
 
-                <v-tabs-window-item value="recipes">
-                    <model-select model="Recipe" v-model="selectedRecipe">
-                        <template #append>
-                            <v-btn icon color="success" @click="addRecipeToBook()">
-                                <v-icon icon="$create"></v-icon>
-                            </v-btn>
-                        </template>
-                    </model-select>
-                    <v-data-table-server
-                        @update:options="loadRecipeBookEntries"
-                        :items="recipeBookEntries"
-                        :headers="tableHeaders"
-                        :items-length="itemCount"
-                    >
-                        <template #item.action="{item}">
-                            <v-btn icon="$delete" color="error" @click="removeRecipeFromBook(item)"></v-btn>
-                        </template>
+                    <v-tabs-window-item value="recipes">
+                        <model-select model="Recipe" v-model="selectedRecipe">
+                            <template #append>
+                                <v-btn icon color="success" @click="addRecipeToBook()">
+                                    <v-icon icon="$create"></v-icon>
+                                </v-btn>
+                            </template>
+                        </model-select>
+                        <v-data-table-server
+                            @update:options="loadRecipeBookEntries"
+                            :items="recipeBookEntries"
+                            :headers="tableHeaders"
+                            :items-length="itemCount"
+                        >
+                            <template #item.action="{item}">
+                                <v-btn icon="$delete" color="error" @click="removeRecipeFromBook(item)"></v-btn>
+                            </template>
 
-                    </v-data-table-server>
-                </v-tabs-window-item>
-            </v-tabs-window>
-        </v-card-text>
+                        </v-data-table-server>
+                    </v-tabs-window-item>
+                </v-tabs-window>
+            </v-card-text>
+        </template>
     </model-editor-base>
 </template>
 
@@ -66,6 +68,7 @@ import {VDataTableUpdateOptions} from "@/vuetify";
 
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
+import EditorTabs from "@/components/common/EditorTabs.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import UserFileField from "@/components/inputs/UserFileField.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";

@@ -10,27 +10,23 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
 
-                <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                <v-select :label="$t('Type')" :items="['HomeAssistant']" v-model="editingObj.type"></v-select>
+        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+        <v-select :label="$t('Type')" :items="['HomeAssistant']" v-model="editingObj.type"></v-select>
 
-                <v-text-field :label="$t('Url')" v-model="editingObj.url"></v-text-field>
-                <v-text-field :label="$t('Access_Token')" v-model="editingObj.token"></v-text-field>
+        <v-text-field :label="$t('Url')" v-model="editingObj.url"></v-text-field>
+        <v-text-field :label="$t('Access_Token')" v-model="editingObj.token"></v-text-field>
 
-                <v-text-field label="Todo entity" v-model="editingObj.todoEntity"></v-text-field>
-                <v-checkbox :label="$t('SupportsDescriptionField')" hide-details v-model="editingObj.supportsDescriptionField"></v-checkbox>
+        <v-text-field label="Todo entity" v-model="editingObj.todoEntity"></v-text-field>
+        <v-checkbox :label="$t('SupportsDescriptionField')" hide-details v-model="editingObj.supportsDescriptionField"></v-checkbox>
 
-                <v-checkbox :label="$t('Enabled')"  v-model="editingObj.enabled"></v-checkbox>
+        <v-checkbox :label="$t('Enabled')"  v-model="editingObj.enabled"></v-checkbox>
 
-                <h3> {{ $t('Events') }}</h3>
-                <v-checkbox :label="$t('ShoppingListEntry') + ' - ' + $t('Created')" hide-details v-model="editingObj.onShoppingListEntryCreatedEnabled"></v-checkbox>
-                <v-checkbox :label="$t('ShoppingListEntry') + ' - ' + $t('Updated')" hide-details v-model="editingObj.onShoppingListEntryUpdatedEnabled"></v-checkbox>
-                <v-checkbox :label="$t('ShoppingListEntry') + ' - ' + $t('Deleted')" hide-details v-model="editingObj.onShoppingListEntryDeletedEnabled"></v-checkbox>
-                
-            </v-form>
-        </v-card-text>
+        <h3> {{ $t('Events') }}</h3>
+        <v-checkbox :label="$t('ShoppingListEntry') + ' - ' + $t('Created')" hide-details v-model="editingObj.onShoppingListEntryCreatedEnabled"></v-checkbox>
+        <v-checkbox :label="$t('ShoppingListEntry') + ' - ' + $t('Updated')" hide-details v-model="editingObj.onShoppingListEntryUpdatedEnabled"></v-checkbox>
+        <v-checkbox :label="$t('ShoppingListEntry') + ' - ' + $t('Deleted')" hide-details v-model="editingObj.onShoppingListEntryDeletedEnabled"></v-checkbox>
+        
     </model-editor-base>
 
 </template>

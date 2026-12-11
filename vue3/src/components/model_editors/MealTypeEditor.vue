@@ -10,36 +10,32 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
-                <v-text-field v-model="editingObj.name" :label="$t('Name')"></v-text-field>
+        <v-text-field v-model="editingObj.name" :label="$t('Name')"></v-text-field>
 
-                <v-text-field
-                    max-width="200px"
-                    v-model="editingObj.time"
-                    :active="timePickerMenu"
-                    :focus="timePickerMenu"
-                    :label="$t('Time')"
-                    prepend-icon="fa-solid fa-clock"
-                    readonly>
-                    <v-menu
-                        v-model="timePickerMenu"
-                        :close-on-content-click="false"
-                        activator="parent"
-                        transition="scale-transition">
-                        <v-time-picker v-if="timePickerMenu" format="24hr" v-model="editingObj.time"></v-time-picker>
-                    </v-menu>
-                </v-text-field>
+        <v-text-field
+            max-width="200px"
+            v-model="editingObj.time"
+            :active="timePickerMenu"
+            :focus="timePickerMenu"
+            :label="$t('Time')"
+            prepend-icon="fa-solid fa-clock"
+            readonly>
+            <v-menu
+                v-model="timePickerMenu"
+                :close-on-content-click="false"
+                activator="parent"
+                transition="scale-transition">
+                <v-time-picker v-if="timePickerMenu" format="24hr" v-model="editingObj.time"></v-time-picker>
+            </v-menu>
+        </v-text-field>
 
-                <!-- _default isn't a real MealType field (not in the generated type, not sent to
-                     the API) - this checkbox doesn't currently persist anything. Pre-existing gap,
-                     out of scope here; cast to keep it compiling without inventing new behavior. -->
-                <v-checkbox v-model="(editingObj as any)._default" :label="$t('Default')"></v-checkbox>
+        <!-- _default isn't a real MealType field (not in the generated type, not sent to
+             the API) - this checkbox doesn't currently persist anything. Pre-existing gap,
+             out of scope here; cast to keep it compiling without inventing new behavior. -->
+        <v-checkbox v-model="(editingObj as any)._default" :label="$t('Default')"></v-checkbox>
 
-                <v-color-picker v-model="editingObj.color" mode="hex" :modes="['hex']" show-swatches
-                                :swatches="[['#ddbf86'],['#b98766'],['#b55e4f'],['#82aa8b'],['#385f84']]"></v-color-picker>
-            </v-form>
-        </v-card-text>
+        <v-color-picker v-model="editingObj.color" mode="hex" :modes="['hex']" show-swatches
+                        :swatches="[['#ddbf86'],['#b98766'],['#b55e4f'],['#82aa8b'],['#385f84']]"></v-color-picker>
     </model-editor-base>
 </template>
 

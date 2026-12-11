@@ -10,21 +10,17 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
-                <v-text-field :label="$t('Email')" v-model="editingObj.email"></v-text-field>
-                <model-select :label="$t('Role')" model="Group" :items="groups" v-model="editingObj.group"></model-select>
-                <model-select model="Household" :label="$t('Household')" v-model="editingObj.household" allow-create></model-select>
-                <v-date-input :label="$t('Valid Until')" v-model="editingObj.validUntil"></v-date-input>
-                <v-textarea :label="$t('Note')" v-model="editingObj.internalNote"></v-textarea>
-                <v-checkbox :label="$t('Reusable')" v-model="editingObj.reusable"></v-checkbox>
-                <v-text-field :label="$t('Link')" readonly :model-value="inviteLinkUrl(editingObj)" v-if="isUpdate()">
-                    <template #append-inner>
-                        <btn-copy variant="plain" color="" :copy-value="inviteLinkUrl(editingObj)"></btn-copy>
-                    </template>
-                </v-text-field>
-            </v-form>
-        </v-card-text>
+        <v-text-field :label="$t('Email')" v-model="editingObj.email"></v-text-field>
+        <model-select :label="$t('Role')" model="Group" :items="groups" v-model="editingObj.group"></model-select>
+        <model-select model="Household" :label="$t('Household')" v-model="editingObj.household" allow-create></model-select>
+        <v-date-input :label="$t('Valid Until')" v-model="editingObj.validUntil"></v-date-input>
+        <v-textarea :label="$t('Note')" v-model="editingObj.internalNote"></v-textarea>
+        <v-checkbox :label="$t('Reusable')" v-model="editingObj.reusable"></v-checkbox>
+        <v-text-field :label="$t('Link')" readonly :model-value="inviteLinkUrl(editingObj)" v-if="isUpdate()">
+            <template #append-inner>
+                <btn-copy variant="plain" color="" :copy-value="inviteLinkUrl(editingObj)"></btn-copy>
+            </template>
+        </v-text-field>
     </model-editor-base>
 
 </template>

@@ -16,8 +16,13 @@
         </v-closable-card-title>
 
         <v-divider></v-divider>
-        <slot name="default">
-
+        <!-- an editor gives its fields; a tabbed editor (own windows and forms) fills the whole body -->
+        <slot name="body">
+            <v-card-text>
+                <v-form :disabled="loading">
+                    <slot name="default"></slot>
+                </v-form>
+            </v-card-text>
         </slot>
         <v-divider v-if="!dialog"></v-divider>
         <dialog-actions>

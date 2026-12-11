@@ -57,6 +57,28 @@ async function mountBase(overrides: Partial<any> = {}, extraStubs: Record<string
     return Object.assign(wrapper, {router})
 }
 
+// an editor gives only its fields: the base puts them in the card's body, in a form that is disabled while the editor loads
+describe('ModelEditorBase body', () => {
+    const fields = () => h('input', {class: 'field'})
+
+    it('puts the fields of an editor in a form in the card body', async () => {
+        const w = await mountBase({}, {}, {slots: {default: fields}})
+        expect(w.find('.v-card-text form .field').exists()).toBe(true)
+    })
+
+    it('disables the form while the editor loads', async () => {
+        const idle = await mountBase({loading: false}, {}, {slots: {default: fields}})
+        expect(idle.findComponent({name: 'VForm'}).props('disabled')).toBe(false)
+        expect((await mountBase({loading: true}, {}, {slots: {default: fields}})).findComponent({name: 'VForm'}).props('disabled')).toBe(true)
+    })
+
+    it('leaves the whole body to an editor that fills the body slot', async () => {
+        const w = await mountBase({}, {}, {slots: {body: () => h('div', {class: 'own-body'})}})
+        expect(w.find('.own-body').exists()).toBe(true)
+        expect(w.find('form').exists()).toBe(false)
+    })
+})
+
 describe('ModelEditorBase recipe edit', () => {
     it('renders the action bar for a Recipe model', async () => {
         const w = await mountBase()

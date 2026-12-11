@@ -12,28 +12,30 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <v-tabs v-model="tab" :disabled="loading" grow>
+            <editor-tabs v-model="tab" :loading="loading">
                 <v-tab value="keyword">{{ $t('Keyword') }}</v-tab>
                 <v-tab value="hierarchy">{{ $t('Hierarchy') }}</v-tab>
-            </v-tabs>
+            </editor-tabs>
         </template>
 
 
-        <v-card-text>
-            <v-tabs-window v-model="tab">
-                <v-tabs-window-item value="keyword">
-                    <v-form :disabled="loading">
+        <template #body>
+            <v-card-text>
+                <v-tabs-window v-model="tab">
+                    <v-tabs-window-item value="keyword">
+                        <v-form :disabled="loading">
 
-                        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                        <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
+                            <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+                            <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
 
-                    </v-form>
-                </v-tabs-window-item>
-                <v-tabs-window-item value="hierarchy">
-                    <hierarchy-editor v-model="editingObj" :model="modelClass.model.name"></hierarchy-editor>
-                </v-tabs-window-item>
-            </v-tabs-window>
-        </v-card-text>
+                        </v-form>
+                    </v-tabs-window-item>
+                    <v-tabs-window-item value="hierarchy">
+                        <hierarchy-editor v-model="editingObj" :model="modelClass.model.name"></hierarchy-editor>
+                    </v-tabs-window-item>
+                </v-tabs-window>
+            </v-card-text>
+        </template>
     </model-editor-base>
 
 </template>
@@ -43,6 +45,7 @@
 import {onMounted, PropType, ref, watch} from "vue";
 import {Keyword} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
+import EditorTabs from "@/components/common/EditorTabs.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import HierarchyEditor from "@/components/inputs/HierarchyEditor.vue";
 

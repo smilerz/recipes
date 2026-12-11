@@ -10,22 +10,18 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
-                <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                <v-select :label="$t('Type')" :items="AUTOMATION_TYPES" v-model="editingObj.type"></v-select>
+        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+        <v-select :label="$t('Type')" :items="AUTOMATION_TYPES" v-model="editingObj.type"></v-select>
 
-                <v-text-field :label="$t('Parameter') + ' 1'" v-model="editingObj.param1"></v-text-field>
-                <v-text-field :label="$t('Parameter') + ' 2'" v-model="editingObj.param2"></v-text-field>
-                <v-text-field :label="$t('Parameter') + ' 3'" v-model="editingObj.param3"></v-text-field>
+        <v-text-field :label="$t('Parameter') + ' 1'" v-model="editingObj.param1"></v-text-field>
+        <v-text-field :label="$t('Parameter') + ' 2'" v-model="editingObj.param2"></v-text-field>
+        <v-text-field :label="$t('Parameter') + ' 3'" v-model="editingObj.param3"></v-text-field>
 
-                <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
-                <v-number-input :label="$t('Order')" :step="10" v-model="editingObj.order" :hint="$t('OrderInformation')" control-variant="stacked"></v-number-input>
-                <v-checkbox :label="$t('Disabled')" v-model="editingObj.disabled"></v-checkbox>
+        <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
+        <v-number-input :label="$t('Order')" :step="10" v-model="editingObj.order" :hint="$t('OrderInformation')" control-variant="stacked"></v-number-input>
+        <v-checkbox :label="$t('Disabled')" v-model="editingObj.disabled"></v-checkbox>
 
-                <a href="https://docs.tandoor.dev/features/automation/" target="_blank">{{ $t('Learn_More') }}</a>
-            </v-form>
-        </v-card-text>
+        <a href="https://docs.tandoor.dev/features/automation/" target="_blank">{{ $t('Learn_More') }}</a>
     </model-editor-base>
 
 </template>

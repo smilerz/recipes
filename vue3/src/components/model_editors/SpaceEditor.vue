@@ -12,71 +12,73 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <v-tabs v-model="tab" :disabled="loading" grow>
+            <editor-tabs v-model="tab" :loading="loading">
                 <v-tab value="space">{{ $t('Space') }}</v-tab>
                 <v-tab value="cosmetic">{{ $t('Cosmetic') }}</v-tab>
                 <v-tab value="ai">{{ $t('AI') }}</v-tab>
-            </v-tabs>
+            </editor-tabs>
         </template>
 
-        <v-card-text>
-            <v-tabs-window v-model="tab">
-                <v-tabs-window-item value="space">
-                    <v-form :disabled="loading">
+        <template #body>
+            <v-card-text>
+                <v-tabs-window v-model="tab">
+                    <v-tabs-window-item value="space">
+                        <v-form :disabled="loading">
 
-                        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+                            <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
 
-                        <user-file-field v-model="editingObj.image" :label="$t('Image')" :hint="$t('CustomImageHelp')" persistent-hint></user-file-field>
+                            <user-file-field v-model="editingObj.image" :label="$t('Image')" :hint="$t('CustomImageHelp')" persistent-hint></user-file-field>
 
-                        <v-textarea v-model="editingObj.message" :label="$t('Message')" clearable></v-textarea>
+                            <v-textarea v-model="editingObj.message" :label="$t('Message')" clearable></v-textarea>
 
-                        <space-limits-info :space="editingObj" :show-thank-you="false" v-if="isUpdate()"></space-limits-info>
+                            <space-limits-info :space="editingObj" :show-thank-you="false" v-if="isUpdate()"></space-limits-info>
 
-                    </v-form>
-                </v-tabs-window-item>
-                <v-tabs-window-item value="cosmetic">
-                    <v-label class="mt-4">{{ $t('Nav_Color') }}</v-label>
-                    <v-color-picker v-model="editingObj.navBgColor" class="mb-4" mode="hex" :modes="['hex']" show-swatches
-                                    :swatches="[['#ddbf86'],['#b98766'],['#b55e4f'],['#82aa8b'],['#385f84']]"></v-color-picker>
-                    <v-btn class="mb-4" @click="editingObj.navBgColor = ''">{{ $t('Reset') }}</v-btn>
+                        </v-form>
+                    </v-tabs-window-item>
+                    <v-tabs-window-item value="cosmetic">
+                        <v-label class="mt-4">{{ $t('Nav_Color') }}</v-label>
+                        <v-color-picker v-model="editingObj.navBgColor" class="mb-4" mode="hex" :modes="['hex']" show-swatches
+                                        :swatches="[['#ddbf86'],['#b98766'],['#b55e4f'],['#82aa8b'],['#385f84']]"></v-color-picker>
+                        <v-btn class="mb-4" @click="editingObj.navBgColor = ''">{{ $t('Reset') }}</v-btn>
 
-                    <user-file-field v-model="editingObj.navLogo" :label="$t('Logo')" :hint="$t('CustomNavLogoHelp')" persistent-hint></user-file-field>
+                        <user-file-field v-model="editingObj.navLogo" :label="$t('Logo')" :hint="$t('CustomNavLogoHelp')" persistent-hint></user-file-field>
 
-                    <user-file-field v-model="editingObj.logoColor32" :label="$t('Logo') + ' 32x32px'"></user-file-field>
-                    <user-file-field v-model="editingObj.logoColor128" :label="$t('Logo') + ' 128x128px'"></user-file-field>
-                    <user-file-field v-model="editingObj.logoColor144" :label="$t('Logo') + ' 144x144px'"></user-file-field>
-                    <user-file-field v-model="editingObj.logoColor180" :label="$t('Logo') + ' 180x180px'"></user-file-field>
-                    <user-file-field v-model="editingObj.logoColor192" :label="$t('Logo') + ' 192x192px'"></user-file-field>
-                    <user-file-field v-model="editingObj.logoColor512" :label="$t('Logo') + ' 512x512px'"></user-file-field>
-                    <user-file-field v-model="editingObj.logoColorSvg" :label="$t('Logo') + ' SVG'"></user-file-field>
-                    <user-file-field v-model="editingObj.customSpaceTheme" :label="$t('CustomTheme') + ' CSS'"></user-file-field>
+                        <user-file-field v-model="editingObj.logoColor32" :label="$t('Logo') + ' 32x32px'"></user-file-field>
+                        <user-file-field v-model="editingObj.logoColor128" :label="$t('Logo') + ' 128x128px'"></user-file-field>
+                        <user-file-field v-model="editingObj.logoColor144" :label="$t('Logo') + ' 144x144px'"></user-file-field>
+                        <user-file-field v-model="editingObj.logoColor180" :label="$t('Logo') + ' 180x180px'"></user-file-field>
+                        <user-file-field v-model="editingObj.logoColor192" :label="$t('Logo') + ' 192x192px'"></user-file-field>
+                        <user-file-field v-model="editingObj.logoColor512" :label="$t('Logo') + ' 512x512px'"></user-file-field>
+                        <user-file-field v-model="editingObj.logoColorSvg" :label="$t('Logo') + ' SVG'"></user-file-field>
+                        <user-file-field v-model="editingObj.customSpaceTheme" :label="$t('CustomTheme') + ' CSS'"></user-file-field>
 
-                </v-tabs-window-item>
-                <v-tabs-window-item value="ai">
-                    <p class="text-disabled font-italic text-body-medium">
-                        <span v-if="useUserPreferenceStore().serverSettings.hosted">
-                            {{ $t('AISettingsHostedHelp') }}
-                        </span>
-                        <span v-else>
-                            {{ $t('SettingsOnlySuperuser') }}
-                        </span>
-                    </p>
+                    </v-tabs-window-item>
+                    <v-tabs-window-item value="ai">
+                        <p class="text-disabled font-italic text-body-medium">
+                            <span v-if="useUserPreferenceStore().serverSettings.hosted">
+                                {{ $t('AISettingsHostedHelp') }}
+                            </span>
+                            <span v-else>
+                                {{ $t('SettingsOnlySuperuser') }}
+                            </span>
+                        </p>
 
-                    <v-checkbox v-model="editingObj.aiEnabled" :label="$t('Enabled')" :disabled="!useUserPreferenceStore().userSettings.user.isSuperuser" hide-details></v-checkbox>
+                        <v-checkbox v-model="editingObj.aiEnabled" :label="$t('Enabled')" :disabled="!useUserPreferenceStore().userSettings.user.isSuperuser" hide-details></v-checkbox>
 
-                    <template v-if="editingObj.aiEnabled">
-                        <model-select model="AiProvider" :label="$t('Default')" v-model="editingObj.aiDefaultProvider"></model-select>
+                        <template v-if="editingObj.aiEnabled">
+                            <model-select model="AiProvider" :label="$t('Default')" v-model="editingObj.aiDefaultProvider"></model-select>
 
-                        <v-number-input v-model="editingObj.aiCreditsMonthly" :precision="2" :label="$t('MonthlyCredits')"
-                                        :disabled="!useUserPreferenceStore().userSettings.user.isSuperuser"></v-number-input>
-                        <v-number-input v-model="editingObj.aiCreditsBalance" :precision="4" :label="$t('AiCreditsBalance')"
-                                        :disabled="!useUserPreferenceStore().userSettings.user.isSuperuser"></v-number-input>
+                            <v-number-input v-model="editingObj.aiCreditsMonthly" :precision="2" :label="$t('MonthlyCredits')"
+                                            :disabled="!useUserPreferenceStore().userSettings.user.isSuperuser"></v-number-input>
+                            <v-number-input v-model="editingObj.aiCreditsBalance" :precision="4" :label="$t('AiCreditsBalance')"
+                                            :disabled="!useUserPreferenceStore().userSettings.user.isSuperuser"></v-number-input>
 
-                    </template>
-                </v-tabs-window-item>
+                        </template>
+                    </v-tabs-window-item>
 
-            </v-tabs-window>
-        </v-card-text>
+                </v-tabs-window>
+            </v-card-text>
+        </template>
     </model-editor-base>
 
 </template>
@@ -86,6 +88,7 @@
 import {onMounted, PropType, ref, watch} from "vue";
 import {ApiApi, ConnectorConfig, Space} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
+import EditorTabs from "@/components/common/EditorTabs.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import UserFileField from "@/components/inputs/UserFileField.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";

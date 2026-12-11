@@ -21,7 +21,7 @@ const section = (text: string, tag: string): string => {
 const markup = (text: string) => section(text, 'template') + '\n' + section(text, 'style')
 const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].length
 
-type Rule = {name: string, advice: string, count: (text: string) => number}
+type Rule = {name: string, advice: string, count: (text: string) => number, /** only the files whose path matches */ files?: RegExp}
 
 /** no violations now, none allowed (a file listed in EXCEPTIONS is excused, with the reason) */
 const STRICT: Rule[] = [
@@ -78,6 +78,24 @@ const STRICT: Rule[] = [
         },
     },
     {
+        name: 'an editor that wraps its own form',
+        advice: 'ModelEditorBase puts the editor\'s fields in the card body, in a form disabled while it loads: give it only the fields (a tabbed editor fills the body slot)',
+        files: /^components\/model_editors\/(?!ModelEditorBase)/,
+        count: text => count(section(text, 'template'), /<v-card-text>\s*<v-form\b/g),
+    },
+    {
+        name: 'a tab strip written by hand in an editor',
+        advice: 'use <editor-tabs>: the tabs share the width and are disabled while the editor loads',
+        files: /^(components\/model_editors\/|pages\/ModelDeletePage)/,
+        count: text => count(section(text, 'template'), /<v-tabs(?![\w-])/g),
+    },
+    {
+        name: 'a page container with a width of its own',
+        advice: 'every page is the same width: use the app\'s <v-container> (its max width is set once in vuetify.ts); a page that must differ is listed with the reason',
+        files: /^pages\//,
+        count: text => count(section(text, 'template'), /<v-container\b[^>]*(?:\bfluid\b|max-width|[\s"';]width\s*:)/g),
+    },
+    {
         name: 'a raw v-pagination',
         advice: 'a list pages with PaginationBar (first, previous, the range, next, last), not numbered pages',
         count: text => count(section(text, 'template'), /<v-pagination/g),
@@ -87,6 +105,9 @@ const VENDORED_MARKDOWN = 'a vendored copy of the GitHub markdown stylesheet (it
 const DARK_OVERRIDES = 'the dark-theme overrides of third-party widgets, which the design rules put in Tandoor.vue'
 const CALENDAR_THEME = 'the theme stylesheet of the calendar widget'
 const EXCEPTIONS: Record<string, Record<string, string>> = {
+    'a page container with a width of its own': {
+        'pages/MealPlanPage.vue': 'the calendar uses the whole screen: it is a grid, not a column of content',
+    },
     'a field with its own style': {
         'components/inputs/GlobalSearchDialog.vue': 'the one field of the pop-up search, which stands alone over the page',
         'components/dialogs/UseUpDialog.vue': 'a field inside a table row, which must not draw a box of its own',
@@ -114,6 +135,7 @@ describe('strict conventions', () => {
     for (const rule of STRICT) {
         it(`${rule.name}: none allowed`, () => {
             const found = Object.entries(sources)
+                .filter(([key]) => !rule.files || rule.files.test(relative(key)))
                 .map(([key, text]) => [relative(key), rule.count(text)] as const)
                 .filter(([path, n]) => n > 0 && !(path in (EXCEPTIONS[rule.name] ?? {})))
             expect(found, `${rule.advice}. Found in: ${found.map(([p, n]) => `${p} (${n})`).join(', ')}`).toEqual([])

@@ -10,17 +10,13 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
 
-                <v-text-field :label="$t('Path')" v-model="editingObj.path"></v-text-field>
-                <model-select :label="$t('Storage')" model="Storage" v-model="editingObj.storage"></model-select>
-                <v-checkbox :label="$t('Enabled')" v-model="editingObj.active"></v-checkbox>
+        <v-text-field :label="$t('Path')" v-model="editingObj.path"></v-text-field>
+        <model-select :label="$t('Storage')" model="Storage" v-model="editingObj.storage"></model-select>
+        <v-checkbox :label="$t('Enabled')" v-model="editingObj.active"></v-checkbox>
 
-                <p>{{$t('Updated')}}: {{editingObj.updatedAt}}</p>
+        <p>{{$t('Updated')}}: {{editingObj.updatedAt}}</p>
 
-            </v-form>
-        </v-card-text>
     </model-editor-base>
 
 </template>

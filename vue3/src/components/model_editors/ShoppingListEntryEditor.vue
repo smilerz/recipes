@@ -10,13 +10,9 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
-                <scalable-number-input v-model="editingObj.amount"></scalable-number-input>
-                <model-select model="Unit" allow-create v-model="editingObj.unit"></model-select>
-                <model-select model="Food" allow-create v-model="editingObj.food"></model-select>
-            </v-form>
-        </v-card-text>
+        <scalable-number-input v-model="editingObj.amount"></scalable-number-input>
+        <model-select model="Unit" allow-create v-model="editingObj.unit"></model-select>
+        <model-select model="Food" allow-create v-model="editingObj.food"></model-select>
     </model-editor-base>
 
 </template>

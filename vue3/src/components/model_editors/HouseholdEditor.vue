@@ -10,17 +10,13 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
 
-                <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
 
-                <v-checkbox v-model="joinAfterSave" v-if="!isUpdate() || editingObj.id != useUserPreferenceStore().activeUserSpace?.household?.id" :label="$t('Join')"></v-checkbox>
+        <v-checkbox v-model="joinAfterSave" v-if="!isUpdate() || editingObj.id != useUserPreferenceStore().activeUserSpace?.household?.id" :label="$t('Join')"></v-checkbox>
 
-                <closable-help-alert class="mb-2" :title="$t('Household')" :text="$t('AssignHouseholdHelp')"></closable-help-alert>
-                <database-model-col model="UserSpace"></database-model-col>
-            </v-form>
-        </v-card-text>
+        <closable-help-alert class="mb-2" :title="$t('Household')" :text="$t('AssignHouseholdHelp')"></closable-help-alert>
+        <database-model-col model="UserSpace"></database-model-col>
     </model-editor-base>
 
 </template>

@@ -12,107 +12,109 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <v-tabs v-model="tab" :disabled="loading">
+            <editor-tabs v-model="tab" :loading="loading">
                 <v-tab prepend-icon="$mealplan" value="plan" class="meal-plan-tab">{{ $t('Meal_Plan') }}</v-tab>
                 <v-tab prepend-icon="$shopping" value="shopping" v-if="editingObj.shopping || editingObj.addshopping || shoppingTabAvailable" class="meal-plan-tab">{{ $t('Shopping_list') }}</v-tab>
-            </v-tabs>
+            </editor-tabs>
         </template>
 
-        <v-card-text>
-            <v-tabs-window v-model="tab">
-                <v-tabs-window-item value="plan">
-                    <v-form :disabled="loading">
+        <template #body>
+            <v-card-text>
+                <v-tabs-window v-model="tab">
+                    <v-tabs-window-item value="plan">
+                        <v-form :disabled="loading">
 
-                        <v-row>
-                            <v-col cols="12" md="6">
-                                <ModelSelect model="Recipe" :label="$t('Recipe')" v-model="editingObj.recipe"
-                                             @update:modelValue="editingObj.servings = editingObj.recipe ? editingObj.recipe.servings : 1"></ModelSelect>
-                                <!--                                <v-number-input label="Days" control-variant="split" :min="1"></v-number-input>-->
-                                <!--TODO create days input with +/- synced to date -->
-                                <recipe-card :recipe="editingObj.recipe" :servings="editingObj.servings" v-if="editingObj && editingObj.recipe" link-target="_blank"></recipe-card>
+                            <v-row>
+                                <v-col cols="12" md="6">
+                                    <ModelSelect model="Recipe" :label="$t('Recipe')" v-model="editingObj.recipe"
+                                                 @update:modelValue="editingObj.servings = editingObj.recipe ? editingObj.recipe.servings : 1"></ModelSelect>
+                                    <!--                                <v-number-input label="Days" control-variant="split" :min="1"></v-number-input>-->
+                                    <!--TODO create days input with +/- synced to date -->
+                                    <recipe-card :recipe="editingObj.recipe" :servings="editingObj.servings" v-if="editingObj && editingObj.recipe" link-target="_blank"></recipe-card>
 
-                                <v-checkbox :label="$t('AddToShopping')" :model-value="editingObj.addshopping" @update:model-value="onAddShoppingToggle" hide-details
-                                            data-test="addshopping-checkbox" v-if="editingObj.recipe && !editingObj.shopping"></v-checkbox>
+                                    <v-checkbox :label="$t('AddToShopping')" :model-value="editingObj.addshopping" @update:model-value="onAddShoppingToggle" hide-details
+                                                data-test="addshopping-checkbox" v-if="editingObj.recipe && !editingObj.shopping"></v-checkbox>
 
-                                <meal-plan-prep-section v-if="editingObj.recipe && editingObj.fromDate" ref="prepSection" class="mt-3"
-                                                        :recipe="editingObj.recipe" :servings="editingObj.servings" :from-date="editingObj.fromDate" :meal-type="editingObj.mealType"
-                                                        :dish-name="editingObj.recipe.name"></meal-plan-prep-section>
-                            </v-col>
-                            <v-col cols="12" md="6">
-                                <v-text-field :label="$t('Title')" v-model="editingObj.title"></v-text-field>
-                                <v-row no-gutters class="datetime-joined-group">
-                                    <v-col cols="12" sm="7">
-                                        <v-date-input
-                                            v-model="dateRangeValue"
-                                            @update:modelValue="updateDate()"
-                                            :first-day-of-week="useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek"
-                                            :show-week="useUserPreferenceStore().deviceSettings.mealplan_displayWeekNumbers"
-                                            :label="$t('Date')"
-                                            multiple="range"
-                                            prepend-icon=""
-                                            prepend-inner-icon="$calendar"
-                                            hide-details
-                                        ></v-date-input>
-                                    </v-col>
-                                    <v-col cols="12" sm="5">
-                                        <v-text-field v-model="mealPlanTime"
-                                            :active="timePickerMenu" :focus="timePickerMenu"
-                                            :label="$t('Time')" prepend-inner-icon="fa-solid fa-clock" readonly
-                                            hide-details>
-                                            <v-menu v-model="timePickerMenu" :close-on-content-click="false"
-                                                    activator="parent" transition="scale-transition">
-                                                <v-time-picker v-if="timePickerMenu" format="24hr"
-                                                               v-model="mealPlanTime"
-                                                               @update:modelValue="applyTimeToEditingDates"></v-time-picker>
-                                            </v-menu>
-                                        </v-text-field>
-                                    </v-col>
-                                </v-row>
+                                    <meal-plan-prep-section v-if="editingObj.recipe && editingObj.fromDate" ref="prepSection" class="mt-3"
+                                                            :recipe="editingObj.recipe" :servings="editingObj.servings" :from-date="editingObj.fromDate" :meal-type="editingObj.mealType"
+                                                            :dish-name="editingObj.recipe.name"></meal-plan-prep-section>
+                                </v-col>
+                                <v-col cols="12" md="6">
+                                    <v-text-field :label="$t('Title')" v-model="editingObj.title"></v-text-field>
+                                    <v-row no-gutters class="datetime-joined-group">
+                                        <v-col cols="12" sm="7">
+                                            <v-date-input
+                                                v-model="dateRangeValue"
+                                                @update:modelValue="updateDate()"
+                                                :first-day-of-week="useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek"
+                                                :show-week="useUserPreferenceStore().deviceSettings.mealplan_displayWeekNumbers"
+                                                :label="$t('Date')"
+                                                multiple="range"
+                                                prepend-icon=""
+                                                prepend-inner-icon="$calendar"
+                                                hide-details
+                                            ></v-date-input>
+                                        </v-col>
+                                        <v-col cols="12" sm="5">
+                                            <v-text-field v-model="mealPlanTime"
+                                                :active="timePickerMenu" :focus="timePickerMenu"
+                                                :label="$t('Time')" prepend-inner-icon="fa-solid fa-clock" readonly
+                                                hide-details>
+                                                <v-menu v-model="timePickerMenu" :close-on-content-click="false"
+                                                        activator="parent" transition="scale-transition">
+                                                    <v-time-picker v-if="timePickerMenu" format="24hr"
+                                                                   v-model="mealPlanTime"
+                                                                   @update:modelValue="applyTimeToEditingDates"></v-time-picker>
+                                                </v-menu>
+                                            </v-text-field>
+                                        </v-col>
+                                    </v-row>
 
-                                <v-input>
-                                    <v-btn-group elevation="1" class="w-100" divided border>
-                                        <v-btn class="w-25" @click="adjustDateRangeLength(dateRangeValue,-1); updateDate()"><i class="fa-solid fa-minus"></i></v-btn>
-                                        <v-btn class="w-25" @click="dateRangeValue = shiftDateRange(dateRangeValue, -1); updateDate()"><i class="fa-solid fa-angles-left"></i>
-                                        </v-btn>
-                                        <v-btn class="w-25" @click="dateRangeValue = shiftDateRange(dateRangeValue, +1); updateDate()"><i class="fa-solid fa-angles-right"></i>
-                                        </v-btn>
-                                        <v-btn class="w-25" @click="adjustDateRangeLength(dateRangeValue,+1); updateDate()"><i class="fa-solid fa-plus"></i></v-btn>
-                                    </v-btn-group>
-                                </v-input>
+                                    <v-input>
+                                        <v-btn-group elevation="1" class="w-100" divided border>
+                                            <v-btn class="w-25" @click="adjustDateRangeLength(dateRangeValue,-1); updateDate()"><i class="fa-solid fa-minus"></i></v-btn>
+                                            <v-btn class="w-25" @click="dateRangeValue = shiftDateRange(dateRangeValue, -1); updateDate()"><i class="fa-solid fa-angles-left"></i>
+                                            </v-btn>
+                                            <v-btn class="w-25" @click="dateRangeValue = shiftDateRange(dateRangeValue, +1); updateDate()"><i class="fa-solid fa-angles-right"></i>
+                                            </v-btn>
+                                            <v-btn class="w-25" @click="adjustDateRangeLength(dateRangeValue,+1); updateDate()"><i class="fa-solid fa-plus"></i></v-btn>
+                                        </v-btn-group>
+                                    </v-input>
 
-                                <ModelSelect model="MealType" :label="$t('Meal_Type')" :allow-create="true" v-model="editingObj.mealType"></ModelSelect>
-                                <scalable-number-input v-model="editingObj.servings" :label="$t('Servings')"></scalable-number-input>
-                            </v-col>
+                                    <ModelSelect model="MealType" :label="$t('Meal_Type')" :allow-create="true" v-model="editingObj.mealType"></ModelSelect>
+                                    <scalable-number-input v-model="editingObj.servings" :label="$t('Servings')"></scalable-number-input>
+                                </v-col>
 
-                        </v-row>
-                        <v-row density="compact">
-                            <v-col cols="12">
-                                <v-textarea :label="$t('Note')" v-model="editingObj.note" rows="3"></v-textarea>
-                            </v-col>
-                        </v-row>
+                            </v-row>
+                            <v-row density="compact">
+                                <v-col cols="12">
+                                    <v-textarea :label="$t('Note')" v-model="editingObj.note" rows="3"></v-textarea>
+                                </v-col>
+                            </v-row>
 
-                    </v-form>
-                </v-tabs-window-item>
+                        </v-form>
+                    </v-tabs-window-item>
 
-                <v-tabs-window-item value="shopping">
-                    <!-- Same reusable component either way - staging (not yet committed) shows the
-                         recipe's ingredients with a commit button; live (already committed) shows the
-                         real, editable ShoppingListEntry rows once they're loaded. -->
-                    <recipe-shopping-preview v-if="editingObj.recipe && editingObj.shopping && shoppingEntries !== undefined"
-                                              :key="editingObj.id"
-                                              :recipe="editingObj.recipe" :meal-plan="editingObj" v-model:servings="editingObj.servings"
-                                              :existing-entries="shoppingEntries"></recipe-shopping-preview>
-                    <recipe-shopping-preview v-else-if="editingObj.recipe && !editingObj.shopping"
-                                              :recipe="editingObj.recipe" :meal-plan="editingObj" v-model:servings="editingObj.servings"
-                                              :on-before-commit="ensurePlanSaved" :preloaded="prepSection?.loaded" :made-recipe-ids="prepSection?.madeRecipeIds ?? []"
-                                              :locked-recipe-ids="prepSection?.plannedRecipeIds ?? []" :prep-servings="prepSection?.pendingServings ?? {}"
-                                              :prep-entry-for="prepEntryFor" @make="onMake"
-                                              @created="onShoppingCreated"></recipe-shopping-preview>
-                    <div v-else class="d-flex justify-center pa-4"><v-progress-circular indeterminate></v-progress-circular></div>
+                    <v-tabs-window-item value="shopping">
+                        <!-- Same reusable component either way - staging (not yet committed) shows the
+                             recipe's ingredients with a commit button; live (already committed) shows the
+                             real, editable ShoppingListEntry rows once they're loaded. -->
+                        <recipe-shopping-preview v-if="editingObj.recipe && editingObj.shopping && shoppingEntries !== undefined"
+                                                  :key="editingObj.id"
+                                                  :recipe="editingObj.recipe" :meal-plan="editingObj" v-model:servings="editingObj.servings"
+                                                  :existing-entries="shoppingEntries"></recipe-shopping-preview>
+                        <recipe-shopping-preview v-else-if="editingObj.recipe && !editingObj.shopping"
+                                                  :recipe="editingObj.recipe" :meal-plan="editingObj" v-model:servings="editingObj.servings"
+                                                  :on-before-commit="ensurePlanSaved" :preloaded="prepSection?.loaded" :made-recipe-ids="prepSection?.madeRecipeIds ?? []"
+                                                  :locked-recipe-ids="prepSection?.plannedRecipeIds ?? []" :prep-servings="prepSection?.pendingServings ?? {}"
+                                                  :prep-entry-for="prepEntryFor" @make="onMake"
+                                                  @created="onShoppingCreated"></recipe-shopping-preview>
+                        <div v-else class="d-flex justify-center pa-4"><v-progress-circular indeterminate></v-progress-circular></div>
 
-                </v-tabs-window-item>
-            </v-tabs-window>
-        </v-card-text>
+                    </v-tabs-window-item>
+                </v-tabs-window>
+            </v-card-text>
+        </template>
     </model-editor-base>
 
 </template>
@@ -122,6 +124,7 @@
 import {nextTick, onMounted, PropType, ref, toRaw, watch} from "vue";
 import {ApiApi, MealPlan, MealType, ShoppingListRecipe} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
+import EditorTabs from "@/components/common/EditorTabs.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import {DateTime} from "luxon";
 import {adjustDateRangeLength, shiftDateRange} from "@/utils/date_utils";
