@@ -42,7 +42,7 @@
                     <v-card-title class="d-flex align-center">
                         <v-icon icon="$recipes"></v-icon>
                         {{ step.stepRecipeData.name }}
-                        <v-btn icon="fa-solid fa-up-right-from-square" size="x-small" :to="{name: 'RecipeViewPage', params: {id: step.stepRecipeData.id}}" target="_blank" variant="plain"></v-btn>
+                        <v-btn :aria-label="$t('Open')" :title="$t('Open')" icon="fa-solid fa-up-right-from-square" size="x-small" :to="{name: 'RecipeViewPage', params: {id: step.stepRecipeData.id}}" target="_blank" variant="plain"></v-btn>
                         <!-- how much of the recipe this step uses: a chip that opens the same small dialog as the servings; changing it lasts while the page is open (nothing is saved) -->
                         <v-chip class="ms-auto" size="small" variant="tonal" rounded="sm" data-test="step-recipe-scale" :aria-label="$t('StepRecipeScale')">
                             {{ $t('Scale') }}: {{ scaleLabel }}

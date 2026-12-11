@@ -138,8 +138,8 @@
                     </v-list>
 
                     <div class="text-center mt-2">
-                        <v-btn icon="$create" variant="outlined" size="x-small" @click="insertAndFocusIngredient()"></v-btn>
-                        <v-btn icon="fa-solid fa-clipboard-list" variant="outlined" size="x-small" class="ms-2" @click="dialogIngredientParser = true"></v-btn>
+                        <v-btn :aria-label="$t('Add')" :title="$t('Add')" icon="$create" variant="outlined" size="x-small" @click="insertAndFocusIngredient()"></v-btn>
+                        <v-btn :aria-label="$t('Ingredients')" :title="$t('Ingredients')" icon="fa-solid fa-clipboard-list" variant="outlined" size="x-small" class="ms-2" @click="dialogIngredientParser = true"></v-btn>
                     </div>
 
                 </v-col>

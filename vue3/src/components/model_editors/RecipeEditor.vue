@@ -87,7 +87,7 @@
                         <v-form :disabled="loading">
                             <v-row v-if="editingObj.steps.length == 0">
                                 <v-col class="text-center">
-                                    <v-btn data-test="add-first-step-button" icon="$create" variant="outlined" size="x-small" @click="addStep()"></v-btn>
+                                    <v-btn :aria-label="$t('Add')" :title="$t('Add')" data-test="add-first-step-button" icon="$create" variant="outlined" size="x-small" @click="addStep()"></v-btn>
                                 </v-col>
                             </v-row>
 
@@ -97,11 +97,11 @@
                                                  @move="dialogStepManager = true"></step-editor>
 
                                     <div class="text-center mt-2">
-                                        <v-btn icon="$create" variant="outlined" size="x-small" @click="addStep(i+1)"></v-btn>
-                                        <v-btn icon="fa-solid fa-down-left-and-up-right-to-center" style="transform: rotate(135deg)" variant="outlined" size="x-small" class="ms-2"
+                                        <v-btn :aria-label="$t('Add')" :title="$t('Add')" icon="$create" variant="outlined" size="x-small" @click="addStep(i+1)"></v-btn>
+                                        <v-btn :aria-label="$t('Merge')" :title="$t('Merge')" icon="fa-solid fa-down-left-and-up-right-to-center" style="transform: rotate(135deg)" variant="outlined" size="x-small" class="ms-2"
                                                @click="mergeStep(s, editingObj.steps[i+1]); editingObj.steps.splice(i+1,1)" v-if="editingObj.steps.length > i + 1"
                                         ></v-btn>
-                                        <v-btn icon="fa-solid fa-arrow-down-1-9" variant="outlined" size="x-small" class="ms-2" @click="dialogStepManager = true"
+                                        <v-btn :aria-label="$t('Steps')" :title="$t('Steps')" icon="fa-solid fa-arrow-down-1-9" variant="outlined" size="x-small" class="ms-2" @click="dialogStepManager = true"
                                                :disabled="editingObj.steps.length < 2"></v-btn>
                                     </div>
                                 </v-col>

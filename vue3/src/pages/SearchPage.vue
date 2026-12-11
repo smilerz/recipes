@@ -72,7 +72,7 @@
                     </template>
                     <template #search-append-inner v-if="!selectMode && (inlineGroups.length > 0 || savedSearchInline)">
                         <v-btn
-                            :icon="filtersCollapsed ? 'fa-solid fa-caret-down' : 'fa-solid fa-caret-up'"
+                            :aria-label="$t('Filters')" :title="$t('Filters')" :icon="filtersCollapsed ? 'fa-solid fa-caret-down' : 'fa-solid fa-caret-up'"
                             color="primary"
                             variant="flat"
                             size="small"

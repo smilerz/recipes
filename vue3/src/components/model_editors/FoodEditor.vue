@@ -110,11 +110,11 @@
                         <v-form :disabled="loading" class="mt-5">
                             <v-number-input :label="$t('FDC_ID')" v-model="editingObj.fdcId" :precision="0" control-variant="hidden" clearable>
                                 <template #append-inner>
-                                    <v-btn icon="$search" size="small" density="compact" variant="plain" v-if="editingObj.fdcId == undefined"
+                                    <v-btn :aria-label="$t('Search')" :title="$t('Search')" icon="$search" size="small" density="compact" variant="plain" v-if="editingObj.fdcId == undefined"
                                            @click="fdcDialog = true"></v-btn>
-                                    <v-btn @click="updateFoodFdcData()" icon="fa-solid fa-arrows-rotate" size="small" density="compact" variant="plain"
+                                    <v-btn :aria-label="$t('Refresh')" :title="$t('Refresh')" @click="updateFoodFdcData()" icon="fa-solid fa-arrows-rotate" size="small" density="compact" variant="plain"
                                            v-if="editingObj.fdcId"></v-btn>
-                                    <v-btn @click="openFdcPage(editingObj.fdcId)" :href="`https://fdc.nal.usda.gov/food-details/${editingObj.fdcId}/nutrients`" target="_blank"
+                                    <v-btn :aria-label="$t('Open')" :title="$t('Open')" @click="openFdcPage(editingObj.fdcId)" :href="`https://fdc.nal.usda.gov/food-details/${editingObj.fdcId}/nutrients`" target="_blank"
                                            icon="fa-solid fa-arrow-up-right-from-square"
                                            size="small" variant="plain" v-if="editingObj.fdcId"></v-btn>
                                 </template>

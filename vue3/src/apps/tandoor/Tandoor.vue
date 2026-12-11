@@ -17,7 +17,7 @@
 
             <v-spacer></v-spacer>
             <global-search-dialog></global-search-dialog>
-            <v-btn icon="$create" class="d-print-none">
+            <v-btn :aria-label="$t('Add')" :title="$t('Add')" icon="$create" class="d-print-none">
                 <v-icon icon="$create" class="fa-fw"></v-icon>
                 <v-menu activator="parent">
                     <v-list>

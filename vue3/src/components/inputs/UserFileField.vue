@@ -84,7 +84,7 @@
                         </v-avatar>
                     </template>
                     <template #item.actions="{item}">
-                        <v-btn icon="fa-solid fa-hand-pointer" color="success" density="comfortable" @click="model = item; tab='preview'" />
+                        <v-btn :aria-label="$t('Select')" :title="$t('Select')" icon="fa-solid fa-hand-pointer" color="success" density="comfortable" @click="model = item; tab='preview'" />
                     </template>
                 </v-data-table-server>
             </v-tabs-window-item>

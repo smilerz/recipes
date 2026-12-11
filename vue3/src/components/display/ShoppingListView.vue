@@ -237,18 +237,18 @@
 
                                 <v-list-subheader class="shopping-category-header" :style="subheaderStyle" v-if="category.name === useShoppingStore().UNDEFINED_CATEGORY">
 
-                                    <v-btn color="secondary" variant="text" icon="fa-regular fa-square" @click="selectAll(category)"
+                                    <v-btn :aria-label="$t('SelectAll')" :title="$t('SelectAll')" color="secondary" variant="text" icon="fa-regular fa-square" @click="selectAll(category)"
                                            v-if="selectEnabled && !isAllSelected(category)"></v-btn>
-                                    <v-btn color="secondary" variant="text" icon="fa-solid fa-square-check" @click="deselectCategory(category)"
+                                    <v-btn :aria-label="$t('DeselectAll')" :title="$t('DeselectAll')" color="secondary" variant="text" icon="fa-solid fa-square-check" @click="deselectCategory(category)"
                                            v-if="selectEnabled && isAllSelected(category)"></v-btn>
                                     <i>{{ $t('NoCategory') }}</i>
 
                                 </v-list-subheader>
 
                                 <v-list-subheader class="shopping-category-header" :style="subheaderStyle" v-else>
-                                    <v-btn color="secondary" variant="text" icon="fa-regular fa-square" @click="selectAll(category)"
+                                    <v-btn :aria-label="$t('SelectAll')" :title="$t('SelectAll')" color="secondary" variant="text" icon="fa-regular fa-square" @click="selectAll(category)"
                                            v-if="selectEnabled && !isAllSelected(category)"></v-btn>
-                                    <v-btn color="secondary" variant="text" icon="fa-solid fa-square-check" @click="deselectCategory(category)"
+                                    <v-btn :aria-label="$t('DeselectAll')" :title="$t('DeselectAll')" color="secondary" variant="text" icon="fa-solid fa-square-check" @click="deselectCategory(category)"
                                            v-if="selectEnabled && isAllSelected(category)"></v-btn>
                                     {{ category.name }}
                                 </v-list-subheader>
@@ -318,7 +318,7 @@
                             <v-card-text>
                                 <ModelSelect model="Recipe" v-model="manualAddRecipe">
                                     <template #append>
-                                        <v-btn icon="$create" color="success" :disabled="manualAddRecipe == undefined">
+                                        <v-btn :aria-label="$t('Add')" :title="$t('Add')" icon="$create" color="success" :disabled="manualAddRecipe == undefined">
                                             <v-icon icon="$create"></v-icon>
                                             <add-to-shopping-dialog :recipe="manualAddRecipe" v-if="manualAddRecipe != undefined"
                                                                     @created="useShoppingStore().refreshFromAPI(); manualAddRecipe = undefined"></add-to-shopping-dialog>

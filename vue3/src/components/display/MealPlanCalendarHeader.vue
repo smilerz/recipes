@@ -18,13 +18,13 @@
                     hide-details
                 >
                     <template #prepend>
-                        <v-btn density="compact" icon="fa-solid fa-chevron-left" variant="plain" @click="date = props.headerProps.previousFullPeriod"></v-btn>
+                        <v-btn :aria-label="$t('Previous')" :title="$t('Previous')" density="compact" icon="fa-solid fa-chevron-left" variant="plain" @click="date = props.headerProps.previousFullPeriod"></v-btn>
                     </template>
                     <template #append-inner>
-                        <v-btn density="compact" icon="fa-solid fa-calendar-day" variant="plain" @click.stop="date = new Date()"></v-btn>
+                        <v-btn :aria-label="$t('Today')" :title="$t('Today')" density="compact" icon="fa-solid fa-calendar-day" variant="plain" @click.stop="date = new Date()"></v-btn>
                     </template>
                     <template #append>
-                        <v-btn density="compact" icon="fa-solid fa-chevron-right" variant="plain" @click="date = props.headerProps.nextFullPeriod"></v-btn>
+                        <v-btn :aria-label="$t('Next')" :title="$t('Next')" density="compact" icon="fa-solid fa-chevron-right" variant="plain" @click="date = props.headerProps.nextFullPeriod"></v-btn>
                     </template>
                 </v-date-input>
             </v-col>

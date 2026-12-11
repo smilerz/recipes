@@ -149,7 +149,7 @@
 
                     <model-select model="AiProvider" v-model="selectedAiProvider">
                         <template #append>
-                            <v-btn @click="aiConvertRecipe()" icon="fa-solid fa-person-running" color="primary"></v-btn>
+                            <v-btn :aria-label="$t('AI')" :title="$t('AI')" @click="aiConvertRecipe()" icon="fa-solid fa-person-running" color="primary"></v-btn>
                         </template>
                     </model-select>
                     <v-spacer class="mt-10"></v-spacer>

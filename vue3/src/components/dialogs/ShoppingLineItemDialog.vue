@@ -83,17 +83,17 @@
                         <scalable-number-input v-if="!e.ingredient" v-model="e.amount" density="compact" hide-details class="line-item-amount"
                                                @update:model-value="updateEntryAmount(e)"></scalable-number-input>
                     <v-btn-group divided border>
-                        <v-btn color="info" icon="$edit" v-if="!e.ingredient">
+                        <v-btn :aria-label="$t('Edit')" :title="$t('Edit')" color="info" icon="$edit" v-if="!e.ingredient">
                             <v-icon icon="$edit"></v-icon>
                             <model-edit-dialog model="ShoppingListEntry" :item="e"
                                                @delete="useShoppingStore().entries.delete(e.id!); shoppingListFood.entries.delete(e.id!)"
                                                @save="(args: ShoppingListEntry) => { useShoppingStore().entries.set(e.id!, args); shoppingListFood.entries.set(e.id!, args) }"></model-edit-dialog>
                         </v-btn>
-                        <v-btn color="info" icon="$recipes" v-if="e.listRecipe && e.listRecipeData.recipe && e.ingredient"
+                        <v-btn :aria-label="$t('Recipe')" :title="$t('Recipe')" color="info" icon="$recipes" v-if="e.listRecipe && e.listRecipeData.recipe && e.ingredient"
                                :to="{name: 'RecipeViewPage', params: {id: e.listRecipeData.recipe}}">
                             <v-icon icon="$recipes"></v-icon>
                         </v-btn>
-                        <v-btn icon="" @click="useShoppingStore().deleteObject(e, true); shoppingListFood.entries.delete(e.id!)" color="error">
+                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="" @click="useShoppingStore().deleteObject(e, true); shoppingListFood.entries.delete(e.id!)" color="error">
                             <v-icon icon="$delete"></v-icon>
                         </v-btn>
                     </v-btn-group>

@@ -70,14 +70,14 @@
                                         </div>
                                     </template>
                                     <template #item.actions="{item}">
-                                        <v-btn icon="$delete" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small" target="_blank"
                                                v-if="canAdvancedDeleteRelated(item.model)"
                                                :to="{name: 'ModelDeletePage', params: {model: item.model, id: item.id}}"></v-btn>
-                                        <v-btn icon="$delete" variant="plain" size="small"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small"
                                                v-if="canSimpleDeleteRelated(item.model)" @click="confirmDeleteRelated(item)">
                                             <v-icon icon="$delete" variant="plain" size="small"></v-icon>
                                         </v-btn>
-                                        <v-btn icon="$edit" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Edit')" :title="$t('Edit')" icon="$edit" variant="plain" size="small" target="_blank"
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
                                     </template>
@@ -117,14 +117,14 @@
                                         </div>
                                     </template>
                                     <template #item.actions="{item}">
-                                        <v-btn icon="$delete" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small" target="_blank"
                                                v-if="canAdvancedDeleteRelated(item.model)"
                                                :to="{name: 'ModelDeletePage', params: {model: item.model, id: item.id}}"></v-btn>
-                                        <v-btn icon="$delete" variant="plain" size="small"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small"
                                                v-if="canSimpleDeleteRelated(item.model)" @click="confirmDeleteRelated(item)">
                                             <v-icon icon="$delete" variant="plain" size="small"></v-icon>
                                         </v-btn>
-                                        <v-btn icon="$edit" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Edit')" :title="$t('Edit')" icon="$edit" variant="plain" size="small" target="_blank"
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
                                     </template>
@@ -163,14 +163,14 @@
                                         </div>
                                     </template>
                                     <template #item.actions="{item}">
-                                        <v-btn icon="$delete" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small" target="_blank"
                                                v-if="canAdvancedDeleteRelated(item.model)"
                                                :to="{name: 'ModelDeletePage', params: {model: item.model, id: item.id}}"></v-btn>
-                                        <v-btn icon="$delete" variant="plain" size="small"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small"
                                                v-if="canSimpleDeleteRelated(item.model)" @click="confirmDeleteRelated(item)">
                                             <v-icon icon="$delete" variant="plain" size="small"></v-icon>
                                         </v-btn>
-                                        <v-btn icon="$edit" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Edit')" :title="$t('Edit')" icon="$edit" variant="plain" size="small" target="_blank"
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
                                     </template>

@@ -115,7 +115,7 @@
                                         <v-col cols="12" md="6">
                                             <ModelSelect model="AiProvider" v-model="selectedAiProvider" hide-details>
                                                 <template #append>
-                                                    <v-btn icon="$settings" :to="{name:'ModelListPage', params: {model: 'AiProvider'}}" color="primary"></v-btn>
+                                                    <v-btn :aria-label="$t('Settings')" :title="$t('Settings')" icon="$settings" :to="{name:'ModelListPage', params: {model: 'AiProvider'}}" color="primary"></v-btn>
                                                 </template>
                                             </ModelSelect>
                                         </v-col>
@@ -219,7 +219,7 @@
                                     <v-col>
                                         <model-select model="Keyword" v-model="keywordSelect" allow-create>
                                             <template #append>
-                                                <v-btn icon="$create" color="success"
+                                                <v-btn :aria-label="$t('Add')" :title="$t('Add')" icon="$create" color="success"
                                                        @click="keywordSelect!.importKeyword = true; importResponse.recipe!.keywords!.push(keywordSelect!); keywordSelect = null"
                                                        :disabled="keywordSelect == null"></v-btn>
                                             </template>
@@ -318,7 +318,7 @@
                                 </v-row>
                                 <v-row>
                                     <v-col class="text-center">
-                                        <v-btn icon="$create" color="success" @click="addStep()"></v-btn>
+                                        <v-btn :aria-label="$t('Add')" :title="$t('Add')" icon="$create" color="success" @click="addStep()"></v-btn>
                                     </v-col>
                                 </v-row>
                                 <dialog-shell v-model="dialog" max-width="450px" :title="$t('Ingredient Editor')">
@@ -327,7 +327,7 @@
 
                                     <v-text-field :label="$t('Unit')" v-model="editingIngredient.unit.name" :rules="['required']" v-if="editingIngredient.unit">
                                         <template #append-inner>
-                                            <v-btn icon="$delete" color="error" @click="editingIngredient.unit = undefined"></v-btn>
+                                            <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" color="error" @click="editingIngredient.unit = undefined"></v-btn>
                                         </template>
                                     </v-text-field>
                                     <v-btn prepend-icon="$create" color="success" class="mb-4" @click="editingIngredient.unit = {name: ''}" v-else>{{ $t('Unit') }}</v-btn>
@@ -402,7 +402,7 @@
                                         <v-card prepend-icon="fa-solid fa-carrot" :title="i.name" @click="importApp = i.id" variant="outlined" elevation="1"
                                                 :color="(importApp == i.id) ? 'primary' : ''">
                                             <template #append>
-                                                <v-btn icon="$help" variant="plain" :href="i.helpUrl" target="_blank"></v-btn>
+                                                <v-btn :aria-label="$t('Help')" :title="$t('Help')" icon="$help" variant="plain" :href="i.helpUrl" target="_blank"></v-btn>
                                             </template>
                                         </v-card>
                                     </v-col>

@@ -22,17 +22,17 @@
             <div class="d-flex align-center ga-2 mt-2">
                 <v-tooltip :text="$t('ZoomOut')" location="bottom">
                     <template #activator="{ props: tp }">
-                        <v-btn v-bind="tp" icon="fa-solid fa-magnifying-glass-minus" size="small" variant="tonal" @click="zoom(-0.1)" />
+                        <v-btn v-bind="tp" :aria-label="$t('ZoomOut')" icon="fa-solid fa-magnifying-glass-minus" size="small" variant="tonal" @click="zoom(-0.1)" />
                     </template>
                 </v-tooltip>
                 <v-tooltip :text="$t('ZoomIn')" location="bottom">
                     <template #activator="{ props: tp }">
-                        <v-btn v-bind="tp" icon="fa-solid fa-magnifying-glass-plus" size="small" variant="tonal" @click="zoom(0.1)" />
+                        <v-btn v-bind="tp" :aria-label="$t('ZoomIn')" icon="fa-solid fa-magnifying-glass-plus" size="small" variant="tonal" @click="zoom(0.1)" />
                     </template>
                 </v-tooltip>
                 <v-tooltip :text="$t('Reset')" location="bottom">
                     <template #activator="{ props: tp }">
-                        <v-btn v-bind="tp" icon="fa-solid fa-expand" size="small" variant="tonal" @click="resetZoom" />
+                        <v-btn v-bind="tp" :aria-label="$t('Reset')" icon="fa-solid fa-expand" size="small" variant="tonal" @click="resetZoom" />
                     </template>
                 </v-tooltip>
             </div>

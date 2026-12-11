@@ -21,7 +21,7 @@
                     <span v-if="useMessageStore().snackbarQueue.length > 1">{{$t('Next')}} ({{ useMessageStore().snackbarQueue.length - 1 }})</span>
                     <span v-else>{{$t('Close')}}</span>
                 </v-btn>
-                <v-btn v-else icon="$close" size="x-small" @click="removeItem()"></v-btn>
+                <v-btn :aria-label="$t('Close')" :title="$t('Close')" v-else icon="$close" size="x-small" @click="removeItem()"></v-btn>
             </template>
         </v-snackbar>
 

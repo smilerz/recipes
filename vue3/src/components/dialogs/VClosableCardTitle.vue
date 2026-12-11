@@ -14,7 +14,7 @@
                         <v-card-subtitle class="pa-0" v-if="props.subTitle != ''">{{ props.subTitle }}</v-card-subtitle>
                     </slot>
                 </div>
-                <v-btn class="flex-shrink-0" icon="$close" variant="plain" density="comfortable" @click="model = false; emit('close')" v-if="!props.hideClose"></v-btn>
+                <v-btn :aria-label="$t('Close')" :title="$t('Close')" class="flex-shrink-0" icon="$close" variant="plain" density="comfortable" @click="model = false; emit('close')" v-if="!props.hideClose"></v-btn>
             </div>
         </v-card-title>
         <!-- tabs or a search box that belong to the header: inside the same bar, so both go away and come back together -->

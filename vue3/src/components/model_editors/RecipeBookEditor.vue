@@ -49,7 +49,7 @@
                             :items-length="itemCount"
                         >
                             <template #item.action="{item}">
-                                <v-btn icon="$delete" color="error" @click="removeRecipeFromBook(item)"></v-btn>
+                                <v-btn :aria-label="$t('Remove')" :title="$t('Remove')" icon="$delete" color="error" @click="removeRecipeFromBook(item)"></v-btn>
                             </template>
 
                         </v-data-table-server>

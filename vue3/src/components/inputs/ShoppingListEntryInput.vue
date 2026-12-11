@@ -2,7 +2,7 @@
     <v-text-field :label="$t('Shopping_input_placeholder')" density="compact" @keyup.enter="parseIngredient()" v-model="ingredientInput" :loading="props.loading" hide-detail
                   v-if="!useUserPreferenceStore().deviceSettings.shopping_input_autocomplete" s>
         <template #append>
-            <v-btn
+            <v-btn :aria-label="$t('Add')" :title="$t('Add')"
                 density="comfortable"
                 @click="parseIngredient()"
                 :icon="ingredientInputIcon"

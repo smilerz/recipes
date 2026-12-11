@@ -232,7 +232,7 @@
                                         >
                                             <v-icon :icon="getActionIcon(key)" size="x-small" class="mr-1" />
                                             <span class="text-body-small flex-grow-1">{{ getActionLabel(key) }}</span>
-                                            <v-btn
+                                            <v-btn :aria-label="$t('Remove')" :title="$t('Remove')"
                                                 icon="$close"
                                                 variant="plain"
                                                 size="x-small"
@@ -264,7 +264,7 @@
                                         >
                                             <v-icon :icon="getActionIcon(key)" size="x-small" class="mr-1" />
                                             <span class="text-body-small flex-grow-1">{{ getActionLabel(key) }}</span>
-                                            <v-btn
+                                            <v-btn :aria-label="$t('Remove')" :title="$t('Remove')"
                                                 icon="$close"
                                                 variant="plain"
                                                 size="x-small"

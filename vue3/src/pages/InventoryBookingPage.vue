@@ -1,7 +1,7 @@
 <template>
     <page-header :title="$t('InventoryBooking')" icon="fa-solid fa-boxes-stacked" :show-back="false">
         <template #actions>
-            <v-btn icon="$pantry" color="success" size="small" :to="{name: 'PantryPage'}"></v-btn>
+            <v-btn :aria-label="$t('Pantry')" :title="$t('Pantry')" icon="$pantry" color="success" size="small" :to="{name: 'PantryPage'}"></v-btn>
         </template>
     </page-header>
     <v-container>
@@ -79,8 +79,8 @@
                             </template>
                             <template #item.action="{item}">
                                 <v-btn-group divided border density="comfortable">
-                                      <v-btn  icon="fa-solid fa-clock-rotate-left" data-test="stock-history-btn" @click.stop="entryLogDialog = true; entryLogEntry = item"></v-btn>
-                                <v-btn  icon="$edit" data-test="stock-edit-btn"
+                                      <v-btn :aria-label="$t('History')" :title="$t('History')"  icon="fa-solid fa-clock-rotate-left" data-test="stock-history-btn" @click.stop="entryLogDialog = true; entryLogEntry = item"></v-btn>
+                                <v-btn :aria-label="$t('Edit')" :title="$t('Edit')"  icon="$edit" data-test="stock-edit-btn"
                                        @click.stop="bookingMode='edit'; inventoryEntry = item; inventoryEntrySelected()"></v-btn>
                                 </v-btn-group>
 

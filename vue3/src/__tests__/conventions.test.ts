@@ -96,6 +96,12 @@ const STRICT: Rule[] = [
         count: text => count(section(text, 'template'), /<v-container\b[^>]*(?:\bfluid\b|max-width|[\s"';]width\s*:)/g),
     },
     {
+        name: 'an icon-only button without a name',
+        advice: 'a button that is only an icon has no text for a screen reader or a hover: give it :aria-label and :title (use $t(...), an existing key such as Close, Edit, Delete, Add)',
+        count: text => [...section(text, 'template').matchAll(/<v-btn\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/g)]
+            .filter(m => /(?<![\w-]):?icon=/.test(m[1]!) && !/(?<![\w-]):?(?:aria-label|title)=/.test(m[1]!)).length,
+    },
+    {
         name: 'a loading spinner written by hand in a block',
         advice: 'a screen that is loading, empty, failed or not found says so with <state-block> (state, message, and the way out in its slot), not its own centred spinner or message',
         count: text => count(section(text, 'template'), /(?:text-center|justify-center)[^>]*>\s*<v-progress-circular/g),
@@ -110,6 +116,9 @@ const VENDORED_MARKDOWN = 'a vendored copy of the GitHub markdown stylesheet (it
 const DARK_OVERRIDES = 'the dark-theme overrides of third-party widgets, which the design rules put in Tandoor.vue'
 const CALENDAR_THEME = 'the theme stylesheet of the calendar widget'
 const EXCEPTIONS: Record<string, Record<string, string>> = {
+    'an icon-only button without a name': {
+        'components/buttons/AiActionButton.vue': 'a wrapper that passes its props to the button: its callers give the text (none uses the icon prop), so there is no icon-only AI button',
+    },
     'a loading spinner written by hand in a block': {
         'components/common/StateBlock.vue': 'it is the one place that draws the centred loading state',
     },

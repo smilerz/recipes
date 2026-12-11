@@ -80,7 +80,7 @@
             hover
             density="comfortable"
         />
-        <v-btn
+        <v-btn :aria-label="$t('Clear')" :title="$t('Clear')"
             v-if="getFilter(def.key)"
             icon="$close" variant="plain" size="x-small" density="compact"
             @click="clearFilter(def.key)"
