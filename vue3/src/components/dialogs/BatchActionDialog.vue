@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" :title="props.title" :sub-title="props.subTitle" :icon="props.icon" :loading="loading" :dismiss-disabled="loading">
+    <dialog-shell v-model="dialog" :dirty="props.dirty" :title="props.title" :sub-title="props.subTitle" :icon="props.icon" :loading="loading" :dismiss-disabled="loading">
         <slot></slot>
 
         <template #actions>
@@ -30,6 +30,8 @@ const props = defineProps({
     submitColor: {type: String, default: 'info'},
     submitIcon: {type: String, default: ''},
     submitDisabled: {type: Boolean, default: false},
+    /** the fields hold input that is not applied: closing asks first (see useUnsavedInput) */
+    dirty: {type: Boolean, default: false},
     successMessage: {type: String as PropType<PreparedMessage>, default: PreparedMessage.UPDATE_SUCCESS},
     errorType: {type: String as PropType<ErrorMessageType>, default: ErrorMessageType.UPDATE_ERROR},
 })

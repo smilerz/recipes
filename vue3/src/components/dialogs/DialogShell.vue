@@ -1,12 +1,12 @@
 <template>
-    <component :is="props.sheet ? VBottomSheet : VDialog" v-model="dialog" v-bind="$attrs">
+    <component :is="props.sheet ? VBottomSheet : VDialog" v-model="open" v-bind="$attrs">
         <v-card ref="card" :loading="props.loading" :style="dragStyle">
             <!-- a sheet can be swiped away by this handle; tapping it closes the sheet too -->
-            <div v-if="props.sheet" data-test="sheet-handle" class="sheet-handle" role="button" :aria-label="$t('Close')" @click="dialog = false"
+            <div v-if="props.sheet" data-test="sheet-handle" class="sheet-handle" role="button" :aria-label="$t('Close')" @click="open = false"
                  @touchstart.passive="onDragStart" @touchmove="onDragMove" @touchend.passive="onDragEnd">
                 <div class="sheet-handle__grip"></div>
             </div>
-            <v-closable-card-title scroll-aware v-model="dialog" :title="props.title" :icon="props.icon" :sub-title="props.subTitle" :hide-close="props.hideClose">
+            <v-closable-card-title scroll-aware v-model="open" :title="props.title" :icon="props.icon" :sub-title="props.subTitle" :hide-close="props.hideClose">
                 <template #content v-if="$slots.title">
                     <slot name="title"></slot>
                 </template>
@@ -23,11 +23,12 @@
             <dialog-actions v-if="hasFooter">
                 <slot name="actions-start"></slot>
                 <v-spacer></v-spacer>
-                <v-btn v-if="dismissMode !== 'none'" class="dialog-dismiss" variant="tonal" :disabled="props.dismissDisabled" @click="dialog = false">{{ dismissMode === 'close' ? $t('Close') : $t('Cancel') }}</v-btn>
+                <v-btn v-if="dismissMode !== 'none'" class="dialog-dismiss" variant="tonal" :disabled="props.dismissDisabled" @click="open = false">{{ dismissMode === 'close' ? $t('Close') : $t('Cancel') }}</v-btn>
                 <slot name="actions"></slot>
             </dialog-actions>
         </v-card>
     </component>
+    <action-confirm-dialog v-if="props.dirty" ref="discardDialog"></action-confirm-dialog>
 </template>
 
 <script setup lang="ts">
@@ -44,6 +45,8 @@ import {VBottomSheet, VDialog} from 'vuetify/components'
 import {computed, PropType, provide, ref, useAttrs, useSlots} from 'vue'
 import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
 import DialogActions from '@/components/dialogs/DialogActions.vue'
+import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
+import {useI18n} from 'vue-i18n'
 import {SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
 
 // the options of the v-dialog go on the dialog, not on the shell's root
@@ -67,9 +70,27 @@ const props = defineProps({
     dismiss: {type: String as PropType<'cancel' | 'close' | 'none'>, default: undefined},
     /** the dismiss button is not usable (while an action that must not be walked away from runs) */
     dismissDisabled: {type: Boolean, default: false},
+    /** the dialog holds input that is not saved: every way out (Cancel, the close button, a click outside, Escape) asks first, as an editor does */
+    dirty: {type: Boolean, default: false},
 })
 
 const dialog = defineModel<boolean>({default: false})
+const {t} = useI18n()
+
+const discardDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
+// what the header, the dismiss button, the handle and the dialog itself write to, so all of them ask when there is something to lose
+const open = computed({
+    get: () => dialog.value,
+    set: (value: boolean) => {
+        if (!value && props.dirty) askToDiscard()
+        else dialog.value = value
+    },
+})
+
+async function askToDiscard() {
+    const discard = await discardDialog.value?.open({title: t('Confirm'), message: t('WarnPageLeave'), confirmLabel: t('Confirm'), confirmColor: 'warning'})
+    if (discard) dialog.value = false
+}
 
 const slots = useSlots()
 const dismissMode = computed(() => props.dismiss ?? (slots.actions ? 'cancel' : 'none'))
@@ -95,7 +116,7 @@ function onDragMove(event: TouchEvent) {
 }
 
 function onDragEnd() {
-    if (dragOffset.value > CLOSE_DISTANCE) dialog.value = false
+    if (dragOffset.value > CLOSE_DISTANCE) open.value = false
     dragStart.value = null
     dragOffset.value = 0
 }

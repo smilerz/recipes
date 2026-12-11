@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="600px" :title="$t('CreateUser')" :icon="TUserSpace.icon" :loading="loading">
+    <dialog-shell v-model="dialog" :dirty="dirty" max-width="600px" :title="$t('CreateUser')" :icon="TUserSpace.icon" :loading="loading">
         <v-form @submit.prevent="createUser">
             <v-text-field v-model="username" :label="$t('Username')" autocomplete="off" data-test="create-user-username"></v-text-field>
             <v-text-field v-model="password" :label="$t('Password')" autocomplete="new-password" data-test="create-user-password"
@@ -23,6 +23,7 @@ import {ApiApi, GroupEnum, UserSpaceCreateUser} from "@/openapi";
 import {TUserSpace} from "@/types/Models.ts";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
+import {useUnsavedInput} from '@/composables/useUnsavedInput'
 
 const emit = defineEmits(['created'])
 
@@ -36,6 +37,8 @@ const email = ref('')
 const group = ref<GroupEnum>(GroupEnum.User)
 const showPassword = ref(false)
 const loading = ref(false)
+
+const {dirty} = useUnsavedInput(dialog, () => ({username: username.value, password: password.value, email: email.value, group: group.value}))
 
 const groups = [
     {title: t('Guest'), value: GroupEnum.Guest},

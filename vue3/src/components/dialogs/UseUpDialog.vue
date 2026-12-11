@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="showDialog" :fullscreen="mobile" max-width="700px" :title="title" icon="$pantry">
+    <dialog-shell v-model="showDialog" :dirty="showDialog && changedCount > 0" :fullscreen="mobile" max-width="700px" :title="title" icon="$pantry">
         <!-- a recipe-scoped open has no "recently cooked" section, so no period to choose -->
         <lookback-period-select v-if="!scoped" class="mb-3" :model-value="days" :options="options" @update:model-value="onPeriodChange"></lookback-period-select>
         <div v-if="loading" class="text-center pa-6">

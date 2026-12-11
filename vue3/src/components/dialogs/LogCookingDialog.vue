@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="400px" :title="$t('Log_Cooking')" :loading="loading">
+    <dialog-shell v-model="dialog" :dirty="dirty" max-width="400px" :title="$t('Log_Cooking')" :loading="loading">
         <v-number-input v-model="servings" :label="$t('Servings')" :precision="2"
                         control-variant="split" :disabled="loading"></v-number-input>
         <v-rating v-model="rating" hover clearable density="compact" class="mb-3"
@@ -20,6 +20,7 @@ import {PropType, ref, computed} from "vue";
 import {ApiApi, Recipe, RecipeOverview} from "@/openapi";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
+import {useUnsavedInput} from '@/composables/useUnsavedInput'
 
 const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeOverview>, required: true},
@@ -37,6 +38,8 @@ const servings = ref(props.recipe.servings)
 const rating = ref<number>(0)
 const comment = ref('')
 const loading = ref(false)
+
+const {dirty} = useUnsavedInput(dialog, () => ({servings: servings.value, rating: rating.value, comment: comment.value}))
 
 function logCooking() {
     loading.value = true

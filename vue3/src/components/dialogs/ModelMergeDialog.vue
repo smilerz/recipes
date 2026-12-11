@@ -1,5 +1,6 @@
 <template>
     <dialog-shell v-model="dialog"
+                  :dirty="dirty"
                   max-width="600px"
                   :activator="props.activator"
                   :title="$t('merge_title', {type: $t(genericModel.model.localizationKey)})"
@@ -50,6 +51,7 @@ import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromStringOr
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useI18n} from "vue-i18n";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
+import {useUnsavedInput} from '@/composables/useUnsavedInput'
 import {ApiApi, Automation} from "@/openapi";
 
 const emit = defineEmits(['change'])
@@ -68,6 +70,8 @@ const automate = ref(false)
 
 const genericModel = getGenericModelFromStringOrDefault(props.model, t)
 const target = ref<null | EditorSupportedTypes>(null)
+
+const {dirty} = useUnsavedInput(dialog, () => ({target: target.value?.id, automate: automate.value}))
 
 const sourceItems = ref<EditorSupportedTypes[]>([])
 const failedItems = ref<EditorSupportedTypes[]>([])

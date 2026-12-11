@@ -218,4 +218,46 @@ describe('DialogShell', () => {
             expect(classes.some(c => /^text-(save|create|edit|delete|cancel)$/.test(c))).toBe(false)
         })
     })
+
+    // typed input is not lost by a stray click: every way out asks first, as an editor does
+    describe('unsaved input (dirty)', () => {
+        const closeCalls = (w: ReturnType<typeof mountShell>) => (w.emitted('update:modelValue') ?? []).filter(e => e[0] === false)
+        const askedToDiscard = (w: ReturnType<typeof mountShell>) => w.findComponent({name: 'ActionConfirmDialog'}).exists()
+
+        it('closes at once when nothing was typed, as before', async () => {
+            const w = mountShell({dirty: false}, {}, actions)
+            await w.get('.chrome-bar--bottom .dialog-dismiss').trigger('click')
+            expect(closeCalls(w)).toHaveLength(1)
+        })
+
+        it('asks before the Cancel button closes a dialog with unsaved input, and stays open meanwhile', async () => {
+            const w = mountShell({dirty: true}, {}, actions)
+            await w.get('.chrome-bar--bottom .dialog-dismiss').trigger('click')
+            expect(askedToDiscard(w)).toBe(true)
+            expect(closeCalls(w)).toHaveLength(0)
+        })
+
+        it('asks before the header close button closes it, too', async () => {
+            const w = mountShell({dirty: true}, {}, actions)
+            await w.get('.chrome-bar--top button').trigger('click')
+            expect(closeCalls(w)).toHaveLength(0)
+            expect(askedToDiscard(w)).toBe(true)
+        })
+
+        it('asks when the dialog itself asks to close (a click outside, Escape)', async () => {
+            const w = mountShell({dirty: true}, {}, actions)
+            w.findComponent(VDialogStub).vm.$emit('update:modelValue', false)
+            await w.vm.$nextTick()
+            expect(closeCalls(w)).toHaveLength(0)
+            expect(askedToDiscard(w)).toBe(true)
+        })
+
+        it('closes once the discard is confirmed', async () => {
+            const w = mountShell({dirty: true}, {}, actions)
+            await w.get('.chrome-bar--bottom .dialog-dismiss').trigger('click')
+            ;(w.findComponent({name: 'ActionConfirmDialog'}).vm as any).confirm()
+            await w.vm.$nextTick()
+            expect(closeCalls(w)).toHaveLength(1)
+        })
+    })
 })

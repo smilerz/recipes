@@ -98,3 +98,35 @@ describe('every dialog is a shell, and every sheet a shell sheet, or says why no
         expect(SHEET_EXCEPTIONS[path].length, `${path} is excused without a reason`).toBeGreaterThan(15)
     })
 })
+
+/** dialogs that take input and do not guard it, with the reason: what they hold is not lost by closing them */
+const UNGUARDED_INPUT: Record<string, string> = {
+    'components/dialogs/ActionConfirmDialog.vue': 'it is the question asked before losing input: its choices are the answer, not input to keep',
+    'components/dialogs/ShoppingLineItemDialog.vue': 'every change is saved as it is made, so closing loses nothing',
+    'components/dialogs/EditRecipeBooksDialog.vue': 'its Add button adds the recipe to the chosen book at once, and a book is left with its own button',
+    'components/dialogs/ImportTandoorDialog.vue': 'it only points to another site to open: nothing is typed to be saved',
+    'components/dialogs/InventoryQuickAddDialog.vue': 'a one-lot quick add with its own Cancel, whose fields open filled in (location, amount, expiry), so there is little typed to lose',
+    'components/dialogs/ShoppingExportDialog.vue': 'its options are settings that are saved as they are set',
+    'components/dialogs/RecipeShareDialog.vue': 'it shows a link to copy: nothing is typed to be saved',
+    'components/dialogs/MealPlanIcalDialog.vue': 'it shows a link to copy: nothing is typed to be saved',
+    'components/dialogs/SyncDialog.vue': 'it shows the log of a sync: nothing is typed to be saved',
+    'components/dialogs/MessageListDialog.vue': 'it searches and filters a list: nothing is typed to be saved',
+    'components/dialogs/FdcSearchDialog.vue': 'it is a search: a query is cheap to type again, and picking a result applies it at once',
+}
+
+describe('every dialog that takes input guards it, or says why not', () => {
+    const INPUT = /<v-(text-field|textarea|number-input|combobox|autocomplete|select|checkbox|switch|rating)\b|<(model-select|scalable-number-input)\b/
+    const dialogs = Object.entries(sources).filter(([key, text]) =>
+        key.includes('/components/dialogs/') && /<(dialog-shell|batch-action-dialog)\b/.test(template(text)) && INPUT.test(template(text)))
+    const relative = (key: string) => key.replace(/^\.\.\//, '')
+
+    it('passes :dirty to the shell in every one of them, unless listed', () => {
+        const unguarded = dialogs.filter(([, text]) => !/:dirty=/.test(template(text))).map(([key]) => relative(key)).filter(path => !(path in UNGUARDED_INPUT))
+        expect(unguarded, 'pass :dirty (see useUnsavedInput) so closing asks before input is lost, or list the file in UNGUARDED_INPUT with the reason').toEqual([])
+    })
+
+    it.each(Object.keys(UNGUARDED_INPUT))('%s is still an input dialog without a guard', path => {
+        expect(template(source(path)), `${path} guards its input now: remove it from UNGUARDED_INPUT`).not.toMatch(/:dirty=/)
+        expect(UNGUARDED_INPUT[path].length, `${path} is excused without a reason`).toBeGreaterThan(15)
+    })
+})
