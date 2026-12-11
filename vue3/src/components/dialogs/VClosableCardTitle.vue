@@ -1,11 +1,11 @@
 <template>
     <scroll-chrome-bar edge="top" :active="props.scrollAware">
-        <v-card-title class="pb-1 pt-1 pl-1 pr-1" v-bind="$attrs">
+        <v-card-title class="pt-4 pb-3 pl-6 pr-4" v-bind="$attrs">
             <div class="d-flex align-center">
                 <!-- flex-grow + min-width:0 lets the title use all space up to the close button's
                      actual width, instead of a fixed 10/2-column split that reserved far more room
                      for the button than it needs and truncated the title prematurely -->
-                <div class="flex-grow-1 text-truncate pl-2" style="min-width: 0;">
+                <div class="flex-grow-1 text-truncate" style="min-width: 0;">
                     <slot name="content">
                         <!-- an alias of the app ('$pantry') is drawn by v-icon, font classes ('fa-solid fa-carrot') as they are -->
                         <v-icon v-if="props.icon.startsWith('$')" :icon="props.icon" size="small" class="me-1"></v-icon>
@@ -14,7 +14,7 @@
                         <v-card-subtitle class="pa-0" v-if="props.subTitle != ''">{{ props.subTitle }}</v-card-subtitle>
                     </slot>
                 </div>
-                <v-btn class="flex-shrink-0" icon="$close" variant="plain" @click="model = false; emit('close')" v-if="!props.hideClose"></v-btn>
+                <v-btn class="flex-shrink-0" icon="$close" variant="plain" density="comfortable" @click="model = false; emit('close')" v-if="!props.hideClose"></v-btn>
             </div>
         </v-card-title>
         <!-- tabs or a search box that belong to the header: inside the same bar, so both go away and come back together -->

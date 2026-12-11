@@ -16,7 +16,7 @@
             </v-closable-card-title>
             <v-divider></v-divider>
 
-            <v-card-text :class="{'pa-0': props.flush}">
+            <v-card-text :class="props.flush ? 'pa-0' : 'px-6 text-body-medium'">
                 <slot></slot>
             </v-card-text>
 

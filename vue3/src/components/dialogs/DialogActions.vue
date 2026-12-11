@@ -24,5 +24,7 @@ import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 .dialog-actions {
     float: none !important;
     justify-content: flex-end;
+    gap: 8px;
+    padding: 16px 24px 24px;
 }
 </style>
