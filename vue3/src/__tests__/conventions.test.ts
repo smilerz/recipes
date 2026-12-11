@@ -96,6 +96,11 @@ const STRICT: Rule[] = [
         count: text => count(section(text, 'template'), /<v-container\b[^>]*(?:\bfluid\b|max-width|[\s"';]width\s*:)/g),
     },
     {
+        name: 'a loading spinner written by hand in a block',
+        advice: 'a screen that is loading, empty, failed or not found says so with <state-block> (state, message, and the way out in its slot), not its own centred spinner or message',
+        count: text => count(section(text, 'template'), /(?:text-center|justify-center)[^>]*>\s*<v-progress-circular/g),
+    },
+    {
         name: 'a raw v-pagination',
         advice: 'a list pages with PaginationBar (first, previous, the range, next, last), not numbered pages',
         count: text => count(section(text, 'template'), /<v-pagination/g),
@@ -105,6 +110,9 @@ const VENDORED_MARKDOWN = 'a vendored copy of the GitHub markdown stylesheet (it
 const DARK_OVERRIDES = 'the dark-theme overrides of third-party widgets, which the design rules put in Tandoor.vue'
 const CALENDAR_THEME = 'the theme stylesheet of the calendar widget'
 const EXCEPTIONS: Record<string, Record<string, string>> = {
+    'a loading spinner written by hand in a block': {
+        'components/common/StateBlock.vue': 'it is the one place that draws the centred loading state',
+    },
     'a page container with a width of its own': {
         'pages/MealPlanPage.vue': 'the calendar uses the whole screen: it is a grid, not a column of content',
     },

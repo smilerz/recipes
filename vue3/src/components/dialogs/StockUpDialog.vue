@@ -1,12 +1,8 @@
 <template>
     <dialog-shell v-model="showDialog" :dirty="dirty" :fullscreen="mobile" max-width="640px" :title="$t('StockUp')" icon="$pantry">
         <lookback-period-select class="mb-3" :model-value="days" :options="options" @update:model-value="onPeriodChange"></lookback-period-select>
-        <div v-if="loading" class="text-center pa-6">
-            <v-progress-circular indeterminate color="primary"></v-progress-circular>
-        </div>
-        <div v-else-if="rows.length === 0" class="text-center text-medium-emphasis pa-6">
-            {{ $t('NoRecentPurchases') }}
-        </div>
+        <state-block v-if="loading" state="loading"></state-block>
+        <state-block v-else-if="rows.length === 0" state="empty" :message="$t('NoRecentPurchases')"></state-block>
         <template v-else>
             <closable-help-alert :title="$t('StockUp')" :text="$t('StockUpHelp')"></closable-help-alert>
             <div class="d-flex justify-end mb-1">
@@ -69,6 +65,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 
 import {computed, ref} from "vue";
 import {useDisplay} from "vuetify";

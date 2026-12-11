@@ -109,7 +109,7 @@
                                                   :locked-recipe-ids="prepSection?.plannedRecipeIds ?? []" :prep-servings="prepSection?.pendingServings ?? {}"
                                                   :prep-entry-for="prepEntryFor" @make="onMake"
                                                   @created="onShoppingCreated"></recipe-shopping-preview>
-                        <div v-else class="d-flex justify-center pa-4"><v-progress-circular indeterminate></v-progress-circular></div>
+                        <state-block v-else state="loading" inline></state-block>
 
                     </v-tabs-window-item>
                 </v-tabs-window>
@@ -120,6 +120,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 
 import {nextTick, onMounted, PropType, ref, toRaw, watch} from "vue";
 import {ApiApi, MealPlan, MealType, ShoppingListRecipe} from "@/openapi";

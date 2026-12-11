@@ -1,6 +1,11 @@
 <template>
     <page-header :title="book.name" icon="$books"></page-header>
-    <v-container>
+    <v-container v-if="loadError">
+        <state-block data-test="book-not-found" :state="loadError">
+            <v-btn :to="{name: 'BooksPage'}" color="primary" variant="tonal">{{ $t('Books') }}</v-btn>
+        </state-block>
+    </v-container>
+    <v-container v-else>
         <v-row>
             <v-col>
                 <v-card>
@@ -74,6 +79,7 @@
 
 <script setup lang="ts">
 import PageHeader from '@/components/common/PageHeader.vue'
+import StateBlock from '@/components/common/StateBlock.vue'
 
 
 import {computed, onMounted, ref} from "vue";
@@ -92,6 +98,7 @@ const {mdAndUp} = useDisplay()
 const router = useRouter()
 
 const loading = ref(false)
+const loadError = ref<null | 'notfound' | 'error'>(null)
 const loadingEntries = ref(false)
 const toc = ref(false)
 const page = ref(0)
@@ -118,6 +125,7 @@ onMounted(() => {
 function loadBook() {
     const api = new ApiApi()
     loading.value = true
+    loadError.value = null
 
     // bookId is a String route-param prop; apiRecipeBookRetrieve's generated type wants a
     // number but the Raw method just interpolates it into the URL path, so passing the string
@@ -128,7 +136,13 @@ function loadBook() {
         entries.value = []
         recLoadEntries(1)
     }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        if (err?.response?.status == 404) {
+            // no toast: the page says it, and stays
+            loadError.value = 'notfound'
+        } else {
+            loadError.value = 'error'
+            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        }
     }).finally(() => {
         loading.value = false
     })

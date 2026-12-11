@@ -191,9 +191,7 @@
             </template>
         </v-list>
 
-        <v-card v-else-if="!loading" variant="flat" class="text-center pa-8 text-medium-emphasis">
-            {{ $t('No_Results') }}
-        </v-card>
+        <state-block v-else-if="!loading" state="empty" :message="$t('No_Results')"></state-block>
 
         <!-- what belongs above the footer, such as the stats of the list -->
         <slot name="before-footer"></slot>
@@ -202,6 +200,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import {computed, inject, onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import type {ActionDef, ModelItem} from '@/composables/modellist/types'

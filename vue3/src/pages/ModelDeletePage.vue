@@ -233,10 +233,9 @@
         </template>
         <v-row v-else density="compact">
             <v-col>
-                <v-card data-test="model-not-found" variant="flat" class="mt-md-4 text-center pa-8">
-                    <div class="text-title-large mb-4">{{ loadError === 'notfound' ? $t('NotFound') : $t('err_fetching_resource') }}</div>
+                <state-block data-test="model-not-found" :state="loadError === 'notfound' ? 'notfound' : 'error'">
                     <v-btn :to="{name: 'ModelListPage', params: {model}}" color="primary" variant="tonal">{{ $t('Back') }}</v-btn>
-                </v-card>
+                </state-block>
             </v-col>
         </v-row>
     </v-container>
@@ -245,6 +244,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import EditorTabs from "@/components/common/EditorTabs.vue";
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'

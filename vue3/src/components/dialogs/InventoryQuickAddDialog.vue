@@ -2,9 +2,7 @@
     <dialog-shell v-model="dialog" dismiss="none" max-width="400" persistent :title="title" icon="$pantry">
         <!-- Manage mode: existing entries list -->
         <template v-if="isManageMode">
-            <div v-if="loadingEntries" class="d-flex justify-center py-2">
-                <v-progress-circular indeterminate size="24" width="2" />
-            </div>
+            <state-block v-if="loadingEntries" state="loading" inline></state-block>
             <v-list v-else-if="existingEntries.length" density="compact" class="mb-3 pa-0">
                 <v-list-item
                     v-for="entry in existingEntries"
@@ -29,7 +27,7 @@
                     </template>
                 </v-list-item>
             </v-list>
-            <p v-else class="text-body-medium text-medium-emphasis mb-3">{{ $t('NoEntries') }}</p>
+            <state-block v-else state="empty" inline :message="$t('NoEntries')"></state-block>
             <v-divider class="mb-3" />
         </template>
 
@@ -107,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import {computed, ref, watch} from 'vue'
 import {DateTime} from 'luxon'
 import DialogShell from '@/components/dialogs/DialogShell.vue'

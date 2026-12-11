@@ -2,12 +2,8 @@
     <dialog-shell v-model="showDialog" :dirty="showDialog && changedCount > 0" :fullscreen="mobile" max-width="700px" :title="title" icon="$pantry">
         <!-- a recipe-scoped open has no "recently cooked" section, so no period to choose -->
         <lookback-period-select v-if="!scoped" class="mb-3" :model-value="days" :options="options" @update:model-value="onPeriodChange"></lookback-period-select>
-        <div v-if="loading" class="text-center pa-6">
-            <v-progress-circular indeterminate color="primary"></v-progress-circular>
-        </div>
-        <div v-else-if="rows.length === 0" class="text-center text-medium-emphasis pa-6">
-            {{ scoped ? $t('NoRecipePantryItems') : $t('NoPantryEntries') }}
-        </div>
+        <state-block v-if="loading" state="loading"></state-block>
+        <state-block v-else-if="rows.length === 0" state="empty" :message="scoped ? $t('NoRecipePantryItems') : $t('NoPantryEntries')"></state-block>
         <template v-else>
             <closable-help-alert :title="$t('UseUp')" :text="$t('UseUpHelp')"></closable-help-alert>
 
@@ -74,6 +70,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 
 import {computed, ref} from "vue";
 import {useDisplay} from "vuetify";

@@ -11,10 +11,9 @@
                </div>
            </template>
 
-           <v-card v-else data-test="recipe-not-found" variant="flat" class="mt-md-4 text-center pa-8">
-               <div class="text-title-large mb-4">{{ loadError === 'notfound' ? $t('NotFound') : $t('err_fetching_resource') }}</div>
+           <state-block v-else data-test="recipe-not-found" :state="loadError === 'notfound' ? 'notfound' : 'error'">
                <v-btn :to="{name: 'SearchPage'}" color="primary" variant="tonal">{{ $t('Recipes') }}</v-btn>
-           </v-card>
+           </state-block>
         </v-defaults-provider>
 
     </v-container>
@@ -22,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import {computed, onMounted, ref, watch} from 'vue'
 import {ApiApi, ApiRecipeRetrieveRequest, Recipe, ViewLog} from "@/openapi";
 import RecipeView from "@/components/display/RecipeView.vue";

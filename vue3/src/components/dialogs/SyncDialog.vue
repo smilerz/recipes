@@ -1,8 +1,6 @@
 <template>
     <dialog-shell v-model="dialogOpen" max-width="600px" :activator="activator === 'model' ? undefined : 'parent'" :title="$t('Import')">
-        <div v-if="loading" class="text-center">
-            <v-progress-circular :indeterminate="true" color="success" size="x-large"></v-progress-circular>
-        </div>
+        <state-block v-if="loading" state="loading"></state-block>
         <template v-if="syncLog">
 
             <v-chip label v-if="syncLog.status == 'SUCCESS'" color="success">{{ $t('Success') }}</v-chip>
@@ -19,6 +17,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 
 import {type PropType, ref, computed, watch} from "vue";
 import {ApiApi, Sync, SyncLog} from "@/openapi";

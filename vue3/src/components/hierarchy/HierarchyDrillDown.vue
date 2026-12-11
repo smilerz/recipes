@@ -105,9 +105,7 @@
                     </div>
 
                     <!-- Empty state -->
-                    <div v-if="!loading && items.length === 0" class="drill-empty text-body-medium">
-                        {{ $t('no_items') }}
-                    </div>
+                    <state-block v-if="!loading && items.length === 0" class="drill-empty" state="empty" inline :message="$t('no_items')"></state-block>
                 </template>
             </div>
         </Transition>
@@ -115,6 +113,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import type {FlatTreeNode, BreadcrumbItem} from "@/composables/hierarchy/types"
 import type {EditorSupportedTypes} from "@/types/Models"
 

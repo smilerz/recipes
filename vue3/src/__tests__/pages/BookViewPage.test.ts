@@ -61,6 +61,26 @@ describe('BookViewPage', () => {
         expect(wrapper.find('[data-testid="book-next"]').attributes('disabled')).toBeDefined()
     })
 
+    // a book that is not there, or could not be fetched, says so on the page instead of leaving it blank
+    it('says the book is not found when the server has none with that id', async () => {
+        apiMock.apiRecipeBookRetrieve.mockRejectedValue({response: {status: 404}})
+
+        const wrapper = mountBookPage('999')
+        await flushPromises()
+
+        expect(wrapper.get('[data-test="book-not-found"]').text()).toContain('NotFound')
+        expect(wrapper.find('[data-testid="book-next"]').exists()).toBe(false)
+    })
+
+    it('says the fetch failed, for any other failure', async () => {
+        apiMock.apiRecipeBookRetrieve.mockRejectedValue({response: {status: 500}})
+
+        const wrapper = mountBookPage()
+        await flushPromises()
+
+        expect(wrapper.get('[data-test="book-not-found"]').text()).toContain('err_fetching_resource')
+    })
+
     it('displays book name', async () => {
         apiMock.apiRecipeBookRetrieve.mockResolvedValue(makeRecipeBook({ name: 'Holiday Recipes' }))
         apiMock.apiRecipeBookEntryList.mockResolvedValue({ results: [], count: 0, next: null })

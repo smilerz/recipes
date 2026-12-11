@@ -1,12 +1,8 @@
 <template>
     <div>
-        <div v-if="!loading && items.length === 0" class="text-center text-medium-emphasis pa-6" data-test="pantry-empty">
-            <template v-if="isFiltered">
-                <div>{{ t('PantryNoMatches') }}</div>
-                <div v-if="unstockedMatches" class="mt-1">{{ t('PantryFoodsNotStocked', {count: unstockedMatches}) }}</div>
-            </template>
-            <template v-else>{{ t('NoPantryEntries') }}</template>
-        </div>
+        <state-block v-if="!loading && items.length === 0" state="empty" data-test="pantry-empty"
+                     :message="isFiltered ? t('PantryNoMatches') : t('NoPantryEntries')"
+                     :hint="isFiltered && unstockedMatches ? t('PantryFoodsNotStocked', {count: unstockedMatches}) : ''"></state-block>
 
         <template v-for="group in groups" :key="group.key">
             <div v-if="group.items.length" class="mb-6">
@@ -91,6 +87,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import LotSummary from "@/components/display/LotSummary.vue"
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
 

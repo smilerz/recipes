@@ -202,10 +202,7 @@
 
         <v-row v-if="recipes.length === 0 && !loading">
             <v-col cols="12" md="6" offset-md="3">
-                <v-card class="pa-6 text-center" variant="outlined">
-                    <v-icon size="64" icon="fa-solid fa-utensils" class="mb-3 text-medium-emphasis" />
-                    <div class="text-title-large mb-2">{{ $t('NoRecipesMatch') }}</div>
-                    <div class="text-body-medium text-medium-emphasis mb-4">{{ $t('NoRecipesMatchHint') }}</div>
+                <state-block state="empty" icon="fa-solid fa-utensils" :message="$t('NoRecipesMatch')" :hint="$t('NoRecipesMatchHint')">
                     <v-btn
                         data-test="empty-state-reset"
                         color="primary"
@@ -215,7 +212,7 @@
                     >
                         {{ $t('Reset') }}
                     </v-btn>
-                </v-card>
+                </state-block>
             </v-col>
         </v-row>
 
@@ -415,6 +412,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import {computed, onMounted, ref, watch} from 'vue'
 import {useRouter, useRoute} from 'vue-router'
 import {useRouteQuery} from '@vueuse/router'

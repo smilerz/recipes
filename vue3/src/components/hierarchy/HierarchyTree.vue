@@ -7,10 +7,7 @@
         </div>
 
         <!-- Loading state for initial load -->
-        <div v-if="flatTree.length === 0 && hasLoading" class="text-center pa-4">
-            <v-progress-circular indeterminate size="24" class="mr-2" />
-            {{ $t('Loading') }}...
-        </div>
+        <state-block v-if="flatTree.length === 0 && hasLoading" state="loading" inline :message="$t('Loading') + '...'"></state-block>
 
         <!-- Tree rows — virtualized so a large flattened tree (many expanded branches)
              doesn't render every row into the DOM at once. Rows are uniform height
@@ -97,6 +94,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import {computed} from "vue"
 import type {FlatTreeNode} from "@/composables/hierarchy/types"
 
