@@ -34,7 +34,7 @@
             </v-col>
             <v-col class="pt-0">
                 <v-btn height="80px" color="error" density="compact" size="small" @click="deleteAllEntries()" block stacked>
-                    <i class="fa-solid fa-trash fa-2x mb-2"></i>
+                    <v-icon icon="$delete" size="x-large" class="mb-2"></v-icon>
                     {{ $t('Delete_All') }}
                 </v-btn>
             </v-col>

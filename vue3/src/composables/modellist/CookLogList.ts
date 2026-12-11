@@ -9,8 +9,8 @@ export const COOKLOG_FILTER_DEFS: FilterDef[] = [
 ]
 
 export const COOKLOG_ACTION_DEFS: ActionDef[] = [
-    {key: 'edit', labelKey: 'Edit', icon: 'fa-solid fa-pen', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
-    {key: 'delete', labelKey: 'Delete', icon: 'fa-solid fa-trash', group: 'Actions', isDanger: true,
+    {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
+    {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true,
         routeName: 'ModelDeletePage',
         routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
 ]

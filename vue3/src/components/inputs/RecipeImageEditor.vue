@@ -10,7 +10,7 @@
         <!-- Image list -->
         <vue-draggable v-model="localImages" handle=".drag-handle" @end="onReorder" v-if="localImages.length > 0">
             <div v-for="(img, idx) in localImages" :key="img.id ?? idx" class="d-flex align-center ga-2 mb-1 pa-1 border-sm rounded">
-                <v-icon icon="fa-solid fa-grip-vertical" class="drag-handle cursor-grab" size="small" />
+                <v-icon icon="$dragHandle" class="drag-handle cursor-grab" size="small" />
                 <div class="crop-thumb" :style="cropPreviewStyle(imageUrl(img), img.cropData, true)" />
                 <div class="flex-grow-1 text-truncate text-body-medium">
                     {{ imageName(img) }}

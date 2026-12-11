@@ -14,8 +14,8 @@
         <v-btn v-if="isVisible('plan')" data-test="quick-plan" stacked variant="text" size="small" class="text-none d-print-none flex-grow-1"
                prepend-icon="$mealplan" @click="mealPlanDialog = true">{{ $t('Meal_Plan') }}</v-btn>
     </template>
-    <v-btn icon="fa-solid fa-ellipsis-v" variant="plain" :size="props.size" class="d-print-none" :aria-label="$t('Actions')">
-        <v-icon icon="fa-solid fa-ellipsis-v"></v-icon>
+    <v-btn icon="$menu" variant="plain" :size="props.size" class="d-print-none" :aria-label="$t('Actions')">
+        <v-icon icon="$menu"></v-icon>
         <v-menu activator="parent" close-on-content-click>
             <v-list density="compact" class="pt-1 pb-1">
                 <v-list-item v-if="isVisible('edit')"
@@ -74,7 +74,7 @@
                 </v-list-item>
                 <v-divider v-if="isVisible('delete')"></v-divider>
                 <v-list-item v-if="isVisible('delete')"
-                             prepend-icon="fa-solid fa-trash-can" class="text-error" @click="confirmDeleteRecipe()">
+                             prepend-icon="$delete" class="text-error" @click="confirmDeleteRecipe()">
                     {{ $t('Delete') }}
                 </v-list-item>
                 <v-divider />

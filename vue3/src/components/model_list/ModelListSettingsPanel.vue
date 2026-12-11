@@ -233,7 +233,7 @@
                                             <v-icon :icon="getActionIcon(key)" size="x-small" class="mr-1" />
                                             <span class="text-body-small flex-grow-1">{{ getActionLabel(key) }}</span>
                                             <v-btn
-                                                icon="fa-solid fa-xmark"
+                                                icon="$close"
                                                 variant="plain"
                                                 size="x-small"
                                                 density="compact"
@@ -245,7 +245,7 @@
                                             variant="tonal"
                                             size="small"
                                             block
-                                            prepend-icon="fa-solid fa-plus"
+                                            prepend-icon="$create"
                                             @click="openSwipePicker('right')"
                                         >
                                             {{ $t('Add') }}
@@ -265,7 +265,7 @@
                                             <v-icon :icon="getActionIcon(key)" size="x-small" class="mr-1" />
                                             <span class="text-body-small flex-grow-1">{{ getActionLabel(key) }}</span>
                                             <v-btn
-                                                icon="fa-solid fa-xmark"
+                                                icon="$close"
                                                 variant="plain"
                                                 size="x-small"
                                                 density="compact"
@@ -277,7 +277,7 @@
                                             variant="tonal"
                                             size="small"
                                             block
-                                            prepend-icon="fa-solid fa-plus"
+                                            prepend-icon="$create"
                                             @click="openSwipePicker('left')"
                                         >
                                             {{ $t('Add') }}

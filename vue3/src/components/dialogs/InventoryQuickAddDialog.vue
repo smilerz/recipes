@@ -24,7 +24,7 @@
                             :loading="deletingId === entry.id"
                             @click="handleDeleteEntry(entry.id!)"
                         >
-                            <v-icon icon="fa-solid fa-trash" size="small" />
+                            <v-icon icon="$delete" size="small" />
                         </v-btn>
                     </template>
                 </v-list-item>

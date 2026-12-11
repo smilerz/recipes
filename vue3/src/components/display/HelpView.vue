@@ -463,7 +463,7 @@
                                         <v-btn
                                             size="x-small"
                                             variant="text"
-                                            icon="fa-solid fa-pen"
+                                            icon="$edit"
                                             :href="weblateUrl(lang.filename)"
                                             target="_blank"
                                             :aria-label="'Translate ' + lang.name"

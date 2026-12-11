@@ -27,7 +27,7 @@
             </template>
 
             <v-btn
-                icon="fa-solid fa-xmark"
+                icon="$close"
                 size="large"
                 variant="text"
                 color="white"

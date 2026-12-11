@@ -54,7 +54,7 @@ const props = defineProps({
 })
 
 const ingredientInput = ref('')
-const ingredientInputIcon = ref('fa-solid fa-plus')
+const ingredientInputIcon = ref('$create')
 
 const searchText = ref('')
 const foodOptions = ref<Food[]>([])
@@ -83,7 +83,7 @@ function addIngredient(amount: number, unit: Unit | null, food: Food|FoodSimple 
 
     ingredientInputIcon.value = 'fa-solid fa-check'
     setTimeout(() => {
-        ingredientInputIcon.value = 'fa-solid fa-plus'
+        ingredientInputIcon.value = '$create'
     }, 1000)
 }
 

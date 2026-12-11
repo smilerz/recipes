@@ -219,7 +219,7 @@
                                     <v-col>
                                         <model-select model="Keyword" v-model="keywordSelect" allow-create>
                                             <template #append>
-                                                <v-btn icon="$add" color="success"
+                                                <v-btn icon="$create" color="success"
                                                        @click="keywordSelect!.importKeyword = true; importResponse.recipe!.keywords!.push(keywordSelect!); keywordSelect = null"
                                                        :disabled="keywordSelect == null"></v-btn>
                                             </template>
@@ -273,7 +273,7 @@
                                                                  @click="mergeStep(importResponse.recipe!.steps[stepIndex - 1])" v-if="stepIndex > 0" data-test="merge-previous">
                                                         {{ $t('MergeWithPrevious') }}
                                                     </v-list-item>
-                                                    <v-list-item prepend-icon="fas fa-plus-circle" @click="expandedStepNames.add(stepIndex)"
+                                                    <v-list-item prepend-icon="$create" @click="expandedStepNames.add(stepIndex)"
                                                                  v-if="!expandedStepNames.has(stepIndex) && !s.name" data-test="add-step-name">
                                                         {{ $t('Name') }}
                                                     </v-list-item>
@@ -318,7 +318,7 @@
                                 </v-row>
                                 <v-row>
                                     <v-col class="text-center">
-                                        <v-btn icon="$add" color="success" @click="addStep()"></v-btn>
+                                        <v-btn icon="$create" color="success" @click="addStep()"></v-btn>
                                     </v-col>
                                 </v-row>
                                 <dialog-shell v-model="dialog" max-width="450px" :title="$t('Ingredient Editor')">

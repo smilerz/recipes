@@ -33,8 +33,8 @@
                     <td>{{ (metadata as any)[requestData.selectedVersion!][d] }}</td>
                     <td>
                         <template v-if="responseData[d]">
-                            <p v-if="(responseData[d]!).totalCreated! > 0" ><i class="fas fa-plus-circle"></i> {{ (responseData[d]!).totalCreated }} {{ $t('Created') }}</p>
-                            <p v-if="(responseData[d]!).totalUpdated! > 0"><i class="fas fa-pencil-alt"></i> {{ (responseData[d]!).totalUpdated }} {{ $t('Updated') }}</p>
+                            <p v-if="(responseData[d]!).totalCreated! > 0" ><i class="$create"></i> {{ (responseData[d]!).totalCreated }} {{ $t('Created') }}</p>
+                            <p v-if="(responseData[d]!).totalUpdated! > 0"><i class="$edit"></i> {{ (responseData[d]!).totalUpdated }} {{ $t('Updated') }}</p>
                             <p v-if="(responseData[d]!).totalUntouched! > 0"><i class="fas fa-forward"></i> {{ (responseData[d]!).totalUntouched }} {{ $t('Unchanged') }}</p>
                             <p v-if="(responseData[d]!).totalErrored! > 0"><i class="fas fa-exclamation-circle"></i> {{ (responseData[d]!).totalErrored }} {{ $t('Error') }}</p>
                         </template>

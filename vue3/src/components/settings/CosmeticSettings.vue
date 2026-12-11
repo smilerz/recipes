@@ -105,7 +105,7 @@
             <!-- Recipe Context Menu -->
             <v-expansion-panel value="context-menu">
                 <v-expansion-panel-title>
-                    <v-icon start icon="fa-solid fa-ellipsis-vertical" />
+                    <v-icon start icon="$menu" />
                     {{ $t('context_menu') }}
                 </v-expansion-panel-title>
                 <v-expansion-panel-text>

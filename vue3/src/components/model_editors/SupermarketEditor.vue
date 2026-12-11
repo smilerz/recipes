@@ -43,7 +43,7 @@
                                             {{ element.category.name }}
                                             <template #append>
                                                 <v-btn color="success" size="small" @click="addCategoryRelation(element)">
-                                                    <i class="fa-solid fa-plus"></i>
+                                                    <i class="$create"></i>
                                                 </v-btn>
                                             </template>
                                         </v-list-item>

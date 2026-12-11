@@ -43,7 +43,7 @@
                     <model-edit-dialog activator="parent" @delete="emit('refresh')" @create="emit('refresh')" @save="emit('refresh')"
                                        model="ShoppingList"></model-edit-dialog>
                 </v-list-item>
-                <v-list-item v-if="showUpdate" prepend-icon="fa-solid fa-save" @click="triggerUpdate()">
+                <v-list-item v-if="showUpdate" prepend-icon="$save" @click="triggerUpdate()">
                     {{ $t('Update') }}
                 </v-list-item>
             </v-list>

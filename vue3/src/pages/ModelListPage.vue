@@ -147,8 +147,8 @@
                         <model-list-stats-footer v-if="statsAvailable && showStats" v-bind="statsFooterProps" />
                     </template>
                     <template v-slot:header.action v-if="selectedItems.length > 0">
-                        <v-btn icon="fa-solid fa-ellipsis-v" variant="plain" color="info">
-                            <v-icon icon="fa-solid fa-ellipsis-v"></v-icon>
+                        <v-btn icon="$menu" variant="plain" color="info">
+                            <v-icon icon="$menu"></v-icon>
                             <v-menu activator="parent" close-on-content-click>
                                 <v-list density="compact" class="pt-1 pb-1" activatable>
                                     <v-list-item prepend-icon="fa-solid fa-list-check" @click="batchEditDialog = true" v-if="genericModel.model.name == 'Food' || genericModel.model.name == 'UserSpace'">

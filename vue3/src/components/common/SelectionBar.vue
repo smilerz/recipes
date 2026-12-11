@@ -9,7 +9,7 @@
                 :aria-label="$t('Close')"
                 @click="emit('close')"
             >
-                <v-icon>fa-solid fa-xmark</v-icon>
+                <v-icon icon="$close"></v-icon>
             </v-btn>
 
             <v-btn variant="text" class="text-none" :size="mobile ? 'small' : 'default'" append-icon="fa-solid fa-caret-down">

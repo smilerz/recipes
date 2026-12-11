@@ -45,7 +45,7 @@
             >
                 <v-icon
                     class="drag-handle flex-shrink-0"
-                    icon="fa-solid fa-grip-vertical"
+                    icon="$dragHandle"
                     size="small"
                     aria-label="Drag to reorder"
                 />
@@ -102,13 +102,13 @@
                 </div>
 
                 <v-btn
-                    icon="fa-solid fa-trash"
+                    icon="$delete"
                     variant="plain"
                     size="default"
                     :aria-label="$t('Delete')"
                     @click="removeSection(section._key)"
                 >
-                    <v-icon size="small" icon="fa-solid fa-trash" />
+                    <v-icon size="small" icon="$delete" />
                     <v-tooltip activator="parent" location="top">{{ $t('remove_section') }}</v-tooltip>
                 </v-btn>
             </v-card>
@@ -127,14 +127,14 @@
                 class="flex-grow-1"
             />
             <v-btn
-                icon="fa-solid fa-plus"
+                icon="$create"
                 color="primary"
                 size="default"
                 :disabled="!newMode"
                 :aria-label="$t('add_section')"
                 @click="addSection"
             >
-                <v-icon icon="fa-solid fa-plus" />
+                <v-icon icon="$create" />
             </v-btn>
         </div>
 

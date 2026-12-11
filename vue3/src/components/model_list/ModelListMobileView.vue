@@ -6,7 +6,7 @@
             <v-icon icon="fa-solid fa-hand-pointer" size="x-small" class="mr-2" />
             <span class="flex-grow-1">{{ $t('SwipeHint') }}</span>
             <v-btn
-                icon="fa-solid fa-xmark"
+                icon="$close"
                 variant="plain"
                 size="x-small"
                 density="compact"

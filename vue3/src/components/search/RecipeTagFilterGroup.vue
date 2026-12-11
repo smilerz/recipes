@@ -7,7 +7,7 @@
             <v-spacer />
             <template v-if="expandable">
                 <v-btn v-if="!expanded" icon size="x-small" variant="text" @click="expanded = true">
-                    <v-icon size="small">fa-solid fa-plus</v-icon>
+                    <v-icon size="small" icon="$create"></v-icon>
                 </v-btn>
                 <v-btn v-else icon size="x-small" variant="text" @click="onCollapse">
                     <v-icon size="small">fa-solid fa-minus</v-icon>

@@ -1,6 +1,6 @@
 <template>
     <v-btn density="compact" variant="plain" @click.stop="" icon :style="triggerStyle" :aria-label="$t('IngredientMenu')">
-        <v-icon icon="fa-solid fa-ellipsis-v"></v-icon>
+        <v-icon icon="$menu"></v-icon>
         <v-menu activator="parent" :close-on-content-click="false" v-model="menuOpen">
             <v-list density="compact" min-width="220">
                 <!-- Shopping List toggle -->
