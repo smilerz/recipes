@@ -27,7 +27,7 @@ const props = defineProps({
     icon: {type: String, default: ''},
     submit: {type: Function as PropType<() => Promise<unknown>>, required: true},
     submitLabel: {type: String, default: ''},
-    submitColor: {type: String, default: 'edit'},
+    submitColor: {type: String, default: 'info'},
     submitIcon: {type: String, default: ''},
     submitDisabled: {type: Boolean, default: false},
     successMessage: {type: String as PropType<PreparedMessage>, default: PreparedMessage.UPDATE_SUCCESS},

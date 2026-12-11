@@ -16,7 +16,7 @@ export function useDeleteConfirm() {
             message: t('DeleteConfirmQuestion'),
             entries: [objectName ? {text: objectName, subtext: modelName} : {text: modelName}],
             confirmLabel: t('Delete'),
-            confirmColor: 'delete',
+            confirmColor: 'error',
             confirmIcon: '$delete',
         })
         return !!confirmed

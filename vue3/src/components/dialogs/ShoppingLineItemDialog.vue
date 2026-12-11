@@ -33,7 +33,7 @@
                 </v-btn>
             </v-col>
             <v-col class="pt-0">
-                <v-btn height="80px" color="delete" density="compact" size="small" @click="deleteAllEntries()" block stacked>
+                <v-btn height="80px" color="error" density="compact" size="small" @click="deleteAllEntries()" block stacked>
                     <i class="fa-solid fa-trash fa-2x mb-2"></i>
                     {{ $t('Delete_All') }}
                 </v-btn>
@@ -42,7 +42,7 @@
 
         <div class="mt-2">
             <v-label class="mt-3">{{ $t('Entries') }}</v-label>
-            <v-btn color="create" class="float-right" @click="addEntryForFood()">
+            <v-btn color="success" class="float-right" @click="addEntryForFood()">
                 <v-icon icon="$create"></v-icon>
             </v-btn>
         </div>
@@ -83,17 +83,17 @@
                         <scalable-number-input v-if="!e.ingredient" v-model="e.amount" density="compact" hide-details class="line-item-amount"
                                                @update:model-value="updateEntryAmount(e)"></scalable-number-input>
                     <v-btn-group divided border>
-                        <v-btn color="edit" icon="$edit" v-if="!e.ingredient">
+                        <v-btn color="info" icon="$edit" v-if="!e.ingredient">
                             <v-icon icon="$edit"></v-icon>
                             <model-edit-dialog model="ShoppingListEntry" :item="e"
                                                @delete="useShoppingStore().entries.delete(e.id!); shoppingListFood.entries.delete(e.id!)"
                                                @save="(args: ShoppingListEntry) => { useShoppingStore().entries.set(e.id!, args); shoppingListFood.entries.set(e.id!, args) }"></model-edit-dialog>
                         </v-btn>
-                        <v-btn color="edit" icon="$recipes" v-if="e.listRecipe && e.listRecipeData.recipe && e.ingredient"
+                        <v-btn color="info" icon="$recipes" v-if="e.listRecipe && e.listRecipeData.recipe && e.ingredient"
                                :to="{name: 'RecipeViewPage', params: {id: e.listRecipeData.recipe}}">
                             <v-icon icon="$recipes"></v-icon>
                         </v-btn>
-                        <v-btn icon="" @click="useShoppingStore().deleteObject(e, true); shoppingListFood.entries.delete(e.id!)" color="delete">
+                        <v-btn icon="" @click="useShoppingStore().deleteObject(e, true); shoppingListFood.entries.delete(e.id!)" color="error">
                             <v-icon icon="$delete"></v-icon>
                         </v-btn>
                     </v-btn-group>

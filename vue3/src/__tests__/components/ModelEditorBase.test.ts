@@ -85,7 +85,7 @@ describe('ModelEditorBase confirmations', () => {
 
         await remove().trigger('click')
         await flushPromises()
-        expect(open).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Butter', subtext: 'Recipe'}], confirmColor: 'delete'}))
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Butter', subtext: 'Recipe'}], confirmColor: 'error'}))
         expect(w.emitted('delete')).toHaveLength(1)
 
         await remove().trigger('click')

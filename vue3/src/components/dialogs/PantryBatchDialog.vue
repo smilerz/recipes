@@ -7,8 +7,8 @@
         <v-date-input v-else :label="$t('Expires')" v-model="date" hide-details></v-date-input>
 
         <template #actions>
-            <v-btn v-if="mode === 'expires'" color="delete" data-test="batch-clear" @click="emit('confirm', null)">{{ $t('Clear') }}</v-btn>
-            <v-btn color="save" variant="elevated" data-test="batch-confirm" :disabled="mode === 'location' ? !location : !date"
+            <v-btn v-if="mode === 'expires'" color="error" data-test="batch-clear" @click="emit('confirm', null)">{{ $t('Clear') }}</v-btn>
+            <v-btn color="success" variant="elevated" data-test="batch-confirm" :disabled="mode === 'location' ? !location : !date"
                    @click="emit('confirm', (mode === 'location' ? location : date) ?? null)">{{ $t('Save') }}</v-btn>
         </template>
     </dialog-shell>

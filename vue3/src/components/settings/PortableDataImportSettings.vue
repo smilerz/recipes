@@ -46,7 +46,7 @@
                         <div v-for="(w, i) in analysis.warnings" :key="i">{{ w }}</div>
                     </v-alert>
 
-                    <v-btn color="save" class="mt-4" @click="stepper = 'confirm'" data-test="portable-import-continue">{{ $t('Continue') }}</v-btn>
+                    <v-btn color="success" class="mt-4" @click="stepper = 'confirm'" data-test="portable-import-continue">{{ $t('Continue') }}</v-btn>
                 </template>
             </v-stepper-window-item>
 
@@ -54,7 +54,7 @@
                 <p>{{ $t('PortableDataImportConfirmHint') }}</p>
 
                 <v-btn variant="text" @click="stepper = 'upload'" class="mr-2">{{ $t('Back') }}</v-btn>
-                <v-btn color="save" :loading="importing" @click="doImport()" data-test="portable-import-commit">{{ $t('Confirm') }}</v-btn>
+                <v-btn color="success" :loading="importing" @click="doImport()" data-test="portable-import-commit">{{ $t('Confirm') }}</v-btn>
 
                 <template v-if="report">
                     <v-divider class="mt-4 mb-4"></v-divider>

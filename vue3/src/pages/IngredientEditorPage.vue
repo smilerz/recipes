@@ -88,7 +88,7 @@
             <v-sheet class="save-bar d-flex align-center px-3 py-2" data-test="save-bar" border rounded>
                 <v-chip v-if="changedCount > 0" size="small" color="warning" variant="tonal" data-test="unsaved-count">{{ changedCount }} {{ $t('unsaved') }}</v-chip>
                 <v-spacer></v-spacer>
-                <v-btn size="small" color="save" data-test="save-all-button" :disabled="!hasChanges" @click="updateAllIngredients()">
+                <v-btn size="small" color="success" data-test="save-all-button" :disabled="!hasChanges" @click="updateAllIngredients()">
                     <v-icon icon="$save"></v-icon>
                 </v-btn>
             </v-sheet>
@@ -108,7 +108,7 @@
                 disable-sort
             >
                 <template v-slot:header.action="{ column }">
-                    <v-btn size="small" color="save" data-test="save-all-button" :disabled="!hasChanges" @click="updateAllIngredients()">
+                    <v-btn size="small" color="success" data-test="save-all-button" :disabled="!hasChanges" @click="updateAllIngredients()">
                         <v-icon icon="$save"></v-icon>
                     </v-btn>
                 </template>
@@ -156,10 +156,10 @@
 
                 <template v-slot:item.action="{ item }">
                     <v-btn-group density="comfortable">
-                        <v-btn size="small" color="save" :loading="item.loading" @click="updateIngredient(item)" :disabled="!item.changed">
+                        <v-btn size="small" color="success" :loading="item.loading" @click="updateIngredient(item)" :disabled="!item.changed">
                             <v-icon icon="$save"></v-icon>
                         </v-btn>
-                        <v-btn size="small" color="delete" :loading="item.loading" @click="confirmDeleteIngredient(item)">
+                        <v-btn size="small" color="error" :loading="item.loading" @click="confirmDeleteIngredient(item)">
                             <v-icon icon="$delete"></v-icon>
                         </v-btn>
                     </v-btn-group>

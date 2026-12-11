@@ -827,7 +827,7 @@ describe('ShoppingListView', () => {
             await (w.vm as any).confirmDeleteListRecipe({id: 5, name: 'Pasta'})
             await flushPromises()
 
-            expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Pasta', subtext: 'ShoppingListRecipe'}], confirmColor: 'delete'}))
+            expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Pasta', subtext: 'ShoppingListRecipe'}], confirmColor: 'error'}))
             expect(apiMock.apiShoppingListRecipeDestroy).toHaveBeenCalledWith({id: 5})
             w.unmount()
         })

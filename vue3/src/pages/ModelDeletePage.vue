@@ -217,7 +217,7 @@
                         <v-tooltip location="top" eager :disabled="!(protectingObjectsCount > 0 || genericModel.model.disableDelete)">
                             <template v-slot:activator="{ props: tooltipProps }">
                                 <span v-bind="tooltipProps">
-                                    <v-btn color="delete" prepend-icon="$delete" data-test="model-delete-button" :disabled="protectingObjectsCount > 0 || genericModel.model.disableDelete" @click="deleteObject()" :loading="deleteLoading">{{
+                                    <v-btn color="error" prepend-icon="$delete" data-test="model-delete-button" :disabled="protectingObjectsCount > 0 || genericModel.model.disableDelete" @click="deleteObject()" :loading="deleteLoading">{{
                                             $t('Delete')
                                         }}
                                     </v-btn>

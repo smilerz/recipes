@@ -48,9 +48,9 @@
         >
         </v-select>
         <div class="mt-4 d-flex flex-column ga-2">
-            <v-btn block color="create" prepend-icon="$copy" @click="form.copyConfirmEntry">{{ $t('Copy') }}</v-btn>
+            <v-btn block color="success" prepend-icon="$copy" @click="form.copyConfirmEntry">{{ $t('Copy') }}</v-btn>
             <slot name="extra-actions"></slot>
-            <v-btn block color="cancel" prepend-icon="$close" @click="emit('close')">{{ $t('Close') }}</v-btn>
+            <v-btn block color="warning" prepend-icon="$close" @click="emit('close')">{{ $t('Close') }}</v-btn>
         </div>
     </template>
 </template>

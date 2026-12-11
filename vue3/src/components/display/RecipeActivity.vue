@@ -19,7 +19,7 @@
             </v-row>
         </v-card-text>
         <v-card-actions>
-            <v-btn color="create" prepend-icon="$create" :disabled="saving" :loading="saving" @click="saveCookLog()">{{ $t('Create') }}</v-btn>
+            <v-btn color="success" prepend-icon="$create" :disabled="saving" :loading="saving" @click="saveCookLog()">{{ $t('Create') }}</v-btn>
         </v-card-actions>
     </v-card>
 

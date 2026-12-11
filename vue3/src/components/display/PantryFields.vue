@@ -21,9 +21,9 @@
             style="min-width: 0; flex: 3 1 0"
         />
         <!-- same height as the fields beside it; icon-only on a phone to leave them room -->
-        <v-btn v-if="mobile" icon="$pantry" color="create" variant="tonal" height="40" width="40"
+        <v-btn v-if="mobile" icon="$pantry" color="success" variant="tonal" height="40" width="40"
                :title="$t('Add')" :aria-label="$t('Add')" data-test="pantry-add" @click="emit('add')"></v-btn>
-        <v-btn v-else color="create" variant="tonal" height="40" prepend-icon="$pantry"
+        <v-btn v-else color="success" variant="tonal" height="40" prepend-icon="$pantry"
                data-test="pantry-add" @click="emit('add')">{{ $t('Add') }}</v-btn>
     </div>
 </template>

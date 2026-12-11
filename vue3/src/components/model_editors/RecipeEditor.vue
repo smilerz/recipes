@@ -130,7 +130,7 @@
                             {{ $t('ExternalRecipe') }}
                             <v-text-field readonly v-model="editingObj.filePath"></v-text-field>
 
-                            <v-btn prepend-icon="$delete" color="delete" :loading="loading" @click="confirmDeleteExternalFile()">{{ $t('delete_title', {type: $t('ExternalRecipe')}) }}
+                            <v-btn prepend-icon="$delete" color="error" :loading="loading" @click="confirmDeleteExternalFile()">{{ $t('delete_title', {type: $t('ExternalRecipe')}) }}
                             </v-btn>
                             <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
                         </div>
@@ -143,7 +143,7 @@
                             </div>
                             <template v-else>
                                 <v-text-field :label="$t('Name')" density="compact" v-model="createFoodName" data-test="create-food-name"></v-text-field>
-                                <v-btn color="create" prepend-icon="$create" :loading="creatingFood" @click="createFoodFromRecipe" data-test="create-food-button">
+                                <v-btn color="success" prepend-icon="$create" :loading="creatingFood" @click="createFoodFromRecipe" data-test="create-food-button">
                                     {{ $t('Create Food') }}
                                 </v-btn>
                                 <div class="text-body-small text-medium-emphasis mt-1">{{ $t('create_food_desc') }}</div>

@@ -1,5 +1,5 @@
 <template>
-    <batch-action-dialog v-model="dialog" max-width="400px" :title="$t('Add_to_Plan')" :submit="addToMealPlan" :submit-label="$t('Add')" submit-color="create" submit-icon="$create"
+    <batch-action-dialog v-model="dialog" max-width="400px" :title="$t('Add_to_Plan')" :submit="addToMealPlan" :submit-label="$t('Add')" submit-color="success" submit-icon="$create"
                          :submit-disabled="!date || !mealType" :success-message="PreparedMessage.CREATE_SUCCESS" :error-type="ErrorMessageType.CREATE_ERROR" @change="emit('change')">
         <p>{{ $t('BatchAddToMealPlanSummary', {count: props.items.length}) }}</p>
         <v-date-input v-model="date" :label="$t('Date')" prepend-icon="" prepend-inner-icon="$calendar" hide-details></v-date-input>

@@ -37,7 +37,7 @@
                             </v-btn>
                         </th>
                         <th>
-                            <v-btn color="create" class="mt-1 float-right">
+                            <v-btn color="success" class="mt-1 float-right">
                                 <v-icon icon="$create"></v-icon>
                                 <model-edit-dialog model="PropertyType" @create="(pt:PropertyType) => propertyTypes.push(pt)"></model-edit-dialog>
                             </v-btn>
@@ -97,7 +97,7 @@
 
                             </v-number-input>
 
-                            <v-btn variant="outlined" color="create" block v-if="p.propertyAmount == null" @click="p.propertyAmount = 0; updateFood(ingredient)">
+                            <v-btn variant="outlined" color="success" block v-if="p.propertyAmount == null" @click="p.propertyAmount = 0; updateFood(ingredient)">
                                 <v-icon icon="$create"></v-icon>
                             </v-btn>
                         </td>
@@ -158,13 +158,13 @@
 
         <model-select model="Unit" :label="$t('Properties_Food_Unit')" v-model="dialogUnit">
             <template v-slot:append>
-                <v-btn @click="changeAllUnits(dialogUnit!)" icon="$save" color="save" :disabled="dialogUnit == undefined"></v-btn>
+                <v-btn @click="changeAllUnits(dialogUnit!)" icon="$save" color="success" :disabled="dialogUnit == undefined"></v-btn>
             </template>
         </model-select>
 
         <v-text-field type="number" :label="$t('Properties_Food_Amount')" v-model="dialogAmount">
             <template v-slot:append>
-                <v-btn @click="changeAllPropertyFoodAmounts(dialogAmount)" icon="$save" color="save"></v-btn>
+                <v-btn @click="changeAllPropertyFoodAmounts(dialogAmount)" icon="$save" color="success"></v-btn>
             </template>
         </v-text-field>
     </dialog-shell>

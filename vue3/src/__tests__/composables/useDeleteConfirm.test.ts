@@ -28,7 +28,7 @@ describe('useDeleteConfirm', () => {
             message: 'Sure?',
             entries: [{text: 'Butter', subtext: 'Food'}],
             confirmLabel: 'Delete',
-            confirmColor: 'delete',
+            confirmColor: 'error',
             confirmIcon: '$delete',
         })
         expect(answer).toBe(true)

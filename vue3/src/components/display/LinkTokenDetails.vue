@@ -3,7 +3,7 @@
         <span v-if="props.created" data-test="link-created">{{ $t('LinkCreated', {date: formatDate(props.created)}) }}</span>
         <span v-if="props.expires" data-test="link-expires">{{ $t('ExpiresOn', {date: formatDate(props.expires)}) }}</span>
         <v-spacer></v-spacer>
-        <v-btn size="small" variant="tonal" color="edit" prepend-icon="fa-solid fa-arrows-rotate" :disabled="props.loading || !props.created" data-test="link-new" @click="askToReplace">
+        <v-btn size="small" variant="tonal" color="info" prepend-icon="fa-solid fa-arrows-rotate" :disabled="props.loading || !props.created" data-test="link-new" @click="askToReplace">
             {{ $t('RotateToken') }}
         </v-btn>
     </div>
@@ -37,7 +37,7 @@ async function askToReplace() {
         icon: 'fa-solid fa-arrows-rotate',
         message: t('RotateTokenMessage'),
         confirmLabel: t('RotateToken'),
-        confirmColor: 'edit',
+        confirmColor: 'info',
     })
     dialog.setSelectOptions([
         {value: 0, label: t('ReplaceTokenNow')},

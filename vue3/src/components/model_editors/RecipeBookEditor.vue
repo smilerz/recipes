@@ -36,7 +36,7 @@
                 <v-tabs-window-item value="recipes">
                     <model-select model="Recipe" v-model="selectedRecipe">
                         <template #append>
-                            <v-btn icon color="create" @click="addRecipeToBook()">
+                            <v-btn icon color="success" @click="addRecipeToBook()">
                                 <v-icon icon="$create"></v-icon>
                             </v-btn>
                         </template>
@@ -48,7 +48,7 @@
                         :items-length="itemCount"
                     >
                         <template #item.action="{item}">
-                            <v-btn icon="$delete" color="delete" @click="removeRecipeFromBook(item)"></v-btn>
+                            <v-btn icon="$delete" color="error" @click="removeRecipeFromBook(item)"></v-btn>
                         </template>
 
                     </v-data-table-server>

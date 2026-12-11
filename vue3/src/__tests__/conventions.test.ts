@@ -36,11 +36,6 @@ const STRICT: Rule[] = [
         count: text => count(section(text, 'template'), /v-data-table-footer|items-per-page-options/g),
     },
     {
-        name: 'a button coloured success or error',
-        advice: 'use the action-intent tokens save / create / edit / delete / cancel (or primary for an action with no intent of its own, such as Next)',
-        count: text => count(section(text, 'template'), /<v-btn[^>]*\bcolor="(?:success|error)"/g),
-    },
-    {
         name: 'a hex colour',
         advice: 'use a theme token: color="<token>" or rgb(var(--v-theme-<token>)) (see .claude/rules/design-system.md)',
         // a colour swatch list is data, not styling

@@ -182,7 +182,7 @@
         <v-textarea v-model="ingredientTextInput" :placeholder="$t('paste_ingredients_placeholder')"></v-textarea>
 
         <template #actions>
-            <v-btn @click="parseAndInsertIngredients()" color="save" :loading="ingredientParserLoading">{{ $t('Add') }}</v-btn>
+            <v-btn @click="parseAndInsertIngredients()" color="success" :loading="ingredientParserLoading">{{ $t('Add') }}</v-btn>
         </template>
     </dialog-shell>
 
@@ -224,10 +224,10 @@
         </template>
 
         <template #actions v-if="editingIngredientIndex >= 0">
-                <v-btn @click="dialogIngredientEditor = false; deleteIngredientAtIndex(editingIngredientIndex); editingIngredientIndex = -1" color="delete" prepend-icon="$delete">
+                <v-btn @click="dialogIngredientEditor = false; deleteIngredientAtIndex(editingIngredientIndex); editingIngredientIndex = -1" color="error" prepend-icon="$delete">
                     {{ $t('Delete') }}
                 </v-btn>
-                <v-btn @click="dialogIngredientEditor = false" color="save" prepend-icon="$save">{{ $t('Save') }}</v-btn>
+                <v-btn @click="dialogIngredientEditor = false" color="success" prepend-icon="$save">{{ $t('Save') }}</v-btn>
         </template>
     </dialog-shell>
 </template>

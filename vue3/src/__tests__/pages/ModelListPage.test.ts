@@ -247,6 +247,26 @@ describe('ModelListPage', () => {
         ).toBe(true)
     })
 
+    // switching space is something you do, so it is a button; the chip beside it only says which space is the current one
+    it('offers a button to switch to another space', async () => {
+        mockTreeModel.model.name = 'Space'
+        const stubs = { ModelListDataTable: { template: '<div><slot name="item.active" :item="{id: 2, name: \'Other\'}"/></div>' } }
+        try {
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Space' }, global: { stubs } })
+            const store = useUserPreferenceStore()
+            store.activeSpace = makeSpace({ id: 1 }) as any
+            const switchSpace = vi.spyOn(store, 'switchSpace').mockImplementation(() => undefined as any)
+            await flushPromises()
+
+            const button = wrapper.get('[data-test="space-select"]')
+            expect(button.element.tagName).toBe('BUTTON')
+            await button.trigger('click')
+            expect(switchSpace).toHaveBeenCalled()
+        } finally {
+            mockTreeModel.model.name = 'Food'
+        }
+    })
+
     // the stats of the list sit above the footer with the page buttons, on a desktop table and on a phone list alike: the page fills the slot of
     // the table (its bottom) or of the phone list (before its footer) with the card
     describe('stats card of the list', () => {

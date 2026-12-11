@@ -84,7 +84,7 @@
                         </v-avatar>
                     </template>
                     <template #item.actions="{item}">
-                        <v-btn icon="fa-solid fa-hand-pointer" color="save" density="comfortable" @click="model = item; tab='preview'" />
+                        <v-btn icon="fa-solid fa-hand-pointer" color="success" density="comfortable" @click="model = item; tab='preview'" />
                     </template>
                 </v-data-table-server>
             </v-tabs-window-item>
@@ -93,16 +93,16 @@
         <!-- what the dialog offers depends on the tab -->
         <template #actions>
             <template v-if="tab === 'preview' && recropActive">
-                <v-btn color="save" prepend-icon="$save" @click="saveRecrop()" :loading="uploading">{{ $t('Save') }}</v-btn>
+                <v-btn color="success" prepend-icon="$save" @click="saveRecrop()" :loading="uploading">{{ $t('Save') }}</v-btn>
             </template>
             <template v-else-if="tab === 'preview'">
                 <v-btn :href="model?.fileDownload" target="_blank" color="primary" prepend-icon="fa-solid fa-file-arrow-down">{{ $t('Download') }}</v-btn>
                 <v-btn v-if="model?.preview" color="info" prepend-icon="fa-solid fa-crop" @click="recropActive = true">{{ $t('Crop') }}</v-btn>
                 <v-btn color="warning" prepend-icon="fa-solid fa-link-slash" @click="model = null">{{ $t('Remove') }}</v-btn>
-                <v-btn color="delete" prepend-icon="$delete" @click="model = null">{{ $t('Delete') }}</v-btn>
+                <v-btn color="error" prepend-icon="$delete" @click="model = null">{{ $t('Delete') }}</v-btn>
             </template>
             <template v-else-if="tab === 'new'">
-                <v-btn color="save" prepend-icon="$save" @click="uploadFile()" :loading="uploading">{{ $t('Save') }}</v-btn>
+                <v-btn color="success" prepend-icon="$save" @click="uploadFile()" :loading="uploading">{{ $t('Save') }}</v-btn>
             </template>
         </template>
     </dialog-shell>

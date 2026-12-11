@@ -7,12 +7,12 @@
         <p class="mt-2 mb-2"> {{ $t('SearchSettingsOverview') }}</p>
         <v-card :title="$t('FuzzySearchPreset') +' (' + $t('Default') + ')'" :subtitle="$t('FuzzySearchHelp')">
             <template #append>
-                <v-btn color="save" @click="applyFuzzyPreset()">{{ $t('Apply') }}</v-btn>
+                <v-btn color="success" @click="applyFuzzyPreset()">{{ $t('Apply') }}</v-btn>
             </template>
         </v-card>
         <v-card :title="$t('Precision')" :subtitle="$t('PrecisionSearchHelp')" class="mt-2">
             <template #append>
-                <v-btn color="save" @click="applyPrecisePreset()">{{ $t('Apply') }}</v-btn>
+                <v-btn color="success" @click="applyPrecisePreset()">{{ $t('Apply') }}</v-btn>
             </template>
         </v-card>
 
@@ -33,7 +33,7 @@
             <ModelSelect model="SearchFields" mode="tags" v-model="searchPreferences.fulltext" :label="$t('Fulltext')" :hint="$t('FulltextHelp')"></ModelSelect>
             <ModelSelect model="SearchFields" mode="tags" v-model="searchPreferences.trigram" :label="$t('TrigramFields')" :hint="$t('TrigramFieldsHelp')"></ModelSelect>
 
-            <v-btn class="mt-3" color="save" @click="updateSearchSettings()" prepend-icon="$save" :loading="loading">
+            <v-btn class="mt-3" color="success" @click="updateSearchSettings()" prepend-icon="$save" :loading="loading">
                 {{ $t('Save') }}
             </v-btn>
         </v-form>

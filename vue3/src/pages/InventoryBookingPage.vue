@@ -1,7 +1,7 @@
 <template>
     <page-header :title="$t('InventoryBooking')" icon="fa-solid fa-boxes-stacked" :show-back="false">
         <template #actions>
-            <v-btn icon="$pantry" color="create" size="small" :to="{name: 'PantryPage'}"></v-btn>
+            <v-btn icon="$pantry" color="success" size="small" :to="{name: 'PantryPage'}"></v-btn>
         </template>
     </page-header>
     <v-container>
@@ -38,7 +38,7 @@
                     </v-card-text>
                     <v-card-actions>
                         <v-btn color="warning" prepend-icon="$reset" @click="resetFormAndReload()">{{ $t('Reset') }}</v-btn>
-                        <v-btn color="create" prepend-icon="$save" :disabled="formLoading" :loading="formLoading" @click="save()">{{ $t('Save') }}</v-btn>
+                        <v-btn color="success" prepend-icon="$save" :disabled="formLoading" :loading="formLoading" @click="save()">{{ $t('Save') }}</v-btn>
                     </v-card-actions>
                 </v-card>
             </v-col>

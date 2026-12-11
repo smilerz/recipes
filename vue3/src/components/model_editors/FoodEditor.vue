@@ -134,7 +134,7 @@
                     <closable-help-alert :title="$t('Conversion')" :text="$t('ConversionsHelp')"></closable-help-alert>
                     <v-form :disabled="loading" class="mt-5">
 
-                        <v-btn color="create" @click="unitConversions.push({food: editingObj} as UnitConversion)" prepend-icon="$create">{{ $t('Add') }}</v-btn>
+                        <v-btn color="success" @click="unitConversions.push({food: editingObj} as UnitConversion)" prepend-icon="$create">{{ $t('Add') }}</v-btn>
 
                         <v-card class="mt-2" border v-for="uc in unitConversions">
                             <v-card-title class="d-flex align-center">
@@ -143,10 +143,10 @@
                                     <v-icon size="x-small" icon="fa-solid fa-arrows-left-right" class="my-1 mx-md-2"></v-icon>
                                     <span v-if="uc.convertedUnit">{{ uc.convertedAmount }} {{ uc.convertedUnit.name }}</span>
                                 </div>
-                                <v-btn color="delete" class="d-none d-md-block" @click="deleteUnitConversion(uc, true)">
+                                <v-btn color="error" class="d-none d-md-block" @click="deleteUnitConversion(uc, true)">
                                     <v-icon icon="$delete"></v-icon>
                                 </v-btn>
-                                <v-btn color="edit" class="d-md-none">
+                                <v-btn color="info" class="d-md-none">
                                     <v-icon icon="$edit"></v-icon>
                                     <model-edit-dialog model="UnitConversion" :item="uc" @delete="deleteUnitConversion(uc, false)" :disabled-fields="['food']"></model-edit-dialog>
                                 </v-btn>

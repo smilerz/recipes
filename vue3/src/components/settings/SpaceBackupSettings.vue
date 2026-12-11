@@ -2,7 +2,7 @@
     <settings-section-header :title="$t('Backup')"></settings-section-header>
     <closable-help-alert class="mt-2" :title="$t('Help')" :text="$t('SpaceBackupHelp')"></closable-help-alert>
 
-    <v-btn class="mt-2 mb-4" color="save" @click="createBackup()" :loading="creating" data-test="create-backup-btn">
+    <v-btn class="mt-2 mb-4" color="success" @click="createBackup()" :loading="creating" data-test="create-backup-btn">
         {{ $t('CreateBackup') }}
     </v-btn>
 
@@ -66,7 +66,7 @@
 
                 <v-checkbox :label="$t('RestoreAckLabel')" v-model="acknowledged" class="mt-2" hide-details data-test="restore-ack-checkbox"></v-checkbox>
 
-                <v-btn color="delete" class="mt-4 mr-2" :disabled="!acknowledged" :loading="restoring" @click="confirmRestore()" data-test="restore-confirm-btn">
+                <v-btn color="error" class="mt-4 mr-2" :disabled="!acknowledged" :loading="restoring" @click="confirmRestore()" data-test="restore-confirm-btn">
                     {{ $t('Restore') }}
                 </v-btn>
                 <v-btn variant="text" class="mt-4" @click="cancelRestore()">{{ $t('Cancel') }}</v-btn>

@@ -45,7 +45,7 @@ describe('BooksPage', () => {
         expect(bar.text()).toContain('Books')
         expect(bar.find('[data-test="page-back"]').exists()).toBe(false)
         expect(bar.find('input').exists()).toBe(true)
-        expect(bar.find('.v-btn.bg-create').exists()).toBe(true)
+        expect(bar.find('.v-btn.bg-success').exists()).toBe(true)
     })
 
     // the page had no paging bar: no way past the first page of books, and nothing at the bottom for a peek button

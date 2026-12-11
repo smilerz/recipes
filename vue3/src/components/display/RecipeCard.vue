@@ -10,7 +10,7 @@
                 <template #overlay>
                     <span v-if="deviceSettings.card_showRating && recipe.rating != null"
                           class="card-overlay-top-right recipe-card-rating text-label-small">
-                        <v-icon icon="fa-solid fa-star" size="x-small" color="amber" />
+                        <v-icon icon="fa-solid fa-star" size="x-small" color="warning" />
                         <span class="card-overlay-rating-text text-label-small">{{ recipe.rating.toFixed(1) }}</span>
                     </span>
                     <span v-if="showCookTime" class="card-overlay-top-left recipe-card-cooktime">

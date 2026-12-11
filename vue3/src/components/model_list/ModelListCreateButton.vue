@@ -4,7 +4,7 @@
         icon
         :size="compact ? 'small' : undefined"
         :class="{'float-right': !compact}"
-        color="create"
+        color="success"
         @click="openDialog"
     >
         <v-icon icon="fa-solid fa-plus" />

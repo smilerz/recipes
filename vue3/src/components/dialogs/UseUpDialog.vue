@@ -66,7 +66,7 @@
         <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 
         <template #actions>
-            <v-btn color="save" variant="flat" :loading="saving" :disabled="changedCount === 0" @click="confirm">
+            <v-btn color="success" variant="flat" :loading="saving" :disabled="changedCount === 0" @click="confirm">
                 {{ $t('Save') }} ({{ changedCount }})
             </v-btn>
         </template>

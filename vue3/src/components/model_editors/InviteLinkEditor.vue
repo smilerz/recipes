@@ -20,7 +20,7 @@
                 <v-checkbox :label="$t('Reusable')" v-model="editingObj.reusable"></v-checkbox>
                 <v-text-field :label="$t('Link')" readonly :model-value="inviteLinkUrl(editingObj)" v-if="isUpdate()">
                     <template #append-inner>
-                        <btn-copy variant="plain" color="undefined" :copy-value="inviteLinkUrl(editingObj)"></btn-copy>
+                        <btn-copy variant="plain" color="" :copy-value="inviteLinkUrl(editingObj)"></btn-copy>
                     </template>
                 </v-text-field>
             </v-form>

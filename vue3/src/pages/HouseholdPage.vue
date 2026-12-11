@@ -12,7 +12,7 @@
                     <v-col>
                         <v-text-field v-model="householdName" :label="$t('Household')" :disabled="useUserPreferenceStore().activeUserSpace?.household != null" class="mt-4">
                         </v-text-field>
-                        <v-btn color="create" @click="createAndJoinHousehold" :loading="loading" :disabled="useUserPreferenceStore().activeUserSpace?.household != null">
+                        <v-btn color="success" @click="createAndJoinHousehold" :loading="loading" :disabled="useUserPreferenceStore().activeUserSpace?.household != null">
                             {{ $t('CreateAndJoin') }}
                         </v-btn>
                     </v-col>

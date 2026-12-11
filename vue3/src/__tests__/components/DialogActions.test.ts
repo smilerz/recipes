@@ -29,7 +29,7 @@ describe('DialogActions', () => {
     // card actions make their buttons plain text by default, so a footer button's look depended on whether its dialog remembered a variant
     it('fills a button that says nothing about its variant, and leaves one that does as it is', () => {
         const w = mount(DialogActions, {
-            slots: {default: () => [h(VBtn, {class: 'save', color: 'save'}, () => 'Save'), h(VBtn, {class: 'dismiss', variant: 'tonal'}, () => 'Cancel')]},
+            slots: {default: () => [h(VBtn, {class: 'save', color: 'success'}, () => 'Save'), h(VBtn, {class: 'dismiss', variant: 'tonal'}, () => 'Cancel')]},
             attachTo: scrollerHost(),
             global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})]},
         })

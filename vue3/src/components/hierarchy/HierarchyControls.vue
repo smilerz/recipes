@@ -74,7 +74,7 @@
         >
             <template #append>
                 <v-btn
-                    color="delete"
+                    color="error"
                     variant="tonal"
                     icon="$save"
                     size="small"

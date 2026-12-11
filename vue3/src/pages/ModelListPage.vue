@@ -173,7 +173,7 @@
                     </template>
                     <template v-slot:item.active="{ item }" v-if="genericModel.model.name == 'Space'">
                         <v-chip label v-if="item.id == useUserPreferenceStore().activeSpace.id!" color="success">{{ $t('Active') }}</v-chip>
-                        <v-chip label v-else color="info" @click="useUserPreferenceStore().switchSpace(item)">{{ $t('Select') }}</v-chip>
+                        <v-btn v-else size="small" variant="tonal" data-test="space-select" @click="useUserPreferenceStore().switchSpace(item)">{{ $t('Select') }}</v-btn>
                     </template>
                     <template v-slot:item.color="{ item }">
                         <v-chip label :color="item.color">{{ item.color }}</v-chip>

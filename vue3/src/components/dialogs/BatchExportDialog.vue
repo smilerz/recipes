@@ -8,7 +8,7 @@
         <template #actions>
             <v-btn
                 v-if="!exportLog.id || exportLog.running"
-                color="create" prepend-icon="$create"
+                color="success" prepend-icon="$create"
                 :loading="loading" :disabled="props.items.length < 1"
                 @click="doExport()"
             >
@@ -16,7 +16,7 @@
             </v-btn>
             <v-btn
                 v-else
-                color="create"
+                color="success"
                 data-test="batch-export-download"
                 :href="useDjangoUrls().getDjangoUrl(`export-file/${exportLog.id}`)"
             >

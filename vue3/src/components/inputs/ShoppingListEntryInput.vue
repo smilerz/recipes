@@ -6,7 +6,7 @@
                 density="comfortable"
                 @click="parseIngredient()"
                 :icon="ingredientInputIcon"
-                color="create"
+                color="success"
             ></v-btn>
         </template>
     </v-text-field>

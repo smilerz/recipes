@@ -20,7 +20,7 @@
                        size="small" variant="plain" :aria-label="$t('Primary')"
                        @click="setPrimary(idx)" />
                 <v-btn icon="fa-solid fa-crop" size="small" variant="plain" :aria-label="$t('Crop')" @click="startCrop(idx)" />
-                <v-btn icon="$delete" size="small" variant="plain" color="delete" :aria-label="$t('Delete')" @click="removeImage(idx)" />
+                <v-btn icon="$delete" size="small" variant="plain" color="error" :aria-label="$t('Delete')" @click="removeImage(idx)" />
             </div>
         </vue-draggable>
 
@@ -35,7 +35,7 @@
             <image-editor ref="uploadEditorRef" @file-selected="onNonImageFile" />
 
             <template #actions>
-                <v-btn color="save" prepend-icon="$save" @click="uploadImage()" :loading="uploading">{{ $t('Save') }}</v-btn>
+                <v-btn color="success" prepend-icon="$save" @click="uploadImage()" :loading="uploading">{{ $t('Save') }}</v-btn>
             </template>
         </dialog-shell>
 
@@ -47,7 +47,7 @@
             <source-image-picker v-else :images="sourceImages" v-model="selectedSourceImages" />
 
             <template #actions>
-                <v-btn color="save" prepend-icon="$save" @click="importSelectedSourceImages"
+                <v-btn color="success" prepend-icon="$save" @click="importSelectedSourceImages"
                        :loading="sourceLoading" :disabled="selectedSourceImages.length === 0">{{ $t('Save') }}</v-btn>
             </template>
         </dialog-shell>
@@ -61,7 +61,7 @@
             />
 
             <template #actions>
-                <v-btn color="save" prepend-icon="$save" @click="saveCrop()" :loading="uploading">{{ $t('Save') }}</v-btn>
+                <v-btn color="success" prepend-icon="$save" @click="saveCrop()" :loading="uploading">{{ $t('Save') }}</v-btn>
             </template>
         </dialog-shell>
 
@@ -204,7 +204,7 @@ async function removeImage(idx: number) {
     const confirmed = await confirmDialogRef.value?.open({
         title: t('Delete'),
         confirmLabel: t('Delete'),
-        confirmColor: 'delete',
+        confirmColor: 'error',
         confirmIcon: '$delete',
     })
     if (!confirmed) return

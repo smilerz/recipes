@@ -11,7 +11,7 @@
         </template>
 
         <template #actions>
-            <v-btn color="save" prepend-icon="$save" @click="emit('confirm', mutableNumber); dialog=false">{{ $t('Save') }}</v-btn>
+            <v-btn color="success" prepend-icon="$save" @click="emit('confirm', mutableNumber); dialog=false">{{ $t('Save') }}</v-btn>
         </template>
     </dialog-shell>
 </template>

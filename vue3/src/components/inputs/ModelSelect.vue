@@ -52,7 +52,7 @@
         <template #item="{props: itemProps, item}">
             <v-list-item v-bind="itemProps" role="option" :aria-label="item.__create__ ? `${$t('Create')} ${item[itemLabel]}` : undefined">
                 <template v-if="item.__create__" #append>
-                    <v-chip size="x-small" variant="flat" color="create" class="ml-2">
+                    <v-chip size="x-small" variant="flat" color="success" class="ml-2">
                         <v-icon icon="$create"></v-icon>
                         <span class="d-none d-lg-inline ml-1">{{ $t('Create') }}</span>
                     </v-chip>

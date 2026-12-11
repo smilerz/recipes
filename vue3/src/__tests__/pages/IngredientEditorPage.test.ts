@@ -240,7 +240,7 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
         await (wrapper.vm as any).confirmDeleteFood()
         await flushPromises()
 
-        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Flour', subtext: 'Food' }], confirmColor: 'delete' }))
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Flour', subtext: 'Food' }], confirmColor: 'error' }))
         expect(apiMock.apiFoodDestroy).toHaveBeenCalledWith({ id: 1 })
     })
 

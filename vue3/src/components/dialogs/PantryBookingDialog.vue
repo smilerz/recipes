@@ -5,7 +5,7 @@
                 <v-form>
                     <inventory-entry-form-fields :form="form" :booking-mode="bookingMode"></inventory-entry-form-fields>
 
-                    <v-btn block @click="save" prepend-icon="$save" color="save">{{ $t('Save') }}</v-btn>
+                    <v-btn block @click="save" prepend-icon="$save" color="success">{{ $t('Save') }}</v-btn>
                 </v-form>
             </v-col>
         </v-row>

@@ -26,7 +26,7 @@
 
         </v-row>
 
-        <v-btn prepend-icon="$create" color="create" class="mt-2">{{ $t('New') }}
+        <v-btn prepend-icon="$create" color="success" class="mt-2">{{ $t('New') }}
             <model-edit-dialog model="AccessToken" @create="loadAccessTokens()" :close-after-create="false"></model-edit-dialog>
         </v-btn>
 
@@ -42,7 +42,7 @@
                 <div v-else class="text-body-medium text-medium-emphasis">{{ $t('ExpiresOn', {date: DateTime.fromJSDate(at.expires).toLocaleString(DateTime.DATE_FULL)}) }}</div>
                 <template #append>
                     <v-chip color="error" class="me-2" v-if="at.expires < DateTime.now().toJSDate()">{{ $t('Expired') }}</v-chip>
-                    <v-btn color="edit">
+                    <v-btn color="info">
                         <v-icon icon="$edit"></v-icon>
                         <model-edit-dialog model="AccessToken" :item="at" class="mt-2" @delete="loadAccessTokens()"></model-edit-dialog>
                     </v-btn>

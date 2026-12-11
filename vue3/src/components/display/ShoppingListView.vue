@@ -318,7 +318,7 @@
                             <v-card-text>
                                 <ModelSelect model="Recipe" v-model="manualAddRecipe">
                                     <template #append>
-                                        <v-btn icon="$create" color="create" :disabled="manualAddRecipe == undefined">
+                                        <v-btn icon="$create" color="success" :disabled="manualAddRecipe == undefined">
                                             <v-icon icon="$create"></v-icon>
                                             <add-to-shopping-dialog :recipe="manualAddRecipe" v-if="manualAddRecipe != undefined"
                                                                     @created="useShoppingStore().refreshFromAPI(); manualAddRecipe = undefined"></add-to-shopping-dialog>
@@ -329,7 +329,7 @@
                                 <v-list>
                                     <v-list-item v-for="r in useShoppingStore().getAssociatedRecipes()">
                                         <template #prepend>
-                                            <v-btn color="edit" icon>
+                                            <v-btn color="info" icon>
                                                 {{ r.servings }}
                                                 <number-scaler-dialog
                                                     v-if="r.mealplan == undefined"
@@ -350,7 +350,7 @@
                                         </div>
 
                                         <template #append>
-                                            <v-btn icon color="delete" @click="confirmDeleteListRecipe(r)">
+                                            <v-btn icon color="error" @click="confirmDeleteListRecipe(r)">
                                                 <v-icon icon="$delete"></v-icon>
                                             </v-btn>
                                         </template>

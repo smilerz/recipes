@@ -141,7 +141,7 @@
         <!-- Actions -->
         <div class="d-flex align-center mt-4 ga-2">
             <v-btn
-                color="save"
+                color="success"
                 prepend-icon="$save"
                 @click="save"
             >
@@ -292,7 +292,7 @@ async function removeSection(key: string) {
         title: t('Delete'),
         message: t('confirm_delete_section', {name: modeLabel(localSections.value[idx].mode)}),
         confirmLabel: t('Delete'),
-        confirmColor: 'delete',
+        confirmColor: 'error',
         confirmIcon: '$delete',
     })
     if (!confirmed) return

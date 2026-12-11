@@ -219,7 +219,7 @@
                                     <v-col>
                                         <model-select model="Keyword" v-model="keywordSelect" allow-create>
                                             <template #append>
-                                                <v-btn icon="$add" color="create"
+                                                <v-btn icon="$add" color="success"
                                                        @click="keywordSelect!.importKeyword = true; importResponse.recipe!.keywords!.push(keywordSelect!); keywordSelect = null"
                                                        :disabled="keywordSelect == null"></v-btn>
                                             </template>
@@ -318,7 +318,7 @@
                                 </v-row>
                                 <v-row>
                                     <v-col class="text-center">
-                                        <v-btn icon="$add" color="create" @click="addStep()"></v-btn>
+                                        <v-btn icon="$add" color="success" @click="addStep()"></v-btn>
                                     </v-col>
                                 </v-row>
                                 <dialog-shell v-model="dialog" max-width="450px" :title="$t('Ingredient Editor')">
@@ -327,16 +327,16 @@
 
                                     <v-text-field :label="$t('Unit')" v-model="editingIngredient.unit.name" :rules="['required']" v-if="editingIngredient.unit">
                                         <template #append-inner>
-                                            <v-btn icon="$delete" color="delete" @click="editingIngredient.unit = undefined"></v-btn>
+                                            <v-btn icon="$delete" color="error" @click="editingIngredient.unit = undefined"></v-btn>
                                         </template>
                                     </v-text-field>
-                                    <v-btn prepend-icon="$create" color="create" class="mb-4" @click="editingIngredient.unit = {name: ''}" v-else>{{ $t('Unit') }}</v-btn>
+                                    <v-btn prepend-icon="$create" color="success" class="mb-4" @click="editingIngredient.unit = {name: ''}" v-else>{{ $t('Unit') }}</v-btn>
 
                                     <v-text-field :label="$t('Food')" v-model="editingIngredient.food.name"></v-text-field>
                                     <v-text-field :label="$t('Note')" v-model="editingIngredient.note"></v-text-field>
 
                                     <template #actions>
-                                        <v-btn class="float-right" color="save" @click="dialog = false">{{ $t('Save') }}</v-btn>
+                                        <v-btn class="float-right" color="success" @click="dialog = false">{{ $t('Save') }}</v-btn>
                                     </template>
                                 </dialog-shell>
                                 <v-stepper-actions>

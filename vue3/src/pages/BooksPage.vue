@@ -2,7 +2,7 @@
     <!-- the head: the title with the create button, and the search, in one bar that follows the scroll -->
     <page-header :title="$t('Books')" icon="$books" :show-back="false">
         <template #actions>
-            <v-btn icon color="create" size="small" :aria-label="$t('Create')">
+            <v-btn icon color="success" size="small" :aria-label="$t('Create')">
                 <v-icon icon="$create"></v-icon>
                 <model-edit-dialog model="RecipeBook" @create="(arg: RecipeBook) => {books.push(arg)}"></model-edit-dialog>
             </v-btn>

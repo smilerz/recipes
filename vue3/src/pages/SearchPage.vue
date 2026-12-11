@@ -64,7 +64,7 @@
                             <v-btn v-if="editMode" variant="text" size="small" @click="cancelEdit()" class="text-none">
                                 {{ $t('Cancel') }}
                             </v-btn>
-                            <v-btn v-if="editMode" variant="text" size="small" color="delete" prepend-icon="$delete"
+                            <v-btn v-if="editMode" variant="text" size="small" color="error" prepend-icon="$delete"
                                    @click="deleteCustomFilter()" class="text-none ms-2">
                                 {{ $t('Delete') }}
                             </v-btn>
@@ -203,7 +203,7 @@
         <v-row v-if="recipes.length === 0 && !loading">
             <v-col cols="12" md="6" offset-md="3">
                 <v-card class="pa-6 text-center" variant="outlined">
-                    <v-icon size="64" color="grey" icon="fa-solid fa-utensils" class="mb-3" />
+                    <v-icon size="64" icon="fa-solid fa-utensils" class="mb-3 text-medium-emphasis" />
                     <div class="text-title-large mb-2">{{ $t('NoRecipesMatch') }}</div>
                     <div class="text-body-medium text-medium-emphasis mb-4">{{ $t('NoRecipesMatchHint') }}</div>
                     <v-btn
@@ -273,7 +273,7 @@
                         <v-btn v-if="editMode" variant="text" size="small" @click="cancelEdit()" class="text-none">
                             {{ $t('Cancel') }}
                         </v-btn>
-                        <v-btn v-if="editMode" variant="text" size="small" color="delete" prepend-icon="$delete"
+                        <v-btn v-if="editMode" variant="text" size="small" color="error" prepend-icon="$delete"
                                @click="deleteCustomFilter()" class="text-none ms-2">
                             {{ $t('Delete') }}
                         </v-btn>
@@ -386,7 +386,7 @@
             <v-checkbox v-if="ordering" v-model="includeSort" :label="$t('IncludeSortOrder')" hide-details density="compact" />
 
             <template #actions>
-                <v-btn prepend-icon="$create" color="create" @click="createCustomFilter()">{{ $t('Create') }}</v-btn>
+                <v-btn prepend-icon="$create" color="success" @click="createCustomFilter()">{{ $t('Create') }}</v-btn>
             </template>
         </dialog-shell>
 
@@ -834,7 +834,7 @@ async function deleteCustomFilter() {
         title: t('Delete'),
         message: t('delete_confirmation', {source: selectedCustomFilter.value.name}),
         confirmLabel: t('Delete'),
-        confirmColor: 'delete',
+        confirmColor: 'error',
         confirmIcon: '$delete',
     })
     if (!confirmed) return

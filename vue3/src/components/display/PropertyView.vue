@@ -49,7 +49,7 @@
                     {{ fv.food.name }}
                 </span>
                 <template #append>
-                    <v-chip color="create" v-if="fv.missing_conversion" class="cursor-pointer" prepend-icon="$create">
+                    <v-chip color="success" v-if="fv.missing_conversion" class="cursor-pointer" prepend-icon="$create">
                         {{ $t('Conversion') }}: {{ fv.missing_conversion.base_unit.name }} <i class="fa-solid fa-arrow-right me-1 ms-1"></i>
                         {{ fv.missing_conversion.converted_unit.name }}
                         <model-edit-dialog model="UnitConversion" @create="refreshRecipe()"

@@ -265,7 +265,7 @@ describe('RecipeEditor - delete the external file', () => {
         await deleteButton(w).trigger('click')
         await flushPromises()
 
-        expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: '/data/scan.pdf', subtext: 'ExternalRecipe'}], confirmColor: 'delete'}))
+        expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: '/data/scan.pdf', subtext: 'ExternalRecipe'}], confirmColor: 'error'}))
         expect((apiMock as any).apiRecipeDeleteExternalPartialUpdate).toHaveBeenCalled()
         w.unmount()
     })

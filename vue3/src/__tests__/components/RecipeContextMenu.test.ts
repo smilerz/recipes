@@ -395,7 +395,7 @@ describe('RecipeContextMenu delete', () => {
         await deleteItem(w).trigger('click')
         await flushPromises()
 
-        expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Goulash', subtext: 'Recipe' }], confirmColor: 'delete' }))
+        expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Goulash', subtext: 'Recipe' }], confirmColor: 'error' }))
         expect(apiMock.apiRecipeDestroy).toHaveBeenCalledWith({ id: 31 })
         expect(w.emitted('deleted')?.[0]).toEqual([31])
     })

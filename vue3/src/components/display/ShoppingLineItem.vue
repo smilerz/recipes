@@ -48,7 +48,7 @@
                     <span v-if="isChecked" class="mt-1">
                         <!-- min-height keeps the ≥44px tap target (FR-K4); :disabled (not just
                              :loading, which doesn't gate clicks) prevents a double-tap creating two lots -->
-                        <v-btn v-if="!foodInPantry" variant="tonal" color="create" style="min-height: 44px"
+                        <v-btn v-if="!foodInPantry" variant="tonal" color="success" style="min-height: 44px"
                                prepend-icon="$pantry" :loading="pantryAdding" :disabled="pantryAdding"
                                data-test="add-pantry-chip" @click.stop="addToPantry">
                             {{ $t('AddToPantry') }}

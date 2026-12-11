@@ -41,13 +41,13 @@
                                         </template>
                                         {{ element.category.name }}
                                         <template #append>
-                                            <v-btn color="create" size="small" @click="addCategoryRelation(element)">
+                                            <v-btn color="success" size="small" @click="addCategoryRelation(element)">
                                                 <i class="fa-solid fa-plus"></i>
                                             </v-btn>
                                         </template>
                                     </v-list-item>
                             </vue-draggable>
-                            <v-list-item class="cursor-pointer" border prepend-icon="$create" variant="tonal" base-color="create">
+                            <v-list-item class="cursor-pointer" border prepend-icon="$create" variant="tonal" base-color="success">
                                 {{ $t('New_Supermarket_Category') }}
                                 <model-edit-dialog model="SupermarketCategory"
                                                    @create="(args: SupermarketCategory) => supermarketCategories.push(args)"></model-edit-dialog>

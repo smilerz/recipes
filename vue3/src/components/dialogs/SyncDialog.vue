@@ -6,13 +6,13 @@
         <template v-if="syncLog">
 
             <v-chip label v-if="syncLog.status == 'SUCCESS'" color="success">{{ $t('Success') }}</v-chip>
-            <v-chip label v-if="syncLog.status != 'SUCCESS'" color="danger">{{ $t('Error') }}</v-chip>
+            <v-chip label v-if="syncLog.status != 'SUCCESS'" color="error">{{ $t('Error') }}</v-chip>
 
             <v-textarea auto-grow max-rows="10" v-model="syncLog.msg" :hint="DateTime.fromJSDate(syncLog.createdAt).toLocaleString(DateTime.DATETIME_SHORT)" persistent-hint readonly></v-textarea>
         </template>
 
         <template #actions>
-            <v-btn @click="performSync()" color="create" :loading="loading" v-if="!syncLog">{{ $t('Import') }}</v-btn>
+            <v-btn @click="performSync()" color="success" :loading="loading" v-if="!syncLog">{{ $t('Import') }}</v-btn>
             <v-btn :to="{name: 'ModelListPage', params: {model: 'RecipeImport'}}" color="primary" :loading="loading" v-if="syncLog">{{ $t('View') }}</v-btn>
         </template>
     </dialog-shell>

@@ -2,7 +2,7 @@
     <dialog-shell v-model="dialog" max-width="400px" :title="$t('Edit_Books')" :loading="loading">
         <model-select model="RecipeBook" v-model="selectedBook">
             <template #append>
-                <v-btn icon color="create" data-testid="add-book" :aria-label="$t('Add')" :disabled="!selectedBook || loading" @click="addToBook()">
+                <v-btn icon color="success" data-testid="add-book" :aria-label="$t('Add')" :disabled="!selectedBook || loading" @click="addToBook()">
                     <v-icon icon="$create"></v-icon>
                 </v-btn>
             </template>
@@ -11,7 +11,7 @@
             <v-list-item v-for="entry in entries" :key="entry.id" prepend-icon="$books">
                 <span data-testid="book-name">{{ entry.bookContent?.name }}</span>
                 <template #append>
-                    <v-btn icon="$delete" variant="text" color="delete" data-testid="remove-book" :aria-label="$t('Delete')" @click="removeFromBook(entry)"></v-btn>
+                    <v-btn icon="$delete" variant="text" color="error" data-testid="remove-book" :aria-label="$t('Delete')" @click="removeFromBook(entry)"></v-btn>
                 </template>
             </v-list-item>
         </v-list>
