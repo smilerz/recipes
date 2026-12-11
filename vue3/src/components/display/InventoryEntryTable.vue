@@ -65,16 +65,8 @@
                             <v-checkbox-btn :data-test="`select-lot-${item.id}`" :aria-label="item.food.name" :model-value="isSelected(item)"
                                             @update:model-value="toggleSelected(item, $event)"></v-checkbox-btn>
                         </template>
-                        <v-list-item-title>{{ item.food.name }}</v-list-item-title>
-                        <v-list-item-subtitle>
-                            {{ qtyLabel(item) }} · {{ item.inventoryLocation.name }}
-                        </v-list-item-subtitle>
+                        <lot-summary :item="item" :now="now" unopenable @unopen="unopenLot(item)"></lot-summary>
                         <template #append>
-                            <expiry-chip :expires="effectiveExpires(item)" :now="now" class="me-2"></expiry-chip>
-                            <v-chip v-if="item.openedAt" size="x-small" variant="tonal" color="warning" class="me-2" closable
-                                    :data-test="`opened-chip-${item.id}`" @click:close="unopenLot(item)">
-                                {{ t('Opened') }} {{ expiryDateLabel(item.openedAt) }}
-                            </v-chip>
                             <v-btn icon="$menu" variant="text" size="small" :aria-label="t('Actions')">
                                 <v-icon icon="$menu"></v-icon>
                                 <v-menu activator="parent">
@@ -99,6 +91,7 @@
 </template>
 
 <script setup lang="ts">
+import LotSummary from "@/components/display/LotSummary.vue"
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
 
 import {ApiApi, ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
@@ -109,7 +102,7 @@ import InventoryEntryLogDialog from "@/components/dialogs/InventoryEntryLogDialo
 import SortableHeader from "@/components/common/SortableHeader.vue";
 import {nextSort} from "@/utils/sort";
 import PantryBookingDialog from "@/components/dialogs/PantryBookingDialog.vue";
-import {expiryColor, expiryDateLabel, expiryStatus, inventoryListParams, pantryGroup, type PantrySortKey} from "@/utils/pantry_utils.ts";
+import {expiryColor, expiryDateLabel, expiryStatus, inventoryListParams, pantryGroup, type PantrySortKey, effectiveExpires} from "@/utils/pantry_utils.ts";
 import {ErrorMessageType, MessageType, StructuredMessage, useMessageStore} from "@/stores/MessageStore.ts";
 import {useShoppingActions} from "@/composables/useShoppingActions";
 
@@ -205,23 +198,6 @@ const groups = computed(() => [
 
 function qtyLabel(item: InventoryEntry): string {
     return item.unit?.name ? `${item.amount} ${item.unit.name}` : String(item.amount)
-}
-
-/** True when a lot is currently frozen but its food has no frozen shelf-life number configured —
- * "nothing to suggest" server-side (see recompute_lot_expiry), so any expires value still on the
- * entry predates being frozen and is no longer meaningful. Freezing arrests decay; without this, a
- * stale pre-freeze date keeps counting down (or can even show as already "Expired") for an item
- * that's actually safely frozen — the backend deliberately never clears the stale value itself, but
- * the display shouldn't treat it as live either. */
-function isFrozenWithoutSuggestion(item: InventoryEntry): boolean {
-    return !!item.inventoryLocation.isFreezer && item.food.shelfLifeDaysFrozen == null
-}
-
-/** The expiry date to actually treat a lot as having, for both grouping and display — null (no
- * known expiry, same as a lot that was never dated) while frozen with nothing to suggest,
- * regardless of whatever stale value the entry still carries from before it was frozen. */
-function effectiveExpires(item: InventoryEntry): Date | null | undefined {
-    return isFrozenWithoutSuggestion(item) ? null : item.expires
 }
 
 /** "Open" only applies to a food that has an opened shelf life configured — otherwise the concept

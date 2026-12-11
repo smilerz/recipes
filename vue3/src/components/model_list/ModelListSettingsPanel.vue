@@ -305,7 +305,7 @@
             </dialog-shell>
         </template>
 
-        <template #footer="{ activeTab }">
+        <template #footer-start="{ activeTab }">
             <v-btn
                 v-show="activeTab === 'filters'"
                 variant="text"
@@ -314,7 +314,8 @@
             >
                 {{ $t('Clear_All') }}
             </v-btn>
-            <v-spacer />
+        </template>
+        <template #footer>
             <v-btn variant="flat" color="primary" @click="isOpen = false">
                 {{ $t('Done') }}
             </v-btn>

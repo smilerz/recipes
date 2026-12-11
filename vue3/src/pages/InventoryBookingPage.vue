@@ -22,14 +22,10 @@
                             <inventory-entry-form-fields :form="form" :booking-mode="bookingMode">
                                 <template #after-identity>
                                     <v-card variant="outlined" class="mb-4" v-if="inventoryEntry">
-                                        <v-card-title>
-                                            {{ ingredientToString({food: inventoryEntry.food, unit: inventoryEntry.unit, amount: inventoryEntry.amount} as Ingredient) }}
-                                            <v-btn class="float-right" density="compact" icon="fa-solid fa-clock-rotate-left" variant="plain" @click="entryLogDialog = true; entryLogEntry = inventoryEntry"></v-btn>
-                                        </v-card-title>
-                                        <v-card-text>
-                                            <v-chip size="small" label color="warning" class="me-2" prepend-icon="fa-solid fa-barcode">{{inventoryEntry.code}}</v-chip>
-                                            <v-chip size="small" label color="info" class="me-2" :prepend-icon="TInventoryLocation.icon">{{inventoryEntry.inventoryLocation.name}}</v-chip>
-                                            <expiry-chip :expires="inventoryEntry.expires"></expiry-chip>
+                                        <v-card-text class="d-flex align-start ga-2">
+                                            <lot-summary class="flex-grow-1" :item="inventoryEntry"></lot-summary>
+                                            <v-btn density="compact" icon="fa-solid fa-clock-rotate-left" variant="plain" :aria-label="$t('History')"
+                                                   @click="entryLogDialog = true; entryLogEntry = inventoryEntry"></v-btn>
                                         </v-card-text>
                                     </v-card>
                                 </template>
@@ -67,10 +63,7 @@
                                 #{{ item.code }}
                             </template>
                             <template #item.food="{item}">
-                                {{ ingredientToString({food: item.food, unit: item.unit, amount: item.amount} as Ingredient) }} <br/>
-                                <v-chip size="small" label color="warning" class="me-2" prepend-icon="fa-solid fa-barcode">{{item.code}}</v-chip>
-                                    <v-chip size="small" label color="info" class="me-2" :prepend-icon="TInventoryLocation.icon">{{item.inventoryLocation.name}}</v-chip>
-                                    <expiry-chip :expires="item.expires"></expiry-chip>
+                                <lot-summary class="py-2" :item="item"></lot-summary>
                             </template>
                             <template #item.expires="{item}">
                                 <template v-if="item.expires ">
@@ -124,19 +117,19 @@
 </template>
 
 <script setup lang="ts">
+import LotSummary from "@/components/display/LotSummary.vue"
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {onMounted, ref, watch} from "vue";
-import {ApiApi, ApiInventoryEntryListRequest, Ingredient, InventoryEntry} from "@/openapi";
+import {ApiApi, ApiInventoryEntryListRequest, InventoryEntry} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useI18n} from "vue-i18n";
 import {useRoute} from "vue-router";
 import {VDataTableUpdateOptions} from "@/vuetify.ts";
 import {DateTime} from "luxon";
-import {ingredientToString} from "@/utils/model_utils.ts";
 import InventoryEntryFormFields from "@/components/inputs/InventoryEntryFormFields.vue";
 import InventoryEntryConfirmStep from "@/components/inputs/InventoryEntryConfirmStep.vue";
 import InventoryEntryLogDialog from "@/components/dialogs/InventoryEntryLogDialog.vue";
@@ -144,7 +137,6 @@ import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {useRouteQuery} from "@vueuse/router";
 import {toNumberArray} from "@/utils/utils.ts";
 import InventoryEntryLogTable from "@/components/tables/InventoryEntryLogTable.vue";
-import {TInventoryLocation} from "@/types/Models.ts";
 import {useInventoryEntryForm} from "@/composables/useInventoryEntryForm.ts";
 
 const {t} = useI18n()

@@ -1,6 +1,11 @@
 <template>
     <component :is="props.sheet ? VBottomSheet : VDialog" v-model="dialog" v-bind="$attrs">
-        <v-card ref="card" :loading="props.loading">
+        <v-card ref="card" :loading="props.loading" :style="dragStyle">
+            <!-- a sheet can be swiped away by this handle; tapping it closes the sheet too -->
+            <div v-if="props.sheet" data-test="sheet-handle" class="sheet-handle" role="button" :aria-label="$t('Close')" @click="dialog = false"
+                 @touchstart.passive="onDragStart" @touchmove="onDragMove" @touchend.passive="onDragEnd">
+                <div class="sheet-handle__grip"></div>
+            </div>
             <v-closable-card-title scroll-aware v-model="dialog" :title="props.title" :icon="props.icon" :sub-title="props.subTitle" :hide-close="props.hideClose">
                 <template #content v-if="$slots.title">
                     <slot name="title"></slot>
@@ -75,7 +80,45 @@ if (import.meta.env.DEV && useAttrs().scrollable !== undefined) {
     console.warn('DialogShell: a scrollable dialog scrolls its body, so the header and footer bars of the shell do nothing; keep the dialog\'s own card for now')
 }
 
+// a sheet follows the finger on its handle, and closes when it is let go far enough down
+const CLOSE_DISTANCE = 100
+const dragStart = ref<number | null>(null)
+const dragOffset = ref(0)
+const dragStyle = computed(() => dragOffset.value > 0 ? {transform: `translateY(${dragOffset.value}px)`} : undefined)
+
+function onDragStart(event: TouchEvent) {
+    dragStart.value = event.touches[0]!.clientY
+}
+
+function onDragMove(event: TouchEvent) {
+    if (dragStart.value != null) dragOffset.value = Math.max(0, event.touches[0]!.clientY - dragStart.value)
+}
+
+function onDragEnd() {
+    if (dragOffset.value > CLOSE_DISTANCE) dialog.value = false
+    dragStart.value = null
+    dragOffset.value = 0
+}
+
 // the card only exists while the dialog is open, so the bars inside it are handed it as soon as it is there
 const card = ref<{ $el: HTMLElement } | null>(null)
 provide(SCROLL_CHROME_SCROLLER_KEY, computed(() => card.value?.$el ?? null))
 </script>
+
+<style scoped>
+.sheet-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.sheet-handle__grip {
+    width: 48px;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(var(--v-theme-on-surface), 0.3);
+}
+</style>

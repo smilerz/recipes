@@ -144,6 +144,20 @@ describe('DialogShell', () => {
         expect(w.get('.chrome-bar--top').find('.my-toolbar').exists()).toBe(true)
     })
 
+    // a sheet can be swiped away by the handle at its top; a short drag springs back
+    it.each([[150, [[false]]], [50, undefined]])('closes a sheet dragged down by its handle %ipx', async (distance, closed) => {
+        const w = mountShell({sheet: true})
+        const handle = w.get('[data-test="sheet-handle"]')
+        await handle.trigger('touchstart', {touches: [{clientY: 100}]})
+        await handle.trigger('touchmove', {touches: [{clientY: 100 + distance}]})
+        await handle.trigger('touchend')
+        expect(w.emitted('update:modelValue')).toEqual(closed)
+    })
+
+    it('has no drag handle on a dialog', () => {
+        expect(mountShell().find('[data-test="sheet-handle"]').exists()).toBe(false)
+    })
+
     // a bottom sheet is a dialog that slides up from the bottom: the same header, body and footer, the same scroll behaviour
     it('can be a bottom sheet, with the same header, body and footer', () => {
         const w = mountShell({sheet: true}, {}, actions)

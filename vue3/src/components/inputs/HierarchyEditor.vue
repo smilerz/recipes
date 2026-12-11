@@ -77,41 +77,15 @@
             />
         </v-card>
 
-        <!-- Desktop: Right navigation drawer -->
-        <v-navigation-drawer
-            v-if="!mobile"
-            v-model="panelOpen"
-            location="right"
-            :width="380"
-            temporary
-            :scrim="true"
-            :class="{'hierarchy-panel--closed': !panelOpen}"
-        >
-            <v-toolbar density="compact" flat>
-                <v-icon class="ml-3 mr-2" size="small" :icon="genericModel ? genericModel.model.icon : ''" />
-                <v-toolbar-title>
-                    {{ (tree.selectedItem.value as any)?.name }}
-                </v-toolbar-title>
-                <v-btn
-                    icon="$help"
-                    variant="text"
-                    size="small"
-                    density="comfortable"
-                    :aria-label="$t('Help')"
-                    @click="showHelpDialog = true"
-                >
+        <!-- the selected item's panel: a drawer beside the tree, a bottom sheet on a phone -->
+        <side-panel v-model="panelOpen" :width="380" :class="{'hierarchy-panel--closed': !panelOpen}"
+                    :title="(tree.selectedItem.value as any)?.name ?? ''" :icon="genericModel ? genericModel.model.icon : ''">
+            <template #header-actions>
+                <v-btn icon="$help" variant="text" size="small" density="comfortable" :aria-label="$t('Help')" @click.stop="showHelpDialog = true">
                     <v-icon size="20">$help</v-icon>
                     <v-tooltip activator="parent" location="bottom">{{ $t('Hierarchy') }} {{ $t('Help') }}</v-tooltip>
                 </v-btn>
-                <v-btn
-                    icon="fa-solid fa-times"
-                    variant="plain"
-                    size="small"
-                    aria-label="Close"
-                    @click="panelOpen = false"
-                />
-            </v-toolbar>
-            <v-divider />
+            </template>
             <HierarchyMovePrompt
                 v-if="movePromptTarget"
                 :moving-item="movingItem"
@@ -133,43 +107,7 @@
                 @merge="onMerge"
                 @remove-parent="onRemoveParent"
             />
-        </v-navigation-drawer>
-
-        <!-- Mobile: Bottom sheet -->
-        <!-- the item's panel on a phone: a bottom sheet with the dialog shell's header and body (the shell's card scrolls) -->
-        <dialog-shell v-if="mobile" v-model="panelOpen" sheet flush :title="(tree.selectedItem.value as any)?.name ?? ''"
-                      :icon="genericModel ? genericModel.model.icon : ''">
-            <template #title>
-                <div class="d-flex align-center flex-grow-1">
-                    <v-icon start size="small" :icon="genericModel ? genericModel.model.icon : ''" />
-                    <span class="text-title-medium">{{ (tree.selectedItem.value as any)?.name }}</span>
-                    <v-spacer />
-                    <v-btn icon="$help" variant="text" size="small" density="comfortable" :aria-label="$t('Help')" @click.stop="showHelpDialog = true">
-                        <v-icon size="20">$help</v-icon>
-                    </v-btn>
-                </div>
-            </template>
-                <HierarchyMovePrompt
-                    v-if="movePromptTarget"
-                    :moving-item="movingItem"
-                    :target-item="movePromptTarget"
-                    :operating="tree.operating.value"
-                    @move="onMoveHere"
-                    @make-root="onMakeRoot"
-                    @manage="manageSelected = true"
-                />
-                <HierarchyControls
-                    v-else-if="tree.selectedItem.value"
-                    :selected-item="tree.selectedItem.value"
-                    :editing-item="editingObj"
-                    :model="model"
-                    :operating="tree.operating.value"
-                    @add-child="onAddChild"
-                    @set-parent="onSetParent"
-                    @merge="onMerge"
-                    @remove-parent="onRemoveParent"
-                />
-        </dialog-shell>
+        </side-panel>
 
         <!-- Help dialog (overlay, doesn't navigate away) -->
         <help-dialog v-model="showHelpDialog" default-section="hierarchy" :title="`${$t('Help')}: ${$t('Hierarchy')}`"></help-dialog>
@@ -177,7 +115,7 @@
 </template>
 
 <script setup lang="ts">
-import DialogShell from '@/components/dialogs/DialogShell.vue'
+import SidePanel from '@/components/common/SidePanel.vue'
 import {computed, onMounted, ref, watch} from "vue"
 import {useDisplay} from "vuetify"
 import {useI18n} from "vue-i18n"

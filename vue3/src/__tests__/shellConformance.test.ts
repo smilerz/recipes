@@ -56,7 +56,6 @@ const DIALOG_EXCEPTIONS: Record<string, string> = {
 
 /** files with a raw v-bottom-sheet, with the reason it is not a DialogShell sheet */
 const SHEET_EXCEPTIONS: Record<string, string> = {
-    'components/common/TabbedDrawer.vue': 'a drag-to-dismiss handle and tabs are the frame of the sheet, not content that scrolls under it',
     'apps/tandoor/Tandoor.vue': 'the phone\'s menu: a list of links, not a form with a header and footer',
 }
 
