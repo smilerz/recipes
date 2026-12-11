@@ -1,6 +1,6 @@
 <template>
+    <page-header :title="$t('Import')" icon="$import" :show-back="false"></page-header>
     <v-container>
-        <page-header :title="$t('Import')" icon="$import" :show-back="false"></page-header>
         <v-row>
             <v-col>
 

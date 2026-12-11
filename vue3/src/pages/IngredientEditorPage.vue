@@ -1,6 +1,6 @@
 <template>
+    <page-header :title="$t('Ingredient Editor')" :show-back="false"></page-header>
     <v-container>
-        <page-header :title="$t('Ingredient Editor')" :show-back="false"></page-header>
         <v-card :loading="filtersLoading">
             <v-card-text>
                 <v-row>

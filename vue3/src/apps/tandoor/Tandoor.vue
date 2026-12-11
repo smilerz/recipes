@@ -134,7 +134,7 @@ import {toVuetifyLocale} from "@/vuetify"
 import VSnackbarQueued from "@/components/display/VSnackbarQueued.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {computed, nextTick, onMounted, ref, watch} from "vue";
-import {useScrollChrome} from "@/composables/useScrollChrome";
+import {bottomNavOffset, useScrollChrome} from "@/composables/useScrollChrome";
 import {usePrefersReducedMotion} from "@/composables/usePrefersReducedMotion";
 import {isSpaceAboveLimit} from "@/utils/logic_utils";
 import {useTitle} from "@vueuse/core";
@@ -156,6 +156,7 @@ const bottomNavElement = computed(() => bottomNav.value?.$el ?? null)
 const {hidden: bottomNavHidden, settling: bottomNavSettling, expand: expandBottomNav} = useScrollChrome(
     bottomNavElement, 'bottom', () => mobile.value && !reduceMotion.value, undefined, () => bottomNavElement.value?.offsetHeight || 56,
 )
+watch(bottomNavHidden, offset => bottomNavOffset.value = offset)
 const bottomNavStyle = computed(() => (bottomNavHidden.value > 0 ? {transform: `translateY(${bottomNavHidden.value}px)`} : undefined))
 const {t} = useI18n()
 

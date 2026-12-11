@@ -315,9 +315,9 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
             search_viewMode: 'grid',
             search_visibleFilters: [],
             search_includeChildren: true,
-            search_inlineFilters: ['_keywordsGroup', '_foodsGroup', '_booksGroup'],
+            search_inlineFilters: [],
             search_drawerFilters: ['_keywordsGroup', '_foodsGroup', '_booksGroup', 'ratingGte', 'unrated', 'servings', 'timescooked', 'makenow', 'planned', 'cookedon', 'createdon', 'totalTime', 'createdby', 'internal'],
-            search_savedSearchInline: true,
+            search_savedSearchInline: false,
             search_savedSearchInPanel: true,
             search_showStats: true,
 
@@ -342,7 +342,6 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
             food_swipeRight: ['pantry', 'delete'],
             food_mobileSubtitle: ['supermarketCategory.name'],
             food_desktopSubtitle: [],
-            food_showMobileHeaders: true,
             food_defaultInventoryLocation: null,
 
             card_showRating: false,

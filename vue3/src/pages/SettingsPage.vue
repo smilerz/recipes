@@ -1,6 +1,6 @@
 <template>
+    <page-header :title="$t('Settings')" icon="$settings" :show-back="false"></page-header>
     <v-container>
-        <page-header :title="$t('Settings')" icon="$settings" :show-back="false"></page-header>
         <v-row>
             <!-- on a phone the menu and a page are two screens: /settings is the menu, a page is shown alone with a way back -->
             <v-col v-if="!mobile || atMenu" cols="12" md="3" offset-md="1" offset-xl="2" xl="2" data-test="settings-menu">

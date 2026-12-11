@@ -7,7 +7,6 @@
             v-model="search"
             label="Search"
             prepend-inner-icon="$search"
-            variant="outlined"
             clearable
             hide-details
             single-line

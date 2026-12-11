@@ -123,7 +123,6 @@
                 item-value="value"
                 density="compact"
                 hide-details
-                variant="outlined"
                 :placeholder="$t('add_section')"
                 class="flex-grow-1"
             />

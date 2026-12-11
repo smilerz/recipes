@@ -175,7 +175,6 @@
                     :items="pageSizeOptions"
                     :label="$t('Items_per_page')"
                     density="compact"
-                    variant="outlined"
                     hide-details
                     @update:model-value="emit('update:pageSize', $event)"
                 />
@@ -183,21 +182,6 @@
 
             <!-- Mobile-specific settings -->
             <template v-if="hasMobileList && mobile">
-                <v-divider class="my-2" />
-
-                <!-- Mobile: Display -->
-                <CollapsibleSection :label="$t('Display')">
-                    <div class="px-4 py-1">
-                        <v-switch
-                            v-model="showMobileHeaders"
-                            :label="$t('ShowColumnHeaders')"
-                            color="primary"
-                            hide-details
-                            density="compact"
-                        />
-                    </div>
-                </CollapsibleSection>
-
                 <v-divider class="my-2" />
 
                 <!-- Mobile: Subtitle -->
@@ -422,7 +406,7 @@ const drawerTabs = computed(() => [
 // Settings from parent via provide/inject (single instance shared across page, mobile view, settings panel)
 const {isPinned, showStats, showColumnHeaders, treeEnabled, quickActionKeys,
     desktopSubtitleKeys, mobileSubtitleKeys, swipeEnabled, swipeLeftKeys,
-    swipeRightKeys, showMobileHeaders, includeChildren} = inject(MODEL_LIST_SETTINGS_KEY)!
+    swipeRightKeys, includeChildren} = inject(MODEL_LIST_SETTINGS_KEY)!
 
 // Computed model flags
 const treeAvailable = computed(() => !!props.model.isTree && !!props.model.listSettings?.treeEnabled)

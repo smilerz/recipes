@@ -12,7 +12,6 @@
                     item-title="label"
                     item-value="value"
                     :aria-label="title"
-                    variant="outlined"
                     density="compact"
                     hide-details
                 />

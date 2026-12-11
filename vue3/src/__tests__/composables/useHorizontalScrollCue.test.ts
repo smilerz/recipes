@@ -60,16 +60,4 @@ describe('useHorizontalScrollCue', () => {
         await scrollTo(row, 500)
         expect([cue.canScrollLeft.value, cue.canScrollRight.value]).toEqual([true, false])
     })
-
-    it('scrolls by most of a screen of the row, either way', () => {
-        const row = sizedRow(800, 300)
-        const scrollTo = vi.fn()
-        ;(row as any).scrollTo = scrollTo
-        const {cue} = mountCue(row)
-
-        cue.scrollStep(1)
-        expect(scrollTo).toHaveBeenLastCalledWith({left: 240, behavior: 'smooth'})
-        cue.scrollStep(-1)
-        expect(scrollTo).toHaveBeenLastCalledWith({left: -240, behavior: 'smooth'})
-    })
 })

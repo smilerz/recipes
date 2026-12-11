@@ -501,14 +501,14 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
-        // The top row sits in a container like the rest of the page, so it has the same side margins.
-        it('has the top bar and the select bar in a container, like the rest of the page', async () => {
+        // the top row is the page's head: a band across the screen like every other page's, outside the page column
+        it('has the top bar and the select bar across the screen, like every page head', async () => {
             const w = await mountWithList()
-            expect(w.find('.v-tabs').element.closest('.v-container')).not.toBeNull()
+            expect(w.find('.v-tabs').element.closest('.v-container')).toBeNull()
 
             ;(w.vm as any).selectEnabled = true
             await flushPromises()
-            expect(w.findComponent(SelectionBar).element.closest('.v-container')).not.toBeNull()
+            expect(w.findComponent(SelectionBar).element.closest('.v-container')).toBeNull()
             w.unmount()
         })
 

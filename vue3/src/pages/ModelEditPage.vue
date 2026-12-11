@@ -1,12 +1,12 @@
 <template>
+    <page-header>
+        <template #actions>
+        <v-btn variant="flat" @click="router.push({name : 'RecipeViewPage', params: {id: props.id}})" prepend-icon="fa-solid fa-eye"
+               v-if="props.id && model.toLowerCase() == 'recipe'">{{ $t('View') }}
+        </v-btn>
+        </template>
+    </page-header>
     <v-container>
-        <page-header>
-            <template #actions>
-            <v-btn variant="flat" @click="router.push({name : 'RecipeViewPage', params: {id: props.id}})" prepend-icon="fa-solid fa-eye"
-                   v-if="props.id && model.toLowerCase() == 'recipe'">{{ $t('View') }}
-            </v-btn>
-            </template>
-        </page-header>
         <v-row density="compact">
             <v-col>
                 <component :is="editorComponent" :item-id="id" @delete="objectDeleted" @create="(obj: any) => objectCreated(obj)"></component>

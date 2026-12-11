@@ -1,6 +1,6 @@
 <template>
-    <scroll-chrome-bar v-if="itemsLength > 0" edge="bottom" tone="background" :active="pinned">
-        <div class="d-flex align-center justify-center py-1" data-test="pagination-bar">
+    <scroll-chrome-bar v-if="itemsLength > 0" edge="bottom" :tone="pinned ? 'surface' : 'background'" :active="pinned">
+        <div class="d-flex align-center justify-center py-1" :class="{'w-100 border-t': pinned}" data-test="pagination-bar">
             <v-btn data-test="page-first" icon="$first" variant="text" size="small" :disabled="page <= 1" :aria-label="$t('First')" @click="go(1)"></v-btn>
             <v-btn data-test="page-prev" icon="$prev" variant="text" size="small" :disabled="page <= 1" :aria-label="$t('Previous')" @click="go(page - 1)"></v-btn>
             <span class="px-3 text-no-wrap text-body-medium" data-test="page-range">{{ range }}</span>

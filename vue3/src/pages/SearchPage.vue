@@ -1,9 +1,5 @@
 <template>
-    <v-container>
-        <!-- the head: the title (the selection bar replaces it in select mode), the search and filter toolbar and the active-filter chips, in one
-             bar that follows the scroll. The chips stay OUTSIDE the collapsible input panel below, so an active filter is always surfaced and
-             removable, even when the filter inputs are collapsed (D02); Reset sits with them. -->
-        <page-header :title="$t('Search')" icon="$search" :show-back="false">
+        <page-header :show-back="false" :no-header="!selectMode">
             <template #header v-if="selectMode">
                 <SelectionBar
                     :selected-count="selectedItems.length"
@@ -101,6 +97,10 @@
                 />
             </template>
         </page-header>
+    <v-container>
+        <!-- the head: the title (the selection bar replaces it in select mode), the search and filter toolbar and the active-filter chips, in one
+             bar that follows the scroll. The chips stay OUTSIDE the collapsible input panel below, so an active filter is always surfaced and
+             removable, even when the filter inputs are collapsed (D02); Reset sits with them. -->
 
         <v-row>
             <v-col>
@@ -232,16 +232,9 @@
             </v-col>
         </v-row>
 
-        <v-row>
+        <v-row v-if="isRandomOrdering">
             <v-col cols="12" md="6" offset-md="3" class="text-center">
-                <pagination-bar
-                    :page="page"
-                    :items-length="tableItemCount"
-                    :items-per-page="pageSize"
-                    @update:page="searchRecipes({page: $event})"
-                ></pagination-bar>
                 <v-btn
-                    v-if="isRandomOrdering"
                     size="x-large"
                     rounded="xl"
                     prepend-icon="fa-solid fa-dice"
@@ -326,7 +319,6 @@
                         :items="PAGE_SIZES"
                         :label="$t('Items_per_page')"
                         density="compact"
-                        variant="outlined"
                         hide-details
                         @update:model-value="pageSize = $event"
                     />
@@ -411,6 +403,14 @@
         <batch-delete-dialog :items="selectedItems" model="Recipe" v-model="batchDeleteDialog" activator="model"
                              @change="onBatchActionComplete()"></batch-delete-dialog>
     </v-container>
+
+    <!-- outside the page column, like the head, so it spans the screen -->
+    <pagination-bar
+        :page="page"
+        :items-length="tableItemCount"
+        :items-per-page="pageSize"
+        @update:page="searchRecipes({page: $event})"
+    ></pagination-bar>
 </template>
 
 <script setup lang="ts">
@@ -546,7 +546,7 @@ const drawerTabs = computed(() => [
 
 // ─── Saved search placement ─────────────────────────────────────────────
 const savedSearchInline = computed({
-    get: () => useUserPreferenceStore().deviceSettings.search_savedSearchInline ?? true,
+    get: () => useUserPreferenceStore().deviceSettings.search_savedSearchInline ?? false,
     set: (val: boolean) => { useUserPreferenceStore().deviceSettings.search_savedSearchInline = val },
 })
 

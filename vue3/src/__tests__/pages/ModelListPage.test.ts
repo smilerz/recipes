@@ -289,10 +289,24 @@ describe('ModelListPage', () => {
             const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs } })
             await flushPromises()
 
-            await wrapper.get('.stub-table [data-test="page-next"]').trigger('click')
+            await wrapper.get('[data-test="page-next"]').trigger('click')
             await flushPromises()
 
             expect(mockList.mock.calls.at(-1)![0].page).toBe(2)
+        })
+
+        // edge to edge, like the head: a bar inside the page's column is inset by its margins
+        it.each([['a desktop', 0], ['a phone', 9999]])('has the paging bar outside the page column on %s', async (_, mobileBreakpoint) => {
+            if (mobileBreakpoint) setTestDisplay({ mobileBreakpoint })
+            mockList.mockResolvedValue({ results: [{ id: 1, name: 'Butter' }], count: 100 })
+            // like the real phone list, the stand-in asks for its first page as soon as it is shown
+            const ModelListMobileView = { emits: ['update:options'], mounted() { (this as any).$emit('update:options', { page: 1, itemsPerPage: 25 }) }, template: '<div class="stub-phone-list"><slot name="before-footer"/></div>' }
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs: { ...stubs, ModelListMobileView } } })
+            await flushPromises()
+
+            const bars = wrapper.findAll('[data-test="pagination-bar"]')
+            expect(bars).toHaveLength(1)
+            expect(bars[0].element.closest('.v-container')).toBeNull()
         })
 
         it('is above the footer of the list on a phone', async () => {
@@ -311,16 +325,37 @@ describe('ModelListPage', () => {
     describe('top bar', () => {
         afterEach(removeScroller)
 
-        it('holds the toolbar, and with the description folded away the header too', async () => {
+        // the head pins once the description is closed (open, it scrolls with the page)
+        const closeDescription = async (wrapper: ReturnType<typeof mountPage>) => {
+            if (wrapper.find('[data-test="model-description"]').exists()) {
+                (wrapper.get('[data-test="description-toggle"]').element as HTMLButtonElement).click()
+                await flushPromises()
+            }
+        }
+
+        // one head in two states, its controls in the same place in both: the info button opens and closes the description
+        it('opens the description under the title row, where the info button becomes an up arrow, and pins the head while closed', async () => {
             const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
             await flushPromises()
-            // the description is open at first: its card is content, the toolbar alone is in the bar
-            expect(wrapper.get('.chrome-bar--top').find('.stub-list-toolbar').exists()).toBe(true)
-            expect(wrapper.get('.chrome-bar--top').text()).not.toContain('Back')
+            const info = () => wrapper.get('[data-test="description-toggle"]').element as HTMLButtonElement
+            const open = () => wrapper.find('[data-test="page-description"] [data-test="model-description"]').exists()
+            const backs = () => wrapper.findAll('button').filter(b => b.text() === 'Back')
+            if (!open()) {
+                info().click()
+                await flushPromises()
+            }
+            expect(info().querySelector('.fa-chevron-up')).not.toBeNull()
+            expect(info().getAttribute('aria-expanded')).toBe('true')
+            expect(wrapper.findAll('[data-test="page-title"]')).toHaveLength(1)
+            expect(backs()).toHaveLength(1)
+            expect(wrapper.find('.chrome-bar--top').exists()).toBe(false)
 
-            await wrapper.get('.fa-chevron-up').element.closest('button')!.click()
+            info().click()
             await flushPromises()
 
+            expect(open()).toBe(false)
+            expect(info().querySelector('.fa-circle-info')).not.toBeNull()
+            expect(info().getAttribute('aria-expanded')).toBe('false')
             const bar = wrapper.get('.chrome-bar--top')
             expect(bar.text()).toContain('Back')
             expect(bar.find('.stub-list-toolbar').exists()).toBe(true)
@@ -331,6 +366,7 @@ describe('ModelListPage', () => {
             routeQueryOverrides['query'] = 'butter'
             const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
             await flushPromises()
+            await closeDescription(wrapper)
 
             const bar = wrapper.get('.chrome-bar--top')
             expect(bar.get('.stub-model-list-filter-chips').attributes('show-reset')).toBe('true')
@@ -367,6 +403,7 @@ describe('ModelListPage', () => {
             makePageScroller()
             const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, attachTo: document.body })
             await flushPromises()
+            await closeDescription(wrapper)
 
             await scrollTo(300)
             expect(wrapper.get('.chrome-bar--top').classes()).toContain('chrome-bar--collapsed')

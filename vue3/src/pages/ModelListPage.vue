@@ -1,50 +1,8 @@
 <template>
-    <v-container v-if="genericModel.model">
-        <template v-if="!selectMode && showDescription">
-            <v-row>
-                <v-col>
-                    <v-card>
-                        <v-card-text class="pt-2 pb-2">
-                            <v-btn variant="flat" @click="router.go(-1)" prepend-icon="fa-solid fa-arrow-left">{{ $t('Back') }}</v-btn>
-                        </v-card-text>
-                    </v-card>
-                </v-col>
-            </v-row>
-
-            <v-row density="compact">
-                <v-col>
-                    <v-card :prepend-icon="genericModel.model.icon" :title="$t(genericModel.model.localizationKey)">
-                        <template #subtitle v-if="genericModel.model.localizationKeyDescription">
-                            <div class="text-wrap">
-                                {{ $t(genericModel.model.localizationKeyDescription) }}
-                            </div>
-                        </template>
-                        <template #append>
-                            <v-btn
-                                v-if="genericModel.model.localizationKeyDescription"
-                                icon="fa-solid fa-chevron-up"
-                                variant="plain"
-                                size="small"
-                                @click="showDescription = false"
-                            />
-                            <model-list-create-button :model="model" :disable-create="genericModel.model.disableCreate" @change="loadItems({page: page}); loadStats()" />
-                        </template>
-
-                        <template v-for="ha in visibleHeaderActions" :key="ha.type === 'button' ? ha.key : 'widget'">
-                            <v-card-actions v-if="ha.type === 'button'">
-                                <v-btn :prepend-icon="ha.icon" :color="ha.color"
-                                       v-bind="ha.routeName ? {to: {name: ha.routeName, params: ha.routeParams}} : {}"
-                                       @click="onHeaderAction(ha)">{{ $t(ha.labelKey) }}</v-btn>
-                            </v-card-actions>
-                            <component v-else-if="ha.type === 'widget'" :is="ha.component" />
-                        </template>
-                    </v-card>
-                </v-col>
-            </v-row>
-        </template>
-        <!-- the head of the page: Back, the title and the actions (the selection bar replaces them in select mode), the search and filter
-             toolbar and the filter chips, in one bar that steps aside while the page scrolls down -->
-        <page-header :title="$t(genericModel.model.localizationKey)" :icon="genericModel.model.icon" :no-header="!selectMode && showDescription">
+        <page-header v-if="genericModel.model" :title="$t(genericModel.model.localizationKey)" :icon="genericModel.model.icon" :expanded="descriptionOpen">
+            <template #description v-if="genericModel.model.localizationKeyDescription">
+                <div data-test="model-description">{{ $t(genericModel.model.localizationKeyDescription) }}</div>
+            </template>
             <template #header v-if="selectMode">
                 <SelectionBar
                     :selected-count="selectedItems.length"
@@ -79,10 +37,13 @@
             <template #actions>
                 <v-btn
                     v-if="genericModel.model.localizationKeyDescription"
-                    icon="fa-solid fa-circle-info"
+                    data-test="description-toggle"
+                    :icon="descriptionOpen ? 'fa-solid fa-chevron-up' : 'fa-solid fa-circle-info'"
+                    :aria-label="$t('Description')"
+                    :aria-expanded="descriptionOpen"
                     variant="plain"
                     size="small"
-                    @click="showDescription = true"
+                    @click="showDescription = !showDescription"
                 />
                 <template v-for="ha in visibleHeaderActions" :key="ha.type === 'button' ? ha.key : 'widget'">
                     <v-btn v-if="ha.type === 'button'" :prepend-icon="ha.icon" :color="ha.color" :size="ha.size ?? 'small'"
@@ -126,11 +87,14 @@
                 />
             </template>
         </page-header>
+    <!-- the head ends with its own padding: no more of it above the list -->
+    <v-container v-if="genericModel.model" class="pt-0">
+        <!-- the head of the page: Back, the title and the actions (the selection bar replaces them in select mode), the search and filter
+             toolbar and the filter chips, in one bar that steps aside while the page scrolls down -->
         <v-row>
             <v-col>
                 <model-list-mobile-view
                     v-if="useMobileList"
-                    class="mt-2"
                     :key="props.model + '-mobile'"
                     :items="items"
                     :items-length="itemCount"
@@ -181,8 +145,6 @@
                     <!-- the stats of the list sit above the paging; a non-paginated model (User/Group) has none -->
                     <template #bottom>
                         <model-list-stats-footer v-if="statsAvailable && showStats" v-bind="statsFooterProps" />
-                        <pagination-bar v-if="genericModel.model.isPaginated" :page="page" :items-length="itemCount" :items-per-page="pageSize"
-                                        @update:page="loadItems({page: $event, itemsPerPage: pageSize})"></pagination-bar>
                     </template>
                     <template v-slot:header.action v-if="selectedItems.length > 0">
                         <v-btn icon="fa-solid fa-ellipsis-v" variant="plain" color="info">
@@ -280,6 +242,10 @@
                                        @created="loadItems({page: page, itemsPerPage: pageSize}); loadStats()"></user-space-create-user-dialog>
 
     </v-container>
+
+    <!-- outside the page column, like the head, so it spans the screen -->
+    <pagination-bar v-if="genericModel.model?.isPaginated" :page="page" :items-length="itemCount" :items-per-page="pageSize"
+                    @update:page="loadItems({page: $event, itemsPerPage: pageSize})"></pagination-bar>
 </template>
 
 <script setup lang="ts">
@@ -392,8 +358,7 @@ const modelSettingsKey = computed(() => currentModel.value?.listSettings?.settin
 const modelDefaults = computed(() => currentModel.value?.listSettings?.defaults)
 const settings = useModelListSettings(modelSettingsKey, modelDefaults)
 const {isPinned, showStats, showColumnHeaders, quickActionKeys, desktopSubtitleKeys,
-    mobileSubtitleKeys, swipeEnabled, swipeLeftKeys, swipeRightKeys,
-    showMobileHeaders, treeEnabled} = settings
+    mobileSubtitleKeys, swipeEnabled, swipeLeftKeys, swipeRightKeys, treeEnabled} = settings
 provide(MODEL_LIST_SETTINGS_KEY, settings)
 const useMobileList = computed(() => mobile.value && hasEnhancedList.value && !!currentModel.value?.listSettings?.mobileList)
 const statsAvailable = computed(() => !!currentModel.value?.listSettings?.statsFooter)
@@ -556,6 +521,8 @@ const showDescription = computed({
     get: () => useUserPreferenceStore().deviceSettings.general_showModelListDescription,
     set: (val: boolean) => { useUserPreferenceStore().deviceSettings.general_showModelListDescription = val },
 })
+// open only where there is a description to show, and not while the selection bar has the head
+const descriptionOpen = computed(() => !selectMode.value && showDescription.value && !!genericModel.value.model?.localizationKeyDescription)
 const settingsPanelOpen = ref(false)
 const settingsActiveTab = ref('settings')
 const selectMode = ref(false)

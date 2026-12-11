@@ -1,6 +1,6 @@
 <template>
     <slot v-if="!props.active"></slot>
-    <div v-else ref="root" class="chrome-bar" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--settling': settling, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage, 'chrome-bar--on-background': props.tone === 'background', 'chrome-bar--at-edge': atEdge, 'chrome-bar--bare': props.bare}]">
+    <div v-else ref="root" class="chrome-bar" :style="rootStyle" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--settling': settling, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage, 'chrome-bar--on-background': props.tone === 'background', 'chrome-bar--at-edge': atEdge, 'chrome-bar--bare': props.bare}]">
         <div ref="inner" class="chrome-bar__inner" :style="innerStyle">
             <slot></slot>
         </div>
@@ -22,7 +22,7 @@
  */
 import {computed, inject, nextTick, onBeforeUnmount, onMounted, ref} from 'vue'
 import {useDisplay} from 'vuetify'
-import {SCROLL_CHROME_SCROLLER_KEY, useScrollChrome} from '@/composables/useScrollChrome'
+import {bottomNavOffset, expandPageBottomBars, SCROLL_CHROME_SCROLLER_KEY, useScrollChrome} from '@/composables/useScrollChrome'
 import {usePrefersReducedMotion} from '@/composables/usePrefersReducedMotion'
 
 const FIELD = 'input:not([disabled]):not([type="hidden"]), textarea:not([disabled])'
@@ -56,6 +56,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => heightObserver?.disconnect())
 const {hidden, collapsed, settling, divider, expand, hideNow, ignoreNextScroll, onPage, atEdge} = useScrollChrome(root, props.edge, collapsible, providedScroller, () => height.value)
+// a page's bottom bar sits on the app's navigation, so it follows it down
+const rootStyle = computed(() => (props.edge === 'bottom' && onPage.value && bottomNavOffset.value > 0 ? {'--chrome-bar-nav-offset': `${bottomNavOffset.value}px`} : undefined))
 // a header leaves upwards, a footer downwards
 const innerStyle = computed(() => (hidden.value > 0 ? {transform: `translateY(${props.edge === 'top' ? -hidden.value : hidden.value}px)`} : undefined))
 
@@ -65,7 +67,11 @@ defineExpose({ignoreNextScroll, hideNow})
 
 /** opens the bar and puts focus in it: the small button hides itself once the bar is open, so it must not keep focus */
 function open() {
-    expand()
+    if (props.edge === 'bottom' && onPage.value) {
+        expandPageBottomBars()
+    } else {
+        expand()
+    }
     // a field (the search box of a header) is where the user was typing, so it gets the focus before a button does
     nextTick(() => (inner.value?.querySelector<HTMLElement>(FIELD) ?? inner.value?.querySelector<HTMLElement>(FOCUSABLE))?.focus({preventScroll: true}))
 }
@@ -103,7 +109,7 @@ function open() {
 }
 
 .chrome-bar--page.chrome-bar--bottom {
-    bottom: var(--v-layout-bottom, 0px);
+    bottom: calc(var(--v-layout-bottom, 0px) - var(--chrome-bar-nav-offset, 0px));
 }
 
 .chrome-bar__inner {

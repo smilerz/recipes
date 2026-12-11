@@ -42,7 +42,7 @@ function mountPanel(extraProps: Record<string, any> = {}) {
                     isPinned: ref(false), showStats: ref(false), showColumnHeaders: ref(true),
                     treeEnabled: ref(false), quickActionKeys: ref([]), desktopSubtitleKeys: ref([]),
                     mobileSubtitleKeys: ref([]), swipeEnabled: ref(true), swipeLeftKeys: ref([]),
-                    swipeRightKeys: ref([]), showMobileHeaders: ref(false), swipeHintDismissed: ref(false),
+                    swipeRightKeys: ref([]), swipeHintDismissed: ref(false),
                     includeChildren: ref(true),
                 },
             },

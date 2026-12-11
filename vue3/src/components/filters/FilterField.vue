@@ -136,7 +136,6 @@
             :label="$t(def.labelKey) + ' ≥'"
             :model-value="parseRangePart(getFilter(def.key), 'gte')"
             @update:model-value="setFilter(def.key, buildRangeUpdate(getFilter(def.key), 'gte', $event))"
-            variant="outlined"
             density="compact"
             hide-details
             clearable
@@ -149,7 +148,6 @@
             :label="$t(def.labelKey) + ' ≤'"
             :model-value="parseRangePart(getFilter(def.key), 'lte')"
             @update:model-value="setFilter(def.key, buildRangeUpdate(getFilter(def.key), 'lte', $event))"
-            variant="outlined"
             density="compact"
             hide-details
             clearable
@@ -164,7 +162,6 @@
             :label="$t(def.labelKey) + ' ≥'"
             :model-value="parseRangePart(getFilter(def.key), 'gte')"
             @update:model-value="setFilter(def.key, buildRangeUpdate(getFilter(def.key), 'gte', $event))"
-            variant="outlined"
             density="compact"
             hide-details
             clearable
@@ -175,7 +172,6 @@
             :label="$t(def.labelKey) + ' ≤'"
             :model-value="parseRangePart(getFilter(def.key), 'lte')"
             @update:model-value="setFilter(def.key, buildRangeUpdate(getFilter(def.key), 'lte', $event))"
-            variant="outlined"
             density="compact"
             hide-details
             clearable

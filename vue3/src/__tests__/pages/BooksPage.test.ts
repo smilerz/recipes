@@ -48,6 +48,28 @@ describe('BooksPage', () => {
         expect(bar.find('.v-btn.bg-create').exists()).toBe(true)
     })
 
+    // the page had no paging bar: no way past the first page of books, and nothing at the bottom for a peek button
+    it('pages the books with the shared bar, and starts a new search at the first page', async () => {
+        vi.useFakeTimers()
+        apiMock.apiRecipeBookList.mockResolvedValue({ results: [makeRecipeBook({ id: 1, name: 'Favorites' })], count: 120 })
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+        const lastRequest = () => apiMock.apiRecipeBookList.mock.lastCall![0]
+        expect(lastRequest()).toMatchObject({ page: 1, pageSize: 50 })
+        expect(wrapper.get('[data-test="page-range"]').text()).toContain('120')
+        expect(wrapper.get('[data-test="pagination-bar"]').element.closest('.v-container')).toBeNull()
+
+        await wrapper.get('[data-test="page-next"]').trigger('click')
+        await flushPromises()
+        expect(lastRequest()).toMatchObject({ page: 2 })
+
+        await wrapper.get('input').setValue('week')
+        await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS)
+        await flushPromises()
+        expect(lastRequest()).toMatchObject({ page: 1, query: 'week' })
+        vi.useRealTimers()
+    })
+
     it('calls apiRecipeBookList on mount', async () => {
         apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
         mountPage(BooksPage)

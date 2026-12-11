@@ -1,7 +1,7 @@
 <template>
 
+    <page-header :title="$t('Help')" icon="$help" :show-back="false"></page-header>
     <v-container height="70vh">
-        <page-header :title="$t('Help')" icon="$help" :show-back="false"></page-header>
         <v-row height="70vh" >
             <v-col height="70vh">
                 <help-view height="70vh"></help-view>

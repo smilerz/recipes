@@ -20,7 +20,6 @@ function mountView(props: Record<string, any> = {}, slots: Record<string, string
         swipeEnabled: ref(false),
         swipeLeftKeys: computed(() => []),
         swipeRightKeys: computed(() => []),
-        showMobileHeaders: ref(false),
         swipeHintDismissed: ref(false),
     } as any
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
@@ -107,7 +106,6 @@ describe('ModelListMobileView — subtitle filter links', () => {
             swipeEnabled: ref(false),
             swipeLeftKeys: computed(() => []),
             swipeRightKeys: computed(() => []),
-            showMobileHeaders: ref(false),
             swipeHintDismissed: ref(false),
         } as any
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Recipes: 'Recipes'}}, missingWarn: false, fallbackWarn: false})
@@ -147,19 +145,27 @@ describe('ModelListMobileView — subtitle filter links', () => {
 describe('ModelListMobileView — before-footer slot', () => {
     beforeEach(() => setActivePinia(createPinia()))
 
-    it('shows what a parent puts in the before-footer slot above the paging bar', () => {
+    it('shows what a parent puts in the before-footer slot', () => {
         const w = mountView({items: [{id: 1, name: 'Butter'}], itemsLength: 1}, {'before-footer': '<div class="stats-probe">stats</div>'})
-        const html = w.html()
 
         expect(w.find('.stats-probe').exists()).toBe(true)
-        expect(html.indexOf('stats-probe')).toBeLessThan(html.indexOf('pagination-bar'))
+        // the page pages the list: the bar has to be outside the page's column to span the screen
+        expect(w.find('[data-test="pagination-bar"]').exists()).toBe(false)
+    })
+})
+
+// a phone list has one column: a "Name" heading over it says nothing. In select mode the row holds "select all".
+describe('ModelListMobileView — heading row', () => {
+    beforeEach(() => setActivePinia(createPinia()))
+    const items = [{id: 1, name: 'Butter'}]
+
+    it('has no heading row', () => {
+        expect(mountView({items, itemsLength: 1}).find('.mobile-list-header').exists()).toBe(false)
     })
 
-    it('pages through the paging bar, keeping the page size', async () => {
-        const w = mountView({items: [{id: 1, name: 'Butter'}], itemsLength: 100, page: 1, itemsPerPage: 25})
+    it('has one in select mode, with select all', () => {
+        const header = mountView({items, itemsLength: 1, selectMode: true}).get('.mobile-list-header')
 
-        await w.get('[data-test="page-next"]').trigger('click')
-
-        expect(w.emitted('update:options')!.at(-1)).toEqual([{page: 2, itemsPerPage: 25}])
+        expect(header.find('input[type="checkbox"]').exists()).toBe(true)
     })
 })

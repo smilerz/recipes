@@ -1,50 +1,50 @@
 <template>
+    <!-- the head: the title and its actions (the selection bar replaces them in select mode) and the filter bar, in one bar that follows the
+         scroll. The filter drawer cannot sit inside it, so it is rendered into the target below. -->
+    <page-header :title="$t('Pantry')" icon="$pantry" :sub-title="mobile ? undefined : $t('PantryHelp')" :show-back="false">
+        <template #header v-if="selectMode">
+            <selection-bar :selected-count="selected.length"
+                           @close="exitSelectMode" @select-all="selectAll" @select-none="selected = []">
+                <template #actions>
+                    <v-btn v-for="a in batchActions" :key="a.key" variant="text" class="text-none" :prepend-icon="a.icon"
+                           :data-test="`batch-${a.key}`" :disabled="!selected.length" @click="a.run()">{{ $t(a.labelKey) }}</v-btn>
+                </template>
+                <template #actions-menu>
+                    <v-list-item v-for="a in batchActions" :key="a.key" :prepend-icon="a.icon" :title="$t(a.labelKey)"
+                                 :data-test="`batch-${a.key}`" :disabled="!selected.length" @click="a.run()"></v-list-item>
+                </template>
+            </selection-bar>
+        </template>
+        <!-- Desktop: the actions are in the title row. On mobile the 3 full-size buttons overflow the row (collapsing the title), so they move
+             to one compact row below: the least-used one is icon-only so all three fit on a single line. -->
+        <template #actions v-if="!mobile">
+            <v-btn v-for="a in headerActions" :key="a.key" :prepend-icon="a.icon" :color="a.color" :data-test="`header-action-${a.key}`"
+                   variant="tonal" class="me-2" v-bind="a.to ? {to: a.to} : {}" @click="a.action?.()">
+                {{ $t(a.labelKey) }}
+            </v-btn>
+        </template>
+        <template #extra v-if="mobile">
+            <v-card-text class="pt-0">
+                <div class="d-flex flex-nowrap ga-2 mb-2" data-test="pantry-header-actions">
+                    <v-btn v-for="a in headerActions" :key="a.key" :color="a.color" variant="tonal" size="small"
+                           :icon="a.iconOnlyOnPhone" :prepend-icon="a.iconOnlyOnPhone ? undefined : a.icon"
+                           :height="a.iconOnlyOnPhone ? 28 : undefined" :width="a.iconOnlyOnPhone ? 28 : undefined"
+                           :aria-label="$t(a.labelKey)" :title="$t(a.labelKey)" :data-test="`header-action-${a.key}`"
+                           v-bind="a.to ? {to: a.to} : {}" @click="a.action?.()">
+                        <!-- a v-btn with any default slot ignores its icon prop, so the icon goes in the slot -->
+                        <v-icon v-if="a.iconOnlyOnPhone" :icon="a.icon" size="small"></v-icon>
+                        <template v-else>{{ $t(a.labelKey) }}</template>
+                    </v-btn>
+                </div>
+            </v-card-text>
+        </template>
+        <template #toolbar>
+            <pantry-filter-bar drawer-target="#pantry-drawer" :select-mode="selectMode" v-model:inventory-location="inventoryLocation" v-model:sort-field="sortField"
+                               v-model:sort-descending="sortDescending" @update="onFilterUpdate" @toggle-select="toggleSelectMode"
+                               @add="onAdd"></pantry-filter-bar>
+        </template>
+    </page-header>
     <v-container>
-        <!-- the head: the title and its actions (the selection bar replaces them in select mode) and the filter bar, in one bar that follows the
-             scroll. The filter drawer cannot sit inside it, so it is rendered into the target below. -->
-        <page-header :title="$t('Pantry')" icon="$pantry" :sub-title="mobile ? undefined : $t('PantryHelp')" :show-back="false">
-            <template #header v-if="selectMode">
-                <selection-bar :selected-count="selected.length"
-                               @close="exitSelectMode" @select-all="selectAll" @select-none="selected = []">
-                    <template #actions>
-                        <v-btn v-for="a in batchActions" :key="a.key" variant="text" class="text-none" :prepend-icon="a.icon"
-                               :data-test="`batch-${a.key}`" :disabled="!selected.length" @click="a.run()">{{ $t(a.labelKey) }}</v-btn>
-                    </template>
-                    <template #actions-menu>
-                        <v-list-item v-for="a in batchActions" :key="a.key" :prepend-icon="a.icon" :title="$t(a.labelKey)"
-                                     :data-test="`batch-${a.key}`" :disabled="!selected.length" @click="a.run()"></v-list-item>
-                    </template>
-                </selection-bar>
-            </template>
-            <!-- Desktop: the actions are in the title row. On mobile the 3 full-size buttons overflow the row (collapsing the title), so they move
-                 to one compact row below: the least-used one is icon-only so all three fit on a single line. -->
-            <template #actions v-if="!mobile">
-                <v-btn v-for="a in headerActions" :key="a.key" :prepend-icon="a.icon" :color="a.color" :data-test="`header-action-${a.key}`"
-                       variant="tonal" class="me-2" v-bind="a.to ? {to: a.to} : {}" @click="a.action?.()">
-                    {{ $t(a.labelKey) }}
-                </v-btn>
-            </template>
-            <template #extra v-if="mobile">
-                <v-card-text class="pt-0">
-                    <div class="d-flex flex-nowrap ga-2 mb-2" data-test="pantry-header-actions">
-                        <v-btn v-for="a in headerActions" :key="a.key" :color="a.color" variant="tonal" size="small"
-                               :icon="a.iconOnlyOnPhone" :prepend-icon="a.iconOnlyOnPhone ? undefined : a.icon"
-                               :height="a.iconOnlyOnPhone ? 28 : undefined" :width="a.iconOnlyOnPhone ? 28 : undefined"
-                               :aria-label="$t(a.labelKey)" :title="$t(a.labelKey)" :data-test="`header-action-${a.key}`"
-                               v-bind="a.to ? {to: a.to} : {}" @click="a.action?.()">
-                            <!-- a v-btn with any default slot ignores its icon prop, so the icon goes in the slot -->
-                            <v-icon v-if="a.iconOnlyOnPhone" :icon="a.icon" size="small"></v-icon>
-                            <template v-else>{{ $t(a.labelKey) }}</template>
-                        </v-btn>
-                    </div>
-                </v-card-text>
-            </template>
-            <template #toolbar>
-                <pantry-filter-bar drawer-target="#pantry-drawer" :select-mode="selectMode" v-model:inventory-location="inventoryLocation" v-model:sort-field="sortField"
-                                   v-model:sort-descending="sortDescending" @update="onFilterUpdate" @toggle-select="toggleSelectMode"
-                                   @add="onAdd"></pantry-filter-bar>
-            </template>
-        </page-header>
         <div id="pantry-drawer"></div>
 
         <v-card class="mb-4">

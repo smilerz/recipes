@@ -17,7 +17,7 @@
 
         <v-list v-if="items.length > 0" class="mobile-list bg-transparent" density="compact">
             <v-list-item
-                v-if="showMobileHeaders"
+                v-if="selectMode"
                 class="mobile-list-header"
                 density="compact"
             >
@@ -198,7 +198,6 @@
         <!-- what belongs above the footer, such as the stats of the list -->
         <slot name="before-footer"></slot>
 
-        <pagination-bar :page="page" :items-length="itemsLength" :items-per-page="itemsPerPage" @update:page="onPageChange"></pagination-bar>
     </div>
 </template>
 
@@ -209,7 +208,6 @@ import type {ActionDef, ModelItem} from '@/composables/modellist/types'
 import {getAncestorPath} from '@/composables/modellist/types'
 import type {ModelTableHeaders} from '@/types/Models'
 import {buildSubtitleParts} from '@/utils/utils'
-import PaginationBar from '@/components/common/PaginationBar.vue'
 import {useSwipeGesture, SLOT_WIDTH} from '@/composables/useSwipeGesture'
 import {useTouchDetect} from '@/composables/useTouchDetect'
 import {MODEL_LIST_SETTINGS_KEY} from '@/composables/modellist/useModelListSettings'
@@ -240,7 +238,7 @@ const props = withDefaults(defineProps<{
     labelField: 'name',
 })
 
-const {quickActionKeys, mobileSubtitleKeys, swipeEnabled, swipeLeftKeys, swipeRightKeys, showMobileHeaders, swipeHintDismissed} = inject(MODEL_LIST_SETTINGS_KEY)!
+const {quickActionKeys, mobileSubtitleKeys, swipeEnabled, swipeLeftKeys, swipeRightKeys, swipeHintDismissed} = inject(MODEL_LIST_SETTINGS_KEY)!
 
 const emit = defineEmits<{
     'update:selectedItems': [items: ModelItem[]],
@@ -402,10 +400,6 @@ const subtitleMap = computed(() => {
     }
     return map
 })
-
-function onPageChange(newPage: number) {
-    emit('update:options', {page: newPage, itemsPerPage: props.itemsPerPage})
-}
 
 onMounted(() => {
     emit('update:options', {page: props.page, itemsPerPage: props.itemsPerPage})

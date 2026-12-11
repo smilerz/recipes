@@ -65,6 +65,7 @@ vi.mock('@/components/display/VSnackbarQueued.vue', () => ({ default: { template
 vi.mock('@/components/display/MenuUserInfo.vue', () => ({ default: { template: '<div/>' } }))
 
 import Tandoor from '@/apps/tandoor/Tandoor.vue'
+import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
 function mountApp(options: Record<string, any> = {}) {
     const prePopulate: PiniaPlugin = ({ store }) => {
@@ -162,7 +163,7 @@ describe('Tandoor bottom navigation on a phone', () => {
 
     const offset = (wrapper: ReturnType<typeof mountApp>) => wrapper.find('.v-bottom-navigation').attributes('style') ?? ''
 
-    it('follows the page down by the distance scrolled, and back up as it scrolls up', async () => {
+    it('follows the page down by the distance scrolled, and is back in full as soon as it turns up', async () => {
         makePageScroller()
         const wrapper = mountApp({ attachTo: document.body })
         await flushPromises()
@@ -172,8 +173,9 @@ describe('Tandoor bottom navigation on a phone', () => {
         await scrollTo(30)
         expect(offset(wrapper)).toContain('translateY(30px)')
 
+        // turning back up brings all of it
         await scrollTo(10)
-        expect(offset(wrapper)).toContain('translateY(10px)')
+        expect(offset(wrapper)).not.toMatch(/translateY\([1-9]\d*px\)/)
         wrapper.unmount()
     })
 
@@ -186,6 +188,52 @@ describe('Tandoor bottom navigation on a phone', () => {
 
         expect(offset(wrapper)).toContain('translateY(56px)')
         expect(wrapper.get('.v-bottom-navigation').classes()).toContain('v-bottom-navigation--active')
+        wrapper.unmount()
+    })
+
+    // a page's bottom bar sits above the navigation's place, so as the navigation leaves, the bar (and its peek button) moves down into it
+    it('takes the bars above it down with it', async () => {
+        makePageScroller()
+        const wrapper = mountApp({ attachTo: document.body })
+        await flushPromises()
+        const bar = mount(ScrollChromeBar, {
+            props: { edge: 'bottom' },
+            slots: { default: '<button>Next</button>' },
+            attachTo: document.body,
+            global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en: { More: 'More' } }, missingWarn: false, fallbackWarn: false })] },
+        })
+        await flushPromises()
+        const taken = () => bar.get('.chrome-bar').attributes('style') ?? ''
+
+        await scrollTo(20)
+        await scrollTo(30)
+        expect(taken()).toContain('--chrome-bar-nav-offset: 30px')
+
+        await scrollTo(300)
+        expect(taken()).toContain('--chrome-bar-nav-offset: 56px')
+        bar.unmount()
+        wrapper.unmount()
+    })
+
+    // a page's bottom bar sits above the navigation's place: opened while the navigation is away, it floated with the page showing under it
+    it('comes back when a bar above it is opened from its peek button', async () => {
+        makePageScroller()
+        const wrapper = mountApp({ attachTo: document.body })
+        await flushPromises()
+        const bar = mount(ScrollChromeBar, {
+            props: { edge: 'bottom' },
+            slots: { default: '<button>Next</button>' },
+            attachTo: document.body,
+            global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en: { More: 'More' } }, missingWarn: false, fallbackWarn: false })] },
+        })
+        await flushPromises()
+        await scrollTo(300)
+        expect(offset(wrapper)).toContain('translateY(56px)')
+
+        await bar.get('.chrome-bar__compact').trigger('click')
+
+        expect(offset(wrapper)).not.toContain('translateY(56px)')
+        bar.unmount()
         wrapper.unmount()
     })
 

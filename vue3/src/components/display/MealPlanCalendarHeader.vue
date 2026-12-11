@@ -14,7 +14,6 @@
                 <v-date-input
                     v-model="date"
                     prepend-icon=""
-                    variant="outlined"
                     density="compact"
                     hide-details
                 >

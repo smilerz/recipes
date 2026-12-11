@@ -40,7 +40,6 @@
             :object="false"
             :can-clear="false"
             :label="$t('InventoryLocation')"
-            variant="outlined"
             density="compact"
             hide-details
             class="mb-3"
@@ -52,7 +51,6 @@
             control-variant="split"
             :precision="2"
             :min="0"
-            variant="outlined"
             density="compact"
             hide-details
             class="mb-3"
@@ -62,7 +60,6 @@
             model="Unit"
             v-model="selectedUnit"
             :label="$t('Unit')"
-            variant="outlined"
             density="compact"
             can-clear
             hide-details
@@ -72,7 +69,6 @@
             v-model="expires"
             :label="$t('Expires')"
             type="date"
-            variant="outlined"
             density="compact"
             hide-details
             class="mt-3"

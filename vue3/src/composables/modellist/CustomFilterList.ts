@@ -29,7 +29,6 @@ export const CUSTOMFILTER_LIST_SETTINGS: ListSettings = {
     settingsPanel: true,
     mobileList: true,
     defaults: {
-        showMobileHeaders: true,
     },
 }
 

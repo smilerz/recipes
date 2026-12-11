@@ -2,12 +2,10 @@ import {onBeforeUnmount, Ref, ref, watch} from 'vue'
 
 /** distance in px from an end of the row that still counts as being at that end */
 const END_TOLERANCE = 4
-/** how much of the row's width a step scrolls; the rest stays in view so the user keeps their place */
-const STEP = 0.8
 
 /**
- * Whether a horizontally scrolling row has more to show on its left or its right, so it can make plain that it scrolls (a fade and a button on
- * the clipped side), and a way to scroll it by one step.
+ * Whether a horizontally scrolling row has more to show on its left or its right, so it can make plain that it scrolls (a fade on the clipped
+ * side).
  */
 export function useHorizontalScrollCue(row: Readonly<Ref<HTMLElement | null>>) {
     const canScrollLeft = ref(false)
@@ -22,11 +20,6 @@ export function useHorizontalScrollCue(row: Readonly<Ref<HTMLElement | null>>) {
         }
         canScrollLeft.value = element.scrollLeft > END_TOLERANCE
         canScrollRight.value = element.scrollWidth > element.clientWidth + element.scrollLeft + END_TOLERANCE
-    }
-
-    function scrollStep(direction: 1 | -1) {
-        const element = row.value
-        element?.scrollTo?.({left: element.scrollLeft + direction * element.clientWidth * STEP, behavior: 'smooth'})
     }
 
     // the content can change size after the row is shown (labels arriving, a button appearing)
@@ -52,5 +45,5 @@ export function useHorizontalScrollCue(row: Readonly<Ref<HTMLElement | null>>) {
 
     onBeforeUnmount(stop)
 
-    return {canScrollLeft, canScrollRight, scrollStep}
+    return {canScrollLeft, canScrollRight}
 }

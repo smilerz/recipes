@@ -68,17 +68,46 @@ describe('PageHeader', () => {
         expect(w.find('[data-test="page-back"]').exists()).toBe(false)
     })
 
+    // a page's description opens inside its head, as the old title card did: not in a second card that repeats the title
+    it('opens the description under the same title row, and then scrolls with the page', () => {
+        const slots = {description: '<p class="my-description">About foods</p>', actions: '<button class="my-action">New</button>', toolbar: '<div class="my-toolbar">x</div>'}
+        const w = mountHeader({expanded: true}, slots)
+
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        expect(w.findAll('[data-test="page-title"]')).toHaveLength(1)
+        // the row is the same one as when closed: the description is below it, not beside the title
+        expect(w.get('[data-test="page-title"]').text()).not.toContain('About foods')
+        expect(w.get('[data-test="page-description"]').text()).toBe('About foods')
+        expect(w.findAll('[data-test="page-back"]')).toHaveLength(1)
+        expect(w.findAll('.my-action')).toHaveLength(1)
+        expect(w.find('.my-toolbar').exists()).toBe(true)
+    })
+
+    it('shows no description while closed, and pins', () => {
+        const w = mountHeader({}, {description: '<p class="my-description">About foods</p>', toolbar: '<div class="my-toolbar">x</div>'})
+
+        expect(w.find('.my-description').exists()).toBe(false)
+        expect(w.find('.chrome-bar--top .my-toolbar').exists()).toBe(true)
+    })
+
+    // a page that replaces the title row (tabs, a selection bar) is still in the same band
+    it('keeps what replaces the title row on the same band', () => {
+        const w = mountHeader({}, {header: '<div class="my-tabs">tabs</div>'})
+        expect(w.get('.v-card.border-b .my-tabs').text()).toBe('tabs')
+    })
+
+    // one head everywhere: a band across the screen; with Back at the left the title sits at the right, without Back it leads
+    it('is a flat band, its title at the right only when Back is at the left', () => {
+        const w = mountHeader()
+        expect(w.get('.v-card').classes()).toEqual(expect.arrayContaining(['v-card--flat', 'border-b']))
+        expect(w.get('[data-test="page-title"]').classes()).toContain('justify-end')
+
+        expect(mountHeader({showBack: false}).get('[data-test="page-title"]').classes()).not.toContain('justify-end')
+    })
+
     it('has room under the title row, in the same card, for what belongs to it', () => {
         const w = mountHeader({}, {extra: '<div class="my-extra">widget</div>'})
         expect(w.get('.v-card .my-extra').text()).toBe('widget')
-    })
-
-    // a page whose content is several containers side by side has no one container to put the head in: the head brings its own, so the bar
-    // spans the page and its content lines up with the rest
-    it('can bring its own page-width container, so the bar spans the page and the content lines up with the rest', () => {
-        const w = mountHeader({contained: true}, {toolbar: '<div class="my-toolbar">x</div>'})
-        expect(w.find('.chrome-bar--top .v-container .my-toolbar').exists()).toBe(true)
-        expect(mountHeader({}, {toolbar: '<div class="my-toolbar">x</div>'}).find('.v-container').exists()).toBe(false)
     })
 
     // a page whose content below carries its own title (an editor) has only Back and its actions in the head

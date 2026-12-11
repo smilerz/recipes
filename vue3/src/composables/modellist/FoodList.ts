@@ -139,7 +139,6 @@ export const FOOD_LIST_SETTINGS: ListSettings = {
     defaults: {
         quickActions: ['shopping', 'recipe', 'pantry'],
         showStats: true,
-        showMobileHeaders: true,
     },
 }
 

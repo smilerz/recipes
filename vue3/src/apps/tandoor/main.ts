@@ -1,5 +1,6 @@
 import {createApp} from "vue";
 import {createRouter, createWebHistory, type RouteRecordRaw} from 'vue-router'
+import {scrollBehavior} from '@/utils/scrollBehavior'
 import {createPinia} from 'pinia'
 // @ts-ignore
 import App from './Tandoor.vue'
@@ -79,6 +80,7 @@ routes.push(settings)
 const router = createRouter({
     history: createWebHistory(),
     routes,
+    scrollBehavior,
 })
 
 // Map the generic model routes to the operation they perform. The router accepts any

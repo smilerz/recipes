@@ -104,6 +104,15 @@ describe('UserPreferenceStore', () => {
             expect(store.deviceSettings.search_itemsPerPage).toBe(50)
         })
 
+        // the search page starts clean: every filter is in the panel until someone moves one onto the page
+        it('puts no filter and no saved search on the search page by default', () => {
+            const settings = useUserPreferenceStore().deviceSettings
+            expect(settings.search_inlineFilters).toEqual([])
+            expect(settings.search_savedSearchInline).toBe(false)
+            expect(settings.search_savedSearchInPanel).toBe(true)
+            expect(settings.search_drawerFilters).toEqual(expect.arrayContaining(['_keywordsGroup', '_foodsGroup', '_booksGroup']))
+        })
+
         // a new filter nobody places is one nobody finds; this is the list a new device really starts with
         it('offers On meal plan in the search drawer by default, right after Make now', () => {
             const filters = useUserPreferenceStore().deviceSettings.search_drawerFilters

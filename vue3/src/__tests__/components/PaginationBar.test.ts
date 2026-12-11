@@ -23,8 +23,11 @@ describe('PaginationBar', () => {
         expect(mountBar().text()).toContain('51-100 / 2851')
     })
 
-    it('takes the colour of the page it sits on, not of a card', () => {
-        expect(mountBar().get('.chrome-bar').classes()).toContain('chrome-bar--on-background')
+    // pinned, it is a band across the screen like the page's head: a surface, with a line over it
+    it('is a surface band with a top line when pinned', () => {
+        const w = mountBar()
+        expect(w.get('.chrome-bar').classes()).not.toContain('chrome-bar--on-background')
+        expect(w.get('[data-test="pagination-bar"]').classes()).toEqual(expect.arrayContaining(['w-100', 'border-t']))
     })
 
     it('ends the range at the total on the last page', () => {

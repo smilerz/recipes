@@ -1,6 +1,6 @@
 <template>
+    <page-header :title="$t('WelcometoTandoor')" :show-back="false"></page-header>
     <v-container>
-        <page-header :title="$t('WelcometoTandoor')" :show-back="false"></page-header>
 
         <v-stepper editable v-model="stepper">
             <v-stepper-header>

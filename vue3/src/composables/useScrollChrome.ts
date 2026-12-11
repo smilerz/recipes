@@ -5,12 +5,25 @@ const EDGE_TOLERANCE = 4
 /** a container (a dialog, a page) that owns the scrolling element provides it under this key, so the bars inside need not search for it */
 export const SCROLL_CHROME_SCROLLER_KEY: InjectionKey<Ref<HTMLElement | null>> = Symbol('scrollChromeScroller')
 
+/** px a scroll has to go the other way to count as a change of direction, not the wobble of a resting finger */
+const TURN_DISTANCE = 8
 /** ms without any scrolling after which a half-hidden bar settles to the nearer state */
 export const SETTLE_DELAY = 150
 /** ms during which the scroll a page makes itself (told with ignoreNextScroll) is ignored */
 const IGNORE_WINDOW = 100
 /** ms a settling bar takes to get there (the length of the transition it is given meanwhile) */
 export const SETTLE_DURATION = 200
+
+/** the bars at the bottom of the page that follow its scroll (a list's paging bar, the app's navigation under it) */
+const pageBottomBars = new Set<() => void>()
+
+/** px the app's bottom navigation has moved off the screen; the bars of a page that sit on it move down by as much */
+export const bottomNavOffset = ref(0)
+
+/** brings back every bar at the bottom of the page: they are stacked, so one opened without the others floats over the page */
+export function expandPageBottomBars() {
+    pageBottomBars.forEach(expand => expand())
+}
 
 /** the nearest ancestor that scrolls vertically, the dialog's card or its body, or null if none does */
 function findScrollParent(element: HTMLElement): HTMLElement | null {
@@ -26,11 +39,11 @@ function findScrollParent(element: HTMLElement): HTMLElement | null {
 }
 
 /**
- * Lets the header or footer of something that scrolls (a dialog's card, or the page) step aside, scroll-linked: the bar's hidden offset
- * follows the scroll one to one, clamped to the bar's own height, so the bar moves at exactly the pace of the content. Scrolling down hides
- * it, scrolling up brings it back by the same distance. At the bar's own edge (the top for a header, the bottom for a footer) it is always
- * fully shown, at once, so a footer's Save is reachable at the end of the content. When the scrolling stops, a half-hidden bar settles to the
- * nearer state, with a transition (`settling`); while the scroll drives it there is none.
+ * Lets the header or footer of something that scrolls (a dialog's card, or the page) step aside. The first scroll down takes the bar with
+ * it, one to one, clamped to the bar's own height. Turning back up shows the whole bar at once; turning down again puts all of it away.
+ * At the bar's own edge (the top for a header, the bottom for a footer) it is always fully shown, at once, so a footer's Save is reachable
+ * at the end of the content. When the scrolling stops, a half-hidden bar settles to the nearer state, with a transition (`settling`);
+ * while the scroll drives it there is none.
  *
  * @param root the bar's element; the nearest scrolling ancestor of it is the one followed
  * @param edge the edge of the container the bar sits at
@@ -61,6 +74,10 @@ export function useScrollChrome(
     const atBottom = ref(false)
 
     let lastTop = 0
+    // how far the scrolling has gone in the direction it is going now (negative up)
+    let run = 0
+    // the bar is shown because the scrolling turned back up: turning down again puts all of it away
+    let shownByTurn = false
     let settleTimer: ReturnType<typeof setTimeout> | undefined
     let settlingTimer: ReturnType<typeof setTimeout> | undefined
     let ignoreTimer: ReturnType<typeof setTimeout> | undefined
@@ -122,14 +139,39 @@ export function useScrollChrome(
             return // no movement is not scrolling (rubber-banding, repeated events)
         }
 
-        clearTimers()
-        settling.value = false
+        run = Math.sign(delta) === Math.sign(run) ? run + delta : delta
         if (!toValue(collapsible) || !overflowing.value || atEdge.value) {
             // at its own edge a bar is fully shown, at once: it is where the content leaves room for it, so there is nothing to slide into
+            clearTimers()
+            settling.value = false
+            shownByTurn = false
             rawHidden.value = 0
             return
         }
-        rawHidden.value = Math.min(Math.max(hidden.value + delta, 0), travelPx())
+        // never more than the bar's own travel: scrolling a whole bar back is no wobble
+        const turn = Math.min(TURN_DISTANCE, travelPx())
+        // a bar that is already where this direction takes it is left alone, so a transition on its way there is not cut short
+        if (delta < 0) {
+            if (rawHidden.value > 0 && -run >= turn) {
+                clearTimeout(settleTimer)
+                shownByTurn = true
+                settleTo(0)
+            }
+            return
+        }
+        if (shownByTurn) {
+            if (run >= turn) {
+                shownByTurn = false
+                settleTo(travelPx())
+            }
+            return
+        }
+        if (rawHidden.value >= travelPx()) {
+            return
+        }
+        clearTimers()
+        settling.value = false
+        rawHidden.value = Math.min(hidden.value + delta, travelPx())
         settleTimer = setTimeout(settle, SETTLE_DELAY)
     }
 
@@ -165,6 +207,7 @@ export function useScrollChrome(
     const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
 
     function stop() {
+        pageBottomBars.delete(expand)
         stopListening?.()
         stopListening = null
         resizeObserver?.disconnect()
@@ -188,8 +231,13 @@ export function useScrollChrome(
         // a different scroller, or none, starts afresh: nothing of the old one's scrolling carries over
         rawHidden.value = 0
         settling.value = false
+        shownByTurn = false
+        run = 0
         scroller.value = element
         onPage.value = isPage
+        if (isPage && edge === 'bottom') {
+            pageBottomBars.add(expand)
+        }
         if (element) {
             // listens right away, not on the next flush, so no scroll is missed between finding the container and listening to it
             const target: EventTarget = isPage ? window : element

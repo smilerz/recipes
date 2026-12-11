@@ -1,8 +1,8 @@
 /**
- * HorizontalScrollRow is a row that scrolls sideways and shows that it does: a fade and a button on the side that is clipped. The fade
- * and the button are gone when the row fits, and a side with nothing more to show has none.
+ * HorizontalScrollRow is a row that scrolls sideways and shows that it does: the side that is clipped fades out, with the next item
+ * peeking. A row that fits has no fade, and neither has a side with nothing more to show.
  */
-import {afterEach, describe, expect, it, vi} from 'vitest'
+import {afterEach, describe, expect, it} from 'vitest'
 import {nextTick} from 'vue'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
@@ -39,36 +39,24 @@ describe('HorizontalScrollRow', () => {
         expect(wrapper.get('.horizontal-scroll-row__scroller').attributes('role')).toBe('toolbar')
     })
 
-    it('has no fade and no button when everything fits', async () => {
+    it('has no fade when everything fits', async () => {
         const {wrapper} = mountRow(300, 300)
         await nextTick()
         expect(wrapper.classes()).not.toContain('horizontal-scroll-row--more-right')
-        expect(wrapper.find('[data-test="scroll-right"]').exists()).toBe(false)
-        expect(wrapper.find('[data-test="scroll-left"]').exists()).toBe(false)
+        expect(wrapper.classes()).not.toContain('horizontal-scroll-row--more-left')
     })
 
-    it('fades and offers a button on the right while there is more to the right, and on the left once scrolled', async () => {
+    // the fade and the next item peeking are the cue; a button over the row covered the item under it
+    it('fades the side with more to show, with no button over the content', async () => {
         const {wrapper, scroller} = mountRow(800, 300)
         await nextTick()
         expect(wrapper.classes()).toContain('horizontal-scroll-row--more-right')
-        expect(wrapper.find('[data-test="scroll-right"]').exists()).toBe(true)
-        expect(wrapper.find('[data-test="scroll-left"]').exists()).toBe(false)
+        expect(wrapper.classes()).not.toContain('horizontal-scroll-row--more-left')
+        expect(wrapper.findAll('button').map(b => b.text())).toEqual(['A', 'B'])
 
         left = 200
         scroller.dispatchEvent(new Event('scroll'))
         await nextTick()
         expect(wrapper.classes()).toContain('horizontal-scroll-row--more-left')
-        expect(wrapper.find('[data-test="scroll-left"]').exists()).toBe(true)
-    })
-
-    it('scrolls one step when its button is tapped', async () => {
-        const {wrapper, scroller} = mountRow(800, 300)
-        const scrollTo = vi.fn()
-        ;(scroller as any).scrollTo = scrollTo
-        await nextTick()
-
-        await wrapper.get('[data-test="scroll-right"]').trigger('click')
-
-        expect(scrollTo).toHaveBeenCalledWith({left: 240, behavior: 'smooth'})
     })
 })

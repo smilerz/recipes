@@ -10,7 +10,7 @@
 
         <v-row class="mt-0" v-if="recipeWindows.length > 0">
             <v-col>
-                <v-window show-arrows>
+                <v-window show-arrows class="home-carousel">
                     <v-window-item v-for="(w, i) in recipeWindows" :key="i" class="pt-1 pb-1">
                         <v-row density="compact">
                             <v-col class="pr-0 pl-0" :style="cardColStyle" v-for="r in w" :key="r.id">
@@ -350,4 +350,14 @@ function openSearch() {
 
 </script>
 
-<style scoped></style>
+<style scoped>
+/* the arrows lie over the cards: raised towards the picture, wider to hit, and see-through (user's sizes: 20% higher, 20% wider, 50%) */
+.home-carousel :deep(.v-window__controls) {
+    transform: translateY(-20%);
+}
+
+.home-carousel :deep(.v-window__controls .v-btn) {
+    width: calc((var(--v-btn-height) + 12px) * 1.2);
+    opacity: 0.5;
+}
+</style>

@@ -92,27 +92,7 @@
     </div>
 
     <div v-else>
-        <v-text-field
-            v-if="!disableSearch"
-            prepend-inner-icon="$search"
-            :label="$t('Search')"
-            :model-value="query"
-            @update:model-value="onSearchInput"
-            clearable
-            hide-details
-            density="compact"        >
-            <template v-if="$slots['search-append-inner']" #append>
-                <slot name="search-append-inner" />
-            </template>
-        </v-text-field>
-        <div v-if="$slots['below-search']" class="d-flex align-center ga-2 mt-1">
-            <div style="flex: 1 1 0; min-width: 0">
-                <slot name="below-search" />
-            </div>
-            <slot name="below-search-actions" />
-        </div>
-
-        <horizontal-scroll-row class="model-list-toolbar-carousel mt-2" role="toolbar" :aria-label="$t('Actions')">
+        <horizontal-scroll-row class="model-list-toolbar-carousel mb-1" role="toolbar" :aria-label="$t('Actions')">
             <v-btn
                 v-if="showReset"
                 variant="text"
@@ -175,6 +155,27 @@
                 {{ $t('Settings') }}
             </v-btn>
         </horizontal-scroll-row>
+
+        <v-text-field
+            v-if="!disableSearch"
+            prepend-inner-icon="$search"
+            :label="$t('Search')"
+            :model-value="query"
+            @update:model-value="onSearchInput"
+            clearable
+            hide-details
+            density="compact"        >
+            <template v-if="$slots['search-append-inner']" #append>
+                <slot name="search-append-inner" />
+            </template>
+        </v-text-field>
+        <div v-if="$slots['below-search']" class="d-flex align-center ga-2 mt-1">
+            <div style="flex: 1 1 0; min-width: 0">
+                <slot name="below-search" />
+            </div>
+            <slot name="below-search-actions" />
+        </div>
+
     </div>
 </template>
 

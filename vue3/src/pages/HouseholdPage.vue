@@ -1,6 +1,6 @@
 <template>
+    <page-header :title="$t('Households')" :icon="THousehold.icon" :show-back="false"></page-header>
     <v-container>
-        <page-header :title="$t('Households')" :icon="THousehold.icon" :show-back="false"></page-header>
         <v-card>
             <v-card-text class="text-body-large">
                 <p>{{ $t('HouseholdSetup1') }}</p>

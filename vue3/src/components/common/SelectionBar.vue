@@ -1,5 +1,6 @@
 <template>
-    <v-card>
+    <!-- it lies on the page head's band: no card of its own -->
+    <v-card flat>
         <v-card-text class="d-flex align-center pt-2 pb-2" :class="mobile ? 'px-1' : undefined">
             <v-btn
                 icon

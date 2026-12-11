@@ -20,7 +20,6 @@ export const COOKLOG_LIST_SETTINGS: ListSettings = {
     settingsPanel: true,
     mobileList: true,
     defaults: {
-        showMobileHeaders: true,
         mobileSubtitle: ['createdAt'],
     },
 }

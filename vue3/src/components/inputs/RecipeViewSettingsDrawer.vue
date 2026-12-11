@@ -68,7 +68,7 @@
                                     data-test="highlight-color"
                                     :label="$t('HighlightWhen')"
                                     :items="contextMenuColorOptions" item-title="label" item-value="value"
-                                    hide-details density="compact" variant="outlined"
+                                    hide-details density="compact"
                                 />
                             </div>
 
@@ -92,13 +92,13 @@
                                         v-model="deviceSettings.recipe_overviewNotesDisplay"
                                         data-test="summary-notes" :label="$t('Overview')"
                                         :items="notesDisplayOptions" item-title="label" item-value="value"
-                                        hide-details density="compact" variant="outlined"
+                                        hide-details density="compact"
                                     />
                                     <v-select
                                         v-model="deviceSettings.recipe_stepNotesDisplay"
                                         data-test="detail-notes" :label="$t('Steps')"
                                         :items="notesDisplayOptions" item-title="label" item-value="value"
-                                        hide-details density="compact" variant="outlined"
+                                        hide-details density="compact"
                                     />
                                 </div>
                             </div>
@@ -110,7 +110,7 @@
                                     data-test="truncate-length"
                                     :label="$t('MaxCharacters')"
                                     type="number" min="10" max="200"
-                                    hide-details density="compact" variant="outlined"
+                                    hide-details density="compact"
                                 />
                             </div>
 
@@ -210,7 +210,7 @@
                             :label="$t('Max_Keywords')"
                             :items="maxKeywordsOptions"
                             item-title="title" item-value="value"
-                            hide-details density="compact" variant="outlined"
+                            hide-details density="compact"
                             class="py-2"
                         />
                         <div class="text-body-small pt-2 pb-1 text-medium-emphasis">{{ $t('Menu_Items') }}</div>

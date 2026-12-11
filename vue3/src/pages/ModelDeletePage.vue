@@ -1,15 +1,15 @@
 <template>
 
+    <page-header v-if="!loadError">
+        <template #actions>
+        <v-btn variant="flat" @click="reloadAll()"
+               :loading="protectingObjectsLoading||cascadingObjectsLoading||nullingObjectsLoading" prepend-icon="fa-solid fa-arrows-rotate">
+            {{ $t('Refresh') }}
+        </v-btn>
+        </template>
+    </page-header>
     <v-container>
         <template v-if="!loadError">
-        <page-header>
-            <template #actions>
-            <v-btn variant="flat" @click="reloadAll()"
-                   :loading="protectingObjectsLoading||cascadingObjectsLoading||nullingObjectsLoading" prepend-icon="fa-solid fa-arrows-rotate">
-                {{ $t('Refresh') }}
-            </v-btn>
-            </template>
-        </page-header>
         <v-row v-if="editingObj" density="compact">
             <v-col>
                 <v-card>

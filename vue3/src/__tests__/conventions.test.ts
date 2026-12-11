@@ -67,6 +67,22 @@ const STRICT: Rule[] = [
         count: text => (section(text, 'template').includes('<dialog-shell') ? count(section(text, 'template'), /\bt\('Cancel'\)/g) : 0),
     },
     {
+        name: 'a field with its own style',
+        advice: 'every field is the app\'s filled field (set once in vuetify.ts): do not give one a variant, bg-color or flat of its own',
+        count: text => count(section(text, 'template').replace(/<!--[\s\S]*?-->/g, ''),
+            /<(?:v-text-field|v-select|v-autocomplete|v-combobox|v-textarea|v-number-input|v-file-input|v-date-input|model-select|ModelSelect)\b(?:"[^"]*"|[^>"])*?(?<![\w-]):?(?:variant|bg-color|flat)(?=[\s=/>])/g),
+    },
+    {
+        name: 'a page head inside the page column',
+        advice: 'the head is a band across the screen: put <page-header> before the page\'s <v-container>, not in it',
+        count: text => {
+            const template = section(text, 'template')
+            const head = template.indexOf('<page-header')
+            const column = template.indexOf('<v-container')
+            return head >= 0 && column >= 0 && column < head ? 1 : 0
+        },
+    },
+    {
         name: 'a raw v-pagination',
         advice: 'a list pages with PaginationBar (first, previous, the range, next, last), not numbered pages',
         count: text => count(section(text, 'template'), /<v-pagination/g),
@@ -76,6 +92,11 @@ const VENDORED_MARKDOWN = 'a vendored copy of the GitHub markdown stylesheet (it
 const DARK_OVERRIDES = 'the dark-theme overrides of third-party widgets, which the design rules put in Tandoor.vue'
 const CALENDAR_THEME = 'the theme stylesheet of the calendar widget'
 const EXCEPTIONS: Record<string, Record<string, string>> = {
+    'a field with its own style': {
+        'components/inputs/GlobalSearchDialog.vue': 'the one field of the pop-up search, which stands alone over the page',
+        'components/dialogs/UseUpDialog.vue': 'a field inside a table row, which must not draw a box of its own',
+        'components/inputs/ModelSelect.vue': 'passes on its own variant option, which no screen sets (this rule fails one that does)',
+    },
     'a Cancel button in a dialog shell': {'pages/SearchPage.vue': 'the Cancel of the saved-search edit mode, which is inline on the page, not a dialog (the page also hosts dialogs)'},
     'a raw v-pagination': {'pages/BookViewPage.vue': 'a book: the pages are to be turned, so numbered pages are its metaphor'},
     'a hex colour': {

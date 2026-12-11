@@ -18,7 +18,6 @@ export const USERFILE_LIST_SETTINGS: ListSettings = {
     settingsPanel: true,
     mobileList: true,
     defaults: {
-        showMobileHeaders: true,
     },
 }
 

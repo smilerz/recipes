@@ -1,6 +1,6 @@
 <template>
+    <page-header :title="$t('Property_Editor')" :show-back="false"></page-header>
     <v-container>
-        <page-header :title="$t('Property_Editor')" :show-back="false"></page-header>
         <v-card :loading="recipeLoading || propertyTypesLoading">
             <v-card-text>
                 <model-select model="Recipe" v-model="recipe" @update:model-value="recipe != undefined && loadRecipe(recipe.id!)">

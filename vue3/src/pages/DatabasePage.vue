@@ -1,6 +1,6 @@
 <template>
+    <page-header :title="$t('Database')" icon="fa-solid fa-folder-tree" :show-back="false"></page-header>
     <v-container>
-        <page-header :title="$t('Database')" icon="fa-solid fa-folder-tree" :show-back="false"></page-header>
         <closable-help-alert class="mb-2" :title="$t('Help')" :text="$t('DatabaseHelp')"></closable-help-alert>
 
         <v-row>

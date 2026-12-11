@@ -684,6 +684,16 @@ describe('SearchPage (Phase 3 rewrite)', () => {
             expect(wrapper.text()).toContain('Shuffle')
         })
 
+        // a bar sticks only inside its parent: wrapped in a row of its own it had no room to stick, and sat below the fold
+        it('has the paging bar beside the page column, so it can stay at the bottom of the screen', async () => {
+            apiMock.apiRecipeList = vi.fn().mockResolvedValue({results: [{id: 1, name: 'Test', image: null, keywords: []}], count: 100, next: null, previous: null})
+            const {wrapper} = await mountSearchPage({ordering: '-lastcooked'})
+            await flushPromises()
+            const bar = wrapper.get('[data-test="pagination-bar"]').element.closest('.chrome-bar')!
+            // outside the page's column too, so it runs edge to edge
+            expect(bar.closest('.v-container')).toBeNull()
+        })
+
         it('shows the paging bar for non-random ordering', async () => {
             // Need at least 1 result for pagination to render at all
             apiMock.apiRecipeList = vi.fn().mockResolvedValue({

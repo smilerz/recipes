@@ -1,4 +1,4 @@
-import {describe, it, expect} from 'vitest'
+import {describe, it, expect, afterEach} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 
@@ -93,5 +93,19 @@ describe('ListToolbar — phone layout with a search slot (regression coverage, 
         const w = mountOnPhone({})
 
         expect(w.find('.model-list-toolbar-desktop').exists()).toBe(false)
+    })
+})
+
+describe('ListToolbar — phone order', () => {
+    afterEach(() => setTestDisplay({}))
+
+    it('has the Filters and Select row above the search field', () => {
+        setTestDisplay({mobileBreakpoint: 99999})
+        const w = mountToolbar({hasFilters: true})
+
+        const row = w.get('[role="toolbar"]').element
+        const search = w.get('input').element
+
+        expect(row.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 })

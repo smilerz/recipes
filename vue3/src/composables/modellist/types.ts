@@ -182,7 +182,6 @@ export type HeaderAction =
 export type SettingsDefaults = {
     quickActions?: string[],
     showStats?: boolean,
-    showMobileHeaders?: boolean,
     mobileSubtitle?: string[],
 }
 

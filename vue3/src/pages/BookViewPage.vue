@@ -1,6 +1,6 @@
 <template>
+    <page-header :title="book.name" icon="$books"></page-header>
     <v-container>
-        <page-header :title="book.name" icon="$books"></page-header>
         <v-row>
             <v-col>
                 <v-card>

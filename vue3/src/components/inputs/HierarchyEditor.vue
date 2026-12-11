@@ -6,7 +6,6 @@
             :placeholder="$t('Search') + '...'"
             prepend-inner-icon="fa-solid fa-magnifying-glass"
             density="compact"
-            variant="outlined"
             hide-details
             clearable
             class="mb-2"
