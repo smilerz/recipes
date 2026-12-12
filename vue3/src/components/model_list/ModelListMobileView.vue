@@ -157,7 +157,7 @@
                                             :icon="expandedIds.has(item.id) ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'"
                                         />
                                     </v-btn>
-                                    <span v-else-if="(item._depth ?? 0) > 0" class="tree-chevron-spacer" />
+                                    <span v-else class="tree-chevron-spacer" />
                                 </template>
                             </div>
                         </template>

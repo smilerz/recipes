@@ -682,10 +682,16 @@ function loadItems(options: VDataTableUpdateOptions) {
     genericModel.value.list(listParams).then((r: any) => {
         rawItems.value = r.results
         itemCount.value = r.count
-    }).catch((err: any) => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }).finally(() => {
+        // before the catch, so that the retry it may start keeps its own loading state
         loading.value = false
+    }).catch((err: any) => {
+        // the page number comes from the URL, so it can point past the end of the list (a bookmark, a reload, an emptied last page)
+        if (err?.response?.status === 404 && options.page > 1) {
+            loadItems({...options, page: 1})
+            return
+        }
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
 }
 
