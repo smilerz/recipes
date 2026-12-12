@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { ref } from 'vue'
+
+// the real store needs a component's setup to be created; the page only tells it about errors
+const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError, addMessage: vi.fn(), addPreparedMessage: vi.fn()}),
+}))
 import { flushPromises } from '@vue/test-utils'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { mountPage } from '@/__tests__/pages/page-mount-helper'
@@ -245,6 +252,38 @@ describe('ModelListPage', () => {
             calls.some(c => c?.page === 1 && c?.query === 'choc'),
             `expected a page-1 reload for the new query: ${JSON.stringify(calls)}`
         ).toBe(true)
+    })
+
+    // the page number lives in the URL, so a reload, a bookmark or emptying the last page can ask for a page the list no longer has
+    describe('a page past the end of the list', () => {
+        beforeEach(() => addError.mockClear())
+        const notFound = () => Object.assign(new Error('Not Found'), {response: {status: 404}})
+
+        it('loads page 1 instead, without an error message', async () => {
+            routeQueryOverrides['page'] = 3
+            mockList.mockImplementation((params: any) => params.page > 1 ? Promise.reject(notFound()) : Promise.resolve({results: [], count: 0}))
+            const wrapper = mountPage(ModelListPage, {props: {model: 'Food'}})
+            await flushPromises()
+            ;(wrapper.vm as any).loadItems({page: 3})
+            await flushPromises()
+
+            expect(mockList.mock.calls.map((c: any[]) => c[0]?.page)).toEqual([3, 1])
+            expect(routeQueryRefs['page'].value).toBe(1)
+            expect(addError).not.toHaveBeenCalled()
+        })
+
+        it('still reports a 404 for page 1, and does not ask again', async () => {
+            mockList.mockImplementation(() => Promise.reject(notFound()))
+            mountPage(ModelListPage, {props: {model: 'Food'}})
+            await flushPromises()
+            addError.mockClear()
+            mockList.mockClear()
+            routeQueryRefs['query'].value = 'x'
+            await flushPromises()
+
+            expect(mockList).toHaveBeenCalledTimes(1)
+            expect(addError).toHaveBeenCalled()
+        })
     })
 
     // switching space is something you do, so it is a button; the chip beside it only says which space is the current one
