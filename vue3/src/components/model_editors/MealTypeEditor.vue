@@ -41,7 +41,7 @@
 
 <script setup lang="ts">
 
-import {onMounted, PropType, ref, watch} from "vue";
+import {PropType, ref} from "vue";
 import {MealType} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -54,30 +54,11 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<MealType>('MealType', emit)
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
-
+const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<MealType>('MealType', emit)
+initialize(props)
 
 // object specific data (for selects/display)
 const timePickerMenu = ref(false)
-
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor(){
-    setupState(props.item, props.itemId, {itemDefaults: props.itemDefaults})
-}
 
 </script>
 

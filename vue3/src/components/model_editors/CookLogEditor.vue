@@ -33,7 +33,7 @@
 
 <script setup lang="ts">
 
-import {computed, onMounted, PropType, watch} from "vue";
+import {computed, PropType} from "vue";
 import {CookLog} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -47,7 +47,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<CookLog>('CookLog', emit)
+const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<CookLog>('CookLog', emit)
+initialize(props)
 
 // v-rating's v-model wants number|string|undefined; CookLog.rating is number|null|undefined
 const editingObjRating = computed<number | undefined>({
@@ -55,26 +56,7 @@ const editingObjRating = computed<number | undefined>({
     set: (v) => { editingObj.value.rating = v ?? null },
 })
 
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
-
 // object specific data (for selects/display)
-
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor() {
-    setupState(props.item, props.itemId, {itemDefaults: props.itemDefaults})
-}
 
 </script>
 

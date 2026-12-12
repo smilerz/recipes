@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent, nextTick, reactive } from 'vue'
 import { mount } from '@vue/test-utils'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { makeFood } from '@/__tests__/factories'
@@ -267,6 +267,56 @@ describe('useModelEditorFunctions', () => {
             await composable.deleteObject()
 
             expect(emit).toHaveBeenCalledWith('delete', expect.any(Object))
+        })
+    })
+
+    // every editor repeated the same three things: set up on mount, set up again when the item or id it is given changes, and what to do for
+    // its own fields. `initialize` is that once.
+    describe('initialize', () => {
+        function mountInitialized(props: Record<string, any>, options?: Record<string, any>) {
+            let result: ReturnType<typeof useModelEditorFunctions<Food>>
+            const wrapper = mount(defineComponent({
+                setup() {
+                    result = useModelEditorFunctions<Food>('Food', vi.fn())
+                    result.initialize(props as any, options)
+                    return {}
+                },
+                template: '<div/>',
+            }), {global: {plugins: [createPinia()]}})
+            return {result: result!, wrapper}
+        }
+
+        it('sets the editor up from the item it is given when it is mounted', async () => {
+            const {result} = mountInitialized({item: makeFood({name: 'Butter'}), itemId: undefined})
+            await nextTick()
+            await nextTick()
+            expect(result.editingObj.value.name).toBe('Butter')
+            expect(result.loading.value).toBe(false)
+        })
+
+        it('sets the editor up again when the item it is given changes', async () => {
+            const props = reactive({item: makeFood({name: 'Butter'}), itemId: undefined as number | undefined})
+            const {result} = mountInitialized(props)
+            await nextTick()
+            props.item = makeFood({name: 'Cheese'})
+            await nextTick()
+            await nextTick()
+            expect(result.editingObj.value.name).toBe('Cheese')
+        })
+
+        it('applies the item defaults to a new item', async () => {
+            const {result} = mountInitialized({item: null, itemId: undefined, itemDefaults: {name: 'Preset'}})
+            await nextTick()
+            await nextTick()
+            expect(result.editingObj.value.name).toBe('Preset')
+        })
+
+        it('passes the options of the editor on, for what its own fields need', async () => {
+            const newItemFunction = vi.fn()
+            mountInitialized({item: null, itemId: undefined}, {newItemFunction})
+            await nextTick()
+            await nextTick()
+            expect(newItemFunction).toHaveBeenCalledTimes(1)
         })
     })
 })

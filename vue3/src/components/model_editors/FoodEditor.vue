@@ -233,7 +233,7 @@
 
 <script setup lang="ts">
 
-import {computed, nextTick, onMounted, PropType, ref, watch} from "vue";
+import {computed, nextTick, PropType, ref, watch} from "vue";
 import {ApiApi, Food, Unit, UnitConversion} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -256,7 +256,6 @@ import {useI18n} from "vue-i18n";
 
 const {t} = useI18n()
 
-
 const props = defineProps({
     item: {type: {} as PropType<Food>, required: false, default: null},
     itemId: {type: [Number, String], required: false, default: undefined},
@@ -265,15 +264,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<Food>('Food', emit)
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
+const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<Food>('Food', emit)
 
 // object specific data (for selects/display)
 
@@ -402,23 +393,13 @@ const stopConversionsWatcher = watch(tab, (value, oldValue, onCleanup) => {
     }
 })
 
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor() {
-    setupState(props.item, props.itemId, {
+initialize(props, {
         newItemFunction: () => {
             editingObj.value.propertiesFoodAmount = 100
             editingObj.value.propertiesFoodUnit = (useUserPreferenceStore().defaultUnitObj != null) ? useUserPreferenceStore().defaultUnitObj! : {name: 'g'} as Unit
         },
         itemDefaults: props.itemDefaults,
     })
-}
-
 
 /**
  * saves the edited object in the database

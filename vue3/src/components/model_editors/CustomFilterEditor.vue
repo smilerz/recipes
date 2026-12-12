@@ -43,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import {computed, onMounted, PropType, watch} from "vue"
+import {computed, PropType} from "vue"
 import {CustomFilter} from "@/openapi"
 import {useI18n} from "vue-i18n"
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions"
@@ -62,7 +62,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<CustomFilter>('CustomFilter', emit)
+const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<CustomFilter>('CustomFilter', emit)
+initialize(props)
 
 const filterTypes = computed(() => [
     {value: 'RECIPE', label: t('Recipe')},
@@ -101,17 +102,6 @@ const hasUnknownKeys = computed(() => {
 
 defineExpose({sortOrder, hasUnknownKeys})
 
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
-
-onMounted(() => {
-    initializeEditor()
-})
-
-function initializeEditor() {
-    setupState(props.item, props.itemId, {itemDefaults: props.itemDefaults})
-}
 </script>
 
 <style scoped></style>

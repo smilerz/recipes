@@ -62,7 +62,7 @@
 
 <script setup lang="ts">
 
-import {onMounted, PropType, ref, watch} from "vue";
+import {PropType, ref} from "vue";
 import {ApiApi, Recipe, RecipeBook, RecipeBookEntry, User} from "@/openapi";
 import {VDataTableUpdateOptions} from "@/vuetify";
 
@@ -84,15 +84,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<RecipeBook>('RecipeBook', emit)
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
+const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<RecipeBook>('RecipeBook', emit)
 
 const {t} = useI18n()
 const tab = ref("book")
@@ -108,15 +100,7 @@ const tableHeaders = [
     {key: 'action', width: '1%', noBreak: true, align: 'end' as const},
 ]
 
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor() {
-    setupState(props.item, props.itemId, {
+initialize(props, {
         newItemFunction: () => {
             editingObj.value.shared = [] as User[]
             recipeBookEntries.value = []
@@ -126,7 +110,6 @@ function initializeEditor() {
         },
         itemDefaults: props.itemDefaults
     })
-}
 
 /**
  * add selected recipe into the book and client list
@@ -192,7 +175,6 @@ function restoreRecipeToBook(book: number, recipe: number, index: number) {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
     })
 }
-
 
 /**
  * load items from API whenever the table calls for it
