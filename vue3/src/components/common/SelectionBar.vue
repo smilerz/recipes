@@ -13,7 +13,7 @@
             </v-btn>
 
             <v-btn variant="text" class="text-none" :size="mobile ? 'small' : 'default'" append-icon="fa-solid fa-caret-down">
-                {{ $t('Select') }}
+                <span aria-live="polite">{{ $t('Select') }} ({{ selectedCount }})</span>
                 <v-menu activator="parent" close-on-content-click>
                     <v-list density="compact">
                         <v-list-item @click="emit('select-all')">
@@ -25,10 +25,6 @@
                     </v-list>
                 </v-menu>
             </v-btn>
-
-            <span :class="mobile ? 'text-body-small ml-1' : 'text-body-medium ml-2'" aria-live="polite">
-                {{ $t('Selected') }} {{ selectedCount }}
-            </span>
 
             <v-spacer />
 
