@@ -28,6 +28,13 @@ describe('SelectionBar', () => {
         expect(w.text()).toContain('7')
     })
 
+    it('puts the count in the Select button: Select (n)', () => {
+        const w = mountBar(5)
+        const menu = w.findAll('.v-btn').find(b => b.text().startsWith('Select'))!
+        expect(menu.text()).toBe('Select (5)')
+        expect(w.text()).not.toContain('Selected')
+    })
+
     it('renders an aria-live polite region for the count', () => {
         const w = mountBar(3)
         const live = w.find('[aria-live="polite"]')
