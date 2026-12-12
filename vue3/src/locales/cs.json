@@ -570,7 +570,6 @@
     "mealplan_autoinclude_related": "Přidat podobné recepty",
     "mealplan_autoinclude_related_desc": "Když je nákupní seznam vytvořen podle jídelníčku, přidat i položky z přidružených receptů.",
     "merge_confirmation": "Nahradit <i>{source}</i> za <i>{target}</i>",
-    "merge_selection": "Nahradit všechny výskyty {source} za vybraný {type}.",
     "merge_title": "Sloučit {type}",
     "min": "min",
     "ml": "mililitr [ml] (metrický systém, objem)",

@@ -650,7 +650,6 @@
     "mealplan_autoinclude_related": "Incluir Receitas Relacionadas",
     "mealplan_autoinclude_related_desc": "Ao adicionar um plano de refeições à lista de compras (manualmente ou automaticamente), inclua todas as receitas relacionadas.",
     "merge_confirmation": "Trocado <i>{source}</i> com <i>{target}</i>",
-    "merge_selection": "Trocar todas as ocorrências de {source} com {type}.",
     "merge_title": "Mesclar {type}",
     "min": "min",
     "ml": "mililitro [ml] (métrico, volume)",

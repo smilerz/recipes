@@ -982,7 +982,6 @@
   "mealplan_autoinclude_related": "Ajouter les recettes connexes",
   "mealplan_autoinclude_related_desc": "Lorsque vous ajoutez un plan de repas à la liste de courses (manuellement ou automatiquement), incluez toutes les recettes associées.",
   "merge_confirmation": "Remplacer <i>{source}</i> par <i>{target}</i>",
-  "merge_selection": "Remplacer toutes les occurrences de {source} par {type}.",
   "merge_title": "Fusionner {type}",
   "min": "min",
   "ml": "millilitre [ml] (métrique, volume)",

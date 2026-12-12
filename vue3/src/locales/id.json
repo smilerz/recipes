@@ -487,7 +487,6 @@
   "mealplan_autoinclude_related": "",
   "mealplan_autoinclude_related_desc": "",
   "merge_confirmation": "Ganti <i>{source}</i> dengan <i>{target}</i>",
-  "merge_selection": "Ganti semua kemunculan {source} dengan {type} yang dipilih.",
   "merge_title": "",
   "min": "min",
   "move_confirmation": "Pindahkan <i>{child}</i> ke induk<i>{parent}</i>",

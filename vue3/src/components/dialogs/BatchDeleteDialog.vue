@@ -1,15 +1,19 @@
 <template>
     <dialog-shell v-model="dialog"
+                  :dirty="excluded.length > 0 && !updatedItems.length"
                   max-width="600px"
                   :activator="props.activator"
                   :title="$t('delete_title', {type: $t(genericModel.model.localizationKey)})"
-                  :sub-title="itemNames"
                   :icon="genericModel.model.icon"
                   :loading="loading">
         {{ $t('BatchDeleteConfirm') }}
 
         <v-list>
-            <v-list-item border v-for="item in itemsToDelete">
+            <v-list-item v-for="item in itemsToDelete" :key="item.id">
+                <template #prepend>
+                    <v-checkbox-btn :model-value="!excluded.includes(item.id!)" :disabled="loading || updatedItems.includes(item)"
+                                    :aria-label="genericModel.getLabel(item)" @update:model-value="setIncluded(item, $event)"></v-checkbox-btn>
+                </template>
                 {{ genericModel.getLabel(item) }}
                 <template #append>
                     <v-icon icon="fa-solid fa-xmark" color="error" variant="tonal" v-if="failedItems.includes(item)"></v-icon>
@@ -26,7 +30,7 @@
         <p class="font-italic text-disabled">{{$t('BatchDeleteHelp')}}</p>
 
         <template #actions>
-            <v-btn color="error" @click="deleteAll()" :loading="loading">{{ $t('Delete_All') }}</v-btn>
+            <v-btn color="error" @click="deleteAll()" :loading="loading" :disabled="!chosen.length">{{ !excluded.length ? $t('Delete_All') : $t('Delete') }} ({{ chosen.length }})</v-btn>
         </template>
     </dialog-shell>
 </template>
@@ -53,15 +57,21 @@ const loading = ref(false)
 
 const genericModel = getGenericModelFromString(props.model, t) || getGenericModelFromString('Food', t) as GenericModel
 
-const itemNames = computed(() => props.items.map((i: EditorSupportedTypes) => genericModel.getLabel(i)).join(', '))
-
 const itemsToDelete = ref<EditorSupportedTypes[]>([])
 const failedItems = ref<EditorSupportedTypes[]>([])
 const updatedItems = ref<EditorSupportedTypes[]>([])
+// unchecked items stay in the list and are left alone
+const excluded = ref<number[]>([])
+
+function setIncluded(item: EditorSupportedTypes, included: boolean) {
+    excluded.value = included ? excluded.value.filter(id => id !== item.id) : [...excluded.value, item.id!]
+}
+const chosen = computed(() => itemsToDelete.value.filter(item => !excluded.value.includes(item.id!) && !updatedItems.value.includes(item)))
 
 watch(dialog, (newValue, oldValue) => {
     if(!oldValue && newValue){
         itemsToDelete.value = JSON.parse(JSON.stringify(props.items))
+        excluded.value = []
     }
 })
 
@@ -72,7 +82,7 @@ function deleteAll() {
     let promises: Promise<any>[] = []
     loading.value = true
 
-    itemsToDelete.value.forEach(item => {
+    chosen.value.forEach(item => {
         promises.push(genericModel.destroy(item.id!).then((r: any) => {
             updatedItems.value.push(item)
         }).catch((err: any) => {

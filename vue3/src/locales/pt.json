@@ -421,7 +421,6 @@
   "mealplan_autoinclude_related": "Adicionar receitas relacionadas",
   "mealplan_autoinclude_related_desc": "",
   "merge_confirmation": "Substituir <i>{source}</i> por <i>{target}</i>",
-  "merge_selection": "Substituir todas as ocorrências de {source} por {type}.",
   "merge_title": "Unir {type}",
   "min": "minimo",
   "move_confirmation": "Mover <i> {child}</i>para parente <i>{parent}</i>",

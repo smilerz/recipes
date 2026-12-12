@@ -982,7 +982,6 @@
   "mealplan_autoinclude_related": "Dodaj povezane recepte",
   "mealplan_autoinclude_related_desc": "Pri dodajanju načrta obrokov na nakupovalni seznam (ročno ali samodejno) vključi sestavine, ki so povezane z receptom.",
   "merge_confirmation": "Zamenjaj <i>{source}</i> z/s <i>{target}</i>",
-  "merge_selection": "Zamenjaj vse dogodke {source} z izbranim {type}.",
   "merge_title": "Združi {type}",
   "min": "min",
   "ml": "mililiter [ml] (metrično, volumen)",

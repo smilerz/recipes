@@ -773,7 +773,6 @@
   "mealplan_autoinclude_related": "增加相關食譜",
   "mealplan_autoinclude_related_desc": "將餐飲計劃（手動或自動）添加到購物清單時，包括所有相關食譜。",
   "merge_confirmation": "將 <i>{source}</i> 替換為 <i>{target}</i>",
-  "merge_selection": "將所有出現的 {source} 替換為 {type}。",
   "merge_title": "合併 {type}",
   "min": "分鐘",
   "ml": "毫升",

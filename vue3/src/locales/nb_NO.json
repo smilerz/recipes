@@ -624,7 +624,6 @@
     "mealplan_autoinclude_related": "Legg til relaterte oppskrifter",
     "mealplan_autoinclude_related_desc": "Når du legger en måltidsplan til handlelisten (manuelt eller automatisk), inkluder alle tilhørende oppskrifter.",
     "merge_confirmation": "Erstatt <i>{source}</i> med <i>{target}</i>",
-    "merge_selection": "Erstatt alle tilfeller av {source} med den valgte {type}.",
     "merge_title": "Slå sammen {type}",
     "min": "min",
     "move_confirmation": "Flytt <i>{child}</i> til forelder <i>{parent}</i>",

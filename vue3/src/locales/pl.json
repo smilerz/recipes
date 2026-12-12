@@ -982,7 +982,6 @@
   "mealplan_autoinclude_related": "Dodaj powiązane przepisy",
   "mealplan_autoinclude_related_desc": "Dodając plan posiłków do listy zakupów (ręcznie lub automatycznie), uwzględnij wszystkie powiązane przepisy.",
   "merge_confirmation": "Zamień <i>{source}</i> z <i>{target}</i>",
-  "merge_selection": "Zastąp wszystkie wystąpienia {source} wybranym {type}.",
   "merge_title": "Scal {type}",
   "min": "min",
   "ml": "mililitr [ml] (metryczny, objętość)",

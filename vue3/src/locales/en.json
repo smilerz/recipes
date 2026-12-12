@@ -1149,7 +1149,7 @@
   "mealplan_autoinclude_related": "Add Related Recipes",
   "mealplan_autoinclude_related_desc": "Deprecated: only used by the silent server-side add, which the app no longer uses. The shopping preview always lists related recipes and asks whether to make them.",
   "merge_confirmation": "Replace <i>{source}</i> with <i>{target}</i>",
-  "merge_selection": "Replace all occurrences of {source} with the selected {type}.",
+  "merge_checked": "Replace all occurrences of the checked items with the selected {type}.",
   "merge_title": "Merge {type}",
   "min": "min",
   "ml": "millilitre [ml] (metric, volume)",

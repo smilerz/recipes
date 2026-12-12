@@ -557,7 +557,6 @@
     "mealplan_autoinclude_related": "Kapcsolódó receptek hozzáadása",
     "mealplan_autoinclude_related_desc": "Amikor menütervet ad hozzá a bevásárlólistához (kézzel vagy automatikusan), vegye fel az összes kapcsolódó receptet.",
     "merge_confirmation": "",
-    "merge_selection": "A {source} minden előfordulását a kiválasztott {type} típusra cseréli.",
     "merge_title": "Összevonás {type}",
     "min": "min",
     "ml": "milliliter [ml] (metrikus, térfogat)",

@@ -580,7 +580,6 @@
     "mealplan_autoinclude_related": "Tilføj relaterede opskrifter",
     "mealplan_autoinclude_related_desc": "Når en madplan tilføjes til indkøbslisten (manuelt eller automatisk), inkluder alle relaterede opskrifter.",
     "merge_confirmation": "Erstat <i>{source}</i> med <i>{target}</i>",
-    "merge_selection": "Erstat alle forekomster af {source} med det valgte {target}.",
     "merge_title": "Sammenflet {type}",
     "min": "min",
     "ml": "milliliter [ml] (metrisk, volumen)",

@@ -550,7 +550,6 @@
   "mealplan_autoinclude_related": "Lisää Samankaltaisia Reseptejä",
   "mealplan_autoinclude_related_desc": "Kun lisäät ateriasuunnitelman ostoslistalle (manuaalisesti tai automaattisesti), sisällytä kaikki siihen liittyvät reseptit.",
   "merge_confirmation": "Korvaa <i>{source}</i> esiintymiset <i>{target}:lla</i>",
-  "merge_selection": "Korvaa kaikki {source} esiintymiset valitulla {type}:llä.",
   "merge_title": "Yhdistä {type}",
   "min": "minimi",
   "ml": "millimetri [ml] (metrinen, tilavuus)",

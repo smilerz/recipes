@@ -608,7 +608,6 @@
   "mealplan_autoinclude_related": "Afegir receptes relacionades",
   "mealplan_autoinclude_related_desc": "Si afegiu a un pla d'àpats a la llista de compres (de forma manual o automàticament), incloureu totes les receptes relacionades.",
   "merge_confirmation": "Reemplaça <i>{source}</i> amb <i>{target}</i>",
-  "merge_selection": "Reemplaça totes les ocurrències de {source} amb el {type} seleccionat.",
   "merge_title": "Unificar {type}",
   "min": "Mínim",
   "ml": "mil·lilitre [ml] (mètrica, volum)",

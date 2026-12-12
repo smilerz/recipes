@@ -982,7 +982,6 @@
   "mealplan_autoinclude_related": "Aggiungi ricette correlate",
   "mealplan_autoinclude_related_desc": "Quando aggiungi un piano alimentare alla lista della spesa (manualmente o automaticamente), includi tutte le ricette correlate.",
   "merge_confirmation": "Sostituisci <i>{source}</i> con <i>{target}</i>",
-  "merge_selection": "Sostituisci tutte le occorrenze di {source} con {type} selezionato.",
   "merge_title": "Unisci {type}",
   "min": "min",
   "ml": "millilitro [ml] (metrico, volume)",

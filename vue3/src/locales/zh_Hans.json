@@ -580,7 +580,6 @@
     "mealplan_autoinclude_related": "添加相关的食谱",
     "mealplan_autoinclude_related_desc": "将膳食计划（手动或自动）添加到购物清单时，包括所有相关食谱。",
     "merge_confirmation": "将 <i>{source}</i> 替换为 <i>{target}</i>",
-    "merge_selection": "将所有出现的 {source} 替换为 {type}。",
     "merge_title": "合并 {type}",
     "min": "分钟",
     "ml": "毫升【ml】（公制，体积）",

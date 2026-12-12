@@ -686,7 +686,6 @@
   "mealplan_autoinclude_related": "Dodajte srodne recepte",
   "mealplan_autoinclude_related_desc": "Kada dodajete plan obroka na popis za kupovinu (ručno ili automatski), uključite sve povezane recepte.",
   "merge_confirmation": "Zamijenite <i>{source}</i> s <i>{target}</i>",
-  "merge_selection": "Zamijeni sva pojavljivanja {source} s odabranom {type}.",
   "merge_title": "Spoji {type}",
   "min": "min",
   "ml": "mililitar [ml] (metrički, volumen)",

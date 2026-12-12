@@ -452,7 +452,6 @@
   "mealplan_autoinclude_related": "Добавете свързани рецепти",
   "mealplan_autoinclude_related_desc": "Когато добавяте план за хранене към списъка за пазаруване (ръчно или автоматично), включете всички свързани рецепти.",
   "merge_confirmation": "Заменете <i>{source}</i> с <i>{target}</i>",
-  "merge_selection": "Заменете всички срещания на {source} с избрания {type}.",
   "merge_title": "Обединяване на {type}",
   "min": "мин",
   "move_confirmation": "Преместване на <i>{child}</i> към родител <i>{parent}</i>",

@@ -982,7 +982,6 @@
   "mealplan_autoinclude_related": "Додати Пов'язані Рецепти",
   "mealplan_autoinclude_related_desc": "Додаючи меню до списку покупок (вручну або автоматично), додати всі повʼязані рецепти.",
   "merge_confirmation": "Замінити <i>{source}</i> на <i>{target}</i>",
-  "merge_selection": "Замінити всі згадування {source} згадуваннями {type}.",
   "merge_title": "Об'єднати {type}",
   "min": "хв",
   "ml": "мілілітр [мл] (метрична система, об'єм)",

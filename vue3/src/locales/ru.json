@@ -772,7 +772,6 @@
   "mealplan_autoinclude_related": "Добавить сопутствующие рецепты",
   "mealplan_autoinclude_related_desc": "При добавлении плана питания в список покупок (вручную или автоматически) включайте все связанные с ним рецепты.",
   "merge_confirmation": "Заменить <i>{source}</i> с <i>{target}</i>",
-  "merge_selection": "Замените все вхождения {source} выбранным {type}.",
   "merge_title": "Объединить {type}",
   "min": "мин",
   "ml": "миллилитр [мл] (метрическая единица, объём)",

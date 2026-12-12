@@ -617,7 +617,6 @@
     "mealplan_autoinclude_related": "Lägg till relaterade recept",
     "mealplan_autoinclude_related_desc": "När du lägger till en måltidsplan till inköpslistan (manuellt eller automatiskt), inkludera alla relaterade recept.",
     "merge_confirmation": "Ersätt <i>{source}</i> med <i>{target}</i>",
-    "merge_selection": "Ersätt alla förekomster av {source} med den valda {type}.",
     "merge_title": "Slå samman {type}",
     "min": "min",
     "ml": "milliliter [ml] (metrisk, volym)",

@@ -982,7 +982,6 @@
   "mealplan_autoinclude_related": "Voeg gerelateerde recepten toe",
   "mealplan_autoinclude_related_desc": "Voeg alle gerelateerde recepten van een maaltijdplan toe als een maaltijdplan aan de boodschappenlijst toegevoegd wordt (handmatig of automatisch).",
   "merge_confirmation": "Vervang <i>{source}</i> with <i>{target}</i>",
-  "merge_selection": "Vervang alle voorvallen van {source} door het type {type}.",
   "merge_title": "Voeg {type} samen",
   "min": "min",
   "ml": "milliliter [ml] (metrisch, volume)",

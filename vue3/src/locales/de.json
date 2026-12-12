@@ -878,7 +878,6 @@
   "mealplan_autoinclude_related": "Verwandte Rezepte hinzufügen",
   "mealplan_autoinclude_related_desc": "Wenn Sie einen Essensplan zur Einkaufsliste hinzufügen (manuell oder automatisch), fügen Sie alle zugehörigen Rezepte hinzu.",
   "merge_confirmation": "<i>{source}</i> durch <i>{target}</i> ersetzen",
-  "merge_selection": "Alle Vorkommnisse von {source} mit ausgewählten {type} ersetzen.",
   "merge_title": "{type} zusammenführen",
   "min": "min",
   "ml": "Milliliter [ml] (metrisch, Volumen)",

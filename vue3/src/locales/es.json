@@ -982,7 +982,6 @@
   "mealplan_autoinclude_related": "Añadir recetas relacionadas",
   "mealplan_autoinclude_related_desc": "Al añadir algo a la lista de la compra (manual o automáticamente), incluir todas las recetas relacionadas.",
   "merge_confirmation": "Reemplazar <i>{source}</i> con <i>{target}</i>",
-  "merge_selection": "Reemplaza todas las ocurrencias de {source} con el {type} seleccionado.",
   "merge_title": "Unificar {type}",
   "min": "Minutos",
   "ml": "mililitro [ml] (métrico, volumen)",
