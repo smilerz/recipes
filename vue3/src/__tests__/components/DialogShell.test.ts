@@ -5,7 +5,7 @@
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {h} from 'vue'
-import {mount} from '@vue/test-utils'
+import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {setTestDisplay} from '../testDisplay'
@@ -250,6 +250,22 @@ describe('DialogShell', () => {
             await w.vm.$nextTick()
             expect(closeCalls(w)).toHaveLength(0)
             expect(askedToDiscard(w)).toBe(true)
+        })
+
+        // a date field only takes what was typed when it is left: Escape from inside it must not close over that text
+        it('lets the focused field commit what was typed before deciding whether there is something to lose', async () => {
+            const w = mountShell({dirty: false}, {}, {...actions, default: '<input data-test="field"/>'})
+            document.body.appendChild(w.element)
+            const field = w.get('[data-test="field"]').element as HTMLInputElement
+            field.addEventListener('blur', () => { void w.setProps({dirty: true}) })
+            field.focus()
+
+            w.findComponent(VDialogStub).vm.$emit('update:modelValue', false)
+            await flushPromises()
+
+            expect(closeCalls(w)).toHaveLength(0)
+            expect(askedToDiscard(w)).toBe(true)
+            w.unmount()
         })
 
         it('closes once the discard is confirmed', async () => {
