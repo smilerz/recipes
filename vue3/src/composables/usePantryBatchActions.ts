@@ -27,12 +27,12 @@ export function usePantryBatchActions() {
         return {added, alreadyListed, failed}
     }
 
-    /** Move every selected lot that is not already at the location. */
     /** Save a change to a lot and put the answer into the listed lot: a large pantry takes seconds to reload. */
     async function save(api: ApiApi, lot: InventoryEntry, patch: PatchedInventoryEntry) {
         Object.assign(lot, await api.apiInventoryEntryPartialUpdate({id: lot.id!, patchedInventoryEntry: patch}))
     }
 
+    /** Move every selected lot that is not already at the location. */
     async function moveLots(lots: InventoryEntry[], location: InventoryLocation): Promise<{updated: number, failed: number}> {
         const api = new ApiApi()
         const toMove = lots.filter(l => l.inventoryLocation.id !== location.id)
@@ -50,5 +50,11 @@ export function usePantryBatchActions() {
         return {updated: ok, failed}
     }
 
-    return {addFoodsToShopping, moveLots, setLotsExpiry}
+    async function deleteLots(lots: InventoryEntry[]): Promise<{deleted: number, failed: number}> {
+        const api = new ApiApi()
+        const {ok, failed} = await settleAll(lots, lot => api.apiInventoryEntryDestroy({id: lot.id!}))
+        return {deleted: ok, failed}
+    }
+
+    return {addFoodsToShopping, moveLots, setLotsExpiry, deleteLots}
 }

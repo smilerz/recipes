@@ -104,6 +104,15 @@ describe('usePantryBatchActions', () => {
         })
     })
 
+    describe('deleteLots', () => {
+        it('deletes each lot and counts the ones that failed', async () => {
+            apiMock.apiInventoryEntryDestroy = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('boom'))
+            const result = await usePantryBatchActions().deleteLots([lot(1, 10), lot(2, 11)])
+            expect(apiMock.apiInventoryEntryDestroy.mock.calls).toEqual([[{id: 1}], [{id: 2}]])
+            expect(result).toEqual({deleted: 1, failed: 1})
+        })
+    })
+
     describe('setLotsExpiry', () => {
         it('patches only expires, at local noon of the picked day', async () => {
             apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue({})

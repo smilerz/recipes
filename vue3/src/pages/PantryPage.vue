@@ -46,6 +46,7 @@
             </v-card-text>
         </v-card>
 
+        <action-confirm-dialog ref="deleteDialog"></action-confirm-dialog>
         <pantry-batch-dialog v-model="batchDialog" :mode="batchMode" :count="selected.length" @confirm="onBatchConfirm"></pantry-batch-dialog>
         <pantry-booking-dialog v-model="addDialog" booking-mode="add" @update="entryTable?.load()"></pantry-booking-dialog>
 
@@ -64,6 +65,7 @@ import StockUpDialog from "@/components/dialogs/StockUpDialog.vue";
 import UseUpDialog from "@/components/dialogs/UseUpDialog.vue";
 import InventoryQuickAddDialog from "@/components/dialogs/InventoryQuickAddDialog.vue";
 import PantryBatchDialog from "@/components/dialogs/PantryBatchDialog.vue";
+import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
 import PantryBookingDialog from "@/components/dialogs/PantryBookingDialog.vue";
 import SelectionBar from "@/components/common/SelectionBar.vue";
 import {computed, ref, watch} from "vue";
@@ -145,6 +147,21 @@ async function batchAddToShopping() {
     finishBatch(added + alreadyListed, failed, t('PantryBatchShopping', {added, listed: alreadyListed}))
 }
 
+const deleteDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
+
+/** Delete the selected lots, after a list of them in which any can be unticked to keep it. */
+async function batchDelete() {
+    const lots = selected.value
+    const confirmed = await deleteDialog.value?.open({
+        title: t('Delete'), message: t('PantryDeleteConfirm'), selectable: true, confirmLabel: t('Delete'), confirmColor: 'error',
+        entries: lots.map(lot => ({id: lot.id!, text: lot.food.name, subtext: [lot.amount, lot.unit?.name, lot.inventoryLocation.name].filter(Boolean).join(' · ')})),
+    })
+    if (!confirmed) return
+    const ticked = deleteDialog.value!.selectedEntryIds
+    const {deleted, failed} = await usePantryBatchActions().deleteLots(lots.filter(lot => ticked.includes(lot.id!)))
+    finishBatch(deleted, failed, t('PantryBatchDeleted', {count: deleted}))
+}
+
 async function onBatchConfirm(value: InventoryLocation | Date | null) {
     batchDialog.value = false
     const batch = usePantryBatchActions()
@@ -158,6 +175,7 @@ const batchActions = computed(() => [
     {key: 'shopping', labelKey: 'AddToShopping', icon: '$shopping', run: batchAddToShopping},
     {key: 'move', labelKey: 'Move', icon: 'fa-solid fa-location-dot', run: () => openBatchDialog('location')},
     {key: 'expiry', labelKey: 'Expires', icon: 'fa-solid fa-calendar-day', run: () => openBatchDialog('expires')},
+    {key: 'delete', labelKey: 'Delete', icon: '$delete', danger: true, run: batchDelete},
 ].map(a => ({...a, disabled: !selected.value.length})))
 
 const addDialog = ref(false)

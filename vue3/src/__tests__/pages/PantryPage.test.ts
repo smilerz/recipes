@@ -24,11 +24,11 @@ vi.mock('@/composables/useInventoryActions', () => ({
     useInventoryActions: () => ({quickAddToInventory}),
 }))
 
-const {addFoodsToShopping, moveLots, setLotsExpiry, addMessage, selectAll, tableLoad} = vi.hoisted(() => ({
-    addFoodsToShopping: vi.fn(), moveLots: vi.fn(), setLotsExpiry: vi.fn(), addMessage: vi.fn(), selectAll: vi.fn(), tableLoad: vi.fn(),
+const {addFoodsToShopping, moveLots, setLotsExpiry, deleteLots, addMessage, selectAll, tableLoad} = vi.hoisted(() => ({
+    addFoodsToShopping: vi.fn(), moveLots: vi.fn(), setLotsExpiry: vi.fn(), deleteLots: vi.fn(), addMessage: vi.fn(), selectAll: vi.fn(), tableLoad: vi.fn(),
 }))
 vi.mock('@/composables/usePantryBatchActions', () => ({
-    usePantryBatchActions: () => ({addFoodsToShopping, moveLots, setLotsExpiry}),
+    usePantryBatchActions: () => ({addFoodsToShopping, moveLots, setLotsExpiry, deleteLots}),
 }))
 vi.mock('@/stores/MessageStore', async (imp) => ({
     ...(await imp<any>()),
@@ -141,6 +141,7 @@ describe('PantryPage — select mode and batch actions', () => {
         addFoodsToShopping.mockReset()
         moveLots.mockReset()
         setLotsExpiry.mockReset()
+        deleteLots.mockReset()
         addMessage.mockReset()
         selectAll.mockReset()
         tableLoad.mockReset()
@@ -150,7 +151,10 @@ describe('PantryPage — select mode and batch actions', () => {
         window.innerWidth = originalWidth
     })
 
-    const lots = [{id: 1, food: {id: 10, name: 'Flour'}}, {id: 2, food: {id: 11, name: 'Salt'}}]
+    const lots = [
+        {id: 1, food: {id: 10, name: 'Flour'}, amount: 1, inventoryLocation: {id: 1, name: 'Shelf'}},
+        {id: 2, food: {id: 11, name: 'Salt'}, amount: 2, inventoryLocation: {id: 1, name: 'Shelf'}},
+    ]
 
     async function mountInSelectMode(selected: any[] = lots) {
         const w = mountPage()
@@ -246,6 +250,23 @@ describe('PantryPage — select mode and batch actions', () => {
         await flushPromises()
 
         expect(addMessage.mock.calls[0][0]).toBe('warning')
+        w.unmount()
+    })
+
+    it('deletes only the lots still ticked in the confirmation', async () => {
+        deleteLots.mockResolvedValue({deleted: 1, failed: 0})
+        const w = await mountInSelectMode()
+
+        await w.find('[data-test="batch-delete"]').trigger('click')
+        await flushPromises()
+        const confirm = w.findComponent({name: 'ActionConfirmDialog'}).vm as any
+        confirm.toggleEntry({id: 2})
+        confirm.confirm()
+        await flushPromises()
+
+        expect(deleteLots).toHaveBeenCalledWith([lots[0]])
+        expect(addMessage).toHaveBeenCalled()
+        expect(tableLoad).toHaveBeenCalled()
         w.unmount()
     })
 
