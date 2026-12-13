@@ -8,7 +8,7 @@ import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 
 const guards: Array<() => unknown> = []
-vi.mock('vue-router', () => ({onBeforeRouteLeave: (fn: () => unknown) => { guards.push(fn) }}))
+vi.mock('vue-router', () => ({onBeforeRouteLeave: (fn: () => unknown) => { guards.push(fn) }, onBeforeRouteUpdate: () => {}}))
 
 import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 
@@ -31,15 +31,15 @@ function mountBar(props: Record<string, unknown> = {}) {
 describe('SettingsSaveBar', () => {
     beforeEach(() => { guards.length = 0; answer = true })
 
-    it('has Save disabled and says nothing while there is nothing to save', () => {
+    it('has Save disabled while there is nothing to save', () => {
         const w = mountBar()
         expect(w.get('button').attributes('disabled')).toBeDefined()
-        expect(w.text()).not.toContain('unsaved')
     })
 
-    it('has Save enabled and says there are unsaved changes once something changed, and Save asks the section to save', async () => {
+    it('has Save enabled once something changed, shown by the button alone, and Save asks the section to save', async () => {
         const w = mountBar({dirty: true})
-        expect(w.text()).toContain('unsaved')
+        expect(w.text()).not.toContain('unsaved')
+        expect(w.get('button').attributes('disabled')).toBeUndefined()
         await w.get('button').trigger('click')
         expect(w.emitted('save')).toHaveLength(1)
     })

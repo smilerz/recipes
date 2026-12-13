@@ -64,7 +64,7 @@
         </v-card-text>
     </v-card>
 
-
+    <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 </template>
 
 <script setup lang="ts">
@@ -76,6 +76,8 @@ import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import {VDateInput} from 'vuetify/components'
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
+import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
+import {useLeaveGuard} from "@/composables/useLeaveGuard";
 
 const props = defineProps({
     recipe: {
@@ -136,7 +138,12 @@ function resetForm() {
     newCookLog.value.servings = props.servings
     newCookLog.value.createdAt = new Date()
     newCookLog.value.recipe = props.recipe.id!
+    untouched.value = snapshot()
 }
+
+const snapshot = () => JSON.stringify([newCookLog.value.comment ?? '', newCookLog.value.rating ?? null, newCookLog.value.servings, newCookLog.value.createdAt])
+const untouched = ref('')
+const {confirmDialog} = useLeaveGuard(() => untouched.value !== '' && snapshot() !== untouched.value)
 
 /**
  * create new cook log in database
