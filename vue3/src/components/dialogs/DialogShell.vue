@@ -42,7 +42,7 @@ import {VBottomSheet, VDialog} from 'vuetify/components'
  * The card is what scrolls, and the shell hands it to the header and footer bars, which pin to it and, on mobile, step aside while the
  * content scrolls (see ScrollChromeBar). Everything else a v-dialog takes (activator, max-width, persistent, ...) is passed through.
  */
-import {computed, PropType, provide, ref, useAttrs, useSlots} from 'vue'
+import {nextTick, computed, PropType, provide, ref, useAttrs, useSlots} from 'vue'
 import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
 import DialogActions from '@/components/dialogs/DialogActions.vue'
 import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
@@ -82,10 +82,30 @@ const discardDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
 const open = computed({
     get: () => dialog.value,
     set: (value: boolean) => {
-        if (!value && props.dirty) askToDiscard()
-        else dialog.value = value
+        if (value) dialog.value = value
+        else requestClose()
     },
 })
+
+// some fields (a date) only take what was typed once they are left, so leave the field before deciding whether there is something to lose
+function requestClose() {
+    const field = document.activeElement
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+        field.blur()
+        nextTick(closeOrAsk)
+    } else {
+        closeOrAsk()
+    }
+}
+
+async function closeOrAsk() {
+    if (!props.dirty) {
+        dialog.value = false
+        return
+    }
+    await nextTick()
+    askToDiscard()
+}
 
 async function askToDiscard() {
     const discard = await discardDialog.value?.open({title: t('Confirm'), message: t('WarnPageLeave'), confirmLabel: t('Confirm'), confirmColor: 'warning'})

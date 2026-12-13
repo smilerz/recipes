@@ -1,4 +1,4 @@
-import {ApiApi, type InventoryEntry, type InventoryLocation} from '@/openapi'
+import {ApiApi, type InventoryEntry, type InventoryLocation, type PatchedInventoryEntry} from '@/openapi'
 import {useShoppingActions} from '@/composables/useShoppingActions'
 
 /** Run one call per item without letting a single failure stop the rest; returns how many succeeded/failed. */
@@ -28,11 +28,16 @@ export function usePantryBatchActions() {
     }
 
     /** Move every selected lot that is not already at the location. */
+    /** Save a change to a lot and put the answer into the listed lot: a large pantry takes seconds to reload. */
+    async function save(api: ApiApi, lot: InventoryEntry, patch: PatchedInventoryEntry) {
+        Object.assign(lot, await api.apiInventoryEntryPartialUpdate({id: lot.id!, patchedInventoryEntry: patch}))
+    }
+
     async function moveLots(lots: InventoryEntry[], location: InventoryLocation): Promise<{updated: number, failed: number}> {
         const api = new ApiApi()
         const toMove = lots.filter(l => l.inventoryLocation.id !== location.id)
         const {ok, failed} = await settleAll(toMove, lot =>
-            api.apiInventoryEntryPartialUpdate({id: lot.id!, patchedInventoryEntry: {inventoryLocation: location}}))
+            save(api, lot, {inventoryLocation: location}))
         return {updated: ok, failed}
     }
 
@@ -41,7 +46,7 @@ export function usePantryBatchActions() {
         const api = new ApiApi()
         const expires = date ? new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12) : null
         const {ok, failed} = await settleAll(lots, lot =>
-            api.apiInventoryEntryPartialUpdate({id: lot.id!, patchedInventoryEntry: {expires}}))
+            save(api, lot, {expires}))
         return {updated: ok, failed}
     }
 
