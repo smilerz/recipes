@@ -69,7 +69,10 @@
     <v-container v-if="genericModel.model" class="pt-0">
         <!-- the head of the page: Back, the title and the actions (the selection bar replaces them in select mode), the search and filter
              toolbar and the filter chips, in one bar that steps aside while the page scrolls down -->
-        <v-row>
+        <state-block v-if="pastEnd" state="empty" data-test="past-end" :message="$t('No_Results')">
+            <v-btn variant="tonal" prepend-icon="$reset" @click="loadItems({page: 1, itemsPerPage: pageSize})">{{ $t('First') }}</v-btn>
+        </state-block>
+        <v-row v-else>
             <v-col>
                 <model-list-mobile-view
                     v-if="useMobileList"
@@ -227,6 +230,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 
 
 import {computed, h, onBeforeMount, provide, ref, shallowRef, toRef, triggerRef, watch, type Ref} from "vue";
@@ -647,13 +651,16 @@ onBeforeMount(() => {
 /** Reload after a mutation (delete, merge, edit) — clears tree cache so re-expand shows fresh data */
 function reloadAfterMutation() {
     clearTreeState()
-    loadItems({page: page.value, itemsPerPage: pageSize.value, search: query.value})
+    loadItems({page: page.value, itemsPerPage: pageSize.value, search: query.value}, true)
     loadStats()
 }
 
 let latestLoad = 0
+/** the address asks for a page the list does not have */
+const pastEnd = ref(false)
 
-function loadItems(options: VDataTableUpdateOptions) {
+/** `afterTask` — the reload after a delete or a merge, which steps back on its own if it emptied the page */
+function loadItems(options: VDataTableUpdateOptions, afterTask = false) {
     loading.value = true
     selectedItems.value = []
 
@@ -684,6 +691,7 @@ function loadItems(options: VDataTableUpdateOptions) {
     const load = ++latestLoad
     genericModel.value.list(listParams).then((r: any) => {
         if (load !== latestLoad) return // a newer search or page is on its way: this answer is out of date
+        pastEnd.value = false
         rawItems.value = r.results
         itemCount.value = r.count
     }).finally(() => {
@@ -693,7 +701,8 @@ function loadItems(options: VDataTableUpdateOptions) {
         if (load !== latestLoad) return
         // the page number comes from the URL, so it can point past the end of the list (a bookmark, a reload, an emptied last page)
         if (err?.response?.status === 404 && options.page > 1) {
-            loadItems({...options, page: 1})
+            if (afterTask) loadItems({...options, page: 1})
+            else pastEnd.value = true
             return
         }
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

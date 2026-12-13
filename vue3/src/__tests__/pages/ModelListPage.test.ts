@@ -290,7 +290,7 @@ describe('ModelListPage', () => {
         beforeEach(() => addError.mockClear())
         const notFound = () => Object.assign(new Error('Not Found'), {response: {status: 404}})
 
-        it('loads page 1 instead, without an error message', async () => {
+        it('says there is nothing on that page, offering the first one, without an error message', async () => {
             routeQueryOverrides['page'] = 3
             mockList.mockImplementation((params: any) => params.page > 1 ? Promise.reject(notFound()) : Promise.resolve({results: [], count: 0}))
             const wrapper = mountPage(ModelListPage, {props: {model: 'Food'}})
@@ -298,9 +298,30 @@ describe('ModelListPage', () => {
             ;(wrapper.vm as any).loadItems({page: 3})
             await flushPromises()
 
-            expect(mockList.mock.calls.map((c: any[]) => c[0]?.page)).toEqual([3, 1])
-            expect(routeQueryRefs['page'].value).toBe(1)
+            const block = wrapper.get('[data-test="past-end"]')
             expect(addError).not.toHaveBeenCalled()
+            mockList.mockClear()
+
+            await block.get('button').trigger('click')
+            await flushPromises()
+
+            expect(mockList.mock.calls.map((c: any[]) => c[0]?.page)).toEqual([1])
+            expect(wrapper.find('[data-test="past-end"]').exists()).toBe(false)
+        })
+
+        // deleting the last item of the last page is not the user asking for a page that is not there
+        it('steps back to page 1 on its own after a task emptied the page', async () => {
+            routeQueryOverrides['page'] = 3
+            const wrapper = mountPage(ModelListPage, {props: {model: 'Food'}})
+            await flushPromises()
+            mockList.mockClear()
+            mockList.mockImplementation((params: any) => params.page > 1 ? Promise.reject(notFound()) : Promise.resolve({results: [], count: 0}))
+
+            ;(wrapper.vm as any).reloadAfterMutation()
+            await flushPromises()
+
+            expect(mockList.mock.calls.map((c: any[]) => c[0]?.page)).toEqual([3, 1])
+            expect(wrapper.find('[data-test="past-end"]').exists()).toBe(false)
         })
 
         it('still reports a 404 for page 1, and does not ask again', async () => {
