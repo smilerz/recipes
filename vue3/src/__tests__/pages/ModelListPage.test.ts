@@ -142,11 +142,14 @@ describe('ModelListPage', () => {
         try {
             routeQueryOverrides['query'] = 'vodka'
             mockList.mockResolvedValue({results: [{id: 1, name: 'A'}], count: 2854})
-            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs: { SelectionBar: { props: ['matching'], template: '<div/>' } } } })
+            await flushPromises()
+            ;(wrapper.vm as any).loadItems({page: 1, itemsPerPage: 25})
             await flushPromises()
             ;(wrapper.vm as any).selectMode = true
             await flushPromises()
 
+            expect((wrapper.vm as any).itemCount).toBe(2854)
             expect(wrapper.findComponent(SelectionBar).props('matching')).toBe(0)
         } finally {
             delete model.isPaginated
