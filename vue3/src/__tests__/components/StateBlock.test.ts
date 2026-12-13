@@ -32,6 +32,12 @@ describe('StateBlock', () => {
         expect(mountBlock({state: 'error', message: 'Could not reach the server'}).text()).toBe('Could not reach the server')
     })
 
+    // words alone on a bare page do not read as a state: a not found and an error always have their picture
+    it('draws an icon for a not found and an error that are given none', () => {
+        expect(mountBlock({state: 'notfound'}).find('.v-icon').exists()).toBe(true)
+        expect(mountBlock({state: 'error'}).find('.v-icon').exists()).toBe(true)
+    })
+
     it('adds a hint under the message, an icon above it, and the way out in the slot', () => {
         const w = mountBlock({state: 'empty', message: 'No recipes match', hint: 'Try fewer filters', icon: 'fa-solid fa-utensils'}, {default: () => h('button', {class: 'way-out'}, 'Reset')})
         expect(w.text()).toContain('Try fewer filters')

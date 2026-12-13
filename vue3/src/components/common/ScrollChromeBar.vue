@@ -1,10 +1,10 @@
 <template>
     <slot v-if="!props.active"></slot>
-    <div v-else ref="root" class="chrome-bar" :style="rootStyle" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--settling': settling, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage, 'chrome-bar--on-background': props.tone === 'background', 'chrome-bar--at-edge': atEdge, 'chrome-bar--bare': props.bare}]">
+    <div v-else ref="root" class="chrome-bar" :style="rootStyle" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--settling': settling, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage, 'chrome-bar--on-background': props.tone === 'background', 'chrome-bar--at-edge': atEdge}]">
         <div ref="inner" class="chrome-bar__inner" :style="innerStyle">
             <slot></slot>
         </div>
-        <scroll-peek-button v-if="collapsible && !props.bare" :edge="props.edge" :shown="collapsed" @click="open"></scroll-peek-button>
+        <scroll-peek-button v-if="collapsible" aria-expanded="false" :edge="props.edge" :shown="collapsed" @click="open"></scroll-peek-button>
     </div>
 </template>
 
@@ -34,8 +34,6 @@ const props = defineProps({
     active: {type: Boolean, default: true},
     /** what the bar is painted as: a surface (over a card), or the page (a bar over a transparent list on the page) */
     tone: {type: String as () => 'surface' | 'background', default: 'surface'},
-    /** nothing is drawn around the content (a floating button): no surface, no divider, no small button; only the content takes taps */
-    bare: {type: Boolean, default: false},
 })
 
 const {mobile} = useDisplay()
@@ -62,7 +60,7 @@ const rootStyle = computed(() => (props.edge === 'bottom' && onPage.value && bot
 const innerStyle = computed(() => (hidden.value > 0 ? {transform: `translateY(${props.edge === 'top' ? -hidden.value : hidden.value}px)`} : undefined))
 
 // the app gives its navigation a peek button of its own only on a page where no bar at the bottom has one
-const countsAsBottomButton = computed(() => collapsible.value && !props.bare && props.edge === 'bottom' && onPage.value)
+const countsAsBottomButton = computed(() => collapsible.value && props.edge === 'bottom' && onPage.value)
 watch(countsAsBottomButton, counts => pageBottomButtons.value += counts ? 1 : -1)
 onBeforeUnmount(() => {
     if (countsAsBottomButton.value) pageBottomButtons.value--
@@ -142,17 +140,6 @@ function open() {
 .chrome-bar--at-edge,
 .chrome-bar--at-edge .chrome-bar__inner {
     transition: none !important;
-}
-
-/* a floating button: the bar draws nothing, and the empty space around the button lets taps through to the page */
-.chrome-bar--bare .chrome-bar__inner {
-    background: transparent;
-    box-shadow: none !important;
-    pointer-events: none;
-}
-
-.chrome-bar--bare .chrome-bar__inner > * {
-    pointer-events: auto;
 }
 
 /* over the page, not a card */

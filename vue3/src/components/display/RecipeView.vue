@@ -168,13 +168,11 @@
         </v-card>
 
         <!-- on a phone a step's ingredients are above its instructions, out of view while they are read: a button brings them back in a sheet. It
-             follows the scroll like the bars, and goes with the steps (it scrolls off after the last one) -->
+             stays while the steps are read, and goes with them (it scrolls off after the last one) -->
         <template v-if="mobile && hasStepIngredients && !useUserPreferenceStore().isPrintMode">
             <scroll-floating-bar>
-                <div class="d-flex justify-end pa-3">
-                    <v-btn data-test="step-ingredients-button" icon="fa-solid fa-list-ul" color="primary" size="large" elevation="4"
-                           :aria-label="$t('Ingredients')" :title="$t('Ingredients')" @click="ingredientsSheet = true"></v-btn>
-                </div>
+                <scroll-peek-button edge="bottom" shown data-test="step-ingredients-button" icon="fa-solid fa-list-ul" :label="$t('Ingredients')"
+                                    @click="ingredientsSheet = true"></scroll-peek-button>
             </scroll-floating-bar>
             <step-ingredients-sheet v-model="ingredientsSheet" v-model:step-index="currentStep" :steps="recipe.steps" :ingredient-factor="ingredientFactor"
                                     @scale="(factor: number) => {servings = (recipe.servings ?? 1) * factor}"></step-ingredients-sheet>
@@ -245,6 +243,7 @@ import RecipeContextMenu from "@/components/inputs/RecipeContextMenu.vue";
 import RecipeQuickActionBar from "@/components/display/RecipeQuickActionBar.vue";
 import StepIngredientsSheet from "@/components/display/StepIngredientsSheet.vue";
 import ScrollFloatingBar from "@/components/common/ScrollFloatingBar.vue";
+import ScrollPeekButton from "@/components/common/ScrollPeekButton.vue";
 import {useCurrentStep} from "@/composables/useCurrentStep";
 import RecipePlannedChip from "@/components/display/RecipePlannedChip.vue";
 import KeywordsComponent from "@/components/display/KeywordsBar.vue";

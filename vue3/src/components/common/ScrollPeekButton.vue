@@ -1,13 +1,17 @@
 <template>
-    <v-btn class="chrome-bar__compact" :class="[`chrome-bar__compact--${props.edge}`, {'scroll-peek--shown': props.shown}]" icon="$more" width="56" height="32" rounded="pill" elevation="3"
-           :aria-label="$t('More')" :title="$t('More')" aria-expanded="false" :tabindex="props.shown ? 0 : -1"></v-btn>
+    <v-btn class="chrome-bar__compact" :class="[`chrome-bar__compact--${props.edge}`, {'scroll-peek--shown': props.shown}]" :icon="props.icon" width="56" height="32" rounded="pill" elevation="3"
+           :aria-label="props.label || $t('More')" :title="props.label || $t('More')" :tabindex="props.shown ? 0 : -1"></v-btn>
 </template>
 
 <script setup lang="ts">
-/** The small button left where a bar has stepped aside: it brings the bar back. Its host places it and says when it shows. */
+/** The small light button that floats over content: by default the one left where a bar has stepped aside, to bring it back. Its host
+ * places it and says when it shows. */
 const props = defineProps({
     edge: {type: String as () => 'top' | 'bottom', required: true},
     shown: {type: Boolean, default: false},
+    icon: {type: String, default: '$more'},
+    /** what it opens, when that is not the bar */
+    label: {type: String, default: ''},
 })
 </script>
 

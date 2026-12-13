@@ -1,19 +1,16 @@
 <template>
-    <!-- the slot takes no room: it sticks to the bottom of the page (above the app's bottom bar) and the bar hangs up from it, so it neither pushes
-         the content nor leaves a gap at the end of the page -->
+    <!-- the slot takes no room: it sticks to the bottom of the page (above the app's bottom bar) and what it holds hangs up from it, so it
+         neither pushes the content nor leaves a gap at the end of the page -->
     <div class="scroll-floating-slot">
-        <scroll-chrome-bar edge="bottom" bare>
-            <slot></slot>
-        </scroll-chrome-bar>
+        <slot></slot>
     </div>
 </template>
 
 <script setup lang="ts">
 /**
- * A floating button at the bottom of a page that follows the scroll like the bars: out of the way as the page scrolls down, back as it scrolls
- * up, with nothing drawn around it. Put it at the end of the page's container; give it a row that aligns the button (the bar is full width).
+ * A small floating button at the bottom of a page, there for as long as the content it belongs to: it goes with that content as it scrolls
+ * off. Put it at the end of the content's container; the button places itself (see ScrollPeekButton).
  */
-import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 </script>
 
 <style scoped>
@@ -24,10 +21,9 @@ import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
     z-index: 3;
 }
 
-.scroll-floating-slot :deep(.chrome-bar) {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
+/* at the right: the navigation's own small button has the left */
+.scroll-floating-slot :deep(.chrome-bar__compact) {
+    left: auto;
+    right: 12px;
 }
 </style>

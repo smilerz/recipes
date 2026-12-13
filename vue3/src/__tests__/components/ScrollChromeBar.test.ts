@@ -90,16 +90,6 @@ describe('ScrollChromeBar', () => {
     })
 
     // a bar that is only a floating button: nothing is drawn around it, and it has no small button to open it (it is what is hidden)
-    it('can be bare: no surface of its own and no small button', () => {
-        setTestDisplay(MOBILE) // the small button is a phone's
-        const bare = mountBar({edge: 'bottom', bare: true})
-        expect(bare.get('.chrome-bar').classes()).toContain('chrome-bar--bare')
-        expect(bare.find('.chrome-bar__compact').exists()).toBe(false)
-
-        const plain = mountBar({edge: 'bottom'})
-        expect(plain.get('.chrome-bar').classes()).not.toContain('chrome-bar--bare')
-        expect(plain.find('.chrome-bar__compact').exists()).toBe(true)
-    })
 
     it('wraps its content in a bar on the edge it is given', () => {
         expect(mountBar({edge: 'top'}).find('.chrome-bar--top .content').exists()).toBe(true)

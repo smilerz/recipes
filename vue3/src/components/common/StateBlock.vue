@@ -1,7 +1,7 @@
 <template>
     <div class="state-block text-center" :class="[props.inline ? 'state-block--inline pa-3' : 'pa-8', `state-block--${props.state}`]">
         <v-progress-circular v-if="props.state === 'loading'" indeterminate color="primary" :size="props.inline ? 24 : undefined" :width="props.inline ? 2 : undefined"></v-progress-circular>
-        <v-icon v-else-if="props.icon" :icon="props.icon" size="48" class="mb-3 text-medium-emphasis"></v-icon>
+        <v-icon v-else-if="picture" :icon="picture" size="48" class="mb-3 text-medium-emphasis"></v-icon>
         <div v-if="text" :class="props.state === 'empty' ? 'text-medium-emphasis' : 'text-title-large'">{{ text }}</div>
         <div v-if="props.hint" class="text-body-medium text-medium-emphasis mt-1">{{ props.hint }}</div>
         <div v-if="$slots.default" class="mt-4"><slot></slot></div>
@@ -27,6 +27,9 @@ const props = defineProps({
 })
 
 const {t} = useI18n()
+
+const DEFAULT_ICONS: Record<string, string> = {notfound: 'fa-solid fa-magnifying-glass', error: 'fa-solid fa-triangle-exclamation'}
+const picture = computed(() => props.icon || DEFAULT_ICONS[props.state] || '')
 
 const text = computed(() => {
     if (props.message) return props.message

@@ -112,7 +112,7 @@
                 </v-bottom-sheet>
             </v-btn>
         </v-bottom-navigation>
-        <scroll-peek-button v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode" data-test="nav-peek" class="app-nav-peek d-print-none"
+        <scroll-peek-button v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode" data-test="nav-peek" class="app-nav-peek d-print-none" aria-expanded="false"
                             edge="bottom" :shown="bottomNavCollapsed && pageBottomButtons === 0" @click="openBottomNav"></scroll-peek-button>
 
         <v-snackbar-queued

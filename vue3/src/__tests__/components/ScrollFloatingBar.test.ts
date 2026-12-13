@@ -28,22 +28,21 @@ afterEach(() => {
 })
 
 describe('ScrollFloatingBar', () => {
-    it('is a bare bar at the bottom, in a slot that takes no room', () => {
+    it('is a slot at the bottom of the page that takes no room', () => {
         const w = mountFloating()
 
-        expect(w.get('.scroll-floating-slot .chrome-bar--bottom.chrome-bar--bare .fab').text()).toBe('Ingredients')
+        expect(w.get('.scroll-floating-slot .fab').text()).toBe('Ingredients')
         w.unmount()
     })
 
-    it('goes out of the way as the page scrolls down and comes back as it scrolls up', async () => {
+    // it is the only way to what it opens: hidden while scrolling down, it was gone by the second step
+    it('stays as the page scrolls down', async () => {
         const w = mountFloating()
-        const bar = () => w.get('.chrome-bar')
 
         await scrollTo(300)
-        expect(bar().classes()).toContain('chrome-bar--collapsed')
 
-        await scrollTo(200)
-        expect(bar().classes()).not.toContain('chrome-bar--collapsed')
+        expect(w.find('.chrome-bar--collapsed').exists()).toBe(false)
+        expect(w.find('.fab').exists()).toBe(true)
         w.unmount()
     })
 })
