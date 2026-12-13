@@ -135,6 +135,18 @@ describe('ModelListPage', () => {
         expect((wrapper.vm as any).selectedItems.map((i: any) => i.id)).toEqual([1, 2, 3])
     })
 
+    // fuzzy search only re-orders: "everything that matches" a typed search would be everything there is
+    it('does not offer everything that matches while a search is typed', async () => {
+        routeQueryOverrides['query'] = 'vodka'
+        mockList.mockResolvedValue({results: [{id: 1, name: 'A'}], count: 2854})
+        const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+        await flushPromises()
+        ;(wrapper.vm as any).selectMode = true
+        await flushPromises()
+
+        expect(wrapper.findComponent(SelectionBar).props('matching')).toBe(0)
+    })
+
     // The route string is whatever the URL says (/list/food as well as /list/Food); the model it resolves to is what decides
     // which batch dialog is rendered. A lowercase URL used to leave Batch Edit silently doing nothing.
     it.each(['Food', 'food', 'FOOD'])('renders the Batch Edit Food dialog for the route /list/%s', async (route) => {

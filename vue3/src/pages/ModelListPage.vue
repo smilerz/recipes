@@ -9,7 +9,7 @@
                     :actions="selectionActions"
                     @close="exitSelectMode"
                     @select-all="selectedItems = items.filter(i => !i._isLoadMore)"
-                    :matching="genericModel.model?.isPaginated ? itemCount : undefined"
+                    :matching="genericModel.model?.isPaginated ? (query ? 0 : itemCount) : undefined"
                     @select-all-matching="selectAllMatching"
                     @select-none="selectedItems = []"
                 ></SelectionBar>
