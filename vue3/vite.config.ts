@@ -50,6 +50,12 @@ export default defineConfig(async ({command, mode, isSsrBuild, isPreview}) => {
                 input: [
                     'src/apps/tandoor/main.ts',
                 ].concat(buildInputs),
+                experimental: {
+                    // Since rolldown 1.3 (vite 8.4) this folds the chunks shared by the entry and the pages into the entry file:
+                    // more to parse on first load, one file that changes with every release, and too big for the service worker
+                    // to precache (which fails the build).
+                    chunkOptimization: false,
+                },
             },
         },
         optimizeDeps: {
