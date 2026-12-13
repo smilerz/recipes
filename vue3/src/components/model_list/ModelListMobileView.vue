@@ -131,7 +131,8 @@
                     @touchend.passive="swipeActive && swipe.onTouchEnd($event, item.id)"
                     @touchcancel.passive="swipeActive && swipe.onTouchCancel($event, item.id)"
                 >
-                    <v-list-item density="compact">
+                    <!-- in tree view the chevron column stands in the row's own left padding, so the names are not pushed further in -->
+                    <v-list-item density="compact" :class="{'tree-row': treeActive}">
                         <template #prepend>
                             <div class="d-flex align-center" :style="treeActive ? { paddingLeft: ((item._depth ?? 0) * 20) + 'px' } : undefined">
                                 <v-checkbox-btn
@@ -406,6 +407,10 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.tree-row {
+    padding-inline-start: 0;
+}
+
 .tree-chevron-spacer {
     width: 28px;
     min-width: 28px;
