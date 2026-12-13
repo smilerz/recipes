@@ -37,8 +37,8 @@
                 v-if="!disableSearch"
                 prepend-inner-icon="$search"
                 :label="$t('Search')"
-                :model-value="query"
-                @update:model-value="onSearchInput"
+                :model-value="inputValue"
+                @update:model-value="(val: string | null) => inputValue = val ?? ''"
                 clearable
                 hide-details
                 density="compact"
@@ -160,8 +160,8 @@
             v-if="!disableSearch"
             prepend-inner-icon="$search"
             :label="$t('Search')"
-            :model-value="query"
-            @update:model-value="onSearchInput"
+            :model-value="inputValue"
+            @update:model-value="(val: string | null) => inputValue = val ?? ''"
             clearable
             hide-details
             density="compact"        >
@@ -180,12 +180,12 @@
 </template>
 
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {watch, computed, ref} from 'vue'
 import {useDisplay} from 'vuetify'
 import SortMenuButton from '@/components/common/SortMenuButton.vue'
 import {useI18n} from 'vue-i18n'
 import type {SortDef} from '@/composables/modellist/types'
-import {useDebounceFn} from '@vueuse/core'
+import {useDebouncedSearch} from '@/composables/useDebouncedSearch'
 import HorizontalScrollRow from '@/components/common/HorizontalScrollRow.vue'
 
 const {t} = useI18n()
@@ -224,13 +224,12 @@ const emit = defineEmits<{
     'reset': []
 }>()
 
-const debouncedEmitQuery = useDebounceFn((val: string) => {
-    emit('update:query', val)
-}, 300)
-
-function onSearchInput(val: string | null) {
-    debouncedEmitQuery(val ?? '')
-}
+// the one debounce of typed searches (see useDebouncedSearch); the page's query is what the box starts from and follows
+const {inputValue, debouncedValue} = useDebouncedSearch({initialValue: props.query})
+watch(() => props.query, value => inputValue.value = value ?? '')
+watch(debouncedValue, value => {
+    if (value !== (props.query ?? '')) emit('update:query', value)
+})
 
 const effectiveOrdering = computed(() => {
     if (props.ordering) return props.ordering

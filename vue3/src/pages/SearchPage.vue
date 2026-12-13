@@ -398,6 +398,7 @@ import {useRouter, useRoute} from 'vue-router'
 import {useRouteQuery} from '@vueuse/router'
 import {isRandomOrder, isSeedExpired, mintSeed} from '@/utils/randomSeed'
 import {useDebounceFn} from '@vueuse/core'
+import {SEARCH_DEBOUNCE_MS} from '@/utils/utils'
 import {useI18n} from 'vue-i18n'
 import {useDisplay} from 'vuetify'
 
@@ -735,7 +736,7 @@ function handleRowClick(_event: PointerEvent, data: any) {
 const debouncedSearch = useDebounceFn(() => {
     rerollSeed()
     searchRecipes({page: 1})
-}, 300)
+}, SEARCH_DEBOUNCE_MS)
 let stopReQueryWatcher: (() => void) | null = null
 function startReQueryWatcher() {
     if (stopReQueryWatcher) return

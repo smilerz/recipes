@@ -1,4 +1,4 @@
-import {describe, it, expect, afterEach} from 'vitest'
+import {describe, it, expect, afterEach, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 
@@ -107,5 +107,31 @@ describe('ListToolbar — phone order', () => {
         const search = w.get('input').element
 
         expect(row.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+})
+
+describe('ListToolbar search box', () => {
+    afterEach(() => vi.useRealTimers())
+
+    it('sends what was typed once typing stops', async () => {
+        vi.useFakeTimers()
+        const w = mountToolbar({query: ''})
+        await w.get('input').setValue('soup')
+        expect(w.emitted('update:query')).toBeUndefined()
+        await vi.advanceTimersByTimeAsync(300)
+        expect(w.emitted('update:query')).toEqual([['soup']])
+        w.unmount()
+    })
+
+    // a reset that lands while the timer is still running must win, or the search it cleared comes back
+    it('does not bring back typed text after the search was reset', async () => {
+        vi.useFakeTimers()
+        const w = mountToolbar({query: 'old'})
+        await w.get('input').setValue('older')
+        await w.setProps({query: ''})
+        await vi.advanceTimersByTimeAsync(300)
+        expect(w.emitted('update:query')).toBeUndefined()
+        expect((w.get('input').element as HTMLInputElement).value).toBe('')
+        w.unmount()
     })
 })
