@@ -100,14 +100,41 @@ describe('useScrollChrome', () => {
         expect(chrome.hidden.value).toBe(0)
     })
 
-    it('puts it away in full when the scrolling turns down again', async () => {
+    // a swipe is what happens between two stops: the swipe that turned keeps the bar, the next one the same way takes it away
+    it('takes a revealed bar away again with the next swipe the same way', async () => {
         makeScroller()
         const {chrome} = mountChrome('top')
-        await scrollTo(300)
-        await scrollTo(250)
-        await scrollTo(280)
+        await scrollTo(400)
+        await scrollTo(350)
+        stopScrolling()
+        await scrollTo(320)
+        expect(chrome.hidden.value).toBe(30)
+        await scrollTo(200)
         expect(chrome.collapsed.value).toBe(true)
-        expect(chrome.settling.value).toBe(true)
+    })
+
+    it('shows the bar at every change of direction, downwards too', async () => {
+        makeScroller()
+        const {chrome} = mountChrome('top')
+        await scrollTo(400)
+        await scrollTo(350)
+        stopScrolling()
+        await scrollTo(200)
+        stopScrolling()
+        await scrollTo(230)
+        expect(chrome.hidden.value).toBe(0)
+        stopScrolling()
+        await scrollTo(330)
+        expect(chrome.collapsed.value).toBe(true)
+    })
+
+    it('scrolls a footer away as it leaves its own edge, the bottom', async () => {
+        makeScroller()
+        const {chrome} = mountChrome('bottom')
+        await scrollTo(500)
+        stopScrolling()
+        await scrollTo(470)
+        expect(chrome.hidden.value).toBe(30)
     })
 
     // a finger resting on the glass wobbles by a pixel or two
