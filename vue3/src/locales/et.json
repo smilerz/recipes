@@ -64,8 +64,6 @@
     "BaseUnit": "Põhiühik",
     "BaseUnitHelp": "Standardühik automaatseks ühikute teisendamiseks",
     "Basics": "Põhialused",
-    "BatchDeleteConfirm": "Kas soovid kustutada kõik kuvatud üksused? Seda tegevust ei saa tagasi võtta! HOIATUS: see võib kustutada objekte, mida kasutatakse mujal. ",
-    "BatchDeleteHelp": "Kui üksust ei saa kustutada, siis on see kuskil kasutusel. ",
     "BatchEdit": "Hulgiandmete muutmine",
     "BatchEditUpdatingItemsCount": "Muudetakse {count} {type}",
     "Blocking": "Takistav",

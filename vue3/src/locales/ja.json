@@ -64,8 +64,6 @@
     "BaseUnit": "基本単位",
     "BaseUnitHelp": "自動単位変換用の標準単位",
     "Basics": "基本",
-    "BatchDeleteConfirm": "表示されているアイテムをすべて削除しますか？この操作は元に戻せません！【警告】他の場所で使用されているオブジェクトが削除される可能性があります。 ",
-    "BatchDeleteHelp": "このアイテムは、どこかで使用されているため削除できません。 ",
     "BatchEdit": "一括編集",
     "BatchEditUpdatingItemsCount": "{count} {type} 編集",
     "Blocking": "ブロック",

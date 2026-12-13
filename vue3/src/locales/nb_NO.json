@@ -56,8 +56,6 @@
     "BaseUnit": "Base-enhet",
     "BaseUnitHelp": "Standard enhet for automatisk enhetskonvertering",
     "Basics": "Grunnleggende",
-    "BatchDeleteConfirm": "Vil du slette alle viste elementer? Dette kan ikke angres! ADVARSEL: Det er mulig at dette sletter objekter som brukes andre steder. ",
-    "BatchDeleteHelp": "Hvis et element ikke kan slettes, betyr det at det brukes et annet sted. ",
     "BatchEdit": "Masseredigering",
     "BatchEditUpdatingItemsCount": "Redigerer {count} {type}",
     "Blocking": "Blokkerer",

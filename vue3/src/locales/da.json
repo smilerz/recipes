@@ -38,8 +38,6 @@
     "Automate": "Automatiser",
     "Automation": "Automatisering",
     "Back": "Tilbage",
-    "BatchDeleteConfirm": "Vil du slette alle viste punkter? Dette kan ikke fortrydes! ADVARSEL: Det er muligt at slette ting der bliver brugt andet steds. ",
-    "BatchDeleteHelp": "Hvis et element ikke kan slettes, betyder det at det bruges et andet sted. ",
     "BatchEdit": "Masserediger",
     "BatchEditUpdatingItemsCount": "Redigerer {count} {type}",
     "Blocking": "Blokerer",

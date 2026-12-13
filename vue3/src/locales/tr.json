@@ -52,8 +52,6 @@
   "Back": "Geri",
   "BaseUnit": "Temel Birim",
   "BaseUnitHelp": "Otomatik birim dönüştürme için standart birim",
-  "BatchDeleteConfirm": "Görüntülenen tüm öğeleri silmek istiyor musunuz? Bu işlem geri alınamaz! UYARI: Bu işlem, başka yerlerde kullanılan nesneleri de silebilir. ",
-  "BatchDeleteHelp": "Bir öğe silinemiyorsa, başka bir yerde kullanılıyor demektir. ",
   "BatchEdit": "Toplu Düzenleme",
   "BatchEditUpdatingItemsCount": "{count} {type} düzenleniyor",
   "Blocking": "",

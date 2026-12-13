@@ -6,7 +6,7 @@
                   :title="$t('delete_title', {type: $t(genericModel.model.localizationKey)})"
                   :icon="genericModel.model.icon"
                   :loading="loading">
-        {{ $t('BatchDeleteConfirm') }}
+        {{ $t('BatchDeleteWarning') }}
 
         <v-list>
             <v-list-item v-for="item in itemsToDelete" :key="item.id">
@@ -27,7 +27,6 @@
                 </template>
             </v-list-item>
         </v-list>
-        <p class="font-italic text-disabled">{{$t('BatchDeleteHelp')}}</p>
 
         <template #actions>
             <v-btn color="error" @click="deleteAll()" :loading="loading" :disabled="!chosen.length">{{ !excluded.length ? $t('Delete_All') : $t('Delete') }} ({{ chosen.length }})</v-btn>

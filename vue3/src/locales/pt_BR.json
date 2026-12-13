@@ -55,8 +55,6 @@
     "BaseUnit": "Unidade Base",
     "BaseUnitHelp": "Unidade padrão para conversão de unidades",
     "Basics": "Básicos",
-    "BatchDeleteConfirm": "Deseja deletar todos os ítens exibidos? Isto não pode ser revertido. CUIDADO: é possível deletar objetos que estão em uso em outros lugares. ",
-    "BatchDeleteHelp": "Se um ítem não pode ser deletado ele está em uso em outro lugar. ",
     "BatchEdit": "Editar em lote",
     "BatchEditUpdatingItemsCount": "Editando {count} {type}",
     "Blocking": "Bloqueando",

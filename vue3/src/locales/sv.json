@@ -55,8 +55,6 @@
     "BaseUnit": "Grundenhet",
     "BaseUnitHelp": "Standardenhet för automatisk enhetsomvandling",
     "Basics": "Grunderna",
-    "BatchDeleteConfirm": "Vill du ta bort alla visade artiklar? Detta val kan inte ångras. VARNING: Det är möjligt att detta tar bort objekt som används på andra ställen. ",
-    "BatchDeleteHelp": "Om en artikel inte kan tas bort används den någon annanstans. ",
     "BatchEdit": "Massredigera",
     "BatchEditUpdatingItemsCount": "Redigera {count} {type}",
     "Blocking": "Hindra",

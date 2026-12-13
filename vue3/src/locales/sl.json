@@ -66,8 +66,6 @@
   "BaseUnit": "Osnovna enota",
   "BaseUnitHelp": "Standardna enota za samodejno pretvorbo enot",
   "Basics": "Osnove",
-  "BatchDeleteConfirm": "Ali želite izbrisati vse prikazane elemente? Tega ni mogoče razveljaviti! OPOZORILO: Možno je, da se s tem izbrišejo predmeti, ki se uporabljajo drugje. ",
-  "BatchDeleteHelp": "Če elementa ni mogoče izbrisati, se nekje uporablja. ",
   "BatchEdit": "Paketno urejanje",
   "ComingSoon": "Kmalu",
   "BatchEditUpdatingItemsCount": "Urejanje {count} {type}",

@@ -66,8 +66,6 @@
   "BaseUnit": "Unidad base",
   "BaseUnitHelp": "Unidad estándar para la conversión automática de unidades",
   "Basics": "Básicos",
-  "BatchDeleteConfirm": "¿Desea eliminar todos los elementos mostrados? ¡Esta acción no se puede deshacer! ADVERTENCIA: Es posible que esto elimine objetos que se utilizan en otros lugares. ",
-  "BatchDeleteHelp": "Si un elemento no se puede eliminar, significa que se utiliza en algún lugar. ",
   "BatchEdit": "Editar por lotes",
   "ComingSoon": "Próximamente",
   "BatchEditUpdatingItemsCount": "Edición {count} {type}",

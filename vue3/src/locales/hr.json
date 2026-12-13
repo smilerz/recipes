@@ -56,8 +56,6 @@
   "BaseUnit": "Osnovna jedinica",
   "BaseUnitHelp": "Standardna jedinica za automatsku pretvorbu jedinica",
   "Basics": "Osnove",
-  "BatchDeleteConfirm": "Želite li izbrisati sve prikazane stavke? Ovo se ne može poništiti! UPOZORENJE: Moguće je da se ovime brišu objekti koji se koriste negdje drugdje. ",
-  "BatchDeleteHelp": "Ako se stavka ne može izbrisati, negdje se koristi. ",
   "BatchEdit": "Skupno uređivanje",
   "BatchEditUpdatingItemsCount": "Uređivanje {broj} {tip}",
   "Blocking": "Blokiranje",

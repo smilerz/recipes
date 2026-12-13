@@ -37,8 +37,6 @@
     "Automate": "自动化",
     "Automation": "自动化",
     "Back": "后退",
-    "BatchDeleteConfirm": "是否要删除所有显示的项目？此操作不可撤销！注意：可能会删除在其他地方使用的对象。 ",
-    "BatchDeleteHelp": "如果某个项目无法删除，说明它正在被其他地方使用。 ",
     "BatchEdit": "批量编辑",
     "BatchEditUpdatingItemsCount": "正在编辑 {count} 个{type}",
     "Blocking": "阻止中",

@@ -66,8 +66,6 @@
   "BaseUnit": "Basiseenheid",
   "BaseUnitHelp": "Standaardeenheid om automatische eenheden om te rekenen",
   "Basics": "Basisprincipes",
-  "BatchDeleteConfirm": "Wil je alle getoonde items verwijderen? Dit kan niet ongedaan worden gemaakt! WAARSCHUWING: Het is mogelijk dat hierdoor objecten worden verwijderd die ook elders worden gebruikt. ",
-  "BatchDeleteHelp": "Als een item niet verwijderd kan worden, wordt het ergens gebruikt. ",
   "BatchEdit": "Batchbewerking",
   "ComingSoon": "Binnenkort beschikbaar",
   "BatchEditUpdatingItemsCount": "{count} {type} bewerken",
