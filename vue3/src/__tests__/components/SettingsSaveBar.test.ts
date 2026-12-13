@@ -44,6 +44,12 @@ describe('SettingsSaveBar', () => {
         expect(w.emitted('save')).toHaveLength(1)
     })
 
+    // Save is an action of the page: it sits in the footer row that stays in reach, as on the editors
+    it('has Save in a footer bar', () => {
+        const w = mountBar({dirty: true})
+        expect(w.find('.chrome-bar--bottom button').exists()).toBe(true)
+    })
+
     it('lets the page be left without asking when nothing changed', async () => {
         mountBar()
         expect(await guards[0]!()).toBe(true)

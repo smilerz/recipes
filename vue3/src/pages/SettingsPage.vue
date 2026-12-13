@@ -34,9 +34,11 @@
 
             </v-col>
             <v-col v-if="!mobile || !atMenu" cols="12" md="7" xl="6" data-test="settings-content">
-                <v-btn v-if="mobile" variant="text" class="text-none mb-2" prepend-icon="fa-solid fa-chevron-left" :to="{name: 'SettingsPage'}" data-test="settings-back">
-                    {{ $t('Settings') }}
-                </v-btn>
+                <scroll-chrome-bar v-if="mobile" edge="top" tone="background">
+                    <v-btn block variant="text" class="text-none justify-start mb-2" prepend-icon="fa-solid fa-chevron-left" :to="{name: 'SettingsPage'}" data-test="settings-back">
+                        {{ $t('Settings') }}
+                    </v-btn>
+                </scroll-chrome-bar>
                 <router-view/>
 
             </v-col>
@@ -45,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import ScrollChromeBar from "@/components/common/ScrollChromeBar.vue";
 import PageHeader from '@/components/common/PageHeader.vue'
 
 import {computed, watch} from "vue";

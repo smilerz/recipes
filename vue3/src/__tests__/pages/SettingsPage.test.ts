@@ -45,6 +45,11 @@ describe('SettingsPage', () => {
         document.body.innerHTML = ''
     })
 
+    it('has the way back on a phone in a bar that follows the scroll', async () => {
+        const {wrapper: w} = await mountAt('/settings/account', true)
+        expect(w.find('.chrome-bar--top [data-test="settings-back"]').exists()).toBe(true)
+    })
+
     // the page has a title like the others, on a phone and on a desktop
     it.each([true, false])('has the Settings title (phone: %s)', async (phone) => {
         const {wrapper} = await mountAt('/settings', phone)

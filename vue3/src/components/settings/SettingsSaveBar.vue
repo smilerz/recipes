@@ -1,11 +1,12 @@
 <template>
-    <div class="d-flex align-center ga-3 mt-4">
+    <dialog-actions class="mt-4">
         <v-btn color="success" prepend-icon="$save" :disabled="!props.dirty" :loading="props.saving" @click="emit('save')">{{ $t('Save') }}</v-btn>
-    </div>
+    </dialog-actions>
     <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 </template>
 
 <script setup lang="ts">
+import DialogActions from '@/components/dialogs/DialogActions.vue'
 import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
 import {useLeaveGuard} from '@/composables/useLeaveGuard'
 
