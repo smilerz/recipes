@@ -6,8 +6,6 @@
                     :actions="batchActions"
                     @close="selectedItems = []; selectMode = false"
                     @select-all="selectedItems = recipes.map(r => r as any)"
-                    :matching="tableItemCount"
-                    @select-all-matching="selectAllMatching"
                     @select-none="selectedItems = []"
                 ></SelectionBar>
             </template>
@@ -394,7 +392,6 @@
 </template>
 
 <script setup lang="ts">
-import {fetchAllPages} from "@/utils/fetch_all_pages";
 import StateBlock from "@/components/common/StateBlock.vue";
 import {computed, onMounted, ref, watch} from 'vue'
 import {useRouter, useRoute} from 'vue-router'
@@ -699,19 +696,6 @@ function searchRecipes(opts?: {page?: number}) {
         loading.value = false
         window.scrollTo({top: 0, behavior: 'smooth'})
     })
-}
-
-/** Selects every recipe the search matches, on all its pages. */
-async function selectAllMatching() {
-    loading.value = true
-    try {
-        const api = new ApiApi()
-        selectedItems.value = await fetchAllPages(page => api.apiRecipeList({...buildSearchParams(), page, pageSize: 100})) as any
-    } catch (err) {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    } finally {
-        loading.value = false
-    }
 }
 
 /**

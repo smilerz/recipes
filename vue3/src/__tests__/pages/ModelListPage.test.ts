@@ -92,7 +92,6 @@ vi.mock('@vueuse/router', async () => {
 })
 
 import ModelListPage from '@/pages/ModelListPage.vue'
-import SelectionBar from '@/components/common/SelectionBar.vue'
 
 // the role the signed-in user has in the space: a plain user, an admin, or the space owner (who is an admin too)
 function signInAs(role: 'user' | 'admin' | 'owner') {
@@ -120,40 +119,6 @@ describe('ModelListPage', () => {
         const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
         await flushPromises()
         expect(wrapper.text()).toContain('Back')
-    })
-
-    it('Select all takes every item that matches, not just the page', async () => {
-        mockList.mockImplementation(async ({page}: any) => ({results: page === 2 ? [{id: 3, name: 'C'}] : [{id: 1, name: 'A'}, {id: 2, name: 'B'}], count: 3}))
-        const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
-        await flushPromises()
-        ;(wrapper.vm as any).selectMode = true
-        await flushPromises()
-
-        wrapper.findComponent(SelectionBar).vm.$emit('select-all-matching')
-        await flushPromises()
-
-        expect((wrapper.vm as any).selectedItems.map((i: any) => i.id)).toEqual([1, 2, 3])
-    })
-
-    // fuzzy search only re-orders: "everything that matches" a typed search would be everything there is
-    it('does not offer everything that matches while a search is typed', async () => {
-        const model = mockTreeModel.model as any
-        model.isPaginated = true
-        try {
-            routeQueryOverrides['query'] = 'vodka'
-            mockList.mockResolvedValue({results: [{id: 1, name: 'A'}], count: 2854})
-            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs: { SelectionBar: { props: ['matching'], template: '<div/>' } } } })
-            await flushPromises()
-            ;(wrapper.vm as any).loadItems({page: 1, itemsPerPage: 25})
-            await flushPromises()
-            ;(wrapper.vm as any).selectMode = true
-            await flushPromises()
-
-            expect((wrapper.vm as any).itemCount).toBe(2854)
-            expect(wrapper.findComponent(SelectionBar).props('matching')).toBe(0)
-        } finally {
-            delete model.isPaginated
-        }
     })
 
     // a slow list answers out of order while someone types

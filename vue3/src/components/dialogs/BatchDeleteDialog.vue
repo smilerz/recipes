@@ -8,28 +8,25 @@
                   :loading="loading">
         {{ $t('BatchDeleteConfirm') }}
 
-        <!-- select all can hand over thousands: only the rows in view are drawn -->
-        <v-virtual-scroll :items="itemsToDelete" item-key="id" max-height="50vh">
-            <template #default="{item}">
-                <v-list-item :key="item.id">
-                    <template #prepend>
-                        <v-checkbox-btn :model-value="!excluded.includes(item.id!)" :disabled="loading || updatedItems.includes(item)"
-                                        :aria-label="genericModel.getLabel(item)" @update:model-value="setIncluded(item, $event)"></v-checkbox-btn>
-                    </template>
-                    {{ genericModel.getLabel(item) }}
-                    <template #append>
-                        <v-icon icon="fa-solid fa-xmark" color="error" variant="tonal" v-if="failedItems.includes(item)"></v-icon>
-                        <v-icon icon="fa-solid fa-check" color="success"  variant="tonal" v-else-if="updatedItems.includes(item)"></v-icon>
-                        <v-icon icon="fa-solid  fa-circle-notch fa-spin"  variant="tonal" color="info" v-else-if="loading"></v-icon>
+        <v-list>
+            <v-list-item v-for="item in itemsToDelete" :key="item.id">
+                <template #prepend>
+                    <v-checkbox-btn :model-value="!excluded.includes(item.id!)" :disabled="loading || updatedItems.includes(item)"
+                                    :aria-label="genericModel.getLabel(item)" @update:model-value="setIncluded(item, $event)"></v-checkbox-btn>
+                </template>
+                {{ genericModel.getLabel(item) }}
+                <template #append>
+                    <v-icon icon="fa-solid fa-xmark" color="error" variant="tonal" v-if="failedItems.includes(item)"></v-icon>
+                    <v-icon icon="fa-solid fa-check" color="success"  variant="tonal" v-else-if="updatedItems.includes(item)"></v-icon>
+                    <v-icon icon="fa-solid  fa-circle-notch fa-spin"  variant="tonal" color="info" v-else-if="loading"></v-icon>
 
-                        <v-btn :aria-label="$t('Open')" :title="$t('Open')" icon="fa-solid fa-up-right-from-square" :to="{name: 'IngredientEditorPage', query: {food_id: item.id}}"
-                                             v-if="genericModel.model.name == 'Food' && failedItems.includes(item)"  size="small"></v-btn>
-                        <v-btn :aria-label="$t('Open')" :title="$t('Open')" icon="fa-solid fa-up-right-from-square" :to="{name: 'IngredientEditorPage', query: {unit_id: item.id}}"
-                                             v-if="genericModel.model.name == 'Unit' && failedItems.includes(item)" size="small"></v-btn>
-                    </template>
-                </v-list-item>
-            </template>
-        </v-virtual-scroll>
+                    <v-btn :aria-label="$t('Open')" :title="$t('Open')" icon="fa-solid fa-up-right-from-square" :to="{name: 'IngredientEditorPage', query: {food_id: item.id}}"
+                                         v-if="genericModel.model.name == 'Food' && failedItems.includes(item)"  size="small"></v-btn>
+                    <v-btn :aria-label="$t('Open')" :title="$t('Open')" icon="fa-solid fa-up-right-from-square" :to="{name: 'IngredientEditorPage', query: {unit_id: item.id}}"
+                                         v-if="genericModel.model.name == 'Unit' && failedItems.includes(item)" size="small"></v-btn>
+                </template>
+            </v-list-item>
+        </v-list>
         <p class="font-italic text-disabled">{{$t('BatchDeleteHelp')}}</p>
 
         <template #actions>
@@ -42,7 +39,6 @@
 
 import {computed, onMounted, PropType, ref, watch} from "vue";
 import {EditorSupportedModels, EditorSupportedTypes, GenericModel, getGenericModelFromString} from "@/types/Models.ts";
-import {settleInGroups} from "@/utils/settle_in_groups";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {useI18n} from "vue-i18n";
 
@@ -83,13 +79,18 @@ watch(dialog, (newValue, oldValue) => {
  * loop through the items and delete them
  */
 function deleteAll() {
+    let promises: Promise<any>[] = []
     loading.value = true
 
-    settleInGroups(chosen.value, item => genericModel.destroy(item.id!).then(() => {
-        updatedItems.value.push(item)
-    }).catch(() => {
-        failedItems.value.push(item)
-    })).then(() => {
+    chosen.value.forEach(item => {
+        promises.push(genericModel.destroy(item.id!).then((r: any) => {
+            updatedItems.value.push(item)
+        }).catch((err: any) => {
+            failedItems.value.push(item)
+        }))
+    })
+
+    Promise.allSettled(promises).then(() => {
         loading.value = false
         emit('change')
     })
