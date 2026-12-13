@@ -237,6 +237,42 @@ describe('Tandoor bottom navigation on a phone', () => {
         wrapper.unmount()
     })
 
+    // a page with no bar of its own at the bottom (the pantry, the shopping list) still needs a way to call the navigation back
+    it('has its own peek button on a page with no bottom bar, which brings it back', async () => {
+        makePageScroller()
+        const wrapper = mountApp({ attachTo: document.body })
+        await flushPromises()
+        const peek = () => wrapper.get('[data-test="nav-peek"]')
+        expect(peek().classes()).not.toContain('scroll-peek--shown')
+
+        await scrollTo(300)
+        expect(peek().classes()).toContain('scroll-peek--shown')
+
+        await peek().trigger('click')
+        expect(offset(wrapper)).not.toContain('translateY(56px)')
+        expect(peek().classes()).not.toContain('scroll-peek--shown')
+        wrapper.unmount()
+    })
+
+    it('leaves the button to a page bar at the bottom, so there is only one', async () => {
+        makePageScroller()
+        const wrapper = mountApp({ attachTo: document.body })
+        await flushPromises()
+        const bar = mount(ScrollChromeBar, {
+            props: { edge: 'bottom' },
+            slots: { default: '<button>Next</button>' },
+            attachTo: document.body,
+            global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en: { More: 'More' } }, missingWarn: false, fallbackWarn: false })] },
+        })
+        await flushPromises()
+
+        await scrollTo(300)
+
+        expect(wrapper.get('[data-test="nav-peek"]').classes()).not.toContain('scroll-peek--shown')
+        bar.unmount()
+        wrapper.unmount()
+    })
+
     it('comes back when keyboard focus reaches it', async () => {
         makePageScroller()
         const wrapper = mountApp({ attachTo: document.body })
