@@ -10,6 +10,7 @@ vi.mock('@/stores/MessageStore', async (importOriginal) => ({
 import { flushPromises } from '@vue/test-utils'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { mountPage } from '@/__tests__/pages/page-mount-helper'
+import BatchDeleteDialog from '@/components/dialogs/BatchDeleteDialog.vue'
 import { makeUser, makeGroup, makeSpace, makeUserSpace, makeUserPreference } from '@/__tests__/factories'
 import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
 import { setTestDisplay } from '@/__tests__/testDisplay'
@@ -119,6 +120,18 @@ describe('ModelListPage', () => {
         const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
         await flushPromises()
         expect(wrapper.text()).toContain('Back')
+    })
+
+    it('stays in select mode after a batch dialog has done its work', async () => {
+        const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+        await flushPromises()
+        ;(wrapper.vm as any).selectMode = true
+        await flushPromises()
+
+        wrapper.findComponent(BatchDeleteDialog).vm.$emit('change')
+        await flushPromises()
+
+        expect((wrapper.vm as any).selectMode).toBe(true)
     })
 
     // a slow list answers out of order while someone types

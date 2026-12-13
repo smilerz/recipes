@@ -198,16 +198,16 @@
         />
 
         <batch-delete-dialog :items="selectedItems" :model="props.model" v-model="batchDeleteDialog" activator="model"
-                             @change="reloadAfterMutation(); exitSelectMode()"></batch-delete-dialog>
+                             @change="reloadAfterMutation()"></batch-delete-dialog>
 
         <model-merge-dialog :model="model" :source="selectedItems" v-model="batchMergeDialog" activator="model"
-                            @change="reloadAfterMutation(); exitSelectMode()"></model-merge-dialog>
+                            @change="reloadAfterMutation()"></model-merge-dialog>
 
         <model-merge-dialog :model="model" :source="singleMergeSource" v-model="singleMergeDialog" activator="model"
                             @change="reloadAfterMutation()"></model-merge-dialog>
 
         <batch-edit-food-dialog :items="(selectedItems as any)" v-model="batchEditDialog" v-if="genericModel.model.name === 'Food'" activator="model"
-                                @change="reloadAfterMutation(); exitSelectMode()"></batch-edit-food-dialog>
+                                @change="reloadAfterMutation()"></batch-edit-food-dialog>
 
         <sync-dialog v-if="syncDialogItem" :sync="(syncDialogItem as any)" v-model="syncDialogOpen" activator="model" />
 

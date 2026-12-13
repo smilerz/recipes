@@ -191,14 +191,15 @@ describe('PantryPage — select mode and batch actions', () => {
         w.unmount()
     })
 
-    it('leaves select mode and reloads after a batch action', async () => {
+    // select mode is the user's to turn off: a task clears what was ticked and leaves it on
+    it('stays in select mode with nothing ticked, and reloads, after a batch action', async () => {
         addFoodsToShopping.mockResolvedValue({added: 2, alreadyListed: 0, failed: 0})
         const w = await mountInSelectMode()
 
         await w.find('[data-test="batch-shopping"]').trigger('click')
         await flushPromises()
 
-        expect(w.find('[data-test="batch-shopping"]').exists()).toBe(false)
+        expect(w.get('[data-test="batch-shopping"]').attributes('disabled')).toBeDefined()
         expect(tableLoad).toHaveBeenCalled()
         w.unmount()
     })

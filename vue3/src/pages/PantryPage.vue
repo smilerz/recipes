@@ -137,11 +137,11 @@ function openBatchDialog(mode: 'location' | 'expires') {
     batchDialog.value = true
 }
 
-/** Report a batch outcome — a warning (not a success) as soon as any lot failed — then leave select mode and refresh. */
+/** Report a batch outcome — a warning (not a success) as soon as any lot failed — then clear the ticks and refresh. */
 function finishBatch(done: number, failed: number, successText: string) {
     useMessageStore().addMessage(failed ? MessageType.WARNING : MessageType.SUCCESS,
         failed ? t('PantryBatchPartial', {updated: done, failed}) : successText, 4000)
-    exitSelectMode()
+    selected.value = []
     entryTable.value?.load()
 }
 

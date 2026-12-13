@@ -586,9 +586,8 @@ const batchActions = [
 ]
 
 /** Shared @change handler for the batch edit/delete dialogs — reload the list (which also
- * clears selectedItems, see searchRecipes()) and drop out of select mode. */
+ * clears selectedItems, see searchRecipes()). Select mode stays on until the user turns it off. */
 function onBatchActionComplete() {
-    selectMode.value = false
     searchRecipes()
 }
 

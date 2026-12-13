@@ -195,7 +195,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
             expect((wrapper.vm as any).batchExportDialog).toBe(true)
         })
 
-        it('onBatchActionComplete reloads the recipe list and exits select mode', async () => {
+        it('onBatchActionComplete reloads the recipe list and stays in select mode', async () => {
             const {wrapper} = await mountLogicOnly()
             ;(wrapper.vm as any).selectMode = true
             const callsBefore = (apiMock.apiRecipeList as any).mock.calls.length
@@ -203,7 +203,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
             ;(wrapper.vm as any).onBatchActionComplete()
             await flushPromises()
 
-            expect((wrapper.vm as any).selectMode).toBe(false)
+            expect((wrapper.vm as any).selectMode).toBe(true)
             expect((apiMock.apiRecipeList as any).mock.calls.length).toBeGreaterThan(callsBefore)
         })
     })
