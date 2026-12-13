@@ -1,5 +1,5 @@
 <template>
-    <dialog-actions class="mt-4">
+    <dialog-actions class="mt-4" tone="background">
         <v-btn color="success" prepend-icon="$save" :disabled="!props.dirty" :loading="props.saving" @click="emit('save')">{{ $t('Save') }}</v-btn>
     </dialog-actions>
     <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
