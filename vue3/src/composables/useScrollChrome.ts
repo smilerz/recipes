@@ -161,9 +161,7 @@ export function useScrollChrome(
             clearTimers()
             settling.value = false
             shownByTurn = false
-            // a footer got to its edge by going down, so going up from there is a turn: it stays in view. A header at the top of the page
-            // has no way it came: the first scroll down takes it with the content
-            heading = edge === 'bottom' && atBottom.value ? 1 : 0
+            heading = 0
             rawHidden.value = 0
             return
         }

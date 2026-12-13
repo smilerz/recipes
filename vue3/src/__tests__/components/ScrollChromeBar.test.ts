@@ -227,16 +227,6 @@ describe('ScrollChromeBar', () => {
             await scrollTo(500)
             expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
         })
-
-        // turning back up from the bottom is a change of direction: the footer stays for that swipe, as it does anywhere else
-        it('keeps a footer in view when the reader turns back up from the very bottom', async () => {
-            const w = mountBar({edge: 'bottom'})
-            await scrollTo(200)
-            await scrollTo(500)
-            await scrollTo(440)
-            await scrollTo(400)
-            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
-        })
     })
 
     describe('on desktop', () => {
