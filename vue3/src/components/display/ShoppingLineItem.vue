@@ -170,7 +170,7 @@ async function addToPantry() {
  */
 const actionButtonIcon = computed(() => {
     if (isChecked.value) {
-        return '$create'
+        return 'fa-solid fa-reply'
     }
     return 'fa-solid fa-check'
 })

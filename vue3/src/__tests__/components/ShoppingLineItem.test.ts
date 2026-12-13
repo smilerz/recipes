@@ -81,6 +81,15 @@ describe('ShoppingLineItem food image (#42)', () => {
 
 // The one-tap "Add to pantry" on a marked-off line is a pantry add like Stock up: it goes into the shopping undo
 // history as a note (greyed out there, since undo never removes inventory).
+describe('ShoppingLineItem done and undo button', () => {
+    // a bought line's button takes it back: it wears the icon of the Undo in the bar, not the plus of "add"
+    it('shows the undo icon on a bought line', () => {
+        const wrapper = mountItem(false, null, true)
+        expect(wrapper.html()).toContain('fa-reply')
+        wrapper.unmount()
+    })
+})
+
 describe('ShoppingLineItem add to pantry', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
