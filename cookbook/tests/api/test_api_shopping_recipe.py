@@ -1,8 +1,6 @@
 import json
 
 import pytest
-# work around for bug described here https://stackoverflow.com/a/70312265/15762829
-from django.conf import settings
 from django.contrib import auth
 from django.urls import reverse
 from django_scopes import scopes_disabled
@@ -12,10 +10,6 @@ from cookbook.models import Food, Ingredient, Household, UserSpace
 from cookbook.tests.factories import (InventoryEntryFactory, InventoryLocationFactory,
                                       RecipeFactory,
                                       StepFactory, UserFactory)
-
-if settings.DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql':
-    from django.db.backends.postgresql.features import DatabaseFeatures
-    DatabaseFeatures.can_defer_constraint_checks = False
 
 SHOPPING_LIST_URL = 'api:shoppinglistentry-list'
 SHOPPING_RECIPE_URL = 'api:recipe-shopping'
@@ -40,10 +34,8 @@ def user2(request, u1_s1):
 
 @pytest.fixture()
 def recipe(request, space_1, u1_s1):
-    try:
-        params = request.param  # request.param is a magic variable
-    except AttributeError:
-        params = {}
+    # copied: request.param is one dict shared by every test case using it, so changing it would leak into later cases
+    params = dict(getattr(request, 'param', {}))
     params['created_by'] = params.get('created_by', auth.get_user(u1_s1))
     params['space'] = space_1
     return RecipeFactory(**params)

@@ -15,6 +15,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:changed": "vitest run --changed origin/preview",
     "test:coverage": "vitest run --coverage",
     "test:smoke": "playwright test",
     "healthcheck": "node scripts/dev-server-healthcheck.mjs"

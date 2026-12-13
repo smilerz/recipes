@@ -101,8 +101,15 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-    vi.useRealTimers()
     document.body.innerHTML = ''
+})
+
+// the search is debounced with setTimeout: faking it lets a test step past the delay instead of sleeping through it
+beforeEach(() => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
+})
+afterEach(() => {
+    vi.useRealTimers()
 })
 
 describe('ModelSelect — the field (L1–L5, L16–L18, B14–B17)', () => {
@@ -250,7 +257,7 @@ describe('ModelSelect — pinned items (most-used choices on top)', () => {
         listSpy.mockResolvedValue(envelope([FOODS[0], FOODS[2]]))
         await wrapper.find('input:not([type=hidden])').trigger('focus')
         await typeSearch(wrapper, 'app')
-        await new Promise(r => setTimeout(r, 350))
+        await vi.advanceTimersByTimeAsync(350)
         await flushPromises()
         expect(shape(wrapper)).toEqual(['Apple', 'apple pie'])
     })
@@ -273,7 +280,7 @@ describe('ModelSelect — pinned items (most-used choices on top)', () => {
         const {wrapper} = mountAutocomplete({allowCreate: true, pinnedItems: PINNED})
         await wrapper.find('input:not([type=hidden])').trigger('focus')
         await typeSearch(wrapper, 'banana')
-        await new Promise(r => setTimeout(r, 350))
+        await vi.advanceTimersByTimeAsync(350)
         await flushPromises()
         expect(itemsOf(wrapper).some(i => i.__create__)).toBe(false)
     })
@@ -484,7 +491,7 @@ describe('ModelSelect — selecting and clearing (U3, U7, U8, B7)', () => {
         listSpy.mockClear()
         field(wrapper).vm.$emit('update:menu', false)
         await typeSearch(wrapper, 'Banana')
-        await new Promise(r => setTimeout(r, 350))
+        await vi.advanceTimersByTimeAsync(350)
         expect(listSpy).not.toHaveBeenCalledWith(expect.objectContaining({query: 'Banana'}))
         await openMenu(wrapper)
         expect(listSpy).toHaveBeenLastCalledWith({query: '', page: 1, pageSize: 25})
@@ -584,7 +591,7 @@ describe('ModelSelect — models whose endpoint cannot filter (non-paginated, e.
         await openMenu(mounted.wrapper)
         await mounted.wrapper.find('input:not([type=hidden])').trigger('focus')
         await typeSearch(mounted.wrapper, text)
-        await new Promise(r => setTimeout(r, 350))
+        await vi.advanceTimersByTimeAsync(350)
         await flushPromises()
         return mounted.wrapper
     }
@@ -613,7 +620,7 @@ describe('ModelSelect — models whose endpoint cannot filter (non-paginated, e.
         await openMenu(wrapper)
         await wrapper.find('input:not([type=hidden])').trigger('focus')
         await typeSearch(wrapper, 'zzzzq')
-        await new Promise(r => setTimeout(r, 350))
+        await vi.advanceTimersByTimeAsync(350)
         await flushPromises()
         expect(itemsOf(wrapper).map(i => i.name)).toEqual(['Apple', 'Banana', 'apple pie'])
     })
@@ -627,7 +634,7 @@ describe('ModelSelect — paginated models whose endpoint takes no query (MealTy
         await openMenu(mounted.wrapper)
         await mounted.wrapper.find('input:not([type=hidden])').trigger('focus')
         await typeSearch(mounted.wrapper, text)
-        await new Promise(r => setTimeout(r, 350))
+        await vi.advanceTimersByTimeAsync(350)
         await flushPromises()
         return mounted.wrapper
     }
@@ -858,7 +865,7 @@ describe('ModelSelect — tags and multiple mode (Phase 2, T1–T11)', () => {
             await openMenu(wrapper)
             listSpy.mockResolvedValue(envelope([FOODS[2]]))
             await typeSearch(wrapper, 'pie')
-            await new Promise(r => setTimeout(r, 350))
+            await vi.advanceTimersByTimeAsync(350)
             await flushPromises()
             field(wrapper).vm.$emit('update:modelValue', multiple ? [picked] : picked)
             await wrapper.setProps({modelValue: multiple ? [picked] : picked})
@@ -866,7 +873,7 @@ describe('ModelSelect — tags and multiple mode (Phase 2, T1–T11)', () => {
             // Vuetify clears the typed text after a pick, which refetches the first page (which does not hold the pick)
             listSpy.mockResolvedValue(envelope([FOODS[0], FOODS[1]]))
             await typeSearch(wrapper, '')
-            await new Promise(r => setTimeout(r, 350))
+            await vi.advanceTimersByTimeAsync(350)
             await flushPromises()
         }
 
@@ -890,7 +897,7 @@ describe('ModelSelect — tags and multiple mode (Phase 2, T1–T11)', () => {
             await wrapper.find('input:not([type=hidden])').trigger('focus')
             listSpy.mockResolvedValue(envelope([]))
             await typeSearch(wrapper, 'zzzz')
-            await new Promise(r => setTimeout(r, 350))
+            await vi.advanceTimersByTimeAsync(350)
             await flushPromises()
             expect(itemsOf(wrapper)).toEqual([])
             listSpy.mockImplementation(() => new Promise(() => {})) // the refetch for the cleared text is still running
@@ -905,7 +912,7 @@ describe('ModelSelect — tags and multiple mode (Phase 2, T1–T11)', () => {
             await openMenu(mounted.wrapper)
             await mounted.wrapper.find('input:not([type=hidden])').trigger('focus')
             await typeSearch(mounted.wrapper, query)
-            await new Promise(r => setTimeout(r, 350))
+            await vi.advanceTimersByTimeAsync(350)
             await flushPromises()
             return mounted
         }
@@ -1051,7 +1058,7 @@ describe('ModelSelect — tags and multiple mode (Phase 2, T1–T11)', () => {
             await openMenu(wrapper)
             await wrapper.find('input:not([type=hidden])').trigger('focus')
             await typeSearch(wrapper, 'ban')
-            await new Promise(r => setTimeout(r, 350))
+            await vi.advanceTimersByTimeAsync(350)
             await flushPromises()
             expect(itemsOf(wrapper).map(i => i.name)).toEqual(['Banana'])
         })
@@ -1063,7 +1070,7 @@ describe('ModelSelect — creating (U6, B10–B12)', () => {
         const mounted = mountAutocomplete(props)
         await openMenu(mounted.wrapper)
         await typeSearch(mounted.wrapper, query)
-        await new Promise(r => setTimeout(r, 350))
+        await vi.advanceTimersByTimeAsync(350)
         await flushPromises()
         return mounted
     }
