@@ -112,6 +112,8 @@
                 </v-bottom-sheet>
             </v-btn>
         </v-bottom-navigation>
+        <scroll-peek-button v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode" data-test="nav-peek" class="app-nav-peek d-print-none"
+                            edge="bottom" :shown="bottomNavCollapsed && pageBottomButtons === 0" @click="openBottomNav"></scroll-peek-button>
 
         <v-snackbar-queued
             :vertical="true"
@@ -134,7 +136,8 @@ import {toVuetifyLocale} from "@/vuetify"
 import VSnackbarQueued from "@/components/display/VSnackbarQueued.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {computed, nextTick, onMounted, ref, watch} from "vue";
-import {bottomNavOffset, useScrollChrome} from "@/composables/useScrollChrome";
+import {bottomNavOffset, useScrollChrome, expandPageBottomBars, pageBottomButtons} from "@/composables/useScrollChrome";
+import ScrollPeekButton from '@/components/common/ScrollPeekButton.vue'
 import {usePrefersReducedMotion} from "@/composables/usePrefersReducedMotion";
 import {isSpaceAboveLimit} from "@/utils/logic_utils";
 import {useTitle} from "@vueuse/core";
@@ -153,10 +156,16 @@ const {mobile} = useDisplay()
 const reduceMotion = usePrefersReducedMotion()
 const bottomNav = ref<{ $el: HTMLElement } | null>(null)
 const bottomNavElement = computed(() => bottomNav.value?.$el ?? null)
-const {hidden: bottomNavHidden, settling: bottomNavSettling, expand: expandBottomNav} = useScrollChrome(
+const {hidden: bottomNavHidden, collapsed: bottomNavCollapsed, settling: bottomNavSettling, expand: expandBottomNav} = useScrollChrome(
     bottomNavElement, 'bottom', () => mobile.value && !reduceMotion.value, undefined, () => bottomNavElement.value?.offsetHeight || 56,
 )
 watch(bottomNavHidden, offset => bottomNavOffset.value = offset)
+
+/** the navigation's own peek button: it must not keep focus once it has hidden itself */
+function openBottomNav() {
+    expandPageBottomBars()
+    nextTick(() => bottomNavElement.value?.querySelector<HTMLElement>('a[href], button')?.focus({preventScroll: true}))
+}
 const bottomNavStyle = computed(() => (bottomNavHidden.value > 0 ? {transform: `translateY(${bottomNavHidden.value}px)`} : undefined))
 const {t} = useI18n()
 
@@ -510,5 +519,11 @@ router.afterEach((to, from) => {
 .v-btn.v-btn.v-btn--disabled.v-btn--variant-elevated,
 .v-btn.v-btn.v-btn--disabled.v-btn--variant-flat { background-color: rgba(var(--v-theme-on-surface), .12) !important; }
 .v-btn.v-btn.v-btn--disabled > .v-btn__overlay { opacity: 0; }
+
+/* the navigation's peek button sits where a page bar's would */
+.v-application .chrome-bar__compact.app-nav-peek {
+    position: fixed;
+    z-index: 1005;
+}
 
 </style>

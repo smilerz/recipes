@@ -20,6 +20,9 @@ const pageBottomBars = new Set<() => void>()
 /** px the app's bottom navigation has moved off the screen; the bars of a page that sit on it move down by as much */
 export const bottomNavOffset = ref(0)
 
+/** how many bars at the bottom of the page have a peek button of their own */
+export const pageBottomButtons = ref(0)
+
 /** brings back every bar at the bottom of the page: they are stacked, so one opened without the others floats over the page */
 export function expandPageBottomBars() {
     pageBottomBars.forEach(expand => expand())

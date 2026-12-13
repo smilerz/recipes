@@ -4,8 +4,7 @@
         <div ref="inner" class="chrome-bar__inner" :style="innerStyle">
             <slot></slot>
         </div>
-        <v-btn v-if="collapsible && !props.bare" class="chrome-bar__compact" :class="`chrome-bar__compact--${props.edge}`" icon="$more" width="56" height="32" rounded="pill" elevation="3" :aria-label="$t('More')"
-               aria-expanded="false" :tabindex="collapsed ? 0 : -1" @click="open"></v-btn>
+        <scroll-peek-button v-if="collapsible && !props.bare" :edge="props.edge" :shown="collapsed" @click="open"></scroll-peek-button>
     </div>
 </template>
 
@@ -20,9 +19,10 @@
  * VClosableCardTitle (header, opt-in) and DialogActions (footer), and through them by DialogShell, and directly by a page's action bar (the
  * ingredient editor's Save All); anything else should use one of those.
  */
-import {computed, inject, nextTick, onBeforeUnmount, onMounted, ref} from 'vue'
+import {computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {useDisplay} from 'vuetify'
-import {bottomNavOffset, expandPageBottomBars, SCROLL_CHROME_SCROLLER_KEY, useScrollChrome} from '@/composables/useScrollChrome'
+import ScrollPeekButton from '@/components/common/ScrollPeekButton.vue'
+import {bottomNavOffset, expandPageBottomBars, pageBottomButtons, SCROLL_CHROME_SCROLLER_KEY, useScrollChrome} from '@/composables/useScrollChrome'
 import {usePrefersReducedMotion} from '@/composables/usePrefersReducedMotion'
 
 const FIELD = 'input:not([disabled]):not([type="hidden"]), textarea:not([disabled])'
@@ -60,6 +60,13 @@ const {hidden, collapsed, settling, divider, expand, hideNow, ignoreNextScroll, 
 const rootStyle = computed(() => (props.edge === 'bottom' && onPage.value && bottomNavOffset.value > 0 ? {'--chrome-bar-nav-offset': `${bottomNavOffset.value}px`} : undefined))
 // a header leaves upwards, a footer downwards
 const innerStyle = computed(() => (hidden.value > 0 ? {transform: `translateY(${props.edge === 'top' ? -hidden.value : hidden.value}px)`} : undefined))
+
+// the app gives its navigation a peek button of its own only on a page where no bar at the bottom has one
+const countsAsBottomButton = computed(() => collapsible.value && !props.bare && props.edge === 'bottom' && onPage.value)
+watch(countsAsBottomButton, counts => pageBottomButtons.value += counts ? 1 : -1)
+onBeforeUnmount(() => {
+    if (countsAsBottomButton.value) pageBottomButtons.value--
+})
 
 /** ignoreNextScroll: for a page that scrolls itself (a list scrolling today into place), that scroll is not the user's. hideNow: for a bar added
  * while the user scrolls down, which must start out of sight. */
@@ -166,36 +173,6 @@ function open() {
     visibility: visible;
 }
 
-.chrome-bar__compact {
-    position: absolute;
-    opacity: 0;
-    transform: scale(0.7);
-    pointer-events: none;
-    visibility: hidden;
-    /* light, so it stays out of the way of the content it floats over */
-    color: rgba(var(--v-theme-on-surface), var(--v-disabled-opacity));
-    background: rgba(var(--v-theme-surface), 0.3);
-    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s 0.2s;
-}
-
-.chrome-bar__compact--top {
-    top: 6px;
-    right: 6px;
-}
-
-.chrome-bar__compact--bottom {
-    bottom: 6px;
-    left: 6px;
-}
-
-.chrome-bar--collapsed .chrome-bar__compact {
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-    visibility: visible;
-    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s;
-}
-
 /* a collapsed bar that stays shown because focus is inside it (a search box being typed in) has no use for the small button over it */
 .chrome-bar--collapsed:has(.chrome-bar__inner :focus-visible) .chrome-bar__compact {
     opacity: 0;
@@ -203,16 +180,8 @@ function open() {
     visibility: hidden;
 }
 
-/* the hit area reaches past the 56x32 button: 8px above and below, 4px to each side, a 64x48 touch target */
-.chrome-bar__compact::after {
-    content: '';
-    position: absolute;
-    inset: -8px -4px;
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .chrome-bar__inner,
-    .chrome-bar__compact {
+    .chrome-bar__inner {
         transition: none;
     }
 }
