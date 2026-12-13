@@ -51,10 +51,14 @@ describe('RecipeViewPage', () => {
         apiMock.apiRecipeRetrieve.mockResolvedValue(recipe)
         apiMock.apiViewLogCreate.mockResolvedValue({})
 
-        const wrapper = mountRecipePage()
+        const wrapper = mountPage(RecipeViewPage, {
+            props: { id: '1' },
+            global: { stubs: { RecipeView: { name: 'RecipeView', props: ['modelValue'], template: '<div class="stub-recipe-view"/>' } } },
+        })
         await flushPromises()
 
-        expect(wrapper.exists()).toBe(true)
+        expect(wrapper.findComponent({ name: 'RecipeView' }).props('modelValue')).toEqual(recipe)
+        expect(wrapper.find('[data-test="recipe-not-found"]').exists()).toBe(false)
     })
 
     it('calls apiRecipeRetrieve with the prop id', async () => {

@@ -111,12 +111,6 @@ describe('RecipeView', () => {
         wrapper.unmount()
     })
 
-    it('mounts without error', async () => {
-        const wrapper = mountRecipeView()
-        await flushPromises()
-        expect(wrapper.exists()).toBe(true)
-    })
-
     it('displays recipe name', async () => {
         const wrapper = mountRecipeView()
         await flushPromises()

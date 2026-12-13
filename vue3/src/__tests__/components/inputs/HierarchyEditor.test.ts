@@ -72,11 +72,6 @@ describe('HierarchyEditor', () => {
         apiMock.apiFoodRetrieve.mockResolvedValue({id: 1, name: 'Butter'})
     })
 
-    it('mounts without error', () => {
-        const w = mountEditor()
-        expect(w.exists()).toBe(true)
-    })
-
     // a closed side drawer waits just outside the container it is in; in a dialog that is a few pixels inside the screen, so it is hidden
     it('hides its side drawer while it is closed, and shows it once a row has been chosen', async () => {
         const wrapper = mountEditor()

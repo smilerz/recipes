@@ -36,6 +36,7 @@ vi.mock('@/composables/useFileApi', () => ({
 }))
 
 import RecipeImageEditor from '@/components/inputs/RecipeImageEditor.vue'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 
 function mountEditor(images: any[] = [], sourceUrl?: string | null) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Crop: 'Crop'}}, missingWarn: false, fallbackWarn: false})
@@ -61,7 +62,9 @@ describe('RecipeImageEditor', () => {
 
     it('mounts without error with empty images', () => {
         const w = mountEditor([])
-        expect(w.exists()).toBe(true)
+        expect(w.text()).toContain('AddRecipePhotos')
+        expect(w.find('.stub-draggable').exists()).toBe(false)
+        expect(w.text()).not.toContain('ImportFromSource')
     })
 
     it('renders the VueDraggable stub when images are present', () => {
@@ -73,11 +76,8 @@ describe('RecipeImageEditor', () => {
 
     it('crop dialog title uses $t("Crop") — regression for M-FE-6', () => {
         const w = mountEditor()
-        // The title is rendered inside a v-dialog that only shows when
-        // cropDialog = true. Assert on the template string rather than
-        // rendered DOM: the i18n key is "Crop", not "AdjustFocalPoint".
-        const html = w.html()
-        expect(html).not.toContain('AdjustFocalPoint')
+        // the dialog is closed, so read the title it was given rather than the rendered DOM
+        expect(w.findAllComponents(DialogShell).map(d => d.props('title'))).toContain('Crop')
     })
 
     // The set-primary and reorder paths must go through useFileApi

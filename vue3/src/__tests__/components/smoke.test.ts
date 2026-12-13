@@ -117,13 +117,21 @@ describe('Component smoke tests', () => {
     })
 
     it('ExternalRecipeViewer mounts', async () => {
-        const w = smokeMount(ExternalRecipeViewer, { recipe: makeRecipe({ sourceUrl: 'https://example.com' }) })
+        const w = smokeMount(ExternalRecipeViewer, { recipe: makeRecipe({ sourceUrl: 'https://example.com', internal: false, filePath: 'scan.pdf' }) })
         await flushPromises()
-        expect(w.exists()).toBe(true)
+        expect(w.text()).toContain('ExternalRecipe')
+        expect(w.find('iframe').attributes('src')).toBe('/view-recipe-pdf/1/')
+    })
+
+    it('ExternalRecipeViewer shows no document for a recipe without a file', async () => {
+        const w = smokeMount(ExternalRecipeViewer, { recipe: makeRecipe({ internal: false, filePath: '' }) })
+        await flushPromises()
+        expect(w.find('iframe').exists()).toBe(false)
+        expect(w.findComponent({ name: 'VImg' }).exists()).toBe(false)
     })
 
     it('ModelEditDialog mounts', () => {
         const w = smokeMount(ModelEditDialog, { model: 'Food' })
-        expect(w.exists()).toBe(true)
+        expect(w.findComponent({ name: 'VDialog' }).props()).toMatchObject({ modelValue: undefined, activator: 'parent', persistent: false })
     })
 })

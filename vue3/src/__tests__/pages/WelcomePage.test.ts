@@ -62,13 +62,6 @@ describe('WelcomePage', () => {
         })
     }
 
-    it('mounts without error', async () => {
-        apiMock.apiSpaceCurrentRetrieve.mockResolvedValue(makeSpace())
-        const wrapper = mountWelcome()
-        await flushPromises()
-        expect(wrapper.exists()).toBe(true)
-    })
-
     it('loads space on mount', async () => {
         apiMock.apiSpaceCurrentRetrieve.mockResolvedValue(makeSpace())
         mountWelcome()

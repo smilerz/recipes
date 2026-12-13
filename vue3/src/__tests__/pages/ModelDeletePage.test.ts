@@ -77,12 +77,6 @@ describe('ModelDeletePage', () => {
         mockGetDeleteNulling.mockReset().mockResolvedValue({ results: [], count: 0 })
     })
 
-    it('mounts without error', async () => {
-        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
-        await flushPromises()
-        expect(wrapper.exists()).toBe(true)
-    })
-
     it('loads the object on mount', async () => {
         mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
         await flushPromises()
@@ -106,7 +100,9 @@ describe('ModelDeletePage', () => {
     it('shows delete button when no protecting objects', async () => {
         const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
         await flushPromises()
-        expect(wrapper.text()).toContain('Delete')
+        const button = wrapper.find('[data-test="model-delete-button"]')
+        expect(button.exists()).toBe(true)
+        expect(button.attributes('disabled')).toBeUndefined()
     })
 
     it('shows merge option for mergeable models', async () => {

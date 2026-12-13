@@ -29,9 +29,18 @@ describe('ImageLightbox', () => {
         vi.useRealTimers()
     })
 
-    it('renders without error with no props (default images=[])', () => {
+    it('renders without error with no props (default images=[])', async () => {
         const w = mountLightbox({modelValue: false})
-        expect(w.exists()).toBe(true)
+        expect(w.props('images')).toEqual([])
+        expect(document.body.querySelector('.image-lightbox')).toBeNull()
+
+        await w.setProps({modelValue: true})
+        await flushPromises()
+
+        expect((w.vm as any).currentSrc).toBe('')
+        expect(document.body.querySelector('.lightbox-close')).not.toBeNull()
+        expect(document.body.querySelector('.lightbox-nav')).toBeNull()
+        expect(document.body.querySelector('.lightbox-counter')).toBeNull()
     })
 
     it('currentSrc pulls from images[currentIndex=0] on initial mount', async () => {

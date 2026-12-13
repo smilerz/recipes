@@ -11,10 +11,10 @@ import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 
 // the mock factory runs only when something imports cropperjs
-const cropperLoaded = vi.hoisted(() => vi.fn())
+const {cropperLoaded, Cropper} = vi.hoisted(() => ({cropperLoaded: vi.fn(), Cropper: vi.fn()}))
 vi.mock('cropperjs', () => {
     cropperLoaded()
-    return {default: vi.fn()}
+    return {default: Cropper}
 })
 
 vi.mock('vue-router', () => ({
@@ -36,7 +36,7 @@ function mountEditor(props: {imageSrc?: string | null, existingCropData?: Record
         global: {
             plugins: [createPinia(), i18n],
             stubs: {
-                CropImage: {template: '<div class="stub-crop-image"/>'},
+                CropImage: {name: 'CropImage', props: ['src', 'cropData'], template: '<div class="stub-crop-image"/>'},
             },
         },
     })
@@ -44,11 +44,6 @@ function mountEditor(props: {imageSrc?: string | null, existingCropData?: Record
 
 describe('ImageEditor', () => {
     beforeEach(() => setActivePinia(createPinia()))
-
-    it('mounts without crashing', () => {
-        const w = mountEditor()
-        expect(w.exists()).toBe(true)
-    })
 
     it('renders the file-input when no imageSrc is supplied', () => {
         const w = mountEditor()
@@ -61,11 +56,31 @@ describe('ImageEditor', () => {
         expect(cropperLoaded).not.toHaveBeenCalled()
     })
 
-    it('accepts and forwards existingCropData prop to the crop preview', () => {
+    it('accepts and forwards existingCropData prop to the crop preview', async () => {
+        // a 200x100 image at the top left of the canvas
+        const box = (width: number, height: number) => ({getBoundingClientRect: () => ({left: 0, top: 0, width, height})})
+        const selection = {x: 0, y: 0, width: 0, height: 0, $change(x: number, y: number, width: number, height: number) {
+            Object.assign(this, {x, y, width, height})
+        }}
+        Cropper.mockImplementation(function () {
+            return {
+                getCropperCanvas: () => box(200, 100),
+                getCropperImage: () => ({...box(200, 100), $ready: () => Promise.resolve()}),
+                getCropperSelection: () => selection,
+                destroy: vi.fn(),
+            }
+        })
         const w = mountEditor({
             imageSrc: 'http://example.com/x.jpg',
             existingCropData: {x: 10, y: 20, width: 50, height: 50},
         })
-        expect(w.exists()).toBe(true)
+
+        await w.find('img.cropper-image').trigger('load')
+        await flushPromises()
+
+        const previews = w.findAllComponents({name: 'CropImage'})
+        expect(previews).toHaveLength(3)
+        // the stored 100x50 crop, made square around its centre
+        expect(previews[0].props('cropData')).toEqual({x: 22.5, y: 20, width: 25, height: 50})
     })
 })
