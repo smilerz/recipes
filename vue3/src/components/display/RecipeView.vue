@@ -173,7 +173,7 @@
             <scroll-floating-bar>
                 <div class="d-flex justify-end pa-3">
                     <v-btn data-test="step-ingredients-button" icon="fa-solid fa-list-ul" color="primary" size="large" elevation="4"
-                           :aria-label="$t('Ingredients')" @click="ingredientsSheet = true"></v-btn>
+                           :aria-label="$t('Ingredients')" :title="$t('Ingredients')" @click="ingredientsSheet = true"></v-btn>
                 </div>
             </scroll-floating-bar>
             <step-ingredients-sheet v-model="ingredientsSheet" v-model:step-index="currentStep" :steps="recipe.steps" :ingredient-factor="ingredientFactor"

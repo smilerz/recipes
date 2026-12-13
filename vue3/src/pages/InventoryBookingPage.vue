@@ -24,7 +24,7 @@
                                     <v-card variant="outlined" class="mb-4" v-if="inventoryEntry">
                                         <v-card-text class="d-flex align-start ga-2">
                                             <lot-summary class="flex-grow-1" :item="inventoryEntry"></lot-summary>
-                                            <v-btn density="compact" icon="fa-solid fa-clock-rotate-left" variant="plain" :aria-label="$t('History')"
+                                            <v-btn density="compact" icon="fa-solid fa-clock-rotate-left" variant="plain" :aria-label="$t('History')" :title="$t('History')"
                                                    @click="entryLogDialog = true; entryLogEntry = inventoryEntry"></v-btn>
                                         </v-card-text>
                                     </v-card>

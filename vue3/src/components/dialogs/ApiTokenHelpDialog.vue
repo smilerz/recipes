@@ -1,5 +1,5 @@
 <template>
-    <v-btn icon="$help" variant="plain" size="small" :aria-label="$t('Help')" data-test="api-help" @click="dialog = true"></v-btn>
+    <v-btn icon="$help" variant="plain" size="small" :aria-label="$t('Help')" :title="$t('Help')" data-test="api-help" @click="dialog = true"></v-btn>
 
     <dialog-shell v-model="dialog" max-width="700px" :title="$t('ApiTokenHelpTitle')">
         <p>{{ $t('ApiAuthHelp') }}</p>

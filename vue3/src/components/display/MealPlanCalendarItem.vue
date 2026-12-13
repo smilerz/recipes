@@ -22,7 +22,7 @@
             <div class="calendar-corner calendar-corner-right d-flex align-center">
                 <i class="fas fa-shopping-cart text-medium-emphasis me-1" v-if="mealPlan.shopping" data-test="calendar-cart"/>
                 <v-btn v-if="mealPlan.recipe" icon="$recipes" variant="text" size="x-small" density="comfortable" :href="recipeHref" target="_blank" rel="noopener"
-                       :aria-label="$t('OpenRecipe', {name: itemTitle})" data-test="calendar-entry-recipe" @click.stop @mousedown.stop></v-btn>
+                       :aria-label="$t('OpenRecipe', {name: itemTitle})" :title="$t('OpenRecipe', {name: itemTitle})" data-test="calendar-entry-recipe" @click.stop @mousedown.stop></v-btn>
             </div>
             <model-edit-dialog model="MealPlan" :item="mealPlan" @delete="(args: MealPlan) => emit('delete', args)"></model-edit-dialog>
         </v-card-text>

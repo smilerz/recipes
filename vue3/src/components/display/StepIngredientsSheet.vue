@@ -4,10 +4,10 @@
         <template #title>
             <div class="d-flex align-center ga-1 flex-grow-1 min-width-0">
                 <v-btn data-test="sheet-prev" icon="fa-solid fa-chevron-left" variant="text" size="small" :disabled="previousIndex === undefined"
-                       :aria-label="$t('Previous')" @click="previousIndex !== undefined && emit('update:stepIndex', previousIndex)"></v-btn>
+                       :aria-label="$t('Previous')" :title="$t('Previous')" @click="previousIndex !== undefined && emit('update:stepIndex', previousIndex)"></v-btn>
                 <div data-test="sheet-title" class="flex-grow-1 text-center text-title-medium text-truncate">{{ title }}</div>
                 <v-btn data-test="sheet-next" icon="fa-solid fa-chevron-right" variant="text" size="small" :disabled="nextIndex === undefined"
-                       :aria-label="$t('Next')" @click="nextIndex !== undefined && emit('update:stepIndex', nextIndex)"></v-btn>
+                       :aria-label="$t('Next')" :title="$t('Next')" @click="nextIndex !== undefined && emit('update:stepIndex', nextIndex)"></v-btn>
             </div>
         </template>
         <ingredients-table v-if="step" v-model="step.ingredients" :ingredient-factor="ingredientFactor"

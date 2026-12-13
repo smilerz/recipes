@@ -1,6 +1,6 @@
 <template>
     <v-btn class="chrome-bar__compact" :class="[`chrome-bar__compact--${props.edge}`, {'scroll-peek--shown': props.shown}]" icon="$more" width="56" height="32" rounded="pill" elevation="3"
-           :aria-label="$t('More')" aria-expanded="false" :tabindex="props.shown ? 0 : -1"></v-btn>
+           :aria-label="$t('More')" :title="$t('More')" aria-expanded="false" :tabindex="props.shown ? 0 : -1"></v-btn>
 </template>
 
 <script setup lang="ts">

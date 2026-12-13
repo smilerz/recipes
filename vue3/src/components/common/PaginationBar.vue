@@ -1,11 +1,11 @@
 <template>
     <scroll-chrome-bar v-if="itemsLength > 0" edge="bottom" :tone="pinned ? 'surface' : 'background'" :active="pinned">
         <div class="d-flex align-center justify-center py-1" :class="{'w-100 border-t': pinned}" data-test="pagination-bar">
-            <v-btn data-test="page-first" icon="$first" variant="text" size="small" :disabled="page <= 1" :aria-label="$t('First')" @click="go(1)"></v-btn>
-            <v-btn data-test="page-prev" icon="$prev" variant="text" size="small" :disabled="page <= 1" :aria-label="$t('Previous')" @click="go(page - 1)"></v-btn>
+            <v-btn data-test="page-first" icon="$first" variant="text" size="small" :disabled="page <= 1" :aria-label="$t('First')" :title="$t('First')" @click="go(1)"></v-btn>
+            <v-btn data-test="page-prev" icon="$prev" variant="text" size="small" :disabled="page <= 1" :aria-label="$t('Previous')" :title="$t('Previous')" @click="go(page - 1)"></v-btn>
             <span class="px-3 text-no-wrap text-body-medium" data-test="page-range">{{ range }}</span>
-            <v-btn data-test="page-next" icon="$next" variant="text" size="small" :disabled="page >= totalPages" :aria-label="$t('Next')" @click="go(page + 1)"></v-btn>
-            <v-btn data-test="page-last" icon="$last" variant="text" size="small" :disabled="page >= totalPages" :aria-label="$t('Last')" @click="go(totalPages)"></v-btn>
+            <v-btn data-test="page-next" icon="$next" variant="text" size="small" :disabled="page >= totalPages" :aria-label="$t('Next')" :title="$t('Next')" @click="go(page + 1)"></v-btn>
+            <v-btn data-test="page-last" icon="$last" variant="text" size="small" :disabled="page >= totalPages" :aria-label="$t('Last')" :title="$t('Last')" @click="go(totalPages)"></v-btn>
         </div>
     </scroll-chrome-bar>
 </template>

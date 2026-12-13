@@ -11,7 +11,7 @@
             <v-list-item v-for="entry in entries" :key="entry.id" prepend-icon="$books">
                 <span data-testid="book-name">{{ entry.bookContent?.name }}</span>
                 <template #append>
-                    <v-btn icon="$delete" variant="text" color="error" data-testid="remove-book" :aria-label="$t('Delete')" @click="removeFromBook(entry)"></v-btn>
+                    <v-btn icon="$delete" variant="text" color="error" data-testid="remove-book" :aria-label="$t('Delete')" :title="$t('Delete')" @click="removeFromBook(entry)"></v-btn>
                 </template>
             </v-list-item>
         </v-list>

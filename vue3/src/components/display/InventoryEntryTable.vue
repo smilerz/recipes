@@ -63,7 +63,7 @@
                         </template>
                         <lot-summary :item="item" :now="now" unopenable @unopen="unopenLot(item)"></lot-summary>
                         <template #append>
-                            <v-btn icon="$menu" variant="text" size="small" :aria-label="t('Actions')">
+                            <v-btn icon="$menu" variant="text" size="small" :aria-label="t('Actions')" :title="t('Actions')">
                                 <v-icon icon="$menu"></v-icon>
                                 <v-menu activator="parent">
                                     <v-list density="compact">

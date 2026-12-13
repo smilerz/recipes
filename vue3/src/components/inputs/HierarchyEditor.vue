@@ -81,7 +81,7 @@
         <side-panel v-model="panelOpen" :width="380" :class="{'hierarchy-panel--closed': !panelOpen}"
                     :title="(tree.selectedItem.value as any)?.name ?? ''" :icon="genericModel ? genericModel.model.icon : ''">
             <template #header-actions>
-                <v-btn icon="$help" variant="text" size="small" density="comfortable" :aria-label="$t('Help')" @click.stop="showHelpDialog = true">
+                <v-btn icon="$help" variant="text" size="small" density="comfortable" :aria-label="$t('Help')" :title="$t('Help')" @click.stop="showHelpDialog = true">
                     <v-icon size="20">$help</v-icon>
                     <v-tooltip activator="parent" location="bottom">{{ $t('Hierarchy') }} {{ $t('Help') }}</v-tooltip>
                 </v-btn>

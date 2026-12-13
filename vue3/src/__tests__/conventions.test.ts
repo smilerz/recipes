@@ -114,9 +114,9 @@ const STRICT: Rule[] = [
     },
     {
         name: 'an icon-only button without a name',
-        advice: 'a button that is only an icon has no text for a screen reader or a hover: give it :aria-label and :title (use $t(...), an existing key such as Close, Edit, Delete, Add)',
+        advice: 'a button that is only an icon has no text for a screen reader or a hover: an aria-label shows nothing on hover, so give it :title as well (use $t(...), an existing key such as Close, Edit, Delete, Add)',
         count: text => [...section(text, 'template').matchAll(/<v-btn\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/g)]
-            .filter(m => /(?<![\w-]):?icon=/.test(m[1]!) && !/(?<![\w-]):?(?:aria-label|title)=/.test(m[1]!)).length,
+            .filter(m => /(?<![\w-]):?icon=/.test(m[1]!) && !/(?<![\w-]):?title=/.test(m[1]!)).length,
     },
     {
         name: 'a loading spinner written by hand in a block',

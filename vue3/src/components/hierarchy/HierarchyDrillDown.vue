@@ -33,7 +33,7 @@
                 variant="text"
                 size="small"
                 density="comfortable"
-                :aria-label="$t('Back')"
+                :aria-label="$t('Back')" :title="$t('Back')"
                 data-testid="drill-back-btn"
                 @click="$emit('drillBack')"
             />

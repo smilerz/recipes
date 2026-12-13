@@ -36,7 +36,7 @@
             <header class="agenda-day-header d-flex align-center px-3" :aria-current="day.isToday ? 'date' : undefined">
                 <span class="text-title-medium" :class="day.isToday ? 'text-primary font-weight-bold' : 'font-weight-medium'">{{ dayLabel(day.date) }}</span>
                 <v-spacer></v-spacer>
-                <v-btn icon="$create" size="small" variant="text" :aria-label="$t('AgendaAddEntryFor', {date: dayLabel(day.date)})" data-test="agenda-add"
+                <v-btn icon="$create" size="small" variant="text" :aria-label="$t('AgendaAddEntryFor', {date: dayLabel(day.date)})" :title="$t('AgendaAddEntryFor', {date: dayLabel(day.date)})" data-test="agenda-add"
                        @click="emit('add', day.date)"></v-btn>
             </header>
 
@@ -59,7 +59,7 @@
                 <v-icon v-if="entry.plan.shopping" icon="$shopping" size="small" class="ms-2"></v-icon>
                 <!-- its own target: the row opens the entry, this opens the recipe in a new tab -->
                 <v-btn v-if="entry.plan.recipe" icon="$recipes" variant="text" class="ms-1" :href="recipeHref(entry.plan)" target="_blank" rel="noopener"
-                       :aria-label="$t('OpenRecipe', {name: entry.title})" data-test="agenda-entry-recipe" @click.stop @keydown.enter.stop></v-btn>
+                       :aria-label="$t('OpenRecipe', {name: entry.title})" :title="$t('OpenRecipe', {name: entry.title})" data-test="agenda-entry-recipe" @click.stop @keydown.enter.stop></v-btn>
             </div>
         </section>
 

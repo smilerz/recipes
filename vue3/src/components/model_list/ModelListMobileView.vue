@@ -10,7 +10,7 @@
                 variant="plain"
                 size="x-small"
                 density="compact"
-                :aria-label="$t('Dismiss')"
+                :aria-label="$t('Dismiss')" :title="$t('Dismiss')"
                 @click="dismissSwipeHint"
             />
         </div>

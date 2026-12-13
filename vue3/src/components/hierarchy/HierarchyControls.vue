@@ -18,7 +18,7 @@
                     icon="$save"
                     size="small"
                     :disabled="!setParentObj || operating"
-                    :aria-label="$t('Save')"
+                    :aria-label="$t('Save')" :title="$t('Save')"
                     @click="onSetParent"
                 />
             </template>
@@ -55,7 +55,7 @@
                     icon="$save"
                     size="small"
                     :disabled="!addChildObj || operating"
-                    :aria-label="$t('Save')"
+                    :aria-label="$t('Save')" :title="$t('Save')"
                     @click="onAddChild"
                 />
             </template>
@@ -79,7 +79,7 @@
                     icon="$save"
                     size="small"
                     :disabled="!mergeTargetObj || operating"
-                    :aria-label="$t('Merge')"
+                    :aria-label="$t('Merge')" :title="$t('Merge')"
                     @click="askMerge()"
                 />
             </template>

@@ -17,7 +17,7 @@
                     v-if="genericModel.model.localizationKeyDescription"
                     data-test="description-toggle"
                     :icon="descriptionOpen ? 'fa-solid fa-chevron-up' : 'fa-solid fa-circle-info'"
-                    :aria-label="$t('Description')"
+                    :aria-label="$t('Description')" :title="$t('Description')"
                     :aria-expanded="descriptionOpen"
                     variant="plain"
                     size="small"

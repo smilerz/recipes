@@ -9,7 +9,7 @@
                         <meal-plan-view-toggle :showing-list="true" @select="(view: string) => setView(view === 'list')"></meal-plan-view-toggle>
                     </template>
                     <template #toolbar-end>
-                        <v-btn icon="$settings" variant="text" :aria-label="$t('Settings')" data-test="mealplan-settings" @click="settingsDrawer = true"></v-btn>
+                        <v-btn icon="$settings" variant="text" :aria-label="$t('Settings')" :title="$t('Settings')" data-test="mealplan-settings" @click="settingsDrawer = true"></v-btn>
                     </template>
                 </meal-plan-agenda-list>
                 <calendar-view v-else
@@ -33,7 +33,7 @@
                                 <meal-plan-view-toggle :showing-list="false" @select="(view: string) => setView(view === 'list')"></meal-plan-view-toggle>
                             </template>
                             <template #end-actions>
-                                <v-btn icon="$settings" variant="text" :aria-label="$t('Settings')" data-test="mealplan-settings" @click="settingsDrawer = true"></v-btn>
+                                <v-btn icon="$settings" variant="text" :aria-label="$t('Settings')" :title="$t('Settings')" data-test="mealplan-settings" @click="settingsDrawer = true"></v-btn>
                             </template>
                         </meal-plan-calendar-header>
                     </template>

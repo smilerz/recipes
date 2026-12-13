@@ -39,7 +39,7 @@
                     <p class="font-weight-bold mt-1">{{ recipe.name }}</p>
                 </div>
                 <div class="mt-1">
-                    <v-btn v-if="props.showOpenButton" icon="$recipes" variant="text" size="small" :aria-label="t('OpenRecipe', {name: recipe.name})"
+                    <v-btn v-if="props.showOpenButton" icon="$recipes" variant="text" size="small" :aria-label="t('OpenRecipe', {name: recipe.name})" :title="t('OpenRecipe', {name: recipe.name})"
                            data-test="recipe-card-open" @click.stop="openRecipe()"></v-btn>
                     <recipe-context-menu :recipe="recipe" size="small" v-if="props.showMenu" @update:recipe="onContextMenuRecipeUpdated" @preview="previewDialog = true"></recipe-context-menu>
                 </div>

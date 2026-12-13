@@ -17,10 +17,10 @@
                 </div>
                 <v-btn :icon="img.isPrimary ? 'fa-solid fa-star' : 'fa-regular fa-star'"
                        :color="img.isPrimary ? 'warning' : undefined"
-                       size="small" variant="plain" :aria-label="$t('Primary')"
+                       size="small" variant="plain" :aria-label="$t('Primary')" :title="$t('Primary')"
                        @click="setPrimary(idx)" />
-                <v-btn icon="fa-solid fa-crop" size="small" variant="plain" :aria-label="$t('Crop')" @click="startCrop(idx)" />
-                <v-btn icon="$delete" size="small" variant="plain" color="error" :aria-label="$t('Delete')" @click="removeImage(idx)" />
+                <v-btn icon="fa-solid fa-crop" size="small" variant="plain" :aria-label="$t('Crop')" :title="$t('Crop')" @click="startCrop(idx)" />
+                <v-btn icon="$delete" size="small" variant="plain" color="error" :aria-label="$t('Delete')" :title="$t('Delete')" @click="removeImage(idx)" />
             </div>
         </vue-draggable>
 

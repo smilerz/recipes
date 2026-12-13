@@ -143,7 +143,7 @@
                 <template v-slot:item.rowmenu="{ item }">
                     <v-menu>
                         <template #activator="{ props: menuProps }">
-                            <v-btn v-bind="menuProps" data-test="row-menu" icon="$menu" variant="text" size="small" :loading="item.loading" :aria-label="$t('Actions')"></v-btn>
+                            <v-btn v-bind="menuProps" data-test="row-menu" icon="$menu" variant="text" size="small" :loading="item.loading" :aria-label="$t('Actions')" :title="$t('Actions')"></v-btn>
                         </template>
                         <v-list density="compact">
                             <v-list-item data-test="row-save" prepend-icon="$save" :title="$t('Save')" :disabled="!item.changed" @click="updateIngredient(item)"></v-list-item>

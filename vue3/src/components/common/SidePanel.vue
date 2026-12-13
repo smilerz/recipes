@@ -19,7 +19,7 @@
                 <v-icon :class="{'fa-rotate-90': !pinned}">fa-solid fa-thumbtack</v-icon>
                 <v-tooltip activator="parent" :text="pinned ? $t('UnpinPanel') : $t('PinPanel')" location="bottom" :open-delay="400"/>
             </v-btn>
-            <v-btn icon="$close" variant="plain" size="small" :aria-label="$t('Close')" @click="close"/>
+            <v-btn icon="$close" variant="plain" size="small" :aria-label="$t('Close')" :title="$t('Close')" @click="close"/>
         </v-toolbar>
         <slot name="toolbar"></slot>
         <v-divider></v-divider>

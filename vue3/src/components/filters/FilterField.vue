@@ -106,7 +106,7 @@
                 variant="text"
                 :color="isUnrated ? 'primary' : undefined"
                 size="small" density="compact"
-                :aria-label="$t('Unrated')"
+                :aria-label="$t('Unrated')" :title="$t('Unrated')"
                 :aria-pressed="isUnrated"
                 @click="toggleUnrated"
             />
@@ -126,7 +126,7 @@
             v-if="hasRatingFilter"
             class="rating-clear"
             icon="$close" variant="plain" size="x-small" density="compact"
-            :aria-label="$t('Clear')"
+            :aria-label="$t('Clear')" :title="$t('Clear')"
             @click="clearRatingAndUnrated"
         />
     </div>

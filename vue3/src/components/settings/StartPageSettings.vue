@@ -105,7 +105,7 @@
                     icon="$delete"
                     variant="plain"
                     size="default"
-                    :aria-label="$t('Delete')"
+                    :aria-label="$t('Delete')" :title="$t('Delete')"
                     @click="removeSection(section._key)"
                 >
                     <v-icon size="small" icon="$delete" />
@@ -131,7 +131,7 @@
                 color="primary"
                 size="default"
                 :disabled="!newMode"
-                :aria-label="$t('add_section')"
+                :aria-label="$t('add_section')" :title="$t('add_section')"
                 @click="addSection"
             >
                 <v-icon icon="$create" />

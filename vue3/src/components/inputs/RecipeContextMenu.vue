@@ -14,7 +14,7 @@
         <v-btn v-if="isVisible('plan')" data-test="quick-plan" stacked variant="text" size="small" class="text-none d-print-none flex-grow-1"
                prepend-icon="$mealplan" @click="mealPlanDialog = true">{{ $t('Meal_Plan') }}</v-btn>
     </template>
-    <v-btn icon="$menu" variant="plain" :size="props.size" class="d-print-none" :aria-label="$t('Actions')">
+    <v-btn icon="$menu" variant="plain" :size="props.size" class="d-print-none" :aria-label="$t('Actions')" :title="$t('Actions')">
         <v-icon icon="$menu"></v-icon>
         <v-menu activator="parent" close-on-content-click>
             <v-list density="compact" class="pt-1 pb-1">
