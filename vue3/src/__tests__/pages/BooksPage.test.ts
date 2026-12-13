@@ -164,4 +164,12 @@ describe('BooksPage', () => {
         expect(addError).not.toHaveBeenCalled()
         wrapper.unmount()
     })
+
+    it('says there is nothing when no book comes back, rather than showing a blank page', async () => {
+        apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+        expect(wrapper.find('.state-block--empty').exists()).toBe(true)
+        wrapper.unmount()
+    })
 })

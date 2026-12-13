@@ -12,6 +12,7 @@
         </template>
     </page-header>
     <v-container >
+        <state-block v-if="!loading && !books.length" state="empty" icon="$books" :message="$t('No_Results')"></state-block>
         <v-row>
             <v-col cols="12" md="3" v-for="(b, i) in books">
                 <v-card>
@@ -47,6 +48,7 @@
 <script setup lang="ts">
 import PageHeader from '@/components/common/PageHeader.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
+import StateBlock from '@/components/common/StateBlock.vue'
 
 
 import {onMounted, ref, watch} from "vue";
