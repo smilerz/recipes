@@ -365,14 +365,17 @@ class FuzzyFilterMixin(viewsets.ModelViewSet, ExtendedRecipeMixin):
 
         if query is not None and query not in ["''", '']:
             if fuzzy and (settings.DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql'):
+                name_field = 'name'
                 if (
                         self.request.user.is_authenticated
                         and any([self.model.__name__.lower() in x for x in
                                  self.request.user.searchpreference.unaccent.values_list('field', flat=True)])
                 ):
-                    self.queryset = self.queryset.annotate(trigram=TrigramSimilarity('name__unaccent', query))
-                else:
-                    self.queryset = self.queryset.annotate(trigram=TrigramSimilarity('name', query))
+                    name_field = 'name__unaccent'
+                self.queryset = self.queryset.annotate(trigram=TrigramSimilarity(name_field, query))
+                if self.request.user.is_authenticated:
+                    # a name is found when it holds the text, or is as close to it as the user's trigram threshold asks
+                    self.queryset = self.queryset.filter(Q(**{f'{name_field}__icontains': query}) | Q(trigram__gt=self.request.user.searchpreference.trigram_threshold))
                 self.queryset = self.queryset.order_by('-trigram')
             else:
                 # TODO have this check unaccent search settings or other search preferences?
