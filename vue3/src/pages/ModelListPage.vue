@@ -9,6 +9,8 @@
                     :actions="selectionActions"
                     @close="exitSelectMode"
                     @select-all="selectedItems = items.filter(i => !i._isLoadMore)"
+                    :matching="genericModel.model?.isPaginated ? itemCount : undefined"
+                    @select-all-matching="selectAllMatching"
                     @select-none="selectedItems = []"
                 ></SelectionBar>
             </template>
@@ -243,6 +245,7 @@ import {VDataTableUpdateOptions} from "@/vuetify";
 import SyncDialog from "@/components/dialogs/SyncDialog.vue";
 import {useTitle} from "@vueuse/core";
 import BatchDeleteDialog from "@/components/dialogs/BatchDeleteDialog.vue";
+import {fetchAllPages} from "@/utils/fetch_all_pages";
 import {useRouteQuery} from "@vueuse/router";
 import BatchEditFoodDialog from "@/components/dialogs/BatchEditFoodDialog.vue";
 import BatchEditUserSpaceDialog from "@/components/dialogs/BatchEditUserSpaceDialog.vue";
@@ -665,20 +668,7 @@ function loadItems(options: VDataTableUpdateOptions) {
         useUserPreferenceStore().deviceSettings.general_tableItemsPerPage = options.itemsPerPage
     }
 
-    // Don't send ordering when search query is active (relevance ordering takes
-    // priority) or when tree mode is active (hierarchy ordering must be preserved)
-    const effectiveOrdering = (!query.value && !effectiveTreeActive.value)
-        ? (ordering.value || undefined)
-        : undefined
-
-    const listParams = {
-        ...filterParams.value,
-        ...(effectiveTreeActive.value ? {root: 0} : {}),
-        query: query.value,
-        page: options.page,
-        pageSize: pageSize.value,
-        ordering: effectiveOrdering,
-    }
+    const listParams = buildListParams(options.page, pageSize.value)
     genericModel.value.list(listParams).then((r: any) => {
         rawItems.value = r.results
         itemCount.value = r.count
@@ -693,6 +683,37 @@ function loadItems(options: VDataTableUpdateOptions) {
         }
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
+}
+
+function buildListParams(page: number, size: number) {
+    // Don't send ordering when search query is active (relevance ordering takes
+    // priority) or when tree mode is active (hierarchy ordering must be preserved)
+    const effectiveOrdering = (!query.value && !effectiveTreeActive.value)
+        ? (ordering.value || undefined)
+        : undefined
+
+    return {
+        ...filterParams.value,
+        ...(effectiveTreeActive.value ? {root: 0} : {}),
+        query: query.value,
+        page,
+        pageSize: size,
+        ordering: effectiveOrdering,
+    }
+}
+
+/** Selects what matches on every page, and whatever of the tree is unfolded on screen. */
+async function selectAllMatching() {
+    loading.value = true
+    try {
+        const all = await fetchAllPages<ModelItem>(page => genericModel.value.list(buildListParams(page, 200)) as any)
+        const ids = new Set(all.map(i => i.id))
+        selectedItems.value = [...all, ...items.value.filter(i => !i._isLoadMore && !ids.has(i.id))]
+    } catch (err) {
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+    } finally {
+        loading.value = false
+    }
 }
 
 function loadStats() {

@@ -41,6 +41,7 @@ vi.mock('@/stores/MessageStore', async (importOriginal) => {
 })
 
 import SearchPage from '@/pages/SearchPage.vue'
+import SelectionBar from '@/components/common/SelectionBar.vue'
 import {setTestDisplay} from '@/__tests__/testDisplay'
 
 const HEAVY_STUBS: Record<string, any> = {
@@ -59,7 +60,7 @@ const HEAVY_STUBS: Record<string, any> = {
     // SearchPage's dialog-wiring logic, so render both slots unconditionally and inline.
     SelectionBar: {
         props: ['selectedCount', 'actions'],
-        emits: ['close', 'select-all', 'select-none'],
+        emits: ['close', 'select-all', 'select-all-matching', 'select-none'],
         template: '<div><button v-for="a in actions" :key="a.key" :data-test="a.dataTest" @click="a.run()"></button><slot name="actions"/><slot name="actions-menu"/></div>',
     },
     ModelSelect: {props: ['model', 'modelValue'], render() { return h('div', {class: 'stub-model-select'}) }},
@@ -149,6 +150,18 @@ describe('SearchPage (Phase 3 rewrite)', () => {
 
             expect(wrapper.find('[data-test="batch-edit-action"]').exists()).toBe(true)
             expect(wrapper.find('[data-test="batch-delete-action"]').exists()).toBe(true)
+        })
+
+        it('Select all takes every recipe of the search, not just the page', async () => {
+            apiMock.apiRecipeList = vi.fn(async (request: any) => ({results: request.page === 2 ? [{id: 3, name: 'C'}] : [{id: 1, name: 'A'}, {id: 2, name: 'B'}], count: 3}))
+            const {wrapper} = await mountSearchPage()
+            ;(wrapper.vm as any).selectMode = true
+            await wrapper.vm.$nextTick()
+
+            wrapper.findComponent(SelectionBar).vm.$emit('select-all-matching')
+            await flushPromises()
+
+            expect((wrapper.vm as any).selectedItems.map((r: any) => r.id)).toEqual([1, 2, 3])
         })
 
         it('clicking Batch Edit opens BatchEditRecipeDialog', async () => {

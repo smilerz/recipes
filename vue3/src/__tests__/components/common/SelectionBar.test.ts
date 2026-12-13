@@ -57,6 +57,32 @@ describe('SelectionBar', () => {
         expect(selectBtn).toBeDefined()
     })
 
+    describe('the Select menu', () => {
+        const openMenu = (props: Record<string, unknown>) => mount(SelectionBar, {
+            props: {selectedCount: 0, ...props},
+            global: {
+                plugins: [createPinia(), createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})],
+                stubs: {VMenu: {template: '<div><slot/></div>'}},
+            },
+        })
+        const item = (w: ReturnType<typeof openMenu>, text: string) => w.findAll('.v-list-item').find(i => i.text() === text)
+
+        it('selects everything with one entry when all of it is on screen', async () => {
+            const w = openMenu({})
+            await item(w, 'SelectAll')!.trigger('click')
+            expect(w.emitted('select-all')).toBeTruthy()
+            expect(item(w, 'Select_Page')).toBeUndefined()
+        })
+
+        it('offers the page or everything that matches when the list is paged', async () => {
+            const w = openMenu({matching: 40})
+            await item(w, 'Select_Page')!.trigger('click')
+            expect(w.emitted('select-all')).toBeTruthy()
+            await item(w, 'SelectAll (40)')!.trigger('click')
+            expect(w.emitted('select-all-matching')).toBeTruthy()
+        })
+    })
+
     // the hosts used to write each action twice (a button for the desktop bar, a list item for the phone menu); they now give the list once
     describe('actions given as a list', () => {
         const run = vi.fn()

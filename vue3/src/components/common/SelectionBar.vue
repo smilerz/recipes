@@ -17,7 +17,10 @@
                 <v-menu activator="parent" close-on-content-click>
                     <v-list density="compact">
                         <v-list-item @click="emit('select-all')">
-                            {{ $t('Select_Page') }}
+                            {{ props.matching === undefined ? $t('SelectAll') : $t('Select_Page') }}
+                        </v-list-item>
+                        <v-list-item v-if="props.matching" @click="emit('select-all-matching')">
+                            {{ $t('SelectAll') }} ({{ props.matching }})
                         </v-list-item>
                         <v-list-item @click="emit('select-none')">
                             {{ $t('None') }}
@@ -89,11 +92,14 @@ export interface SelectionAction {
 const props = defineProps<{
     selectedCount: number
     actions?: SelectionAction[]
+    /** a paged list: how many items match, on all its pages */
+    matching?: number
 }>()
 
 const emit = defineEmits<{
     close: []
     'select-all': []
+    'select-all-matching': []
     'select-none': []
 }>()
 </script>
