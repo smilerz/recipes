@@ -5,12 +5,12 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {nextTick, ref} from 'vue'
 import {mount} from '@vue/test-utils'
-import {SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
+import {ignorePageScrolls, SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
 import {createI18n} from 'vue-i18n'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 import {setTestDisplay} from '../testDisplay'
 import {mockReducedMotion} from '../reducedMotion'
-import {CONTENT, makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
+import {CONTENT, makePageScroller, makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
 
 const MOBILE = {mobileBreakpoint: 9999}
 const DESKTOP = {mobileBreakpoint: 0}
@@ -227,6 +227,16 @@ describe('ScrollChromeBar', () => {
             await scrollTo(500)
             expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
         })
+
+        // turning back up from the bottom is a change of direction: the footer stays for that swipe, as it does anywhere else
+        it('keeps a footer in view when the reader turns back up from the very bottom', async () => {
+            const w = mountBar({edge: 'bottom'})
+            await scrollTo(200)
+            await scrollTo(500)
+            await scrollTo(440)
+            await scrollTo(400)
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        })
     })
 
     describe('on desktop', () => {
@@ -245,5 +255,23 @@ describe('ScrollChromeBar', () => {
             await scrollTo(200)
             expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--divider')
         })
+    })
+})
+
+describe('a page that scrolls itself', () => {
+    beforeEach(() => setTestDisplay({mobileBreakpoint: 9999}))
+    afterEach(() => removeScroller())
+
+    // a list scrolling today into place is not the user: neither its own bar nor the app's navigation may step aside for it
+    it('is followed by no bar of the page', async () => {
+        makePageScroller()
+        const w = mountBar({edge: 'bottom'})
+        await nextTick()
+
+        ignorePageScrolls()
+        await scrollTo(300)
+
+        expect(w.get('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        w.unmount()
     })
 })

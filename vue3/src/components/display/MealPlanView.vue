@@ -1,7 +1,8 @@
 <template>
     <v-row class="h-100">
         <v-col class="pb-0">
-            <v-card class="h-100" :loading="useMealPlanStore().loading">
+            <!-- the list is scrolled by the page: a card of fixed height that clips would stop its bar from staying in view -->
+            <v-card :class="showList ? 'overflow-visible' : 'h-100'" :loading="useMealPlanStore().loading">
                 <!-- TODO add hint about CTRL key while drag/drop -->
                 <!-- TODO multi selection? date range selection ? -->
                 <meal-plan-agenda-list v-if="showList" @add="addPlanOnDate" @edit="editPlan">

@@ -2,8 +2,8 @@
     <!-- the phone's meal plan: a list of days instead of a calendar grid. Scrolled so today is at the top, which leaves
          "Load previous" just above the first screen; "Load more" is at the end. -->
     <div ref="container" class="agenda-list" data-test="agenda-list">
-        <!-- the bar of the list: it follows the scroll of the list like the other bars -->
-        <scroll-chrome-bar ref="bar" edge="top">
+        <!-- the bar of the list: it follows the scroll of the page like the other bars -->
+        <scroll-chrome-bar edge="top">
             <div class="agenda-toolbar d-flex align-center">
                 <slot name="toolbar-start"></slot>
                 <v-spacer></v-spacer>
@@ -71,9 +71,9 @@
 </template>
 
 <script setup lang="ts">
-import {computed, nextTick, onMounted, provide, ref} from "vue";
+import {computed, nextTick, onMounted, ref} from "vue";
 import ScrollChromeBar from "@/components/common/ScrollChromeBar.vue";
-import {SCROLL_CHROME_SCROLLER_KEY} from "@/composables/useScrollChrome";
+import {ignorePageScrolls} from "@/composables/useScrollChrome";
 import {DateTime} from "luxon";
 import {useRouter} from "vue-router";
 import RecipeImage from "@/components/display/RecipeImage.vue";
@@ -94,10 +94,9 @@ const PAGE_DAYS = 7
 const store = useMealPlanStore()
 const router = useRouter()
 
+// the page scrolls the list, as it scrolls every page: the bars and the app's navigation follow that one scroll
 const container = ref<HTMLElement | null>(null)
-const bar = ref<InstanceType<typeof ScrollChromeBar> | null>(null)
-// the list is the one scroller of the page (see the style below), and the bar in it follows it
-provide(SCROLL_CHROME_SCROLLER_KEY, container)
+const scroller = () => document.scrollingElement ?? document.documentElement
 const windowStart = ref<DateTime>(DateTime.now().startOf('day'))
 const dayCount = ref(INITIAL_DAYS)
 // the day the list was last opened at (today, or a day jumped to): the one scrolled to the top
@@ -129,7 +128,7 @@ function recipeHref(plan: MealPlan): string {
 
 function scrollToAnchor() {
     // the list scrolls itself here, which is not the user scrolling down
-    bar.value?.ignoreNextScroll()
+    ignorePageScrolls()
     container.value?.querySelector(`[data-date="${anchorKey.value}"]`)?.scrollIntoView({block: 'start'})
 }
 
@@ -159,14 +158,12 @@ async function loadPrevious() {
     const newStart = windowStart.value.minus({days: PAGE_DAYS})
     await loadDays(newStart, PAGE_DAYS)
 
-    const heightBefore = container.value?.scrollHeight ?? 0
-    bar.value?.ignoreNextScroll()
+    const heightBefore = scroller().scrollHeight
+    ignorePageScrolls()
     windowStart.value = newStart
     dayCount.value += PAGE_DAYS
     await nextTick()
-    if (container.value) {
-        container.value.scrollTop += container.value.scrollHeight - heightBefore
-    }
+    scroller().scrollTop += scroller().scrollHeight - heightBefore
     loadingPrevious.value = false
 }
 
@@ -200,13 +197,6 @@ defineExpose({jumpTo})
 </script>
 
 <style scoped>
-/* the one scroller of the page: exactly the room between the app's top bar and bottom bar. height: 100% of a parent chain without a
-   fixed height left it taller than the screen, so the page and the list both scrolled, one inside the other, on a phone */
-.agenda-list {
-    height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
-    overflow-y: auto;
-}
-
 /* the bar around it keeps it in view and moves it with the scroll; the scroll margin below keeps a day header that is scrolled to from
    sitting underneath it */
 .agenda-toolbar {
@@ -223,12 +213,14 @@ defineExpose({jumpTo})
     padding-inline: 16px;
 }
 
+/* a screen's height between the app's bars, so today can be scrolled to the top even with few days after it */
 .agenda-content {
-    min-height: 100%;
+    min-height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
 }
 
 .agenda-day {
-    scroll-margin-top: 48px;
+    /* below the app bar and the list's own bar */
+    scroll-margin-top: calc(var(--v-layout-top, 0px) + 48px);
 }
 
 .agenda-day-header {

@@ -1,4 +1,4 @@
-import {computed, InjectionKey, MaybeRefOrGetter, onBeforeUnmount, onMounted, Ref, ref, toValue, watch} from 'vue'
+import {onScopeDispose, computed, InjectionKey, MaybeRefOrGetter, onBeforeUnmount, onMounted, Ref, ref, toValue, watch} from 'vue'
 
 /** distance in px from an edge of the content that still counts as being at that edge */
 const EDGE_TOLERANCE = 4
@@ -19,6 +19,14 @@ const pageBottomBars = new Set<() => void>()
 
 /** px the app's bottom navigation has moved off the screen; the bars of a page that sit on it move down by as much */
 export const bottomNavOffset = ref(0)
+
+/** what each bar that follows the page does to sit out a scroll the page makes itself */
+const pageScrollIgnores = new Set<() => void>()
+
+/** tells every bar of the page, and the app's own, that the next scroll is the page's doing and not the user's */
+export function ignorePageScrolls() {
+    pageScrollIgnores.forEach(ignore => ignore())
+}
 
 /** how many bars at the bottom of the page have a peek button of their own */
 export const pageBottomButtons = ref(0)
@@ -153,7 +161,9 @@ export function useScrollChrome(
             clearTimers()
             settling.value = false
             shownByTurn = false
-            heading = 0
+            // a footer got to its edge by going down, so going up from there is a turn: it stays in view. A header at the top of the page
+            // has no way it came: the first scroll down takes it with the content
+            heading = edge === 'bottom' && atBottom.value ? 1 : 0
             rawHidden.value = 0
             return
         }
@@ -274,6 +284,12 @@ export function useScrollChrome(
         }
     })
     onBeforeUnmount(stop)
+
+    const ignoreIfOnPage = () => {
+        if (onPage.value) ignoreNextScroll()
+    }
+    pageScrollIgnores.add(ignoreIfOnPage)
+    onScopeDispose(() => pageScrollIgnores.delete(ignoreIfOnPage))
 
     return {hidden, collapsed, settling, divider, expand, hideNow, ignoreNextScroll, onPage, atEdge}
 }
