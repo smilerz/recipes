@@ -13,7 +13,7 @@
         <link-token-details :created="link.created.value" :expires="link.expires.value" :loading="link.loading.value" @rotate="replaceLink"></link-token-details>
 
         <template #actions>
-            <v-btn prepend-icon="$download" :href="icalUrl">{{$t('Download')}}</v-btn>
+            <v-btn color="success" prepend-icon="$download" :href="icalUrl">{{$t('Download')}}</v-btn>
         </template>
     </dialog-shell>
 </template>

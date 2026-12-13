@@ -51,7 +51,7 @@
         </div>
 
         <template #actions>
-        <v-btn @click="dialog=false"  :to="{name: 'SearchPage'}" variant="plain" prepend-icon="$search">{{ $t('Advanced') }}</v-btn>
+        <v-btn @click="dialog=false"  :to="{name: 'SearchPage'}" variant="tonal" prepend-icon="$search">{{ $t('Advanced') }}</v-btn>
         </template>
     </dialog-shell>
 </template>
