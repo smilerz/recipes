@@ -252,18 +252,15 @@ def test_add_with_shopping(u1_s1, meal_type):
 
 @pytest.mark.parametrize("arg", [
     ['', 2],
-    [f'?from_date={timezone.localtime(timezone.now()).strftime("%Y-%m-%d")}', 1],
-    [
-        f'?to_date={(timezone.localtime(timezone.now()) - timedelta(days=1)).strftime("%Y-%m-%d")}',
-        1
-    ],
-    [
-        f'?from_date={(timezone.localtime(timezone.now()) + timedelta(days=1)).strftime("%Y-%m-%d")}&to_date={(timezone.localtime(timezone.now()) + timedelta(days=1)).strftime("%Y-%m-%d")}',
-        0
-    ],
+    ['?from_date={today}', 1],
+    ['?to_date={yesterday}', 1],
+    ['?from_date={tomorrow}&to_date={tomorrow}', 0],
 ])
 def test_ical(arg, request, obj_1, obj_3, u1_s1):
-    r = u1_s1.get(f'{reverse(ICAL_URL)}{arg[0]}')
+    # filled in when the test runs, not when it is collected, so a run that crosses midnight still agrees with the fixtures
+    today = timezone.localtime(timezone.now())
+    days = {name: (today + timedelta(days=offset)).strftime('%Y-%m-%d') for name, offset in (('yesterday', -1), ('today', 0), ('tomorrow', 1))}
+    r = u1_s1.get(f'{reverse(ICAL_URL)}{arg[0].format(**days)}')
     assert r.status_code == 200
     cal = Calendar.from_ical(r.getvalue().decode('UTF-8'))
     events = cal.walk('VEVENT')

@@ -19,9 +19,11 @@ vi.mock('@vueuse/core', async () => {
     }
 })
 
-vi.mock('@vueuse/router', () => ({
-    useRouteQuery: () => ({ value: false }),
-}))
+const printQuery = vi.hoisted(() => ({on: false}))
+vi.mock('@vueuse/router', async () => {
+    const { ref } = await import('vue')
+    return {useRouteQuery: (name: string) => ref(name === 'print' && printQuery.on)}
+})
 
 import RecipeViewPage from '@/pages/RecipeViewPage.vue'
 import { useMessageStore } from '@/stores/MessageStore'
@@ -30,6 +32,8 @@ describe('RecipeViewPage', () => {
     beforeEach(() => {
         resetApiMock()
         vi.useFakeTimers()
+        printQuery.on = false
+        vi.mocked(window.print).mockClear()
     })
 
     afterEach(() => {
@@ -65,7 +69,7 @@ describe('RecipeViewPage', () => {
         )
     })
 
-    it('creates a view log when authenticated', async () => {
+    it('does not create a view log when not authenticated', async () => {
         apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 3 }))
         apiMock.apiViewLogCreate.mockResolvedValue({})
 
@@ -75,14 +79,16 @@ describe('RecipeViewPage', () => {
         expect(apiMock.apiViewLogCreate).not.toHaveBeenCalled()
     })
 
-    it('handles recipe load with setTimeout for print', async () => {
+    it.each([true, false])('prints the loaded recipe only in print mode (%s)', async (printMode) => {
+        printQuery.on = printMode
         apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ name: 'Pasta' }))
         apiMock.apiViewLogCreate.mockResolvedValue({})
 
-        const wrapper = mountRecipePage()
+        mountRecipePage()
         await flushPromises()
+        await vi.advanceTimersByTimeAsync(500)
 
-        expect(apiMock.apiRecipeRetrieve).toHaveBeenCalled()
+        expect(window.print).toHaveBeenCalledTimes(printMode ? 1 : 0)
     })
 
     it('shows a not-found state instead of an endless skeleton when the recipe 404s', async () => {

@@ -4,6 +4,7 @@ Replaces the 160-combo parametrized test_recipe_full_text_search.py
 with explicit, readable tests (~20 tests).
 """
 import pytest
+from django_scopes import scopes_disabled
 from django.contrib import auth
 
 from cookbook.models import SearchFields
@@ -94,32 +95,25 @@ class TestIcontainsSearch:
         assert r1.id in ids  # UNACCENTED name contains 'ghijklmn'
         assert r2.id not in ids  # ACCENTED name doesn't match icontains (no unaccent)
 
-    def test_icontains_description(self, text_recipes, u1_s1, space_1, make_search_request):
-        r1, r2, r3, bg = text_recipes
-        user = auth.get_user(u1_s1)
-        _set_search_prefs(user, icontains=True)
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, query='opqrst')
-        ids = set(results.values_list('id', flat=True))
-        assert r1.id in ids
+    @pytest.mark.parametrize('field', ['name', 'description', 'instruction', 'keyword', 'food'])
+    def test_icontains_each_field(self, field, u1_s1, space_1, make_search_request):
+        """The text is in one field only, so a match proves that field is searched."""
+        text = 'onlyinonefield'
+        named = {field: text} if field in ('name', 'description') else {}
+        with scopes_disabled():
+            recipe = RecipeFactory.create(space=space_1, steps__count=0, keywords__count=0, **named)
+            step = StepFactory.create(space=space_1, ingredients__count=0, **({'instruction': text} if field == 'instruction' else {}))
+            recipe.steps.add(step)
+            if field == 'keyword':
+                recipe.keywords.add(KeywordFactory.create(name=text, space=space_1))
+            if field == 'food':
+                step.ingredients.add(IngredientFactory.create(food=FoodFactory.create(name=text, space=space_1), space=space_1))
+            RecipeFactory.create(space=space_1, steps__count=0, keywords__count=0)
+        _set_search_prefs(auth.get_user(u1_s1), icontains=True)
 
-    def test_icontains_instruction(self, text_recipes, u1_s1, space_1, make_search_request):
-        r1, r2, r3, bg = text_recipes
-        user = auth.get_user(u1_s1)
-        _set_search_prefs(user, icontains=True)
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, query='ghijklmn')
-        ids = set(results.values_list('id', flat=True))
-        assert r1.id in ids  # instruction also has the text
+        results = do_search(make_search_request(u1_s1), space_1, query=text)
 
-    def test_icontains_keyword_name(self, text_recipes, u1_s1, space_1, make_search_request):
-        r1, r2, r3, bg = text_recipes
-        user = auth.get_user(u1_s1)
-        _set_search_prefs(user, icontains=True)
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, query='ghijklmn')
-        ids = set(results.values_list('id', flat=True))
-        assert r1.id in ids  # keyword name also matches
+        assert set(results.values_list('id', flat=True)) == {recipe.id}
 
     def test_icontains_food_name(self, text_recipes, u1_s1, space_1, make_search_request):
         r1, r2, r3, bg = text_recipes
@@ -235,8 +229,7 @@ class TestFulltextSearch:
         _set_search_prefs(user, fulltext=True)
         req = make_search_request(u1_s1)
         results = do_search(req, space_1, query='ghijklmn uvwxyz', sort_order='score')
-        # Should not raise — score annotation must exist
-        assert results.count() >= 0
+        assert dict(results.values_list('id', 'score'))[r1.id] > 0
 
 
 # ========================== TRIGRAM ==========================
@@ -290,7 +283,7 @@ class TestTrigramSearch:
         _set_search_prefs(user, trigram=True)
         req = make_search_request(u1_s1)
         results = do_search(req, space_1, query=UNACCENTED, sort_order='score')
-        assert results.count() >= 0
+        assert dict(results.values_list('id', 'score'))[r1.id] > 0
 
 
 # ========================== COMBINED MODES ==========================

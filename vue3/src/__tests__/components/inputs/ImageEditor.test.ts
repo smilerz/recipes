@@ -6,9 +6,16 @@
  * that the file-input mode shows when no image source is provided.
  */
 import {describe, it, expect, vi, beforeEach} from 'vitest'
-import {mount} from '@vue/test-utils'
+import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
+
+// the mock factory runs only when something imports cropperjs
+const cropperLoaded = vi.hoisted(() => vi.fn())
+vi.mock('cropperjs', () => {
+    cropperLoaded()
+    return {default: vi.fn()}
+})
 
 vi.mock('vue-router', () => ({
     useRoute: () => ({query: {}}),
@@ -48,15 +55,10 @@ describe('ImageEditor', () => {
         expect(w.find('.v-file-input').exists()).toBe(true)
     })
 
-    it('does NOT eagerly load cropperjs on mount (M-FE-3 lazy-import)', () => {
-        // If cropperjs were a top-level import, the module graph would
-        // include it here. The characterization is: mounting the editor
-        // with no image src must not instantiate Cropper — the dynamic
-        // import only runs inside onImageLoad. We assert the test-env
-        // reaches this line without throwing from a missing Cropper
-        // constructor (which would happen if the module tried to
-        // synchronously `new Cropper(...)` at import time).
-        expect(() => mountEditor()).not.toThrow()
+    it('does NOT eagerly load cropperjs on mount (M-FE-3 lazy-import)', async () => {
+        mountEditor()
+        await flushPromises()
+        expect(cropperLoaded).not.toHaveBeenCalled()
     })
 
     it('accepts and forwards existingCropData prop to the crop preview', () => {

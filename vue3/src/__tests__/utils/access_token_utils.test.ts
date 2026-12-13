@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * What a token is for, in words a person can read: the settings list names each token by its purpose and says what it can do,
  * instead of showing a bare scope string.
