@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
+import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import type { Component } from 'vue'
 
@@ -110,7 +111,7 @@ function createTestApp() {
     return { pinia, i18n, router }
 }
 
-function edgeMount(component: Component, props: Record<string, any> = {}) {
+function edgeMount(component: Component, props: Record<string, any> = {}, extraStubs: Record<string, any> = {}) {
     const { pinia, i18n, router } = createTestApp()
     return mount(component, {
         props,
@@ -136,9 +137,20 @@ function edgeMount(component: Component, props: Record<string, any> = {}) {
                 ModelSelect: { template: '<div/>' },
                 RecipeScalingDialog: { template: '<div/>' },
                 AiActionButton: { template: '<div/>' },
+                ...extraStubs,
             },
         },
     })
+}
+
+// a RecipeCard with every optional badge switched on, so that a missing badge is down to the recipe and not to a setting
+async function mountCard(recipe: any) {
+    const w = edgeMount(RecipeCard, { recipe }, { RecipeImage: { template: '<div><slot name="overlay"/></div>' } })
+    Object.assign(useUserPreferenceStore((w.vm as any).$pinia).deviceSettings, {
+        card_showRating: true, card_show_cook_time: true, card_showMakeNowBadge: true, card_showLastCooked: true, card_showNewBadge: true,
+    })
+    await flushPromises()
+    return w
 }
 
 describe('Edge case props — minimal data', () => {
@@ -158,7 +170,8 @@ describe('Edge case props — minimal data', () => {
             shoppingListFood: { food, entries: new Map() },
         })
         await flushPromises()
-        expect(w.exists()).toBe(true)
+        expect(w.text()).toContain('Test name')
+        expect(w.find('.shopping-qty-col').text()).toBe('')
     })
 
     it('ShoppingLineItem with edge case food entries', async () => {
@@ -169,49 +182,69 @@ describe('Edge case props — minimal data', () => {
             shoppingListFood: { food, entries },
         })
         await flushPromises()
-        expect(w.exists()).toBe(true)
+        // an unchecked entry of amount 0: a line to check off, without any amount
+        expect(w.find('.v-list-item').attributes('id')).toBe('id_sli_0_')
+        expect(w.find('.shopping-qty-col').text()).toBe('')
+        expect(w.find('.btn-success').exists()).toBe(true)
+        expect(w.find('[data-test="add-pantry-chip"]').exists()).toBe(false)
     })
 
     it('RecipeCard with minimal recipe', async () => {
-        const w = edgeMount(RecipeCard, { recipe: makeMinimalRecipeOverview() })
-        await flushPromises()
-        expect(w.exists()).toBe(true)
+        const w = await mountCard(makeMinimalRecipeOverview())
+        expect(w.text()).toContain('Test name')
+        expect(w.find('a').attributes('href')).toBe('/recipe/1')
+        expect(w.find('.recipe-card-cooktime').exists()).toBe(false)
+        expect(w.find('.recipe-card-makenow-badge').exists()).toBe(false)
+        expect(w.find('.recipe-card-new-badge').exists()).toBe(false)
     })
 
     it('RecipeCard with edge case recipe', async () => {
-        const w = edgeMount(RecipeCard, { recipe: makeEdgeCaseRecipeOverview() })
-        await flushPromises()
-        expect(w.exists()).toBe(true)
+        const w = await mountCard(makeEdgeCaseRecipeOverview())
+        expect(w.find('p').text()).toBe('')
+        expect(w.find('a').attributes('href')).toBe('/recipe/0')
+        expect(w.find('.recipe-card-rating').exists()).toBe(false)
+        expect(w.find('.recipe-card-cooktime').exists()).toBe(false)
+        expect(w.find('.recipe-card-makenow-badge').exists()).toBe(false)
+        expect(w.find('.recipe-card-last-cooked').exists()).toBe(false)
     })
 
     it('RecipeImage with minimal recipe', () => {
         const w = edgeMount(RecipeImage, { recipe: makeMinimalRecipeOverview() })
-        expect(w.exists()).toBe(true)
+        // image is '' here, which counts as present (only null/undefined give the placeholder); the server sends null, never ''
+        expect(w.find('.crop-image').attributes('aria-label')).toBe('ViewFullImage')
+        expect(w.findComponent({ name: 'VImg' }).exists()).toBe(false)
     })
 
     it('KeywordsBar with minimal recipe', () => {
-        const w = edgeMount(KeywordsBar, { recipe: makeMinimalRecipeOverview() })
-        expect(w.exists()).toBe(true)
+        const w = edgeMount(KeywordsBar, { keywords: makeMinimalRecipeOverview().keywords })
+        expect(w.find('div').exists()).toBe(true)
+        expect(w.findAll('.v-chip')).toHaveLength(0)
     })
 
     it('PrivateRecipeBadge with no users', () => {
         const w = edgeMount(PrivateRecipeBadge, { users: [] })
-        expect(w.exists()).toBe(true)
+        expect(w.find('.fa-lock').exists()).toBe(true)
+        expect(w.text()).toBe('Private_Recipe')
+        expect(w.findAll('.v-chip')).toHaveLength(0)
     })
 
     it('PluralName with edge case values', () => {
         const w = edgeMount(PluralName, { singular: '', plural: '', amount: 0 })
-        expect(w.exists()).toBe(true)
+        expect(w.text()).toBe('')
+        expect(w.find('.step__plural-name').classes()).not.toContain('step__plural-name--changed')
     })
 
     it('ScalableNumber with zero', () => {
         const w = edgeMount(ScalableNumber, { number: 0, factor: 0 })
-        expect(w.exists()).toBe(true)
+        expect(w.text()).toBe('0')
+        expect(w.find('span').classes()).toContain('step__scalable-num_scaled_down')
     })
 
     it('Timer with zero seconds', () => {
         const w = edgeMount(Timer, { seconds: 0 })
-        expect(w.exists()).toBe(true)
+        expect(w.find('.v-alert-title').text()).toBe('00:00:00')
+        expect(w.find('.v-alert').classes()).toContain('text-warning')
+        expect(w.findComponent({ name: 'VProgressLinear' }).props('modelValue')).toBe(100)
     })
 
     it('StepView with minimal step', () => {
@@ -219,7 +252,9 @@ describe('Edge case props — minimal data', () => {
             modelValue: makeMinimalStep(),
             ingredientFactor: 1,
         })
-        expect(w.exists()).toBe(true)
+        expect(w.find('.v-card-title').text()).toBe('Step 1')
+        expect(w.findAll('button')).toHaveLength(0)
+        expect(w.findComponent(IngredientsTable).exists()).toBe(false)
     })
 
     it('StepView with edge case step', () => {
@@ -227,7 +262,10 @@ describe('Edge case props — minimal data', () => {
             modelValue: makeEdgeCaseStep(),
             ingredientFactor: 0,
         })
-        expect(w.exists()).toBe(true)
+        // nothing to show or check off: only the numbered title
+        expect(w.find('.v-card-title').text()).toBe('Step 1')
+        expect(w.findAll('button')).toHaveLength(0)
+        expect(w.find('.v-card-text').exists()).toBe(false)
     })
 })
 
@@ -244,11 +282,13 @@ describe('Edge case props — edge case data', () => {
 
     it('RecipeImage with edge case recipe (null image)', () => {
         const w = edgeMount(RecipeImage, { recipe: makeEdgeCaseRecipeOverview() })
-        expect(w.exists()).toBe(true)
+        expect(w.findComponent({ name: 'VImg' }).props('src')).toContain('recipe_no_image')
+        expect(w.find('.crop-image').exists()).toBe(false)
     })
 
     it('KeywordsBar with edge case recipe (null keywords)', () => {
-        const w = edgeMount(KeywordsBar, { recipe: makeEdgeCaseRecipeOverview() })
-        expect(w.exists()).toBe(true)
+        const w = edgeMount(KeywordsBar, { keywords: null })
+        expect(w.find('div').exists()).toBe(false)
+        expect(w.findAll('.v-chip')).toHaveLength(0)
     })
 })

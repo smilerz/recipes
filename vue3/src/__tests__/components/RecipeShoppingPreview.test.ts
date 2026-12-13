@@ -114,7 +114,8 @@ describe('RecipeShoppingPreview', () => {
         const wrapper = mountPreview()
         await flushPromises()
 
-        expect(wrapper.exists()).toBe(true)
+        expect(document.body.querySelectorAll('[data-test="shopping-row"]')).toHaveLength(1)
+        expect(wrapper.emitted('update:servings')?.at(-1)).toEqual([4])
     })
 
     it('calls apiRecipeRetrieve on mount', async () => {

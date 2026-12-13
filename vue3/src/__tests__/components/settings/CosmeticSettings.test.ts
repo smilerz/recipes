@@ -65,11 +65,6 @@ describe('CosmeticSettings', () => {
         resetApiMock()
     })
 
-    it('mounts without error', () => {
-        const w = mountSettings()
-        expect(w.exists()).toBe(true)
-    })
-
     it('renders the Appearance expansion panel', () => {
         const w = mountSettings()
         expect(w.html()).toContain('Appearance')

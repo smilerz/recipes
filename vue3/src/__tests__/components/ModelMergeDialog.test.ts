@@ -12,25 +12,6 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ResponseError: class extends Error { response: any; constructor(r: any) { super(); this.response = r } },
 }))
 
-const mockMerge = vi.fn().mockResolvedValue({})
-
-vi.mock('@/types/Models', async () => {
-    const actual = await vi.importActual<any>('@/types/Models')
-    return {
-        ...actual,
-        getGenericModelFromString: () => ({
-            model: {
-                name: 'Food',
-                localizationKey: 'Food',
-                isMerge: true,
-                mergeAutomation: 'FOOD_ALIAS',
-            },
-            merge: mockMerge,
-            getLabel: (obj: any) => obj?.name ?? '',
-        }),
-    }
-})
-
 vi.mock('@vueuse/core', async () => {
     const { ref } = await import('vue')
     return {
@@ -47,11 +28,10 @@ import ModelMergeDialog from '@/components/dialogs/ModelMergeDialog.vue'
 describe('ModelMergeDialog', () => {
     beforeEach(() => {
         resetApiMock()
-        mockMerge.mockReset().mockResolvedValue({})
         apiMock.apiAutomationCreate = vi.fn().mockResolvedValue({})
     })
 
-    function mountDialog(source = [makeFood({ id: 1, name: 'Butter' })]) {
+    function mountDialog(source = [makeFood({ id: 1, name: 'Butter' })], model = 'Food') {
         const prePopulate: PiniaPlugin = ({ store }) => {
             if (store.$id === 'user_preference_store') {
                 store.userSettings = makeUserPreference() as any
@@ -68,30 +48,40 @@ describe('ModelMergeDialog', () => {
 
         return mount(ModelMergeDialog, {
             props: {
-                model: 'Food',
+                model: model as any,
                 source,
                 activator: 'parent',
             },
             global: {
                 plugins: [pinia, i18n, router],
                 stubs: {
-                    ModelSelect: { template: '<div class="stub-model-select"/>' },
+                    ModelSelect: { name: 'ModelSelect', props: ['model', 'modelValue'], emits: ['update:modelValue'], template: '<div class="stub-model-select"/>' },
                     VClosableCardTitle: { template: '<div class="stub-title"/>' },
                 },
             },
         })
     }
 
-    it('mounts without error', async () => {
-        const wrapper = mountDialog()
+    async function openDialog(wrapper: ReturnType<typeof mountDialog>) {
+        await wrapper.setProps({ modelValue: true } as any)
         await flushPromises()
-        expect(wrapper.exists()).toBe(true)
-    })
+    }
 
-    it('uses GenericModel for the specified model type', async () => {
-        const wrapper = mountDialog()
+    it.each(['Food', 'Unit'])('uses GenericModel for the specified model type (%s)', async (model) => {
+        const merge = vi.fn().mockResolvedValue({})
+        ;(apiMock as any)[`api${model}MergeUpdate`] = merge
+        const wrapper = mountDialog(undefined, model)
+        await openDialog(wrapper)
+
+        const select = wrapper.findComponent({ name: 'ModelSelect' })
+        expect(select.props('model')).toBe(model)
+        select.vm.$emit('update:modelValue', { id: 9, name: 'Target' })
         await flushPromises()
-        expect(wrapper.vm).toBeDefined()
+        const button = [...document.body.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Merge')!
+        button.click()
+        await flushPromises()
+
+        expect(merge).toHaveBeenCalledWith({ id: 1, target: 9, [model.toLowerCase()]: {} })
     })
 
     it('accepts source items as props', async () => {
@@ -100,7 +90,9 @@ describe('ModelMergeDialog', () => {
             makeFood({ id: 2, name: 'Margarine' }),
         ]
         const wrapper = mountDialog(sources)
-        await flushPromises()
-        expect(wrapper.vm).toBeDefined()
+        await openDialog(wrapper)
+
+        const rows = [...document.body.querySelectorAll('.v-list-item')].map(row => row.textContent?.trim())
+        expect(rows).toEqual(['Butter', 'Margarine', '', '?'])
     })
 })

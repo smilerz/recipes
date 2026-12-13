@@ -60,7 +60,10 @@ describe('ModelListMobileView', () => {
 
     it('mounts without error with empty items', () => {
         const w = mountView()
-        expect(w.exists()).toBe(true)
+        expect(w.text()).toBe('No_Results')
+        expect(w.find('.v-list').exists()).toBe(false)
+        // the list's own loading bar is the primary one; the empty-state card has an idle loader of its own
+        expect(w.findAllComponents({name: 'VProgressLinear'}).filter(bar => bar.props('color') === 'primary')).toHaveLength(0)
     })
 
     it('renders a v-list when items are provided', () => {

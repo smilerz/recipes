@@ -28,13 +28,6 @@ describe('BooksPage', () => {
         resetApiMock()
     })
 
-    it('mounts without error', async () => {
-        apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
-        const wrapper = mountPage(BooksPage)
-        await flushPromises()
-        expect(wrapper.exists()).toBe(true)
-    })
-
     it('calls apiRecipeBookList on mount', async () => {
         apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
         mountPage(BooksPage)
@@ -54,6 +47,7 @@ describe('BooksPage', () => {
 
         expect(wrapper.text()).toContain('Favorites')
         expect(wrapper.text()).toContain('Weeknight Dinners')
+        expect(wrapper.findAll('.v-card-subtitle')).toHaveLength(2)
     })
 
     it('shows the cover image when a book has one set', async () => {
@@ -80,12 +74,12 @@ describe('BooksPage', () => {
         expect(wrapper.find('.crop-image').exists()).toBe(false)
     })
 
-    it('renders empty state when no books', async () => {
+    it('renders no book cards when there are no books', async () => {
         apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
         const wrapper = mountPage(BooksPage)
         await flushPromises()
 
-        expect(wrapper.text()).not.toContain('Favorites')
+        expect(wrapper.find('.v-card-subtitle').exists()).toBe(false)
     })
 
     describe('search', () => {
