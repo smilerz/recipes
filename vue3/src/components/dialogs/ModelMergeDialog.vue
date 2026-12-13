@@ -11,20 +11,25 @@
 
         <v-row>
             <v-col>
-                <v-list>
-                    <v-list-item v-for="item in sourceItems" :key="item.id">
-                        <template #prepend>
-                            <v-checkbox-btn :model-value="!excluded.includes(item.id!)" :disabled="loading || updatedItems.includes(item)"
-                                            :aria-label="genericModel.getLabel(item)" @update:model-value="setIncluded(item, $event)"></v-checkbox-btn>
-                        </template>
-                        {{ genericModel.getLabel(item) }}
+                <!-- select all can hand over thousands: only the rows in view are drawn -->
+                <v-virtual-scroll :items="sourceItems" item-key="id" max-height="50vh">
+                    <template #default="{item}">
+                        <v-list-item :key="item.id">
+                            <template #prepend>
+                                <v-checkbox-btn :model-value="!excluded.includes(item.id!)" :disabled="loading || updatedItems.includes(item)"
+                                                :aria-label="genericModel.getLabel(item)" @update:model-value="setIncluded(item, $event)"></v-checkbox-btn>
+                            </template>
+                            {{ genericModel.getLabel(item) }}
 
-                        <template #append>
-                            <v-icon icon="fa-solid fa-xmark" color="error" variant="tonal" v-if="failedItems.includes(item)"></v-icon>
-                            <v-icon icon="fa-solid fa-check" color="success" variant="tonal" v-else-if="updatedItems.includes(item)"></v-icon>
-                            <v-icon icon="fa-solid  fa-circle-notch fa-spin" variant="tonal" color="info" v-else-if="loading"></v-icon>
-                        </template>
-                    </v-list-item>
+                            <template #append>
+                                <v-icon icon="fa-solid fa-xmark" color="error" variant="tonal" v-if="failedItems.includes(item)"></v-icon>
+                                <v-icon icon="fa-solid fa-check" color="success" variant="tonal" v-else-if="updatedItems.includes(item)"></v-icon>
+                                <v-icon icon="fa-solid  fa-circle-notch fa-spin" variant="tonal" color="info" v-else-if="loading"></v-icon>
+                            </template>
+                        </v-list-item>
+                    </template>
+                </v-virtual-scroll>
+                <v-list>
 
                     <v-list-item class="text-center">
                         <v-icon icon="fa-solid fa-arrow-down" class="mt-4 mb-4"></v-icon>
@@ -53,6 +58,7 @@ import {computed, PropType, ref, watch} from "vue";
 import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromStringOrDefault} from "@/types/Models";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useI18n} from "vue-i18n";
+import {settleInGroups} from "@/utils/settle_in_groups";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {useUnsavedInput} from '@/composables/useUnsavedInput'
 import {ApiApi, Automation} from "@/openapi";
@@ -104,40 +110,32 @@ function setIncluded(item: EditorSupportedTypes, included: boolean) {
  */
 function mergeModel() {
     let api = new ApiApi()
-    let promises: Promise<any>[] = []
 
     if (target.value != null) {
         loading.value = true
         const mergeTarget: EditorSupportedTypes = target.value
 
-        chosen.value.forEach((sourceItem: EditorSupportedTypes) => {
-            promises.push(genericModel.merge(sourceItem, mergeTarget).then((r: any) => {
+        settleInGroups(chosen.value, (sourceItem: EditorSupportedTypes) => genericModel.merge(sourceItem, mergeTarget).then(() => {
+            updatedItems.value.push(sourceItem)
 
-                updatedItems.value.push(sourceItem)
-
-                if (automate.value && Object.prototype.hasOwnProperty.call(sourceItem, 'name') && Object.prototype.hasOwnProperty.call(mergeTarget, 'name')) {
-                    let automation = {
-                        name: `${t('Merge')} ${(sourceItem as any).name} -> ${(mergeTarget as any).name}`.substring(0, 128),
-                        param1: (sourceItem as any).name,
-                        param2: (mergeTarget as any).name,
-                        type: genericModel.model.mergeAutomation
-                    } as Automation
-                    promises.push(api.apiAutomationCreate({automation: automation}).catch(err => {
-                        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-                    }))
-                }
-            }).catch((err: any) => {
-                failedItems.value.push(sourceItem)
-            }))
-        })
-
-        Promise.allSettled(promises).then(() => {
+            if (automate.value && Object.prototype.hasOwnProperty.call(sourceItem, 'name') && Object.prototype.hasOwnProperty.call(mergeTarget, 'name')) {
+                let automation = {
+                    name: `${t('Merge')} ${(sourceItem as any).name} -> ${(mergeTarget as any).name}`.substring(0, 128),
+                    param1: (sourceItem as any).name,
+                    param2: (mergeTarget as any).name,
+                    type: genericModel.model.mergeAutomation
+                } as Automation
+                return api.apiAutomationCreate({automation: automation}).catch(err => {
+                    useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
+                })
+            }
+        }).catch(() => {
+            failedItems.value.push(sourceItem)
+        })).then(() => {
             loading.value = false
             emit('change')
         })
-
     }
-
 }
 
 </script>
