@@ -502,4 +502,13 @@ router.afterEach((to, from) => {
 .bg-error { background-color: rgb(var(--v-theme-error)) !important; color: rgb(var(--v-theme-on-error)) !important; }
 .bg-info { background-color: rgb(var(--v-theme-info)) !important; color: rgb(var(--v-theme-on-info)) !important; }
 
+/*
+ * Disabled buttons as Material draws them: grey whatever their own colour (label 38%, a filled button's background 12% of the text colour).
+ * Vuetify keeps the theme colour under a dark veil, which reads as another enabled colour. The class chain outweighs the .bg-X/.text-X above.
+ */
+.v-btn.v-btn.v-btn--disabled { opacity: 1; color: rgba(var(--v-theme-on-surface), .38) !important; }
+.v-btn.v-btn.v-btn--disabled.v-btn--variant-elevated,
+.v-btn.v-btn.v-btn--disabled.v-btn--variant-flat { background-color: rgba(var(--v-theme-on-surface), .12) !important; }
+.v-btn.v-btn.v-btn--disabled > .v-btn__overlay { opacity: 0; }
+
 </style>
