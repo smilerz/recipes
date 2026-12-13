@@ -137,14 +137,20 @@ describe('ModelListPage', () => {
 
     // fuzzy search only re-orders: "everything that matches" a typed search would be everything there is
     it('does not offer everything that matches while a search is typed', async () => {
-        routeQueryOverrides['query'] = 'vodka'
-        mockList.mockResolvedValue({results: [{id: 1, name: 'A'}], count: 2854})
-        const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
-        await flushPromises()
-        ;(wrapper.vm as any).selectMode = true
-        await flushPromises()
+        const model = mockTreeModel.model as any
+        model.isPaginated = true
+        try {
+            routeQueryOverrides['query'] = 'vodka'
+            mockList.mockResolvedValue({results: [{id: 1, name: 'A'}], count: 2854})
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+            await flushPromises()
+            ;(wrapper.vm as any).selectMode = true
+            await flushPromises()
 
-        expect(wrapper.findComponent(SelectionBar).props('matching')).toBe(0)
+            expect(wrapper.findComponent(SelectionBar).props('matching')).toBe(0)
+        } finally {
+            delete model.isPaginated
+        }
     })
 
     // The route string is whatever the URL says (/list/food as well as /list/Food); the model it resolves to is what decides
