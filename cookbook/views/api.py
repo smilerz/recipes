@@ -357,9 +357,7 @@ class FuzzyFilterMixin(viewsets.ModelViewSet, ExtendedRecipeMixin):
         self.queryset = self.queryset.filter(space=self.request.space).order_by(*self._default_ordering())
         query = self.request.query_params.get('query', None)
         if self.request.user.is_authenticated:
-            fuzzy = self.request.user.searchpreference.lookup or any(
-                [self.model.__name__.lower() in x for x in
-                 self.request.user.searchpreference.trigram.values_list('field', flat=True)])
+            fuzzy = self.request.user.searchpreference.lookup
         else:
             fuzzy = True
 
@@ -374,8 +372,8 @@ class FuzzyFilterMixin(viewsets.ModelViewSet, ExtendedRecipeMixin):
                     name_field = 'name__unaccent'
                 self.queryset = self.queryset.annotate(trigram=TrigramSimilarity(name_field, query))
                 if self.request.user.is_authenticated:
-                    # a name is found when it holds the text, or is as close to it as the user's trigram threshold asks
-                    self.queryset = self.queryset.filter(Q(**{f'{name_field}__icontains': query}) | Q(trigram__gt=self.request.user.searchpreference.trigram_threshold))
+                    # a name is found when it holds the text, or is as close to it as the user's threshold for lists asks
+                    self.queryset = self.queryset.filter(Q(**{f'{name_field}__icontains': query}) | Q(trigram__gt=self.request.user.searchpreference.lookup_threshold))
                 self.queryset = self.queryset.order_by('-trigram')
             else:
                 # TODO have this check unaccent search settings or other search preferences?

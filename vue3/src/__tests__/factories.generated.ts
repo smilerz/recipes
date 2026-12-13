@@ -11,6 +11,7 @@
 
 import type {
     AccessToken,
+    AccessTokenRotate,
     AiLog,
     AiProvider,
     AuthToken,
@@ -156,6 +157,26 @@ export function makeEdgeCaseAccessToken(overrides: Partial<AccessToken> = {}): A
         updated: new Date(0),
         ...overrides,
     } as AccessToken
+}
+
+export function makeAccessTokenRotate(overrides: Partial<AccessTokenRotate> = {}): AccessTokenRotate {
+    return {
+        graceDays: 0,
+        ...overrides,
+    } as AccessTokenRotate
+}
+
+export function makeMinimalAccessTokenRotate(overrides: Partial<AccessTokenRotate> = {}): AccessTokenRotate {
+    return {
+        ...overrides,
+    } as AccessTokenRotate
+}
+
+export function makeEdgeCaseAccessTokenRotate(overrides: Partial<AccessTokenRotate> = {}): AccessTokenRotate {
+    return {
+        graceDays: 0,
+        ...overrides,
+    } as AccessTokenRotate
 }
 
 export function makeAiLog(overrides: Partial<AiLog> = {}): AiLog {
@@ -2669,6 +2690,7 @@ export function makeSearchPreference(overrides: Partial<SearchPreference> = {}):
         trigram: [],
         fulltext: [],
         trigramThreshold: 0,
+        lookupThreshold: 0,
         ...overrides,
     } as SearchPreference
 }
@@ -2691,6 +2713,7 @@ export function makeEdgeCaseSearchPreference(overrides: Partial<SearchPreference
         trigram: null,
         fulltext: null,
         trigramThreshold: 0,
+        lookupThreshold: 0,
         ...overrides,
     } as SearchPreference
 }

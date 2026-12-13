@@ -23,7 +23,9 @@
 
             <v-select v-model="searchPreferences.search" :items="searchMethods" :label="$t('Method')"></v-select>
 
-            <v-checkbox v-model="searchPreferences.lookup" :label="$t('EnableFuzzySearch')" persistent-hint :hint="$t('FuzzySearchListsHelp')" class="mb-4"></v-checkbox>
+            <v-checkbox v-model="searchPreferences.lookup" :label="$t('EnableFuzzySearch')" persistent-hint :hint="$t('FuzzySearchListsHelp')" class="mb-2"></v-checkbox>
+            <v-number-input v-model="searchPreferences.lookupThreshold" data-test="list-threshold" class="mb-4" :disabled="!searchPreferences.lookup" :precision="2" :min="0.01" :max="1" :step="0.1"
+                            :label="$t('ListSearchThreshold')" persistent-hint :hint="$t('ListSearchThresholdHelp')"></v-number-input>
             <v-number-input v-model="searchPreferences.trigramThreshold" :precision="2" :min="0.01" :max="1" :step="0.1" :label="$t('TrigramThreshold')" persistent-hint
                             :hint="$t('TrigramThresholdHelp')"></v-number-input>
 
@@ -133,6 +135,7 @@ function applyFuzzyPreset() {
         searchPreferences.value.trigram = [nameSearchField]
         searchPreferences.value.trigramThreshold = 0.2
         searchPreferences.value.lookup = true
+        searchPreferences.value.lookupThreshold = 0.2
 
         updateSearchSettings()
     }
@@ -154,6 +157,7 @@ function applyPrecisePreset() {
         searchPreferences.value.trigram = []
         searchPreferences.value.trigramThreshold = 0.2
         searchPreferences.value.lookup = true
+        searchPreferences.value.lookupThreshold = 0.2
 
         updateSearchSettings()
     }

@@ -16723,6 +16723,13 @@ components:
           minimum: -10
           exclusiveMaximum: true
           exclusiveMinimum: true
+        lookup_threshold:
+          type: number
+          format: double
+          maximum: 10
+          minimum: -10
+          exclusiveMaximum: true
+          exclusiveMinimum: true
     PatchedShoppingList:
       type: object
       description: Adds nested create feature
@@ -18256,6 +18263,13 @@ components:
             $ref: '#/components/schemas/SearchFields'
           nullable: true
         trigram_threshold:
+          type: number
+          format: double
+          maximum: 10
+          minimum: -10
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        lookup_threshold:
           type: number
           format: double
           maximum: 10
