@@ -21,6 +21,12 @@ vi.mock('@vueuse/router', () => ({
     useRouteQuery: () => ({ value: false }),
 }))
 
+// the message store can only be created inside a component's setup, and this page first uses it when a fetch fails
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError: vi.fn()}),
+}))
+
 // jsdom is narrower than the md breakpoint; let a test choose the layout
 const { desktop } = vi.hoisted(() => ({ desktop: { on: false } }))
 vi.mock('vuetify', async (importOriginal) => {
