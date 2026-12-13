@@ -62,8 +62,8 @@ export function useDebouncedSearch(options: UseDebouncedSearchOptions = {}): Use
 
     // Watch inputValue — debounce before updating debouncedValue
     watch(inputValue, (newVal) => {
-        if (newVal === debouncedValue.value) return
         cancelTimer()
+        if (newVal === debouncedValue.value) return
         timerId = setTimeout(() => {
             applyDebouncedValue(newVal)
         }, debounce)

@@ -86,13 +86,14 @@ function showPage(next: number) {
 function loadBooks() {
     const api = new ApiApi()
     loading.value = true
-    api.apiRecipeBookList({query: debouncedQuery.value, page: page.value, pageSize: PAGE_SIZE}, {signal: signal.value}).then(r => {
+    const request = signal.value
+    api.apiRecipeBookList({query: debouncedQuery.value, page: page.value, pageSize: PAGE_SIZE}, {signal: request}).then(r => {
         books.value = r.results
         bookCount.value = r.count
     }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR)
+        if (err.name !== 'AbortError' && err.cause?.name !== 'AbortError') useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }).finally(() => {
-        loading.value = false
+        if (!request.aborted) loading.value = false
     })
 }
 

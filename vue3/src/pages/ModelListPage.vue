@@ -654,6 +654,8 @@ function reloadAfterMutation() {
     loadStats()
 }
 
+let latestLoad = 0
+
 function loadItems(options: VDataTableUpdateOptions) {
     loading.value = true
     selectedItems.value = []
@@ -669,13 +671,16 @@ function loadItems(options: VDataTableUpdateOptions) {
     }
 
     const listParams = buildListParams(options.page, pageSize.value)
+    const load = ++latestLoad
     genericModel.value.list(listParams).then((r: any) => {
+        if (load !== latestLoad) return // a newer search or page is on its way: this answer is out of date
         rawItems.value = r.results
         itemCount.value = r.count
     }).finally(() => {
         // before the catch, so that the retry it may start keeps its own loading state
-        loading.value = false
+        if (load === latestLoad) loading.value = false
     }).catch((err: any) => {
+        if (load !== latestLoad) return
         // the page number comes from the URL, so it can point past the end of the list (a bookmark, a reload, an emptied last page)
         if (err?.response?.status === 404 && options.page > 1) {
             loadItems({...options, page: 1})
