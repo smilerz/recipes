@@ -270,6 +270,20 @@ describe('PantryPage — select mode and batch actions', () => {
         w.unmount()
     })
 
+    it('leaves out the lots unticked in the move dialog', async () => {
+        moveLots.mockResolvedValue({updated: 1, failed: 0})
+        const w = await mountInSelectMode()
+        await w.find('[data-test="batch-move"]').trigger('click')
+        const dialog = w.findComponent({name: 'PantryBatchDialog'})
+
+        dialog.vm.$emit('update:excluded', [2])
+        dialog.vm.$emit('confirm', {id: 3, name: 'Fridge'})
+        await flushPromises()
+
+        expect(moveLots).toHaveBeenCalledWith([lots[0]], {id: 3, name: 'Fridge'})
+        w.unmount()
+    })
+
     it('select-all asks the table to select everything it loaded', async () => {
         const w = await mountInSelectMode([])
 

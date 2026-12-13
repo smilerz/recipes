@@ -11,8 +11,10 @@ const STUBS = {
     VDateInput: {name: 'VDateInput', props: ['modelValue'], emits: ['update:modelValue'], template: '<div class="stub-date-input"/>'},
 }
 
+const lots = [1, 2].map(id => ({id, food: {id, name: `Food ${id}`}, amount: 1, inventoryLocation: {id: 1, name: 'Shelf'}}))
+
 function mountDialog(mode: 'location' | 'expires') {
-    return mountPage(PantryBatchDialog, {props: {modelValue: true, mode, count: 3}, global: {stubs: STUBS}})
+    return mountPage(PantryBatchDialog, {props: {modelValue: true, mode, lots}, global: {stubs: STUBS}})
 }
 
 describe('PantryBatchDialog — move location', () => {
@@ -73,5 +75,31 @@ describe('PantryBatchDialog — set expiry', () => {
     it('has no clear button when moving location', () => {
         const w = mountDialog('location')
         expect(w.find('[data-test="batch-clear"]').exists()).toBe(false)
+    })
+})
+
+describe('PantryBatchDialog — the list of lots', () => {
+    const boxes = (w: ReturnType<typeof mountDialog>) => w.findAllComponents({name: 'VCheckboxBtn'})
+
+    it('lists the chosen lots, all ticked, and lets one be left out', async () => {
+        const w = mountDialog('location')
+        expect(w.text()).toContain('Food 1')
+        expect(boxes(w).map(b => b.props('modelValue'))).toEqual([true, true])
+
+        boxes(w)[1].vm.$emit('update:modelValue', false)
+        await flushPromises()
+
+        expect(w.emitted('update:excluded')!.at(-1)).toEqual([[2]])
+    })
+
+    it('cannot save with every lot unticked', async () => {
+        const w = mountDialog('location')
+        w.findComponent({name: 'ModelSelect'}).vm.$emit('update:modelValue', {id: 2, name: 'Fridge'})
+        boxes(w)[0].vm.$emit('update:modelValue', false)
+        await flushPromises()
+        boxes(w)[1].vm.$emit('update:modelValue', false)
+        await flushPromises()
+
+        expect(w.find('[data-test="batch-confirm"]').attributes('disabled')).toBeDefined()
     })
 })

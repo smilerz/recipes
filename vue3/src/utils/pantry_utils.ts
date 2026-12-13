@@ -593,3 +593,8 @@ function isFrozenWithoutSuggestion(item: InventoryEntry): boolean {
 export function effectiveExpires(item: InventoryEntry): Date | null | undefined {
     return isFrozenWithoutSuggestion(item) ? null : item.expires
 }
+
+/** What tells a lot apart from another of the same food: how much, and where. */
+export function lotDetail(lot: {amount?: number, unit?: {name?: string} | null, inventoryLocation: {name?: string}}): string {
+    return [lot.amount, lot.unit?.name, lot.inventoryLocation.name].filter(Boolean).join(' · ')
+}
