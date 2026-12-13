@@ -11,8 +11,8 @@
 
 <script setup lang="ts">
 /**
- * Pins a header or footer bar to its edge of whatever scrolls (a dialog's card, or the page: a model editor's Save and Delete bar). On mobile the bar slides out of the way while the content
- * scrolls down and comes back when the scrolling reverses (for that whole gesture), leaving one small button that slides it back at
+ * Pins a header or footer bar to its edge of whatever scrolls (a dialog's card, or the page: a model editor's Save and Delete bar). On mobile the bar slides out of the way as the content
+ * scrolls and comes back when the scrolling changes direction (for that swipe), leaving one small button that slides it back at
  * any time; on desktop it stays where it is and only draws a divider once content has scrolled under it. A bar with visible keyboard focus inside it is always shown, and a hidden bar is out of the tab order and the
  * accessibility tree (its small button is the way back in).
  *

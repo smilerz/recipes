@@ -39,8 +39,9 @@ function findScrollParent(element: HTMLElement): HTMLElement | null {
 }
 
 /**
- * Lets the header or footer of something that scrolls (a dialog's card, or the page) step aside. The first scroll down takes the bar with
- * it, one to one, clamped to the bar's own height. Turning back up shows the whole bar at once; turning down again puts all of it away.
+ * Lets the header or footer of something that scrolls (a dialog's card, or the page) step aside. Scrolling takes the bar with it, one to
+ * one, clamped to the bar's own height. Every change of direction shows the whole bar at once, for the rest of that swipe; the next swipe
+ * the same way takes it away again.
  * At the bar's own edge (the top for a header, the bottom for a footer) it is always fully shown, at once, so a footer's Save is reachable
  * at the end of the content. When the scrolling stops, a half-hidden bar settles to the nearer state, with a transition (`settling`);
  * while the scroll drives it there is none.
@@ -76,8 +77,11 @@ export function useScrollChrome(
     let lastTop = 0
     // how far the scrolling has gone in the direction it is going now (negative up)
     let run = 0
-    // the bar is shown because the scrolling turned back up: turning down again puts all of it away
+    // the way the content is going (1 down, -1 up), 0 while the bar rests at its own edge and any way takes it away
+    let heading = 0
+    // the bar is shown because the scrolling turned round: it stays for the rest of that swipe
     let shownByTurn = false
+    let swipeTimer: ReturnType<typeof setTimeout> | undefined
     let settleTimer: ReturnType<typeof setTimeout> | undefined
     let settlingTimer: ReturnType<typeof setTimeout> | undefined
     let ignoreTimer: ReturnType<typeof setTimeout> | undefined
@@ -103,6 +107,7 @@ export function useScrollChrome(
         clearTimeout(settleTimer)
         clearTimeout(settlingTimer)
         clearTimeout(ignoreTimer)
+        clearTimeout(swipeTimer)
         ignoring = false
     }
 
@@ -145,33 +150,36 @@ export function useScrollChrome(
             clearTimers()
             settling.value = false
             shownByTurn = false
+            heading = 0
             rawHidden.value = 0
             return
         }
-        // never more than the bar's own travel: scrolling a whole bar back is no wobble
-        const turn = Math.min(TURN_DISTANCE, travelPx())
-        // a bar that is already where this direction takes it is left alone, so a transition on its way there is not cut short
-        if (delta < 0) {
-            if (rawHidden.value > 0 && -run >= turn) {
-                clearTimeout(settleTimer)
+        // a swipe lasts until the scrolling stops
+        clearTimeout(swipeTimer)
+        swipeTimer = setTimeout(() => {
+            shownByTurn = false
+        }, SETTLE_DELAY)
+
+        const way = Math.sign(delta)
+        if (heading !== 0 && way !== heading) {
+            // never more than the bar's own travel: scrolling a whole bar back is no wobble
+            if (Math.abs(run) >= Math.min(TURN_DISTANCE, travelPx())) {
+                heading = way
                 shownByTurn = true
-                settleTo(0)
+                clearTimeout(settleTimer)
+                if (rawHidden.value > 0) settleTo(0)
             }
             return
         }
-        if (shownByTurn) {
-            if (run >= turn) {
-                shownByTurn = false
-                settleTo(travelPx())
-            }
+        heading = way
+        // a bar that is already out of sight is left alone, so a transition on its way there is not cut short
+        if (shownByTurn || rawHidden.value >= travelPx()) {
             return
         }
-        if (rawHidden.value >= travelPx()) {
-            return
-        }
-        clearTimers()
+        clearTimeout(settleTimer)
+        clearTimeout(settlingTimer)
         settling.value = false
-        rawHidden.value = Math.min(hidden.value + delta, travelPx())
+        rawHidden.value = Math.min(hidden.value + Math.abs(delta), travelPx())
         settleTimer = setTimeout(settle, SETTLE_DELAY)
     }
 
@@ -194,6 +202,7 @@ export function useScrollChrome(
         }
         clearTimers()
         settling.value = false
+        heading = 1
         rawHidden.value = Number.MAX_SAFE_INTEGER
     }
 
@@ -232,6 +241,7 @@ export function useScrollChrome(
         rawHidden.value = 0
         settling.value = false
         shownByTurn = false
+        heading = 0
         run = 0
         scroller.value = element
         onPage.value = isPage
