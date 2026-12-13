@@ -10,6 +10,12 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ApiApi: class { constructor() { return apiMock } },
 }))
 
+const addError = vi.hoisted(() => vi.fn())
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError, addMessage: vi.fn()}),
+}))
+
 vi.mock('@vueuse/core', async () => {
     const { ref } = await import('vue')
     return {
@@ -26,6 +32,7 @@ import BooksPage from '@/pages/BooksPage.vue'
 describe('BooksPage', () => {
     beforeEach(() => {
         resetApiMock()
+        addError.mockReset()
     })
 
     it('mounts without error', async () => {
@@ -145,5 +152,16 @@ describe('BooksPage', () => {
             const lastCall = apiMock.apiRecipeBookList.mock.calls.at(-1)
             expect(lastCall?.[0]).toEqual(expect.objectContaining({ query: 'Weeknight' }))
         })
+    })
+
+    // typing on cancels the search before it, which is not an error
+    it('does not report a search that a newer one cancelled', async () => {
+        const aborted = Object.assign(new Error('fetch'), {cause: {name: 'AbortError'}})
+        apiMock.apiRecipeBookList.mockRejectedValue(aborted)
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+
+        expect(addError).not.toHaveBeenCalled()
+        wrapper.unmount()
     })
 })

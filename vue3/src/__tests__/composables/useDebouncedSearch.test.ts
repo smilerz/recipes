@@ -71,6 +71,19 @@ describe('useDebouncedSearch', () => {
             expect(debouncedValue.value).toBe('test')
         })
 
+        // typed and taken back before the delay ran out: the old timer must not search for what is no longer in the box
+        it('drops the pending search when the input goes back to what was last searched', async () => {
+            const { inputValue, debouncedValue } = inComponent(() => useDebouncedSearch({ debounce: 300 }))
+
+            inputValue.value = 'z'
+            await nextTick()
+            inputValue.value = ''
+            await nextTick()
+            vi.advanceTimersByTime(300)
+
+            expect(debouncedValue.value).toBe('')
+        })
+
         it('resets timer on rapid input changes', async () => {
             const { inputValue, debouncedValue } = inComponent(() => useDebouncedSearch({ debounce: 300 }))
 
