@@ -60,3 +60,23 @@ describe('HorizontalScrollRow', () => {
         expect(wrapper.classes()).toContain('horizontal-scroll-row--more-left')
     })
 })
+
+// an edge that falls between two items shows nothing of the next one: the gaps widen until one is cut
+describe('HorizontalScrollRow keeps part of the next item showing', () => {
+    it('widens the gaps when the edge falls between two items', async () => {
+        const {wrapper, scroller} = mountRow(300, 200)
+        wrapper.findAll('.item').forEach((item, index) => {
+            Object.defineProperty(item.element, 'offsetLeft', {configurable: true, get: () => index * 100})
+            Object.defineProperty(item.element, 'offsetWidth', {configurable: true, get: () => 100})
+        })
+        // an item arriving lays the row out again
+        const third = document.createElement('button')
+        Object.defineProperty(third, 'offsetLeft', {configurable: true, get: () => 200})
+        Object.defineProperty(third, 'offsetWidth', {configurable: true, get: () => 100})
+        scroller.appendChild(third)
+        await new Promise(resolve => setTimeout(resolve))
+
+        expect(parseFloat(scroller.style.columnGap)).toBeGreaterThan(0)
+        wrapper.unmount()
+    })
+})

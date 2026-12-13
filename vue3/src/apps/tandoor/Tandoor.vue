@@ -212,6 +212,14 @@ router.afterEach((to, from) => {
 </script>
 
 <style>
+/* the fade of the clipped side of anything that scrolls sideways (the toolbar rows, the shopping tabs): used as a mask-image */
+:root {
+    --side-fade: 96px;
+    --side-fade-right: linear-gradient(to right, black calc(100% - var(--side-fade)), transparent);
+    --side-fade-left: linear-gradient(to left, black calc(100% - var(--side-fade)), transparent);
+    --side-fade-both: linear-gradient(to right, transparent, black var(--side-fade), black calc(100% - var(--side-fade)), transparent);
+}
+
 /* the bottom navigation follows the scroll one to one, so it has no transition while it does; it moves over Vuetify's layout motion only
    when the scrolling stops and it settles */
 .app-bottom-nav {

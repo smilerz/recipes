@@ -768,15 +768,15 @@ function isAllSelected(category: IShoppingListCategory | undefined = undefined) 
 }
 
 .shopping-top-bar:has(.v-slide-group__next:not(.v-slide-group__next--disabled)) :deep(.v-slide-group__container) {
-    mask-image: linear-gradient(to right, black calc(100% - 56px), transparent);
+    mask-image: var(--side-fade-right);
 }
 
 .shopping-top-bar:has(.v-slide-group__prev:not(.v-slide-group__prev--disabled)) :deep(.v-slide-group__container) {
-    mask-image: linear-gradient(to left, black calc(100% - 56px), transparent);
+    mask-image: var(--side-fade-left);
 }
 
 .shopping-top-bar:has(.v-slide-group__next:not(.v-slide-group__next--disabled)):has(.v-slide-group__prev:not(.v-slide-group__prev--disabled)) :deep(.v-slide-group__container) {
-    mask-image: linear-gradient(to right, transparent, black 56px, black calc(100% - 56px), transparent);
+    mask-image: var(--side-fade-both);
 }
 
 /* Q2/DEC-5: make supermarket-category subheaders read as real section headers — bolder,

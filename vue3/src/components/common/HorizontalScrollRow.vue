@@ -27,28 +27,6 @@ const {nudging} = useScrollHint(scroller, canScrollRight)
     position: relative;
 }
 
-/* a shade along the clipped edge: it shows even when the edge falls in the gap between two items, where the fade has nothing to fade */
-.horizontal-scroll-row--more-left::before,
-.horizontal-scroll-row--more-right::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 28px;
-    pointer-events: none;
-    z-index: 1;
-}
-
-.horizontal-scroll-row--more-left::before {
-    left: 0;
-    background: linear-gradient(to right, rgba(var(--v-theme-on-surface), 0.26), transparent);
-}
-
-.horizontal-scroll-row--more-right::after {
-    right: 0;
-    background: linear-gradient(to left, rgba(var(--v-theme-on-surface), 0.26), transparent);
-}
-
 .horizontal-scroll-row__scroller--nudge > :deep(*) {
     animation: row-nudge 0.9s ease-in-out;
 }
@@ -61,6 +39,7 @@ const {nudging} = useScrollHint(scroller, canScrollRight)
 }
 
 .horizontal-scroll-row__scroller {
+    position: relative;
     display: flex;
     align-items: center;
     overflow-x: auto;
@@ -77,16 +56,16 @@ const {nudging} = useScrollHint(scroller, canScrollRight)
     scroll-snap-align: start;
 }
 
-/* the clipped side fades out: the mask only hides, it paints no colour, so it follows any theme */
+/* the clipped side fades out: the mask only hides, it paints no colour, so it follows any theme. The fades are shared (Tandoor.vue) */
 .horizontal-scroll-row--more-right > .horizontal-scroll-row__scroller {
-    mask-image: linear-gradient(to right, black calc(100% - 56px), transparent);
+    mask-image: var(--side-fade-right);
 }
 
 .horizontal-scroll-row--more-left > .horizontal-scroll-row__scroller {
-    mask-image: linear-gradient(to left, black calc(100% - 56px), transparent);
+    mask-image: var(--side-fade-left);
 }
 
 .horizontal-scroll-row--more-left.horizontal-scroll-row--more-right > .horizontal-scroll-row__scroller {
-    mask-image: linear-gradient(to right, transparent, black 56px, black calc(100% - 56px), transparent);
+    mask-image: var(--side-fade-both);
 }
 </style>
