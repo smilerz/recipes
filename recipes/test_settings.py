@@ -37,3 +37,20 @@ for y in UNINSTALL_INSTALLED_APPS:
 DISABLE_EXTERNAL_CONNECTORS = True
 
 PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+
+
+class _SkipMigrations(dict):
+    """Build the test database straight from the models: every app reports having no migrations."""
+
+    def __contains__(self, app_label):
+        return True
+
+    def __getitem__(self, app_label):
+        return None
+
+
+# Replaying every migration takes each xdist worker a minute or more, so local SQLite runs skip them. CI (and TEST_MIGRATIONS=1) runs
+# them, which is what tests the migrations themselves. PostgreSQL always migrates: its extensions are only created by a migration.
+_run_migrations = os.getenv('TEST_MIGRATIONS', os.getenv('CI', '')).lower() not in ('', '0', 'false')
+if DATABASES['default']['ENGINE'] == 'django.db.backends.sqlite3' and not _run_migrations:
+    MIGRATION_MODULES = _SkipMigrations()

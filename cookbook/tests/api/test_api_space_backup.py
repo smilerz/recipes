@@ -4,6 +4,7 @@ already covered at the helper-function level in test_space_backup.py / test_spac
 — these tests focus on the request/response contract, permissions, and space scoping.
 """
 import json
+from unittest.mock import MagicMock
 
 import pytest
 from django.contrib import auth
@@ -31,6 +32,14 @@ def _make_ready_backup(space, user):
     return backup
 
 
+@pytest.fixture(autouse=True)
+def backup_thread(monkeypatch):
+    """The create view starts a real thread, which would use the database after the test has rolled back."""
+    threading = MagicMock()
+    monkeypatch.setattr('cookbook.views.api.threading', threading)
+    return threading
+
+
 @pytest.mark.parametrize("arg", [
     ['a_u', 403],
     ['g1_s1', 403],
@@ -46,13 +55,17 @@ def test_create_backup_permission(arg, request):
 
 
 @pytest.mark.django_db
-def test_create_backup_returns_a_backup_row(a1_s1, space_1):
+def test_create_backup_returns_a_backup_row(a1_s1, space_1, backup_thread):
+    from cookbook.helper.space_backup import run_space_backup
+
     r = a1_s1.post(reverse(LIST_URL), {}, content_type='application/json')
     assert r.status_code == 201
     body = json.loads(r.content)
     assert body['id']
     with scopes_disabled():
-        assert SpaceBackup.objects.filter(pk=body['id'], space=space_1).exists()
+        backup = SpaceBackup.objects.get(pk=body['id'], space=space_1)
+    backup_thread.Thread.assert_called_once_with(target=run_space_backup, args=[space_1, backup])
+    backup_thread.Thread.return_value.start.assert_called_once_with()
 
 
 @pytest.mark.django_db
@@ -73,6 +86,23 @@ def test_run_space_backup_populates_file_and_counts(a1_s1, space_1):
         assert backup.running is False
         assert backup.file
         assert backup.total_items > 0
+
+
+@pytest.mark.django_db
+def test_run_space_backup_records_a_failure_on_the_row(a1_s1, space_1, monkeypatch):
+    from cookbook.helper import space_backup
+
+    def fail(space):
+        raise ValueError('disk full')
+
+    monkeypatch.setattr(space_backup, 'build_space_backup', fail)
+    with scopes_disabled():
+        backup = SpaceBackup.objects.create(created_by=auth.get_user(a1_s1), space=space_1)
+        space_backup.run_space_backup(space_1, backup)
+
+        backup.refresh_from_db()
+    assert backup.msg == 'disk full'
+    assert backup.running is False
 
 
 @pytest.mark.django_db

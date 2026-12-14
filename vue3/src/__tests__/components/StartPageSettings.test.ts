@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
+import { VSelect } from 'vuetify/components'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 
 vi.mock('@/openapi', async (importOriginal) => ({
@@ -165,10 +166,10 @@ describe('StartPageSettings', () => {
     })
 
     it('sets defaultPage from store', async () => {
-        mountSettings([], 'SEARCH')
+        const { wrapper } = mountSettings([], 'SEARCH')
         await flushPromises()
-        // Component loaded without error with non-default page
-        // (DOM assertion for v-select value is fragile, so just verify mount succeeded)
+        // the first select on the page is the default page one
+        expect(wrapper.findComponent(VSelect).props('modelValue')).toBe('SEARCH')
     })
 
     // Per-mode filter-selector coverage, ported from the retired single-use SectionRow component

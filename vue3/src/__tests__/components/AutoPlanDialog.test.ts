@@ -60,21 +60,30 @@ describe('AutoPlanDialog', () => {
         })
     }
 
-    it('mounts without error', async () => {
+    async function openDialog() {
         const wrapper = mountDialog()
+        await wrapper.setProps({ modelValue: true } as any)
         await flushPromises()
-        expect(wrapper.exists()).toBe(true)
-    })
+        return wrapper
+    }
 
     it('initializes with default servings of 1', async () => {
-        const wrapper = mountDialog()
-        await flushPromises()
-        expect(wrapper.vm).toBeDefined()
+        const wrapper = await openDialog()
+        expect(wrapper.findComponent({ name: 'VNumberInput' }).props('modelValue')).toBe(1)
     })
 
     it('initializes date range spanning 7 days', async () => {
-        const wrapper = mountDialog()
-        await flushPromises()
-        expect(wrapper.vm).toBeDefined()
+        vi.useFakeTimers({ toFake: ['Date'] })
+        vi.setSystemTime(new Date(2026, 4, 10, 12))
+        apiMock.apiAutoPlanCreate.mockReturnValue(new Promise(() => {}))
+        await openDialog()
+
+        const create = [...document.body.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Create')!
+        create.click()
+
+        const request = apiMock.apiAutoPlanCreate.mock.calls[0][0].autoMealPlan
+        expect(request.startDate).toEqual(new Date(2026, 4, 11, 12))
+        expect(request.endDate).toEqual(new Date(2026, 4, 17, 12))
+        vi.useRealTimers()
     })
 })

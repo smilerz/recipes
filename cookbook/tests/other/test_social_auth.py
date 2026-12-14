@@ -372,10 +372,10 @@ def test_mask_email_empty_local():
     assert _mask_email('@example.com') == '***@example.com'
 
 
-def test_on_authentication_error_stores_errors(rf, tmp_path, settings):
+def test_on_authentication_error_stores_errors(rf, tmp_path, settings, monkeypatch):
     """on_authentication_error should store masked errors to file."""
     import cookbook.helper.social_adapter as sa
-    sa._ERROR_FILE = str(tmp_path / 'errors.json')
+    monkeypatch.setattr(sa, '_ERROR_FILE', str(tmp_path / 'errors.json'))
 
     adapter = TandoorSocialAccountAdapter()
     request = rf.get('/fake/')
@@ -398,10 +398,10 @@ def test_on_authentication_error_stores_errors(rf, tmp_path, settings):
     assert 'timestamp' in errors[0]
 
 
-def test_on_authentication_error_caps_at_50(rf, tmp_path):
+def test_on_authentication_error_caps_at_50(rf, tmp_path, monkeypatch):
     """Error storage should keep max 50 entries."""
     import cookbook.helper.social_adapter as sa
-    sa._ERROR_FILE = str(tmp_path / 'errors.json')
+    monkeypatch.setattr(sa, '_ERROR_FILE', str(tmp_path / 'errors.json'))
 
     adapter = TandoorSocialAccountAdapter()
     request = rf.get('/fake/')
@@ -418,10 +418,10 @@ def test_on_authentication_error_caps_at_50(rf, tmp_path):
     assert errors[0]['error'] == 'err_54'
 
 
-def test_on_authentication_error_includes_chained_cause(rf, tmp_path):
+def test_on_authentication_error_includes_chained_cause(rf, tmp_path, monkeypatch):
     """on_authentication_error should include chained exception causes for debugging."""
     import cookbook.helper.social_adapter as sa
-    sa._ERROR_FILE = str(tmp_path / 'errors.json')
+    monkeypatch.setattr(sa, '_ERROR_FILE', str(tmp_path / 'errors.json'))
 
     adapter = TandoorSocialAccountAdapter()
     request = rf.get('/fake/')

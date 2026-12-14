@@ -79,11 +79,6 @@ describe('IngredientContextMenu', () => {
         resetApiMock()
     })
 
-    it('mounts without error', () => {
-        const w = mountMenu()
-        expect(w.exists()).toBe(true)
-    })
-
     it('activator button has the translated aria-label (regression for M-UX-2)', () => {
         const w = mountMenu()
         const btn = w.find('.v-btn')
@@ -91,9 +86,15 @@ describe('IngredientContextMenu', () => {
         expect(btn.attributes('aria-label')).toBe('Ingredient menu')
     })
 
-    it('mounts cleanly when the food is already on-hand', () => {
-        const w = mountMenu({...INGREDIENT, food: {...INGREDIENT.food, onhand: true}})
-        expect(w.exists()).toBe(true)
+    it('mounts cleanly when the food is already on-hand', async () => {
+        const w = mountMenu({...INGREDIENT, food: {...INGREDIENT.food, foodOnhand: true}})
+
+        ;(w.vm as any).menuOpen = true
+        await w.vm.$nextTick()
+
+        const pantryRow = [...document.body.querySelectorAll('.v-list-item')].find(row => row.textContent?.trim() === 'Pantry')!
+        expect(pantryRow.querySelector('.fa-check')).not.toBeNull()
+        expect(document.body.textContent).toContain('ViewInPantry')
     })
 
     // E-12: changing recipe_contextMenuColor via the display-settings drawer

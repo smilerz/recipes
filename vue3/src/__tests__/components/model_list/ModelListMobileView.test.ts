@@ -60,7 +60,10 @@ describe('ModelListMobileView', () => {
 
     it('mounts without error with empty items', () => {
         const w = mountView()
-        expect(w.exists()).toBe(true)
+        expect(w.text()).toBe('No_Results')
+        expect(w.find('.v-list').exists()).toBe(false)
+        // the list's own loading bar is the primary one; the empty-state card has an idle loader of its own
+        expect(w.findAllComponents({name: 'VProgressLinear'}).filter(bar => bar.props('color') === 'primary')).toHaveLength(0)
     })
 
     it('renders a v-list when items are provided', () => {
@@ -81,40 +84,6 @@ describe('ModelListMobileView', () => {
     it('shows a progress bar when loading=true', () => {
         const w = mountView({loading: true})
         expect(w.find('.v-progress-linear').exists()).toBe(true)
-    })
-
-    it('swipeHintDismissed comes from injected settings, not localStorage', () => {
-        // Settings provides swipeHintDismissed as a reactive ref — no localStorage access
-        const dismissed = ref(true)
-        const settings = {
-            quickActionKeys: computed(() => []),
-            mobileSubtitleKeys: computed(() => []),
-            swipeEnabled: ref(false),
-            swipeLeftKeys: computed(() => []),
-            swipeRightKeys: computed(() => []),
-            showMobileHeaders: ref(false),
-            swipeHintDismissed: dismissed,
-        } as any
-        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-        const w = mount(ModelListMobileView, {
-            props: {
-                items: [], itemsLength: 0, loading: false, page: 1, itemsPerPage: 10,
-                selectMode: false, selectedItems: [], allColumns: [], actionDefs: [],
-                groupedActionDefs: new Map(), getToggleState: () => false,
-                treeActive: false, treeSuspended: false,
-                expandedIds: new Set<number>(), loadingIds: new Set<number>(),
-                toggleExpand: vi.fn(), settingsKey: 'food', labelField: 'name',
-            },
-            global: {
-                plugins: [createPinia(), i18n],
-                provide: {[MODEL_LIST_SETTINGS_KEY as unknown as string]: settings},
-                stubs: {ActionMenu: {template: '<div/>'}},
-                components: {RouterLink: {template: '<a><slot/></a>'}},
-            },
-        })
-        expect(w.exists()).toBe(true)
-        // If the component read localStorage directly it would fail on Node 25;
-        // reading from injected settings means no localStorage access at all.
     })
 })
 

@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'
 
@@ -30,6 +30,9 @@ export default defineConfig({
         // instrumentation (measured: SearchPage tests median 3.2s, max 7s; the slowest elsewhere 4.2s). Past the limit a test fails as a
         // timeout, and its unfinished body keeps running inside the next test, so one slow test can fail the one after it as well.
         testTimeout: 20000,
+        // `yarn test:changed` runs only the tests that import a changed file. A change to the shared setup reaches every test
+        // without being imported by one, so it has to run everything, as a config or package.json change already does.
+        forceRerunTriggers: [...configDefaults.forceRerunTriggers, '**/vitest.setup*.ts'],
         // Node 24+ enables a native `localStorage` global by default (no --localstorage-file
         // configured), which @vue/devtools-kit probes on Vue app init, printing a
         // "--localstorage-file was provided without a valid path" warning on every worker.

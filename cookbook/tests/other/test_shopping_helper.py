@@ -9,7 +9,6 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
-from django.conf import settings
 from django.contrib import auth
 from django_scopes import scope, scopes_disabled
 
@@ -18,11 +17,6 @@ from cookbook.helper.permission_helper import invalidate_household_cache
 from cookbook.helper.shopping_helper import RecipeShoppingEditor
 from cookbook.models import Household, Ingredient, ShoppingList, ShoppingListEntry, ShoppingListRecipe, UserSpace
 from cookbook.tests.factories import InventoryEntryFactory, InventoryLocationFactory, MealPlanFactory, RecipeFactory
-
-# work around for bug described here https://stackoverflow.com/a/70312265/15762829
-if settings.DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql':
-    from django.db.backends.postgresql.features import DatabaseFeatures
-    DatabaseFeatures.can_defer_constraint_checks = False
 
 
 @pytest.fixture(autouse=True)

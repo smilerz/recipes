@@ -74,10 +74,10 @@ jobs:
               if: steps.relevant.outputs.build == 'true'
               timeout-minutes: 5
               run: sudo apt-get update
-            - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
+            - uses: awalsh128/cache-apt-pkgs-action@v2.0.3
               if: steps.relevant.outputs.build == 'true'
               with:
-                  packages: libsasl2-dev python3-dev libxml2-dev libxmlsec1-dev libxslt-dev libxmlsec1-openssl libxslt-dev libldap2-dev libssl-dev gcc musl-dev postgresql-dev zlib-dev jpeg-dev libwebp-dev openssl-dev libffi-dev cargo openldap-dev python3-dev xmlsec-dev xmlsec build-base g++ curl
+                  packages: libsasl2-dev python3-dev libxml2-dev libxmlsec1-dev libxslt1-dev libldap2-dev libssl-dev gcc musl-dev libwebp-dev libffi-dev cargo python3-dev g++ curl
                   version: 1.0
 
             # Setup python & dependencies
@@ -140,7 +140,14 @@ jobs:
 
             - name: Django Testing project
               if: steps.relevant.outputs.build == 'true'
-              run: pytest --junitxml=junit/test-results-${{ matrix.python-version }}.xml
+              env:
+                  # Coverage's low-overhead engine (already its default on 3.14); without it 3.13 takes about twice as long.
+                  COVERAGE_CORE: sysmon
+                  # Build the test database from the migrations, so they are tested (local runs skip them).
+                  TEST_MIGRATIONS: "1"
+              run: >
+                  pytest --junitxml=junit/test-results-${{ matrix.python-version }}.xml
+                  --cov=. --cov-report=xml:docs/reports/coverage/coverage.xml
 
             # Tests for the lines a PR changes are mandatory: fail when under 80% of the changed
             # lines are executed by a test. Tests and migrations are excluded so their own
@@ -159,6 +166,22 @@ jobs:
                       --format markdown:diff-coverage.md || status=$?
                   cat diff-coverage.md >> "$GITHUB_STEP_SUMMARY"
                   exit $status
+
+            # The main run uses SQLite, which skips these. The runner image ships PostgreSQL, stopped; this starts it rather than
+            # installing everything again in a second job.
+            - name: PostgreSQL-only tests
+              if: steps.relevant.outputs.build == 'true' && matrix.python-version == '3.13'
+              env:
+                  TEST_DB_ENGINE: django.db.backends.postgresql
+                  TEST_POSTGRES_HOST: 127.0.0.1
+                  TEST_POSTGRES_PORT: "5432"
+                  TEST_POSTGRES_USER: postgres
+                  TEST_POSTGRES_PASSWORD: postgres
+                  TEST_POSTGRES_DB: tandoor
+              run: |
+                  sudo systemctl start postgresql.service
+                  sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres'"
+                  pytest -m postgres --junitxml=junit/test-results-postgres.xml
 
             # One upload per push/PR is enough - coverage doesn't vary by matrix leg.
             - name: Upload backend coverage to Codecov

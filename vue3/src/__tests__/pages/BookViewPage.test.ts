@@ -55,7 +55,10 @@ describe('BookViewPage', () => {
         const wrapper = mountBookPage()
         await flushPromises()
 
-        expect(wrapper.exists()).toBe(true)
+        expect(wrapper.text()).toContain('Favorites')
+        expect(wrapper.find('.stub-book-entry-card').exists()).toBe(false)
+        expect(wrapper.find('[data-testid="book-previous"]').attributes('disabled')).toBeDefined()
+        expect(wrapper.find('[data-testid="book-next"]').attributes('disabled')).toBeDefined()
     })
 
     it('displays book name', async () => {
@@ -93,6 +96,7 @@ describe('BookViewPage', () => {
         await flushPromises()
 
         expect(apiMock.apiRecipeBookEntryList).toHaveBeenCalled()
+        expect(wrapper.find('.stub-book-entry-card').exists()).toBe(true)
     })
 
     describe('paging through the recipes', () => {

@@ -104,10 +104,8 @@ def non_exist():
 
 @pytest.fixture()
 def obj_tree_1(request, space_1):
-    try:
-        params = request.param  # request.param is a magic variable
-    except AttributeError:
-        params = {}
+    # copied: request.param is one dict shared by every test case using it, so changing it would leak into later cases
+    params = dict(getattr(request, 'param', {}))
     inherit = params.pop('inherit', False)
     # the three foods made here, and not the first three in the table, which holds every food any other test left behind
     child_id, obj_id, parent_id = (food.id for food in FoodFactory.create_batch(3, space=space_1, **params))

@@ -1,18 +1,10 @@
 import pytest
 from django.urls.resolvers import URLPattern, URLResolver
 from drf_spectacular.openapi import AutoSchema
-from rest_framework.viewsets import ModelViewSet
 
 from cookbook.urls import urlpatterns
 
 skipped_schemas = ['api_sync']
-
-
-def has_choice_field(model):
-    model_fields = model._meta.get_fields()
-    return any(field.get_internal_type() == 'CharField'
-               and hasattr(field, 'choices') and field.choices
-               for field in model_fields)
 
 
 def is_list_function(callback):
@@ -45,12 +37,6 @@ api_endpoints = []
 enumerate_urlpatterns(urlpatterns)
 # filtered list of api_endpoints that only includes the LIST (or detail=False) endpoints
 list_api_endpoints = [a for a in api_endpoints if is_list_function(a.callback)]
-# filtered list of api_endpoints that only includes endpoints that have type ModelViewSet and a Choice CharField
-enum_api_endpoints = [
-    a for a in list_api_endpoints
-    if hasattr(a.callback, 'cls') and issubclass(a.callback.cls, ModelViewSet)
-    and has_choice_field(a.callback.cls.serializer_class.Meta.model)
-]
 
 
 @pytest.mark.parametrize("api", list_api_endpoints, ids=lambda api: api.name)
@@ -66,9 +52,3 @@ def test_autoschema_exists(api):
     if api.name in skipped_schemas:
         return
     assert issubclass(api.callback.cls.schema.__class__, AutoSchema)
-
-
-# @pytest.mark.parametrize("api", enum_api_endpoints, ids=lambda api: api.name)
-# def test_schema_enum(api):
-#     model = api.callback.cls.serializer_class.Meta.model
-#     has_choice_field = any(field.get_internal_type() == 'CharField' and hasattr(field, 'choices') and field.choices for field in model.get_fields())

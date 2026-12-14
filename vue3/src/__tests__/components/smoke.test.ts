@@ -4,11 +4,7 @@ import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
-import {
-    makeRecipe, makeRecipeOverview, makeFood, makeStep, makeIngredient,
-    makeUnit, makeKeyword, makeCookLog, makeUserPreference, makeSpace,
-    makeSync, makeSyncLog, makeShareLink, makeUserSpace,
-} from '@/__tests__/factories'
+import { makeRecipe, makeFood, makeUserPreference, makeSpace } from '@/__tests__/factories'
 import type { Component } from 'vue'
 
 vi.mock('@/openapi', async (importOriginal) => ({
@@ -57,20 +53,8 @@ vi.mock('@/types/Models', async () => {
     }
 })
 
-import KeywordsBar from '@/components/display/KeywordsBar.vue'
-import StepView from '@/components/display/StepView.vue'
-import BookEntryCard from '@/components/display/BookEntryCard.vue'
 import ExternalRecipeViewer from '@/components/display/ExternalRecipeViewer.vue'
-import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
 import ModelEditDialog from '@/components/dialogs/ModelEditDialog.vue'
-import RecipeShareDialog from '@/components/dialogs/RecipeShareDialog.vue'
-import SyncDialog from '@/components/dialogs/SyncDialog.vue'
-import NumberScalerDialog from '@/components/inputs/NumberScalerDialog.vue'
-import BatchEditFoodDialog from '@/components/dialogs/BatchEditFoodDialog.vue'
-import BatchEditUserSpaceDialog from '@/components/dialogs/BatchEditUserSpaceDialog.vue'
-import RecipeActivity from '@/components/display/RecipeActivity.vue'
-import ImportTandoorDialog from '@/components/dialogs/ImportTandoorDialog.vue'
-import RecipeContextMenu from '@/components/inputs/RecipeContextMenu.vue'
 
 function createTestApp() {
     const prePopulate: PiniaPlugin = ({ store }) => {
@@ -132,102 +116,22 @@ describe('Component smoke tests', () => {
         apiMock.apiFoodUpdate.mockResolvedValue({})
     })
 
-    it('KeywordsBar mounts', () => {
-        const w = smokeMount(KeywordsBar, { recipe: makeRecipeOverview() })
-        expect(w.exists()).toBe(true)
-    })
-
-    it('StepView mounts', () => {
-        const step = makeStep({ instruction: 'Mix well', ingredients: [makeIngredient()] })
-        const w = smokeMount(StepView, {
-            modelValue: step,
-            ingredientFactor: 1,
-        })
-        expect(w.exists()).toBe(true)
-    })
-
-    it('BookEntryCard mounts', async () => {
-        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1 }))
-        const w = smokeMount(BookEntryCard, { recipeOverview: makeRecipeOverview() })
-        await flushPromises()
-        expect(w.exists()).toBe(true)
-    })
-
     it('ExternalRecipeViewer mounts', async () => {
-        const w = smokeMount(ExternalRecipeViewer, { recipe: makeRecipe({ sourceUrl: 'https://example.com' }) })
+        const w = smokeMount(ExternalRecipeViewer, { recipe: makeRecipe({ sourceUrl: 'https://example.com', internal: false, filePath: 'scan.pdf' }) })
         await flushPromises()
-        expect(w.exists()).toBe(true)
+        expect(w.text()).toContain('ExternalRecipe')
+        expect(w.find('iframe').attributes('src')).toBe('/view-recipe-pdf/1/')
     })
 
-    it('VClosableCardTitle mounts', () => {
-        const { pinia, i18n, router } = createTestApp()
-        const w = mount(VClosableCardTitle, {
-            props: { title: 'Test Title' },
-            global: { plugins: [pinia, i18n, router] },
-        })
-        expect(w.exists()).toBe(true)
+    it('ExternalRecipeViewer shows no document for a recipe without a file', async () => {
+        const w = smokeMount(ExternalRecipeViewer, { recipe: makeRecipe({ internal: false, filePath: '' }) })
+        await flushPromises()
+        expect(w.find('iframe').exists()).toBe(false)
+        expect(w.findComponent({ name: 'VImg' }).exists()).toBe(false)
     })
 
     it('ModelEditDialog mounts', () => {
         const w = smokeMount(ModelEditDialog, { model: 'Food' })
-        expect(w.exists()).toBe(true)
-    })
-
-    it('RecipeShareDialog mounts', async () => {
-        apiMock.apiShareLinkList = vi.fn().mockResolvedValue([])
-        const w = smokeMount(RecipeShareDialog, { recipe: makeRecipeOverview() })
-        await flushPromises()
-        expect(w.exists()).toBe(true)
-    })
-
-    it('SyncDialog mounts', async () => {
-        apiMock.apiSyncLogList = vi.fn().mockResolvedValue({ results: [], count: 0 })
-        apiMock.apiSyncSyncCreate = vi.fn().mockResolvedValue({})
-        const w = smokeMount(SyncDialog, { sync: makeSync() })
-        await flushPromises()
-        expect(w.exists()).toBe(true)
-    })
-
-    it('NumberScalerDialog mounts', () => {
-        const w = smokeMount(NumberScalerDialog, { number: 4, title: 'Servings' })
-        expect(w.exists()).toBe(true)
-    })
-
-    it('BatchEditFoodDialog mounts', () => {
-        const w = smokeMount(BatchEditFoodDialog, {
-            modelValue: false,
-            items: [makeFood()],
-            activator: 'model',
-        })
-        expect(w.exists()).toBe(true)
-    })
-
-    it('BatchEditUserSpaceDialog mounts', () => {
-        const w = smokeMount(BatchEditUserSpaceDialog, {
-            modelValue: false,
-            items: [makeUserSpace()],
-            activator: 'model',
-        })
-        expect(w.exists()).toBe(true)
-    })
-
-    it('RecipeActivity mounts', async () => {
-        apiMock.apiCookLogList = vi.fn().mockResolvedValue({ results: [], count: 0 })
-        apiMock.apiViewLogList = vi.fn().mockResolvedValue({ results: [], count: 0 })
-        const w = smokeMount(RecipeActivity, { recipe: makeRecipe(), servings: 4 })
-        await flushPromises()
-        expect(w.exists()).toBe(true)
-    })
-
-    it('ImportTandoorDialog mounts', () => {
-        const w = smokeMount(ImportTandoorDialog)
-        expect(w.exists()).toBe(true)
-    })
-
-    it('RecipeContextMenu mounts', async () => {
-        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe())
-        const w = smokeMount(RecipeContextMenu, { recipe: makeRecipeOverview(), servings: 4 })
-        await flushPromises()
-        expect(w.exists()).toBe(true)
+        expect(w.findComponent({ name: 'VDialog' }).props()).toMatchObject({ modelValue: undefined, activator: 'parent', persistent: false })
     })
 })

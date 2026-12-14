@@ -1,4 +1,4 @@
-import {describe, it, expect, vi, beforeEach} from 'vitest'
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -46,6 +46,14 @@ function mountInput(autocomplete = false) {
     })
 }
 
+// the search is debounced with setTimeout: faking it lets a test step past the delay instead of sleeping through it
+beforeEach(() => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
+})
+afterEach(() => {
+    vi.useRealTimers()
+})
+
 describe('ShoppingListEntryInput manual text input (#12)', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
@@ -72,6 +80,21 @@ describe('ShoppingListEntryInput manual text input (#12)', () => {
         await wrapper.find('button').trigger('click')
 
         expect(apiIngredientParserPostCreateMock).toHaveBeenCalledWith({ingredientParserRequest: {ingredient: '3 eggs'}})
+    })
+
+    it('shows a tick after adding an entry, then goes back to the add icon', async () => {
+        apiIngredientParserPostCreateMock.mockResolvedValueOnce({ingredient: {amount: 2, unit: null, food: {id: 1, name: 'flour'}}})
+        createObjectMock.mockResolvedValue({})
+        const wrapper = mountInput()
+        const field = wrapper.find('input')
+        await field.setValue('2 flour')
+        await field.trigger('keyup.enter')
+        await flushPromises()
+        expect(wrapper.find('button i').classes()).toContain('fa-check')
+
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(wrapper.find('button i').classes()).toContain('fa-plus')
     })
 })
 
@@ -105,7 +128,7 @@ describe('ShoppingListEntryInput autocomplete mode', () => {
     it('searches foods for the typed text after a short pause', async () => {
         const wrapper = mountInput(true)
         field(wrapper).vm.$emit('update:search', 'flo')
-        await new Promise(r => setTimeout(r, 350))
+        await vi.advanceTimersByTimeAsync(350)
         expect(apiFoodListMock).toHaveBeenCalledWith({query: 'flo', page: 1, pageSize: 25})
     })
 
@@ -125,7 +148,7 @@ describe('ShoppingListEntryInput autocomplete mode', () => {
         apiFoodListMock.mockClear()
         field(wrapper).vm.$emit('update:modelValue', FLOUR)
         field(wrapper).vm.$emit('update:search', '') // what Vuetify does right after a selection while a selection slot is present
-        await new Promise(r => setTimeout(r, 350))
+        await vi.advanceTimersByTimeAsync(350)
         expect(field(wrapper).props('search')).toBe('')
         expect(apiFoodListMock).not.toHaveBeenCalled()
     })
@@ -179,7 +202,7 @@ describe('ShoppingListEntryInput autocomplete mode', () => {
             const input = wrapper.find('input')
             await input.trigger('focus')
             await input.setValue('flo')
-            await new Promise(r => setTimeout(r, 350))
+            await vi.advanceTimersByTimeAsync(350)
             await flushPromises()
             return {wrapper, input}
         }
@@ -192,7 +215,7 @@ describe('ShoppingListEntryInput autocomplete mode', () => {
             const row = [...document.body.querySelectorAll('.v-list-item')].find(r => r.textContent?.includes('Flour')) as HTMLElement
             expect(row).toBeTruthy()
             row.click()
-            await new Promise(r => setTimeout(r, 350))
+            await vi.advanceTimersByTimeAsync(350)
             await flushPromises()
             expect(createObjectMock).toHaveBeenCalledTimes(1)
             expect(createObjectMock).toHaveBeenCalledWith(expect.objectContaining({amount: 1, food: expect.objectContaining({id: 1})}), true)
@@ -205,7 +228,7 @@ describe('ShoppingListEntryInput autocomplete mode', () => {
             const {wrapper, input} = await withSuggestions()
             apiFoodListMock.mockClear()
             await input.trigger('keydown', {key: 'Enter'})
-            await new Promise(r => setTimeout(r, 350))
+            await vi.advanceTimersByTimeAsync(350)
             await flushPromises()
             expect(apiFoodListMock).not.toHaveBeenCalled()
             expect(document.body.querySelectorAll('.v-overlay--active .v-list-item')).toHaveLength(0)
@@ -219,7 +242,7 @@ describe('ShoppingListEntryInput autocomplete mode', () => {
             const {wrapper, input} = await withSuggestions()
             ;(input.element as HTMLInputElement).focus() // really focused, so a click does not fire another focus event
             await input.trigger('keydown', {key: 'Enter'})
-            await new Promise(r => setTimeout(r, 350))
+            await vi.advanceTimersByTimeAsync(350)
             await flushPromises()
             apiFoodListMock.mockClear()
             await wrapper.find('.v-field').trigger('click')
@@ -243,7 +266,7 @@ describe('ShoppingListEntryInput autocomplete mode', () => {
             let finish: (value: any) => void = () => {}
             apiFoodListMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
             await input.setValue('flou')
-            await new Promise(r => setTimeout(r, 350))
+            await vi.advanceTimersByTimeAsync(350)
             await input.trigger('keydown', {key: 'Enter'})
             finish({results: [FLOUR]})
             await flushPromises()

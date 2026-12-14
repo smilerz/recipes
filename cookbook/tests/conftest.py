@@ -5,11 +5,14 @@ import uuid
 
 import pytest
 from django.contrib import auth
+from django.db.migrations.loader import MigrationLoader
+from django.db.models.signals import post_migrate
 from django_scopes import scopes_disabled
 from pytest_factoryboy import register
 
 from cookbook.connectors.connector_manager import ConnectorManager
-from cookbook.models import Food, Ingredient, Recipe, Step, Unit
+from cookbook.models import Food, FoodInheritField, Ingredient, Recipe, SearchFields, Step, Unit
+from cookbook.tests import seed_data
 from cookbook.tests.factories import HouseholdFactory, SpaceFactory, UserFactory
 
 register(SpaceFactory, 'space_1')
@@ -30,6 +33,22 @@ def pytest_fixture_setup(fixturedef, request):
     else:
         with scopes_disabled():
             yield
+
+
+def _seed_without_migrations(sender, **kwargs):
+    # post_migrate also fires after a flush, so the rows come back for tests that need a transactional database
+    if sender.label != 'cookbook' or MigrationLoader.migrations_module('cookbook')[0] is not None:
+        return
+    for name in seed_data.GROUPS:
+        auth.models.Group.objects.get_or_create(name=name)
+    for name, field in seed_data.SEARCH_FIELDS:
+        SearchFields.objects.get_or_create(name=name, field=field)
+    for name, field in seed_data.FOOD_INHERIT_FIELDS:
+        FoodInheritField.objects.get_or_create(name=name, field=field)
+
+
+def pytest_configure(config):
+    post_migrate.connect(_seed_without_migrations)
 
 
 @pytest.fixture(scope='session')
@@ -175,30 +194,6 @@ def validate_recipe(expected, recipe):
     """
     mismatches = _recipe_mismatches(expected, recipe)
     assert not mismatches, '\n' + '\n'.join(f'{path}: expected {exp!r:.300} but got {act!r:.300}' for path, exp, act in mismatches)
-
-
-def transpose(text, number=2):
-    # select random token
-    tokens = text.split()
-    positions = list(i for i, e in enumerate(tokens) if len(e) > 1)
-
-    if positions:
-
-        token_pos = random.choice(positions)
-
-        # select random positions in token
-        positions = random.sample(range(len(tokens[token_pos])), number)
-
-        # swap the positions
-        lt = list(tokens[token_pos])
-        for first, second in zip(positions[::2], positions[1::2]):
-            lt[first], lt[second] = lt[second], lt[first]
-
-        # replace original tokens with swapped
-        tokens[token_pos] = ''.join(lt)
-
-    # return text with the swapped token
-    return ' '.join(tokens)
 
 
 @pytest.fixture

@@ -79,11 +79,12 @@ describe('AutomationList config', () => {
         })
 
         it('route-navigating actions provide routeName + routeParams', () => {
-            for (const action of AUTOMATION_ACTION_DEFS) {
-                if (action.routeName) {
-                    expect(typeof action.routeParams).toBe('function')
-                }
-            }
+            const routes = AUTOMATION_ACTION_DEFS.filter(a => a.routeName)
+                .map(a => [a.key, a.routeName, a.routeParams?.({id: 7} as any, 'Automation')])
+            expect(routes).toEqual([
+                ['edit', 'ModelEditPage', {model: 'Automation', id: 7}],
+                ['delete', 'ModelDeletePage', {model: 'Automation', id: 7}],
+            ])
         })
     })
 

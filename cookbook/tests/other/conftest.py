@@ -19,7 +19,12 @@ from cookbook.tests.factories import (
 )
 
 _postgres = settings.DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql'
-requires_postgres = pytest.mark.skipif(not _postgres, reason='requires PostgreSQL')
+
+
+def requires_postgres(test):
+    """Skip without PostgreSQL, and mark the test so CI's PostgreSQL job can select it with `-m postgres`."""
+    return pytest.mark.postgres(pytest.mark.skipif(not _postgres, reason='requires PostgreSQL')(test))
+
 
 if Food.node_order_by:
     _node_pos = 'sorted-child'

@@ -2,7 +2,6 @@
 
 Tests use InventoryEntry (not Food.onhand_users) to track food availability.
 """
-import time
 
 import pytest
 from django.contrib import auth
@@ -162,9 +161,6 @@ def test_makenow_sibling_substitute(recipes, makenow_recipe, shared_household, s
         )
         new_sibling.move(new_parent, _node_pos)
         food.move(new_parent, _node_pos)
-        # treebeard's move() uses raw SQL that bypasses Django's ORM cache;
-        # brief pause ensures the DB transaction is visible to subsequent reads
-        time.sleep(1)
         food = Food.objects.get(id=food.id)
         assert InventoryEntry.objects.filter(
             food__ingredient__step__recipe=makenow_recipe.id,
@@ -353,7 +349,6 @@ def test_makenow_recipe_3244_data_pattern(recipes, shared_household, space_1, ma
         tree_food.save()
         child = FoodFactory.create(space=space_1)
         child.move(tree_food, _node_pos)
-        time.sleep(0.1)
         child = Food.objects.get(id=child.id)
         InventoryEntryFactory(
             food=child, inventory_location=location, amount=1,

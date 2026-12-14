@@ -1,4 +1,3 @@
-import time
 
 import pytest
 from django.contrib import auth
@@ -159,8 +158,6 @@ def test_makenow_sibling_substitute_root_food_is_not_falsely_matched(recipes, ma
         food.substitute_siblings = True
         food.save()
         FoodFactory.create(space=space_1).move(food, node_location)  # gives food a child, numchild>0
-        # force refresh from database, treebeard bypasses ORM after short pause
-        time.sleep(1)
         food = Food.objects.get(id=food.id)
         assert food.depth == 1
         assert food.numchild > 0
@@ -185,8 +182,6 @@ def test_makenow_sibling_substitute(recipes, makenow_recipe, user1, household, s
         _stock(new_sibling, household, space_1, user1)
         new_sibling.move(new_parent, node_location)
         food.move(new_parent, node_location)
-        # force refresh from database, treebeard bypasses ORM after short pause
-        time.sleep(1)
         food = Food.objects.get(id=food.id)
         assert _onhand_food_count(makenow_recipe, household) == 9
         assert Food.objects.filter(ingredient__step__recipe=makenow_recipe.id, depth=2).count() == 1

@@ -1,10 +1,8 @@
 
-import inspect
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import factory
-import pytest
 from django.contrib.auth.models import Group, User
 from django_scopes import scopes_disabled
 from faker import Factory as FakerFactory
@@ -13,20 +11,6 @@ from pytest_factoryboy import register
 from cookbook.models import UserSpace
 
 faker = FakerFactory.create()
-
-
-@pytest.fixture(autouse=True)
-def enable_db_access_for_all_tests(db):
-    pass
-
-
-@pytest.hookimpl(hookwrapper=True)
-def pytest_fixture_setup(fixturedef, request):
-    if inspect.isgeneratorfunction(fixturedef.func):
-        yield
-    else:
-        with scopes_disabled():
-            yield
 
 
 @register

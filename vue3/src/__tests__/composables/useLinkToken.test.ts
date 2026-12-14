@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The link tokens behind the calendar feed and the bookmarklet: one token per purpose, found by its scope. A link carries its
  * token in the URL, so the token is shown as it is and replaced by rotating, never edited.
