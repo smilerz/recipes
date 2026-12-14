@@ -26,11 +26,9 @@
         </slot>
         <v-divider v-if="!dialog"></v-divider>
         <dialog-actions>
-            <v-btn color="error" prepend-icon="$delete" v-if="isUpdate && !modelClass.model.disableDelete && !modelClass.model.isAdvancedDelete" :disabled="loading" @click="confirmDelete()">
+            <v-btn color="error" prepend-icon="$delete" v-if="isUpdate && !modelClass.model.disableDelete" :disabled="loading" :loading="checkingDelete"
+                   @click="requestDelete()">
                 {{ $t('Delete') }}
-            </v-btn>
-            <v-btn color="error" prepend-icon="$delete" v-if="isUpdate && !modelClass.model.disableDelete && modelClass.model.isAdvancedDelete"
-                   :to="{name: 'ModelDeletePage', params: {model: modelClass.model.name, id: props.editingObject.id!}}" :disabled="loading">{{ $t('Delete') }}
             </v-btn>
 
             <template v-if="dialog">
@@ -54,7 +52,8 @@ import {SCROLL_CHROME_SCROLLER_KEY} from "@/composables/useScrollChrome";
 import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 import {EditorSupportedTypes, GenericModel} from "@/types/Models";
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
-import {onBeforeRouteLeave} from "vue-router";
+import {onBeforeRouteLeave, useRouter} from "vue-router";
+import {deletesOnlyItself, shoppingNote} from "@/utils/delete_summary";
 import {computed, onBeforeUnmount, onMounted, PropType, provide, ref} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
@@ -109,8 +108,28 @@ async function closeDialog() {
     if (await confirmLeave()) emit('close')
 }
 
+const router = useRouter()
+const checkingDelete = ref(false)
+
+/** a plain confirmation when nothing else is affected, otherwise the delete page, which shows what is */
+async function requestDelete() {
+    if (props.modelClass.model.isAdvancedDelete) {
+        const id = props.editingObject.id!
+        checkingDelete.value = true
+        const alone = await deletesOnlyItself(props.modelClass.model.name, id)
+        checkingDelete.value = false
+        if (!alone) {
+            router.push({name: 'ModelDeletePage', params: {model: props.modelClass.model.name, id}})
+            return
+        }
+    }
+    await confirmDelete()
+}
+
 async function confirmDelete() {
-    if (await askDelete(t(props.modelClass.model.localizationKey), props.objectName)) emit('delete')
+    // a planned meal takes what it put on the shopping list with it
+    const note = props.modelClass.model.name === 'MealPlan' ? await shoppingNote('MealPlan', props.editingObject.id!, t) : ''
+    if (await askDelete(t(props.modelClass.model.localizationKey), props.objectName, note)) emit('delete')
 }
 
 /**

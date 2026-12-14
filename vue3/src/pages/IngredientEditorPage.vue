@@ -181,6 +181,8 @@
 </template>
 
 <script setup lang="ts">
+import {ingredientToString} from "@/utils/model_utils";
+import {shoppingNote} from "@/utils/delete_summary";
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
@@ -410,7 +412,9 @@ async function confirmDeleteUnit() {
 }
 
 async function confirmDeleteIngredient(ingredient: EditorIngredient) {
-    if (await askDelete(t('Ingredient'))) deleteIngredient(ingredient)
+    const usedIn = ingredient.usedInRecipes?.map(r => r.name).join(', ')
+    const note = await shoppingNote('Ingredient', ingredient.id!, t)
+    if (await askDelete(usedIn || t('Ingredient'), ingredientToString(ingredient), note)) deleteIngredient(ingredient)
 }
 
 </script>

@@ -102,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import {deletesOnlyItself} from "@/utils/delete_summary";
 import {computed, nextTick, PropType, ref, watch} from 'vue'
 import {ApiApi, Recipe, RecipeFlat, RecipeOverview, RecipeSimple} from "@/openapi";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
@@ -262,6 +263,11 @@ function exportRecipe() {
 }
 
 async function confirmDeleteRecipe() {
+    // meal plans, books and the like go with a recipe: then it is deleted from the delete page, which lists them
+    if (!await deletesOnlyItself('Recipe', props.recipe.id!)) {
+        router.push({name: 'ModelDeletePage', params: {model: 'Recipe', id: props.recipe.id!}})
+        return
+    }
     if (await askDelete(t('Recipe'), props.recipe.name)) deleteRecipe()
 }
 

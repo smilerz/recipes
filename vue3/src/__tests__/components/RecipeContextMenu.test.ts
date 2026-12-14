@@ -383,6 +383,7 @@ describe('RecipeContextMenu delete', () => {
         resetApiMock()
         confirmOpen.mockReset()
         ;(apiMock as any).apiRecipeDestroy = vi.fn().mockResolvedValue({})
+        ;(apiMock as any).apiRecipeDeleteSummaryList = vi.fn().mockResolvedValue([{id: 31, protecting: 0, cascading: 0, nulling: 0, shopping: 0}])
     })
 
     const deleteItem = (w: ReturnType<typeof mountMenu>) => w.findAll('.v-list-item').find(i => i.text().includes('Delete'))!
@@ -398,6 +399,20 @@ describe('RecipeContextMenu delete', () => {
         expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Goulash', subtext: 'Recipe' }], confirmColor: 'error' }))
         expect(apiMock.apiRecipeDestroy).toHaveBeenCalledWith({ id: 31 })
         expect(w.emitted('deleted')?.[0]).toEqual([31])
+    })
+
+    // a recipe others depend on (meal plans, books, ...) is deleted from the delete page, which lists them
+    it('goes to the delete page instead when other things are affected', async () => {
+        ;(apiMock as any).apiRecipeDeleteSummaryList = vi.fn().mockResolvedValue([{id: 31, protecting: 0, cascading: 3, nulling: 0, shopping: 0}])
+        const w = mountMenu({ card_visibleMenuItems: ['edit', 'delete'] }, { recipe: makeRecipeOverview({ id: 31, name: 'Goulash' }) })
+        const push = vi.spyOn((w as any).vm.$router, 'push')
+
+        await deleteItem(w).trigger('click')
+        await flushPromises()
+
+        expect(push).toHaveBeenCalledWith({ name: 'ModelDeletePage', params: { model: 'Recipe', id: 31 } })
+        expect(confirmOpen).not.toHaveBeenCalled()
+        expect(apiMock.apiRecipeDestroy).not.toHaveBeenCalled()
     })
 
     it('keeps the recipe when the answer is no', async () => {

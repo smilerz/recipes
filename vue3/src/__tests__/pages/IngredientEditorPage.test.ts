@@ -288,14 +288,20 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
 
     it('asks from the Delete button of a row on a desktop, and deletes the row on a yes', async () => {
         open.mockResolvedValueOnce(true)
-        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1 }), makeIngredient({ id: 2 })], count: 2 })
+        const second = makeIngredient({ id: 2, food: makeFood({ name: 'Onion' }), usedInRecipes: [{ id: 5, name: 'Soup' }] as any })
+        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1 }), second], count: 2 })
         apiMock.apiIngredientDestroy.mockResolvedValue({})
+        ;(apiMock as any).apiIngredientDeleteSummaryList = vi.fn().mockResolvedValue([{ id: 2, protecting: 0, cascading: 2, nulling: 0, shopping: 2 }])
         const wrapper = await mountFor({ food_id: '1' })
 
         await wrapper.findAll('.v-btn-group')[1].findAll('button')[1].trigger('click')
         await flushPromises()
 
-        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Ingredient' }] }))
+        // the question names the ingredient and where it is used, and counts the shopping items that go with it
+        const [asked] = open.mock.calls.at(-1)!
+        expect(asked.entries).toEqual([{ text: expect.stringContaining('Onion'), subtext: 'Soup' }])
+        expect(asked.message).toContain('ShoppingItemsDeletedToo')
+        expect((apiMock as any).apiIngredientDeleteSummaryList).toHaveBeenCalledWith({ ids: [2] })
         expect(apiMock.apiIngredientDestroy).toHaveBeenCalledWith({ id: 2 })
         wrapper.unmount()
     })

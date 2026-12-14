@@ -4,6 +4,10 @@ import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory, matchedRouteKey} from 'vue-router'
 import {computed, defineComponent, h} from 'vue'
 
+import {apiMock, resetApiMock} from '@/__tests__/api-mock'
+
+vi.mock('@/openapi', async (importOriginal) => ({...(await importOriginal<any>()), ApiApi: class { constructor() { return apiMock } }}))
+
 import ModelEditorBase from '@/components/model_editors/ModelEditorBase.vue'
 import {GenericModel} from '@/types/Models'
 import {setTestDisplay} from '../testDisplay'
@@ -258,5 +262,74 @@ describe('ModelEditorBase footer in a dialog', () => {
         const w = await mountBase({dialog: false})
 
         expect(labels(w)).not.toContain('Cancel')
+    })
+})
+
+// one rule for every delete: a plain confirmation when nothing else is affected, otherwise the delete page, which shows what is
+describe('ModelEditorBase delete of a model that others can depend on', () => {
+    const open = vi.fn()
+    const ConfirmStub = defineComponent({setup(_, {expose}) { expose({open}); return () => h('div', {class: 'stub-confirm'}) }})
+    const summary = (counts: Record<string, number>) => [{id: 1, protecting: 0, cascading: 0, nulling: 0, shopping: 0, ...counts}]
+
+    beforeEach(() => {
+        resetApiMock()
+        open.mockReset().mockResolvedValue(true)
+    })
+
+    async function pressDelete() {
+        const w = await mountBase({}, {ActionConfirmDialog: ConfirmStub})
+        await w.findAll('.v-btn').find(b => b.text().includes('Delete'))!.trigger('click')
+        await flushPromises()
+        return w
+    }
+
+    it('confirms and deletes when nothing else is affected', async () => {
+        ;(apiMock as any).apiRecipeDeleteSummaryList = vi.fn().mockResolvedValue(summary({}))
+        const w = await pressDelete()
+
+        expect((apiMock as any).apiRecipeDeleteSummaryList).toHaveBeenCalledWith({ids: [1]})
+        expect(open).toHaveBeenCalled()
+        expect(w.emitted('delete')).toHaveLength(1)
+        expect(w.router.currentRoute.value.path).toBe('/')
+    })
+
+    it.each(['protecting', 'cascading', 'nulling'])('goes to the delete page when something is %s', async kind => {
+        ;(apiMock as any).apiRecipeDeleteSummaryList = vi.fn().mockResolvedValue(summary({[kind]: 2}))
+        const w = await pressDelete()
+
+        expect(w.router.currentRoute.value.name).toBe('ModelDeletePage')
+        expect(open).not.toHaveBeenCalled()
+        expect(w.emitted('delete')).toBeUndefined()
+    })
+
+    it('goes to the delete page when it cannot tell', async () => {
+        ;(apiMock as any).apiRecipeDeleteSummaryList = vi.fn().mockRejectedValue(new Error('down'))
+        const w = await pressDelete()
+
+        expect(w.router.currentRoute.value.name).toBe('ModelDeletePage')
+        expect(open).not.toHaveBeenCalled()
+    })
+})
+
+describe('ModelEditorBase delete of a meal plan', () => {
+    const open = vi.fn()
+    const ConfirmStub = defineComponent({setup(_, {expose}) { expose({open}); return () => h('div', {class: 'stub-confirm'}) }})
+    const mealPlan = () => Object.assign(Object.create(GenericModel.prototype), {
+        model: {name: 'MealPlan', icon: 'fa-solid fa-calendar', localizationKey: 'Meal_Plan', disableCreate: false, disableDelete: false, disableUpdate: false},
+    })
+
+    beforeEach(() => {
+        resetApiMock()
+        open.mockReset().mockResolvedValue(false)
+    })
+
+    it.each([[3, true], [0, false]])('says how many shopping items go with it (%s)', async (shopping, said) => {
+        ;(apiMock as any).apiMealPlanDeleteSummaryList = vi.fn().mockResolvedValue([{id: 1, protecting: 0, cascading: shopping, nulling: 0, shopping}])
+        const w = await mountBase({modelClass: mealPlan()}, {ActionConfirmDialog: ConfirmStub})
+
+        await w.findAll('.v-btn').find(b => b.text().includes('Delete'))!.trigger('click')
+        await flushPromises()
+
+        expect(open.mock.calls[0][0].message.includes('ShoppingItemsDeletedToo')).toBe(said)
     })
 })

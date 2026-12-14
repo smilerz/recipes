@@ -1,0 +1,27 @@
+import {ApiApi, DeleteSummary} from "@/openapi";
+
+/** what a delete of this item would touch; undefined when the server cannot be asked */
+async function deleteSummary(model: string, id: number): Promise<DeleteSummary | undefined> {
+    try {
+        const api = new ApiApi() as unknown as Record<string, (params: {ids: number[]}) => Promise<DeleteSummary[]>>
+        const [row] = await api[`api${model}DeleteSummaryList`]({ids: [id]})
+        return row
+    } catch {
+        return undefined
+    }
+}
+
+/**
+ * Whether deleting this item touches nothing else, so a plain confirmation is enough; anything else is deleted from the delete page,
+ * which lists what is affected. When the server cannot be asked the answer is no: the delete page is the careful way.
+ */
+export async function deletesOnlyItself(model: string, id: number): Promise<boolean> {
+    const row = await deleteSummary(model, id)
+    return !!row && row.protecting + row.cascading + row.nulling === 0
+}
+
+/** the sentence a confirmation adds when shopping list items would go with the item, or nothing */
+export async function shoppingNote(model: string, id: number, t: (key: string, values: Record<string, unknown>) => string): Promise<string> {
+    const count = (await deleteSummary(model, id))?.shopping ?? 0
+    return count > 0 ? t('ShoppingItemsDeletedToo', {count}) : ''
+}

@@ -834,6 +834,7 @@
   "ShopNow": "Shop now",
   "Shopping": "Shopping",
   "ShoppingBackgroundSyncWarning": "Bad network, waiting to sync ...",
+  "ShoppingItemsDeletedToo": "Shopping list items removed with it: {count}",
   "ShoppingList": "Shoppinglist",
   "ShoppingListEntry": "Shoppinglist Entry",
   "ShoppingListEntryHelp": "Shopping list entries can be created manually or through recipes and meal plans.",
