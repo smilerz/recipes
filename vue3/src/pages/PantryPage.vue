@@ -6,25 +6,30 @@
             <selection-bar :selected-count="selected.length" :actions="batchActions"
                            @close="exitSelectMode" @select-all="selectAll" @select-none="selected = []"></selection-bar>
         </template>
-        <!-- Desktop: the actions are in the title row. On mobile the 3 full-size buttons overflow the row (collapsing the title), so they move
-             to one compact row below: the least-used one is icon-only so all three fit on a single line. -->
-        <template #actions v-if="!mobile">
-            <v-btn v-for="a in headerActions" :key="a.key" :prepend-icon="a.icon" :color="a.color" :data-test="`header-action-${a.key}`"
-                   variant="tonal" class="me-2" v-bind="a.to ? {to: a.to} : {}" @click="a.action?.()">
-                {{ $t(a.labelKey) }}
+        <!-- Desktop: the tasks are in the title row. On a phone they overflow it (collapsing the title), so they move to one compact row
+             below; only the menu of related pages stays at the top right. -->
+        <template #actions>
+            <template v-if="!mobile">
+                <v-btn v-for="a in headerActions" :key="a.key" :prepend-icon="a.icon" variant="tonal" class="me-2" :data-test="`header-action-${a.key}`"
+                       @click="a.action()">
+                    {{ $t(a.labelKey) }}
+                </v-btn>
+            </template>
+            <v-btn icon variant="plain" size="small" :aria-label="$t('More')" :title="$t('More')" data-test="pantry-more">
+                <v-icon icon="$menu"></v-icon>
+                <v-menu activator="parent">
+                    <v-list density="compact">
+                        <v-list-item v-for="link in relatedPages" :key="link.title" :prepend-icon="link.icon" :title="$t(link.title)" :to="link.to"></v-list-item>
+                    </v-list>
+                </v-menu>
             </v-btn>
         </template>
         <template #extra v-if="mobile">
             <v-card-text class="pt-0">
                 <div class="d-flex flex-nowrap ga-2 mb-2" data-test="pantry-header-actions">
-                    <v-btn v-for="a in headerActions" :key="a.key" :color="a.color" variant="tonal" size="small"
-                           :icon="a.iconOnlyOnPhone" :prepend-icon="a.iconOnlyOnPhone ? undefined : a.icon"
-                           :height="a.iconOnlyOnPhone ? 28 : undefined" :width="a.iconOnlyOnPhone ? 28 : undefined"
-                           :aria-label="$t(a.labelKey)" :title="$t(a.labelKey)" :data-test="`header-action-${a.key}`"
-                           v-bind="a.to ? {to: a.to} : {}" @click="a.action?.()">
-                        <!-- a v-btn with any default slot ignores its icon prop, so the icon goes in the slot -->
-                        <v-icon v-if="a.iconOnlyOnPhone" :icon="a.icon" size="small"></v-icon>
-                        <template v-else>{{ $t(a.labelKey) }}</template>
+                    <v-btn v-for="a in headerActions" :key="a.key" :prepend-icon="a.icon" variant="tonal" size="small" :data-test="`header-action-${a.key}`"
+                           @click="a.action()">
+                        {{ $t(a.labelKey) }}
                     </v-btn>
                 </div>
             </v-card-text>
@@ -201,11 +206,15 @@ async function quickAdd() {
     if (added) entryTable.value?.load()
 }
 
-// Header actions, rendered in the card append on desktop and a wrapping row on mobile (DEFECT-02).
-const headerActions: Array<{key: string, labelKey: string, icon: string, color?: string, to?: RouteLocationRaw, action?: () => void, iconOnlyOnPhone?: boolean}> = [
+// the tasks done on this page, and the pages related to the pantry
+const headerActions = [
     {key: 'stock', labelKey: 'StockUp', icon: '$pantry', action: () => stockUpDialog.value?.open()},
     {key: 'use', labelKey: 'UseUp', icon: '$pantry', action: () => useUpDialog.value?.open()},
-    {key: 'booking', labelKey: 'InventoryBooking', icon: 'fa-solid fa-boxes-stacked fa-fw', color: 'success', to: {name: 'InventoryBookingPage'}, iconOnlyOnPhone: true},
+]
+const relatedPages: {title: string, icon: string, to: RouteLocationRaw}[] = [
+    {title: 'InventoryBooking', icon: 'fa-solid fa-boxes-stacked fa-fw', to: {name: 'InventoryBookingPage'}},
+    {title: 'History', icon: 'fa-solid fa-clock-rotate-left fa-fw', to: {name: 'InventoryBookingPage', query: {tab: 'history'}}},
+    {title: 'InventoryLocation', icon: 'fa-solid fa-warehouse fa-fw', to: {name: 'ModelListPage', params: {model: 'InventoryLocation'}}},
 ]
 
 </script>

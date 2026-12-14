@@ -35,6 +35,7 @@ vi.mock('@/stores/MessageStore', async (imp) => ({
     useMessageStore: () => ({addMessage, addError: vi.fn()}),
 }))
 
+import {VListItem} from 'vuetify/components'
 import PantryPage from '@/pages/PantryPage.vue'
 
 function mountPage() {
@@ -426,25 +427,33 @@ describe('PantryPage — compact header on a phone', () => {
         w.unmount()
     })
 
-    it('shows Inventory Booking as an icon on a phone, still labelled for screen readers', async () => {
-        window.innerWidth = 600
+    // the two tasks done here are labelled buttons; the pages related to the pantry are in the menu at the top right
+    it.each([1400, 600])('has Stock up and Use up as buttons, and the related pages in a menu (width %s)', async width => {
+        window.innerWidth = width
         const w = mountPage()
         await flushPromises()
 
-        const booking = w.find('[data-test="header-action-booking"]')
-        expect(booking.exists()).toBe(true)
-        expect(booking.attributes('aria-label')).toBe('InventoryBooking')
-        expect(booking.text()).toBe('')
+        expect(w.find('[data-test="header-action-stock"]').text()).toContain('StockUp')
+        expect(w.find('[data-test="header-action-use"]').text()).toContain('UseUp')
+        expect(w.find('[data-test="header-action-booking"]').exists()).toBe(false)
+
+        await w.get('[data-test="pantry-more"]').trigger('click')
+        await flushPromises()
+        const links = w.findAllComponents(VListItem).map(item => ({title: item.props('title'), to: item.props('to')}))
+        expect(links).toEqual([
+            {title: 'InventoryBooking', to: {name: 'InventoryBookingPage'}},
+            {title: 'History', to: {name: 'InventoryBookingPage', query: {tab: 'history'}}},
+            {title: 'InventoryLocation', to: {name: 'ModelListPage', params: {model: 'InventoryLocation'}}},
+        ])
         w.unmount()
     })
 
-    it('keeps Stock up, Use up and Booking on one row on a phone', async () => {
+    it('keeps Stock up and Use up on one row on a phone', async () => {
         window.innerWidth = 600
         const w = mountPage()
         await flushPromises()
 
         expect(w.find('[data-test="pantry-header-actions"]').classes()).toContain('flex-nowrap')
-        expect(w.find('[data-test="header-action-stock"]').text()).toContain('StockUp')
         w.unmount()
     })
 })
