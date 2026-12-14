@@ -6,7 +6,7 @@
         @delete="useMealPlanStore().plans.delete(editingObj.id!); deleteObject()"
         @close="emit('close'); editingObjChanged = false"
         :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
+        :is-changed="editingObjChanged || shoppingChoices"
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
@@ -108,6 +108,7 @@
                                                   :on-before-commit="ensurePlanSaved" :preloaded="prepSection?.loaded" :made-recipe-ids="prepSection?.madeRecipeIds ?? []"
                                                   :locked-recipe-ids="prepSection?.plannedRecipeIds ?? []" :prep-servings="prepSection?.pendingServings ?? {}"
                                                   :prep-entry-for="prepEntryFor" @make="onMake"
+                                                  v-model:dirty="shoppingChoices"
                                                   @created="onShoppingCreated"></recipe-shopping-preview>
                         <state-block v-else state="loading" inline></state-block>
 
@@ -326,6 +327,11 @@ watch(() => tab.value, (newVal) => {
     loadShoppingEntries()
 })
 
+// ticks in the shopping list that have not been added yet: not part of the plan, but lost on closing all the same, so the editor asks
+// first and its dialog does not close on a tap outside
+const shoppingChoices = ref(false)
+watch(() => [editingObjChanged.value, shoppingChoices.value], ([planChanged, choices]) => emit('changedState', !!(planChanged || choices)))
+
 /**
  * the shopping preview already persisted the entries itself (independent of Save) - don't let
  * this nested mutation mark the whole plan as unsaved. editingObjChanged's watcher runs on the
@@ -333,6 +339,7 @@ watch(() => tab.value, (newVal) => {
  */
 function onShoppingCreated() {
     const changed = editingObjChanged.value
+    shoppingChoices.value = false
     // shopping is server-computed (readonly) on the generated type, but this is a deliberate
     // local-cache sync after the preview dialog persisted the shopping list itself.
     ;(editingObj.value as any).shopping = true

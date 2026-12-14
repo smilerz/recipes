@@ -38,10 +38,14 @@ vi.mock('@vueuse/router', () => ({
     useRouteQuery: () => ({ value: false }),
 }))
 
+import ScalableNumberInput from '@/components/inputs/ScalableNumberInput.vue'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import AddToShoppingDialog from '@/components/dialogs/AddToShoppingDialog.vue'
 import RecipeShoppingPreview from '@/components/display/RecipeShoppingPreview.vue'
 
 describe('AddToShoppingDialog', () => {
+    // dialogs are teleported into the body; a left-over one would be found by the next test
+    beforeEach(() => { document.body.innerHTML = '' })
     beforeEach(() => {
         resetApiMock()
         apiMock.apiRecipeRetrieve = vi.fn()
@@ -124,5 +128,36 @@ describe('AddToShoppingDialog', () => {
         await flushPromises()
         // the recipe's own servings (3) is applied as the initial value once loaded
         expect(document.body.innerHTML).not.toContain('undefined')
+    })
+
+    // the dialog shell asks before it discards, once it is told something was changed
+    describe('unsaved choices', () => {
+        async function opened() {
+            apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1, steps: [makeStep({ ingredients: [makeIngredient({ isHeader: false })] })], servings: 4 }))
+            apiMock.apiRecipeRelatedList.mockResolvedValue([])
+            const wrapper = mountDialog()
+            await flushPromises()
+            return wrapper
+        }
+
+        it('has none as long as nothing was touched', async () => {
+            const wrapper = await opened()
+            expect(wrapper.findComponent(DialogShell).props('dirty')).toBe(false)
+        })
+
+        it('has some once an ingredient is ticked or unticked', async () => {
+            const wrapper = await opened()
+            const row = document.body.querySelector('[data-test="shopping-row"]') as HTMLElement
+            row.click()
+            await flushPromises()
+            expect(wrapper.findComponent(DialogShell).props('dirty')).toBe(true)
+        })
+
+        it('has some once the servings are changed', async () => {
+            const wrapper = await opened()
+            wrapper.findComponent(ScalableNumberInput).vm.$emit('update:modelValue', 9)
+            await flushPromises()
+            expect(wrapper.findComponent(DialogShell).props('dirty')).toBe(true)
+        })
     })
 })

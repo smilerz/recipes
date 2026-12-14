@@ -1,7 +1,7 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="600px" :title="$t('Add_Servings_to_Shopping', {servings: servings})">
+    <dialog-shell v-model="dialog" max-width="600px" :title="$t('Add_Servings_to_Shopping', {servings: servings})" :dirty="dirty">
         <recipe-shopping-preview :recipe="props.recipe" :meal-plan="props.mealPlan"
-                                  :on-before-commit="props.onBeforeCommit" v-model:servings="servings"
+                                  :on-before-commit="props.onBeforeCommit" v-model:servings="servings" v-model:dirty="dirty"
                                   @created="dialog = false; emit('created')"></recipe-shopping-preview>
     </dialog-shell>
 </template>
@@ -27,6 +27,7 @@ const props = defineProps({
 // private ref + activator="parent", which the menu could not drive — clicking it was a no-op (D10).
 const dialog = defineModel<boolean>({default: false})
 const servings = ref(1)
+const dirty = ref(false)
 
 </script>
 

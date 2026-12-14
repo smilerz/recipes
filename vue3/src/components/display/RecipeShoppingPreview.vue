@@ -73,7 +73,7 @@
 
 <script setup lang="ts">
 
-import {computed, onMounted, PropType, ref} from "vue";
+import {computed, nextTick, onMounted, PropType, ref, watch} from "vue";
 import {ApiApi, MealPlan, Recipe, RecipeFlat, RecipeOverview, ShoppingList, ShoppingListEntry, type ShoppingListEntryBulkCreate, ShoppingListRecipe} from "@/openapi";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {ShoppingDialogRecipe, ShoppingDialogRecipeEntry} from "@/types/Shopping";
@@ -215,6 +215,20 @@ const panels = computed(() => {
     return [{recipe: dish.recipe, items}]
 })
 
+// what the reader chose here and would lose by closing: the servings, the lists, what to make and what is ticked. Live mode saves each
+// tick at once, so it has nothing to lose
+const choices = computed(() => JSON.stringify([
+    servings.value,
+    selectedShoppingLists.value.map(list => list.id),
+    Object.keys(makeChoice.value).filter(id => makeChoice.value[Number(id)]),
+    dialogRecipes.value.flatMap(r => r.entries.map(entry => entry.checked)),
+]))
+const loadedChoices = ref<string>()
+const dirty = computed(() => !liveMode.value && loadedChoices.value !== undefined && choices.value !== loadedChoices.value)
+// whether closing would lose a choice, for the dialog around this to ask first
+const unsaved = defineModel<boolean>('dirty', {default: false})
+watch(dirty, value => unsaved.value = value, {immediate: true})
+
 const ingredientFactor = computed(() => {
     return servings.value / ((recipe.value.servings != undefined) ? recipe.value.servings : 1)
 })
@@ -274,6 +288,11 @@ function buildDialogRecipes() {
     })
 }
 
+/** what the dialog opened with; taken a tick later, once servings bound by the opener have come back down */
+function rememberLoadedChoices() {
+    nextTick(() => loadedChoices.value = choices.value)
+}
+
 /**
  * load data for the given recipe and all of its related recipes
  */
@@ -289,6 +308,7 @@ function loadRecipeData() {
         panel.value = props.preloaded.dish.id!
         relatedRecipes.value = [...props.preloaded.related]
         buildDialogRecipes()
+        rememberLoadedChoices()
         loading.value = false
         return
     }
@@ -313,6 +333,7 @@ function loadRecipeData() {
         Promise.allSettled(promises).then(() => {
             loading.value = false
             buildDialogRecipes()
+            rememberLoadedChoices()
         })
     })
 }
