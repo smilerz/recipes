@@ -411,3 +411,28 @@ describe('RecipeImportPage stepper header', () => {
         expect((await steps(vm => { vm.importType = 'url-list' })).map(r => `${r.circle} ${r.title}`)).toEqual(['1 Type', '2 UrlList', '3 Import'])
     })
 })
+
+// the step's Back / Next / Import buttons are the page's footer, not a row inside the card
+describe('RecipeImportPage footer', () => {
+    const footer = (w: any) => w.find('.chrome-bar--bottom')
+    const goTo = async (w: any, step: string) => {
+        ;(w.vm as any).stepper = step
+        await flushPromises()
+    }
+
+    it.each([
+        ['type', ['Next']],
+        ['url', ['Back', 'Load']],
+        ['image_chooser', ['Back', 'Next']],
+        ['app', ['Back', 'Next']],
+        ['url_list_input', ['Back', 'Import']],
+        ['url_list_import', ['Back', 'Reset']],
+    ])('has the buttons of the "%s" step in the footer', async (step, labels) => {
+        setActivePinia(createPinia())
+        const w = mountPageFull()
+        await goTo(w, step as string)
+
+        expect(footer(w).findAll('button, a').map((b: any) => b.text())).toEqual(labels)
+        expect(w.find('.v-stepper-actions').exists()).toBe(false)
+    })
+})

@@ -23,17 +23,19 @@
                 </v-row>
 
             </v-card-text>
-            <v-card-actions>
-                <v-btn color="warning" variant="tonal" @click=" skipHouseholdSetup()" :loading="loading">{{ $t('Skip') }}</v-btn>
-            </v-card-actions>
         </v-card>
 
 
     </v-container>
+
+    <dialog-actions tone="background">
+        <v-btn color="warning" variant="tonal" @click="skipHouseholdSetup()" :loading="loading">{{ $t('Skip') }}</v-btn>
+    </dialog-actions>
 </template>
 
 <script setup lang="ts">
 import PageHeader from '@/components/common/PageHeader.vue'
+import DialogActions from '@/components/dialogs/DialogActions.vue'
 
 
 import {ApiApi} from "@/openapi";

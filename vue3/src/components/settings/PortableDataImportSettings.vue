@@ -46,15 +46,12 @@
                         <div v-for="(w, i) in analysis.warnings" :key="i">{{ w }}</div>
                     </v-alert>
 
-                    <v-btn color="success" class="mt-4" @click="stepper = 'confirm'" data-test="portable-import-continue">{{ $t('Continue') }}</v-btn>
                 </template>
             </v-stepper-window-item>
 
             <v-stepper-window-item value="confirm">
                 <p>{{ $t('PortableDataImportConfirmHint') }}</p>
 
-                <v-btn variant="text" @click="stepper = 'upload'" class="mr-2">{{ $t('Back') }}</v-btn>
-                <v-btn color="success" :loading="importing" @click="doImport()" data-test="portable-import-commit">{{ $t('Confirm') }}</v-btn>
 
                 <template v-if="report">
                     <v-divider class="mt-4 mb-4"></v-divider>
@@ -72,10 +69,19 @@
             </v-stepper-window-item>
         </v-stepper-window>
     </v-stepper>
+
+    <dialog-actions v-if="stepper === 'confirm' || analysis" tone="background">
+        <template v-if="stepper === 'confirm'">
+            <v-btn variant="tonal" @click="stepper = 'upload'">{{ $t('Back') }}</v-btn>
+            <v-btn color="success" :loading="importing" @click="doImport()" data-test="portable-import-commit">{{ $t('Confirm') }}</v-btn>
+        </template>
+        <v-btn v-else color="success" @click="stepper = 'confirm'" data-test="portable-import-continue">{{ $t('Continue') }}</v-btn>
+    </dialog-actions>
 </template>
 
 <script setup lang="ts">
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
+import DialogActions from '@/components/dialogs/DialogActions.vue'
 
 import {ref} from "vue"
 import {ApiApi} from "@/openapi"

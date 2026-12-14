@@ -89,17 +89,6 @@
                                         </v-card>
                                     </v-col>
                                 </v-row>
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-spacer></v-spacer>
-                                    </template>
-                                    <template #next>
-                                        <v-btn @click="stepper = 'url'" v-if="['url','ai', 'source'].includes(importType)" color="primary">{{ $t('Next') }}</v-btn>
-                                        <v-btn @click="stepper = 'app'" v-if="importType == 'app'" color="primary">{{ $t('Next') }}</v-btn>
-                                        <v-btn @click="stepper = 'bookmarklet'" v-if="importType == 'bookmarklet'" color="primary">{{ $t('Next') }}</v-btn>
-                                        <v-btn @click="stepper = 'url_list_input'" v-if="importType == 'url-list'" color="primary">{{ $t('Next') }}</v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
 
                             <!-- ------------ -->
@@ -147,23 +136,6 @@
 
                                 </v-alert>
 
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'type'; importResponse = {}">{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-                                        <v-btn @click="loadRecipeFromUrl({url: importUrl})" v-if="importType == 'url'" :disabled="importUrl == ''" :loading="loading">{{
-                                                $t('Load')
-                                            }}
-                                        </v-btn>
-                                        <v-btn @click="loadRecipeFromUrl({data: sourceImportText})" v-if="importType == 'source'" :disabled="sourceImportText == ''"
-                                               :loading="loading">{{ $t('Load') }}
-                                        </v-btn>
-                                        <v-btn @click="loadRecipeFromAiImport()" v-if="importType == 'ai'"
-                                               :disabled="(aiMode == 'file' && image == null) || (aiMode == 'text' && sourceImportText == '')" :loading="loading">{{ $t('Load') }}
-                                        </v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
                             <v-stepper-window-item value="duplicates">
                                 <v-alert variant="tonal" v-if="importResponse.duplicates && importResponse.duplicates.length > 0">
@@ -175,14 +147,6 @@
                                         </v-list-item>
                                     </v-list>
                                 </v-alert>
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'url'">{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-                                        <v-btn @click="stepper = 'image_chooser'">{{ $t('Next') }}</v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
                             <v-stepper-window-item value="image_chooser">
                                 <v-row>
@@ -195,15 +159,6 @@
                                         <source-image-picker :images="importResponse.images || []" v-model="selectedImages" show-cover-badge />
                                     </v-col>
                                 </v-row>
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'duplicates'" v-if="importResponse.duplicates && importResponse.duplicates.length > 0">{{ $t('Back') }}</v-btn>
-                                        <v-btn @click="stepper = 'url'" v-else>{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-                                        <v-btn @click="stepper = 'keywords_chooser'">{{ $t('Next') }}</v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
                             <v-stepper-window-item value="keywords_chooser">
                                 <v-row>
@@ -237,14 +192,6 @@
                                     </v-list-item>
                                 </v-list>
 
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'image_chooser'">{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-                                        <v-btn @click="stepper = 'step_editor'">{{ $t('Next') }}</v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
                             <v-stepper-window-item value="step_editor">
                                 <v-row>
@@ -339,14 +286,6 @@
                                         <v-btn class="float-right" color="success" @click="dialog = false">{{ $t('Save') }}</v-btn>
                                     </template>
                                 </dialog-shell>
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'keywords_chooser'">{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-                                        <v-btn @click="stepper = 'confirm'">{{ $t('Next') }}</v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
                             <v-stepper-window-item value="confirm">
                                 <v-card :loading="loading || fileApiLoading">
@@ -381,14 +320,6 @@
                                     </v-row>
 
                                 </v-card>
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'step_editor'">{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-                                        <v-btn @click="createRecipeFromImport()" :disabled="false" color="primary">{{ $t('Import') }}</v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
 
                             <!-- ---------------- -->
@@ -408,14 +339,6 @@
                                     </v-col>
                                 </v-row>
 
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'type'">{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-                                        <v-btn @click="stepper = 'file'">{{ $t('Next') }}</v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
                             <v-stepper-window-item value="file">
                                 <v-file-upload v-model="appImportFiles" multiple></v-file-upload>
@@ -431,29 +354,11 @@
                                     <v-checkbox v-model="appImportNutritionsPerServing" :label="$t('NutritionsPerServing')" :hint="$t('NutritionsPerServingHelp')" persistent-hint></v-checkbox>
                                 </div>
 
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'app'">{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-                                        <v-btn @click="appImport()" :disabled="appImportFiles.length == 0" :loading="fileApiLoading">{{ $t('Import') }}</v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
                             <v-stepper-window-item value="import_log">
 
                                 <import-log-viewer :import-log="appImportLog" v-if="appImportLog"></import-log-viewer>
 
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'file'">{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-                                        <v-btn :to="{name: 'SearchPage', query: {keywords: appImportLog.keyword.id}}" v-if="appImportLog && !appImportLog.running"
-                                               :disabled="false">{{ $t('View_Recipes') }}
-                                        </v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
 
                             <!-- ------------ -->
@@ -476,14 +381,6 @@
                                 <link-token-details :created="bookmarkLink.created.value" :expires="bookmarkLink.expires.value" :loading="bookmarkLink.loading.value"
                                                     @rotate="replaceBookmarkletToken"></link-token-details>
 
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'type'">{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
 
                             <!-- ---------------- -->
@@ -496,14 +393,6 @@
 
                                 </v-textarea>
 
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'type'">{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-                                        <v-btn @click="stepper = 'url_list_import'; doListImport()" :disabled="urlListImportInput.length == 0">{{ $t('Import') }}</v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
 
                             <v-stepper-window-item value="url_list_import">
@@ -519,14 +408,6 @@
                                     </v-list-item>
                                 </v-list>
 
-                                <v-stepper-actions>
-                                    <template #prev>
-                                        <v-btn @click="stepper = 'url_list_input'">{{ $t('Back') }}</v-btn>
-                                    </template>
-                                    <template #next>
-                                        <v-btn @click="resetImporter()" :disabled="loading">{{ $t('Reset') }}</v-btn>
-                                    </template>
-                                </v-stepper-actions>
                             </v-stepper-window-item>
 
 
@@ -545,10 +426,78 @@
     <step-ingredient-sorter-dialog v-if="importResponse.recipe" :step-index="editingStepIndex" :step="editingStep" :recipe="importResponse.recipe" v-model="dialogIngredientSorter"
                                    :ingredient-index="editingIngredientIndex"></step-ingredient-sorter-dialog>
 
+    <dialog-actions tone="background">
+        <template v-if="stepper == 'type'">
+            <v-btn @click="stepper = 'url'" v-if="['url','ai', 'source'].includes(importType)" color="primary">{{ $t('Next') }}</v-btn>
+            <v-btn @click="stepper = 'app'" v-if="importType == 'app'" color="primary">{{ $t('Next') }}</v-btn>
+            <v-btn @click="stepper = 'bookmarklet'" v-if="importType == 'bookmarklet'" color="primary">{{ $t('Next') }}</v-btn>
+            <v-btn @click="stepper = 'url_list_input'" v-if="importType == 'url-list'" color="primary">{{ $t('Next') }}</v-btn>
+        </template>
+        <template v-if="stepper == 'url'">
+            <v-btn variant="tonal" @click="stepper = 'type'; importResponse = {}">{{ $t('Back') }}</v-btn>
+            <v-btn @click="loadRecipeFromUrl({url: importUrl})" v-if="importType == 'url'" :disabled="importUrl == ''" :loading="loading">{{
+                    $t('Load')
+                }}
+            </v-btn>
+            <v-btn @click="loadRecipeFromUrl({data: sourceImportText})" v-if="importType == 'source'" :disabled="sourceImportText == ''"
+                   :loading="loading">{{ $t('Load') }}
+            </v-btn>
+            <v-btn @click="loadRecipeFromAiImport()" v-if="importType == 'ai'"
+                   :disabled="(aiMode == 'file' && image == null) || (aiMode == 'text' && sourceImportText == '')" :loading="loading">{{ $t('Load') }}
+            </v-btn>
+        </template>
+        <template v-if="stepper == 'duplicates'">
+            <v-btn variant="tonal" @click="stepper = 'url'">{{ $t('Back') }}</v-btn>
+            <v-btn @click="stepper = 'image_chooser'">{{ $t('Next') }}</v-btn>
+        </template>
+        <template v-if="stepper == 'image_chooser'">
+            <v-btn variant="tonal" @click="stepper = 'duplicates'" v-if="importResponse.duplicates && importResponse.duplicates.length > 0">{{ $t('Back') }}</v-btn>
+            <v-btn variant="tonal" @click="stepper = 'url'" v-else>{{ $t('Back') }}</v-btn>
+            <v-btn @click="stepper = 'keywords_chooser'">{{ $t('Next') }}</v-btn>
+        </template>
+        <template v-if="stepper == 'keywords_chooser'">
+            <v-btn variant="tonal" @click="stepper = 'image_chooser'">{{ $t('Back') }}</v-btn>
+            <v-btn @click="stepper = 'step_editor'">{{ $t('Next') }}</v-btn>
+        </template>
+        <template v-if="stepper == 'step_editor'">
+            <v-btn variant="tonal" @click="stepper = 'keywords_chooser'">{{ $t('Back') }}</v-btn>
+            <v-btn @click="stepper = 'confirm'">{{ $t('Next') }}</v-btn>
+        </template>
+        <template v-if="stepper == 'confirm'">
+            <v-btn variant="tonal" @click="stepper = 'step_editor'">{{ $t('Back') }}</v-btn>
+            <v-btn @click="createRecipeFromImport()" :disabled="false" color="primary">{{ $t('Import') }}</v-btn>
+        </template>
+        <template v-if="stepper == 'app'">
+            <v-btn variant="tonal" @click="stepper = 'type'">{{ $t('Back') }}</v-btn>
+            <v-btn @click="stepper = 'file'">{{ $t('Next') }}</v-btn>
+        </template>
+        <template v-if="stepper == 'file'">
+            <v-btn variant="tonal" @click="stepper = 'app'">{{ $t('Back') }}</v-btn>
+            <v-btn @click="appImport()" :disabled="appImportFiles.length == 0" :loading="fileApiLoading">{{ $t('Import') }}</v-btn>
+        </template>
+        <template v-if="stepper == 'import_log'">
+            <v-btn variant="tonal" @click="stepper = 'file'">{{ $t('Back') }}</v-btn>
+            <v-btn :to="{name: 'SearchPage', query: {keywords: appImportLog.keyword.id}}" v-if="appImportLog && !appImportLog.running"
+                   :disabled="false">{{ $t('View_Recipes') }}
+            </v-btn>
+        </template>
+        <template v-if="stepper == 'bookmarklet'">
+            <v-btn variant="tonal" @click="stepper = 'type'">{{ $t('Back') }}</v-btn>
+        </template>
+        <template v-if="stepper == 'url_list_input'">
+            <v-btn variant="tonal" @click="stepper = 'type'">{{ $t('Back') }}</v-btn>
+            <v-btn @click="stepper = 'url_list_import'; doListImport()" :disabled="urlListImportInput.length == 0">{{ $t('Import') }}</v-btn>
+        </template>
+        <template v-if="stepper == 'url_list_import'">
+            <v-btn variant="tonal" @click="stepper = 'url_list_input'">{{ $t('Back') }}</v-btn>
+            <v-btn @click="resetImporter()" :disabled="loading">{{ $t('Reset') }}</v-btn>
+        </template>
+    </dialog-actions>
 </template>
 
 <script lang="ts" setup>
 import PageHeader from '@/components/common/PageHeader.vue'
+import DialogActions from '@/components/dialogs/DialogActions.vue'
 
 import {useI18n} from "vue-i18n";
 import {computed, onMounted, ref, watch} from "vue";

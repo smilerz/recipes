@@ -13,8 +13,6 @@
         <ModelSelect model="Recipe" :label="$t('Recipe')" mode="tags" v-model="selectedRecipes" :disabled="allRecipes || selectedFilter != null"></ModelSelect>
         <ModelSelect model="CustomFilter" :label="$t('SavedSearch')" mode="single" v-model="selectedFilter" :disabled="selectedRecipes.length > 0 || allRecipes"></ModelSelect>
 
-        <v-btn @click="doExport()" :loading="loading" :disabled="selectedRecipes.length == 0 && selectedFilter == null && !allRecipes">{{ $t('Export') }}</v-btn>
-
         <template v-if="exportLog.id">
             <v-divider class="mt-4 mb-4"></v-divider>
             <h4>{{ $t('Export') }} #{{ exportLog.id }}</h4>
@@ -34,16 +32,20 @@
         <v-checkbox :label="$t('Keywords')" v-model="includeKeywords" data-test="portable-export-keywords" hide-details></v-checkbox>
         <v-checkbox :label="$t('Books')" v-model="includeBooks" data-test="portable-export-books" hide-details></v-checkbox>
 
-        <v-btn class="mt-4" @click="doPortableExport()" :loading="portableLoading" :disabled="!includeFoods && !includeKeywords && !includeBooks" data-test="portable-export-btn">{{ $t('Export') }}</v-btn>
-
         <p v-if="portableSummary" class="mt-4" data-test="portable-export-summary">
             {{ $t('PortableDataExportSummary', {foods: portableSummary.foods, keywords: portableSummary.keywords, books: portableSummary.books}) }}
         </p>
     </v-form>
+
+    <dialog-actions class="mt-4" tone="background">
+        <v-btn v-if="scope === 'recipes'" color="success" @click="doExport()" :loading="loading" :disabled="selectedRecipes.length == 0 && selectedFilter == null && !allRecipes">{{ $t('Export') }}</v-btn>
+        <v-btn v-else color="success" @click="doPortableExport()" :loading="portableLoading" :disabled="!includeFoods && !includeKeywords && !includeBooks" data-test="portable-export-btn">{{ $t('Export') }}</v-btn>
+    </dialog-actions>
 </template>
 
 <script setup lang="ts">
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
+import DialogActions from '@/components/dialogs/DialogActions.vue'
 
 import {computed, ref} from "vue";
 import {INTEGRATIONS} from "@/utils/integration_utils.ts";

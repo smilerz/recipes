@@ -42,15 +42,18 @@
                 </tr>
                 </tbody>
             </v-table>
-            <v-btn @click="importOpenData()" class="mt-2 float-right" color="primary" :loading="loading">{{ $t('Import') }}</v-btn>
         </v-col>
     </v-row>
     </template>
 
+    <dialog-actions v-if="!permissionDenied && requestData.selectedVersion" class="mt-4" tone="background">
+        <v-btn color="success" @click="importOpenData()" :loading="loading">{{ $t('Import') }}</v-btn>
+    </dialog-actions>
 </template>
 
 <script setup lang="ts">
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
+import DialogActions from '@/components/dialogs/DialogActions.vue'
 
 import {ApiApi, ImportOpenData, ImportOpenDataMetaData, ImportOpenDataResponse} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
