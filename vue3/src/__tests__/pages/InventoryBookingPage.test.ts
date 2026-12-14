@@ -510,4 +510,71 @@ describe('InventoryBookingPage', () => {
 
         w.unmount()
     })
+
+    // one view, one footer: booking, the stock and the history each have the page to themselves
+    describe('tabs', () => {
+        const entry = {id: 7, code: 'A', amount: 1, food: {id: 1, name: 'Flour'}, inventoryLocation: {id: 1, name: 'Pantry'}}
+        const section = (w: any, name: string) => w.find(`[data-test="section-${name}"]`)
+        const shown = (w: any) => ['book', 'stock', 'history'].filter(name => !(section(w, name).attributes('style') ?? '').includes('display: none'))
+        const footer = (w: any) => w.find('.chrome-bar--bottom')
+        const choose = async (w: any, name: string) => {
+            await w.get(`[data-test="tab-${name}"]`).trigger('click')
+            await flushPromises()
+        }
+
+        beforeEach(() => apiMock.apiInventoryEntryList.mockResolvedValue({results: [entry], count: 25} as any))
+
+        it('shows one section at a time, starting with booking', async () => {
+            const w = mountPage()
+            await flushPromises()
+            expect(shown(w)).toEqual(['book'])
+            await choose(w, 'stock')
+            expect(shown(w)).toEqual(['stock'])
+            await choose(w, 'history')
+            expect(shown(w)).toEqual(['history'])
+        })
+
+        it('has Save and Reset in the footer while booking, the paging while on the stock, and neither on the history', async () => {
+            const w = mountPage()
+            await flushPromises()
+            expect(footer(w).text()).toContain('Save')
+            expect(footer(w).text()).toContain('Reset')
+            expect(section(w, 'book').find('.v-card-actions').exists()).toBe(false)
+
+            await choose(w, 'stock')
+            expect(footer(w).text()).not.toContain('Save')
+            expect(footer(w).find('[data-test="page-range"]').text()).toBe('1-10 / 25')
+            expect(section(w, 'stock').find('[data-test="page-range"]').exists()).toBe(false)
+
+            await choose(w, 'history')
+            expect(footer(w).exists()).toBe(false)
+        })
+
+        it('asks for the page of the stock it shows', async () => {
+            const w = mountPage()
+            await flushPromises()
+            await choose(w, 'stock')
+            await footer(w).get('[data-test="page-next"]').trigger('click')
+            await flushPromises()
+
+            expect(apiMock.apiInventoryEntryList.mock.calls.at(-1)![0]).toMatchObject({page: 2, pageSize: 10})
+        })
+
+        it('goes to booking when an edit is started from the stock', async () => {
+            const w = mountPage()
+            await flushPromises()
+            await choose(w, 'stock')
+
+            await w.get('tbody tr').trigger('click')
+            await flushPromises()
+
+            expect(shown(w)).toEqual(['book'])
+        })
+
+        it('has no button of its own to the pantry at the top', async () => {
+            const w = mountPage()
+            await flushPromises()
+            expect(w.find('.chrome-bar--top [aria-label="Pantry"]').exists()).toBe(false)
+        })
+    })
 })

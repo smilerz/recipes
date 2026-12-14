@@ -1,17 +1,19 @@
 <template>
     <page-header :title="$t('InventoryBooking')" icon="fa-solid fa-boxes-stacked">
-        <template #actions>
-            <v-btn :aria-label="$t('Pantry')" :title="$t('Pantry')" icon="$pantry" color="success" size="small" :to="{name: 'PantryPage'}"></v-btn>
+        <template #toolbar>
+            <v-tabs v-model="tab" grow>
+                <v-tab value="book" data-test="tab-book">{{ $t('InventoryBooking') }}</v-tab>
+                <v-tab value="stock" data-test="tab-stock">{{ $t('Stock') }}</v-tab>
+                <v-tab value="history" data-test="tab-history">{{ $t('History') }}</v-tab>
+            </v-tabs>
         </template>
     </page-header>
     <v-container>
         <closable-help-alert class="mb-2" :title="$t('Help')" :text="$t('InventoryBookingHelp')"></closable-help-alert>
-        <v-row>
-            <v-col cols="12" md="6">
+        <!-- the sections stay rendered, so what was typed into the form is still there on the way back from the stock -->
+        <v-row v-show="tab === 'book'" justify="center" data-test="section-book">
+            <v-col cols="12" md="8">
                 <v-card :loading="formLoading">
-                    <v-card-title>
-                        {{ $t('InventoryBooking') }}
-                    </v-card-title>
                     <v-card-text>
                         <v-form>
                             <v-btn-toggle v-model="bookingMode" class="mb-5" border divided>
@@ -32,18 +34,13 @@
                             </inventory-entry-form-fields>
                         </v-form>
                     </v-card-text>
-                    <v-card-actions>
-                        <v-btn color="warning" prepend-icon="$reset" @click="resetFormAndReload()">{{ $t('Reset') }}</v-btn>
-                        <v-btn color="success" prepend-icon="$save" :disabled="formLoading" :loading="formLoading" @click="save()">{{ $t('Save') }}</v-btn>
-                    </v-card-actions>
                 </v-card>
             </v-col>
+        </v-row>
 
-            <v-col cols="12" md="6">
+        <v-row v-show="tab === 'stock'" justify="center" data-test="section-stock">
+            <v-col cols="12" md="8">
                 <v-card :loading="tableLoading">
-                    <v-card-title>
-                        {{ $t('Stock') }}
-                    </v-card-title>
                     <v-card-text>
                         <v-data-table-server
                             return-object
@@ -81,28 +78,31 @@
                                 <v-btn-group divided border density="comfortable">
                                       <v-btn :aria-label="$t('History')" :title="$t('History')"  icon="fa-solid fa-clock-rotate-left" data-test="stock-history-btn" @click.stop="entryLogDialog = true; entryLogEntry = item"></v-btn>
                                 <v-btn :aria-label="$t('Edit')" :title="$t('Edit')"  icon="$edit" data-test="stock-edit-btn"
-                                       @click.stop="bookingMode='edit'; inventoryEntry = item; inventoryEntrySelected()"></v-btn>
+                                       @click.stop="selectRowForEdit(item)"></v-btn>
                                 </v-btn-group>
 
                             </template>
-                            <!-- the table pages itself in place with the shared bar (it is in a card, which does not pin it) -->
-                            <template #bottom>
-                                <pagination-bar :pinned="false" :page="page" :items-length="itemCount" :items-per-page="pageSize"
-                                                @update:page="loadItems({page: $event, itemsPerPage: pageSize})"></pagination-bar>
-                            </template>
+                            <!-- the paging is the page's footer (below), not the table's -->
+                            <template #bottom></template>
                         </v-data-table-server>
                     </v-card-text>
                 </v-card>
             </v-col>
-
         </v-row>
 
-        <v-row>
+        <v-row v-show="tab === 'history'" data-test="section-history">
             <v-col>
                 <inventory-entry-log-table :update-trigger="logUpdateTrigger"></inventory-entry-log-table>
             </v-col>
         </v-row>
     </v-container>
+
+    <dialog-actions v-if="tab === 'book'" tone="background">
+        <v-btn color="warning" prepend-icon="$reset" @click="resetFormAndReload()">{{ $t('Reset') }}</v-btn>
+        <v-btn color="success" prepend-icon="$save" :disabled="formLoading" :loading="formLoading" @click="save()">{{ $t('Save') }}</v-btn>
+    </dialog-actions>
+    <pagination-bar v-if="tab === 'stock'" :page="page" :items-length="itemCount" :items-per-page="pageSize"
+                    @update:page="loadItems({page: $event, itemsPerPage: pageSize})"></pagination-bar>
 
     <inventory-entry-log-dialog v-model="entryLogDialog" :inventory-entry="entryLogEntry ?? undefined"></inventory-entry-log-dialog>
 
@@ -134,6 +134,7 @@ import InventoryEntryFormFields from "@/components/inputs/InventoryEntryFormFiel
 import InventoryEntryConfirmStep from "@/components/inputs/InventoryEntryConfirmStep.vue";
 import InventoryEntryLogDialog from "@/components/dialogs/InventoryEntryLogDialog.vue";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
+import DialogActions from "@/components/dialogs/DialogActions.vue";
 import {useRouteQuery} from "@vueuse/router";
 import {toNumberArray} from "@/utils/utils.ts";
 import InventoryEntryLogTable from "@/components/tables/InventoryEntryLogTable.vue";
@@ -152,6 +153,9 @@ onMounted(() => {
         })
     }
 })
+
+/** which of the three sections is shown; in the address, so a link can open one */
+const tab = useRouteQuery<'book' | 'stock' | 'history'>('tab', 'book')
 
 // form
 const bookingMode = useRouteQuery<'add' | 'edit'>('bookingMode', 'add')
@@ -255,6 +259,7 @@ function resetFormAndReload(resetFood: boolean = true, resetInventoryLocation: b
  * on that entry — the most common single-row action, and now the only booking mode besides Add.
  */
 function selectRowForEdit(item: InventoryEntry) {
+    tab.value = 'book'
     bookingMode.value = 'edit'
     inventoryEntry.value = item
     inventoryEntrySelected()
@@ -281,6 +286,9 @@ function loadItems(options: VDataTableUpdateOptions) {
     if (options.itemsPerPage != null) {
         pageSize.value = options.itemsPerPage
     }
+
+    parameters.page = page.value
+    parameters.pageSize = pageSize.value
 
     api.apiInventoryEntryList(parameters).then((r: any) => {
         items.value = r.results
