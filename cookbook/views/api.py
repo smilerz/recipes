@@ -104,7 +104,7 @@ from cookbook.provider.local import Local
 from cookbook.provider.nextcloud import Nextcloud
 from cookbook.serializer import (AccessTokenRotateSerializer, AccessTokenSerializer, AutomationSerializer, AutoMealPlanSerializer,
                                  BookmarkletImportListSerializer, BookmarkletImportSerializer,
-                                 CookLogSerializer, CustomFilterSerializer,
+                                 CookLogSerializer, CustomFilterSerializer, DeleteSummarySerializer,
                                  ExportLogSerializer, FoodInheritFieldSerializer, FoodSerializer,
                                  FoodSimpleSerializer, FoodStatsSerializer, UnitStatsSerializer,
                                  KeywordStatsSerializer, AutomationStatsSerializer, RecipeStatsSerializer, GroupSerializer,
@@ -621,9 +621,9 @@ def paginate(func):
     return inner
 
 
-class DeleteRelationMixing:
+class DeleteSummaryMixin:
     """
-    mixin to add custom API function for model delete dependency checking
+    adds the counts of what deleting items would touch, for the delete confirmations
     """
 
     @staticmethod
@@ -636,6 +636,48 @@ class DeleteRelationMixing:
         collector = NestedObjects(using=DEFAULT_DB_ALIAS)
         collector.collect([obj])
         return collector
+
+    @staticmethod
+    def cascading_of(collector, obj):
+        """what would be deleted along with obj: not its own kind, and not the rows that only link it to something (an M2M link)"""
+        return [o for objs in collector.model_objs.values() for o in objs
+                if o.__class__.__name__ != obj.__class__.__name__ and not o._meta.auto_created]
+
+    @staticmethod
+    def nulling_of(collector):
+        """what would lose its reference to the deleted object"""
+        return [o for value in collector.field_updates.values() for qs in value for o in qs]
+
+    def delete_summary_queryset(self):
+        return self.queryset.filter(space=self.request.space)
+
+    @extend_schema(responses=DeleteSummarySerializer(many=True), filters=False, parameters=[
+        OpenApiParameter(name='ids', description='The items to look at. For multiple repeat the parameter.', type=int, many=True),
+    ])
+    @decorators.action(detail=False, methods=['GET'], pagination_class=None, serializer_class=DeleteSummarySerializer)
+    def delete_summary(self, request):
+        """
+        for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+        """
+        ids = [i for i in request.query_params.getlist('ids') if i.isdigit()]
+        rows = []
+        for obj in self.delete_summary_queryset().filter(pk__in=ids):
+            collector = self.collect(obj)
+            cascading = self.cascading_of(collector, obj)
+            rows.append({
+                'id': obj.pk,
+                'protecting': len(collector.protected),
+                'cascading': len(cascading),
+                'nulling': len(self.nulling_of(collector)),
+                'shopping': sum(isinstance(o, ShoppingListEntry) for o in cascading),
+            })
+        return Response(DeleteSummarySerializer(rows, many=True).data)
+
+
+class DeleteRelationMixing(DeleteSummaryMixin):
+    """
+    mixin to add custom API function for model delete dependency checking
+    """
 
     @extend_schema(responses=GenericModelReferenceSerializer(many=True), parameters=[
         OpenApiParameter(name='cache', description='If results can be cached or not', type=bool, default=True),
@@ -685,15 +727,7 @@ class DeleteRelationMixing:
 
             collector = self.collect(obj)
 
-            cascading_objects = []
-            for model, objs in collector.model_objs.items():
-                for o in objs:
-                    if o.pk != pk and o.__class__.__name__ != obj.__class__.__name__:
-                        cascading_objects.append({
-                            'id': o.pk,
-                            'model': o.__class__.__name__,
-                            'name': str(o),
-                        })
+            cascading_objects = [{'id': o.pk, 'model': o.__class__.__name__, 'name': str(o)} for o in self.cascading_of(collector, obj)]
             caches['default'].set(CACHE_KEY, cascading_objects, 60)
             return cascading_objects
         else:
@@ -717,20 +751,7 @@ class DeleteRelationMixing:
 
             collector = self.collect(obj)
 
-            nulling_objects = []
-            # field_updates is a dict of relations that will be updated and querysets of items affected
-            for key, value in collector.field_updates.items():
-                # iterate over each queryset for relation
-                for qs in value:
-                    # itereate over each object in queryset of relation
-                    for o in qs:
-                        nulling_objects.append(
-                            {
-                                'id': o.pk,
-                                'model': o.__class__.__name__,
-                                'name': str(o),
-                            }
-                        )
+            nulling_objects = [{'id': o.pk, 'model': o.__class__.__name__, 'name': str(o)} for o in self.nulling_of(collector)]
             caches['default'].set(CACHE_KEY, nulling_objects, 60)
             return nulling_objects
         else:
@@ -2228,12 +2249,16 @@ MealPlanViewQueryParameters = [
 
 
 @extend_schema_view(list=extend_schema(parameters=MealPlanViewQueryParameters))
-class MealPlanViewSet(LoggingMixin, viewsets.ModelViewSet):
+class MealPlanViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
     queryset = MealPlan.objects
     serializer_class = MealPlanSerializer
     permission_classes = [(CustomIsOwner | CustomIsHousehold) & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
     required_scopes = ['mealplan']
+
+    def delete_summary_queryset(self):
+        # only what this user can see
+        return self.get_queryset()
 
     def get_queryset(self):
         queryset = self.queryset.filter(Q(created_by=self.request.user) |
@@ -2382,11 +2407,15 @@ class MealTypeViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing)
     OpenApiParameter(name='food', description='ID of food to filter for', type=int),
     OpenApiParameter(name='unit', description='ID of unit to filter for', type=int),
 ]))
-class IngredientViewSet(LoggingMixin, viewsets.ModelViewSet):
+class IngredientViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
     queryset = Ingredient.objects
     serializer_class = IngredientSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
+
+    def delete_summary_queryset(self):
+        # only what this user can see
+        return self.get_queryset()
 
     def get_serializer_class(self):
         if self.request and self.request.query_params.get('simple', False):

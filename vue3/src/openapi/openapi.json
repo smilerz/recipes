@@ -569,6 +569,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
           description: ''
+  /api/ai-provider/delete_summary/:
+    get:
+      operationId: apiAiProviderDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
+          description: ''
   /api/ai-step-sort/:
     post:
       operationId: apiAiStepSortCreate
@@ -1371,6 +1397,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
+          description: ''
+  /api/connector-config/delete_summary/:
+    get:
+      operationId: apiConnectorConfigDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
           description: ''
   /api/cook-log/:
     get:
@@ -2984,6 +3036,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/Food'
           description: ''
+  /api/food/delete_summary/:
+    get:
+      operationId: apiFoodDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
+          description: ''
   /api/food/stats/:
     get:
       operationId: apiFoodStatsRetrieve
@@ -3686,6 +3764,32 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/ingredient/delete_summary/:
+    get:
+      operationId: apiIngredientDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
+          description: ''
   /api/inventory-entry/:
     get:
       operationId: apiInventoryEntryList
@@ -4107,6 +4211,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
           description: ''
+  /api/inventory-entry/delete_summary/:
+    get:
+      operationId: apiInventoryEntryDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
+          description: ''
   /api/inventory-entry/draw_down/:
     post:
       operationId: apiInventoryEntryDrawDownCreate
@@ -4458,6 +4588,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
+          description: ''
+  /api/inventory-location/delete_summary/:
+    get:
+      operationId: apiInventoryLocationDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
           description: ''
   /api/inventory-log/:
     get:
@@ -5223,6 +5379,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
           description: ''
+  /api/keyword/delete_summary/:
+    get:
+      operationId: apiKeywordDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
+          description: ''
   /api/keyword/stats/:
     get:
       operationId: apiKeywordStatsRetrieve
@@ -5459,6 +5641,32 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/meal-plan/delete_summary/:
+    get:
+      operationId: apiMealPlanDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
+          description: ''
   /api/meal-plan/ical/:
     get:
       operationId: apiMealPlanIcalRetrieve
@@ -5802,6 +6010,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
+          description: ''
+  /api/meal-type/delete_summary/:
+    get:
+      operationId: apiMealTypeDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
           description: ''
   /api/property/:
     get:
@@ -6172,6 +6406,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
+          description: ''
+  /api/property-type/delete_summary/:
+    get:
+      operationId: apiPropertyTypeDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
           description: ''
   /api/property/{id}/:
     get:
@@ -7212,6 +7472,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
           description: ''
+  /api/recipe-book/delete_summary/:
+    get:
+      operationId: apiRecipeBookDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
+          description: ''
   /api/recipe-from-source/:
     post:
       operationId: apiRecipeFromSourceCreate
@@ -8020,6 +8306,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RecipeBatchUpdate'
+          description: ''
+  /api/recipe/delete_summary/:
+    get:
+      operationId: apiRecipeDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
           description: ''
   /api/recipe/flat/:
     get:
@@ -8935,6 +9247,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
           description: ''
+  /api/shopping-list/delete_summary/:
+    get:
+      operationId: apiShoppingListDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
+          description: ''
   /api/space/:
     get:
       operationId: apiSpaceList
@@ -9728,6 +10066,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
           description: ''
+  /api/storage/delete_summary/:
+    get:
+      operationId: apiStorageDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
+          description: ''
   /api/supermarket/:
     get:
       operationId: apiSupermarketList
@@ -10332,6 +10696,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
           description: ''
+  /api/supermarket-category/delete_summary/:
+    get:
+      operationId: apiSupermarketCategoryDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
+          description: ''
   /api/supermarket/{id}/:
     get:
       operationId: apiSupermarketRetrieve
@@ -10558,6 +10948,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
+          description: ''
+  /api/supermarket/delete_summary/:
+    get:
+      operationId: apiSupermarketDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
           description: ''
   /api/switch-active-space/{spaceId}/:
     get:
@@ -10940,6 +11356,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SyncLog'
+          description: ''
+  /api/sync/delete_summary/:
+    get:
+      operationId: apiSyncDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
           description: ''
   /api/unit/:
     get:
@@ -11546,6 +11988,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
           description: ''
+  /api/unit/delete_summary/:
+    get:
+      operationId: apiUnitDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
+          description: ''
   /api/unit/stats/:
     get:
       operationId: apiUnitStatsRetrieve
@@ -11902,6 +12370,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedGenericModelReferenceList'
+          description: ''
+  /api/user-file/delete_summary/:
+    get:
+      operationId: apiUserFileDeleteSummaryList
+      description: for each item how many others protect it from deletion, would be
+        deleted with it or would lose their reference to it
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: The items to look at. For multiple repeat the parameter.
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeleteSummary'
           description: ''
   /api/user-preference/:
     get:
@@ -13013,6 +13507,25 @@ components:
         * `PLAN` - Meal-Plan
         * `BOOKS` - Books
         * `SHOPPING` - Shopping
+    DeleteSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: false
+        protecting:
+          type: integer
+        cascading:
+          type: integer
+        nulling:
+          type: integer
+        shopping:
+          type: integer
+      required:
+      - cascading
+      - nulling
+      - protecting
+      - shopping
     DrawDown:
       type: object
       properties:

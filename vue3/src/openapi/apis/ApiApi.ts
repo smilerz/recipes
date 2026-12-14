@@ -27,6 +27,7 @@ import type {
   CookLog,
   CropData,
   CustomFilter,
+  DeleteSummary,
   DrawDown,
   ExportLog,
   ExportRequest,
@@ -211,6 +212,8 @@ import {
     CropDataToJSON,
     CustomFilterFromJSON,
     CustomFilterToJSON,
+    DeleteSummaryFromJSON,
+    DeleteSummaryToJSON,
     DrawDownFromJSON,
     DrawDownToJSON,
     ExportLogFromJSON,
@@ -583,6 +586,10 @@ export interface ApiAiProviderCreateRequest {
     aiProvider: Omit<AiProvider, 'createdAt'|'updatedAt'>;
 }
 
+export interface ApiAiProviderDeleteSummaryListRequest {
+    ids?: Array<number>;
+}
+
 export interface ApiAiProviderDestroyRequest {
     id: number;
 }
@@ -698,6 +705,10 @@ export interface ApiConnectorConfigCascadingListRequest {
 
 export interface ApiConnectorConfigCreateRequest {
     connectorConfig: Omit<ConnectorConfig, 'createdBy'>;
+}
+
+export interface ApiConnectorConfigDeleteSummaryListRequest {
+    ids?: Array<number>;
 }
 
 export interface ApiConnectorConfigDestroyRequest {
@@ -870,6 +881,10 @@ export interface ApiFoodCreateFromRecipeCreateRequest {
     foodFromRecipe: FoodFromRecipe;
 }
 
+export interface ApiFoodDeleteSummaryListRequest {
+    ids?: Array<number>;
+}
+
 export interface ApiFoodDestroyRequest {
     id: number;
 }
@@ -1040,6 +1055,10 @@ export interface ApiIngredientCreateRequest {
     ingredient: Omit<Ingredient, 'conversions'|'usedInRecipes'|'checked'>;
 }
 
+export interface ApiIngredientDeleteSummaryListRequest {
+    ids?: Array<number>;
+}
+
 export interface ApiIngredientDestroyRequest {
     id: number;
 }
@@ -1078,6 +1097,10 @@ export interface ApiInventoryEntryCascadingListRequest {
 
 export interface ApiInventoryEntryCreateRequest {
     inventoryEntry: Omit<InventoryEntry, 'openedAt'|'label'|'createdAt'|'createdBy'>;
+}
+
+export interface ApiInventoryEntryDeleteSummaryListRequest {
+    ids?: Array<number>;
 }
 
 export interface ApiInventoryEntryDestroyRequest {
@@ -1155,6 +1178,10 @@ export interface ApiInventoryLocationCascadingListRequest {
 
 export interface ApiInventoryLocationCreateRequest {
     inventoryLocation: InventoryLocation;
+}
+
+export interface ApiInventoryLocationDeleteSummaryListRequest {
+    ids?: Array<number>;
 }
 
 export interface ApiInventoryLocationDestroyRequest {
@@ -1253,6 +1280,10 @@ export interface ApiKeywordCreateRequest {
     keyword: Omit<Keyword, 'label'|'parent'|'numchild'|'numrecipe'|'createdAt'|'updatedAt'|'fullName'>;
 }
 
+export interface ApiKeywordDeleteSummaryListRequest {
+    ids?: Array<number>;
+}
+
 export interface ApiKeywordDestroyRequest {
     id: number;
 }
@@ -1316,6 +1347,10 @@ export interface ApiMealPlanCreateRequest {
     mealPlan: Omit<MealPlan, 'noteMarkdown'|'createdBy'|'recipeName'|'mealTypeName'|'shopping'>;
 }
 
+export interface ApiMealPlanDeleteSummaryListRequest {
+    ids?: Array<number>;
+}
+
 export interface ApiMealPlanDestroyRequest {
     id: number;
 }
@@ -1359,6 +1394,10 @@ export interface ApiMealTypeCascadingListRequest {
 
 export interface ApiMealTypeCreateRequest {
     mealType: Omit<MealType, 'createdBy'>;
+}
+
+export interface ApiMealTypeDeleteSummaryListRequest {
+    ids?: Array<number>;
 }
 
 export interface ApiMealTypeDestroyRequest {
@@ -1431,6 +1470,10 @@ export interface ApiPropertyTypeCreateRequest {
     propertyType: PropertyType;
 }
 
+export interface ApiPropertyTypeDeleteSummaryListRequest {
+    ids?: Array<number>;
+}
+
 export interface ApiPropertyTypeDestroyRequest {
     id: number;
 }
@@ -1497,6 +1540,10 @@ export interface ApiRecipeBookCascadingListRequest {
 
 export interface ApiRecipeBookCreateRequest {
     recipeBook: Omit<RecipeBook, 'createdBy'>;
+}
+
+export interface ApiRecipeBookDeleteSummaryListRequest {
+    ids?: Array<number>;
 }
 
 export interface ApiRecipeBookDestroyRequest {
@@ -1586,6 +1633,10 @@ export interface ApiRecipeCreateRequest {
 export interface ApiRecipeDeleteExternalPartialUpdateRequest {
     id: number;
     patchedRecipe?: Omit<PatchedRecipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'rating'|'lastCooked'>;
+}
+
+export interface ApiRecipeDeleteSummaryListRequest {
+    ids?: Array<number>;
 }
 
 export interface ApiRecipeDestroyRequest {
@@ -1817,6 +1868,10 @@ export interface ApiShoppingListCreateRequest {
     shoppingList?: ShoppingList;
 }
 
+export interface ApiShoppingListDeleteSummaryListRequest {
+    ids?: Array<number>;
+}
+
 export interface ApiShoppingListDestroyRequest {
     id: number;
 }
@@ -2015,6 +2070,10 @@ export interface ApiStorageCreateRequest {
     storage: Omit<Storage, 'createdBy'>;
 }
 
+export interface ApiStorageDeleteSummaryListRequest {
+    ids?: Array<number>;
+}
+
 export interface ApiStorageDestroyRequest {
     id: number;
 }
@@ -2068,6 +2127,10 @@ export interface ApiSupermarketCategoryCascadingListRequest {
 
 export interface ApiSupermarketCategoryCreateRequest {
     supermarketCategory: SupermarketCategory;
+}
+
+export interface ApiSupermarketCategoryDeleteSummaryListRequest {
+    ids?: Array<number>;
 }
 
 export interface ApiSupermarketCategoryDestroyRequest {
@@ -2152,6 +2215,10 @@ export interface ApiSupermarketCreateRequest {
     supermarket: Omit<Supermarket, 'categoryToSupermarket'>;
 }
 
+export interface ApiSupermarketDeleteSummaryListRequest {
+    ids?: Array<number>;
+}
+
 export interface ApiSupermarketDestroyRequest {
     id: number;
 }
@@ -2206,6 +2273,10 @@ export interface ApiSyncCascadingListRequest {
 
 export interface ApiSyncCreateRequest {
     sync: Omit<Sync, 'createdAt'|'updatedAt'>;
+}
+
+export interface ApiSyncDeleteSummaryListRequest {
+    ids?: Array<number>;
 }
 
 export interface ApiSyncDestroyRequest {
@@ -2299,6 +2370,10 @@ export interface ApiUnitCreateRequest {
     unit: Omit<Unit, 'numrecipe'>;
 }
 
+export interface ApiUnitDeleteSummaryListRequest {
+    ids?: Array<number>;
+}
+
 export interface ApiUnitDestroyRequest {
     id: number;
 }
@@ -2365,6 +2440,10 @@ export interface ApiUserFileCreateRequest {
     id?: number;
     file?: string | null;
     cropData?: CropData | null;
+}
+
+export interface ApiUserFileDeleteSummaryListRequest {
+    ids?: Array<number>;
 }
 
 export interface ApiUserFileDestroyRequest {
@@ -3080,6 +3159,43 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiAiProviderCreate(requestParameters: ApiAiProviderCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<AiProvider> {
         const response = await this.apiAiProviderCreateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiAiProviderDeleteSummaryListRaw(requestParameters: ApiAiProviderDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/ai-provider/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiAiProviderDeleteSummaryList(requestParameters: ApiAiProviderDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiAiProviderDeleteSummaryListRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -4166,6 +4282,43 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiConnectorConfigCreate(requestParameters: ApiConnectorConfigCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ConnectorConfig> {
         const response = await this.apiConnectorConfigCreateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiConnectorConfigDeleteSummaryListRaw(requestParameters: ApiConnectorConfigDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/connector-config/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiConnectorConfigDeleteSummaryList(requestParameters: ApiConnectorConfigDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiConnectorConfigDeleteSummaryListRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -5702,6 +5855,43 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiFoodCreateFromRecipeCreate(requestParameters: ApiFoodCreateFromRecipeCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Food> {
         const response = await this.apiFoodCreateFromRecipeCreateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiFoodDeleteSummaryListRaw(requestParameters: ApiFoodDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/food/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiFoodDeleteSummaryList(requestParameters: ApiFoodDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiFoodDeleteSummaryListRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -7387,6 +7577,43 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiIngredientDeleteSummaryListRaw(requestParameters: ApiIngredientDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/ingredient/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiIngredientDeleteSummaryList(requestParameters: ApiIngredientDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiIngredientDeleteSummaryListRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * logs request counts to redis cache total/per user/
      */
     async apiIngredientDestroyRaw(requestParameters: ApiIngredientDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
@@ -7738,6 +7965,43 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiInventoryEntryCreate(requestParameters: ApiInventoryEntryCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<InventoryEntry> {
         const response = await this.apiInventoryEntryCreateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiInventoryEntryDeleteSummaryListRaw(requestParameters: ApiInventoryEntryDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/inventory-entry/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiInventoryEntryDeleteSummaryList(requestParameters: ApiInventoryEntryDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiInventoryEntryDeleteSummaryListRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -8375,6 +8639,43 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiInventoryLocationCreate(requestParameters: ApiInventoryLocationCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<InventoryLocation> {
         const response = await this.apiInventoryLocationCreateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiInventoryLocationDeleteSummaryListRaw(requestParameters: ApiInventoryLocationDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/inventory-location/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiInventoryLocationDeleteSummaryList(requestParameters: ApiInventoryLocationDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiInventoryLocationDeleteSummaryListRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -9188,6 +9489,43 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiKeywordDeleteSummaryListRaw(requestParameters: ApiKeywordDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/keyword/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiKeywordDeleteSummaryList(requestParameters: ApiKeywordDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiKeywordDeleteSummaryListRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
      */
     async apiKeywordDestroyRaw(requestParameters: ApiKeywordDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
@@ -9776,6 +10114,43 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiMealPlanDeleteSummaryListRaw(requestParameters: ApiMealPlanDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/meal-plan/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiMealPlanDeleteSummaryList(requestParameters: ApiMealPlanDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiMealPlanDeleteSummaryListRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * logs request counts to redis cache total/per user/
      */
     async apiMealPlanDestroyRaw(requestParameters: ApiMealPlanDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
@@ -10154,6 +10529,43 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiMealTypeCreate(requestParameters: ApiMealTypeCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MealType> {
         const response = await this.apiMealTypeCreateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiMealTypeDeleteSummaryListRaw(requestParameters: ApiMealTypeDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/meal-type/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiMealTypeDeleteSummaryList(requestParameters: ApiMealTypeDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiMealTypeDeleteSummaryListRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -10786,6 +11198,43 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiPropertyTypeDeleteSummaryListRaw(requestParameters: ApiPropertyTypeDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/property-type/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiPropertyTypeDeleteSummaryList(requestParameters: ApiPropertyTypeDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiPropertyTypeDeleteSummaryListRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * logs request counts to redis cache total/per user/
      */
     async apiPropertyTypeDestroyRaw(requestParameters: ApiPropertyTypeDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
@@ -11370,6 +11819,43 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiRecipeBookCreate(requestParameters: ApiRecipeBookCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<RecipeBook> {
         const response = await this.apiRecipeBookCreateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiRecipeBookDeleteSummaryListRaw(requestParameters: ApiRecipeBookDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/recipe-book/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiRecipeBookDeleteSummaryList(requestParameters: ApiRecipeBookDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiRecipeBookDeleteSummaryListRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -12129,6 +12615,43 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiRecipeDeleteExternalPartialUpdate(requestParameters: ApiRecipeDeleteExternalPartialUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Recipe> {
         const response = await this.apiRecipeDeleteExternalPartialUpdateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiRecipeDeleteSummaryListRaw(requestParameters: ApiRecipeDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/recipe/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiRecipeDeleteSummaryList(requestParameters: ApiRecipeDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiRecipeDeleteSummaryListRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -14119,6 +14642,43 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiShoppingListDeleteSummaryListRaw(requestParameters: ApiShoppingListDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/shopping-list/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiShoppingListDeleteSummaryList(requestParameters: ApiShoppingListDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiShoppingListDeleteSummaryListRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * logs request counts to redis cache total/per user/
      */
     async apiShoppingListDestroyRaw(requestParameters: ApiShoppingListDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
@@ -15932,6 +16492,43 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiStorageDeleteSummaryListRaw(requestParameters: ApiStorageDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/storage/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiStorageDeleteSummaryList(requestParameters: ApiStorageDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiStorageDeleteSummaryListRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiStorageDestroyRaw(requestParameters: ApiStorageDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
@@ -16400,6 +16997,43 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiSupermarketCategoryCreate(requestParameters: ApiSupermarketCategoryCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<SupermarketCategory> {
         const response = await this.apiSupermarketCategoryCreateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiSupermarketCategoryDeleteSummaryListRaw(requestParameters: ApiSupermarketCategoryDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/supermarket-category/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiSupermarketCategoryDeleteSummaryList(requestParameters: ApiSupermarketCategoryDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiSupermarketCategoryDeleteSummaryListRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -17121,6 +17755,43 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiSupermarketDeleteSummaryListRaw(requestParameters: ApiSupermarketDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/supermarket/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiSupermarketDeleteSummaryList(requestParameters: ApiSupermarketDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiSupermarketDeleteSummaryListRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * logs request counts to redis cache total/per user/
      */
     async apiSupermarketDestroyRaw(requestParameters: ApiSupermarketDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
@@ -17592,6 +18263,43 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiSyncCreate(requestParameters: ApiSyncCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Sync> {
         const response = await this.apiSyncCreateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiSyncDeleteSummaryListRaw(requestParameters: ApiSyncDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/sync/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiSyncDeleteSummaryList(requestParameters: ApiSyncDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiSyncDeleteSummaryListRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -18416,6 +19124,43 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiUnitDeleteSummaryListRaw(requestParameters: ApiUnitDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/unit/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiUnitDeleteSummaryList(requestParameters: ApiUnitDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiUnitDeleteSummaryListRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
      * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
      */
     async apiUnitDestroyRaw(requestParameters: ApiUnitDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
@@ -19031,6 +19776,43 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiUserFileCreate(requestParameters: ApiUserFileCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UserFile> {
         const response = await this.apiUserFileCreateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiUserFileDeleteSummaryListRaw(requestParameters: ApiUserFileDeleteSummaryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<DeleteSummary>>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['ids'] != null) {
+            queryParameters['ids'] = requestParameters['ids'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/user-file/delete_summary/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeleteSummaryFromJSON));
+    }
+
+    /**
+     * for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+     */
+    async apiUserFileDeleteSummaryList(requestParameters: ApiUserFileDeleteSummaryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<DeleteSummary>> {
+        const response = await this.apiUserFileDeleteSummaryListRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

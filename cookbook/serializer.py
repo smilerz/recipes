@@ -2416,6 +2416,14 @@ class GenericModelReferenceSerializer(serializers.Serializer):
     name = serializers.CharField()
 
 
+class DeleteSummarySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    protecting = serializers.IntegerField()
+    cascading = serializers.IntegerField()
+    nulling = serializers.IntegerField()
+    shopping = serializers.IntegerField()
+
+
 # Export/Import Serializers
 
 class KeywordExportSerializer(KeywordSerializer):

@@ -24,6 +24,7 @@ import type {
     CookLog,
     CropData,
     CustomFilter,
+    DeleteSummary,
     DrawDown,
     DrawDownItem,
     ExportLog,
@@ -612,6 +613,39 @@ export function makeEdgeCaseCustomFilter(overrides: Partial<CustomFilter> = {}):
         createdBy: undefined as any,
         ...overrides,
     } as CustomFilter
+}
+
+export function makeDeleteSummary(overrides: Partial<DeleteSummary> = {}): DeleteSummary {
+    return {
+        id: 1,
+        protecting: 0,
+        cascading: 0,
+        nulling: 0,
+        shopping: 0,
+        ...overrides,
+    } as DeleteSummary
+}
+
+export function makeMinimalDeleteSummary(overrides: Partial<DeleteSummary> = {}): DeleteSummary {
+    return {
+        id: 1,
+        protecting: 0,
+        cascading: 0,
+        nulling: 0,
+        shopping: 0,
+        ...overrides,
+    } as DeleteSummary
+}
+
+export function makeEdgeCaseDeleteSummary(overrides: Partial<DeleteSummary> = {}): DeleteSummary {
+    return {
+        id: 0,
+        protecting: 0,
+        cascading: 0,
+        nulling: 0,
+        shopping: 0,
+        ...overrides,
+    } as DeleteSummary
 }
 
 export function makeDrawDown(overrides: Partial<DrawDown> = {}): DrawDown {
