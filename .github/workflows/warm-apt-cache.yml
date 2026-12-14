@@ -34,5 +34,5 @@ jobs:
         run: sudo apt-get update
       - uses: awalsh128/cache-apt-pkgs-action@v1.6.3
         with:
-          packages: libsasl2-dev python3-dev libxml2-dev libxmlsec1-dev libxslt-dev libxmlsec1-openssl libxslt-dev libldap2-dev libssl-dev gcc musl-dev libwebp-dev libffi-dev cargo python3-dev g++ curl
+          packages: libsasl2-dev python3-dev libxml2-dev libxmlsec1-dev libxslt1-dev libldap2-dev libssl-dev gcc musl-dev libwebp-dev libffi-dev cargo python3-dev g++ curl
           version: 1.0
