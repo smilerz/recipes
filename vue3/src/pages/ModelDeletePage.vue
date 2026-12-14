@@ -81,11 +81,8 @@
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
                                     </template>
-                                    <!-- each table pages itself in place with the shared bar (three pinned bars would stack at the bottom) -->
-                                    <template #bottom>
-                                        <pagination-bar :pinned="false" :page="protectingPage" :items-length="protectingObjectsCount" :items-per-page="pageSize"
-                                                        @update:page="loadProtected({page: $event, itemsPerPage: pageSize})"></pagination-bar>
-                                    </template>
+                                    <!-- the lists share one paging bar, under them -->
+                                    <template #bottom></template>
                                 </v-data-table-server>
                             </v-card-text>
                         </v-card>
@@ -128,11 +125,8 @@
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
                                     </template>
-                                    <!-- each table pages itself in place with the shared bar (three pinned bars would stack at the bottom) -->
-                                    <template #bottom>
-                                        <pagination-bar :pinned="false" :page="cascadingPage" :items-length="cascadingObjectsCount" :items-per-page="pageSize"
-                                                        @update:page="loadCascading({page: $event, itemsPerPage: pageSize})"></pagination-bar>
-                                    </template>
+                                    <!-- the lists share one paging bar, under them -->
+                                    <template #bottom></template>
                                 </v-data-table-server>
                             </v-card-text>
                         </v-card>
@@ -174,16 +168,15 @@
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
                                     </template>
-                                    <!-- each table pages itself in place with the shared bar (three pinned bars would stack at the bottom) -->
-                                    <template #bottom>
-                                        <pagination-bar :pinned="false" :page="nullingPage" :items-length="nullingObjectsCount" :items-per-page="pageSize"
-                                                        @update:page="loadNulling({page: $event, itemsPerPage: pageSize})"></pagination-bar>
-                                    </template>
+                                    <!-- the lists share one paging bar, under them -->
+                                    <template #bottom></template>
                                 </v-data-table-server>
                             </v-card-text>
                         </v-card>
                     </v-tabs-window-item>
                 </v-tabs-window>
+                <pagination-bar v-if="shownList" :page="shownList.page" :items-length="shownList.count" :items-per-page="pageSize"
+                                @update:page="shownList.load({page: $event, itemsPerPage: pageSize})"></pagination-bar>
 
 
             </v-col>
@@ -348,6 +341,13 @@ onBeforeMount(() => {
         genericModel.value = getGenericModelFromString('Food', t) as GenericModel
     }
 })
+
+/** the list whose tab is open, for the paging bar they share */
+const shownList = computed(() => ({
+    protecting: {page: protectingPage.value, count: protectingObjectsCount.value, load: loadProtected},
+    cascading: {page: cascadingPage.value, count: cascadingObjectsCount.value, load: loadCascading},
+    nulling: {page: nullingPage.value, count: nullingObjectsCount.value, load: loadNulling},
+}[tab.value as 'protecting' | 'cascading' | 'nulling']))
 
 onMounted(() => {
     loadObject()

@@ -97,14 +97,19 @@ describe('ModelDeletePage', () => {
         expect(mockGetDeleteNulling).toHaveBeenCalled()
     })
 
-    // each of the three tables pages in place with the shared bar (first, previous, the range, next, last), not a pinned one per table
-    it('pages the table of cascading objects through its bar, in place', async () => {
+    // one list shows at a time, so there is one paging bar, at the bottom, for whichever it is
+    it('pages the list being shown through one bar at the bottom of the lists', async () => {
+        mockGetDeleteProtecting.mockResolvedValue({ results: [], count: 30 })
         mockGetDeleteCascading.mockResolvedValue({ results: [], count: 120 })
         const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
         await flushPromises()
-        expect(wrapper.get('[data-test="page-range"]').text()).toMatch(/^1-\d+ \/ 120$/)
-        // no bar pinned to the bottom per table (the page's head, with its Refresh button, is a bar)
-        expect(wrapper.find('.chrome-bar--bottom').exists()).toBe(false)
+        const ranges = () => wrapper.findAll('.chrome-bar--bottom [data-test="page-range"]').map(range => range.text())
+        expect(wrapper.findAll('[data-test="page-range"]')).toHaveLength(1)
+        expect(ranges()[0]).toMatch(/^1-\d+ \/ 30$/)
+
+        await wrapper.findAll('.v-tab')[1].trigger('click')
+        await flushPromises()
+        expect(ranges()[0]).toMatch(/^1-\d+ \/ 120$/)
 
         await wrapper.get('[data-test="page-next"]').trigger('click')
         await flushPromises()
