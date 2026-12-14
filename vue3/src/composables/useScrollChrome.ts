@@ -161,7 +161,8 @@ export function useScrollChrome(
             clearTimers()
             settling.value = false
             shownByTurn = false
-            heading = 0
+            // the way the edge was reached is remembered, so turning back from it is a change of direction like any other
+            heading = Math.sign(delta)
             rawHidden.value = 0
             return
         }

@@ -128,13 +128,33 @@ describe('useScrollChrome', () => {
         expect(chrome.collapsed.value).toBe(true)
     })
 
-    it('scrolls a footer away as it leaves its own edge, the bottom', async () => {
+    // turning back from an edge is a change of direction, as anywhere else: the bar stays for that swipe, the next one takes it
+    it('keeps a footer through the swipe that turns back from the bottom, and takes it with the next', async () => {
         makeScroller()
         const {chrome} = mountChrome('bottom')
         await scrollTo(500)
         stopScrolling()
         await scrollTo(470)
+        await scrollTo(430)
+        expect(chrome.hidden.value).toBe(0)
+        stopScrolling()
+        await scrollTo(400)
         expect(chrome.hidden.value).toBe(30)
+    })
+
+    it('keeps a header through the swipe that turns back down from the top, and takes it with the next', async () => {
+        makeScroller()
+        const {chrome} = mountChrome('top')
+        await scrollTo(300)
+        stopScrolling()
+        await scrollTo(0)
+        stopScrolling()
+        await scrollTo(40)
+        await scrollTo(90)
+        expect(chrome.hidden.value).toBe(0)
+        stopScrolling()
+        await scrollTo(120)
+        expect(chrome.hidden.value).toBeGreaterThan(0)
     })
 
     // a finger resting on the glass wobbles by a pixel or two
