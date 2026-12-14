@@ -1,19 +1,24 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="900" activator="model" icon="fas fa-jar" :title="dialogTitle">
+    <dialog-shell v-model="dialog" :dismiss="bookingMode == 'confirm' ? 'none' : undefined" max-width="900" activator="model" icon="fas fa-jar" :title="dialogTitle">
         <v-row v-if="['add','edit'].includes(bookingMode)">
             <v-col>
                 <v-form>
                     <inventory-entry-form-fields :form="form" :booking-mode="bookingMode"></inventory-entry-form-fields>
-
-                    <v-btn block @click="save" prepend-icon="$save" color="success">{{ $t('Save') }}</v-btn>
                 </v-form>
             </v-col>
         </v-row>
         <v-row v-if="['confirm'].includes(bookingMode) && bookingConfirmEntry != null">
             <v-col>
-                <inventory-entry-confirm-step :form="form" wrap-in-card @close="dialog = false; resetForm()"></inventory-entry-confirm-step>
+                <inventory-entry-confirm-step :form="form" wrap-in-card></inventory-entry-confirm-step>
             </v-col>
         </v-row>
+        <template #actions>
+            <template v-if="bookingMode == 'confirm'">
+                <v-btn color="warning" prepend-icon="$close" @click="dialog = false; resetForm()">{{ $t('Close') }}</v-btn>
+                <v-btn color="success" prepend-icon="$copy" @click="form.copyConfirmEntry">{{ $t('Copy') }}</v-btn>
+            </template>
+            <v-btn v-else color="success" prepend-icon="$save" @click="save">{{ $t('Save') }}</v-btn>
+        </template>
     </dialog-shell>
 </template>
 

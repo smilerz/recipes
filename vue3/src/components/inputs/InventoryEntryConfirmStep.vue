@@ -47,12 +47,7 @@
             hide-details
         >
         </v-select>
-        <div class="mt-4 d-flex flex-column ga-2">
-            <v-btn block color="success" prepend-icon="$copy" @click="form.copyConfirmEntry">{{ $t('Copy') }}</v-btn>
-            <slot name="extra-actions"></slot>
-            <v-btn block color="warning" prepend-icon="$close" @click="emit('close')">{{ $t('Close') }}</v-btn>
-        </div>
-    </template>
+</template>
 </template>
 
 <script setup lang="ts">
@@ -69,6 +64,4 @@ defineProps<{
      * shows the confirm step in its own dedicated dialog (InventoryBookingPage) doesn't need it. */
     wrapInCard?: boolean,
 }>()
-
-const emit = defineEmits<{close: []}>()
 </script>

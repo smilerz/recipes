@@ -108,11 +108,14 @@
 
     <!-- the choice after saving has to be made: there is no close button, and a click outside does not close it -->
     <dialog-shell v-model="bookingConfirmDialog" dismiss="none" max-width="400" persistent hide-close :title="$t('Saved')" icon="$save">
-        <inventory-entry-confirm-step :form="form" @close="bookingConfirmDialog = false; resetFormAndReload()">
-            <template #extra-actions>
-                <v-btn color="primary" prepend-icon="$pantry" block :to="{name: 'PantryPage'}">{{ $t('Pantry') }}</v-btn>
-            </template>
-        </inventory-entry-confirm-step>
+        <inventory-entry-confirm-step :form="form"></inventory-entry-confirm-step>
+        <template #actions-start>
+            <v-btn color="primary" prepend-icon="$pantry" :to="{name: 'PantryPage'}">{{ $t('Pantry') }}</v-btn>
+        </template>
+        <template #actions>
+            <v-btn color="warning" prepend-icon="$close" @click="bookingConfirmDialog = false; resetFormAndReload()">{{ $t('Close') }}</v-btn>
+            <v-btn color="success" prepend-icon="$copy" @click="form.copyConfirmEntry">{{ $t('Copy') }}</v-btn>
+        </template>
     </dialog-shell>
 </template>
 

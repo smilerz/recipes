@@ -65,7 +65,7 @@
         </v-expansion-panel>
     </v-expansion-panels>
     <scalable-number-input v-model="servings" class="mt-3" :label="$t('Servings')" :disabled="loading || liveMode"></scalable-number-input>
-    <v-row v-if="!liveMode" class="mt-1" no-gutters align="center">
+    <v-row v-if="!liveMode && !props.externalCommit" class="mt-1" no-gutters align="center">
         <v-spacer></v-spacer>
         <v-btn prepend-icon="$shopping" variant="tonal" color="success" @click="createShoppingListRecipe()" :disabled="loading">{{ $t('Add_to_Shopping') }}</v-btn>
     </v-row>
@@ -93,6 +93,8 @@ const emit = defineEmits(['created', 'make'])
 const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeFlat | RecipeOverview>, required: true},
     mealPlan: {type: Object as PropType<MealPlan>, required: false},
+    /** the host draws the Add button (in its footer) and calls `createShoppingListRecipe` */
+    externalCommit: {type: Boolean, default: false},
     // Called on commit when mealPlan has no id yet - lets the opener persist an unsaved plan
     // (staging/reviewing ingredients never needed one) right before entries link to it.
     onBeforeCommit: {type: Function as PropType<() => Promise<MealPlan | undefined>>, required: false},
@@ -456,6 +458,8 @@ function toggleEntry(entry: ShoppingDialogRecipeEntry) {
     }
 }
 
+
+defineExpose({createShoppingListRecipe, loading})
 </script>
 
 <style scoped>

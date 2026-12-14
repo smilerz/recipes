@@ -120,6 +120,24 @@ describe('AddToShoppingDialog', () => {
         expect((wrapper.vm as any).dialog).toBe(false)
     })
 
+    // the dialog's own button, in its footer, adds what the preview shows
+    it('adds from a button in the footer, not one in the body', async () => {
+        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1, steps: [makeStep({ ingredients: [makeIngredient()] })], servings: 4 }))
+        apiMock.apiRecipeRelatedList.mockResolvedValue([])
+        const wrapper = mountDialog()
+        await flushPromises()
+        const buttons = () => Array.from(document.body.querySelectorAll<HTMLElement>('[data-test="add-to-shopping"]'))
+        expect(buttons()).toHaveLength(1)
+        expect(buttons()[0].closest('.chrome-bar--bottom')).not.toBeNull()
+
+        apiMock.apiShoppingListRecipeCreate = vi.fn().mockResolvedValue({id: 5})
+        apiMock.apiShoppingListRecipeBulkCreateEntriesCreate = vi.fn().mockResolvedValue({})
+        buttons()[0].click()
+        await flushPromises()
+
+        expect(apiMock.apiShoppingListRecipeCreate).toHaveBeenCalled()
+    })
+
     it('title reflects the servings bound from the shared preview', async () => {
         apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1, steps: [makeStep({ ingredients: [makeIngredient()] })], servings: 3 }))
         apiMock.apiRecipeRelatedList.mockResolvedValue([])
