@@ -170,7 +170,7 @@
         :max-width="(mobile) ? '100vw': '75vw'"
         :fullscreen="mobile">
         <v-card>
-            <v-closable-card-title :title="$t('Instructions')" v-model="dialogMarkdownEditor"></v-closable-card-title>
+            <v-closable-card-title scroll-aware :title="$t('Instructions')" v-model="dialogMarkdownEditor"></v-closable-card-title>
             <step-markdown-editor class="h-100" v-model="step"></step-markdown-editor>
             <v-card-actions v-if="!mobile">
                 <v-btn @click="dialogMarkdownEditor = false">{{ $t('Close') }}</v-btn>
