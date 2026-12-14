@@ -1,6 +1,6 @@
 <template>
     <slot v-if="!props.active"></slot>
-    <div v-else ref="root" class="chrome-bar" :style="rootStyle" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--settling': settling, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage, 'chrome-bar--on-background': props.tone === 'background', 'chrome-bar--at-edge': atEdge}]">
+    <div v-else ref="root" class="chrome-bar" :style="rootStyle" :class="[`chrome-bar--${props.edge}`, {'chrome-bar--collapsed': collapsed, 'chrome-bar--static': isStatic, 'chrome-bar--divider': divider, 'chrome-bar--page': onPage, 'chrome-bar--on-background': props.tone === 'background', 'chrome-bar--at-edge': atEdge}]">
         <div ref="inner" class="chrome-bar__inner" :style="innerStyle">
             <slot></slot>
         </div>
@@ -10,9 +10,10 @@
 
 <script setup lang="ts">
 /**
- * Pins a header or footer bar to its edge of whatever scrolls (a dialog's card, or the page: a model editor's Save and Delete bar). On mobile the bar slides out of the way as the content
- * scrolls and comes back when the scrolling changes direction (for that swipe), leaving one small button that slides it back at
- * any time; on desktop it stays where it is and only draws a divider once content has scrolled under it. A bar with visible keyboard focus inside it is always shown, and a hidden bar is out of the tab order and the
+ * Pins a header or footer bar to its edge of whatever scrolls (a dialog's card, or the page: a model editor's Save and Delete bar). On mobile
+ * the bars of a screen slide out of the way together as the content scrolls and come back when the scrolling changes direction (for that
+ * swipe), each leaving one small button that brings them all back (see useScrollChrome); on desktop it stays where it is and only draws a
+ * divider once content has scrolled under it. A bar with visible keyboard focus inside it is always shown, and a hidden bar is out of the tab order and the
  * accessibility tree (its small button is the way back in).
  *
  * The scroller is the one a container provides (DialogShell provides its card), else the nearest scrolling ancestor. Used by
@@ -22,7 +23,7 @@
 import {computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {useDisplay} from 'vuetify'
 import ScrollPeekButton from '@/components/common/ScrollPeekButton.vue'
-import {bottomNavOffset, expandPageBottomBars, pageBottomButtons, SCROLL_CHROME_SCROLLER_KEY, useScrollChrome} from '@/composables/useScrollChrome'
+import {bottomNavOffset, pageBottomButtons, pageTopBars, SCROLL_CHROME_PEEK_KEY, SCROLL_CHROME_SCROLLER_KEY, useScrollChrome} from '@/composables/useScrollChrome'
 import {usePrefersReducedMotion} from '@/composables/usePrefersReducedMotion'
 
 const FIELD = 'input:not([disabled]):not([type="hidden"]), textarea:not([disabled])'
@@ -32,6 +33,10 @@ const props = defineProps({
     edge: {type: String as () => 'top' | 'bottom', required: true},
     /** renders the content as it is, without a bar around it */
     active: {type: Boolean, default: true},
+    /** whether the bar holds something worth getting out of the way; one with only Back moves along with the others */
+    counts: {type: Boolean, default: true},
+    /** gives way to another bar at the top of the page, so it is not counted as one */
+    yields: {type: Boolean, default: false},
     /** what the bar is painted as: a surface (over a card), or the page (a bar over a transparent list on the page) */
     tone: {type: String as () => 'surface' | 'background', default: 'surface'},
 })
@@ -48,12 +53,18 @@ const providedScroller = inject(SCROLL_CHROME_SCROLLER_KEY, undefined)
 const height = ref(0)
 const measureHeight = () => { height.value = inner.value?.offsetHeight ?? 0 }
 const heightObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measureHeight)
-onMounted(() => {
+// the bar's element is not there while the bar is not active, and can arrive after mount (a page's head once its description is closed)
+watch(inner, element => {
+    heightObserver?.disconnect()
+    if (element) heightObserver?.observe(element)
     measureHeight()
-    if (inner.value) heightObserver?.observe(inner.value)
-})
+}, {flush: 'post'})
 onBeforeUnmount(() => heightObserver?.disconnect())
-const {hidden, collapsed, settling, divider, expand, hideNow, ignoreNextScroll, onPage, atEdge} = useScrollChrome(root, props.edge, collapsible, providedScroller, () => height.value)
+const providedPeek = inject(SCROLL_CHROME_PEEK_KEY, undefined)
+const {hidden, collapsed, enabled, divider, expand, hideNow, ignoreNextScroll, onPage, atEdge} = useScrollChrome(root, props.edge, collapsible, providedScroller, () => height.value,
+    {counts: () => props.counts, peek: () => providedPeek?.value})
+// a bar that does not count stays where the content puts it unless the screen's bars are stepping aside
+const isStatic = computed(() => !props.counts && !(collapsible.value && enabled.value))
 // a page's bottom bar sits on the app's navigation, so it follows it down
 const rootStyle = computed(() => (props.edge === 'bottom' && onPage.value && bottomNavOffset.value > 0 ? {'--chrome-bar-nav-offset': `${bottomNavOffset.value}px`} : undefined))
 // a header leaves upwards, a footer downwards
@@ -66,25 +77,27 @@ onBeforeUnmount(() => {
     if (countsAsBottomButton.value) pageBottomButtons.value--
 })
 
+// bars pinned to the same edge would lie on top of each other: a head that yields needs to know there is another
+const isTopBar = computed(() => !props.yields && props.edge === 'top' && onPage.value)
+watch(isTopBar, is => pageTopBars.value += is ? 1 : -1)
+onBeforeUnmount(() => {
+    if (isTopBar.value) pageTopBars.value--
+})
+
 /** ignoreNextScroll: for a page that scrolls itself (a list scrolling today into place), that scroll is not the user's. hideNow: for a bar added
  * while the user scrolls down, which must start out of sight. */
 defineExpose({ignoreNextScroll, hideNow})
 
 /** opens the bar and puts focus in it: the small button hides itself once the bar is open, so it must not keep focus */
 function open() {
-    if (props.edge === 'bottom' && onPage.value) {
-        expandPageBottomBars()
-    } else {
-        expand()
-    }
+    expand()
     // a field (the search box of a header) is where the user was typing, so it gets the focus before a button does
     nextTick(() => (inner.value?.querySelector<HTMLElement>(FIELD) ?? inner.value?.querySelector<HTMLElement>(FOCUSABLE))?.focus({preventScroll: true}))
 }
 </script>
 
 <style scoped>
-/* a bar follows the scroll one to one, so it has no transition while it does; only when the scrolling stops and a half-hidden bar settles to
-   the nearer state, and when it is opened, it moves over Vuetify's own layout motion */
+/* a bar goes and comes over Vuetify's own layout motion */
 .chrome-bar {
     --chrome-bar-motion: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -115,15 +128,16 @@ function open() {
 
 .chrome-bar--page.chrome-bar--bottom {
     bottom: calc(var(--v-layout-bottom, 0px) - var(--chrome-bar-nav-offset, 0px));
+    transition: bottom var(--chrome-bar-motion);
+}
+
+.chrome-bar.chrome-bar--static {
+    position: static;
 }
 
 .chrome-bar__inner {
     pointer-events: auto;
     background: rgb(var(--v-theme-surface));
-    transition: box-shadow 0.2s ease;
-}
-
-.chrome-bar--settling .chrome-bar__inner {
     transition: transform var(--chrome-bar-motion), box-shadow 0.2s ease;
 }
 
@@ -168,6 +182,7 @@ function open() {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .chrome-bar--page.chrome-bar--bottom,
     .chrome-bar__inner {
         transition: none;
     }

@@ -103,7 +103,8 @@ describe('ModelDeletePage', () => {
         const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
         await flushPromises()
         expect(wrapper.get('[data-test="page-range"]').text()).toMatch(/^1-\d+ \/ 120$/)
-        expect(wrapper.find('.chrome-bar').exists()).toBe(false)
+        // no bar pinned to the bottom per table (the page's head, with its Refresh button, is a bar)
+        expect(wrapper.find('.chrome-bar--bottom').exists()).toBe(false)
 
         await wrapper.get('[data-test="page-next"]').trigger('click')
         await flushPromises()

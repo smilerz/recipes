@@ -51,7 +51,7 @@ describe('ScrollChromeBar', () => {
         expect(header.get('.chrome-bar').classes()).not.toContain('chrome-bar--at-edge')
     })
 
-    // scroll-linked: the bar's offset is the distance scrolled, up to its own height, so it moves at exactly the pace of the content
+    // a bar is either there or away, never part way
     describe('moving with the scroll', () => {
         const barHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
         beforeEach(() => {
@@ -60,32 +60,49 @@ describe('ScrollChromeBar', () => {
         })
         afterEach(() => barHeight.mockReset())
 
-        it('moves a header up and a footer down by the distance scrolled, up to its own height', async () => {
+        it('moves a header up and a footer down by its whole height at once', async () => {
             const header = mountBar({edge: 'top'})
             const footer = mountBar({edge: 'bottom'})
-            await scrollTo(40)
-            await scrollTo(70)
-            expect(header.get('.chrome-bar__inner').attributes('style')).toContain('translateY(-70px)')
-            expect(footer.get('.chrome-bar__inner').attributes('style')).toContain('translateY(70px)')
-            expect(header.get('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
-
-            await scrollTo(300)
+            await scrollTo(30)
             expect(header.get('.chrome-bar__inner').attributes('style')).toContain('translateY(-100px)')
+            expect(footer.get('.chrome-bar__inner').attributes('style')).toContain('translateY(100px)')
             expect(header.get('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
         })
 
-        it('has no transition while it follows the scroll, and one while it settles', async () => {
-            vi.useFakeTimers()
-            try {
-                const header = mountBar({edge: 'top'})
-                await scrollTo(30)
-                expect(header.get('.chrome-bar').classes()).not.toContain('chrome-bar--settling')
-                vi.advanceTimersByTime(170)
-                await nextTick()
-                expect(header.get('.chrome-bar').classes()).toContain('chrome-bar--settling')
-            } finally {
-                vi.useRealTimers()
-            }
+        // a page's head is switched on after it mounted, when its description is closed
+        it('moves by its whole height when it became a bar after it was mounted', async () => {
+            const header = mountBar({edge: 'top', active: false})
+            await header.setProps({active: true})
+            await nextTick()
+            await scrollTo(30)
+            expect(header.get('.chrome-bar__inner').attributes('style')).toContain('translateY(-100px)')
+        })
+    })
+
+    // a bar with nothing in it (only Back) is not reason enough to hide anything, but goes along when another bar is
+    describe('a bar that does not count', () => {
+        beforeEach(() => setTestDisplay(MOBILE))
+
+        it('stays in the flow of the content when no bar on the screen counts', async () => {
+            const w = mountBar({counts: false})
+            await scrollTo(200)
+            expect(w.get('.chrome-bar').classes()).toContain('chrome-bar--static')
+            expect(w.get('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        })
+
+        it('is pinned and goes away with a bar that does', async () => {
+            const header = mountBar({counts: false})
+            mountBar({edge: 'bottom'})
+            await scrollTo(200)
+            expect(header.get('.chrome-bar').classes()).not.toContain('chrome-bar--static')
+            expect(header.get('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+        })
+
+        it('stays in the flow on desktop, where nothing hides', () => {
+            setTestDisplay(DESKTOP)
+            const header = mountBar({counts: false})
+            mountBar({edge: 'bottom'})
+            expect(header.get('.chrome-bar').classes()).toContain('chrome-bar--static')
         })
     })
 

@@ -47,7 +47,7 @@ import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
 import DialogActions from '@/components/dialogs/DialogActions.vue'
 import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
 import {useI18n} from 'vue-i18n'
-import {SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
+import {SCROLL_CHROME_PEEK_KEY, SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
 
 // the options of the v-dialog go on the dialog, not on the shell's root
 defineOptions({inheritAttrs: false})
@@ -60,6 +60,9 @@ const props = defineProps({
     loading: {type: Boolean, default: false},
     // full-bleed content (a preview, a help page) that brings its own spacing
     flush: {type: Boolean, default: false},
+    /** whether the header and footer step aside on a phone; unset leaves the rule (they do when one of them has something in it and there
+     * is more than 200px to scroll) */
+    peek: {type: Boolean, default: undefined},
     /** a bottom sheet instead of a dialog: the same header, body and footer, sliding up from the bottom */
     sheet: {type: Boolean, default: false},
     /**
@@ -144,6 +147,7 @@ function onDragEnd() {
 // the card only exists while the dialog is open, so the bars inside it are handed it as soon as it is there
 const card = ref<{ $el: HTMLElement } | null>(null)
 provide(SCROLL_CHROME_SCROLLER_KEY, computed(() => card.value?.$el ?? null))
+provide(SCROLL_CHROME_PEEK_KEY, computed(() => props.peek))
 </script>
 
 <style scoped>

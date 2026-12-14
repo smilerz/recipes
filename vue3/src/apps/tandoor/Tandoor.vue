@@ -90,7 +90,7 @@
 
         </v-navigation-drawer>
 
-        <v-bottom-navigation ref="bottomNav" grow class="app-bottom-nav" :class="{'app-bottom-nav--settling': bottomNavSettling}" :style="bottomNavStyle" @focusin="expandBottomNav" v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode">
+        <v-bottom-navigation ref="bottomNav" grow class="app-bottom-nav" :class="{'app-bottom-nav--at-edge': bottomNavAtEdge}" :style="bottomNavStyle" @focusin="expandBottomNav" v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode">
             <v-btn value="recent" :to="{ name: 'StartPage', params: {} }">
                 <v-icon icon="fa-fw fas fa-book "/>
             </v-btn>
@@ -136,7 +136,7 @@ import {toVuetifyLocale} from "@/vuetify"
 import VSnackbarQueued from "@/components/display/VSnackbarQueued.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {computed, nextTick, onMounted, ref, watch} from "vue";
-import {bottomNavOffset, useScrollChrome, expandPageBottomBars, pageBottomButtons} from "@/composables/useScrollChrome";
+import {bottomNavOffset, useScrollChrome, showPageBars, pageBottomButtons, pagePeek} from "@/composables/useScrollChrome";
 import ScrollPeekButton from '@/components/common/ScrollPeekButton.vue'
 import {usePrefersReducedMotion} from "@/composables/usePrefersReducedMotion";
 import {isSpaceAboveLimit} from "@/utils/logic_utils";
@@ -150,20 +150,19 @@ import MenuUserInfo from "@/components/display/MenuUserInfo.vue";
 
 const {mobile} = useDisplay()
 
-// on a phone the bottom navigation moves with the scroll like the action bars do: it follows the page by exactly the distance scrolled, up to its
-// own height, and is back as the page scrolls up (and whenever focus reaches it). It keeps its place in the layout, so the page does not change
-// height while it moves.
+// on a phone the bottom navigation goes and comes with the header and footer of the page. It does not count by itself: with nothing in
+// those it stays. It keeps its place in the layout, so the page does not change height while it moves.
 const reduceMotion = usePrefersReducedMotion()
 const bottomNav = ref<{ $el: HTMLElement } | null>(null)
 const bottomNavElement = computed(() => bottomNav.value?.$el ?? null)
-const {hidden: bottomNavHidden, collapsed: bottomNavCollapsed, settling: bottomNavSettling, expand: expandBottomNav} = useScrollChrome(
-    bottomNavElement, 'bottom', () => mobile.value && !reduceMotion.value, undefined, () => bottomNavElement.value?.offsetHeight || 56,
+const {hidden: bottomNavHidden, collapsed: bottomNavCollapsed, atEdge: bottomNavAtEdge, expand: expandBottomNav} = useScrollChrome(
+    bottomNavElement, 'bottom', () => mobile.value && !reduceMotion.value, undefined, () => bottomNavElement.value?.offsetHeight || 56, {counts: false},
 )
 watch(bottomNavHidden, offset => bottomNavOffset.value = offset)
 
 /** the navigation's own peek button: it must not keep focus once it has hidden itself */
 function openBottomNav() {
-    expandPageBottomBars()
+    showPageBars()
     nextTick(() => bottomNavElement.value?.querySelector<HTMLElement>('a[href], button')?.focus({preventScroll: true}))
 }
 const bottomNavStyle = computed(() => (bottomNavHidden.value > 0 ? {transform: `translateY(${bottomNavHidden.value}px)`} : undefined))
@@ -174,6 +173,11 @@ const router = useRouter()
 const route = useRoute()
 const {isOpen: recipeSettingsOpen} = useRecipeViewSettings()
 
+// a page can say for itself whether its bars step aside; whichever it is, it starts with them shown
+watch(() => route.path, () => {
+    pagePeek.value = route.meta.peek as boolean | undefined
+    showPageBars()
+}, {immediate: true})
 watch(() => route.name, (name) => {
     if (name !== 'RecipeViewPage') recipeSettingsOpen.value = false
 })
@@ -220,14 +224,13 @@ router.afterEach((to, from) => {
     --side-fade-both: linear-gradient(to right, transparent, black var(--side-fade), black calc(100% - var(--side-fade)), transparent);
 }
 
-/* the bottom navigation follows the scroll one to one, so it has no transition while it does; it moves over Vuetify's layout motion only
-   when the scrolling stops and it settles */
+/* the bottom navigation goes and comes over Vuetify's layout motion; at the end of the content it is there at once, as a footer is */
 .app-bottom-nav {
-    transition: none;
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.app-bottom-nav--settling {
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+.app-bottom-nav--at-edge {
+    transition: none;
 }
 
 

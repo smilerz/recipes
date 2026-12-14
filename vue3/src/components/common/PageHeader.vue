@@ -1,5 +1,5 @@
 <template>
-    <scroll-chrome-bar edge="top" tone="background" :active="!expanded && pinned()">
+    <scroll-chrome-bar edge="top" tone="background" :active="!expanded && (counts() || pageTopBars === 0)" :counts="counts()" :yields="!counts()">
         <div class="d-flex flex-column w-100">
             <v-card v-if="!noHeader" flat rounded="0" class="border-b px-4">
                 <slot name="header">
@@ -37,14 +37,16 @@
  * (`actions`; `extra` for what belongs under the title row in the same card), and under them a search (`search`), a toolbar (`toolbar`) and the active filter chips (`chips`). `header` replaces the
  * title row where the page has something else to show there (a selection bar).
  *
- * With a search, a toolbar or chips the whole head is one bar on the page background, pinned under the app bar: on mobile it steps aside
- * while the page scrolls down and is back on the first scroll up (see ScrollChromeBar). With only a title it is a plain header that
- * scrolls away with the page.
+ * The head is one bar on the page background. With a search, a toolbar, chips or actions it counts: it is pinned under the app bar and on
+ * mobile steps aside with the other bars as the page scrolls (see ScrollChromeBar). With only a title and Back it does not count: it
+ * scrolls away with the page unless another bar of the page does. Where the page has another bar at the top (Save All, the way back to the
+ * settings menu), such a head is no bar at all, so the two do not lie on top of each other.
  */
 import {useSlots} from 'vue'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
+import {pageTopBars} from '@/composables/useScrollChrome'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
     /** the page's title; a page whose content below carries its own (an editor) gives none, and the head is only Back and its actions */
     title?: string
     icon?: string
@@ -68,4 +70,5 @@ function goBack() {
 const slots = useSlots()
 // read at every render: a page can give or take a slot (the chips) while it is shown
 const pinned = () => !!(slots.search || slots.toolbar || slots.chips)
+const counts = () => pinned() || (!props.noHeader && !!slots.actions)
 </script>

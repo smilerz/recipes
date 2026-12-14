@@ -1,5 +1,5 @@
 <template>
-    <scroll-chrome-bar edge="top" :active="props.scrollAware">
+    <scroll-chrome-bar edge="top" :active="props.scrollAware" :counts="!!$slots.toolbar">
         <v-card-title class="pt-4 pb-3 pl-6 pr-4" v-bind="$attrs">
             <div class="d-flex align-center">
                 <!-- flex-grow + min-width:0 lets the title use all space up to the close button's

@@ -15,6 +15,7 @@ import { VListItem } from 'vuetify/components'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { makeUserPreference, makeSpace } from '@/__tests__/factories'
 import { makePageScroller, removeScroller, scrollTo } from '@/__tests__/scrollContainer'
+import { setTestDisplay } from '@/__tests__/testDisplay'
 
 // Must be a real Vue ref so the template's `!mobile`/`mobile` auto-unwrap works -
 // a plain {value} object stays truthy regardless of its value.
@@ -89,6 +90,8 @@ function mountApp(options: Record<string, any> = {}) {
             { path: '/import', name: 'RecipeImportPage', component: { template: '<div/>' } },
             { path: '/mealplan', name: 'MealPlanPage', component: { template: '<div/>' } },
             { path: '/shopping', name: 'ShoppingListPage', component: { template: '<div/>' } },
+            { path: '/quiet', component: { template: '<div/>' }, meta: { peek: false } },
+            { path: '/forced', component: { template: '<div/>' }, meta: { peek: true } },
         ],
     })
 
@@ -149,99 +152,90 @@ describe('Tandoor nav-item forwarding', () => {
     })
 })
 
-// The bottom navigation is the frame of the app, but on a phone it moves with the scroll like the action bars: it follows the page by exactly
-// the distance scrolled, up to its own height, and is back as the page scrolls up (and whenever focus reaches it). It keeps its place in the
-// layout, so the page does not change height while it moves.
+// The bottom navigation is the frame of the app, but on a phone it goes and comes with the header and footer of the page: all of them
+// together, never part way. It does not count by itself: with nothing in the page's header or footer it stays.
 describe('Tandoor bottom navigation on a phone', () => {
+    const mounted: {unmount: () => void}[] = []
+
     beforeEach(() => {
         resetApiMock()
         mobileRef.value = true
+        setTestDisplay({mobileBreakpoint: 9999})
         apiMock.apiUserPreferenceList.mockResolvedValue({ results: [] })
     })
 
-    afterEach(removeScroller)
-
-    const offset = (wrapper: ReturnType<typeof mountApp>) => wrapper.find('.v-bottom-navigation').attributes('style') ?? ''
-
-    it('follows the page down by the distance scrolled, and is back in full as soon as it turns up', async () => {
-        makePageScroller()
-        const wrapper = mountApp({ attachTo: document.body })
-        await flushPromises()
-        expect(offset(wrapper)).not.toMatch(/translateY\([1-9]\d*px\)/)
-
-        await scrollTo(20)
-        await scrollTo(30)
-        expect(offset(wrapper)).toContain('translateY(30px)')
-
-        // turning back up brings all of it
-        await scrollTo(10)
-        expect(offset(wrapper)).not.toMatch(/translateY\([1-9]\d*px\)/)
-        wrapper.unmount()
+    afterEach(() => {
+        mounted.splice(0).reverse().forEach(w => w.unmount())
+        removeScroller()
     })
 
-    it('is out of sight after scrolling its own height, and keeps its place in the layout', async () => {
+    const offset = (wrapper: ReturnType<typeof mountApp>) => wrapper.find('.v-bottom-navigation').attributes('style') ?? ''
+    const AWAY = 'translateY(56px)'
+
+    async function mountPage() {
         makePageScroller()
         const wrapper = mountApp({ attachTo: document.body })
+        mounted.push(wrapper)
         await flushPromises()
+        return wrapper
+    }
 
+    /** a header or footer of the page */
+    async function mountPageBar(edge: 'top' | 'bottom') {
+        const bar = mount(ScrollChromeBar, {
+            props: { edge },
+            slots: { default: '<button>Next</button>' },
+            attachTo: document.body,
+            global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en: { More: 'More' } }, missingWarn: false, fallbackWarn: false })] },
+        })
+        mounted.push(bar)
+        await flushPromises()
+        return bar
+    }
+
+    it('stays on a page with nothing in its header or footer', async () => {
+        const wrapper = await mountPage()
         await scrollTo(300)
+        expect(offset(wrapper)).not.toContain(AWAY)
+        expect(wrapper.get('[data-test="nav-peek"]').classes()).not.toContain('scroll-peek--shown')
+    })
 
-        expect(offset(wrapper)).toContain('translateY(56px)')
+    it('goes all at once with a bar of the page, keeps its place in the layout, and is back as the page turns up', async () => {
+        const wrapper = await mountPage()
+        await mountPageBar('top')
+
+        await scrollTo(30)
+        expect(offset(wrapper)).toContain(AWAY)
         expect(wrapper.get('.v-bottom-navigation').classes()).toContain('v-bottom-navigation--active')
-        wrapper.unmount()
+
+        await scrollTo(10)
+        expect(offset(wrapper)).not.toContain(AWAY)
     })
 
     // a page's bottom bar sits above the navigation's place, so as the navigation leaves, the bar (and its peek button) moves down into it
     it('takes the bars above it down with it', async () => {
-        makePageScroller()
-        const wrapper = mountApp({ attachTo: document.body })
-        await flushPromises()
-        const bar = mount(ScrollChromeBar, {
-            props: { edge: 'bottom' },
-            slots: { default: '<button>Next</button>' },
-            attachTo: document.body,
-            global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en: { More: 'More' } }, missingWarn: false, fallbackWarn: false })] },
-        })
-        await flushPromises()
-        const taken = () => bar.get('.chrome-bar').attributes('style') ?? ''
+        await mountPage()
+        const bar = await mountPageBar('bottom')
 
-        await scrollTo(20)
         await scrollTo(30)
-        expect(taken()).toContain('--chrome-bar-nav-offset: 30px')
-
-        await scrollTo(300)
-        expect(taken()).toContain('--chrome-bar-nav-offset: 56px')
-        bar.unmount()
-        wrapper.unmount()
+        expect(bar.get('.chrome-bar').attributes('style') ?? '').toContain('--chrome-bar-nav-offset: 56px')
     })
 
-    // a page's bottom bar sits above the navigation's place: opened while the navigation is away, it floated with the page showing under it
-    it('comes back when a bar above it is opened from its peek button', async () => {
-        makePageScroller()
-        const wrapper = mountApp({ attachTo: document.body })
-        await flushPromises()
-        const bar = mount(ScrollChromeBar, {
-            props: { edge: 'bottom' },
-            slots: { default: '<button>Next</button>' },
-            attachTo: document.body,
-            global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en: { More: 'More' } }, missingWarn: false, fallbackWarn: false })] },
-        })
-        await flushPromises()
+    it('comes back when a bar of the page is opened from its peek button', async () => {
+        const wrapper = await mountPage()
+        const bar = await mountPageBar('bottom')
         await scrollTo(300)
-        expect(offset(wrapper)).toContain('translateY(56px)')
+        expect(offset(wrapper)).toContain(AWAY)
 
         await bar.get('.chrome-bar__compact').trigger('click')
 
-        expect(offset(wrapper)).not.toContain('translateY(56px)')
-        bar.unmount()
-        wrapper.unmount()
+        expect(offset(wrapper)).not.toContain(AWAY)
     })
 
-    // a page with no bar of its own at the bottom (the pantry, the shopping list) still needs a way to call the navigation back
-    it('has its own peek button on a page with no bottom bar, which brings it back', async () => {
-        makePageScroller()
-        const wrapper = mountApp({ attachTo: document.body })
-        await flushPromises()
+    // the two buttons come together: a page with only a header still has the one at the bottom, and it brings the header back too
+    it('has its own peek button on a page with no bottom bar, which brings everything back', async () => {
+        const wrapper = await mountPage()
+        const header = await mountPageBar('top')
         const peek = () => wrapper.get('[data-test="nav-peek"]')
         expect(peek().classes()).not.toContain('scroll-peek--shown')
 
@@ -249,40 +243,54 @@ describe('Tandoor bottom navigation on a phone', () => {
         expect(peek().classes()).toContain('scroll-peek--shown')
 
         await peek().trigger('click')
-        expect(offset(wrapper)).not.toContain('translateY(56px)')
+        expect(offset(wrapper)).not.toContain(AWAY)
         expect(peek().classes()).not.toContain('scroll-peek--shown')
-        wrapper.unmount()
+        expect(header.get('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
     })
 
     it('leaves the button to a page bar at the bottom, so there is only one', async () => {
-        makePageScroller()
-        const wrapper = mountApp({ attachTo: document.body })
-        await flushPromises()
-        const bar = mount(ScrollChromeBar, {
-            props: { edge: 'bottom' },
-            slots: { default: '<button>Next</button>' },
-            attachTo: document.body,
-            global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en: { More: 'More' } }, missingWarn: false, fallbackWarn: false })] },
-        })
-        await flushPromises()
+        const wrapper = await mountPage()
+        await mountPageBar('bottom')
 
         await scrollTo(300)
 
         expect(wrapper.get('[data-test="nav-peek"]').classes()).not.toContain('scroll-peek--shown')
-        bar.unmount()
-        wrapper.unmount()
     })
 
     it('comes back when keyboard focus reaches it', async () => {
-        makePageScroller()
-        const wrapper = mountApp({ attachTo: document.body })
-        await flushPromises()
+        const wrapper = await mountPage()
+        await mountPageBar('top')
         await scrollTo(300)
-        expect(offset(wrapper)).toContain('translateY(56px)')
+        expect(offset(wrapper)).toContain(AWAY)
 
         await wrapper.get('.v-bottom-navigation .v-btn').trigger('focusin')
 
-        expect(offset(wrapper)).not.toContain('translateY(56px)')
-        wrapper.unmount()
+        expect(offset(wrapper)).not.toContain(AWAY)
+    })
+
+    it('is shown again on the page you go to', async () => {
+        const wrapper = await mountPage()
+        await mountPageBar('top')
+        await scrollTo(300)
+
+        await wrapper.vm.$router.push('/mealplan')
+        await flushPromises()
+
+        expect(offset(wrapper)).not.toContain(AWAY)
+    })
+
+    it('does what the page says, when the page says', async () => {
+        const wrapper = await mountPage()
+
+        await wrapper.vm.$router.push('/forced')
+        await flushPromises()
+        await scrollTo(100)
+        expect(offset(wrapper)).toContain(AWAY)
+
+        await wrapper.vm.$router.push('/quiet')
+        await flushPromises()
+        await mountPageBar('top')
+        await scrollTo(200)
+        expect(offset(wrapper)).not.toContain(AWAY)
     })
 })

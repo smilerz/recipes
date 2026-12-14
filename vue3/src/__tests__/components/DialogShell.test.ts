@@ -44,6 +44,16 @@ describe('DialogShell', () => {
         expect(header.find('button').exists()).toBe(true)
     })
 
+    // header and footer go together; a header with only its title and close button goes nowhere by itself
+    it.each([['with a footer', actions, undefined, true], ['with only a title', {}, undefined, false], ['switched off', actions, false, false], ['switched on', {}, true, true]])(
+        'on a phone %s: its bars step aside: %#', async (_name, slots, peek, away) => {
+            const w = mountShell({peek}, {}, slots as Record<string, unknown>)
+            adoptScroller(w.get('.v-card').element as HTMLElement)
+            await flushPromises()
+            await scrollTo(200)
+            expect(w.get('.chrome-bar--top').classes().includes('chrome-bar--collapsed')).toBe(away)
+        })
+
     it('puts what it is given as content in the body of the card', () => {
         const w = mountShell()
         expect(w.get('.v-card-text .body-content').text()).toBe('the body')

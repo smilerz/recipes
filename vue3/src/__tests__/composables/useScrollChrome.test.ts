@@ -1,34 +1,36 @@
 /**
- * useScrollChrome lets the header or footer of something that scrolls (a dialog's card, or the page) step aside, scroll-linked: the bar's
- * hidden offset follows the first scroll down one to one, clamped to the bar's own height. Turning back up shows the whole bar at once,
- * turning down again hides all of it; at its own edge it is fully shown at once; when the scrolling stops a
- * half-hidden bar settles to the nearer state.
+ * useScrollChrome lets the header and footer of something that scrolls (a dialog's card, or the page) step aside. There is ONE switch per
+ * scrolling element: every bar on it is away or shown together, never part way. The first scroll down sends them away; a change of direction,
+ * up or down, brings them back for that swipe; the next swipe the same way sends them away again. At either end of the content they are shown.
+ * They only step aside at all where there is more than 200px to scroll and some bar has something in it (a bar that only holds Back, and
+ * the app's navigation, follow the others but do not count), unless the screen says otherwise.
  *
  * jsdom has no layout, so the scroll container gets the sizes and scroll position a browser would report.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h, MaybeRefOrGetter, nextTick, ref} from 'vue'
 import {mount, VueWrapper} from '@vue/test-utils'
-import {SETTLE_DELAY, useScrollChrome} from '@/composables/useScrollChrome'
+import {pagePeek, SWIPE_END_DELAY, useScrollChrome} from '@/composables/useScrollChrome'
 import {CONTENT, FITS, makePageScroller, makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
 
-/** the bar is 100px high: that much scrolling hides it, and that much scrolling back shows it */
+/** the bar is 100px high: that is how far it has to move to be out of sight */
 const TRAVEL = 100
 
-/** scrolling stops: a half-hidden bar settles */
+/** the scrolling stops: the swipe is over */
 function stopScrolling() {
-    vi.advanceTimersByTime(SETTLE_DELAY + 20)
+    vi.advanceTimersByTime(SWIPE_END_DELAY + 20)
 }
 
 /** a bar mounted somewhere inside the scroller, `levels` plain wrappers below it; the composable's state is handed back directly */
-function mountChrome(edge: 'top' | 'bottom', collapsible: MaybeRefOrGetter<boolean> = true, levels = 0, travel: MaybeRefOrGetter<number> | undefined = TRAVEL) {
+function mountChrome(edge: 'top' | 'bottom', collapsible: MaybeRefOrGetter<boolean> = true, levels = 0, travel: MaybeRefOrGetter<number> | undefined = TRAVEL,
+                     options: Parameters<typeof useScrollChrome>[5] = {}) {
     const host = scrollerHost(levels)
 
     let chrome!: ReturnType<typeof useScrollChrome>
     const Bar = defineComponent({
         setup() {
             const root = ref<HTMLElement | null>(null)
-            chrome = useScrollChrome(root, edge, collapsible, undefined, travel)
+            chrome = useScrollChrome(root, edge, collapsible, undefined, travel, options)
             return () => h('div', {ref: root})
         },
     })
@@ -75,184 +77,187 @@ describe('useScrollChrome', () => {
         expect(chrome.collapsed.value).toBe(true)
     })
 
-    it('hides by exactly the distance scrolled, in the middle of the content', async () => {
-        makeScroller()
-        const header = mountChrome('top')
-        const footer = mountChrome('bottom')
-        await scrollTo(40)
-        await scrollTo(100)
-        expect([header.chrome.hidden.value, footer.chrome.hidden.value]).toEqual([TRAVEL, TRAVEL])
-        expect([header.chrome.collapsed.value, footer.chrome.collapsed.value]).toEqual([true, true])
-    })
-
-    it('moves with the scroll however it is delivered: the same distance hides the same amount', async () => {
+    it('sends the whole bar away on the first scroll down, never part of it', async () => {
         makeScroller()
         const {chrome} = mountChrome('top')
-        await scrollTo(10)
-        await scrollTo(25)
-        await scrollTo(40)
-        await scrollTo(60)
-        expect(chrome.hidden.value).toBe(60)
-        expect(chrome.collapsed.value).toBe(false)
-    })
-
-    it('never hides further than the bar is high', async () => {
-        makeScroller()
-        const {chrome} = mountChrome('top')
-        await scrollTo(400)
+        await scrollTo(20)
+        expect(chrome.hidden.value).toBe(TRAVEL)
+        expect(chrome.collapsed.value).toBe(true)
+        stopScrolling()
         expect(chrome.hidden.value).toBe(TRAVEL)
     })
 
-    // the pattern: changing direction shows the whole bar at once, changing direction again puts it back to its small button
-    it('shows the bar in full, with a transition, as soon as the scrolling turns back up', async () => {
+    it('does not send the bar away for a wobble of a few pixels', async () => {
         makeScroller()
         const {chrome} = mountChrome('top')
-        await scrollTo(300)
-        await scrollTo(270)
-        expect(chrome.hidden.value).toBe(0)
-        expect(chrome.settling.value).toBe(true)
-
-        // the same gesture going on does not cut the transition short, and nothing moves when it stops
-        await scrollTo(250)
-        expect(chrome.settling.value).toBe(true)
-        stopScrolling()
-        expect(chrome.hidden.value).toBe(0)
+        await scrollTo(5)
+        expect(chrome.collapsed.value).toBe(false)
     })
 
-    // a swipe is what happens between two stops: the swipe that turned keeps the bar, the next one the same way takes it away
-    it('takes a revealed bar away again with the next swipe the same way', async () => {
-        makeScroller()
-        const {chrome} = mountChrome('top')
-        await scrollTo(400)
-        await scrollTo(350)
-        stopScrolling()
-        await scrollTo(320)
-        expect(chrome.hidden.value).toBe(30)
-        await scrollTo(200)
-        expect(chrome.collapsed.value).toBe(true)
-    })
-
-    it('shows the bar at every change of direction, downwards too', async () => {
-        makeScroller()
-        const {chrome} = mountChrome('top')
-        await scrollTo(400)
-        await scrollTo(350)
-        stopScrolling()
-        await scrollTo(200)
-        stopScrolling()
-        await scrollTo(230)
-        expect(chrome.hidden.value).toBe(0)
-        stopScrolling()
-        await scrollTo(330)
-        expect(chrome.collapsed.value).toBe(true)
-    })
-
-    // turning back from an edge is a change of direction, as anywhere else: the bar stays for that swipe, the next one takes it
-    it('keeps a footer through the swipe that turns back from the bottom, and takes it with the next', async () => {
-        makeScroller()
-        const {chrome} = mountChrome('bottom')
-        await scrollTo(500)
-        stopScrolling()
-        await scrollTo(470)
-        await scrollTo(430)
-        expect(chrome.hidden.value).toBe(0)
-        stopScrolling()
-        await scrollTo(400)
-        expect(chrome.hidden.value).toBe(30)
-    })
-
-    it('keeps a header through the swipe that turns back down from the top, and takes it with the next', async () => {
-        makeScroller()
-        const {chrome} = mountChrome('top')
-        await scrollTo(300)
-        stopScrolling()
-        await scrollTo(0)
-        stopScrolling()
-        await scrollTo(40)
-        await scrollTo(90)
-        expect(chrome.hidden.value).toBe(0)
-        stopScrolling()
-        await scrollTo(120)
-        expect(chrome.hidden.value).toBeGreaterThan(0)
-    })
-
-    // a finger resting on the glass wobbles by a pixel or two
-    it('does not take a wobble of a few pixels for a change of direction', async () => {
-        makeScroller()
-        const {chrome} = mountChrome('top')
-        await scrollTo(300)
-        await scrollTo(298)
-        await scrollTo(300)
-        expect(chrome.collapsed.value).toBe(true)
-
-        // a slow drag adds up
-        await scrollTo(297)
-        await scrollTo(294)
-        await scrollTo(291)
-        expect(chrome.hidden.value).toBe(0)
-    })
-
-    it('does not treat an event without any movement as scrolling', async () => {
-        makeScroller()
-        const {chrome} = mountChrome('top')
-        await scrollTo(60)
-        await scrollTo(60)
-        expect(chrome.hidden.value).toBe(60)
-    })
-
-    describe('settling', () => {
-        it('settles a bar that is less than half hidden back to shown, with a transition', async () => {
+    describe('one switch for everything on the screen', () => {
+        it('moves the header and the footer together', async () => {
             makeScroller()
-            const {chrome} = mountChrome('top')
-            await scrollTo(30)
-            expect(chrome.settling.value).toBe(false)
-            stopScrolling()
-            expect(chrome.hidden.value).toBe(0)
-            expect(chrome.settling.value).toBe(true)
+            const header = mountChrome('top')
+            const footer = mountChrome('bottom')
+            await scrollTo(100)
+            expect([header.chrome.collapsed.value, footer.chrome.collapsed.value]).toEqual([true, true])
+            await scrollTo(60)
+            expect([header.chrome.collapsed.value, footer.chrome.collapsed.value]).toEqual([false, false])
         })
 
-        it('settles a bar that is more than half hidden to hidden', async () => {
+        it.each(['top', 'bottom'] as const)('brings both back when the %s one is opened from its button', async edge => {
+            makeScroller()
+            const bars = {top: mountChrome('top'), bottom: mountChrome('bottom')}
+            await scrollTo(100)
+            bars[edge].chrome.expand()
+            expect([bars.top.chrome.collapsed.value, bars.bottom.chrome.collapsed.value]).toEqual([false, false])
+        })
+
+        it.each([['top of the content', 0], ['bottom of the content', 500]])('shows both at the %s', async (_name, end) => {
+            makeScroller()
+            const header = mountChrome('top')
+            const footer = mountChrome('bottom')
+            await scrollTo(200)
+            await scrollTo(end as number)
+            expect([header.chrome.collapsed.value, footer.chrome.collapsed.value]).toEqual([false, false])
+        })
+
+        it('moves a bar with nothing in it (only Back, the navigation) along with one that has', async () => {
+            makeScroller()
+            const header = mountChrome('top', true, 0, TRAVEL, {counts: false})
+            mountChrome('bottom')
+            await scrollTo(100)
+            expect(header.chrome.collapsed.value).toBe(true)
+        })
+    })
+
+    describe('a swipe', () => {
+        it.each([['down', 400, 200, 230, 330], ['up', 200, 400, 370, 270]])('after a turn %s: the bars are back for it, and the next one the same way takes them away',
+            async (_way, from, to, turn, next) => {
+                makeScroller()
+                const {chrome} = mountChrome('top')
+                await scrollTo(from as number)
+                stopScrolling()
+                await scrollTo(to as number)
+                stopScrolling()
+                await scrollTo(turn as number)
+                // the swipe that turned keeps them, however far it goes on
+                expect(chrome.collapsed.value).toBe(false)
+                await scrollTo(((turn as number) + (next as number)) / 2)
+                expect(chrome.collapsed.value).toBe(false)
+                stopScrolling()
+                await scrollTo(next as number)
+                expect(chrome.collapsed.value).toBe(true)
+            })
+
+        it('leaves the bars away while the scrolling goes on the same way', async () => {
             makeScroller()
             const {chrome} = mountChrome('top')
-            await scrollTo(70)
+            await scrollTo(100)
             stopScrolling()
-            expect(chrome.hidden.value).toBe(TRAVEL)
+            await scrollTo(200)
             expect(chrome.collapsed.value).toBe(true)
         })
 
-        it('leaves a fully shown or fully hidden bar alone', async () => {
+        // a finger resting on the glass wobbles by a pixel or two
+        it('does not take a wobble of a few pixels for a change of direction', async () => {
             makeScroller()
             const {chrome} = mountChrome('top')
             await scrollTo(300)
-            stopScrolling()
-            expect(chrome.settling.value).toBe(false)
-            expect(chrome.hidden.value).toBe(TRAVEL)
+            await scrollTo(298)
+            await scrollTo(300)
+            expect(chrome.collapsed.value).toBe(true)
+
+            // a slow drag adds up
+            await scrollTo(297)
+            await scrollTo(294)
+            await scrollTo(291)
+            expect(chrome.collapsed.value).toBe(false)
         })
 
-        it('follows the scroll again, without a transition, once the next scroll starts', async () => {
+        it('does not treat an event without any movement as scrolling', async () => {
             makeScroller()
             const {chrome} = mountChrome('top')
-            await scrollTo(30)
-            stopScrolling()
-            expect(chrome.settling.value).toBe(true)
             await scrollTo(60)
-            expect(chrome.settling.value).toBe(false)
-            expect(chrome.hidden.value).toBe(30)
+            chrome.expand()
+            await scrollTo(60)
+            expect(chrome.collapsed.value).toBe(false)
         })
     })
 
-    // a page that scrolls itself (a list that scrolls today into place) is not the user scrolling down: it says so, and the bar follows only what comes after
+    describe('whether the bars step aside at all', () => {
+        it('keeps them when nothing on the screen has anything in it', async () => {
+            makeScroller()
+            const {chrome} = mountChrome('top', true, 0, TRAVEL, {counts: false})
+            await scrollTo(200)
+            expect(chrome.collapsed.value).toBe(false)
+        })
+
+        it('follows a bar whose content arrives or leaves', async () => {
+            makeScroller()
+            const counts = ref(false)
+            const {chrome} = mountChrome('top', true, 0, TRAVEL, {counts})
+            await scrollTo(200)
+            expect(chrome.collapsed.value).toBe(false)
+            counts.value = true
+            await scrollTo(300)
+            expect(chrome.collapsed.value).toBe(true)
+            counts.value = false
+            expect(chrome.collapsed.value).toBe(false)
+        })
+
+        it('can be switched on for a screen with nothing in its bars', async () => {
+            makeScroller()
+            const {chrome} = mountChrome('top', true, 0, TRAVEL, {counts: false, peek: true})
+            await scrollTo(200)
+            expect(chrome.collapsed.value).toBe(true)
+        })
+
+        it('can be switched off for a screen', async () => {
+            makeScroller()
+            const {chrome} = mountChrome('top', true, 0, TRAVEL, {peek: false})
+            await scrollTo(200)
+            expect(chrome.collapsed.value).toBe(false)
+        })
+
+        it('takes that from the page for the bars of a page', async () => {
+            makePageScroller()
+            const host = document.createElement('div')
+            document.body.appendChild(host)
+            let chrome!: ReturnType<typeof useScrollChrome>
+            const wrapper = mount(defineComponent({
+                setup() {
+                    const root = ref<HTMLElement | null>(null)
+                    chrome = useScrollChrome(root, 'top', true, undefined, TRAVEL)
+                    return () => h('span', {ref: root})
+                },
+            }), {attachTo: host})
+
+            pagePeek.value = false
+            await scrollTo(200)
+            expect(chrome.collapsed.value).toBe(false)
+
+            pagePeek.value = undefined
+            await scrollTo(300)
+            expect(chrome.collapsed.value).toBe(true)
+
+            wrapper.unmount()
+            host.remove()
+        })
+    })
+
+    // a page that scrolls itself (a list that scrolls today into place) is not the user scrolling down: it says so, and the bars follow only what comes after
     it('ignores the scroll it is told about, and follows the user from where that left the content', async () => {
         makeScroller()
         const {chrome} = mountChrome('top')
 
         chrome.ignoreNextScroll()
         await scrollTo(200)
-        expect(chrome.hidden.value).toBe(0)
+        expect(chrome.collapsed.value).toBe(false)
 
         stopScrolling()
         await scrollTo(260)
-        expect(chrome.hidden.value).toBe(60)
+        expect(chrome.collapsed.value).toBe(true)
     })
 
     // a bar that appears after the page's head has scrolled away must not pop in while the user is scrolling down: it starts fully hidden
@@ -269,6 +274,7 @@ describe('useScrollChrome', () => {
             expect(chrome.collapsed.value).toBe(true)
 
             await scrollTo(300)
+            stopScrolling()
             await scrollTo(270)
             expect(chrome.hidden.value).toBe(0)
         })
@@ -294,34 +300,6 @@ describe('useScrollChrome', () => {
 
         await scrollTo(500)
         expect([header.chrome.atEdge.value, footer.chrome.atEdge.value]).toEqual([false, true])
-    })
-
-    it('shows the header in full at the top edge, at once', async () => {
-        makeScroller()
-        const {chrome} = mountChrome('top')
-        await scrollTo(300)
-        expect(chrome.hidden.value).toBe(TRAVEL)
-        await scrollTo(3)
-        expect(chrome.hidden.value).toBe(0)
-    })
-
-    it('shows the footer in full at the very bottom, so Save is reachable, while the header stays hidden', async () => {
-        makeScroller()
-        const header = mountChrome('top')
-        const footer = mountChrome('bottom')
-        await scrollTo(200)
-        await scrollTo(500)
-        expect(footer.chrome.hidden.value).toBe(0)
-        expect(header.chrome.hidden.value).toBe(TRAVEL)
-    })
-
-    it('shows a bar for as little as a pixel of travel when it does not know its own height (jsdom, before layout)', async () => {
-        makeScroller()
-        const {chrome} = mountChrome('top', true, 0, 0) // not measured yet (passing nothing would take the helper's default)
-        await scrollTo(200)
-        expect(chrome.collapsed.value).toBe(true)
-        await scrollTo(199)
-        expect(chrome.collapsed.value).toBe(false)
     })
 
     it('follows the nearest scrolling ancestor, however deep the bar sits', async () => {
@@ -382,16 +360,16 @@ describe('useScrollChrome', () => {
         expect(chrome.divider.value).toBe(true)
     })
 
-    it('expand() brings a hidden bar back at once, with a transition, and the next scroll hides it by the usual distance', async () => {
+    it('expand() brings a hidden bar back, and scrolling on the same way takes it away again', async () => {
         makeScroller()
         const {chrome} = mountChrome('top')
         await scrollTo(200)
         expect(chrome.collapsed.value).toBe(true)
         chrome.expand()
         expect(chrome.hidden.value).toBe(0)
-        expect(chrome.settling.value).toBe(true)
+        stopScrolling()
         await scrollTo(230)
-        expect(chrome.hidden.value).toBe(30)
+        expect(chrome.collapsed.value).toBe(true)
     })
 
     describe('with an explicit scroller', () => {

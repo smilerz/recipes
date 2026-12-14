@@ -34,7 +34,7 @@
 
             </v-col>
             <v-col v-if="!mobile || !atMenu" cols="12" md="7" xl="6" data-test="settings-content">
-                <scroll-chrome-bar v-if="mobile" edge="top" tone="background">
+                <scroll-chrome-bar v-if="mobile" edge="top" tone="background" :counts="false">
                     <v-btn block variant="text" class="text-none justify-start mb-2" prepend-icon="fa-solid fa-chevron-left" :to="{name: 'SettingsPage'}" data-test="settings-back">
                         {{ $t('Settings') }}
                     </v-btn>

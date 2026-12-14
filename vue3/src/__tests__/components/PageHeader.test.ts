@@ -1,16 +1,20 @@
 /**
  * PageHeader is what a page's head looks like, as a dialog's header is: Back, the icon, the title and subtitle, and the page's actions.
- * When the page also has a search, a toolbar or filter chips, they are in the same bar and it is pinned under the app bar: one bar that steps
- * aside while the page scrolls down and is back on the first scroll up. A page with only a title has a plain header that scrolls away.
+ * With a search, a toolbar, filter chips or actions of its own, the head is a bar that counts: it is pinned under the app bar and steps aside
+ * while the page scrolls down, together with every other bar. A head with only a title (and Back) does not count: it scrolls away with the page
+ * unless something else on the screen does.
  */
 import {describe, expect, it, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
+import {nextTick} from 'vue'
+import {makePageScroller, removeScroller} from '../scrollContainer'
 import {createPinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 
 const back = vi.spyOn(window.history, 'go').mockImplementation(() => {})
 
 import PageHeader from '@/components/common/PageHeader.vue'
+import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
 function mountHeader(props: Record<string, any> = {}, slots: Record<string, string> = {}) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
@@ -48,9 +52,38 @@ describe('PageHeader', () => {
         expect(w.text()).not.toContain('Foods')
     })
 
-    it('is a plain header, not a bar, when it holds only a title', () => {
+    const counts = (w: ReturnType<typeof mountHeader>) => w.findComponent(ScrollChromeBar).props('counts')
+
+    it('does not count when it holds only a title and Back', () => {
         const w = mountHeader()
-        expect(w.find('.chrome-bar').exists()).toBe(false)
+        expect(counts(w)).toBe(false)
+        expect(w.get('.chrome-bar').classes()).toContain('chrome-bar--static')
+    })
+
+    // two bars pinned to the same edge would lie on top of each other: the head with nothing in it gives way, and scrolls off with the page
+    it.each([['only a title', {}, false], ['actions', {actions: '<button>New</button>'}, true]])('with %s, and another bar at the top of the page, is a bar: %#',
+        async (_name, slots, stays) => {
+            makePageScroller()
+            const other = mount(ScrollChromeBar, {props: {edge: 'top'}, slots: {default: '<button>Save all</button>'}, attachTo: document.body,
+                global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})]}})
+            const w = mountHeader({}, slots as Record<string, string>)
+            await nextTick()
+            expect(w.find('.chrome-bar').exists()).toBe(stays)
+            expect(w.text()).toContain('Foods')
+
+            other.unmount()
+            await nextTick()
+            expect(w.find('.chrome-bar').exists()).toBe(true)
+            w.unmount()
+            removeScroller()
+        })
+
+    it.each(['search', 'toolbar', 'chips', 'actions'])('counts when it has %s', slot => {
+        expect(counts(mountHeader({}, {[slot]: '<div>x</div>'}))).toBe(true)
+    })
+
+    it('does not count actions it does not draw, because the page shows its title elsewhere', () => {
+        expect(counts(mountHeader({noHeader: true}, {actions: '<button>New</button>'}))).toBe(false)
     })
 
     it.each(['search', 'toolbar', 'chips'])('pins the header and its %s as one bar', slot => {

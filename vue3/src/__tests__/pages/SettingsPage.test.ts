@@ -11,6 +11,7 @@ vi.mock('@/plugin_registry.ts', () => ({TANDOOR_PLUGINS: []}))
 vi.mock('@/composables/useDjangoUrls', () => ({useDjangoUrls: () => ({getDjangoUrl: (name: string) => `/${name}/`})}))
 
 import SettingsPage from '@/pages/SettingsPage.vue'
+import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
 const PAGE_NAMES = [
     ['account', 'AccountSettings'], ['cosmetic', 'CosmeticSettings'], ['shopping', 'ShoppingSettings'], ['meal-plan', 'MealPlanSettings'],
@@ -48,6 +49,8 @@ describe('SettingsPage', () => {
     it('has the way back on a phone in a bar that follows the scroll', async () => {
         const {wrapper: w} = await mountAt('/settings/account', true)
         expect(w.find('.chrome-bar--top [data-test="settings-back"]').exists()).toBe(true)
+        // the way back is not reason enough to hide anything by itself
+        expect(w.findComponent(ScrollChromeBar).props('counts')).toBe(false)
     })
 
     // the page has a title like the others, on a phone and on a desktop
