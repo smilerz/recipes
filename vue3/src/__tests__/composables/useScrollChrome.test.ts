@@ -35,7 +35,8 @@ function mountChrome(edge: 'top' | 'bottom', collapsible: MaybeRefOrGetter<boole
 }
 
 beforeEach(() => {
-    vi.useFakeTimers()
+    // only the timers the composable uses: newer jsdom schedules its own work with setImmediate, which would be counted otherwise
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
 })
 
 afterEach(() => {
