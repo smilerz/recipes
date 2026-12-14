@@ -56,7 +56,7 @@ export const vuetifyOptions = {
                     primary: '#b98766',
                     secondary: '#b55e4f',
                     success: '#82aa8b',
-                    'on-success': '#000000',
+                    'on-success': '#ffffff',
                     info: '#385f84',
                     warning: '#eaaa21',
                     error: '#a7240e',
@@ -70,7 +70,7 @@ export const vuetifyOptions = {
                     primary: '#b98766',
                     secondary: '#b55e4f',
                     success: '#82aa8b',
-                    'on-success': '#000000',
+                    'on-success': '#ffffff',
                     info: '#385f84',
                     warning: '#eaaa21',
                     error: '#a7240e',
@@ -85,7 +85,7 @@ export const vuetifyOptions = {
                 colors: {
                     background: '#f2f7fb', surface: '#ffffff',
                     tandoor: '#2fa4e7', primary: '#2fa4e7', secondary: '#317eac',
-                    success: '#73a839', 'on-success': '#000000', info: '#033c73', warning: '#dd5600', error: '#c71c22',
+                    success: '#73a839', 'on-success': '#ffffff', info: '#033c73', warning: '#dd5600', error: '#c71c22',
                     recipeImagePlaceholderBg: '#ffffff',
                 },
             },
@@ -94,7 +94,7 @@ export const vuetifyOptions = {
                 colors: {
                     background: '#ecf0f1', surface: '#ffffff',
                     tandoor: '#2c3e50', primary: '#2c3e50', secondary: '#18bc9c',
-                    success: '#18bc9c', 'on-success': '#000000', info: '#3498db', warning: '#f39c12', error: '#e74c3c',
+                    success: '#18bc9c', 'on-success': '#ffffff', info: '#3498db', warning: '#f39c12', error: '#e74c3c',
                     recipeImagePlaceholderBg: '#ffffff',
                 },
             },
@@ -103,7 +103,7 @@ export const vuetifyOptions = {
                 colors: {
                     background: '#222222', surface: '#2b2b2b',
                     tandoor: '#375a7f', primary: '#375a7f', secondary: '#00bc8c',
-                    success: '#00bc8c', 'on-success': '#000000', info: '#3498db', warning: '#f39c12', error: '#e74c3c',
+                    success: '#00bc8c', 'on-success': '#ffffff', info: '#3498db', warning: '#f39c12', error: '#e74c3c',
                     recipeImagePlaceholderBg: '#2b2b2b',
                 },
             },
@@ -112,7 +112,7 @@ export const vuetifyOptions = {
                 colors: {
                     background: '#272b30', surface: '#2e3338',
                     tandoor: '#7a8288', primary: '#7a8288', secondary: '#5bc0de',
-                    success: '#62c462', 'on-success': '#000000', info: '#5bc0de', warning: '#f89406', error: '#ee5f5b',
+                    success: '#62c462', 'on-success': '#ffffff', info: '#5bc0de', warning: '#f89406', error: '#ee5f5b',
                     recipeImagePlaceholderBg: '#2e3338',
                 },
             },
