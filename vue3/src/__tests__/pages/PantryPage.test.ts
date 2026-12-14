@@ -75,6 +75,16 @@ describe('PantryPage head', () => {
         w.unmount()
     })
 
+    // a page with something to add has its + at the top right; this one opens the add dialog, whatever the filter bar holds
+    it('has an Add button among the title actions that opens the add dialog', async () => {
+        const w = mountPage()
+
+        await w.get('.chrome-bar--top [data-test="pantry-new"]').trigger('click')
+
+        expect(w.findComponent({name: 'PantryBookingDialog'}).props('modelValue')).toBe(true)
+        w.unmount()
+    })
+
     it('has a target for the filter drawer outside the bar, and tells the filter bar about it', () => {
         const w = mountPage()
 

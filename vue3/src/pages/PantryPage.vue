@@ -23,6 +23,7 @@
                     </v-list>
                 </v-menu>
             </v-btn>
+            <v-btn icon="$create" color="success" size="small" :aria-label="$t('Add')" :title="$t('Add')" data-test="pantry-new" @click="addDialog = true"></v-btn>
         </template>
         <template #extra v-if="mobile">
             <v-card-text class="pt-0">
