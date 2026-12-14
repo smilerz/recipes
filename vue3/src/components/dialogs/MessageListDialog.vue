@@ -40,8 +40,8 @@
             :headers="tableHeaders"
             :items="displayItems"
             :sort-by="sortBy"
-            :search="search"
-            :custom-filter="matchesSearch"
+            v-model:page="page"
+            :items-per-page="pageSize"
         >
 
             <template v-slot:item.createdAt="{ value }">
@@ -63,6 +63,10 @@
                 <v-icon icon="$search" @click="showDetailDialog = true; detailItem = item"></v-icon>
                 <v-icon class="ms-1" icon="$copy"
                         @click="copy(JSON.stringify({'type': item.type, 'createdAt': item.createdAt, 'msg': item.msg, 'data': item.data}));"></v-icon>
+            </template>
+
+            <template #bottom>
+                <pagination-bar :pinned="false" :page="page" :items-length="displayItems.length" :items-per-page="pageSize" @update:page="page = $event"></pagination-bar>
             </template>
         </v-data-table>
 
@@ -95,8 +99,9 @@
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
-import {computed, ref} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {Message, MessageType, useMessageStore} from "@/stores/MessageStore";
 import {DateTime} from "luxon";
 import {useClipboard} from "@vueuse/core";
@@ -110,12 +115,12 @@ const props = defineProps({
 })
 
 /**
- * loads messages from store and filters them according to selected message types
+ * loads messages from store and filters them according to the selected message types and the search text
  */
 const displayItems = computed(() => {
     let items = [] as Message[]
     useMessageStore().messages.forEach(m => {
-        if (typeFilter.value.includes(m.type)) {
+        if (typeFilter.value.includes(m.type) && matchesSearch(m)) {
             items.push(m)
         }
     })
@@ -125,10 +130,9 @@ const displayItems = computed(() => {
 /**
  * a message is found by its type, its title or its text (the message column holds an object, which the table cannot search itself)
  */
-function matchesSearch(_value: unknown, query: string, item?: {raw: Message}): boolean {
-    if (!item) return false
-    const words = `${item.raw.type} ${item.raw.msg?.title ?? ''} ${item.raw.msg?.text ?? ''}`.toLowerCase()
-    return words.includes(query.toLowerCase())
+function matchesSearch(message: Message): boolean {
+    const words = `${message.type} ${message.msg?.title ?? ''} ${message.msg?.text ?? ''}`.toLowerCase()
+    return words.includes((search.value ?? '').toLowerCase())
 }
 
 const sortBy = ref([{key: 'createdAt', order: 'desc' as const}])
@@ -143,6 +147,11 @@ const typeFilter = ref([MessageType.SUCCESS, MessageType.INFO, MessageType.WARNI
 const detailItem = ref({} as Message)
 const showDetailDialog = ref(false)
 const listDialog = ref(false)
+
+const page = ref(1)
+const pageSize = 10
+// a different selection of messages starts at its first page
+watch([search, typeFilter], () => page.value = 1)
 
 /**
  * create test message (for testing message framework)

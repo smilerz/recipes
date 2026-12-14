@@ -86,6 +86,11 @@
                     <template #item.actions="{item}">
                         <v-btn :aria-label="$t('Select')" :title="$t('Select')" icon="fa-solid fa-hand-pointer" color="success" density="comfortable" @click="model = item; tab='preview'" />
                     </template>
+                    <!-- paged in place: the footer of the dialog is its Close -->
+                    <template #bottom>
+                        <pagination-bar :pinned="false" :page="page" :items-length="itemCount" :items-per-page="pageSize"
+                                        @update:page="loadItems({page: $event, itemsPerPage: pageSize})"></pagination-bar>
+                    </template>
                 </v-data-table-server>
             </v-tabs-window-item>
         </v-tabs-window>
@@ -110,6 +115,7 @@
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import {ApiApi} from "@/openapi"
 import type {CropData, UserFile} from "@/openapi"
 import {ref, watch} from "vue"

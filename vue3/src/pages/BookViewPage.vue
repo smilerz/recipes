@@ -35,15 +35,6 @@
         </v-row>
 
         <v-row>
-            <v-col class="text-center">
-                <v-pagination :model-value="currentPageNumber"
-                              @update:model-value="value => page = (value - 1) * recipesPerPage"
-                              :length="totalPages"
-                ></v-pagination>
-            </v-col>
-        </v-row>
-
-        <v-row>
             <v-col cols="12">
                 <v-window v-model="page">
                     <v-window-item v-for="(entry, i) in recipes" :key="entry.id">
@@ -75,9 +66,14 @@
             </v-col>
         </v-row>
     </v-container>
+
+    <!-- one "page" is what is shown at once: one recipe on a phone, two on a wide screen -->
+    <pagination-bar v-if="!loadError" :page="currentPageNumber" :items-length="totalRecipes" :items-per-page="recipesPerPage"
+                    @update:page="value => page = (value - 1) * recipesPerPage"></pagination-bar>
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import StateBlock from '@/components/common/StateBlock.vue'
 

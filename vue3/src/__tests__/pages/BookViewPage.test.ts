@@ -154,6 +154,19 @@ describe('BookViewPage', () => {
             desktop.on = false
         })
 
+        it('pages with the shared bar at the bottom, not numbered pages', async () => {
+            const wrapper = await mountBookOf(3)
+            const range = () => wrapper.get('.chrome-bar--bottom [data-test="page-range"]').text()
+
+            expect(wrapper.find('.v-pagination').exists()).toBe(false)
+            expect(range()).toBe('1-1 / 3')
+
+            await wrapper.get('[data-test="page-next"]').trigger('click')
+
+            expect(range()).toBe('2-2 / 3')
+            expect(wrapper.find('[data-testid="book-previous"]').attributes('disabled')).toBeUndefined()
+        })
+
         it('does not float arrows over the recipes', async () => {
             const wrapper = await mountBookOf(3)
             expect(wrapper.findComponent({ name: 'VWindow' }).props('showArrows')).toBeFalsy()

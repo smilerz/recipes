@@ -148,7 +148,6 @@ const EXCEPTIONS: Record<string, Record<string, string>> = {
         'components/inputs/ModelSelect.vue': 'passes on its own variant option, which no screen sets (this rule fails one that does)',
     },
     'a Cancel button in a dialog shell': {'pages/SearchPage.vue': 'the Cancel of the saved-search edit mode, which is inline on the page, not a dialog (the page also hosts dialogs)'},
-    'a raw v-pagination': {'pages/BookViewPage.vue': 'a book: the pages are to be turned, so numbered pages are its metaphor'},
     'a hex colour': {
         'components/inputs/StepMarkdownEditor.vue': VENDORED_MARKDOWN,
         'apps/tandoor/Tandoor.vue': DARK_OVERRIDES,

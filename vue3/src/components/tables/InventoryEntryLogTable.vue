@@ -9,7 +9,6 @@
         :headers="tableHeaders"
         :page="page"
         :items-per-page="pageSize"
-        :hide-default-footer="itemCount <= pageSize"
         disable-sort
     >
 
@@ -72,11 +71,16 @@
             </template>
         </template>
 
+        <!-- the paging is the shared bar (below), not the table's -->
+        <template #bottom></template>
     </v-data-table-server>
 
+    <pagination-bar :page="page" :items-length="itemCount" :items-per-page="pageSize"
+                    @update:page="loadItems({page: $event, itemsPerPage: pageSize})"></pagination-bar>
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
 import {computed, PropType, ref, watch} from "vue";
 import {ApiApi, ApiInventoryLogListRequest, Ingredient, InventoryEntry, InventoryLog} from "@/openapi";

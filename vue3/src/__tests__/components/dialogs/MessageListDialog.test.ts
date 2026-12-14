@@ -165,3 +165,28 @@ describe('MessageListDialog', () => {
         expect(stubs(wrapper)[1].html()).toMatch(/to the shopping list<\/span>\s*<br[^>]*>/)
     })
 })
+
+describe('MessageListDialog paging', () => {
+    beforeEach(() => { localStorage.clear() })
+
+    it('pages with the shared bar, counting what the search leaves, from the first page', async () => {
+        const {wrapper, store} = mountDialog()
+        for (let i = 1; i <= 23; i++) store.addMessage(MessageType.SUCCESS, `apple ${i}`)
+        store.addMessage(MessageType.ERROR, 'banana')
+        await stubs(wrapper)[0].vm.$emit('update:modelValue', true)
+        await flushPromises()
+        const list = stubs(wrapper)[0]
+        const range = () => list.get('[data-test="page-range"]').text()
+
+        expect(list.find('.v-data-table-footer').exists()).toBe(false)
+        expect(range()).toBe('1-10 / 24')
+        await list.get('[data-test="page-next"]').trigger('click')
+        expect(range()).toBe('11-20 / 24')
+
+        await list.find('input[type="text"]').setValue('apple')
+        await flushPromises()
+
+        expect(range()).toBe('1-10 / 23')
+        wrapper.unmount()
+    })
+})

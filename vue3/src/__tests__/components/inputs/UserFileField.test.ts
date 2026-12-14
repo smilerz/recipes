@@ -155,3 +155,27 @@ describe('UserFileField dialog tabs and footer', () => {
     })
 })
 
+describe('UserFileField paging', () => {
+    beforeEach(() => {
+        resetApiMock()
+        document.body.innerHTML = ''
+        apiMock.apiUserFileList.mockResolvedValue(okResponse([{id: 1, name: 'a'}], 699))
+    })
+
+    it('pages the search with the shared bar, not the table\'s own footer', async () => {
+        const w = mountField()
+        w.vm.dialog = true
+        await flushPromises()
+        ;(w.vm as any).tab = 'search'
+        await flushPromises()
+
+        expect(document.body.querySelector('.v-data-table-footer')).toBeNull()
+        expect(document.body.querySelector('[data-test="page-range"]')!.textContent).toBe('1-25 / 699')
+
+        ;(document.body.querySelector('[data-test="page-next"]') as HTMLElement).click()
+        await flushPromises()
+
+        expect(apiMock.apiUserFileList.mock.calls.at(-1)![0]).toMatchObject({page: 2, pageSize: 25})
+        w.unmount()
+    })
+})

@@ -47,11 +47,18 @@
                             :items="recipeBookEntries"
                             :headers="tableHeaders"
                             :items-length="itemCount"
+                            :page="tablePage"
+                            :items-per-page="pageSize"
                         >
                             <template #item.action="{item}">
                                 <v-btn :aria-label="$t('Remove')" :title="$t('Remove')" icon="$delete" color="error" @click="removeRecipeFromBook(item)"></v-btn>
                             </template>
 
+                            <!-- paged in place: the footer of the editor is Save -->
+                            <template #bottom>
+                                <pagination-bar :pinned="false" :page="tablePage" :items-length="itemCount" :items-per-page="pageSize"
+                                                @update:page="loadRecipeBookEntries({page: $event, itemsPerPage: pageSize})"></pagination-bar>
+                            </template>
                         </v-data-table-server>
                     </v-tabs-window-item>
                 </v-tabs-window>
@@ -62,6 +69,7 @@
 
 <script setup lang="ts">
 
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import {PropType, ref} from "vue";
 import {ApiApi, Recipe, RecipeBook, RecipeBookEntry, User} from "@/openapi";
 import {VDataTableUpdateOptions} from "@/vuetify";
@@ -94,6 +102,7 @@ const selectedRecipe = ref({} as Recipe)
 
 const tablePage = ref(1)
 const itemCount = ref(0)
+const pageSize = useUserPreferenceStore().deviceSettings.general_tableItemsPerPage
 
 const tableHeaders = [
     {title: t('Name'), key: 'recipeContent.name',},
@@ -191,11 +200,7 @@ function loadRecipeBookEntries(options: VDataTableUpdateOptions) {
         tablePage.value = options.page
     }
 
-    if (options.itemsPerPage != null) {
-        useUserPreferenceStore().deviceSettings.general_tableItemsPerPage = options.itemsPerPage
-    }
-
-    api.apiRecipeBookEntryList({page: options.page, pageSize: options.itemsPerPage, book: editingObj.value.id, makenowBadge: false}).then((r: any) => {
+    api.apiRecipeBookEntryList({page: options.page, pageSize: options.itemsPerPage ?? pageSize, book: editingObj.value.id, makenowBadge: false}).then((r: any) => {
         recipeBookEntries.value = r.results
         itemCount.value = r.count
     }).catch((err: any) => {
