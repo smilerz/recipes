@@ -81,10 +81,10 @@ function mountPageFull() {
 }
 
 describe('RecipeImportPage head', () => {
-    it('has the Import title, without a Back button', () => {
+    it('has the Import title and a Back button', () => {
         const wrapper = mountPageFull()
         expect(wrapper.get('[data-test="page-title"]').text()).toBe('Import')
-        expect(wrapper.find('[data-test="page-back"]').exists()).toBe(false)
+        expect(wrapper.find('[data-test="page-back"]').exists()).toBe(true)
     })
 })
 

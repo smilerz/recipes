@@ -1,7 +1,7 @@
 <template>
     <!-- the head: the title and its actions (the selection bar replaces them in select mode) and the filter bar, in one bar that follows the
          scroll. The filter drawer cannot sit inside it, so it is rendered into the target below. -->
-    <page-header :title="$t('Pantry')" icon="$pantry" :sub-title="mobile ? undefined : $t('PantryHelp')" :show-back="false">
+    <page-header :title="$t('Pantry')" icon="$pantry" :sub-title="mobile ? undefined : $t('PantryHelp')">
         <template #header v-if="selectMode">
             <selection-bar :selected-count="selected.length" :actions="batchActions"
                            @close="exitSelectMode" @select-all="selectAll" @select-none="selected = []"></selection-bar>

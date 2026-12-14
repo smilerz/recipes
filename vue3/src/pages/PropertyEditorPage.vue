@@ -1,5 +1,5 @@
 <template>
-    <page-header :title="$t('Property_Editor')" :show-back="false"></page-header>
+    <page-header :title="$t('Property_Editor')"></page-header>
     <v-container>
         <v-card :loading="recipeLoading || propertyTypesLoading">
             <v-card-text>

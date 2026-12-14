@@ -50,7 +50,7 @@ describe('BooksPage', () => {
         const bar = wrapper.get('.chrome-bar--top')
 
         expect(bar.text()).toContain('Books')
-        expect(bar.find('[data-test="page-back"]').exists()).toBe(false)
+        expect(bar.find('[data-test="page-back"]').exists()).toBe(true)
         expect(bar.find('input').exists()).toBe(true)
         expect(bar.find('.v-btn.bg-success').exists()).toBe(true)
     })

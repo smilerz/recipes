@@ -91,16 +91,8 @@
         </v-navigation-drawer>
 
         <v-bottom-navigation ref="bottomNav" grow class="app-bottom-nav" :class="{'app-bottom-nav--at-edge': bottomNavAtEdge}" :style="bottomNavStyle" @focusin="expandBottomNav" v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode">
-            <v-btn value="recent" :to="{ name: 'StartPage', params: {} }">
-                <v-icon icon="fa-fw fas fa-book "/>
-            </v-btn>
-
-            <v-btn value="favorites" to="/mealplan">
-                <v-icon icon="fa-fw fas fa-calendar-alt"></v-icon>
-            </v-btn>
-
-            <v-btn value="nearby" to="/shopping">
-                <v-icon icon="fa-fw fas fa-shopping-cart"></v-icon>
+            <v-btn v-for="page in BOTTOM_NAV_PAGES" :key="page.route" :value="page.route" :to="{ name: page.route }">
+                <v-icon :icon="page.icon"></v-icon>
             </v-btn>
 
             <v-btn value="nearby">
@@ -137,6 +129,7 @@ import VSnackbarQueued from "@/components/display/VSnackbarQueued.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {computed, nextTick, onMounted, ref, watch} from "vue";
 import {bottomNavOffset, useScrollChrome, showPageBars, pageBottomButtons, pagePeek} from "@/composables/useScrollChrome";
+import {BOTTOM_NAV_PAGES, currentPageName} from "@/utils/bottom_nav";
 import ScrollPeekButton from '@/components/common/ScrollPeekButton.vue'
 import {usePrefersReducedMotion} from "@/composables/usePrefersReducedMotion";
 import {isSpaceAboveLimit} from "@/utils/logic_utils";
@@ -175,6 +168,7 @@ const {isOpen: recipeSettingsOpen} = useRecipeViewSettings()
 
 // a page can say for itself whether its bars step aside; whichever it is, it starts with them shown
 watch(() => route.path, () => {
+    currentPageName.value = route.name as string | undefined
     pagePeek.value = route.meta.peek as boolean | undefined
     showPageBars()
 }, {immediate: true})

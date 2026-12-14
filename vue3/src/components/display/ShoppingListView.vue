@@ -1,7 +1,7 @@
 <template>
     <!-- the head of the page: the tabs (or the selection bar in select mode), and under them the search and filter toolbar and the chips of the
          shopping tab, in one bar that follows the scroll. The embedded list (a meal plan's) has no tabs: only its selection bar is a head. -->
-    <page-header v-if="selectEnabled || props.mealPlanId == undefined" :title="$t('Shopping_list')" icon="$shopping" :show-back="false">
+    <page-header v-if="selectEnabled || props.mealPlanId == undefined" :title="$t('Shopping_list')" icon="$shopping">
         <template #header>
         <!-- on a phone the bar can be wider than the screen: show-arrows only makes the slide group say which side has more
              (its arrow buttons are hidden, and the side with more fades instead) -->

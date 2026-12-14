@@ -1,5 +1,5 @@
 <template>
-        <page-header :show-back="false" :no-header="!selectMode">
+        <page-header :no-header="!selectMode">
             <template #header v-if="selectMode">
                 <SelectionBar
                     :selected-count="selectedItems.length"

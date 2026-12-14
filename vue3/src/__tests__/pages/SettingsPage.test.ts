@@ -53,11 +53,18 @@ describe('SettingsPage', () => {
         expect(w.findComponent(ScrollChromeBar).props('counts')).toBe(false)
     })
 
-    // the page has a title like the others, on a phone and on a desktop
-    it.each([true, false])('has the Settings title (phone: %s)', async (phone) => {
+    // the page has a title and Back like the others, on a phone and on a desktop
+    it.each([true, false])('has the Settings title and Back (phone: %s)', async (phone) => {
         const {wrapper} = await mountAt('/settings', phone)
         expect(wrapper.get('[data-test="page-title"]').text()).toBe('Settings')
+        expect(wrapper.find('[data-test="page-back"]').exists()).toBe(true)
+    })
+
+    // a section on a phone has its own way back, to the menu: the title row must not offer a second one
+    it('has only the way back to the menu on a section on a phone', async () => {
+        const {wrapper} = await mountAt('/settings/account', true)
         expect(wrapper.find('[data-test="page-back"]').exists()).toBe(false)
+        expect(wrapper.find('[data-test="settings-back"]').exists()).toBe(true)
     })
 
     it('shows only the menu on a phone at /settings', async () => {

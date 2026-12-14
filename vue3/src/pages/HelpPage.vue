@@ -1,6 +1,6 @@
 <template>
 
-    <page-header :title="$t('Help')" icon="$help" :show-back="false"></page-header>
+    <page-header :title="$t('Help')" icon="$help"></page-header>
     <v-container height="70vh">
         <v-row height="70vh" >
             <v-col height="70vh">

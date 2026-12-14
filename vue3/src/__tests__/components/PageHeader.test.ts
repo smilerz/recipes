@@ -14,6 +14,7 @@ import {createI18n} from 'vue-i18n'
 const back = vi.spyOn(window.history, 'go').mockImplementation(() => {})
 
 import PageHeader from '@/components/common/PageHeader.vue'
+import {currentPageName} from '@/utils/bottom_nav'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
 function mountHeader(props: Record<string, any> = {}, slots: Record<string, string> = {}) {
@@ -32,6 +33,17 @@ describe('PageHeader', () => {
         expect(w.text()).toContain('2851 foods')
         expect(w.find('.fa-carrot').exists()).toBe(true)
     })
+
+    // the pages with a button of their own in the phone's bottom bar are where you start from: there is nothing to go back to
+    it.each([['StartPage', false], ['MealPlanPage', false], ['ShoppingListPage', false], ['DatabasePage', true], [undefined, true]])(
+        'on %s shows Back: %s', (name, back) => {
+            currentPageName.value = name as string | undefined
+            try {
+                expect(mountHeader().find('[data-test="page-back"]').exists()).toBe(back)
+            } finally {
+                currentPageName.value = undefined
+            }
+        })
 
     it('has a Back button that goes back, unless the page has nothing to go back to', async () => {
         const w = mountHeader()

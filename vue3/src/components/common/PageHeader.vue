@@ -4,8 +4,8 @@
             <v-card v-if="!noHeader" flat rounded="0" class="border-b px-4">
                 <slot name="header">
                     <v-card-text class="d-flex align-center ga-2 py-2">
-                        <v-btn v-if="showBack" data-test="page-back" variant="flat" prepend-icon="fa-solid fa-arrow-left" @click="goBack">{{ $t('Back') }}</v-btn>
-                        <div v-if="title || icon" data-test="page-title" class="d-flex align-center ms-2 flex-grow-1 text-truncate" :class="{'justify-end': showBack}">
+                        <v-btn v-if="hasBack" data-test="page-back" variant="flat" prepend-icon="fa-solid fa-arrow-left" @click="goBack">{{ $t('Back') }}</v-btn>
+                        <div v-if="title || icon" data-test="page-title" class="d-flex align-center ms-2 flex-grow-1 text-truncate" :class="{'justify-end': hasBack}">
                             <v-icon v-if="icon" :icon="icon" size="small" class="me-2"></v-icon>
                             <div class="text-truncate">
                                 <div class="text-title-medium font-weight-medium text-truncate">{{ title }}</div>
@@ -42,7 +42,8 @@
  * scrolls away with the page unless another bar of the page does. Where the page has another bar at the top (Save All, the way back to the
  * settings menu), such a head is no bar at all, so the two do not lie on top of each other.
  */
-import {useSlots} from 'vue'
+import {computed, useSlots} from 'vue'
+import {BOTTOM_NAV_PAGES, currentPageName} from '@/utils/bottom_nav'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 import {pageTopBars} from '@/composables/useScrollChrome'
 
@@ -51,14 +52,14 @@ const props = withDefaults(defineProps<{
     title?: string
     icon?: string
     subTitle?: string
-    /** the Back button; a page with nothing to go back to hides it */
+    /** the Back button. Left unset, a page with a button of its own in the bottom bar has none and every other page does */
     showBack?: boolean
     /** the page shows its title elsewhere (an open description card), so only what is under the title row is here */
     noHeader?: boolean
     /** open: the head also shows the page's description (the `description` slot) and scrolls away with the page instead of pinning */
     expanded?: boolean
 }>(), {
-    showBack: true,
+    showBack: undefined,
     noHeader: false,
     expanded: false,
 })
@@ -67,6 +68,7 @@ const props = withDefaults(defineProps<{
 function goBack() {
     window.history.go(-1)
 }
+const hasBack = computed(() => props.showBack ?? !BOTTOM_NAV_PAGES.some(page => page.route === currentPageName.value))
 const slots = useSlots()
 // read at every render: a page can give or take a slot (the chips) while it is shown
 const pinned = () => !!(slots.search || slots.toolbar || slots.chips)

@@ -1,5 +1,5 @@
 <template>
-    <page-header :title="$t('Households')" :icon="THousehold.icon" :show-back="false"></page-header>
+    <page-header :title="$t('Households')" :icon="THousehold.icon"></page-header>
     <v-container>
         <v-card>
             <v-card-text class="text-body-large">

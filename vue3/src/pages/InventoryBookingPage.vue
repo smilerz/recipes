@@ -1,5 +1,5 @@
 <template>
-    <page-header :title="$t('InventoryBooking')" icon="fa-solid fa-boxes-stacked" :show-back="false">
+    <page-header :title="$t('InventoryBooking')" icon="fa-solid fa-boxes-stacked">
         <template #actions>
             <v-btn :aria-label="$t('Pantry')" :title="$t('Pantry')" icon="$pantry" color="success" size="small" :to="{name: 'PantryPage'}"></v-btn>
         </template>

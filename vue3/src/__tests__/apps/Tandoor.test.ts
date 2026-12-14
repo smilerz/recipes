@@ -16,6 +16,7 @@ import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { makeUserPreference, makeSpace } from '@/__tests__/factories'
 import { makePageScroller, removeScroller, scrollTo } from '@/__tests__/scrollContainer'
 import { setTestDisplay } from '@/__tests__/testDisplay'
+import { BOTTOM_NAV_PAGES, currentPageName } from '@/utils/bottom_nav'
 
 // Must be a real Vue ref so the template's `!mobile`/`mobile` auto-unwrap works -
 // a plain {value} object stays truthy regardless of its value.
@@ -192,6 +193,18 @@ describe('Tandoor bottom navigation on a phone', () => {
         await flushPromises()
         return bar
     }
+
+    // one list draws the bar and says which pages have no Back
+    it('has a button for each page of its list, then the menu, and tells the pages where they are', async () => {
+        const wrapper = await mountPage()
+        const links = wrapper.findAll('.v-bottom-navigation a').map(a => a.attributes('href'))
+        expect(links).toEqual(['/', '/mealplan', '/shopping'])
+        expect(wrapper.findAll('.v-bottom-navigation .v-btn')).toHaveLength(BOTTOM_NAV_PAGES.length + 1)
+
+        await wrapper.vm.$router.push('/shopping')
+        await flushPromises()
+        expect(currentPageName.value).toBe('ShoppingListPage')
+    })
 
     it('stays on a page with nothing in its header or footer', async () => {
         const wrapper = await mountPage()
