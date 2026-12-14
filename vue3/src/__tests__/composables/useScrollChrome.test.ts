@@ -56,6 +56,25 @@ describe('useScrollChrome', () => {
         expect(chrome.divider.value).toBe(false)
     })
 
+    // with little to scroll, a bar stepping aside gains almost nothing and only leaves a button in the way
+    it.each(['top', 'bottom'] as const)('keeps a %s bar when there is 200px or less to scroll', async edge => {
+        makeScroller({scrollHeight: 700, clientHeight: 500})
+        const {chrome} = mountChrome(edge)
+        await scrollTo(60)
+        await scrollTo(120)
+        expect(chrome.hidden.value).toBe(0)
+        expect(chrome.collapsed.value).toBe(false)
+        // the content still passes under the bar, so it is still divided from it
+        expect(chrome.divider.value).toBe(true)
+    })
+
+    it('lets a bar step aside once there is more than that to scroll', async () => {
+        makeScroller({scrollHeight: 701, clientHeight: 500})
+        const {chrome} = mountChrome('top')
+        await scrollTo(120)
+        expect(chrome.collapsed.value).toBe(true)
+    })
+
     it('hides by exactly the distance scrolled, in the middle of the content', async () => {
         makeScroller()
         const header = mountChrome('top')

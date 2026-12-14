@@ -2,6 +2,8 @@ import {onScopeDispose, computed, InjectionKey, MaybeRefOrGetter, onBeforeUnmoun
 
 /** distance in px from an edge of the content that still counts as being at that edge */
 const EDGE_TOLERANCE = 4
+/** px there has to be to scroll before a bar steps aside: with less, hiding it gains almost nothing (about a quarter of a phone screen) */
+export const MIN_SCROLL_TO_HIDE = 200
 /** a container (a dialog, a page) that owns the scrolling element provides it under this key, so the bars inside need not search for it */
 export const SCROLL_CHROME_SCROLLER_KEY: InjectionKey<Ref<HTMLElement | null>> = Symbol('scrollChromeScroller')
 
@@ -156,7 +158,7 @@ export function useScrollChrome(
         }
 
         run = Math.sign(delta) === Math.sign(run) ? run + delta : delta
-        if (!toValue(collapsible) || !overflowing.value || atEdge.value) {
+        if (!toValue(collapsible) || element.scrollHeight - element.clientHeight <= MIN_SCROLL_TO_HIDE || atEdge.value) {
             // at its own edge a bar is fully shown, at once: it is where the content leaves room for it, so there is nothing to slide into
             clearTimers()
             settling.value = false
