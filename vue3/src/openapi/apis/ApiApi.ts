@@ -1101,6 +1101,7 @@ export interface ApiInventoryEntryListRequest {
     inventoryLocationId?: number;
     page?: number;
     pageSize?: number;
+    pantryOrdering?: ApiInventoryEntryListPantryOrderingEnum;
     query?: string;
     supermarketCategory?: number;
 }
@@ -7874,6 +7875,10 @@ export class ApiApi extends runtime.BaseAPI {
 
         if (requestParameters['pageSize'] != null) {
             queryParameters['page_size'] = requestParameters['pageSize'];
+        }
+
+        if (requestParameters['pantryOrdering'] != null) {
+            queryParameters['pantry_ordering'] = requestParameters['pantryOrdering'];
         }
 
         if (requestParameters['query'] != null) {
@@ -20423,6 +20428,21 @@ export const ApiCustomFilterListTypeEnum = {
     Recipe: 'RECIPE'
 } as const;
 export type ApiCustomFilterListTypeEnum = typeof ApiCustomFilterListTypeEnum[keyof typeof ApiCustomFilterListTypeEnum];
+/**
+ * @export
+ */
+export const ApiInventoryEntryListPantryOrderingEnum = {
+    Amount: '-amount',
+    Expires: '-expires',
+    Location: '-location',
+    Name: '-name',
+    Amount2: 'amount',
+    Default: 'default',
+    Expires2: 'expires',
+    Location2: 'location',
+    Name2: 'name'
+} as const;
+export type ApiInventoryEntryListPantryOrderingEnum = typeof ApiInventoryEntryListPantryOrderingEnum[keyof typeof ApiInventoryEntryListPantryOrderingEnum];
 /**
  * @export
  */

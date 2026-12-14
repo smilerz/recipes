@@ -29,7 +29,8 @@ from django.core.exceptions import FieldError, ValidationError
 from django.core.files import File
 from django.core.files.base import ContentFile
 from django.db import DEFAULT_DB_ALIAS, transaction
-from django.db.models import Case, Count, Exists, F, OuterRef, ProtectedError, Q, Subquery, Value, When, QuerySet
+from django.db.models import Case, Count, DateField, Exists, F, OuterRef, ProtectedError, Q, Subquery, Value, When, QuerySet
+from django.db.models import IntegerField as DjangoIntegerField
 from django.db.models import Prefetch
 from django.db.models.fields import BooleanField
 from django.db.models.fields.related import ForeignObjectRel
@@ -997,9 +998,14 @@ class InventoryLocationViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMix
     OpenApiParameter(name='supermarket_category', description=_('Filter entries by the food\'s supermarket category id.'), type=int),
     OpenApiParameter(name='expired', description=_('Filter entries that are (true) / are not (false) past their expiry date.'), type=bool),
     OpenApiParameter(name='expiring_soon', description=_('Filter entries expiring from today up to this many days ahead.'), type=int),
+    OpenApiParameter(name='pantry_ordering', description=_('Order as the pantry page shows entries: expired, expiring soon, then the rest, each by this column.'),
+                     type=str, enum=['default', 'name', '-name', 'amount', '-amount', 'location', '-location', 'expires', '-expires']),
 ]))
 class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing):
     queryset = InventoryEntry.objects
+    # the pantry page's "expiring soon" group, as utils/pantry_utils.ts EXPIRING_SOON_DAYS
+    PANTRY_EXPIRING_SOON_DAYS = 5
+    PANTRY_ORDERINGS = ('default', 'name', '-name', 'amount', '-amount', 'location', '-location', 'expires', '-expires')
     serializer_class = InventoryEntrySerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
@@ -1037,8 +1043,36 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
 
             queryset = self._apply_discovery_filters(queryset)
 
+        ordering = self.request.query_params.get('pantry_ordering')
+        if ordering in self.PANTRY_ORDERINGS:
+            return self._order_for_pantry(queryset, ordering)
         queryset = queryset.order_by('expires')
         return queryset
+
+    def _order_for_pantry(self, queryset, ordering):
+        """The order the pantry page shows: expired, then expiring soon, then the rest, so a page never jumps between the groups.
+        Within a group by the chosen column; by default soonest expiry first, and the rest by name."""
+        today = timezone.localdate()
+        queryset = queryset.annotate(
+            # a frozen lot whose food has no frozen shelf life has no live date, whatever it still carries
+            live_expires=Case(
+                When(inventory_location__is_freezer=True, food__shelf_life_days_frozen__isnull=True, then=Value(None)),
+                default=F('expires'), output_field=DateField()),
+        ).annotate(
+            pantry_group=Case(
+                When(live_expires__lte=today, then=Value(0)),
+                When(live_expires__lte=today + datetime.timedelta(days=self.PANTRY_EXPIRING_SOON_DAYS), then=Value(1)),
+                default=Value(2), output_field=DjangoIntegerField()),
+        )
+        name = Lower('food__name')
+        if ordering == 'default':
+            columns = [Case(When(pantry_group=2, then=Value(None)), default=F('live_expires'), output_field=DateField()).asc(), name.asc()]
+        else:
+            column = {'name': name, 'amount': F('amount'), 'location': Lower('inventory_location__name'), 'expires': F('live_expires')}[ordering.lstrip('-')]
+            direction = 'desc' if ordering.startswith('-') else 'asc'
+            # equal values go by name, in the same direction
+            columns = [getattr(column, direction)(), getattr(name, direction)()]
+        return queryset.order_by('pantry_group', *columns, 'id')
 
     def _filter_by_food(self, queryset):
         """food_id / food_ids / query narrow the lots to those foods; include_children widens that

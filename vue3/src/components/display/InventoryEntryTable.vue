@@ -92,7 +92,7 @@ import LotSummary from "@/components/display/LotSummary.vue"
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
 
 import {ApiApi, ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
-import {computed, PropType, ref, watch} from "vue";
+import {computed, onMounted, PropType, ref, watch} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import InventoryEntryLogDialog from "@/components/dialogs/InventoryEntryLogDialog.vue";
@@ -102,6 +102,7 @@ import PantryBookingDialog from "@/components/dialogs/PantryBookingDialog.vue";
 import {expiryColor, expiryDateLabel, expiryStatus, inventoryListParams, pantryGroup, type PantrySortKey, effectiveExpires} from "@/utils/pantry_utils.ts";
 import {ErrorMessageType, MessageType, StructuredMessage, useMessageStore} from "@/stores/MessageStore.ts";
 import {useShoppingActions} from "@/composables/useShoppingActions";
+import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 
 const {t} = useI18n()
 const {mobile} = useDisplay()
@@ -126,9 +127,15 @@ function toggleSelected(item: InventoryEntry, checked: boolean | null) {
     emit('update:selected', checked ? [...others, item] : others)
 }
 
+/** ticks this page's lots, keeping what was ticked on other pages */
 function selectAll() {
-    emit('update:selected', [...items.value])
+    emit('update:selected', [...props.selected.filter(s => !items.value.some(i => i.id === s.id)), ...items.value])
 }
+
+/** the page shown and how many lots there are in all; the host draws the paging bar from them */
+const page = defineModel<number>('page', {default: 1})
+const itemCount = defineModel<number>('itemCount', {default: 0})
+const pageSize = useUserPreferenceStore().deviceSettings.general_tableItemsPerPage
 
 const now = new Date()
 const items = ref<InventoryEntry[]>([])
@@ -295,18 +302,35 @@ async function countUnstockedMatches() {
 
 function load() {
     loading.value = true
-    const parameters = inventoryListParams({food: props.food, inventoryLocation: props.inventoryLocation, query: props.query, filters: props.filters})
+    const parameters: ApiInventoryEntryListRequest = {
+        ...inventoryListParams({food: props.food, inventoryLocation: props.inventoryLocation, query: props.query, filters: props.filters}),
+        page: page.value,
+        pageSize,
+        pantryOrdering: sortField.value ? `${sortDescending.value ? '-' : ''}${sortField.value}` : 'default',
+    }
     new ApiApi().apiInventoryEntryList(parameters).then(async (r) => {
         items.value = r.results ?? []
+        itemCount.value = r.count
         await countUnstockedMatches()
     }).catch((err) => {
+        // the last lot of the last page was used up or moved: that page is gone
+        if (err.response?.status === 404 && page.value > 1) {
+            page.value -= 1
+            return
+        }
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }).finally(() => {
         loading.value = false
     })
 }
 
-watch(props, () => load(), {immediate: true})
+// a different list or order starts at its first page
+watch(() => JSON.stringify([props.food?.id, props.inventoryLocation?.id, props.query, props.filters, sortField.value, sortDescending.value]), () => {
+    if (page.value === 1) load()
+    else page.value = 1
+})
+watch(page, () => load())
+onMounted(() => load())
 
 defineExpose({load, selectAll})
 </script>

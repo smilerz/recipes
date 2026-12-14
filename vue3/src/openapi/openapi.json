@@ -3767,6 +3767,22 @@ paths:
         schema:
           type: integer
       - in: query
+        name: pantry_ordering
+        schema:
+          type: string
+          enum:
+          - -amount
+          - -expires
+          - -location
+          - -name
+          - amount
+          - default
+          - expires
+          - location
+          - name
+        description: 'Order as the pantry page shows entries: expired, expiring soon,
+          then the rest, each by this column.'
+      - in: query
         name: query
         schema:
           type: string

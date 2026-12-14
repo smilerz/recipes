@@ -511,7 +511,6 @@ export function pantryJarState(inInventory: boolean, earliestExpiry: Date | null
 
 
 /** Every pantry lot in one call — the grouped view does its own sectioning, no server pagination. */
-const PANTRY_PAGE_SIZE = 500
 
 /**
  * List-request params for the pantry table. A picked food or a search query also pulls in child
@@ -526,7 +525,7 @@ export function inventoryListParams(
         filters?: Partial<ApiInventoryEntryListRequest>,
     },
 ): ApiInventoryEntryListRequest {
-    const params: ApiInventoryEntryListRequest = {pageSize: PANTRY_PAGE_SIZE}
+    const params: ApiInventoryEntryListRequest = {}
     for (const [key, value] of Object.entries(filters ?? {})) {
         if (value !== undefined) (params as Record<string, unknown>)[key] = value
     }

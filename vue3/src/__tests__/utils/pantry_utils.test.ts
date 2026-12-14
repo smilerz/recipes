@@ -588,28 +588,28 @@ describe('groupUseUpRowsByRecipe', () => {
 
 describe('inventoryListParams', () => {
     it('always asks for the whole pantry in one page', () => {
-        expect(inventoryListParams({})).toEqual({pageSize: 500})
+        expect(inventoryListParams({})).toEqual({})
     })
 
     it('a picked food filters by that food and includes its children', () => {
-        expect(inventoryListParams({food: {id: 7}})).toEqual({pageSize: 500, foodId: 7, includeChildren: true})
+        expect(inventoryListParams({food: {id: 7}})).toEqual({foodId: 7, includeChildren: true})
     })
 
     it('a search query filters by name and includes children of the matches', () => {
-        expect(inventoryListParams({query: 'dairy'})).toEqual({pageSize: 500, query: 'dairy', includeChildren: true})
+        expect(inventoryListParams({query: 'dairy'})).toEqual({query: 'dairy', includeChildren: true})
     })
 
     it('a blank query is not sent', () => {
-        expect(inventoryListParams({query: '   '})).toEqual({pageSize: 500})
+        expect(inventoryListParams({query: '   '})).toEqual({})
     })
 
     it('a picked location filters by that location', () => {
-        expect(inventoryListParams({inventoryLocation: {id: 3}})).toEqual({pageSize: 500, inventoryLocationId: 3})
+        expect(inventoryListParams({inventoryLocation: {id: 3}})).toEqual({inventoryLocationId: 3})
     })
 
     it('passes discovery filters through and drops undefined ones', () => {
         expect(inventoryListParams({filters: {expired: true, inShoppingList: false, hasRecipe: undefined, expiringSoon: 3}}))
-            .toEqual({pageSize: 500, expired: true, inShoppingList: false, expiringSoon: 3})
+            .toEqual({expired: true, inShoppingList: false, expiringSoon: 3})
     })
 })
 
@@ -653,7 +653,7 @@ describe('editing an expiry date', () => {
 
 describe('inventoryListParams — Food chosen in the filter drawer', () => {
     it('includes the food\'s children, so picking a parent shows what is under it', () => {
-        expect(inventoryListParams({filters: {foodId: 7}})).toEqual({pageSize: 500, foodId: 7, includeChildren: true})
+        expect(inventoryListParams({filters: {foodId: 7}})).toEqual({foodId: 7, includeChildren: true})
     })
 
     it('does not ask for children when no food is chosen', () => {

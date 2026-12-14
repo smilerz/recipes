@@ -10,8 +10,14 @@ import {createI18n} from 'vue-i18n'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
+// the preference store watches the address for print mode
+vi.mock('@vueuse/router', async () => {
+    const {ref} = await import('vue')
+    return {useRouteQuery: (_key: string, value: any) => ref(value)}
+})
 vi.mock('vue-router', () => ({
     useRoute: () => ({query: {}}),
+    useRouter: () => ({push: () => Promise.resolve()}),
 }))
 vi.mock('vue-i18n', async (importOriginal) => ({
     ...(await importOriginal<typeof import('vue-i18n')>()),
@@ -46,7 +52,7 @@ function mountPage() {
             plugins: [pinia, i18n],
             stubs: {
                 'model-select': {name: 'ModelSelect', props: ['model'], template: '<div/>'},
-                'inventory-entry-table': {name: 'InventoryEntryTable', props: ['food', 'inventoryLocation', 'query', 'filters', 'selectMode', 'selected', 'sortField', 'sortDescending'], template: '<div/>', methods: {load: tableLoad, selectAll}},
+                'inventory-entry-table': {name: 'InventoryEntryTable', props: ['food', 'inventoryLocation', 'query', 'filters', 'selectMode', 'selected', 'sortField', 'sortDescending', 'page', 'itemCount'], template: '<div/>', methods: {load: tableLoad, selectAll}},
                 'pantry-filter-bar': {name: 'PantryFilterBar', props: ['selectMode', 'inventoryLocation', 'sortField', 'sortDescending'], template: '<div/>'},
                 'pantry-batch-dialog': {name: 'PantryBatchDialog', props: ['modelValue', 'mode', 'count'], template: '<div/>'},
                 'pantry-booking-dialog': {name: 'PantryBookingDialog', props: ['modelValue', 'bookingMode'], template: '<div/>'},
@@ -494,6 +500,23 @@ describe('PantryPage — the toolbar and the table share location and sort', () 
         table(w).vm.$emit('update:sortField', 'name')
         await flushPromises()
         expect(bar(w).props('sortField')).toBe('name')
+        w.unmount()
+    })
+})
+
+describe('PantryPage paging', () => {
+    it('pages the entries from the footer of the page', async () => {
+        setActivePinia(createPinia())
+        const w = mountPage()
+        await flushPromises()
+        const table = w.findComponent({name: 'InventoryEntryTable'})
+        table.vm.$emit('update:itemCount', 25)
+        await flushPromises()
+        expect(w.find('.chrome-bar--bottom [data-test="page-range"]').text()).toBe('1-10 / 25')
+
+        await w.get('[data-test="page-next"]').trigger('click')
+
+        expect(table.props('page')).toBe(2)
         w.unmount()
     })
 })

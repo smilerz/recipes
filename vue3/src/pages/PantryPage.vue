@@ -47,7 +47,7 @@
             <v-card-text>
                 <inventory-entry-table ref="entryTable" class="mt-2" :inventory-location="inventoryLocation" :query="query" :filters="filters"
                                        :select-mode="selectMode" v-model:selected="selected" v-model:sort-field="sortField"
-                                       v-model:sort-descending="sortDescending"></inventory-entry-table>
+                                       v-model:sort-descending="sortDescending" v-model:page="page" v-model:item-count="itemCount"></inventory-entry-table>
             </v-card-text>
         </v-card>
 
@@ -59,10 +59,15 @@
         <use-up-dialog ref="useUpDialog" @used="entryTable?.load()"></use-up-dialog>
         <inventory-quick-add-dialog ref="quickAddDialog"></inventory-quick-add-dialog>
     </v-container>
+
+    <!-- outside the page column, like the head, so it spans the screen -->
+    <pagination-bar v-model:page="page" :items-length="itemCount" :items-per-page="pageSize"></pagination-bar>
 </template>
 
 <script setup lang="ts">
 
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import InventoryEntryTable from "@/components/display/InventoryEntryTable.vue";
 import PantryFilterBar from "@/components/display/PantryFilterBar.vue";
 import PageHeader from "@/components/common/PageHeader.vue";
@@ -92,6 +97,9 @@ const sortField = ref<PantrySortKey | null>(null)
 const sortDescending = ref(false)
 const query = ref('')
 const filters = ref<Partial<ApiInventoryEntryListRequest>>({})
+const page = ref(1)
+const itemCount = ref(0)
+const pageSize = useUserPreferenceStore().deviceSettings.general_tableItemsPerPage
 const entryTable = ref<InstanceType<typeof InventoryEntryTable> | null>(null)
 const stockUpDialog = ref<InstanceType<typeof StockUpDialog> | null>(null)
 const useUpDialog = ref<InstanceType<typeof UseUpDialog> | null>(null)
