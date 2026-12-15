@@ -126,8 +126,8 @@
                 </div>
 
                 <list-toolbar v-if="props.mealPlanId != undefined" v-model:query="query" :disable-search="!searchVisible" :has-filters="props.mealPlanId == undefined" has-multi-select :select-mode="selectEnabled"
-                              :active-filter-count="shoppingFilters.activeFilterCount.value" :show-reset="hasActiveSearchState"
-                              @toggle-select="toggleSelectMode" @open-filters="openDrawer('filters')" @open-settings="openDrawer('settings')" @reset="resetSearchAndFilters"></list-toolbar>
+                              :active-filter-count="shoppingFilters.activeFilterCount.value"
+                              @toggle-select="toggleSelectMode" @open-filters="openDrawer('filters')" @open-settings="openDrawer('settings')"></list-toolbar>
 
                 <tabbed-drawer v-if="props.mealPlanId == undefined" v-model="drawerOpen" v-model:active-tab="drawerTab" v-model:pinned="shoppingSettings.isPinned.value" :tabs="DRAWER_TABS">
                     <template #filters>

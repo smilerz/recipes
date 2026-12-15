@@ -605,6 +605,15 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
+        // Reset is with the chips everywhere; the embedded list has no chips, and its search field clears itself
+        it('has no Reset in the embedded meal plan list\'s toolbar either', async () => {
+            const w = await mountWithList({mealPlanId: 42})
+            w.findComponent(ListToolbar).vm.$emit('update:query', 'milk')
+            await flushPromises()
+
+            expect(w.findComponent(ListToolbar).props('showReset')).toBe(false)
+        })
+
         // the tabs and, on the shopping tab, the toolbar are one bar that follows the scroll; the embedded meal plan list has no head
         it('has the tabs and the toolbar in one bar on the page', async () => {
             const w = await mountWithList()
