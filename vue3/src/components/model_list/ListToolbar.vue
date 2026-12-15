@@ -50,18 +50,6 @@
         </slot>
 
         <div class="model-list-toolbar-right">
-            <v-btn
-                v-if="showReset"
-                icon
-                variant="text"
-                size="small"
-                :aria-label="$t('Reset')"
-                @click="emit('reset')"
-            >
-                <v-icon>fa-solid fa-arrow-rotate-left</v-icon>
-                <v-tooltip activator="parent" :text="$t('Reset')" location="top" :open-delay="400" />
-            </v-btn>
-
             <sort-menu-button
                 v-if="sortOptions.length > 0"
                 :options="sortOptions"
@@ -93,17 +81,6 @@
 
     <div v-else>
         <horizontal-scroll-row class="model-list-toolbar-carousel mb-1" role="toolbar" :aria-label="$t('Actions')">
-            <v-btn
-                v-if="showReset"
-                variant="text"
-                size="large"
-                prepend-icon="fa-solid fa-arrow-rotate-left"
-                class="text-none flex-shrink-0"
-                @click="emit('reset')"
-            >
-                {{ $t('Reset') }}
-            </v-btn>
-
             <v-btn
                 v-if="hasFilters"
                 variant="text"
@@ -200,7 +177,6 @@ const props = withDefaults(defineProps<{
     activeFilterCount?: number
     hasMultiSelect?: boolean
     selectMode?: boolean
-    showReset?: boolean
     disableSearch?: boolean
 }>(), {
     query: '',
@@ -211,7 +187,6 @@ const props = withDefaults(defineProps<{
     activeFilterCount: 0,
     hasMultiSelect: false,
     selectMode: false,
-    showReset: false,
     disableSearch: false,
 })
 
@@ -221,7 +196,6 @@ const emit = defineEmits<{
     'open-filters': []
     'open-settings': []
     'toggle-select': []
-    'reset': []
 }>()
 
 // the one debounce of typed searches (see useDebouncedSearch); the page's query is what the box starts from and follows

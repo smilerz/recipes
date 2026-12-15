@@ -36,7 +36,6 @@ function mountToolbar(props: Record<string, any> = {}) {
         props: {
             hasFilters: true,
             hasMultiSelect: true,
-            showReset: true,
             sortOptions: [{key: 'name', labelKey: 'Name'}],
             ...props,
         },

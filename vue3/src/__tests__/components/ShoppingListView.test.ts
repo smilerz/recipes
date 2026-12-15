@@ -595,7 +595,7 @@ describe('ShoppingListView', () => {
             ;(w.vm as any).shoppingFilters.setFilter('category', '3')
             await flushPromises()
             expect(w.findComponent('.stub-filter-chips').attributes('show-reset')).toBe('true')
-            expect(w.findComponent(ListToolbar).props('showReset')).toBe(false)
+            expect(w.findComponent(ListToolbar).text()).not.toContain('Reset')
 
             ;(w.findComponent('.stub-filter-chips') as any).vm.$emit('reset')
             await flushPromises()
@@ -611,7 +611,7 @@ describe('ShoppingListView', () => {
             w.findComponent(ListToolbar).vm.$emit('update:query', 'milk')
             await flushPromises()
 
-            expect(w.findComponent(ListToolbar).props('showReset')).toBe(false)
+            expect(w.findComponent(ListToolbar).text()).not.toContain('Reset')
         })
 
         // the tabs and, on the shopping tab, the toolbar are one bar that follows the scroll; the embedded meal plan list has no head
