@@ -69,7 +69,7 @@
                 <v-btn color="error" class="mt-4 mr-2" :disabled="!acknowledged" :loading="restoring" @click="confirmRestore()" data-test="restore-confirm-btn">
                     {{ $t('Restore') }}
                 </v-btn>
-                <v-btn variant="text" class="mt-4" @click="cancelRestore()">{{ $t('Cancel') }}</v-btn>
+                <v-btn variant="tonal" class="mt-4" @click="cancelRestore()">{{ $t('Cancel') }}</v-btn>
             </template>
 
             <template v-else>

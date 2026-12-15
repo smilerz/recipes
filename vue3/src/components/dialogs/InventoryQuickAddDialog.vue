@@ -87,7 +87,7 @@
         <expiry-preset-dialog v-model="freezerDialog" v-model:date="freezerDate" />
 
         <template #actions>
-            <v-btn variant="text" @click="isManageMode ? closeManage() : cancel()">
+            <v-btn variant="tonal" @click="isManageMode ? closeManage() : cancel()">
                 {{ $t(isManageMode ? 'Close' : 'Cancel') }}
             </v-btn>
             <v-btn
