@@ -4,7 +4,7 @@
         <div ref="inner" class="chrome-bar__inner" :style="innerStyle">
             <slot></slot>
         </div>
-        <scroll-peek-button v-if="collapsible" aria-expanded="false" :edge="props.edge" :shown="collapsed" @click="open"></scroll-peek-button>
+        <scroll-peek-button v-if="collapsible" aria-expanded="false" :edge="props.edge" :shown="peekShown" @click="open"></scroll-peek-button>
     </div>
 </template>
 
@@ -61,8 +61,10 @@ watch(inner, element => {
 }, {flush: 'post'})
 onBeforeUnmount(() => heightObserver?.disconnect())
 const providedPeek = inject(SCROLL_CHROME_PEEK_KEY, undefined)
-const {hidden, collapsed, enabled, divider, expand, hideNow, ignoreNextScroll, onPage, atEdge} = useScrollChrome(root, props.edge, collapsible, providedScroller, () => height.value,
+const {hidden, collapsed, enabled, divider, expand, hideNow, ignoreNextScroll, onPage, atEdge, bottomBarOnScreen} = useScrollChrome(root, props.edge, collapsible, providedScroller, () => height.value,
     {counts: () => props.counts, peek: () => providedPeek?.value})
+// one small button brings every bar back: the one at the bottom, within reach of a thumb. A header has its own only where there is no bar below
+const peekShown = computed(() => collapsed.value && (props.edge === 'bottom' || !bottomBarOnScreen.value))
 // a bar that does not count stays where the content puts it unless the screen's bars are stepping aside
 const isStatic = computed(() => !props.counts && !(collapsible.value && enabled.value))
 // a page's bottom bar sits on the app's navigation, so it follows it down

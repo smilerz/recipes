@@ -41,6 +41,7 @@ function findScrollParent(element: HTMLElement): HTMLElement | null {
 }
 
 interface Member {
+    edge: 'top' | 'bottom'
     /** whether the bar holds something worth getting out of the way: the others only move along */
     counts: () => boolean
     peek: () => boolean | undefined
@@ -57,6 +58,8 @@ function createScrollSwitch(element: HTMLElement, isPage: boolean) {
     const room = ref(0)
     const atTop = ref(true)
     const atBottom = ref(false)
+    /** whether a bar sits at the bottom of this screen: its small button is the one way back for every bar, a header's own is then not needed */
+    const hasBottomBar = computed(() => [...members].some(member => member.edge === 'bottom'))
 
     let lastTop = element.scrollTop
     // how far the scrolling has gone in the direction it is going now (negative up)
@@ -162,7 +165,7 @@ function createScrollSwitch(element: HTMLElement, isPage: boolean) {
         clearTimeout(ignoreTimer)
     }
 
-    return {members, away, room, atTop, atBottom, enabled, measure, show, hide, ignoreNextScroll, dispose}
+    return {members, away, room, atTop, atBottom, hasBottomBar, enabled, measure, show, hide, ignoreNextScroll, dispose}
 }
 
 type ScrollSwitch = ReturnType<typeof createScrollSwitch>
@@ -192,7 +195,7 @@ export function showPageBars() {
  * @param travel how many px the bar has to move to be out of sight (its height); unknown (before layout, jsdom) it is 1px
  * @param options counts: whether the bar holds something worth getting out of the way (a bar with only Back, or the app's navigation,
  *   only moves along); peek: the screen's own say in whether its bars step aside (for a page, `pagePeek` is used)
- * @returns hidden how many px the bar is out of sight, collapsed whether it is out of sight, enabled whether the bars of the screen step
+ * @returns bottomBarOnScreen whether a bar at the bottom of the same screen offers the way back, hidden how many px the bar is out of sight, collapsed whether it is out of sight, enabled whether the bars of the screen step
  *   aside, divider whether content has scrolled away from the bar, expand to bring the bars back, ignoreNextScroll for a scroll the page
  *   makes itself, onPage whether the page itself scrolls, atEdge whether the bar is at its own edge
  */
@@ -210,6 +213,7 @@ export function useScrollChrome(
     let scroller: HTMLElement | null = null
 
     const member: Member = {
+        edge,
         counts: () => toValue(options.counts) ?? true,
         peek: () => toValue(options.peek),
     }
@@ -221,6 +225,7 @@ export function useScrollChrome(
         if (!current.value) return edge === 'top'
         return edge === 'top' ? current.value.atTop.value : current.value.atBottom.value
     })
+    const bottomBarOnScreen = computed(() => current.value?.hasBottomBar.value ?? false)
     const divider = computed(() => !!current.value && current.value.room.value > 1 && !atEdge.value)
 
     function leave() {
@@ -291,5 +296,5 @@ export function useScrollChrome(
         current.value?.show()
     }
 
-    return {hidden, collapsed, enabled, divider, expand, hideNow, ignoreNextScroll, onPage, atEdge}
+    return {hidden, collapsed, enabled, divider, expand, hideNow, ignoreNextScroll, onPage, atEdge, bottomBarOnScreen}
 }

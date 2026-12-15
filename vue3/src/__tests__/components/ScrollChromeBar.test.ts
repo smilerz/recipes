@@ -3,7 +3,7 @@
  * one small button while the content scrolls away from it, on desktop it stays put and only gains a divider.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
-import {nextTick, ref} from 'vue'
+import {defineComponent, h, nextTick, ref} from 'vue'
 import {mount} from '@vue/test-utils'
 import {ignorePageScrolls, SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
 import {createI18n} from 'vue-i18n'
@@ -243,6 +243,48 @@ describe('ScrollChromeBar', () => {
             expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
             await scrollTo(500)
             expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        })
+    })
+
+    // two buttons that do the same thing are one too many: with a footer on the screen it is the one way back, and brings every bar with it
+    describe('on mobile with a header and a footer', () => {
+        beforeEach(() => setTestDisplay(MOBILE))
+
+        function mountBoth(edges: Array<'top' | 'bottom'>) {
+            const Both = defineComponent({render: () => h('div', edges.map(edge => h(ScrollChromeBar, {edge}, () => h('span', edge))))})
+            return mount(Both, {
+                attachTo: scrollerHost(),
+                global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})]},
+            })
+        }
+        const shownButtons = (w: ReturnType<typeof mountBoth>) => w.findAll('.chrome-bar__compact.scroll-peek--shown')
+        const bar = (w: ReturnType<typeof mountBoth>, edge: string) => w.get(`.chrome-bar--${edge}`)
+
+        it('leaves one button, at the bottom, when the bars have stepped aside', async () => {
+            const w = mountBoth(['top', 'bottom'])
+            await scrollTo(200)
+
+            expect(bar(w, 'top').classes()).toContain('chrome-bar--collapsed')
+            expect(shownButtons(w)).toHaveLength(1)
+            expect(bar(w, 'bottom').find('.chrome-bar__compact.scroll-peek--shown').exists()).toBe(true)
+        })
+
+        it('brings both bars back with that button', async () => {
+            const w = mountBoth(['top', 'bottom'])
+            await scrollTo(200)
+
+            await bar(w, 'bottom').get('.chrome-bar__compact').trigger('click')
+
+            expect(bar(w, 'top').classes()).not.toContain('chrome-bar--collapsed')
+            expect(bar(w, 'bottom').classes()).not.toContain('chrome-bar--collapsed')
+        })
+
+        it('keeps the header\'s own button when there is no footer to bring it back', async () => {
+            const w = mountBoth(['top'])
+            await scrollTo(200)
+
+            expect(shownButtons(w)).toHaveLength(1)
+            expect(bar(w, 'top').find('.chrome-bar__compact.scroll-peek--shown').exists()).toBe(true)
         })
     })
 
