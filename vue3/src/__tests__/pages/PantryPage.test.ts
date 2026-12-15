@@ -45,7 +45,7 @@ vi.mock('@/stores/MessageStore', async (imp) => ({
 import {VListItem} from 'vuetify/components'
 import PantryPage from '@/pages/PantryPage.vue'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
-import {makeHousehold, makeSpace, makeUserSpace} from '@/__tests__/factories'
+import {makeHousehold, makeSpace, makeUser, makeUserPreference, makeUserSpace} from '@/__tests__/factories'
 
 function mountPage() {
     const pinia = createPinia()
@@ -71,10 +71,11 @@ function mountPage() {
 describe('PantryPage without a household', () => {
     beforeEach(() => routerPush.mockClear())
 
-    async function mountFor(household: unknown) {
+    async function mountFor(household: unknown, owner = true) {
         const w = mountPage()
         const store = useUserPreferenceStore()
-        store.activeSpace = makeSpace({id: 1}) as any
+        store.userSettings = makeUserPreference({user: makeUser({id: 7})}) as any
+        store.activeSpace = makeSpace({id: 1, createdBy: makeUser({id: owner ? 7 : 8})}) as any
         store.userSpaces = [makeUserSpace({space: 1, household: household as any})]
         await flushPromises()
         return w
@@ -91,6 +92,15 @@ describe('PantryPage without a household', () => {
         await w.get('[data-test="pantry-setup-household"]').trigger('click')
 
         expect(routerPush).toHaveBeenCalledWith({name: 'HouseholdPage'})
+        w.unmount()
+    })
+
+    // only the space owner can create a household (the server refuses anyone else), so a member is told whom to ask
+    it('tells a member to ask the space owner, with no button', async () => {
+        const w = await mountFor(null, false)
+
+        expect(w.get('[data-test="pantry-needs-household"]').text()).toContain('PantryAskOwner')
+        expect(w.find('[data-test="pantry-setup-household"]').exists()).toBe(false)
         w.unmount()
     })
 

@@ -43,8 +43,8 @@
     </page-header>
     <!-- nothing in the pantry works without a household: the way to set one up is all there is -->
     <v-container v-if="noHousehold">
-        <state-block state="empty" icon="$pantry" :message="$t('PantryNeedsHousehold')" data-test="pantry-needs-household">
-            <v-btn color="primary" data-test="pantry-setup-household" @click="router.push({name: 'HouseholdPage'})">{{ $t('SetUpHousehold') }}</v-btn>
+        <state-block state="empty" icon="$pantry" :message="$t('PantryNeedsHousehold')" :hint="isSpaceOwner ? '' : $t('PantryAskOwner')" data-test="pantry-needs-household">
+            <v-btn v-if="isSpaceOwner" color="primary" data-test="pantry-setup-household" @click="router.push({name: 'HouseholdPage'})">{{ $t('SetUpHousehold') }}</v-btn>
         </state-block>
     </v-container>
     <v-container v-else>
@@ -207,6 +207,8 @@ const batchActions = computed(() => [
 const addDialog = ref(false)
 
 const router = useRouter()
+/** only the space owner can create a household: the server refuses anyone else */
+const isSpaceOwner = computed(() => useUserPreferenceStore().isSpaceOwner)
 /** the user's household is known and there is none: loading it is not the same as having none */
 const noHousehold = computed(() => {
     const userSpace = useUserPreferenceStore().activeUserSpace

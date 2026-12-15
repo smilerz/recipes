@@ -595,6 +595,7 @@
   "NoCategory": "No Category",
   "NoEntries": "No entries yet",
   "NoHousehold": "No Household",
+  "PantryAskOwner": "Ask the space owner to add you to a household.",
   "PantryNeedsHousehold": "The pantry needs a household.",
   "NoInventoryLocations": "No inventory locations exist. Create one in the inventory settings first.",
   "NoMoreUndo": "No changes to be undone.",
