@@ -67,6 +67,17 @@ describe('BookViewPage', () => {
         expect(wrapper.find('[data-testid="book-next"]').attributes('disabled')).toBeDefined()
     })
 
+    // an empty description block is a blank strip above the table of contents
+    it.each([['', false], ['Winter drinks', true]])('shows the description block only when there is one (%s)', async (description, shown) => {
+        apiMock.apiRecipeBookRetrieve.mockResolvedValue(makeRecipeBook({ id: 1, description }))
+        apiMock.apiRecipeBookEntryList.mockResolvedValue({ results: [], count: 0, next: null })
+
+        const wrapper = mountBookPage()
+        await flushPromises()
+
+        expect(wrapper.find('[data-test="book-description"]').exists()).toBe(shown)
+    })
+
     // a book that is not there, or could not be fetched, says so on the page instead of leaving it blank
     it('says the book is not found when the server has none with that id', async () => {
         apiMock.apiRecipeBookRetrieve.mockRejectedValue({response: {status: 404}})

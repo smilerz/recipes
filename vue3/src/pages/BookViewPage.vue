@@ -15,7 +15,7 @@
                             <v-chip v-for="u in book.shared">{{ u.displayName }}</v-chip>
                         </v-chip-group>
                     </v-card-text>
-                    <v-card-text class="text-disabled">
+                    <v-card-text class="text-disabled" v-if="book.description" data-test="book-description">
                         {{ book.description }}
                     </v-card-text>
                     <v-expansion-panels v-model="toc">
