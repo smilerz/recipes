@@ -1,5 +1,5 @@
 <template>
-        <page-header :no-header="!selectMode">
+        <page-header :title="$t('Search')" icon="$search">
             <template #header v-if="selectMode">
                 <SelectionBar
                     :selected-count="selectedItems.length"

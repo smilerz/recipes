@@ -545,14 +545,14 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         })
     })
 
-    // the head is one bar: the title (no Back, it is a top-level page), the search and filter toolbar and, once something is set, the chips with Reset
+    // the head is one bar: Back (search is not a button in the bottom bar), the title, the search and filter toolbar and, once something is set, the chips with Reset
     describe('head', () => {
-        it('is one bar with the Search title, no Back button and the toolbar', async () => {
+        it('is one bar with Back, the Search title and the toolbar', async () => {
             const {wrapper} = await mountSearchPage({}, 'grid')
             const bar = wrapper.get('.chrome-bar--top')
 
-            expect(bar.text()).toContain('Search')
-            expect(bar.find('[data-test="page-back"]').exists()).toBe(false)
+            expect(bar.get('[data-test="page-title"]').text()).toBe('Search')
+            expect(bar.find('[data-test="page-back"]').exists()).toBe(true)
             expect(bar.find('.model-list-toolbar-desktop, .model-list-toolbar-carousel').exists()).toBe(true)
             expect(bar.find('.stub-filter-chips').exists()).toBe(false)
             wrapper.unmount()
