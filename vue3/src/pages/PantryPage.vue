@@ -8,7 +8,7 @@
         </template>
         <!-- Desktop: the tasks are in the title row. On a phone they overflow it (collapsing the title), so they move to one compact row
              below; only the menu of related pages stays at the top right. -->
-        <template #actions>
+        <template #actions v-if="!noHousehold">
             <template v-if="!mobile">
                 <v-btn v-for="a in headerActions" :key="a.key" :prepend-icon="a.icon" variant="tonal" class="me-2" :data-test="`header-action-${a.key}`"
                        @click="a.action()">
@@ -25,7 +25,7 @@
             </v-btn>
             <v-btn icon="$create" color="success" size="small" :aria-label="$t('Add')" :title="$t('Add')" data-test="pantry-new" @click="addDialog = true"></v-btn>
         </template>
-        <template #extra v-if="mobile">
+        <template #extra v-if="mobile && !noHousehold">
             <v-card-text class="pt-0">
                 <div class="d-flex flex-nowrap ga-2 mb-2" data-test="pantry-header-actions">
                     <v-btn v-for="a in headerActions" :key="a.key" :prepend-icon="a.icon" variant="tonal" size="small" :data-test="`header-action-${a.key}`"
@@ -35,13 +35,19 @@
                 </div>
             </v-card-text>
         </template>
-        <template #toolbar>
+        <template #toolbar v-if="!noHousehold">
             <pantry-filter-bar drawer-target="#pantry-drawer" :select-mode="selectMode" v-model:inventory-location="inventoryLocation" v-model:sort-field="sortField"
                                v-model:sort-descending="sortDescending" @update="onFilterUpdate" @toggle-select="toggleSelectMode"
                                @add="onAdd"></pantry-filter-bar>
         </template>
     </page-header>
-    <v-container>
+    <!-- nothing in the pantry works without a household: the way to set one up is all there is -->
+    <v-container v-if="noHousehold">
+        <state-block state="empty" icon="$pantry" :message="$t('PantryNeedsHousehold')" data-test="pantry-needs-household">
+            <v-btn color="primary" data-test="pantry-setup-household" @click="router.push({name: 'HouseholdPage'})">{{ $t('SetUpHousehold') }}</v-btn>
+        </state-block>
+    </v-container>
+    <v-container v-else>
         <div id="pantry-drawer"></div>
 
         <v-card class="mb-4">
@@ -62,7 +68,7 @@
     </v-container>
 
     <!-- outside the page column, like the head, so it spans the screen -->
-    <pagination-bar v-model:page="page" :items-length="itemCount" :items-per-page="pageSize"></pagination-bar>
+    <pagination-bar v-if="!noHousehold" v-model:page="page" :items-length="itemCount" :items-per-page="pageSize"></pagination-bar>
 </template>
 
 <script setup lang="ts">
@@ -80,6 +86,8 @@ import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
 import PantryBookingDialog from "@/components/dialogs/PantryBookingDialog.vue";
 import SelectionBar from "@/components/common/SelectionBar.vue";
 import {computed, ref, watch} from "vue";
+import {useRouter} from "vue-router";
+import StateBlock from "@/components/common/StateBlock.vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {ApiApi, ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
@@ -197,6 +205,13 @@ const batchActions = computed(() => [
 ].map(a => ({...a, disabled: !selected.value.length})))
 
 const addDialog = ref(false)
+
+const router = useRouter()
+/** the user's household is known and there is none: loading it is not the same as having none */
+const noHousehold = computed(() => {
+    const userSpace = useUserPreferenceStore().activeUserSpace
+    return userSpace != null && userSpace.household == null
+})
 
 /** With a food filtered, Add is the quick add for it; otherwise the add dialog, which has its own food picker. */
 function onAdd() {

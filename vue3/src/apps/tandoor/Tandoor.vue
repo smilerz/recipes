@@ -128,6 +128,7 @@ import {toVuetifyLocale} from "@/vuetify"
 import VSnackbarQueued from "@/components/display/VSnackbarQueued.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {computed, nextTick, onMounted, ref, watch} from "vue";
+import {setupPageAfterStart} from "@/utils/setup_pages";
 import {bottomNavOffset, useScrollChrome, showPageBars, pageBottomButtons, pagePeek} from "@/composables/useScrollChrome";
 import {BOTTOM_NAV_PAGES, currentPageName} from "@/utils/bottom_nav";
 import ScrollPeekButton from '@/components/common/ScrollPeekButton.vue'
@@ -195,8 +196,17 @@ onMounted(() => {
  * global title update handler, might be overridden by page specific handlers
  */
 router.afterEach((to, from) => {
-    if (to.name == 'StartPage' && useUserPreferenceStore().initCompleted && !useUserPreferenceStore().activeSpace.spaceSetupCompleted != undefined && !useUserPreferenceStore().activeSpace.spaceSetupCompleted && useUserPreferenceStore().activeSpace.createdBy.id! == useUserPreferenceStore().userSettings.user.id!) {
-        router.push({name: 'WelcomePage'})
+    if (to.name == 'StartPage') {
+        const preferences = useUserPreferenceStore()
+        const page = setupPageAfterStart({
+            initCompleted: preferences.initCompleted,
+            spaceSetupCompleted: !!preferences.activeSpace?.spaceSetupCompleted,
+            householdSetupCompleted: !!preferences.activeSpace?.householdSetupCompleted,
+            createdById: preferences.activeSpace?.createdBy?.id,
+            userId: preferences.userSettings.user?.id,
+            hasHousehold: preferences.activeUserSpace?.household != null,
+        })
+        if (page) router.push({name: page})
     }
     nextTick(() => {
         if (to.meta.title) {

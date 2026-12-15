@@ -15,9 +15,10 @@ vi.mock('@vueuse/router', async () => {
     const {ref} = await import('vue')
     return {useRouteQuery: (_key: string, value: any) => ref(value)}
 })
+const {routerPush} = vi.hoisted(() => ({routerPush: vi.fn(() => Promise.resolve())}))
 vi.mock('vue-router', () => ({
     useRoute: () => ({query: {}}),
-    useRouter: () => ({push: () => Promise.resolve()}),
+    useRouter: () => ({push: routerPush}),
 }))
 vi.mock('vue-i18n', async (importOriginal) => ({
     ...(await importOriginal<typeof import('vue-i18n')>()),
@@ -43,6 +44,8 @@ vi.mock('@/stores/MessageStore', async (imp) => ({
 
 import {VListItem} from 'vuetify/components'
 import PantryPage from '@/pages/PantryPage.vue'
+import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+import {makeHousehold, makeSpace, makeUserSpace} from '@/__tests__/factories'
 
 function mountPage() {
     const pinia = createPinia()
@@ -63,6 +66,42 @@ function mountPage() {
         },
     })
 }
+
+// without a household nothing in the pantry works: the page is off, with only the way to set one up
+describe('PantryPage without a household', () => {
+    beforeEach(() => routerPush.mockClear())
+
+    async function mountFor(household: unknown) {
+        const w = mountPage()
+        const store = useUserPreferenceStore()
+        store.activeSpace = makeSpace({id: 1}) as any
+        store.userSpaces = [makeUserSpace({space: 1, household: household as any})]
+        await flushPromises()
+        return w
+    }
+
+    it('shows only a link to the household setup, with nothing of the pantry', async () => {
+        const w = await mountFor(null)
+
+        expect(w.get('[data-test="pantry-needs-household"]').text()).toContain('PantryNeedsHousehold')
+        expect(w.findComponent({name: 'InventoryEntryTable'}).exists()).toBe(false)
+        expect(w.find('[data-test="pantry-new"]').exists()).toBe(false)
+        expect(w.find('[data-test="header-action-stock"]').exists()).toBe(false)
+
+        await w.get('[data-test="pantry-setup-household"]').trigger('click')
+
+        expect(routerPush).toHaveBeenCalledWith({name: 'HouseholdPage'})
+        w.unmount()
+    })
+
+    it('is the normal pantry when the user has a household', async () => {
+        const w = await mountFor(makeHousehold())
+
+        expect(w.find('[data-test="pantry-needs-household"]').exists()).toBe(false)
+        expect(w.findComponent({name: 'InventoryEntryTable'}).exists()).toBe(true)
+        w.unmount()
+    })
+})
 
 describe('PantryPage head', () => {
     // the title, its actions and the filter bar are one bar that follows the scroll; the filter drawer cannot sit in it, so the page gives it a target
