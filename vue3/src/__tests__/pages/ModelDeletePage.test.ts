@@ -97,6 +97,16 @@ describe('ModelDeletePage', () => {
         expect(mockGetDeleteNulling).toHaveBeenCalled()
     })
 
+    // a footer belongs to the page: inside a section it only sticks while that section is on screen, and sits mid-page otherwise
+    it('has the paging bar as the page footer, not inside one of its sections', async () => {
+        mockGetDeleteCascading.mockResolvedValue({ results: [], count: 30 })
+        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        await flushPromises()
+
+        const bar = wrapper.get('[data-test="pagination-bar"]').element
+        expect(bar.closest('.v-container, .v-row, .v-col')).toBeNull()
+    })
+
     // one list shows at a time, so there is one paging bar, at the bottom, for whichever it is
     it('pages the list being shown through one bar at the bottom of the lists', async () => {
         mockGetDeleteProtecting.mockResolvedValue({ results: [], count: 30 })

@@ -175,8 +175,6 @@
                         </v-card>
                     </v-tabs-window-item>
                 </v-tabs-window>
-                <pagination-bar v-if="shownList" :page="shownList.page" :items-length="shownList.count" :items-per-page="pageSize"
-                                @update:page="shownList.load({page: $event, itemsPerPage: pageSize})"></pagination-bar>
 
 
             </v-col>
@@ -232,6 +230,9 @@
             </v-col>
         </v-row>
     </v-container>
+
+    <pagination-bar v-if="!loadError && shownList" :page="shownList.page" :items-length="shownList.count" :items-per-page="pageSize"
+                    @update:page="shownList.load({page: $event, itemsPerPage: pageSize})"></pagination-bar>
 
     <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 </template>
