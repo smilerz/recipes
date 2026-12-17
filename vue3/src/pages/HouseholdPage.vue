@@ -12,7 +12,7 @@
         </v-card>
     </v-container>
 
-    <dialog-actions tone="background">
+    <dialog-actions page tone="background">
         <v-btn v-if="hasHousehold" color="primary" @click="router.push({name: 'StartPage'})">{{ $t('Done') }}</v-btn>
         <template v-else>
             <v-btn variant="tonal" @click="skipHouseholdSetup()" :loading="loading">{{ $t('Skip') }}</v-btn>

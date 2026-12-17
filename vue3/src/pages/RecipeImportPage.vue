@@ -426,7 +426,7 @@
     <step-ingredient-sorter-dialog v-if="importResponse.recipe" :step-index="editingStepIndex" :step="editingStep" :recipe="importResponse.recipe" v-model="dialogIngredientSorter"
                                    :ingredient-index="editingIngredientIndex"></step-ingredient-sorter-dialog>
 
-    <dialog-actions tone="background">
+    <dialog-actions page tone="background">
         <template v-if="stepper == 'type'">
             <v-btn @click="stepper = 'url'" v-if="['url','ai', 'source'].includes(importType)" color="primary">{{ $t('Next') }}</v-btn>
             <v-btn @click="stepper = 'app'" v-if="importType == 'app'" color="primary">{{ $t('Next') }}</v-btn>

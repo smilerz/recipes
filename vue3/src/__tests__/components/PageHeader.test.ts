@@ -27,6 +27,19 @@ function mountHeader(props: Record<string, any> = {}, slots: Record<string, stri
 }
 
 describe('PageHeader', () => {
+    // the content of the bar is in the page's own grid (container, row, column), so it lines up with the page's content at every width;
+    // a page whose content is in narrower columns gives the head the same spans
+    it('puts its content in the page\'s container and column, with the spans the page gives it', () => {
+        const wide = mountHeader({}, {toolbar: '<div class="tb"/>'})
+        const narrow = mountHeader({span: {md: 8}}, {toolbar: '<div class="tb"/>'})
+        const columnOf = (w: any, selector: string) => (w.get(selector).element as HTMLElement).closest('.v-col')!
+
+        expect(columnOf(wide, '[data-test="page-title"]').classList.contains('v-col--cols-md-8')).toBe(false)
+        expect(columnOf(narrow, '[data-test="page-title"]').classList.contains('v-col--cols-md-8')).toBe(true)
+        expect(columnOf(narrow, '.tb').classList.contains('v-col--cols-md-8')).toBe(true)
+        expect(narrow.get('[data-test="page-title"]').element.closest('.v-container')).not.toBeNull()
+    })
+
     it('shows the icon, the title and the subtitle', () => {
         const w = mountHeader({subTitle: '2851 foods'})
         expect(w.get('[data-test="page-title"]').text()).toContain('Foods')

@@ -19,6 +19,16 @@ function mountActions() {
     })
 }
 
+it('puts the buttons of a page in its container and column, with the spans the page gives it, and a dialog\'s as they are', () => {
+    const plugins = [createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})]
+    const narrow = mount(DialogActions, {props: {page: true, span: {md: 8}}, slots: {default: '<button/>'}, attachTo: scrollerHost(), global: {plugins}})
+    const column = narrow.get('.dialog-actions').element.closest('.v-col')!
+
+    expect(column.classList.contains('v-col--cols-md-8')).toBe(true)
+    expect(column.closest('.v-container')).not.toBeNull()
+    expect(mountActions().get('.dialog-actions').element.closest('.v-col')).toBeNull()
+})
+
 beforeEach(() => {
     makeScroller()
 })

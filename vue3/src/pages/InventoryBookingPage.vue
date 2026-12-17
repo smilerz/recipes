@@ -1,5 +1,5 @@
 <template>
-    <page-header :title="$t('InventoryBooking')" icon="fa-solid fa-boxes-stacked">
+    <page-header :title="$t('InventoryBooking')" icon="fa-solid fa-boxes-stacked" :span="{md: 8}">
         <template #toolbar>
             <v-tabs v-model="tab" grow>
                 <v-tab value="book" data-test="tab-book">{{ $t('InventoryBooking') }}</v-tab>
@@ -9,7 +9,11 @@
         </template>
     </page-header>
     <v-container>
-        <closable-help-alert class="mb-2" :title="$t('Help')" :text="$t('InventoryBookingHelp')"></closable-help-alert>
+        <v-row justify="center" class="mb-0">
+            <v-col cols="12" md="8" class="pb-0">
+                <closable-help-alert :title="$t('Help')" :text="$t('InventoryBookingHelp')"></closable-help-alert>
+            </v-col>
+        </v-row>
         <!-- the sections stay rendered, so what was typed into the form is still there on the way back from the stock -->
         <v-row v-show="tab === 'book'" justify="center" data-test="section-book">
             <v-col cols="12" md="8">
@@ -97,7 +101,7 @@
         </v-row>
     </v-container>
 
-    <dialog-actions v-if="tab === 'book'" tone="background">
+    <dialog-actions v-if="tab === 'book'" tone="background" page :span="{md: 8}">
         <v-btn color="warning" prepend-icon="$reset" @click="resetFormAndReload()">{{ $t('Reset') }}</v-btn>
         <v-btn color="success" prepend-icon="$save" :disabled="formLoading" :loading="formLoading" @click="save()">{{ $t('Save') }}</v-btn>
     </dialog-actions>

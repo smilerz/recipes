@@ -504,11 +504,13 @@ describe('ShoppingListView', () => {
         // the top row is the page's head: a band across the screen like every other page's, outside the page column
         it('has the top bar and the select bar across the screen, like every page head', async () => {
             const w = await mountWithList()
-            expect(w.find('.v-tabs').element.closest('.v-container')).toBeNull()
+            // the bar spans the screen; only its content is in the page's container (PageColumn), so it lines up with the page
+            const barOf = (el: Element) => el.closest('.chrome-bar')!
+            expect(barOf(w.find('.v-tabs').element).parentElement!.closest('.v-container')).toBeNull()
 
             ;(w.vm as any).selectEnabled = true
             await flushPromises()
-            expect(w.findComponent(SelectionBar).element.closest('.v-container')).toBeNull()
+            expect(barOf(w.findComponent(SelectionBar).element).parentElement!.closest('.v-container')).toBeNull()
             w.unmount()
         })
 

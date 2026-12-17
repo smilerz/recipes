@@ -1,5 +1,5 @@
 <template>
-    <page-header :title="$t('Settings')" icon="$settings" :show-back="atMenu || !mobile"></page-header>
+    <page-header :title="$t('Settings')" icon="$settings" :show-back="atMenu || !mobile" :span="{md: 10, offsetMd: 1, xl: 8, offsetXl: 2}"></page-header>
     <v-container>
         <v-row>
             <!-- on a phone the menu and a page are two screens: /settings is the menu, a page is shown alone with a way back -->

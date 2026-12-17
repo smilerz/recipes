@@ -1,9 +1,10 @@
 <template>
     <scroll-chrome-bar edge="top" tone="background" :active="!expanded && (counts() || pageTopBars === 0)" :counts="counts()" :yields="!counts()">
         <div class="d-flex flex-column w-100">
-            <v-card v-if="!noHeader" flat rounded="0" class="border-b px-4">
+            <v-card v-if="!noHeader" flat rounded="0" class="border-b">
+                <page-column :span="span">
                 <slot name="header">
-                    <v-card-text class="d-flex align-center ga-2 py-2 page-column">
+                    <v-card-text class="d-flex align-center ga-2 py-2 px-0">
                         <v-btn v-if="hasBack" data-test="page-back" variant="flat" prepend-icon="fa-solid fa-arrow-left" @click="goBack">{{ $t('Back') }}</v-btn>
                         <div v-if="title || icon" data-test="page-title" class="d-flex align-center ms-2 flex-grow-1 text-truncate" :class="{'justify-end': hasBack}">
                             <v-icon v-if="icon" :icon="icon" size="small" class="me-2"></v-icon>
@@ -16,17 +17,20 @@
                         <slot name="actions"></slot>
                     </v-card-text>
                     <!-- the description opens under the title row, which stays as it is: its controls do not move -->
-                    <v-card-text v-if="expanded" data-test="page-description" class="pt-0 pb-3 text-body-medium text-medium-emphasis page-column">
+                    <v-card-text v-if="expanded" data-test="page-description" class="pt-0 pb-3 px-0 text-body-medium text-medium-emphasis">
                         <slot name="description"></slot>
                     </v-card-text>
                     <slot name="extra"></slot>
                 </slot>
+                </page-column>
             </v-card>
-            <div v-if="pinned()" class="d-flex flex-column ga-1 px-4 py-1 page-column">
+            <page-column v-if="pinned()" :span="span">
+            <div class="d-flex flex-column ga-1 py-1">
                 <slot name="search"></slot>
                 <slot name="toolbar"></slot>
                 <slot name="chips"></slot>
             </div>
+            </page-column>
         </div>
     </scroll-chrome-bar>
 </template>
@@ -45,6 +49,7 @@
 import {computed, useSlots} from 'vue'
 import {BOTTOM_NAV_PAGES, currentPageName} from '@/utils/bottom_nav'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
+import PageColumn from '@/components/common/PageColumn.vue'
 import {pageTopBars} from '@/composables/useScrollChrome'
 
 const props = withDefaults(defineProps<{
@@ -58,6 +63,8 @@ const props = withDefaults(defineProps<{
     noHeader?: boolean
     /** open: the head also shows the page's description (the `description` slot) and scrolls away with the page instead of pinning */
     expanded?: boolean
+    /** the columns the page's content is in (the props of its v-col, e.g. {md: 8}): what is in the head lines up with it */
+    span?: Record<string, string | number>
 }>(), {
     showBack: undefined,
     noHeader: false,

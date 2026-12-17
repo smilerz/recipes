@@ -552,6 +552,16 @@ describe('InventoryBookingPage', () => {
             expect(footer(w).exists()).toBe(false)
         })
 
+        // the content is a card in 8 of the 12 columns: the head and the footer are in the same columns
+        it('has the head and the footer in the same columns as the card', async () => {
+            const w = mountPage()
+            await flushPromises()
+
+            expect(w.findComponent({name: 'PageHeader'}).props('span')).toEqual({md: 8})
+            expect(w.findComponent({name: 'DialogActions'}).props('span')).toEqual({md: 8})
+            expect(w.get('[data-test="section-book"] .v-col').classes()).toContain('v-col--cols-md-8')
+        })
+
         it('asks for the page of the stock it shows', async () => {
             const w = mountPage()
             await flushPromises()
