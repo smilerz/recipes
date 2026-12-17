@@ -220,8 +220,17 @@ router.afterEach((to, from) => {
 </script>
 
 <style>
+.page-column {
+    width: 100%;
+    max-width: var(--page-max-width);
+    margin-inline: auto;
+}
+
 /* the fade of the clipped side of anything that scrolls sideways (the toolbar rows, the shopping tabs): used as a mask-image */
 :root {
+    /* the width of a page's column: the page container is this wide at most, and the content of a head or a footer bar lines up with it
+       (the bar itself spans the screen, its content does not) */
+    --page-max-width: 1400px;
     --side-fade: 96px;
     --side-fade-right: linear-gradient(to right, black calc(100% - var(--side-fade)), transparent);
     --side-fade-left: linear-gradient(to left, black calc(100% - var(--side-fade)), transparent);

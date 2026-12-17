@@ -29,7 +29,7 @@ export const vuetifyOptions = {
         },
         // limiting max width of base container so UIs dont become too wide
         VContainer: {
-            maxWidth: '1400px'
+            maxWidth: 'var(--page-max-width)'
         },
         // always use color for switches to properly see if enabled or not
         VSwitch: {

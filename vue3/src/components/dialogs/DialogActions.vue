@@ -1,6 +1,6 @@
 <template>
     <scroll-chrome-bar edge="bottom">
-        <v-card-actions class="dialog-actions">
+        <v-card-actions class="dialog-actions page-column">
             <!-- card actions default their buttons to plain text: here every button is filled unless it says otherwise -->
             <v-defaults-provider :defaults="{VBtn: {variant: 'flat'}}">
                 <slot></slot>

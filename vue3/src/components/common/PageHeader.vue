@@ -3,7 +3,7 @@
         <div class="d-flex flex-column w-100">
             <v-card v-if="!noHeader" flat rounded="0" class="border-b px-4">
                 <slot name="header">
-                    <v-card-text class="d-flex align-center ga-2 py-2">
+                    <v-card-text class="d-flex align-center ga-2 py-2 page-column">
                         <v-btn v-if="hasBack" data-test="page-back" variant="flat" prepend-icon="fa-solid fa-arrow-left" @click="goBack">{{ $t('Back') }}</v-btn>
                         <div v-if="title || icon" data-test="page-title" class="d-flex align-center ms-2 flex-grow-1 text-truncate" :class="{'justify-end': hasBack}">
                             <v-icon v-if="icon" :icon="icon" size="small" class="me-2"></v-icon>
@@ -16,13 +16,13 @@
                         <slot name="actions"></slot>
                     </v-card-text>
                     <!-- the description opens under the title row, which stays as it is: its controls do not move -->
-                    <v-card-text v-if="expanded" data-test="page-description" class="pt-0 pb-3 text-body-medium text-medium-emphasis">
+                    <v-card-text v-if="expanded" data-test="page-description" class="pt-0 pb-3 text-body-medium text-medium-emphasis page-column">
                         <slot name="description"></slot>
                     </v-card-text>
                     <slot name="extra"></slot>
                 </slot>
             </v-card>
-            <div v-if="pinned()" class="d-flex flex-column ga-1 px-4 py-1">
+            <div v-if="pinned()" class="d-flex flex-column ga-1 px-4 py-1 page-column">
                 <slot name="search"></slot>
                 <slot name="toolbar"></slot>
                 <slot name="chips"></slot>
