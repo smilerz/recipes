@@ -21,9 +21,21 @@
                 <v-tab value="recipes"><i class="fas fa-book fa-fw"></i> <span class="d-none d-md-block ms-1">{{
                         $t('Recipes')
                     }} ({{ useShoppingStore().getAssociatedRecipes().length }})</span></v-tab>
-                <!-- the chosen supermarket's categories (the picker chooses it): its own view, to put them in the order of the shop -->
-                <v-tab value="selected_supermarket" v-if="deviceSettings.shopping_selected_supermarket != null" data-test="tab-supermarket">
-                    <i class="fa-solid fa-store fa-fw"></i> <span class="d-none d-md-block ms-1">{{ deviceSettings.shopping_selected_supermarket?.name }}</span>
+                <!-- which supermarket and which lists: the tab opens the editor of what is chosen, the arrow chooses -->
+                <v-tab value="selected_supermarket" data-test="tab-supermarket">
+                    <i class="fa-solid fa-store fa-fw"></i> <span class="d-none d-md-block ms-1">{{ supermarketLabel }}</span>
+                    <span class="ms-1" data-test="switch-supermarket" @click.stop>
+                        <v-icon icon="fa-solid fa-caret-down" size="small"></v-icon>
+                        <tab-switch-menu :items="supermarketItems" :selected-ids="selectedSupermarketIds" :create-route="{name: 'ModelEditPage', params: {model: 'Supermarket'}}"
+                                         @select="chooseSupermarket"></tab-switch-menu>
+                    </span>
+                </v-tab>
+                <v-tab value="shopping_lists" data-test="tab-lists">
+                    <i class="fa-solid fa-list fa-fw"></i> <span class="d-none d-md-block ms-1">{{ listsLabel }}</span>
+                    <span class="ms-1" data-test="switch-lists" @click.stop>
+                        <v-icon icon="fa-solid fa-caret-down" size="small"></v-icon>
+                        <tab-switch-menu :items="listItems" :selected-ids="selectedListIds" multiple @select="chooseLists"></tab-switch-menu>
+                    </span>
                 </v-tab>
             </v-tabs>
         </template>
@@ -71,9 +83,6 @@
         </selection-bar>
         </template>
         <template #toolbar v-if="props.mealPlanId == undefined && currentTab === 'shopping'">
-        <shopping-view-pickers :supermarket="deviceSettings.shopping_selected_supermarket?.id ?? null" :lists="deviceSettings.shopping_selected_shopping_lists.filter(id => id !== -1)"
-                               @update:supermarket="id => shoppingFilters.setFilter('supermarket', id == null ? undefined : String(id))"
-                               @update:lists="ids => shoppingFilters.setFilter('lists', ids)"></shopping-view-pickers>
         <list-toolbar v-model:query="query" :disable-search="!searchVisible" :has-filters="props.mealPlanId == undefined" has-multi-select :select-mode="selectEnabled"
                       :active-filter-count="shoppingFilters.activeFilterCount.value"
                       @toggle-select="toggleSelectMode" @open-filters="openDrawer('filters')" @open-settings="openDrawer('settings')"></list-toolbar>
@@ -165,25 +174,6 @@
                             </v-list>
                         </collapsible-section>
 
-                        <collapsible-section :label="$t('Shopping_list')" :default-open="false">
-                            <v-list density="compact">
-                                <v-list-item v-for="sl in useShoppingStore().shoppingLists" :key="sl.id" :title="sl.name">
-                                    <template #append>
-                                        <v-btn variant="plain" icon data-test="edit-shopping-list" :aria-label="$t('Edit')">
-                                            <v-icon icon="$edit"></v-icon>
-                                            <model-edit-dialog activator="parent" :item="sl" @delete="useShoppingStore().loadShoppingLists()"
-                                                               @create="useShoppingStore().loadShoppingLists()" @save="useShoppingStore().loadShoppingLists()"
-                                                               model="ShoppingList"></model-edit-dialog>
-                                        </v-btn>
-                                    </template>
-                                </v-list-item>
-                                <v-list-item prepend-icon="$create" link data-test="create-shopping-list">
-                                    {{ $t('Create') }}
-                                    <model-edit-dialog activator="parent" @delete="useShoppingStore().loadShoppingLists()" @create="useShoppingStore().loadShoppingLists()"
-                                                       @save="useShoppingStore().loadShoppingLists()" model="ShoppingList"></model-edit-dialog>
-                                </v-list-item>
-                            </v-list>
-                        </collapsible-section>
 
                         <v-list density="compact">
                             <v-divider></v-divider>
@@ -359,6 +349,34 @@
             </v-container>
 
         </v-window-item>
+        <v-window-item value="shopping_lists">
+            <v-container>
+                <v-row>
+                    <v-col>
+                        <!-- the shopping lists: edit one, or make a new one (the arrow on the tab chooses which are shown) -->
+                        <v-card>
+                            <v-list density="compact">
+                                <v-list-item v-for="sl in useShoppingStore().shoppingLists" :key="sl.id" :title="sl.name">
+                                    <template #append>
+                                        <v-btn variant="plain" icon data-test="edit-shopping-list" :aria-label="$t('Edit')">
+                                            <v-icon icon="$edit"></v-icon>
+                                            <model-edit-dialog activator="parent" :item="sl" @delete="useShoppingStore().loadShoppingLists()"
+                                                               @create="useShoppingStore().loadShoppingLists()" @save="useShoppingStore().loadShoppingLists()"
+                                                               model="ShoppingList"></model-edit-dialog>
+                                        </v-btn>
+                                    </template>
+                                </v-list-item>
+                                <v-list-item prepend-icon="$create" link data-test="create-shopping-list">
+                                    {{ $t('Create') }}
+                                    <model-edit-dialog activator="parent" @delete="useShoppingStore().loadShoppingLists()" @create="useShoppingStore().loadShoppingLists()"
+                                                       @save="useShoppingStore().loadShoppingLists()" model="ShoppingList"></model-edit-dialog>
+                                </v-list-item>
+                            </v-list>
+                        </v-card>
+                    </v-col>
+                </v-row>
+            </v-container>
+        </v-window-item>
     </v-window>
 
 </template>
@@ -390,7 +408,8 @@ import SelectionBar from "@/components/common/SelectionBar.vue";
 import ListToolbar from "@/components/model_list/ListToolbar.vue";
 import PageHeader from '@/components/common/PageHeader.vue'
 import PageHeaderActions, {type PageMenuItem} from '@/components/common/PageHeaderActions.vue'
-import ShoppingViewPickers from '@/components/display/ShoppingViewPickers.vue'
+import TabSwitchMenu from '@/components/display/TabSwitchMenu.vue'
+import {useTabScroll} from '@/composables/useTabScroll'
 import ModelListFilterChips from "@/components/model_list/ModelListFilterChips.vue";
 import FilterPanel from "@/components/model_list/FilterPanel.vue";
 import TabbedDrawer from "@/components/common/TabbedDrawer.vue";
@@ -410,6 +429,7 @@ const props = defineProps({
 const exportDialog = ref(false)
 const stockUpDialog = ref<InstanceType<typeof StockUpDialog> | null>(null)
 const currentTab = ref("shopping")
+useTabScroll(currentTab)
 const manualAddRecipe = ref<undefined | Recipe>(undefined)
 
 const selectEnabled = ref(false)
@@ -611,6 +631,23 @@ function deleteListRecipe(slr: ShoppingListRecipe) {
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
     })
+}
+
+// the two tabs with a dropdown: the supermarket chosen, and the shopping lists shown (none chosen: all)
+const supermarketItems = computed(() => useShoppingStore().supermarkets.map(s => ({id: s.id!, name: s.name ?? ''})))
+const listItems = computed(() => useShoppingStore().shoppingLists.map(l => ({id: l.id!, name: l.name ?? ''})))
+const selectedSupermarketIds = computed(() => deviceSettings.shopping_selected_supermarket?.id != null ? [deviceSettings.shopping_selected_supermarket.id] : [])
+const selectedListIds = computed(() => deviceSettings.shopping_selected_shopping_lists.filter(id => id !== -1))
+const supermarketLabel = computed(() => deviceSettings.shopping_selected_supermarket?.name ?? t('Supermarket'))
+const listsLabel = computed(() => {
+    const names = listItems.value.filter(l => selectedListIds.value.includes(l.id)).map(l => l.name)
+    return names.length > 0 ? names.join(', ') : t('ShoppingList')
+})
+function chooseSupermarket(ids: number[]) {
+    shoppingFilters.setFilter('supermarket', ids.length > 0 ? String(ids[0]) : undefined)
+}
+function chooseLists(ids: number[]) {
+    shoppingFilters.setFilter('lists', ids)
 }
 
 // the help is the info panel, open or closed as on every list (not while the select bar has the head)

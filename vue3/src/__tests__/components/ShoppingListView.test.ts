@@ -47,7 +47,7 @@ import ShoppingListView from '@/components/display/ShoppingListView.vue'
 import SelectionBar from '@/components/common/SelectionBar.vue'
 import ShoppingUndoButton from '@/components/display/ShoppingUndoButton.vue'
 import PageHeaderActions from '@/components/common/PageHeaderActions.vue'
-import ShoppingViewPickers from '@/components/display/ShoppingViewPickers.vue'
+import TabSwitchMenu from '@/components/display/TabSwitchMenu.vue'
 import ListToolbar from '@/components/model_list/ListToolbar.vue'
 import ModelListFilterChips from '@/components/model_list/ModelListFilterChips.vue'
 import TabbedDrawer from '@/components/common/TabbedDrawer.vue'
@@ -377,52 +377,72 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
-        it('has only the shopping and recipes tabs, no supermarket in them', async () => {
-            const w = mountView({})
-            await flushPromises()
-
-            expect(w.find('.v-tabs').findAll('.v-tab').map(t => t.attributes('data-test') ?? t.text().replace(/\s+/g, ' ').trim()).length).toBe(2)
-            expect(w.find('[data-test="pick-supermarket"]').exists()).toBe(false)
-
-            w.unmount()
-        })
-
-        it('picks the supermarket and the lists in pickers above the search, which change the filters', async () => {
+        // Which supermarket and which lists you are looking at is chosen on two tabs, each with a dropdown: the tab itself opens the editor
+        // of what is chosen, the arrow chooses.
+        it('has a tab each for the supermarket and the shopping lists, named after what is chosen', async () => {
             const w = mountView({})
             await flushPromises()
             const settings = useUserPreferenceStore().deviceSettings
+            useShoppingStore().shoppingLists = [{id: 5, name: 'Weekly'}, {id: 6, name: 'Party'}] as any
+
+            expect(w.find('[data-test="tab-supermarket"]').text()).toContain('Supermarket')
+            expect(w.find('[data-test="tab-lists"]').text()).toContain('ShoppingList')
+
             settings.shopping_selected_supermarket = {id: 3, name: 'Marianos', categoryToSupermarket: []} as any
             settings.shopping_selected_shopping_lists = [5]
             await flushPromises()
 
-            const pickers = w.findComponent(ShoppingViewPickers)
-            expect(pickers.exists()).toBe(true)
-            expect(pickers.props('supermarket')).toBe(3)
-            expect(pickers.props('lists')).toEqual([5])
+            expect(w.find('[data-test="tab-supermarket"]').text()).toContain('Marianos')
+            expect(w.find('[data-test="tab-lists"]').text()).toContain('Weekly')
+            w.unmount()
+        })
+
+        it('chooses the supermarket and the lists from the arrows on the tabs, which change the filters', async () => {
+            const w = mountView({})
+            await flushPromises()
+            const store = useShoppingStore()
+            store.supermarkets = [{id: 3, name: 'Marianos'}, {id: 4, name: 'Jewel'}] as any
+            store.shoppingLists = [{id: 5, name: 'Weekly'}, {id: 6, name: 'Party'}] as any
+            await flushPromises()
+
+            const [supermarket, lists] = w.findAllComponents(TabSwitchMenu)
+            expect(supermarket.props('items').map((i: any) => i.name)).toEqual(['Marianos', 'Jewel'])
+            expect(supermarket.props('multiple')).toBeFalsy()
+            expect(lists.props('items').map((i: any) => i.name)).toEqual(['Weekly', 'Party'])
+            expect(lists.props('multiple')).toBe(true)
 
             const setFilter = vi.spyOn((w.vm as any).shoppingFilters, 'setFilter').mockImplementation(() => {})
-            pickers.vm.$emit('update:supermarket', 4)
+            supermarket.vm.$emit('select', [4])
             expect(setFilter).toHaveBeenCalledWith('supermarket', '4')
-            pickers.vm.$emit('update:supermarket', null)
+            supermarket.vm.$emit('select', [])
             expect(setFilter).toHaveBeenCalledWith('supermarket', undefined)
-            pickers.vm.$emit('update:lists', [1, 2])
-            expect(setFilter).toHaveBeenCalledWith('lists', [1, 2])
+            lists.vm.$emit('select', [5, 6])
+            expect(setFilter).toHaveBeenCalledWith('lists', [5, 6])
 
             w.unmount()
         })
 
-        it('has no pickers on the recipes tab or in the meal plan list', async () => {
-            const w = mountView({mealPlanId: 42})
+        it('opens the supermarket editor from the supermarket tab and the shopping lists from the lists tab', async () => {
+            const w = mountView({})
             await flushPromises()
-            expect(w.findComponent(ShoppingViewPickers).exists()).toBe(false)
-            w.unmount()
+            useShoppingStore().shoppingLists = [{id: 5, name: 'Weekly'}, {id: 6, name: 'Party'}] as any
 
-            const tab = mountView({})
+            ;(w.vm as any).currentTab = 'selected_supermarket'
             await flushPromises()
-            ;(tab.vm as any).currentTab = 'recipes'
+            expect(w.find('.stub-supermarket-editor').exists()).toBe(true)
+
+            ;(w.vm as any).currentTab = 'shopping_lists'
             await flushPromises()
-            expect(tab.findComponent(ShoppingViewPickers).exists()).toBe(false)
-            tab.unmount()
+            expect(w.findAll('[data-test="edit-shopping-list"]').length).toBe(2)
+            expect(w.find('[data-test="create-shopping-list"]').exists()).toBe(true)
+            w.unmount()
+        })
+
+        it('has no row of pickers above the search', async () => {
+            const w = mountView({})
+            await flushPromises()
+            expect(w.find('[data-test="shopping-view-pickers"]').exists()).toBe(false)
+            w.unmount()
         })
 
         it('has no supermarket or shopping list filters in the panel: they are the pickers', async () => {
@@ -526,17 +546,6 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
-        // Editing the shopping lists was only possible from the old picker's menu; now it is in the Settings tab.
-        it('the Settings tab lists the shopping lists with a way to edit each and to create one', async () => {
-            const w = await mountWithList()
-            useShoppingStore().shoppingLists = [{id: 5, name: 'Weekly'}, {id: 6, name: 'Party'}] as any
-            await flushPromises()
-
-            expect(w.findAll('[data-test="edit-shopping-list"]').length).toBe(2)
-            expect(w.find('[data-test="create-shopping-list"]').exists()).toBe(true)
-            expect(w.text()).toContain('Weekly')
-            w.unmount()
-        })
 
         // the top row is the page's head: a band across the screen like every other page's, outside the page column
         it('has the top bar and the select bar across the screen, like every page head', async () => {
@@ -596,17 +605,17 @@ describe('ShoppingListView', () => {
 
         // Information and the shopping lists are collapsible sections (the lists start collapsed), in the order
         // Information, Shopping list, Export.
-        it('the Settings tab has collapsible Information and Shopping list sections above Export, the lists collapsed', async () => {
+        // the shopping lists are edited on the lists tab, not here any more
+        it('the Settings tab has a collapsible Information section above Export, and no shopping lists', async () => {
             const w = await mountWithList()
             useShoppingStore().shoppingLists = [{id: 5, name: 'Weekly'}] as any
             await flushPromises()
 
             const parts = w.findAll('.collapsible-header, [data-test="export-shopping"]')
                 .filter(el => el.attributes('data-test') === 'export-shopping' || ['Information', 'Shopping_list'].includes(el.text()))
-            expect(parts.map(el => el.attributes('data-test') ?? el.text())).toEqual(['Information', 'Shopping_list', 'export-shopping'])
+            expect(parts.map(el => el.attributes('data-test') ?? el.text())).toEqual(['Information', 'export-shopping'])
 
             expect(parts[0].attributes('aria-expanded')).toBe('true')
-            expect(parts[1].attributes('aria-expanded')).toBe('false')
             w.unmount()
         })
 
