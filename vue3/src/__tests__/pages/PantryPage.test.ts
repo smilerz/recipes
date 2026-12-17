@@ -86,7 +86,7 @@ describe('PantryPage without a household', () => {
 
         expect(w.get('[data-test="pantry-needs-household"]').text()).toContain('PantryNeedsHousehold')
         expect(w.findComponent({name: 'InventoryEntryTable'}).exists()).toBe(false)
-        expect(w.find('[data-test="pantry-new"]').exists()).toBe(false)
+        expect(w.find('[data-test="page-create"]').exists()).toBe(false)
         expect(w.find('[data-test="header-action-stock"]').exists()).toBe(false)
 
         await w.get('[data-test="pantry-setup-household"]').trigger('click')
@@ -113,10 +113,15 @@ describe('PantryPage without a household', () => {
     })
 })
 
+// the info panel's open or closed state is a device setting, kept in the browser: each test starts from the default
+beforeEach(() => localStorage.clear())
+
 describe('PantryPage head', () => {
     // the title, its actions and the filter bar are one bar that follows the scroll; the filter drawer cannot sit in it, so the page gives it a target
-    it('has the title and the filter bar in one bar', () => {
+    // (while the info panel is open the head scrolls away with the page, as on every list: the panel is closed here)
+    it('has the title and the filter bar in one bar', async () => {
         const w = mountPage()
+        await w.get('[data-test="description-toggle"]').trigger('click')
         const bar = w.get('.chrome-bar--top')
 
         expect(bar.text()).toContain('Pantry')
@@ -127,8 +132,9 @@ describe('PantryPage head', () => {
     // a page with something to add has its + at the top right; this one opens the add dialog, whatever the filter bar holds
     it('has an Add button among the title actions that opens the add dialog', async () => {
         const w = mountPage()
+        await w.get('[data-test="description-toggle"]').trigger('click')
 
-        await w.get('.chrome-bar--top [data-test="pantry-new"]').trigger('click')
+        await w.get('.chrome-bar--top [data-test="page-create"]').trigger('click')
 
         expect(w.findComponent({name: 'PantryBookingDialog'}).props('modelValue')).toBe(true)
         w.unmount()
@@ -474,51 +480,39 @@ describe('PantryPage — compact header on a phone', () => {
         window.innerWidth = originalWidth
     })
 
-    it('drops the help subtitle on a phone, where it only pushes the list down', async () => {
-        window.innerWidth = 600
+    // the help is the info panel every list has (open until closed, as on the lists), and there is no subtitle
+    it.each([1400, 600])('has the help in the info panel, which the info button closes (width %s)', async width => {
+        window.innerWidth = width
         const w = mountPage()
         await flushPromises()
+        expect(w.get('[data-test="page-description"]').text()).toContain('PantryHelp')
 
+        await w.get('[data-test="description-toggle"]').trigger('click')
+
+        expect(w.find('[data-test="page-description"]').exists()).toBe(false)
         expect(w.text()).not.toContain('PantryHelp')
         w.unmount()
     })
 
-    it('keeps the help subtitle on desktop', async () => {
-        window.innerWidth = 1400
-        const w = mountPage()
-        await flushPromises()
-
-        expect(w.text()).toContain('PantryHelp')
-        w.unmount()
-    })
-
-    // the two tasks done here are labelled buttons; the pages related to the pantry are in the menu at the top right
-    it.each([1400, 600])('has Stock up and Use up as buttons, and the related pages in a menu (width %s)', async width => {
+    // the head is the same everywhere: add, then one menu with the tasks done here, a divider and the pages related to the pantry
+    it.each([1400, 600])('has Add, and one menu with Stock up, Use up and the related pages (width %s)', async width => {
         window.innerWidth = width
         const w = mountPage()
         await flushPromises()
 
-        expect(w.find('[data-test="header-action-stock"]').text()).toContain('StockUp')
-        expect(w.find('[data-test="header-action-use"]').text()).toContain('UseUp')
-        expect(w.find('[data-test="header-action-booking"]').exists()).toBe(false)
+        expect(w.find('[data-test="header-action-stock"]').exists()).toBe(false)
+        expect(w.find('[data-test="pantry-header-actions"]').exists()).toBe(false)
 
-        await w.get('[data-test="pantry-more"]').trigger('click')
+        await w.get('[data-test="page-more"]').trigger('click')
         await flushPromises()
         const links = w.findAllComponents(VListItem).map(item => ({title: item.props('title'), to: item.props('to')}))
         expect(links).toEqual([
+            {title: 'StockUp', to: undefined},
+            {title: 'UseUp', to: undefined},
             {title: 'InventoryBooking', to: {name: 'InventoryBookingPage'}},
             {title: 'History', to: {name: 'InventoryBookingPage', query: {tab: 'history'}}},
             {title: 'InventoryLocation', to: {name: 'ModelListPage', params: {model: 'InventoryLocation'}}},
         ])
-        w.unmount()
-    })
-
-    it('keeps Stock up and Use up on one row on a phone', async () => {
-        window.innerWidth = 600
-        const w = mountPage()
-        await flushPromises()
-
-        expect(w.find('[data-test="pantry-header-actions"]').classes()).toContain('flex-nowrap')
         w.unmount()
     })
 })

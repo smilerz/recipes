@@ -13,22 +13,17 @@
                 ></SelectionBar>
             </template>
             <template #actions>
-                <v-btn
-                    v-if="genericModel.model.localizationKeyDescription"
-                    data-test="description-toggle"
-                    :icon="descriptionOpen ? 'fa-solid fa-chevron-up' : 'fa-solid fa-circle-info'"
-                    :aria-label="$t('Description')" :title="$t('Description')"
-                    :aria-expanded="descriptionOpen"
-                    variant="plain"
-                    size="small"
-                    @click="showDescription = !showDescription"
-                />
-                <template v-for="ha in visibleHeaderActions" :key="ha.type === 'button' ? ha.key : 'widget'">
-                    <v-btn v-if="ha.type === 'button'" :prepend-icon="ha.icon" :color="ha.color" :size="ha.size ?? 'small'"
-                           v-bind="ha.routeName ? {to: {name: ha.routeName, params: ha.routeParams}} : {}"
-                           @click="onHeaderAction(ha)">{{ $t(ha.labelKey) }}</v-btn>
-                </template>
-                <model-list-create-button :model="model" :disable-create="genericModel.model.disableCreate" compact @change="loadItems({page: page}); loadStats()" />
+                <page-header-actions :info="!!genericModel.model.localizationKeyDescription" :info-open="descriptionOpen" create
+                                     @update:info-open="showDescription = $event">
+                    <template v-for="ha in visibleHeaderActions" :key="ha.type === 'button' ? ha.key : 'widget'">
+                        <v-btn v-if="ha.type === 'button'" :prepend-icon="ha.icon" :color="ha.color" :size="ha.size ?? 'small'"
+                               v-bind="ha.routeName ? {to: {name: ha.routeName, params: ha.routeParams}} : {}"
+                               @click="onHeaderAction(ha)">{{ $t(ha.labelKey) }}</v-btn>
+                    </template>
+                    <template #create>
+                        <model-list-create-button :model="model" :disable-create="genericModel.model.disableCreate" compact @change="loadItems({page: page}); loadStats()" />
+                    </template>
+                </page-header-actions>
             </template>
             <template #extra>
                 <template v-for="ha in visibleHeaderActions" :key="'cw-' + (ha.type === 'button' ? ha.key : 'widget')">
@@ -255,6 +250,7 @@ import ModelListDataTable from "@/components/model_list/ModelListDataTable.vue";
 import ModelListSettingsPanel from "@/components/model_list/ModelListSettingsPanel.vue"
 import ListToolbar from "@/components/model_list/ListToolbar.vue";
 import ModelListCreateButton from "@/components/model_list/ModelListCreateButton.vue";
+import PageHeaderActions from "@/components/common/PageHeaderActions.vue";
 import ModelListFilterChips from "@/components/model_list/ModelListFilterChips.vue";
 import SelectionBar from "@/components/common/SelectionBar.vue";
 import ActionMenu from "@/components/common/ActionMenu.vue";

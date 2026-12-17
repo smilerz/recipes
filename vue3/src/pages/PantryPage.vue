@@ -1,39 +1,16 @@
 <template>
     <!-- the head: the title and its actions (the selection bar replaces them in select mode) and the filter bar, in one bar that follows the
          scroll. The filter drawer cannot sit inside it, so it is rendered into the target below. -->
-    <page-header :title="$t('Pantry')" icon="$pantry" :sub-title="mobile ? undefined : $t('PantryHelp')">
+    <page-header :title="$t('Pantry')" icon="$pantry" :expanded="descriptionOpen">
         <template #header v-if="selectMode">
             <selection-bar :selected-count="selected.length" :actions="batchActions"
                            @close="exitSelectMode" @select-all="selectAll" @select-none="selected = []"></selection-bar>
         </template>
-        <!-- Desktop: the tasks are in the title row. On a phone they overflow it (collapsing the title), so they move to one compact row
-             below; only the menu of related pages stays at the top right. -->
-        <template #actions v-if="!noHousehold">
-            <template v-if="!mobile">
-                <v-btn v-for="a in headerActions" :key="a.key" :prepend-icon="a.icon" variant="tonal" class="me-2" :data-test="`header-action-${a.key}`"
-                       @click="a.action()">
-                    {{ $t(a.labelKey) }}
-                </v-btn>
-            </template>
-            <v-btn icon variant="plain" size="small" :aria-label="$t('More')" :title="$t('More')" data-test="pantry-more">
-                <v-icon icon="$menu"></v-icon>
-                <v-menu activator="parent">
-                    <v-list density="compact">
-                        <v-list-item v-for="link in relatedPages" :key="link.title" :prepend-icon="link.icon" :title="$t(link.title)" :to="link.to"></v-list-item>
-                    </v-list>
-                </v-menu>
-            </v-btn>
-            <v-btn icon="$create" color="success" size="small" :aria-label="$t('Add')" :title="$t('Add')" data-test="pantry-new" @click="addDialog = true"></v-btn>
+        <template #description>
+            <div data-test="pantry-description">{{ $t('PantryHelp') }}</div>
         </template>
-        <template #extra v-if="mobile && !noHousehold">
-            <v-card-text class="pt-0">
-                <div class="d-flex flex-nowrap ga-2 mb-2" data-test="pantry-header-actions">
-                    <v-btn v-for="a in headerActions" :key="a.key" :prepend-icon="a.icon" variant="tonal" size="small" :data-test="`header-action-${a.key}`"
-                           @click="a.action()">
-                        {{ $t(a.labelKey) }}
-                    </v-btn>
-                </div>
-            </v-card-text>
+        <template #actions v-if="!noHousehold">
+            <page-header-actions info v-model:info-open="showDescription" create :menu="menu" @create="addDialog = true"></page-header-actions>
         </template>
         <template #toolbar v-if="!noHousehold">
             <pantry-filter-bar drawer-target="#pantry-drawer" :select-mode="selectMode" v-model:inventory-location="inventoryLocation" v-model:sort-field="sortField"
@@ -88,6 +65,7 @@ import SelectionBar from "@/components/common/SelectionBar.vue";
 import {computed, ref, watch} from "vue";
 import {useRouter} from "vue-router";
 import StateBlock from "@/components/common/StateBlock.vue";
+import PageHeaderActions, {type PageMenuItem} from "@/components/common/PageHeaderActions.vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {ApiApi, ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
@@ -232,16 +210,22 @@ async function quickAdd() {
     if (added) entryTable.value?.load()
 }
 
-// the tasks done on this page, and the pages related to the pantry
-const headerActions = [
-    {key: 'stock', labelKey: 'StockUp', icon: '$pantry', action: () => stockUpDialog.value?.open()},
-    {key: 'use', labelKey: 'UseUp', icon: '$pantry', action: () => useUpDialog.value?.open()},
+// the menu of the head: the tasks done on this page, then the pages related to the pantry
+const menu: PageMenuItem[] = [
+    {key: 'stock', label: 'StockUp', icon: '$pantry', action: () => stockUpDialog.value?.open()},
+    {key: 'use', label: 'UseUp', icon: '$pantry', action: () => useUpDialog.value?.open()},
+    {divider: true},
+    {key: 'booking', label: 'InventoryBooking', icon: 'fa-solid fa-boxes-stacked fa-fw', to: {name: 'InventoryBookingPage'}},
+    {key: 'history', label: 'History', icon: 'fa-solid fa-clock-rotate-left fa-fw', to: {name: 'InventoryBookingPage', query: {tab: 'history'}}},
+    {key: 'locations', label: 'InventoryLocation', icon: 'fa-solid fa-warehouse fa-fw', to: {name: 'ModelListPage', params: {model: 'InventoryLocation'}}},
 ]
-const relatedPages: {title: string, icon: string, to: RouteLocationRaw}[] = [
-    {title: 'InventoryBooking', icon: 'fa-solid fa-boxes-stacked fa-fw', to: {name: 'InventoryBookingPage'}},
-    {title: 'History', icon: 'fa-solid fa-clock-rotate-left fa-fw', to: {name: 'InventoryBookingPage', query: {tab: 'history'}}},
-    {title: 'InventoryLocation', icon: 'fa-solid fa-warehouse fa-fw', to: {name: 'ModelListPage', params: {model: 'InventoryLocation'}}},
-]
+
+// the help is the info panel, open or closed as on every list (not while the selection bar has the head)
+const showDescription = computed({
+    get: () => useUserPreferenceStore().deviceSettings.general_showModelListDescription,
+    set: (val: boolean) => { useUserPreferenceStore().deviceSettings.general_showModelListDescription = val },
+})
+const descriptionOpen = computed(() => !selectMode.value && showDescription.value)
 
 </script>
 
