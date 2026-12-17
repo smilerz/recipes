@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { ref } from 'vue'
 
 // the real store needs a component's setup to be created; the page only tells it about errors
-const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
+const {addError, addPreparedMessage} = vi.hoisted(() => ({addError: vi.fn(), addPreparedMessage: vi.fn()}))
 vi.mock('@/stores/MessageStore', async (importOriginal) => ({
     ...(await importOriginal<any>()),
-    useMessageStore: () => ({addError, addMessage: vi.fn(), addPreparedMessage: vi.fn()}),
+    useMessageStore: () => ({addError, addMessage: vi.fn(), addPreparedMessage}),
 }))
 import { flushPromises } from '@vue/test-utils'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
@@ -92,6 +92,7 @@ vi.mock('@vueuse/router', async () => {
     }
 })
 
+import {PreparedMessage} from '@/stores/MessageStore'
 import ModelListPage from '@/pages/ModelListPage.vue'
 
 // the role the signed-in user has in the space: a plain user, an admin, or the space owner (who is an admin too)
@@ -287,25 +288,25 @@ describe('ModelListPage', () => {
 
     // the page number lives in the URL, so a reload, a bookmark or emptying the last page can ask for a page the list no longer has
     describe('a page past the end of the list', () => {
-        beforeEach(() => addError.mockClear())
+        beforeEach(() => {
+            addError.mockClear()
+            addPreparedMessage.mockClear()
+        })
         const notFound = () => Object.assign(new Error('Not Found'), {response: {status: 404}})
 
-        it('says there is nothing on that page, offering the first one, without an error message', async () => {
+        it('shows the first page instead, with a not found message', async () => {
             routeQueryOverrides['page'] = 3
             mockList.mockImplementation((params: any) => params.page > 1 ? Promise.reject(notFound()) : Promise.resolve({results: [], count: 0}))
             const wrapper = mountPage(ModelListPage, {props: {model: 'Food'}})
             await flushPromises()
+            mockList.mockClear()
             ;(wrapper.vm as any).loadItems({page: 3})
             await flushPromises()
 
-            const block = wrapper.get('[data-test="past-end"]')
+            expect(mockList.mock.calls.map((c: any[]) => c[0]?.page)).toEqual([3, 1])
+            expect(routeQueryRefs['page'].value).toBe(1)
+            expect(addPreparedMessage).toHaveBeenCalledWith(PreparedMessage.NOT_FOUND)
             expect(addError).not.toHaveBeenCalled()
-            mockList.mockClear()
-
-            await block.get('button').trigger('click')
-            await flushPromises()
-
-            expect(mockList.mock.calls.map((c: any[]) => c[0]?.page)).toEqual([1])
             expect(wrapper.find('[data-test="past-end"]').exists()).toBe(false)
         })
 
@@ -321,6 +322,7 @@ describe('ModelListPage', () => {
             await flushPromises()
 
             expect(mockList.mock.calls.map((c: any[]) => c[0]?.page)).toEqual([3, 1])
+            expect(addPreparedMessage).not.toHaveBeenCalled()
             expect(wrapper.find('[data-test="past-end"]').exists()).toBe(false)
         })
 
