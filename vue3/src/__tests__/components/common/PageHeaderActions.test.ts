@@ -17,11 +17,34 @@ const mountActions = (options: Record<string, any>) => mount(PageHeaderActions, 
 })
 
 describe('PageHeaderActions', () => {
-    it('has the info toggle, the add button and the menu, in that order, the menu last', () => {
+    // one button for what is added and what else can be done: a page with both has a + that opens the menu, not a + and a ⋮ side by side
+    it('has the info toggle and one + that opens the menu when the page has both an add and a menu', () => {
         const w = mountActions({props: {info: true, create: true, menu: menu()}})
 
         const order = w.findAll('[data-test="description-toggle"], [data-test="page-create"], [data-test="page-more"]').map(b => b.attributes('data-test'))
-        expect(order).toEqual(['description-toggle', 'page-create', 'page-more'])
+        expect(order).toEqual(['description-toggle', 'page-create'])
+    })
+
+    it('opens Add first in the + menu, then the tasks, and Add is what says create', async () => {
+        const action = vi.fn()
+        const w = mountActions({props: {create: true, menu: menu(action)}})
+
+        await w.get('[data-test="page-create"]').trigger('click')
+        await flushPromises()
+        const items = w.findAllComponents(VListItem)
+
+        expect(items.map(i => i.props('title'))).toEqual(['Add', 'StockUp', 'InventoryBooking'])
+        expect(w.emitted('create')).toBeUndefined()
+
+        await items[0].trigger('click')
+        expect(w.emitted('create')).toHaveLength(1)
+    })
+
+    it('has only a ⋮ when the page has a menu and no add', () => {
+        const w = mountActions({props: {menu: menu()}})
+
+        expect(w.find('[data-test="page-create"]').exists()).toBe(false)
+        expect(w.find('[data-test="page-more"]').exists()).toBe(true)
     })
 
     it('has only what the page asks for', () => {

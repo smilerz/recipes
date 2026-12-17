@@ -27,6 +27,9 @@ it('puts the buttons of a page in its container and column, with the spans the p
     expect(column.classList.contains('v-col--cols-md-8')).toBe(true)
     expect(column.closest('.v-container')).not.toBeNull()
     expect(mountActions().get('.dialog-actions').element.closest('.v-col')).toBeNull()
+    // the buttons end at the edge of the column, with the card above: the dialog's side padding is not for a page
+    expect(narrow.get('.dialog-actions').classes()).toContain('dialog-actions--page')
+    expect(mountActions().get('.dialog-actions').classes()).not.toContain('dialog-actions--page')
 })
 
 beforeEach(() => {

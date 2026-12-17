@@ -1,7 +1,7 @@
 <template>
     <scroll-chrome-bar edge="bottom">
         <page-column :span="span" :bare="!page">
-        <v-card-actions class="dialog-actions">
+        <v-card-actions class="dialog-actions" :class="{'dialog-actions--page': page}">
             <!-- card actions default their buttons to plain text: here every button is filled unless it says otherwise -->
             <v-defaults-provider :defaults="{VBtn: {variant: 'flat'}}">
                 <slot></slot>
@@ -36,5 +36,9 @@ import PageColumn from '@/components/common/PageColumn.vue'
     justify-content: flex-end;
     gap: 8px;
     padding: 16px 24px 24px;
+}
+/* on a page the buttons end at the edge of the page's column, with the content above them */
+.dialog-actions--page {
+    padding-inline: 0;
 }
 </style>

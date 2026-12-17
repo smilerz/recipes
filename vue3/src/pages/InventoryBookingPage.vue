@@ -124,6 +124,7 @@
 </template>
 
 <script setup lang="ts">
+import {useTabScroll} from '@/composables/useTabScroll'
 import LotSummary from "@/components/display/LotSummary.vue"
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
 import {usePageSize} from "@/composables/usePageSize"
@@ -164,6 +165,7 @@ onMounted(() => {
 
 /** which of the three sections is shown; in the address, so a link can open one */
 const tab = useRouteQuery<'book' | 'stock' | 'history'>('tab', 'book')
+useTabScroll(tab)
 
 // form
 const bookingMode = useRouteQuery<'add' | 'edit'>('bookingMode', 'add')

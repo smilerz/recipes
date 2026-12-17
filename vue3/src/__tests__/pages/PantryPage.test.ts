@@ -68,6 +68,13 @@ function mountPage() {
 }
 
 // the pantry has no settings panel, so its paging bar has the page size, and the size is the pantry's own
+// the + opens one menu (Add first, then Stock up and Use up): pressing Add is the + and then its first item
+async function pressAdd(w: any, root = '') {
+    await w.get(`${root}[data-test="page-create"]`.trim()).trigger('click')
+    await flushPromises()
+    await w.findAllComponents(VListItem)[0].trigger('click')
+}
+
 describe('PantryPage page size', () => {
     beforeEach(() => localStorage.clear())
 
@@ -157,7 +164,7 @@ describe('PantryPage head', () => {
         const w = mountPage()
         await w.get('[data-test="description-toggle"]').trigger('click')
 
-        await w.get('.chrome-bar--top [data-test="page-create"]').trigger('click')
+        await pressAdd(w, '.chrome-bar--top ')
 
         expect(w.findComponent({name: 'PantryBookingDialog'}).props('modelValue')).toBe(true)
         w.unmount()
@@ -186,7 +193,7 @@ describe('PantryPage', () => {
         await flushPromises()
         await w.get('[data-test="description-toggle"]').trigger('click')
 
-        await w.get('[data-test="page-create"]').trigger('click')
+        await pressAdd(w)
 
         expect(w.findComponent({name: 'PantryBookingDialog'}).props('modelValue')).toBe(true)
         expect(quickAddToInventory).not.toHaveBeenCalled()
@@ -471,7 +478,7 @@ describe('PantryPage — Food lives in the filter drawer', () => {
         await flushPromises()
         ;(w.vm as any).food = {id: 5, name: 'Flour'}
 
-        await w.get('[data-test="page-create"]').trigger('click')
+        await pressAdd(w)
         await flushPromises()
 
         expect(quickAddToInventory).toHaveBeenCalledTimes(1)
@@ -482,7 +489,7 @@ describe('PantryPage — Food lives in the filter drawer', () => {
         const w = mountPage()
         await flushPromises()
 
-        await w.get('[data-test="page-create"]').trigger('click')
+        await pressAdd(w)
         await flushPromises()
 
         const dialog = w.findComponent({name: 'PantryBookingDialog'})
@@ -495,7 +502,7 @@ describe('PantryPage — Food lives in the filter drawer', () => {
     it('reloads the list after the add dialog saves', async () => {
         const w = mountPage()
         await flushPromises()
-        await w.get('[data-test="page-create"]').trigger('click')
+        await pressAdd(w)
 
         w.findComponent({name: 'PantryBookingDialog'}).vm.$emit('update')
         await flushPromises()
@@ -530,25 +537,25 @@ describe('PantryPage — compact header on a phone', () => {
         w.unmount()
     })
 
-    // the head is the same everywhere: add, then one menu with the tasks done here, a divider and the pages related to the pantry
-    it.each([1400, 600])('has Add, and one menu with Stock up, Use up and the related pages (width %s)', async width => {
+    // the head is the same everywhere: one + whose menu has Add and the tasks done here, then under a divider Inventory Booking; the other related pages are links in the info panel
+    it.each([1400, 600])('has one + with Add, Stock up, Use up and under a divider Inventory Booking, and the other related pages in the info panel (width %s)', async width => {
         window.innerWidth = width
         const w = mountPage()
         await flushPromises()
 
         expect(w.find('[data-test="header-action-stock"]').exists()).toBe(false)
         expect(w.find('[data-test="pantry-header-actions"]').exists()).toBe(false)
+        expect(w.find('[data-test="page-more"]').exists()).toBe(false)
 
-        await w.get('[data-test="page-more"]').trigger('click')
+        await w.get('[data-test="page-create"]').trigger('click')
         await flushPromises()
-        const links = w.findAllComponents(VListItem).map(item => ({title: item.props('title'), to: item.props('to')}))
-        expect(links).toEqual([
-            {title: 'StockUp', to: undefined},
-            {title: 'UseUp', to: undefined},
-            {title: 'InventoryBooking', to: {name: 'InventoryBookingPage'}},
-            {title: 'History', to: {name: 'InventoryBookingPage', query: {tab: 'history'}}},
-            {title: 'InventoryLocation', to: {name: 'ModelListPage', params: {model: 'InventoryLocation'}}},
-        ])
+        const items = w.findAllComponents(VListItem)
+        expect(items.map(item => item.props('title'))).toEqual(['Add', 'StockUp', 'UseUp', 'InventoryBooking'])
+        expect(items[3].props('to')).toEqual({name: 'InventoryBookingPage'})
+        expect(w.findAllComponents({name: 'VDivider'}).length).toBe(1)
+
+        // (no router in the test: the links are plain router-link elements)
+        expect(w.get('[data-test="pantry-description"]').findAll('router-link').map(l => l.text())).toEqual(['History', 'InventoryLocation'])
         w.unmount()
     })
 })

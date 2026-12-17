@@ -7,7 +7,13 @@
                            @close="exitSelectMode" @select-all="selectAll" @select-none="selected = []"></selection-bar>
         </template>
         <template #description>
-            <div data-test="pantry-description">{{ $t('PantryHelp') }}</div>
+            <div data-test="pantry-description">
+                {{ $t('PantryHelp') }}
+                <div class="d-flex flex-wrap ga-4 mt-2">
+                    <router-link :to="{name: 'InventoryBookingPage', query: {tab: 'history'}}">{{ $t('History') }}</router-link>
+                    <router-link :to="{name: 'ModelListPage', params: {model: 'InventoryLocation'}}">{{ $t('InventoryLocation') }}</router-link>
+                </div>
+            </div>
         </template>
         <template #actions v-if="!noHousehold">
             <page-header-actions info v-model:info-open="showDescription" create :menu="menu" @create="onAdd"></page-header-actions>
@@ -210,14 +216,12 @@ async function quickAdd() {
     if (added) entryTable.value?.load()
 }
 
-// the menu of the head: the tasks done on this page, then the pages related to the pantry
+// the menu of the + (after Add): the tasks done on this page, then under a divider the booking page. The other pages related to the pantry are links in the info panel.
 const menu: PageMenuItem[] = [
     {key: 'stock', label: 'StockUp', icon: '$pantry', action: () => stockUpDialog.value?.open()},
     {key: 'use', label: 'UseUp', icon: '$pantry', action: () => useUpDialog.value?.open()},
     {divider: true},
     {key: 'booking', label: 'InventoryBooking', icon: 'fa-solid fa-boxes-stacked fa-fw', to: {name: 'InventoryBookingPage'}},
-    {key: 'history', label: 'History', icon: 'fa-solid fa-clock-rotate-left fa-fw', to: {name: 'InventoryBookingPage', query: {tab: 'history'}}},
-    {key: 'locations', label: 'InventoryLocation', icon: 'fa-solid fa-warehouse fa-fw', to: {name: 'ModelListPage', params: {model: 'InventoryLocation'}}},
 ]
 
 // the help is the info panel, open or closed as on every list (not while the selection bar has the head)
