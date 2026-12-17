@@ -10,12 +10,11 @@
             <div data-test="pantry-description">{{ $t('PantryHelp') }}</div>
         </template>
         <template #actions v-if="!noHousehold">
-            <page-header-actions info v-model:info-open="showDescription" create :menu="menu" @create="addDialog = true"></page-header-actions>
+            <page-header-actions info v-model:info-open="showDescription" create :menu="menu" @create="onAdd"></page-header-actions>
         </template>
         <template #toolbar v-if="!noHousehold">
             <pantry-filter-bar drawer-target="#pantry-drawer" :select-mode="selectMode" v-model:inventory-location="inventoryLocation" v-model:sort-field="sortField"
-                               v-model:sort-descending="sortDescending" @update="onFilterUpdate" @toggle-select="toggleSelectMode"
-                               @add="onAdd"></pantry-filter-bar>
+                               v-model:sort-descending="sortDescending" @update="onFilterUpdate" @toggle-select="toggleSelectMode"></pantry-filter-bar>
         </template>
     </page-header>
     <!-- nothing in the pantry works without a household: the way to set one up is all there is -->

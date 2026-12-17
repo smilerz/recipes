@@ -157,6 +157,19 @@ describe('PantryPage', () => {
         quickAddToInventory.mockReset()
     })
 
+    // the + at the top right is the one Add: with a food filtered it is the quick add for that food, otherwise the add dialog
+    it('the + opens the add dialog when no food is filtered', async () => {
+        const w = mountPage()
+        await flushPromises()
+        await w.get('[data-test="description-toggle"]').trigger('click')
+
+        await w.get('[data-test="page-create"]').trigger('click')
+
+        expect(w.findComponent({name: 'PantryBookingDialog'}).props('modelValue')).toBe(true)
+        expect(quickAddToInventory).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
     it('quickAdd does nothing when no food is selected', async () => {
         const w = mountPage()
         await flushPromises()
@@ -435,7 +448,7 @@ describe('PantryPage — Food lives in the filter drawer', () => {
         await flushPromises()
         ;(w.vm as any).food = {id: 5, name: 'Flour'}
 
-        filterBar(w).vm.$emit('add')
+        await w.get('[data-test="page-create"]').trigger('click')
         await flushPromises()
 
         expect(quickAddToInventory).toHaveBeenCalledTimes(1)
@@ -446,7 +459,7 @@ describe('PantryPage — Food lives in the filter drawer', () => {
         const w = mountPage()
         await flushPromises()
 
-        filterBar(w).vm.$emit('add')
+        await w.get('[data-test="page-create"]').trigger('click')
         await flushPromises()
 
         const dialog = w.findComponent({name: 'PantryBookingDialog'})
@@ -459,7 +472,7 @@ describe('PantryPage — Food lives in the filter drawer', () => {
     it('reloads the list after the add dialog saves', async () => {
         const w = mountPage()
         await flushPromises()
-        filterBar(w).vm.$emit('add')
+        await w.get('[data-test="page-create"]').trigger('click')
 
         w.findComponent({name: 'PantryBookingDialog'}).vm.$emit('update')
         await flushPromises()

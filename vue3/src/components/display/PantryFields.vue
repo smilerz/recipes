@@ -1,6 +1,6 @@
 <template>
-    <div class="d-flex align-center ga-2" style="min-width: 0">
-        <!-- the two pickers share the line (Location gets the larger share: its name is the longer one); Add takes only what it needs and anchors the end -->
+    <div class="d-flex align-center ga-2" :style="{minWidth: 0, maxWidth: mobile ? undefined : '560px'}">
+        <!-- the two pickers share the line (Location gets the larger share: its name is the longer one): a narrow bar on desktop, the full width on a phone -->
         <model-select
             model="Food"
             :model-value="foodId"
@@ -20,11 +20,6 @@
             hide-details
             style="min-width: 0; flex: 3 1 0"
         />
-        <!-- same height as the fields beside it; icon-only on a phone to leave them room -->
-        <v-btn v-if="mobile" icon="$pantry" color="success" variant="tonal" height="40" width="40"
-               :title="$t('Add')" :aria-label="$t('Add')" data-test="pantry-add" @click="emit('add')"></v-btn>
-        <v-btn v-else color="success" variant="tonal" height="40" prepend-icon="$pantry"
-               data-test="pantry-add" @click="emit('add')">{{ $t('Add') }}</v-btn>
     </div>
 </template>
 
@@ -43,7 +38,6 @@ const inventoryLocation = defineModel<InventoryLocation | undefined>('inventoryL
 
 const emit = defineEmits<{
     'update:foodId': [id: number | null]
-    add: []
 }>()
 
 const {mobile} = useDisplay()

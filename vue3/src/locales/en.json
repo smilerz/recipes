@@ -638,7 +638,7 @@
   "PantryBatchUpdated": "{count} updated",
   "PantryDeleteConfirm": "Delete the ticked items? Their history is deleted too. This cannot be undone.",
   "PantryCannotBeUndone": "Pantry entries can't be undone here.",
-  "PantryHelp": "All your pantry content.",
+  "PantryHelp": "What you have on hand, grouped by location. Add records a new lot, Stock up adds several foods at once and Use up takes them out.",
   "Parameter": "Parameter",
   "Parent": "Parent",
   "PartialMatch": "Partial Match",

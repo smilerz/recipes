@@ -137,7 +137,7 @@ describe('PantryFilterBar', () => {
         expect(wrapper.findComponent({name: 'TabbedDrawer'}).props('modelValue')).toBe(true)
     })
 
-    describe('Food selector and Add, inline with Filters and Select', () => {
+    describe('Food selector, inline with Filters and Select', () => {
         const toolbar = (w: any) => w.findComponent({name: 'ListToolbar'})
         const foodSelect = (w: any) => toolbar(w).findComponent({name: 'ModelSelect'})
 
@@ -182,17 +182,15 @@ describe('PantryFilterBar', () => {
             expect(state.setFilter).toHaveBeenCalledWith('foodId', undefined)
         })
 
-        it('has an Add button beside the selector that tells the page to add', async () => {
+        it('has no Add button of its own: the page\'s + adds', async () => {
             const wrapper = mountBar()
             await flushPromises()
 
-            await toolbar(wrapper).find('[data-test="pantry-add"]').trigger('click')
-
-            expect(wrapper.emitted('add')).toHaveLength(1)
+            expect(wrapper.find('[data-test="pantry-add"]').exists()).toBe(false)
         })
     })
 
-    describe('layout: Food, Location and Add on one line, Filters and Select with them', () => {
+    describe('layout: Food and Location on one line, Filters and Select with them', () => {
         const toolbar = (w: any) => w.findComponent({name: 'ListToolbar'})
         const fields = (w: any) => w.findComponent({name: 'PantryFields'})
 

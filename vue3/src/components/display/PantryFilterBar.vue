@@ -20,12 +20,12 @@
         >
             <template v-if="!mobile" #search>
                 <pantry-fields :food-id="foodId" v-model:inventory-location="inventoryLocation"
-                               @update:food-id="onFoodPicked" @add="emit('add')"></pantry-fields>
+                               @update:food-id="onFoodPicked"></pantry-fields>
             </template>
         </list-toolbar>
 
         <pantry-fields v-if="mobile" class="mt-2" :food-id="foodId" v-model:inventory-location="inventoryLocation"
-                       @update:food-id="onFoodPicked" @add="emit('add')"></pantry-fields>
+                       @update:food-id="onFoodPicked"></pantry-fields>
 
         <model-list-filter-chips
             v-if="activeFilterCount > 0"
@@ -89,7 +89,6 @@ const sortDescending = defineModel<boolean>('sortDescending', {default: false})
 const emit = defineEmits<{
     update: [value: {query: string, filters: Partial<ApiInventoryEntryListRequest>}]
     'toggle-select': []
-    add: []
 }>()
 
 const {t} = useI18n()
