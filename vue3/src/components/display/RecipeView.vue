@@ -26,7 +26,7 @@
                            variant="text" class="photo-edit-overlay-btn" data-test="photo-edit-overlay-btn"
                            :aria-label="$t('Edit_Photo')" :title="$t('Edit_Photo')"
                            @click.stop="contextMenuRef?.openPhotoEditor()"></v-btn>
-                    <recipe-image-strip :images="recipe.images ?? []" @open-lightbox="openGalleryLightbox" class="hero-strip" />
+                    <recipe-image-strip :images="recipe.images ?? []" :hero-index="heroImageIndex" @open-lightbox="openGalleryLightbox" class="hero-strip" />
                 </div>
 
                 <v-card>
@@ -84,7 +84,7 @@
                                variant="text" class="photo-edit-overlay-btn" data-test="photo-edit-overlay-btn"
                                :aria-label="$t('Edit_Photo')" :title="$t('Edit_Photo')"
                                @click.stop="contextMenuRef?.openPhotoEditor()"></v-btn>
-                        <recipe-image-strip :images="recipe.images ?? []" @open-lightbox="openGalleryLightbox" class="hero-strip" />
+                        <recipe-image-strip :images="recipe.images ?? []" :hero-index="heroImageIndex" @open-lightbox="openGalleryLightbox" class="hero-strip" />
                     </div>
                 </v-col>
                 <v-col cols="4">
@@ -423,7 +423,7 @@ function aiConvertRecipe() {
 
 .hero-strip {
     position: absolute;
-    bottom: 8px;
+    bottom: 0;
     left: 0;
     right: 0;
     z-index: 1;

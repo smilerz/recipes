@@ -21,8 +21,11 @@ import {cropPosition} from "@/utils/image_crop"
 
 const props = withDefaults(defineProps<{
     images: RecipeImageType[]
+    /** the image the hero shows, which the row leaves out */
+    heroIndex?: number
 }>(), {
     images: () => [],
+    heroIndex: 0,
 })
 
 const emit = defineEmits<{
@@ -32,7 +35,7 @@ const emit = defineEmits<{
 const {mobile} = useDisplay()
 const thumbnailSize = computed(() => mobile.value ? 56 : 64)
 
-const secondaryImages = computed(() => props.images.filter(img => !img.isPrimary))
+const secondaryImages = computed(() => props.images.filter((_, idx) => idx !== props.heroIndex))
 
 /** Map secondary image index back to the full images array index */
 function allImageIndex(secondaryIdx: number): number {
@@ -50,7 +53,7 @@ function imageUrl(img: RecipeImageType): string {
 .recipe-image-strip {
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding: 6px 0;
+    padding: 6px 0 0;
 }
 .recipe-image-strip::-webkit-scrollbar {
     display: none;
