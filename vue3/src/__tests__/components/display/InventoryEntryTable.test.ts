@@ -61,6 +61,20 @@ describe('InventoryEntryTable — grouped pantry view', () => {
         expect(wrapper.emitted('update:page')!.at(-1)).toEqual([1])
     })
 
+    it('reloads from the first page with the page size it is given', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({ results: [], count: 120 })
+        const wrapper = mountPage(InventoryEntryTable, { props: { page: 3, pageSize: 25 } })
+        await flushPromises()
+        const last = () => apiMock.apiInventoryEntryList.mock.calls.map(c => c[0]).filter(p => p.pantryOrdering).at(-1)
+        expect(last()).toMatchObject({ page: 3, pageSize: 25 })
+
+        await wrapper.setProps({ pageSize: 50 })
+        await flushPromises()
+
+        expect(last()).toMatchObject({ page: 1, pageSize: 50 })
+        expect(wrapper.emitted('update:page')!.at(-1)).toEqual([1])
+    })
+
     it('goes back a page when the page it was on has emptied', async () => {
         apiMock.apiInventoryEntryList.mockImplementation((p: any) => p.pantryOrdering && p.page === 3
             ? Promise.reject({ response: { status: 404 } })

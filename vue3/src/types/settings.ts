@@ -59,6 +59,8 @@ export type DeviceSettings = {
     start_showMealPlan: boolean,
 
     general_tableItemsPerPage: number
+    /** the page size chosen on each list, by the list's name; a list not in it pages by general_tableItemsPerPage */
+    general_pageSizes: Record<string, number>
     general_closedHelpAlerts: String[]
     general_showModelListDescription: boolean
 

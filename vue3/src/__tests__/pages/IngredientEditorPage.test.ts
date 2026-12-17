@@ -233,6 +233,19 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
 
     afterEach(() => { urlParams.current = { food_id: '1' } })
 
+    // no settings panel here: the table's bar has the size (25 until chosen), and a new size shows the first page of it
+    it('has the page size in the table\'s paging bar', async () => {
+        apiMock.apiIngredientList.mockResolvedValue({ results: [], count: 120 })
+        const wrapper = await mountFor({ food_id: '1' })
+        const bar = () => wrapper.findComponent({ name: 'PaginationBar' })
+        expect(bar().props('pageSize')).toBe(25)
+
+        bar().vm.$emit('update:pageSize', 50)
+        await flushPromises()
+
+        expect(apiMock.apiIngredientList.mock.calls.at(-1)![0]).toMatchObject({ page: 1, pageSize: 50 })
+    })
+
     it('asks about the food by name, and deletes it on a yes', async () => {
         open.mockResolvedValueOnce(true)
         const wrapper = await mountFor({ food_id: '1' })

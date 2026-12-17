@@ -6,6 +6,7 @@ import {describe, expect, it} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createPinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
+import {VSelect} from 'vuetify/components'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 
 function mountBar(props: Record<string, any> = {}) {
@@ -67,5 +68,22 @@ describe('PaginationBar', () => {
 
         expect(w.find('.chrome-bar').exists()).toBe(false)
         expect(w.get('[data-test="page-range"]').text()).toBe('51-100 / 2851')
+    })
+
+    // a list with a settings panel has its page size there; a page without one gives the bar the size and the bar shows a small control
+    it('has no page size control unless the page gives it the size', () => {
+        expect(mountBar().find('[data-test="page-size"]').exists()).toBe(false)
+    })
+
+    it('shows the size as a small control at the end of the bar, and reports a new one', () => {
+        const w = mountBar({pageSize: 50})
+        const control = w.findComponent(VSelect)
+
+        expect(control.props('modelValue')).toBe(50)
+        expect(control.props('items')).toEqual([10, 25, 50, 100])
+
+        control.vm.$emit('update:modelValue', 25)
+
+        expect(w.emitted('update:pageSize')).toEqual([[25]])
     })
 })

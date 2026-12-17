@@ -249,6 +249,7 @@ import ModelListCellRenderer from "@/components/model_list/ModelListCellRenderer
 import ModelListDataTable from "@/components/model_list/ModelListDataTable.vue";
 import ModelListSettingsPanel from "@/components/model_list/ModelListSettingsPanel.vue"
 import ListToolbar from "@/components/model_list/ListToolbar.vue";
+import {usePageSize} from "@/composables/usePageSize";
 import ModelListCreateButton from "@/components/model_list/ModelListCreateButton.vue";
 import PageHeaderActions from "@/components/common/PageHeaderActions.vue";
 import ModelListFilterChips from "@/components/model_list/ModelListFilterChips.vue";
@@ -290,8 +291,9 @@ const query = useRouteQuery('query', "")
 const page = useRouteQuery('page', 1, {transform: Number})
 // Pinia v3 useStore() disrupts Vue's injection context when called inline as a
 // function argument — evaluate the default separately before calling useRouteQuery.
-const _defaultPageSize = useUserPreferenceStore().deviceSettings.general_tableItemsPerPage
-const pageSize = useRouteQuery('pageSize', _defaultPageSize, {transform: Number})
+// each list has its own page size, remembered on the device; the address can still carry one
+const chosenPageSize = usePageSize(props.model)
+const pageSize = useRouteQuery('pageSize', chosenPageSize.value, {transform: Number})
 const ordering = useRouteQuery('ordering', '')
 
 // Clear custom ordering when a search query is entered — relevance takes priority
@@ -663,7 +665,7 @@ function loadItems(options: VDataTableUpdateOptions, afterTask = false) {
     }
     if (options.itemsPerPage != null) {
         pageSize.value = options.itemsPerPage
-        useUserPreferenceStore().deviceSettings.general_tableItemsPerPage = options.itemsPerPage
+        chosenPageSize.value = options.itemsPerPage
     }
 
     // Don't send ordering when search query is active (relevance ordering takes

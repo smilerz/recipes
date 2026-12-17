@@ -231,8 +231,8 @@
         </v-row>
     </v-container>
 
-    <pagination-bar v-if="!loadError && shownList" :page="shownList.page" :items-length="shownList.count" :items-per-page="pageSize"
-                    @update:page="shownList.load({page: $event, itemsPerPage: pageSize})"></pagination-bar>
+    <pagination-bar v-if="!loadError && shownList" :page="shownList.page" :items-length="shownList.count" :items-per-page="pageSize" :page-size="pageSize"
+                    @update:page="shownList.load({page: $event, itemsPerPage: pageSize})" @update:page-size="onPageSize"></pagination-bar>
 
     <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 </template>
@@ -240,6 +240,7 @@
 <script setup lang="ts">
 import StateBlock from "@/components/common/StateBlock.vue";
 import EditorTabs from "@/components/common/EditorTabs.vue";
+import {usePageSize} from "@/composables/usePageSize"
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 
@@ -314,7 +315,7 @@ const tab = ref('protecting')
 const deleteLoading = ref(false)
 const loadError = ref<null | 'notfound' | 'error'>(null)
 
-const pageSize = ref(useUserPreferenceStore().deviceSettings.general_tableItemsPerPage)
+const pageSize = usePageSize('Delete')
 
 const protectingObjects = ref([] as GenericModelReference[])
 const protectingObjectsCount = ref(0)
@@ -399,6 +400,11 @@ function deleteObject() {
  * reload all related endpoints
  * @param cache if reload should occur using cached data or not
  */
+function onPageSize(size: number) {
+    pageSize.value = size
+    reloadAll()
+}
+
 function reloadAll(cache: boolean = true) {
     // only advanced-delete models expose apiXProtectingList/CascadingList/NullingList;
     // calling them for others (Space, User, Group, ...) throws on mount

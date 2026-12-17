@@ -286,6 +286,19 @@ describe('ModelListPage', () => {
         ).toBe(true)
     })
 
+    // each list has its own page size: the one chosen on the Food list is not the Unit list's
+    it('keeps the page size chosen on a list for that list only', async () => {
+        const wrapper = mountPage(ModelListPage, {props: {model: 'Food'}})
+        await flushPromises()
+
+        ;(wrapper.vm as any).loadItems({page: 1, itemsPerPage: 50})
+        await flushPromises()
+
+        const settings = useUserPreferenceStore().deviceSettings
+        expect(settings.general_pageSizes).toEqual({Food: 50})
+        expect(settings.general_tableItemsPerPage).toBe(10)
+    })
+
     // the page number lives in the URL, so a reload, a bookmark or emptying the last page can ask for a page the list no longer has
     describe('a page past the end of the list', () => {
         beforeEach(() => {

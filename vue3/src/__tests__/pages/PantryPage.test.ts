@@ -55,7 +55,7 @@ function mountPage() {
             plugins: [pinia, i18n],
             stubs: {
                 'model-select': {name: 'ModelSelect', props: ['model'], template: '<div/>'},
-                'inventory-entry-table': {name: 'InventoryEntryTable', props: ['food', 'inventoryLocation', 'query', 'filters', 'selectMode', 'selected', 'sortField', 'sortDescending', 'page', 'itemCount'], template: '<div/>', methods: {load: tableLoad, selectAll}},
+                'inventory-entry-table': {name: 'InventoryEntryTable', props: ['food', 'inventoryLocation', 'query', 'filters', 'selectMode', 'selected', 'sortField', 'sortDescending', 'page', 'pageSize', 'itemCount'], template: '<div/>', methods: {load: tableLoad, selectAll}},
                 'pantry-filter-bar': {name: 'PantryFilterBar', props: ['selectMode', 'inventoryLocation', 'sortField', 'sortDescending'], template: '<div/>'},
                 'pantry-batch-dialog': {name: 'PantryBatchDialog', props: ['modelValue', 'mode', 'count'], template: '<div/>'},
                 'pantry-booking-dialog': {name: 'PantryBookingDialog', props: ['modelValue', 'bookingMode'], template: '<div/>'},
@@ -66,6 +66,29 @@ function mountPage() {
         },
     })
 }
+
+// the pantry has no settings panel, so its paging bar has the page size, and the size is the pantry's own
+describe('PantryPage page size', () => {
+    beforeEach(() => localStorage.clear())
+
+    it('gives the paging bar and the table the size, and a new size goes back to the first page', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 120})
+        const w = mountPage()
+        await flushPromises()
+        const bar = () => w.findComponent({name: 'PaginationBar'})
+        const table = () => w.findComponent({name: 'InventoryEntryTable'})
+        expect(bar().props('pageSize')).toBe(10)
+        expect(table().props('pageSize')).toBe(10)
+
+        bar().vm.$emit('update:pageSize', 50)
+        await flushPromises()
+
+        expect(table().props('pageSize')).toBe(50)
+        expect(bar().props('itemsPerPage')).toBe(50)
+        expect(useUserPreferenceStore().deviceSettings.general_pageSizes).toEqual({Pantry: 50})
+        w.unmount()
+    })
+})
 
 // without a household nothing in the pantry works: the page is off, with only the way to set one up
 describe('PantryPage without a household', () => {

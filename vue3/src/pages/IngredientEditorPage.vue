@@ -167,8 +167,9 @@
 
                 <!-- the table pages itself in place with the shared bar (it is in a card, which does not pin it) -->
                 <template #bottom>
-                    <pagination-bar :pinned="false" :page="tablePage" :items-length="tableItemCount" :items-per-page="tablePageSize"
-                                    @update:page="loadItems({page: $event, itemsPerPage: tablePageSize})"></pagination-bar>
+                    <pagination-bar :pinned="false" :page="tablePage" :items-length="tableItemCount" :items-per-page="tablePageSize" :page-size="tablePageSize"
+                                    @update:page="loadItems({page: $event, itemsPerPage: tablePageSize})"
+                                    @update:page-size="onTablePageSize"></pagination-bar>
                 </template>
             </v-data-table-server>
 
@@ -183,6 +184,7 @@
 <script setup lang="ts">
 import {ingredientToString} from "@/utils/model_utils";
 import {shoppingNote} from "@/utils/delete_summary";
+import {usePageSize} from "@/composables/usePageSize"
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
@@ -224,7 +226,7 @@ const tableHeaders = computed(() => mobile.value
     : [...dataHeaders, {key: 'action', width: '1%', noBreak: true, align: 'end' as const}])
 
 const tablePage = ref(1)
-const tablePageSize = ref(25)
+const tablePageSize = usePageSize('IngredientEditor', 25)
 const tableItemCount = ref(0)
 
 const ingredientsLoading = ref(false)
@@ -324,6 +326,11 @@ function getAndLoadParameters() {
 /**
  * manually trigger item load
  */
+function onTablePageSize(size: number) {
+    tablePageSize.value = size
+    loadItems({page: 1, itemsPerPage: size})
+}
+
 function refreshPage() {
     loadItems({page: tablePage.value, itemsPerPage: tablePageSize.value})
 }

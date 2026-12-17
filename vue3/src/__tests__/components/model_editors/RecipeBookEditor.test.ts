@@ -69,6 +69,7 @@ describe('RecipeBookEditor list of recipes', () => {
 
 describe('RecipeBookEditor paging', () => {
     beforeEach(() => {
+        localStorage.clear()
         setActivePinia(createPinia())
         resetApiMock()
     })
@@ -92,5 +93,11 @@ describe('RecipeBookEditor paging', () => {
         await flushPromises()
 
         expect(apiMock.apiRecipeBookEntryList.mock.calls.at(-1)![0]).toMatchObject({page: 2})
+
+        // no settings panel here: the bar has the size, and a new size shows the first page of it
+        wrapper.findComponent({name: 'PaginationBar'}).vm.$emit('update:pageSize', 25)
+        await flushPromises()
+
+        expect(apiMock.apiRecipeBookEntryList.mock.calls.at(-1)![0]).toMatchObject({page: 1, pageSize: 25})
     })
 })

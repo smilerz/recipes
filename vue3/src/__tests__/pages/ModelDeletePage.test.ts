@@ -107,6 +107,19 @@ describe('ModelDeletePage', () => {
         expect(bar.closest('.v-container, .v-row, .v-col')).toBeNull()
     })
 
+    // the page has no settings panel: the bar has the size, which is the page's own and applies to its lists
+    it('has the page size in the paging bar, and a new size reloads the lists from the first page', async () => {
+        mockGetDeleteCascading.mockResolvedValue({ results: [], count: 120 })
+        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        await flushPromises()
+        mockGetDeleteCascading.mockClear()
+
+        wrapper.findComponent({ name: 'PaginationBar' }).vm.$emit('update:pageSize', 50)
+        await flushPromises()
+
+        expect(mockGetDeleteCascading.mock.calls.at(-1)![0]).toMatchObject({ page: 1, pageSize: 50 })
+    })
+
     // one list shows at a time, so there is one paging bar, at the bottom, for whichever it is
     it('pages the list being shown through one bar at the bottom of the lists', async () => {
         mockGetDeleteProtecting.mockResolvedValue({ results: [], count: 30 })

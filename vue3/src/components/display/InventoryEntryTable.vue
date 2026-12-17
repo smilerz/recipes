@@ -135,7 +135,8 @@ function selectAll() {
 /** the page shown and how many lots there are in all; the host draws the paging bar from them */
 const page = defineModel<number>('page', {default: 1})
 const itemCount = defineModel<number>('itemCount', {default: 0})
-const pageSize = useUserPreferenceStore().deviceSettings.general_tableItemsPerPage
+/** how many lots a page holds; the host's choice, and a different size starts again at the first page */
+const pageSize = defineModel<number>('pageSize', {default: 10})
 
 const now = new Date()
 const items = ref<InventoryEntry[]>([])
@@ -305,7 +306,7 @@ function load() {
     const parameters: ApiInventoryEntryListRequest = {
         ...inventoryListParams({food: props.food, inventoryLocation: props.inventoryLocation, query: props.query, filters: props.filters}),
         page: page.value,
-        pageSize,
+        pageSize: pageSize.value,
         pantryOrdering: sortField.value ? `${sortDescending.value ? '-' : ''}${sortField.value}` : 'default',
     }
     new ApiApi().apiInventoryEntryList(parameters).then(async (r) => {
@@ -325,7 +326,7 @@ function load() {
 }
 
 // a different list or order starts at its first page
-watch(() => JSON.stringify([props.food?.id, props.inventoryLocation?.id, props.query, props.filters, sortField.value, sortDescending.value]), () => {
+watch(() => JSON.stringify([props.food?.id, props.inventoryLocation?.id, props.query, props.filters, sortField.value, sortDescending.value, pageSize.value]), () => {
     if (page.value === 1) load()
     else page.value = 1
 })

@@ -30,7 +30,7 @@
             <v-card-text>
                 <inventory-entry-table ref="entryTable" class="mt-2" :inventory-location="inventoryLocation" :query="query" :filters="filters"
                                        :select-mode="selectMode" v-model:selected="selected" v-model:sort-field="sortField"
-                                       v-model:sort-descending="sortDescending" v-model:page="page" v-model:item-count="itemCount"></inventory-entry-table>
+                                       v-model:sort-descending="sortDescending" v-model:page="page" :page-size="pageSize" v-model:item-count="itemCount"></inventory-entry-table>
             </v-card-text>
         </v-card>
 
@@ -44,7 +44,7 @@
     </v-container>
 
     <!-- outside the page column, like the head, so it spans the screen -->
-    <pagination-bar v-if="!noHousehold" v-model:page="page" :items-length="itemCount" :items-per-page="pageSize"></pagination-bar>
+    <pagination-bar v-if="!noHousehold" v-model:page="page" v-model:page-size="pageSize" :items-length="itemCount" :items-per-page="pageSize"></pagination-bar>
 </template>
 
 <script setup lang="ts">
@@ -63,6 +63,7 @@ import PantryBookingDialog from "@/components/dialogs/PantryBookingDialog.vue";
 import SelectionBar from "@/components/common/SelectionBar.vue";
 import {computed, ref, watch} from "vue";
 import {useRouter} from "vue-router";
+import {usePageSize} from "@/composables/usePageSize";
 import StateBlock from "@/components/common/StateBlock.vue";
 import PageHeaderActions, {type PageMenuItem} from "@/components/common/PageHeaderActions.vue";
 import {useDisplay} from "vuetify";
@@ -85,7 +86,7 @@ const query = ref('')
 const filters = ref<Partial<ApiInventoryEntryListRequest>>({})
 const page = ref(1)
 const itemCount = ref(0)
-const pageSize = useUserPreferenceStore().deviceSettings.general_tableItemsPerPage
+const pageSize = usePageSize('Pantry')
 const entryTable = ref<InstanceType<typeof InventoryEntryTable> | null>(null)
 const stockUpDialog = ref<InstanceType<typeof StockUpDialog> | null>(null)
 const useUpDialog = ref<InstanceType<typeof UseUpDialog> | null>(null)

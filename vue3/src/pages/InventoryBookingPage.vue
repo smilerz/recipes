@@ -101,8 +101,8 @@
         <v-btn color="warning" prepend-icon="$reset" @click="resetFormAndReload()">{{ $t('Reset') }}</v-btn>
         <v-btn color="success" prepend-icon="$save" :disabled="formLoading" :loading="formLoading" @click="save()">{{ $t('Save') }}</v-btn>
     </dialog-actions>
-    <pagination-bar v-if="tab === 'stock'" :page="page" :items-length="itemCount" :items-per-page="pageSize"
-                    @update:page="loadItems({page: $event, itemsPerPage: pageSize})"></pagination-bar>
+    <pagination-bar v-if="tab === 'stock'" :page="page" :items-length="itemCount" :items-per-page="pageSize" :page-size="pageSize"
+                    @update:page="loadItems({page: $event, itemsPerPage: pageSize})" @update:page-size="loadItems({page: 1, itemsPerPage: $event})"></pagination-bar>
 
     <inventory-entry-log-dialog v-model="entryLogDialog" :inventory-entry="entryLogEntry ?? undefined"></inventory-entry-log-dialog>
 
@@ -122,6 +122,7 @@
 <script setup lang="ts">
 import LotSummary from "@/components/display/LotSummary.vue"
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
+import {usePageSize} from "@/composables/usePageSize"
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 
@@ -196,7 +197,7 @@ const tableLoading = ref(false)
 const items = ref([] as InventoryEntry[])
 const itemCount = ref(0)
 const page = ref(1)
-const pageSize = ref(10)
+const pageSize = usePageSize('InventoryBooking')
 
 // general
 const entryLogDialog = ref(false)
@@ -215,7 +216,7 @@ const tableHeaders = ref([
 ])
 
 watch([() => food.value, () => inventoryLocation.value], () => {
-    loadItems({page: 1, itemsPerPage: 10})
+    loadItems({page: 1, itemsPerPage: pageSize.value})
 })
 
 onMounted(() => {
@@ -254,7 +255,7 @@ function editEntry() {
  */
 function resetFormAndReload(resetFood: boolean = true, resetInventoryLocation: boolean = true) {
     resetForm(resetFood, resetInventoryLocation)
-    loadItems({page: 1, itemsPerPage: 10})
+    loadItems({page: 1, itemsPerPage: pageSize.value})
 }
 
 /**

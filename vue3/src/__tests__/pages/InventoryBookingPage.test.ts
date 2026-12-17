@@ -4,6 +4,7 @@
  * existed and was tracked (just never checked before dispatching another save).
  */
 import {describe, it, expect, vi, beforeEach} from 'vitest'
+import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -54,6 +55,7 @@ function mountPage() {
 
 describe('InventoryBookingPage', () => {
     beforeEach(() => {
+        localStorage.clear()
         setActivePinia(createPinia())
         resetApiMock()
         apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 0} as any)
@@ -558,6 +560,21 @@ describe('InventoryBookingPage', () => {
             await flushPromises()
 
             expect(apiMock.apiInventoryEntryList.mock.calls.at(-1)![0]).toMatchObject({page: 2, pageSize: 10})
+        })
+
+        // the page has no settings panel: its paging bar has the size, and the size is this page's own
+        it('has the page size in the paging bar, and a new size shows the first page of it', async () => {
+            const w = mountPage()
+            await flushPromises()
+            await choose(w, 'stock')
+            await footer(w).get('[data-test="page-next"]').trigger('click')
+            await flushPromises()
+
+            w.findComponent({name: 'PaginationBar'}).vm.$emit('update:pageSize', 25)
+            await flushPromises()
+
+            expect(apiMock.apiInventoryEntryList.mock.calls.at(-1)![0]).toMatchObject({page: 1, pageSize: 25})
+            expect(useUserPreferenceStore().deviceSettings.general_pageSizes).toEqual({InventoryBooking: 25})
         })
 
         it('goes to booking when an edit is started from the stock', async () => {
