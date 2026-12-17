@@ -122,10 +122,11 @@ describe('useShoppingFilters', () => {
             settings.shopping_selected_shopping_lists = []
         })
 
-        it('offers them as a model-select and a multi-select filter', () => {
-            const defs = useShoppingFilters().filterDefs.value
-            expect(defs.find(d => d.key === 'supermarket')).toMatchObject({type: 'model-select', modelName: 'Supermarket'})
-            expect(defs.find(d => d.key === 'lists')).toMatchObject({type: 'tag-select', modelName: 'ShoppingList'})
+        // the supermarket and the lists are not filters of the panel any more: they are pickers above the list's search (and Reset leaves them)
+        it('does not offer them in the filter panel, which has its own pickers', () => {
+            const keys = useShoppingFilters().filterDefs.value.map(d => d.key)
+            expect(keys).not.toContain('supermarket')
+            expect(keys).not.toContain('lists')
         })
 
         it('reads the selected supermarket as its id', () => {
@@ -171,18 +172,19 @@ describe('useShoppingFilters', () => {
             expect(f.getFilter('lists')).toBeUndefined()
         })
 
-        it('counts them with the other filters and Clear all removes them', () => {
+        // which list you are looking at is not a filter: it is not counted and Clear all (Reset) leaves it
+        it('does not count them with the filters, and Clear all leaves them', () => {
             const settings = useUserPreferenceStore().deviceSettings
             settings.shopping_selected_supermarket = {id: 3, name: 'Marianos'} as any
             settings.shopping_selected_shopping_lists = [5]
             const f = useShoppingFilters()
             f.setFilter('delayed', '1')
-            expect(f.activeFilterCount.value).toBe(3)
+            expect(f.activeFilterCount.value).toBe(1)
 
             f.clearAllFilters()
 
-            expect(settings.shopping_selected_supermarket).toBeNull()
-            expect(settings.shopping_selected_shopping_lists).toEqual([])
+            expect(settings.shopping_selected_supermarket).toMatchObject({id: 3})
+            expect(settings.shopping_selected_shopping_lists).toEqual([5])
             expect(f.activeFilterCount.value).toBe(0)
         })
     })

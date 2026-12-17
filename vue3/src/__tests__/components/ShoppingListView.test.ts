@@ -46,7 +46,8 @@ vi.mock('@vueuse/router', () => ({
 import ShoppingListView from '@/components/display/ShoppingListView.vue'
 import SelectionBar from '@/components/common/SelectionBar.vue'
 import ShoppingUndoButton from '@/components/display/ShoppingUndoButton.vue'
-import SupermarketSwitchMenu from '@/components/display/SupermarketSwitchMenu.vue'
+import PageHeaderActions from '@/components/common/PageHeaderActions.vue'
+import ShoppingViewPickers from '@/components/display/ShoppingViewPickers.vue'
 import ListToolbar from '@/components/model_list/ListToolbar.vue'
 import ModelListFilterChips from '@/components/model_list/ModelListFilterChips.vue'
 import TabbedDrawer from '@/components/common/TabbedDrawer.vue'
@@ -62,6 +63,8 @@ function mountView(props: Record<string, any> = {}) {
 
     // avoid the auto-sync setTimeout loop scheduling with a NaN delay from an empty userSettings default
     useUserPreferenceStore().userSettings.shoppingAutoSync = 0
+    // the info panel open (the default) takes the head out of the pinned bar; these tests are about the bar
+    useUserPreferenceStore().deviceSettings.general_showModelListDescription = false
 
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     return mount(ShoppingListView, {
@@ -299,7 +302,6 @@ describe('ShoppingListView', () => {
             const w = mountView({})
             await flushPromises()
             const toolbar = w.findComponent(ListToolbar)
-
             toolbar.vm.$emit('toggle-select')
             await flushPromises()
             expect((w.vm as any).selectEnabled).toBe(true)
@@ -314,14 +316,27 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
-        // Undo lives in the top bar (the tab row next to Stock up), not in the search field. The top bar is replaced
-        // by the select bar in select mode and does not exist in the meal plan dialog, so Undo is there too.
-        it('puts Undo in the top bar next to Stock up, not in the search toolbar', async () => {
+        // Undo is in the title row, with the page's other actions, where a wrong tap in the shop is corrected in one tap. The select bar
+        // replaces the head in select mode and the meal plan dialog has no head, so Undo is there too.
+        it('puts Undo in the title row next to the info and menu buttons, not in the tabs or the search toolbar', async () => {
             const w = mountView({})
             await flushPromises()
 
             expect(w.findComponent(ListToolbar).find('[data-test="shopping-undo"]').exists()).toBe(false)
-            expect(w.find('.v-tabs').find('[data-test="shopping-undo"]').exists()).toBe(true)
+            expect(w.find('.v-tabs').find('[data-test="shopping-undo"]').exists()).toBe(false)
+            expect(w.findComponent(PageHeaderActions).find('[data-test="shopping-undo"]').exists()).toBe(true)
+
+            w.unmount()
+        })
+
+        it('has a menu with Stock up and Select, and no Stock up button of its own', async () => {
+            const w = mountView({})
+            await flushPromises()
+
+            const menu = w.findComponent(PageHeaderActions).props('menu') as any[]
+            expect(menu.map(i => i.key)).toEqual(expect.arrayContaining(['stockup', 'select', 'export']))
+            expect(w.find('.v-tabs').text()).not.toContain('Stock')
+            expect(w.findComponent(PageHeaderActions).props('create')).toBeFalsy()
 
             w.unmount()
         })
@@ -349,51 +364,73 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
-        // The supermarket is a button in the top bar with a down arrow to switch supermarkets right there.
-        it('switches supermarket from a down arrow on the supermarket tab', async () => {
+        // The tabs are the two views. Which list you are looking at (the supermarket and the lists) is chosen in two pickers above the search.
+        it('has the help in the info panel, which the info button opens', async () => {
+            const w = mountView({})
+            await flushPromises()
+            expect(w.find('[data-test="shopping-description"]').exists()).toBe(false)
+
+            await w.findComponent(PageHeaderActions).get('[data-test="description-toggle"]').trigger('click')
+            await flushPromises()
+
+            expect(w.find('[data-test="shopping-description"]').exists()).toBe(true)
+            w.unmount()
+        })
+
+        it('has only the shopping and recipes tabs, no supermarket in them', async () => {
+            const w = mountView({})
+            await flushPromises()
+
+            expect(w.find('.v-tabs').findAll('.v-tab').map(t => t.attributes('data-test') ?? t.text().replace(/\s+/g, ' ').trim()).length).toBe(2)
+            expect(w.find('[data-test="pick-supermarket"]').exists()).toBe(false)
+
+            w.unmount()
+        })
+
+        it('picks the supermarket and the lists in pickers above the search, which change the filters', async () => {
             const w = mountView({})
             await flushPromises()
             const settings = useUserPreferenceStore().deviceSettings
-            const store = useShoppingStore()
-            store.supermarkets = [{id: 3, name: 'Marianos'}, {id: 4, name: 'Jewel'}] as any
             settings.shopping_selected_supermarket = {id: 3, name: 'Marianos', categoryToSupermarket: []} as any
+            settings.shopping_selected_shopping_lists = [5]
             await flushPromises()
 
-            const menu = w.find('.v-tabs').findComponent(SupermarketSwitchMenu)
-            expect(menu.exists()).toBe(true)
-            expect(menu.props('selectedId')).toBe(3)
-            expect(menu.props('supermarkets').map((s: any) => s.name)).toEqual(['Marianos', 'Jewel'])
+            const pickers = w.findComponent(ShoppingViewPickers)
+            expect(pickers.exists()).toBe(true)
+            expect(pickers.props('supermarket')).toBe(3)
+            expect(pickers.props('lists')).toEqual([5])
 
             const setFilter = vi.spyOn((w.vm as any).shoppingFilters, 'setFilter').mockImplementation(() => {})
-            ;(menu as any).vm.$emit('select', 4)
+            pickers.vm.$emit('update:supermarket', 4)
             expect(setFilter).toHaveBeenCalledWith('supermarket', '4')
-
-            ;(menu as any).vm.$emit('select', null)
+            pickers.vm.$emit('update:supermarket', null)
             expect(setFilter).toHaveBeenCalledWith('supermarket', undefined)
+            pickers.vm.$emit('update:lists', [1, 2])
+            expect(setFilter).toHaveBeenCalledWith('lists', [1, 2])
+
             w.unmount()
         })
 
-        it('with no supermarket chosen, a Supermarket button with a down arrow lets you pick one', async () => {
-            const w = mountView({})
+        it('has no pickers on the recipes tab or in the meal plan list', async () => {
+            const w = mountView({mealPlanId: 42})
             await flushPromises()
-            useShoppingStore().supermarkets = [{id: 3, name: 'Marianos'}] as any
-            useUserPreferenceStore().deviceSettings.shopping_selected_supermarket = null
-            await flushPromises()
-
-            const tabs = w.find('.v-tabs')
-            expect(tabs.find('[data-test="pick-supermarket"]').exists()).toBe(true)
-            expect(tabs.findComponent(SupermarketSwitchMenu).exists()).toBe(true)
+            expect(w.findComponent(ShoppingViewPickers).exists()).toBe(false)
             w.unmount()
+
+            const tab = mountView({})
+            await flushPromises()
+            ;(tab.vm as any).currentTab = 'recipes'
+            await flushPromises()
+            expect(tab.findComponent(ShoppingViewPickers).exists()).toBe(false)
+            tab.unmount()
         })
 
-        it('has no supermarket or shopping list chips of its own: they are filters in the panel', async () => {
+        it('has no supermarket or shopping list filters in the panel: they are the pickers', async () => {
             const w = mountView({})
             await flushPromises()
 
-            const toolbar = w.findComponent(ListToolbar)
-            expect(toolbar.text()).not.toContain('Supermarket')
-            expect(toolbar.find('.stub-shopping-list-select-chip').exists()).toBe(false)
-            expect((w.vm as any).shoppingFilters.filterDefs.value.map((d: any) => d.key)).toEqual(expect.arrayContaining(['supermarket', 'lists']))
+            expect((w.vm as any).shoppingFilters.filterDefs.value.map((d: any) => d.key)).not.toEqual(expect.arrayContaining(['supermarket']))
+            expect(w.findComponent(ListToolbar).find('.stub-shopping-list-select-chip').exists()).toBe(false)
 
             w.unmount()
         })

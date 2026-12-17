@@ -41,8 +41,6 @@ export function useShoppingFilters() {
             defs.push({key: 'supermarketOnly', labelKey: 'SupermarketCategoriesOnly', type: 'toggle', icon: 'fa-solid fa-store', group: 'Status'})
         }
         defs.push(
-            {key: 'supermarket', labelKey: 'Supermarket', type: 'model-select', icon: 'fa-solid fa-store', modelName: 'Supermarket', group: 'Attributes'},
-            {key: 'lists', labelKey: 'ShoppingList', type: 'tag-select', icon: 'fa-solid fa-list', modelName: 'ShoppingList', group: 'Attributes'},
             {key: 'category', labelKey: 'Category', type: 'model-select', icon: 'fa-solid fa-boxes-stacked', modelName: 'SupermarketCategory', group: 'Attributes'},
         )
         return defs
