@@ -16,6 +16,7 @@
  */
 import {nextTick, PropType, ref, watch} from 'vue'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
+import {barsCoverage} from '@/composables/useElementsInView'
 
 const props = defineProps({
     /** the element whose scrolling out of view above brings the bar */
@@ -26,9 +27,9 @@ const props = defineProps({
 const revealed = ref(false)
 const bar = ref<InstanceType<typeof ScrollChromeBar> | null>(null)
 
-/** the room the app's fixed top bar takes: an element behind it is out of view */
-function topInset(): number {
-    return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--v-layout-top')) || 0
+/** the room the app's fixed top bar takes: an element behind it is out of view (the layout sets it on its main area, around the element) */
+function topInset(element: HTMLElement): number {
+    return barsCoverage(element, 0).top
 }
 
 watch(() => props.target, (element, _previous, onCleanup) => {
@@ -39,8 +40,8 @@ watch(() => props.target, (element, _previous, onCleanup) => {
     const observer = new IntersectionObserver(entries => {
         const entry = entries[entries.length - 1]
         // out of view above (not merely below the viewport, where it has not been scrolled past yet)
-        revealed.value = !entry.isIntersecting && entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? topInset())
-    }, {rootMargin: `-${topInset()}px 0px 0px 0px`})
+        revealed.value = !entry.isIntersecting && entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? topInset(element))
+    }, {rootMargin: `-${topInset(element)}px 0px 0px 0px`})
     observer.observe(element)
     onCleanup(() => observer.disconnect())
 }, {immediate: true, flush: 'post'})

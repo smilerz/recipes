@@ -14,11 +14,13 @@ import {makePageScroller, removeScroller, scrollTo} from '../scrollContainer'
 // what an IntersectionObserver would report: the page's head in view, below the viewport, or scrolled out above it
 let callback: (entries: any[]) => void
 let observed: Element[]
+let options: any
 const disconnect = vi.fn()
 
 class FakeObserver {
-    constructor(cb: (entries: any[]) => void) {
+    constructor(cb: (entries: any[]) => void, opts?: any) {
         callback = cb
+        options = opts
         observed = []
     }
     observe(element: Element) { observed.push(element) }
@@ -63,6 +65,21 @@ describe('ScrollRevealBar', () => {
         await nextTick()
         expect(w.find('.chrome-bar').exists()).toBe(false)
         w.unmount()
+    })
+
+    // (the layout sets the size of the app bar on its main area, not on the page: an element under the app bar is out of view)
+    it('counts the room the app bar takes, read from the layout around the element', async () => {
+        const main = document.createElement('main')
+        main.setAttribute('style', '--v-layout-top: 56px; --v-layout-bottom: 56px')
+        const head = document.createElement('div')
+        main.appendChild(head)
+        document.body.appendChild(main)
+        const w = mountBar(head)
+        await nextTick()
+
+        expect(options.rootMargin).toBe('-56px 0px 0px 0px')
+        w.unmount()
+        main.remove()
     })
 
     it('is not there either while the element is still below the viewport: it has not been scrolled past', async () => {
