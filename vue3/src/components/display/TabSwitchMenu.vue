@@ -3,9 +3,9 @@
     <v-menu activator="parent" :close-on-content-click="!multiple">
         <v-list density="compact">
             <v-list-item :active="selectedIds.length === 0" @click="emit('select', [])">
-                {{ $t('SelectNone') }}
+                {{ $t(clearLabel) }}
             </v-list-item>
-            <v-list-item v-for="item in items" :key="item.id" :active="selectedIds.includes(item.id)" :prepend-icon="multiple ? (selectedIds.includes(item.id) ? 'fa-solid fa-square-check' : 'fa-regular fa-square') : undefined"
+            <v-list-item v-for="item in rows" :key="item.id" :active="selectedIds.includes(item.id)" :prepend-icon="multiple ? (selectedIds.includes(item.id) ? 'fa-solid fa-square-check' : 'fa-regular fa-square') : undefined"
                          @click="pick(item.id)">
                 {{ item.name }}
             </v-list-item>
@@ -19,17 +19,27 @@
 
 <script setup lang="ts">
 /**
- * The dropdown on a tab that chooses what the tab is about (which supermarket, which shopping lists): the first item chooses none,
- * then one item per choice. With `multiple` an item is added to or removed from what is chosen and the menu stays open.
+ * The dropdown on a tab that chooses what the tab is about (which supermarket, which shopping lists): the first item clears the choice
+ * (`clearLabel`: All lists, no supermarket), then one item per choice. `noneId` adds a None choice of its own (the entries on no list), which is
+ * not the same as clearing. With `multiple` an item is added to or removed from what is chosen and the menu stays open.
  */
+import {computed} from 'vue'
+import {useI18n} from 'vue-i18n'
 import type {RouteLocationRaw} from 'vue-router'
 
 const props = defineProps<{
     items: {id: number, name: string}[]
     selectedIds: number[]
+    /** locale key of the first item, which clears the choice */
+    clearLabel: string
+    /** the id of a choice of "none" (e.g. -1 for the entries on no list), listed before the others */
+    noneId?: number
     multiple?: boolean
     createRoute?: RouteLocationRaw
 }>()
+
+const {t} = useI18n()
+const rows = computed(() => props.noneId != null ? [{id: props.noneId, name: t('None')}, ...props.items] : props.items)
 
 const emit = defineEmits<{
     select: [ids: number[]]

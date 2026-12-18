@@ -10,8 +10,6 @@ import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import {ref} from 'vue'
 
-const {quickPantryAddMock} = vi.hoisted(() => ({quickPantryAddMock: vi.fn()}))
-vi.mock('@/composables/useInventoryActions', () => ({useInventoryActions: () => ({quickPantryAdd: quickPantryAddMock})}))
 vi.mock('@vueuse/core', async (imp) => ({...(await imp<any>()), useStorage: (_k: string, d: any) => ref(d)}))
 vi.mock('@vueuse/router', () => ({useRouteQuery: (_k: string, d: any) => ref(d)}))
 vi.mock('vue-router', () => ({useRouter: () => ({push: vi.fn().mockResolvedValue(undefined)})}))
@@ -26,7 +24,7 @@ import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {makeUserPreference} from '@/__tests__/factories'
 import {useShoppingStore} from '@/stores/ShoppingStore'
 
-function mountItem(showFoodImages: boolean, foodImage: any, checked = false) {
+function mountItem(showFoodImages: boolean, foodImage: any, checked = false, entry: Record<string, any> = {}) {
     const prePopulate: PiniaPlugin = ({store}) => {
         if (store.$id === 'user_preference_store') {
             store.userSettings = makeUserPreference() as any
@@ -39,7 +37,7 @@ function mountItem(showFoodImages: boolean, foodImage: any, checked = false) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     const shoppingListFood = {
         food: {id: 1, name: 'Milk', foodImage},
-        entries: new Map([[1, {id: 1, amount: 1, checked, food: {id: 1, name: 'Milk'}}]]),
+        entries: new Map([[1, {id: 1, amount: 1, checked, food: {id: 1, name: 'Milk'}, ...entry}]]),
     }
 
     return mount(ShoppingLineItem, {
@@ -90,33 +88,48 @@ describe('ShoppingLineItem done and undo button', () => {
     })
 })
 
-describe('ShoppingLineItem add to pantry', () => {
-    beforeEach(() => {
-        setActivePinia(createPinia())
-        quickPantryAddMock.mockReset()
+describe('ShoppingLineItem done button', () => {
+    it('has a green checkmark on an open line', () => {
+        const wrapper = mountItem(false, null, false)
+
+        expect(wrapper.findAllComponents({name: 'VBtn'}).find(b => b.props('icon') === 'fa-solid fa-check')!.props('color')).toBe('success')
+        wrapper.unmount()
+    })
+})
+
+describe('ShoppingLineItem status icons', () => {
+    // one checkmark: the button, which is the Done on an open line and the Undo on a bought one, on the side of the hand (leftHanded)
+    it('has no checkmark of its own in the amount column on a bought line: the undo button is the one in that place', () => {
+        const wrapper = mountItem(false, null, true)
+
+        expect(wrapper.find('.shopping-qty-col .fa-check').exists()).toBe(false)
+        expect(wrapper.findAll('.fa-reply').length).toBe(1)
+        wrapper.unmount()
     })
 
-    it('leaves a pantry note in the shopping history after the food was added', async () => {
-        quickPantryAddMock.mockResolvedValue(true)
-        const w = mountItem(false, null, true)
+    it('has the later icon of a postponed line at the end of the amount column, next to the food name', () => {
+        const wrapper = mountItem(false, null, false, {delayUntil: new Date(Date.now() + 86400000)})
+        const row = wrapper.get('.shopping-qty-col .shopping-amount-row')
+        const amount = row.get('b').element
+        const later = row.get('.fa-clock-rotate-left').element
 
-        await w.find('[data-test="add-pantry-chip"]').trigger('click')
-        await flushPromises()
-
-        const note = useShoppingStore().undoStack.at(-1)
-        expect(note?.type).toBe('PANTRY_ADD')
-        expect(note?.count).toBe(1)
-        w.unmount()
+        expect(amount.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(row.classes()).toContain('d-flex')
+        wrapper.unmount()
     })
+})
 
-    it('leaves no note when adding to the pantry failed', async () => {
-        quickPantryAddMock.mockResolvedValue(false)
-        const w = mountItem(false, null, true)
+// a bought line does not offer the pantry: the jar next to the name says what is on hand, and Stock up (in the page's menu) is how things get there
+describe('ShoppingLineItem on a bought line', () => {
+    it('has no Add to Pantry button and no In pantry label, whether or not the food is on hand', () => {
+        const notOnHand = mountItem(false, null, true)
+        expect(notOnHand.find('[data-test="add-pantry-chip"]').exists()).toBe(false)
+        expect(notOnHand.text()).not.toContain('AddToPantry')
+        notOnHand.unmount()
 
-        await w.find('[data-test="add-pantry-chip"]').trigger('click')
-        await flushPromises()
-
-        expect(useShoppingStore().undoStack.length).toBe(0)
-        w.unmount()
+        const onHand = mountItem(false, null, true)
+        ;(onHand.vm.$props.shoppingListFood.food as any).inInventory = true
+        expect(onHand.text()).not.toContain('InPantry')
+        onHand.unmount()
     })
 })

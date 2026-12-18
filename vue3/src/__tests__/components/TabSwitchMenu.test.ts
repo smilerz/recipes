@@ -17,7 +17,7 @@ async function openMenu(props: Record<string, any>) {
         template: '<button class="tab"><span>x</span><tab-switch-menu v-bind="menuProps" @select="$emit(\'select\', $event)"/></button>',
         emits: ['select'],
     }, {
-        props: {menuProps: {items, selectedIds: [], modelValue: true, ...props}},
+        props: {menuProps: {items, selectedIds: [], clearLabel: 'All', modelValue: true, ...props}},
         attachTo: document.body,
         global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})]},
     })
@@ -30,7 +30,7 @@ describe('TabSwitchMenu', () => {
         const w = await openMenu({selectedIds: [3]})
         const list = w.findAllComponents(VListItem)
 
-        expect(list.map(i => i.props('title') ?? i.text()).slice(0, 3)).toEqual(expect.arrayContaining(['SelectNone']))
+        expect(list[0].text()).toBe('All')
         const marianos = list.find(i => i.text().includes('Marianos'))!
         expect(marianos.props('active')).toBe(true)
 
@@ -45,6 +45,17 @@ describe('TabSwitchMenu', () => {
         await w.findAllComponents(VListItem)[0].trigger('click')
 
         expect(w.emitted('select')![0]).toEqual([[]])
+        w.unmount()
+    })
+
+    // "no list" is a choice of its own (the entries on no list), next to All, which is no choice at all
+    it('has a None row to choose among the others when it is given an id, which is not the same as All', async () => {
+        const w = await openMenu({selectedIds: [3], multiple: true, noneId: -1})
+
+        expect(w.findAllComponents(VListItem).map(i => i.text())).toEqual(['All', 'None', 'Marianos', 'Jewel'])
+
+        await w.findAllComponents(VListItem)[1].trigger('click')
+        expect(w.emitted('select')![0]).toEqual([[3, -1]])
         w.unmount()
     })
 

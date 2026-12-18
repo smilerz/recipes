@@ -6,7 +6,7 @@
                 icon
                 variant="text"
                 size="small"
-                :aria-label="$t('Close')"
+                :aria-label="$t('Close')" :title="$t('Close')"
                 @click="emit('close')"
             >
                 <v-icon icon="$close"></v-icon>

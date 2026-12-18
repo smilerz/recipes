@@ -63,8 +63,8 @@ export function useShoppingFilters() {
             return id != null ? String(id) : undefined
         }
         if (key === 'lists') {
-            // -1 stood for "entries on no list" in the old picker; the panel can only choose real lists
-            const ids = deviceSettings.shopping_selected_shopping_lists.filter(id => id !== -1)
+            // -1 is "entries on no list"
+            const ids = deviceSettings.shopping_selected_shopping_lists
             return ids.length > 0 ? ids.join(',') : undefined
         }
         return undefined

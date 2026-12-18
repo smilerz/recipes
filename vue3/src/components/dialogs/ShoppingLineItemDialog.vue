@@ -40,9 +40,10 @@
             </v-col>
         </v-row>
 
-        <div class="mt-2">
+        <!-- (not a float: a float beside the list narrows the entries under it) -->
+        <div class="mt-2 d-flex align-center justify-space-between">
             <v-label class="mt-3">{{ $t('Entries') }}</v-label>
-            <v-btn color="success" class="float-right" @click="addEntryForFood()">
+            <v-btn color="success" @click="addEntryForFood()">
                 <v-icon icon="$create"></v-icon>
             </v-btn>
         </div>

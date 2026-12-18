@@ -142,38 +142,6 @@ export function useInventoryActions() {
     }
 
     /**
-     * One-tap "＋ pantry" from a checked-off shopping row (FR-H3): add the food at the saved default
-     * (or first) location and surface the expiry (FR-D6). When no location exists yet, route through
-     * the stock-up endpoint so the backend auto-creates the household's default "Pantry". Returns
-     * true on success. Only the presence toast — check-off undo stays on the shopping undo stack.
-     */
-    async function quickPantryAdd(food: FoodRef, t: TranslateFunc): Promise<boolean> {
-        try {
-            const result = await api.apiInventoryLocationList({pageSize: 100})
-            // lowest id first mirrors the server's default-location pick (FR-B5)
-            const locations = (result.results ?? []).filter(l => l.id != null).sort((a, b) => a.id! - b.id!)
-            if (locations.length === 0) {
-                // no locations yet — stock-up lets the backend resolve/create the default location
-                await api.apiInventoryEntryStockUpCreate({stockUp: {items: [{food: food.id, amount: 1}]}})
-                announcePantryAdd(food.name, null, t)
-                return true
-            }
-            const saved = getDefaultLocation()
-            const loc = saved ?? {
-                id: locations[0].id!,
-                name: locations[0].name,
-                household: {id: locations[0].household.id!, name: locations[0].household.name},
-            }
-            const created = await addToInventory(food, loc)
-            announcePantryAdd(food.name, created?.expires, t)  // FR-D6
-            return true
-        } catch (err) {
-            useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-            return false
-        }
-    }
-
-    /**
      * Remove a food from inventory with selectable confirmation dialog.
      * Shows inventory entries with checkboxes, deletes selected on confirm.
      * Returns true if any entries were deleted.
@@ -425,5 +393,5 @@ export function useInventoryActions() {
         }
     }
 
-    return {addToInventory, quickAddToInventory, quickPantryAdd, manageInventory, removeFromInventory, markOutToList, ensureDefaultLocation, getDefaultLocation, setDefaultLocation, checkInventoryStatus}
+    return {addToInventory, quickAddToInventory, manageInventory, removeFromInventory, markOutToList, ensureDefaultLocation, getDefaultLocation, setDefaultLocation, checkInventoryStatus}
 }

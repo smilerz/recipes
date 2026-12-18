@@ -6,7 +6,7 @@
                 icon
                 variant="text"
                 size="small"
-                :aria-label="$t('Filters')"
+                :aria-label="$t('Filters')" :title="$t('Filters')"
                 @click="emit('open-filters')"
             >
                 <v-badge
@@ -24,7 +24,7 @@
                 variant="text"
                 size="small"
                 :color="selectMode ? 'primary' : undefined"
-                :aria-label="$t('Select')"
+                :aria-label="$t('Select')" :title="$t('Select')"
                 @click="emit('toggle-select')"
             >
                 <v-icon>{{ selectMode ? 'fa-solid fa-square-check' : 'fa-regular fa-square-check' }}</v-icon>
@@ -64,7 +64,7 @@
                 icon
                 variant="text"
                 size="small"
-                :aria-label="$t('Settings')"
+                :aria-label="$t('Settings')" :title="$t('Settings')"
                 @click="emit('open-settings')"
             >
                 <v-icon>fa-solid fa-sliders</v-icon>

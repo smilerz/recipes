@@ -8,7 +8,7 @@
             }}
         </template>
         <template v-else-if="selectedListIds.includes(-1)">{{ $t('None') }}</template>
-        <template v-else>{{ $t('ShoppingList') }}</template>
+        <template v-else>{{ $t('List') }}</template>
 
         <v-menu activator="parent" v-model="menu" :close-on-content-click="false">
             <v-list density="compact" v-model:selected="selectedListIds"  select-strategy="leaf">

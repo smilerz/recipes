@@ -16,17 +16,16 @@
         <div class="flex-grow-1 p-2">
             <div class="d-flex align-center">
                 <div class="shopping-qty-col d-flex flex-column pl-4 pr-2">
-                    <span v-for="a in amounts" v-bind:key="a.key">
-                        <span>
-                            <i class="fas fa-check text-success fa-fw" v-if="a.checked"></i>
-                            <i class="fas fa-clock-rotate-left text-info fa-fw" v-if="a.delayed"></i> <b>
+                    <!-- one checkmark on a line: the button (Done, which is the Undo once bought), on the side of the hand. The later icon of a postponed
+                         amount is at the end of the column, next to the food name -->
+                    <span v-for="a in amounts" v-bind:key="a.key" class="shopping-amount-row d-flex align-center justify-space-between ga-1">
+                        <b>
                             <span :class="{'text-disabled': a.checked || a.delayed}">
                                 <span v-if="amounts.length > 1 || (amounts.length == 1 && !isSingularAmount(a.amount)) || a.unit">{{ $n(a.amount) }}</span>
                                 <span class="ms-1" v-if="a.unit">{{ ' ' + pluralString(a.unit, a.amount) }}</span>
                             </span>
-                            </b>
-                        </span>
-                        <br/>
+                        </b>
+                        <i class="fas fa-clock-rotate-left text-info fa-fw" v-if="a.delayed"></i>
                     </span>
                 </div>
                 <template v-if="showFoodImages">
@@ -44,19 +43,6 @@
                                               :earliest-expiry="shoppingListFood.food?.earliestExpiry" size="x-small" class="ml-1"></pantry-jar-indicator>
                     </span>
                     <span v-if="infoRow"><small class="text-disabled">{{ infoRow }}</small></span>
-                    <!-- FR-H3: the check-off → pantry loop affordance, only on checked rows -->
-                    <span v-if="isChecked" class="mt-1">
-                        <!-- min-height keeps the ≥44px tap target (FR-K4); :disabled (not just
-                             :loading, which doesn't gate clicks) prevents a double-tap creating two lots -->
-                        <v-btn v-if="!foodInPantry" variant="tonal" color="success" style="min-height: 44px"
-                               prepend-icon="$pantry" :loading="pantryAdding" :disabled="pantryAdding"
-                               data-test="add-pantry-chip" @click.stop="addToPantry">
-                            {{ $t('AddToPantry') }}
-                        </v-btn>
-                        <span v-else class="text-success text-body-small text-no-wrap">
-                            <v-icon icon="fa-solid fa-check" size="small"></v-icon> {{ $t('InPantry') }}
-                        </span>
-                    </span>
                 </div>
             </div>
         </div>
@@ -70,7 +56,7 @@
 
         <template v-slot:[checkBtnSlot]>
             <div class="ps-3 pe-3" @click.native.stop="useShoppingStore().setEntriesCheckedState(entries, !isChecked, true);">
-                <v-btn color="primary" size="large" :aria-label="isChecked ? $t('Undo') : $t('Done')" :title="isChecked ? $t('Undo') : $t('Done')"
+                <v-btn :color="isChecked ? 'primary' : 'success'" size="large" :aria-label="isChecked ? $t('Undo') : $t('Done')" :title="isChecked ? $t('Undo') : $t('Done')"
                        :class="{'btn-success': !isChecked, 'btn-warning': isChecked}" :icon="actionButtonIcon" variant="plain">
                 </v-btn>
             </div>
@@ -101,11 +87,7 @@ import {pluralString, isSingularAmount, parseBooleanAnnotation} from "@/utils/mo
 import ShoppingListsBar from "@/components/display/ShoppingListsBar.vue";
 import PantryJarIndicator from "@/components/display/PantryJarIndicator.vue";
 import CropImage from "@/components/display/CropImage.vue";
-import {useInventoryActions} from "@/composables/useInventoryActions";
-import {useI18n} from "vue-i18n";
 
-const {t} = useI18n()
-const {quickPantryAdd} = useInventoryActions()
 const emit = defineEmits(['clicked'])
 
 const props = defineProps({
@@ -144,26 +126,6 @@ const isChecked = computed(() => {
     }
     return true
 })
-
-// FR-H3: the check-off → pantry loop. A checked-off food that isn't in the pantry gets a one-tap
-// "＋ pantry" affordance; once on hand (already, or just added) it reads "in pantry ✓".
-const pantryAdding = ref(false)
-const pantryAddedLocal = ref(false)
-const foodInPantry = computed(() =>
-    parseBooleanAnnotation(props.shoppingListFood.food?.inInventory) || pantryAddedLocal.value)
-
-async function addToPantry() {
-    const food = props.shoppingListFood.food
-    if (!food?.id || pantryAdding.value) return  // re-entrancy guard against a double-tap
-    pantryAdding.value = true
-    const ok = await quickPantryAdd({id: food.id, name: food.name}, t)
-    if (ok) {
-        pantryAddedLocal.value = true
-        // listed in the shopping undo history, greyed out: undo never removes inventory
-        useShoppingStore().registerNote('PANTRY_ADD', 1)
-    }
-    pantryAdding.value = false
-}
 
 /**
  * style action button depending on if all items are checked or not

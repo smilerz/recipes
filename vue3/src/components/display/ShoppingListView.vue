@@ -15,26 +15,26 @@
             <!-- on a phone the bar can be wider than the screen: show-arrows only makes the slide group say which side has more
                  (its arrow buttons are hidden, and the side with more fades instead) -->
             <v-tabs v-model="currentTab" class="shopping-top-bar" show-arrows>
-                <v-tab value="shopping"><i class="fas fa-fw"
+                <v-tab value="shopping" :title="$t('Shopping_list')"><i class="fas fa-fw"
                                            :class="{'fa-circle-notch fa-spin':useShoppingStore().currentlyUpdating, 'fa-shopping-cart ': !useShoppingStore().currentlyUpdating}"></i> <span
                     class="d-none d-md-block ms-1">{{ $t('Shopping_list') }} ({{ useShoppingStore().totalFoods }})</span></v-tab>
-                <v-tab value="recipes"><i class="fas fa-book fa-fw"></i> <span class="d-none d-md-block ms-1">{{
+                <v-tab value="recipes" :title="$t('Recipes')"><i class="fas fa-book fa-fw"></i> <span class="d-none d-md-block ms-1">{{
                         $t('Recipes')
                     }} ({{ useShoppingStore().getAssociatedRecipes().length }})</span></v-tab>
                 <!-- which supermarket and which lists: the tab opens the editor of what is chosen, the arrow chooses -->
-                <v-tab value="selected_supermarket" data-test="tab-supermarket">
+                <v-tab value="selected_supermarket" data-test="tab-supermarket" :title="supermarketLabel">
                     <i class="fa-solid fa-store fa-fw"></i> <span class="d-none d-md-block ms-1">{{ supermarketLabel }}</span>
                     <span class="ms-1" data-test="switch-supermarket" @click.stop>
                         <v-icon icon="fa-solid fa-caret-down" size="small"></v-icon>
-                        <tab-switch-menu :items="supermarketItems" :selected-ids="selectedSupermarketIds" :create-route="{name: 'ModelEditPage', params: {model: 'Supermarket'}}"
+                        <tab-switch-menu :items="supermarketItems" :selected-ids="selectedSupermarketIds" clear-label="None" :create-route="{name: 'ModelEditPage', params: {model: 'Supermarket'}}"
                                          @select="chooseSupermarket"></tab-switch-menu>
                     </span>
                 </v-tab>
-                <v-tab value="shopping_lists" data-test="tab-lists">
+                <v-tab value="shopping_lists" data-test="tab-lists" :title="listsLabel">
                     <i class="fa-solid fa-list fa-fw"></i> <span class="d-none d-md-block ms-1">{{ listsLabel }}</span>
                     <span class="ms-1" data-test="switch-lists" @click.stop>
                         <v-icon icon="fa-solid fa-caret-down" size="small"></v-icon>
-                        <tab-switch-menu :items="listItems" :selected-ids="selectedListIds" multiple @select="chooseLists"></tab-switch-menu>
+                        <tab-switch-menu :items="listItems" :selected-ids="selectedListIds" clear-label="All" :none-id="-1" multiple @select="chooseLists"></tab-switch-menu>
                     </span>
                 </v-tab>
             </v-tabs>
@@ -302,7 +302,7 @@
                                 <v-list>
                                     <v-list-item v-for="r in useShoppingStore().getAssociatedRecipes()">
                                         <template #prepend>
-                                            <v-btn color="info" icon>
+                                            <v-btn color="info" icon :aria-label="$t('Servings')" :title="$t('Servings')">
                                                 {{ r.servings }}
                                                 <number-scaler-dialog
                                                     v-if="r.mealplan == undefined"
@@ -323,7 +323,7 @@
                                         </div>
 
                                         <template #append>
-                                            <v-btn icon color="error" @click="confirmDeleteListRecipe(r)">
+                                            <v-btn icon color="error" :aria-label="$t('Delete')" :title="$t('Delete')" @click="confirmDeleteListRecipe(r)">
                                                 <v-icon icon="$delete"></v-icon>
                                             </v-btn>
                                         </template>
@@ -358,7 +358,7 @@
                             <v-list density="compact">
                                 <v-list-item v-for="sl in useShoppingStore().shoppingLists" :key="sl.id" :title="sl.name">
                                     <template #append>
-                                        <v-btn variant="plain" icon data-test="edit-shopping-list" :aria-label="$t('Edit')">
+                                        <v-btn variant="plain" icon data-test="edit-shopping-list" :aria-label="$t('Edit')" :title="$t('Edit')">
                                             <v-icon icon="$edit"></v-icon>
                                             <model-edit-dialog activator="parent" :item="sl" @delete="useShoppingStore().loadShoppingLists()"
                                                                @create="useShoppingStore().loadShoppingLists()" @save="useShoppingStore().loadShoppingLists()"
@@ -637,11 +637,11 @@ function deleteListRecipe(slr: ShoppingListRecipe) {
 const supermarketItems = computed(() => useShoppingStore().supermarkets.map(s => ({id: s.id!, name: s.name ?? ''})))
 const listItems = computed(() => useShoppingStore().shoppingLists.map(l => ({id: l.id!, name: l.name ?? ''})))
 const selectedSupermarketIds = computed(() => deviceSettings.shopping_selected_supermarket?.id != null ? [deviceSettings.shopping_selected_supermarket.id] : [])
-const selectedListIds = computed(() => deviceSettings.shopping_selected_shopping_lists.filter(id => id !== -1))
+const selectedListIds = computed(() => deviceSettings.shopping_selected_shopping_lists)
 const supermarketLabel = computed(() => deviceSettings.shopping_selected_supermarket?.name ?? t('Supermarket'))
 const listsLabel = computed(() => {
-    const names = listItems.value.filter(l => selectedListIds.value.includes(l.id)).map(l => l.name)
-    return names.length > 0 ? names.join(', ') : t('ShoppingList')
+    const names = [...(selectedListIds.value.includes(-1) ? [t('None')] : []), ...listItems.value.filter(l => selectedListIds.value.includes(l.id)).map(l => l.name)]
+    return names.length > 0 ? names.join(', ') : t('List')
 })
 function chooseSupermarket(ids: number[]) {
     shoppingFilters.setFilter('supermarket', ids.length > 0 ? String(ids[0]) : undefined)

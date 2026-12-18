@@ -123,6 +123,14 @@ describe('useShoppingFilters', () => {
         })
 
         // the supermarket and the lists are not filters of the panel any more: they are pickers above the list's search (and Reset leaves them)
+        it('keeps "no list" (-1) among the lists it reads and writes', () => {
+            const settings = useUserPreferenceStore().deviceSettings
+            const f = useShoppingFilters()
+            f.setFilter('lists', [-1, 5])
+            expect(settings.shopping_selected_shopping_lists).toEqual([-1, 5])
+            expect(f.getFilter('lists')).toBe('-1,5')
+        })
+
         it('does not offer them in the filter panel, which has its own pickers', () => {
             const keys = useShoppingFilters().filterDefs.value.map(d => d.key)
             expect(keys).not.toContain('supermarket')

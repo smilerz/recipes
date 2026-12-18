@@ -386,7 +386,7 @@ describe('ShoppingListView', () => {
             useShoppingStore().shoppingLists = [{id: 5, name: 'Weekly'}, {id: 6, name: 'Party'}] as any
 
             expect(w.find('[data-test="tab-supermarket"]').text()).toContain('Supermarket')
-            expect(w.find('[data-test="tab-lists"]').text()).toContain('ShoppingList')
+            expect(w.find('[data-test="tab-lists"]').text()).toBe('List')
 
             settings.shopping_selected_supermarket = {id: 3, name: 'Marianos', categoryToSupermarket: []} as any
             settings.shopping_selected_shopping_lists = [5]
@@ -394,6 +394,11 @@ describe('ShoppingListView', () => {
 
             expect(w.find('[data-test="tab-supermarket"]').text()).toContain('Marianos')
             expect(w.find('[data-test="tab-lists"]').text()).toContain('Weekly')
+
+            settings.shopping_selected_shopping_lists = [-1]
+            await flushPromises()
+            expect(w.find('[data-test="tab-lists"]').text()).toBe('None')
+            expect(w.findAllComponents(TabSwitchMenu)[1].props('noneId')).toBe(-1)
             w.unmount()
         })
 

@@ -318,8 +318,6 @@
   "UseUpRecipe": "Use up: {recipe}",
   "UsedAsSubstituteFor": "Substitute for {food}",
   "PantryForThisRecipe": "Pantry for this recipe",
-  "AddToPantry": "＋ Pantry",
-  "InPantry": "In pantry",
   "UsedUpN": "Updated {count} item(s)",
   "ShoppingAmount": "Shopping amount",
   "ShoppingUnit": "Shopping unit",
