@@ -42,7 +42,6 @@
                                         </v-list>
                                     </v-menu>
                                 </v-btn>
-                                <v-btn :aria-label="$t('Food')" :title="$t('Food')" icon="fa-solid fa-carrot" :to="{name: 'ModelListPage', params: {model: 'food'}}" variant="plain"></v-btn>
                             </template>
                         </model-select>
                     </v-col>
@@ -74,7 +73,6 @@
                                         </v-list>
                                     </v-menu>
                                 </v-btn>
-                                <v-btn :aria-label="$t('Unit')" :title="$t('Unit')" icon="fa-solid fa-scale-balanced" :to="{name: 'ModelListPage', params: {model: 'unit'}}" variant="plain"></v-btn>
                             </template>
                         </model-select>
                     </v-col>

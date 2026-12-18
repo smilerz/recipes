@@ -62,6 +62,22 @@ describe('IngredientEditorPage', () => {
 
 // On a phone the table scrolls sideways, which left the row Save/Delete buttons and the Save All button (both in the
 // last column) off-screen. Phones get a leading row menu and a Save All bar above the table; desktop is unchanged.
+// (the carrot and the scale next to the pickers led to the food and unit lists: the lists are in the app's own menus)
+describe('IngredientEditorPage pickers', () => {
+    it('have only their menu beside them, no buttons to the food and unit lists', async () => {
+        resetApiMock()
+        apiMock.apiFoodRetrieve.mockResolvedValue(makeFood({ id: 1, name: 'Flour' }))
+        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1 })], count: 1 })
+        const ModelSelect = { template: '<div class="stub-model-select"><slot name="append"/></div>' }
+        const wrapper = mountPage(IngredientEditorPage, { global: { stubs: { ModelSelect } } })
+        await flushPromises()
+
+        expect(wrapper.findAll('.stub-model-select').length).toBeGreaterThan(0)
+        expect(wrapper.html()).not.toContain('fa-carrot')
+        expect(wrapper.html()).not.toContain('fa-scale-balanced')
+    })
+})
+
 describe('IngredientEditorPage on a phone', () => {
     function mountMobile() {
         setTestDisplay({mobileBreakpoint: 9999})

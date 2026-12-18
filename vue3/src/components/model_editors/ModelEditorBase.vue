@@ -25,7 +25,7 @@
             </v-card-text>
         </slot>
         <v-divider v-if="!dialog"></v-divider>
-        <dialog-actions>
+        <dialog-actions :compact="!dialog">
             <v-btn color="error" prepend-icon="$delete" v-if="isUpdate && !modelClass.model.disableDelete" :disabled="loading" :loading="checkingDelete"
                    @click="requestDelete()">
                 {{ $t('Delete') }}

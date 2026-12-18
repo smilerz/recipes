@@ -90,6 +90,12 @@ describe('ModelEditorBase recipe edit', () => {
         const saveBtn = w.findAll('.v-btn').find(b => b.text().includes('Save'))
         expect(saveBtn, 'Save button must be present for recipes').toBeDefined()
     })
+
+    // (on a page the footer is a bar over the content and takes no more room than its buttons need; a dialog's keeps its room)
+    it('has a footer that takes no more room than its buttons on a page, not in a dialog', async () => {
+        expect((await mountBase({dialog: false})).find('.v-card-actions').classes()).toContain('dialog-actions--compact')
+        expect((await mountBase({dialog: true})).find('.v-card-actions').classes()).not.toContain('dialog-actions--compact')
+    })
 })
 
 // what the editor asks before it deletes, and before it throws away unsaved changes, goes through the app's one confirmation dialog

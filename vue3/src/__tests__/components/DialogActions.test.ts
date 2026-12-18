@@ -52,6 +52,13 @@ describe('DialogActions', () => {
         expect(w.get('.dismiss').classes()).toContain('v-btn--variant-tonal')
     })
 
+    it('can take no more room than its buttons need', () => {
+        const w = mount(DialogActions, {props: {compact: true}, slots: {default: '<button/>'}, attachTo: scrollerHost(),
+            global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})]}})
+        expect(w.get('.v-card-actions').classes()).toContain('dialog-actions--compact')
+        expect(mountActions().get('.v-card-actions').classes()).not.toContain('dialog-actions--compact')
+    })
+
     it('shows the buttons it is given in a bar at the bottom of the dialog', () => {
         const w = mountActions()
         expect(w.find('.chrome-bar--bottom .v-card-actions .cancel').exists()).toBe(true)
