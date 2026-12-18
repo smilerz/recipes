@@ -1,6 +1,6 @@
 <template>
     <!-- opens from the tab it sits in (activator="parent"), not from the tab itself: the tab opens its own view -->
-    <v-menu activator="parent" :close-on-content-click="!multiple">
+    <v-menu v-model="open" activator="parent" :close-on-content-click="!multiple">
         <v-list density="compact">
             <v-list-item :active="selectedIds.length === 0" @click="emit('select', [])">
                 {{ $t(clearLabel) }}
@@ -13,6 +13,7 @@
                 <v-divider></v-divider>
                 <v-list-item prepend-icon="$create" :to="createRoute">{{ $t('Create') }}</v-list-item>
             </template>
+            <slot name="footer" :close="() => open = false"></slot>
         </v-list>
     </v-menu>
 </template>
@@ -21,9 +22,10 @@
 /**
  * The dropdown on a tab that chooses what the tab is about (which supermarket, which shopping lists): the first item clears the choice
  * (`clearLabel`: All lists, no supermarket), then one item per choice. `noneId` adds a None choice of its own (the entries on no list), which is
- * not the same as clearing. With `multiple` an item is added to or removed from what is chosen and the menu stays open.
+ * not the same as clearing. With `multiple` an item is added to or removed from what is chosen and the menu stays open. The `footer` slot adds
+ * items below the choices (it is given `close`, for an item that finishes the choosing).
  */
-import {computed} from 'vue'
+import {computed, ref} from 'vue'
 import {useI18n} from 'vue-i18n'
 import type {RouteLocationRaw} from 'vue-router'
 
@@ -39,6 +41,7 @@ const props = defineProps<{
 }>()
 
 const {t} = useI18n()
+const open = ref(false)
 const rows = computed(() => props.noneId != null ? [{id: props.noneId, name: t('None')}, ...props.items] : props.items)
 
 const emit = defineEmits<{

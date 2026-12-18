@@ -47,7 +47,6 @@
                     v-model="selectedShoppingLists"
                     :shopping-lists="useShoppingStore().shoppingLists"
                     show-update
-                    hide-edit
                     @refresh="useShoppingStore().loadShoppingLists()"
                     @update="batchUpdateShoppingLists"
                 ></shopping-list-select-chip>
@@ -65,7 +64,6 @@
                         v-model="selectedShoppingLists"
                         :shopping-lists="useShoppingStore().shoppingLists"
                         show-update
-                        hide-edit
                         @refresh="useShoppingStore().loadShoppingLists()"
                         @update="batchUpdateShoppingLists"
                     ></shopping-list-select-chip>
