@@ -8,6 +8,7 @@ import {createI18n} from 'vue-i18n'
 import ScrollFloatingBar from '@/components/common/ScrollFloatingBar.vue'
 import {setTestDisplay} from '../testDisplay'
 import {makePageScroller, removeScroller, scrollTo} from '../scrollContainer'
+import {bottomNavOffset} from '@/composables/useScrollChrome'
 
 function mountFloating() {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})
@@ -25,6 +26,7 @@ beforeEach(() => {
 
 afterEach(() => {
     removeScroller()
+    bottomNavOffset.value = 0
 })
 
 describe('ScrollFloatingBar', () => {
@@ -32,6 +34,22 @@ describe('ScrollFloatingBar', () => {
         const w = mountFloating()
 
         expect(w.get('.scroll-floating-slot .fab').text()).toBe('Ingredients')
+        w.unmount()
+    })
+
+    // it is on the row of the navigation's own small button: where the navigation was it drops down to it, where it is it stays above it
+    it('follows the navigation down when it has moved off the screen', () => {
+        bottomNavOffset.value = 56
+        const w = mountFloating()
+
+        expect(w.get('.scroll-floating-slot').attributes('style')).toContain('--floating-nav-offset: 56px')
+        w.unmount()
+    })
+
+    it('stays above the navigation while it is there', () => {
+        const w = mountFloating()
+
+        expect(w.get('.scroll-floating-slot').attributes('style') ?? '').not.toContain('--floating-nav-offset')
         w.unmount()
     })
 

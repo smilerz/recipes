@@ -168,10 +168,11 @@
         </v-card>
 
         <!-- on a phone a step's ingredients are above its instructions, out of view while they are read: a button brings them back in a sheet. It
-             stays while the steps are read, and goes with them (it scrolls off after the last one) -->
+             does not scroll with the page: it is shown while a step is on the screen (and the first ingredients have been scrolled off), and goes
+             when none is -->
         <template v-if="mobile && hasStepIngredients && !useUserPreferenceStore().isPrintMode">
             <scroll-floating-bar>
-                <scroll-peek-button edge="bottom" shown data-test="step-ingredients-button" icon="fa-solid fa-list-ul" :label="$t('Ingredients')"
+                <scroll-peek-button edge="bottom" :shown="ingredientsButtonShown" data-test="step-ingredients-button" icon="fa-solid fa-list-ul" :label="$t('Ingredients')"
                                     @click="ingredientsSheet = true"></scroll-peek-button>
             </scroll-floating-bar>
             <step-ingredients-sheet v-model="ingredientsSheet" v-model:step-index="currentStep" :steps="recipe.steps" :ingredient-factor="ingredientFactor"
@@ -245,6 +246,9 @@ import StepIngredientsSheet from "@/components/display/StepIngredientsSheet.vue"
 import ScrollFloatingBar from "@/components/common/ScrollFloatingBar.vue";
 import ScrollPeekButton from "@/components/common/ScrollPeekButton.vue";
 import {useCurrentStep} from "@/composables/useCurrentStep";
+import {barsCoverage, useElementsInView} from "@/composables/useElementsInView";
+import {useScrolledPast} from "@/composables/useScrolledPast";
+import {bottomNavOffset} from "@/composables/useScrollChrome";
 import RecipePlannedChip from "@/components/display/RecipePlannedChip.vue";
 import KeywordsComponent from "@/components/display/KeywordsBar.vue";
 import RecipeImage from "@/components/display/RecipeImage.vue";
@@ -289,6 +293,17 @@ const nameRow = ref<HTMLElement | null>(null)
 // the phone's ingredients button: the step the reader is in, and the sheet of its ingredients
 const stepElements = ref<(HTMLElement | null)[]>([])
 const {current: currentStep} = useCurrentStep(stepElements)
+// (the app bar and the bottom navigation cover the window: a step under them is not one the reader sees)
+const barsCovering = () => barsCoverage(stepElements.value.find(Boolean) ?? document.body, bottomNavOffset.value)
+const stepsInView = useElementsInView(stepElements, barsCovering)
+// the button brings back ingredients that have been scrolled off: until the first ones have gone it is of no use. Steps that do not show their
+// ingredients have nothing to wait for
+const firstIngredients = ref<HTMLElement | null>(null)
+watch(stepElements, steps => {
+    firstIngredients.value = steps.map(step => step?.querySelector<HTMLElement>('.step-ingredients')).find(Boolean) ?? null
+}, {immediate: true, flush: 'post', deep: true})
+const firstIngredientsGone = useScrolledPast(firstIngredients, barsCovering)
+const ingredientsButtonShown = computed(() => stepsInView.value && (firstIngredients.value == null || firstIngredientsGone.value))
 const ingredientsSheet = ref(false)
 const hasStepIngredients = computed(() => (recipe.value.steps ?? []).some(step => step.ingredients?.length))
 

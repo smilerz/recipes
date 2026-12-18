@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
@@ -86,7 +86,8 @@ describe('RecipeView', () => {
                     KeywordsComponent: { template: '<div class="stub-keywords"/>' },
                     RecipeImage: { template: '<div class="stub-recipe-image"/>' },
                     ExternalRecipeViewer: { template: '<div class="stub-external-viewer"/>' },
-                    StepView: { props: ['ingredientFactor'], emits: ['scale'], template: '<div class="stub-step-view" :data-factor="ingredientFactor"/>' },
+                    // (has the ingredient column where the real one has: when the step has ingredients and shows them)
+                    StepView: { props: ['ingredientFactor', 'modelValue'], emits: ['scale'], template: '<div class="stub-step-view" :data-factor="ingredientFactor"><div v-if="modelValue?.ingredients?.length && modelValue?.showIngredientsTable" class="step-ingredients"/></div>' },
                     PropertyView: { template: '<div class="stub-property-view"/>' },
                     PrivateRecipeBadge: { template: '<div class="stub-private-badge"/>' },
                     ModelSelect: { template: '<div class="stub-model-select"/>' },
@@ -255,7 +256,8 @@ describe('photo edit icon overlay on the hero image (#10 follow-up)', () => {
                     KeywordsComponent: { template: '<div class="stub-keywords"/>' },
                     RecipeImage: { template: '<div class="stub-recipe-image"/>' },
                     ExternalRecipeViewer: { template: '<div class="stub-external-viewer"/>' },
-                    StepView: { template: '<div class="stub-step-view"/>' },
+                    // (has the ingredient column where the real one has: when the step has ingredients and shows them)
+                    StepView: { props: ['modelValue'], template: '<div class="stub-step-view"><div v-if="modelValue?.ingredients?.length && modelValue?.showIngredientsTable" class="step-ingredients"/></div>' },
                     PropertyView: { template: '<div class="stub-property-view"/>' },
                     PrivateRecipeBadge: { template: '<div class="stub-private-badge"/>' },
                     ModelSelect: { template: '<div class="stub-model-select"/>' },
@@ -347,6 +349,92 @@ describe('photo edit icon overlay on the hero image (#10 follow-up)', () => {
 
             expect(w.findComponent(StepIngredientsSheet).props('modelValue')).toBe(true)
             expect(w.findComponent(StepIngredientsSheet).props('steps')).toHaveLength(1)
+        })
+
+        // it is there for the reading of the steps: it does not scroll away with them, it is shown while a step is on the screen and goes after
+        describe('while the steps are on the screen', () => {
+            class FakeObserver {
+                static instances: FakeObserver[] = []
+                targets: Element[] = []
+                constructor(public cb: (entries: any[]) => void, public opts?: any) { FakeObserver.instances.push(this) }
+                observe(element: Element) { this.targets.push(element) }
+                disconnect() {}
+                unobserve() {}
+            }
+            beforeEach(() => {
+                FakeObserver.instances = []
+                vi.stubGlobal('IntersectionObserver', FakeObserver)
+            })
+            afterEach(() => {
+                vi.unstubAllGlobals()
+            })
+
+            const shown = (w: ReturnType<typeof mountAuthenticated>) => w.get('[data-test="step-ingredients-button"]').classes().includes('scroll-peek--shown')
+            // (the other observer is the band across the middle, which has a margin in %)
+            const viewport = () => FakeObserver.instances.find(o => !String(o.opts?.rootMargin ?? '').includes('%'))!
+
+            // it brings back the ingredients that have been scrolled off: until the first ones have gone it is of no use
+            describe('until the first ingredients have been scrolled off', () => {
+                const withTable = () => makeRecipe({
+                    id: 1, name: 'Test Recipe', servings: 4,
+                    steps: [makeStep({ showIngredientsTable: true, ingredients: [makeIngredient({ food: makeFood({ name: 'Flour' }) })] })],
+                })
+                const stepsOnScreen = (w: ReturnType<typeof mountAuthenticated>) => {
+                    viewport().cb([{ target: viewport().targets[0], isIntersecting: true }])
+                    return flushPromises()
+                }
+                const ingredientsObserver = () => FakeObserver.instances.find(o => o.targets.some(t => (t as HTMLElement).classList?.contains('step-ingredients')))!
+                const ingredients = (state: 'above' | 'on') => ingredientsObserver().cb([{
+                    isIntersecting: state === 'on',
+                    boundingClientRect: state === 'above' ? { top: -300, bottom: 10 } : { top: 100, bottom: 300 },
+                    rootBounds: { top: 56, bottom: 664 },
+                }])
+
+                it('is not shown while the first ingredients are on the screen, and is once they have gone', async () => {
+                    setTestDisplay({ mobileBreakpoint: 9999 })
+                    const w = mountAuthenticated(withTable())
+                    await flushPromises()
+                    await stepsOnScreen(w)
+
+                    ingredients('on')
+                    await flushPromises()
+                    expect(shown(w)).toBe(false)
+
+                    ingredients('above')
+                    await flushPromises()
+                    expect(shown(w)).toBe(true)
+
+                    ingredients('on')
+                    await flushPromises()
+                    expect(shown(w)).toBe(false)
+                })
+
+                // (the steps of this recipe do not show their ingredients: there is nothing to wait for)
+                it('does not wait for ingredients that are not shown', async () => {
+                    setTestDisplay({ mobileBreakpoint: 9999 })
+                    const w = mountAuthenticated(withIngredients())
+                    await flushPromises()
+                    await stepsOnScreen(w)
+
+                    expect(w.find('.step-ingredients').exists()).toBe(false)
+                    expect(shown(w)).toBe(true)
+                })
+            })
+
+            it('is shown while a step is on the screen, and goes when none is', async () => {
+                setTestDisplay({ mobileBreakpoint: 9999 })
+                const w = mountAuthenticated(withIngredients())
+                await flushPromises()
+                expect(shown(w)).toBe(false)
+
+                viewport().cb([{ target: viewport().targets[0], isIntersecting: true }])
+                await flushPromises()
+                expect(shown(w)).toBe(true)
+
+                viewport().cb([{ target: viewport().targets[0], isIntersecting: false }])
+                await flushPromises()
+                expect(shown(w)).toBe(false)
+            })
         })
 
         it('has none on a desktop, where the ingredients sit beside the instructions', async () => {
