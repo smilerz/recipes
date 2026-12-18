@@ -152,6 +152,10 @@
                             </v-list-item>
                         </v-list>
 
+                        <collapsible-section :label="$t('Account')">
+                            <shopping-account-settings></shopping-account-settings>
+                        </collapsible-section>
+
                         <collapsible-section :label="$t('Information')">
                             <v-list density="compact">
                                 <v-list-item>
@@ -401,6 +405,7 @@ import ShoppingExportDialog from "@/components/dialogs/ShoppingExportDialog.vue"
 import StockUpDialog from "@/components/dialogs/StockUpDialog.vue";
 import AddToShoppingDialog from "@/components/dialogs/AddToShoppingDialog.vue";
 import ShoppingListSelectChip from "@/components/inputs/ShoppingListSelectChip.vue";
+import ShoppingAccountSettings from "@/components/display/ShoppingAccountSettings.vue";
 import CategorySelectChip from "@/components/inputs/CategorySelectChip.vue";
 import SelectionBar from "@/components/common/SelectionBar.vue";
 import ListToolbar from "@/components/model_list/ListToolbar.vue";

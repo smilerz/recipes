@@ -624,6 +624,18 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
+        // (they are the account's, not this device's: in a section of their own, below the display settings, above Information)
+        it('the Settings tab has the account settings of the shopping list, in a section called Account', async () => {
+            const w = await mountWithList()
+            await flushPromises()
+
+            const headers = w.findAll('.collapsible-header').map(el => el.text())
+            expect(headers.indexOf('Account')).toBeGreaterThan(-1)
+            expect(headers.indexOf('Account')).toBeLessThan(headers.indexOf('Information'))
+            expect(w.find('[data-test="shopping-account-settings"]').exists()).toBe(true)
+            w.unmount()
+        })
+
         it('the filter and settings panel can be pinned, and the pin is remembered per device', async () => {
             const w = await mountWithList()
             const settings = useUserPreferenceStore().deviceSettings as any

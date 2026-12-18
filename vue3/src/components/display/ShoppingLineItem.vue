@@ -95,8 +95,9 @@ const props = defineProps({
     hideInfoRow: {type: Boolean, default: false},
     selectEnabled: {type: Boolean, default: false}
 })
-const checkBtnSlot = ref(useUserPreferenceStore().userSettings.leftHanded ? 'prepend' : 'append')
-const selectBtnSlot = ref(useUserPreferenceStore().userSettings.leftHanded ? 'append' : 'prepend')
+// computed: the hand is switched from the settings of the shopping page, with the list in view
+const checkBtnSlot = computed(() => useUserPreferenceStore().userSettings.leftHanded ? 'prepend' : 'append')
+const selectBtnSlot = computed(() => useUserPreferenceStore().userSettings.leftHanded ? 'append' : 'prepend')
 
 const dialog = ref(false)
 const showFoodImages = computed(() => useUserPreferenceStore().deviceSettings.shopping_showFoodImages ?? false)

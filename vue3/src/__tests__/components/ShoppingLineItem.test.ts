@@ -88,6 +88,38 @@ describe('ShoppingLineItem done and undo button', () => {
     })
 })
 
+describe('ShoppingLineItem for the left hand', () => {
+    const side = (w: ReturnType<typeof mountItem>) => (w.find('.v-list-item__append [aria-label="Done"]').exists() ? 'right' : w.find('.v-list-item__prepend [aria-label="Done"]').exists() ? 'left' : 'nowhere')
+
+    it('has the checkmark on the right, and on the left for a left-handed user', () => {
+        const wrapper = mountItem(false, null, false)
+        expect(side(wrapper)).toBe('right')
+        wrapper.unmount()
+
+        const left = mountItem(false, null, false)
+        useUserPreferenceStore().userSettings.leftHanded = true
+        return left.vm.$nextTick().then(() => {
+            expect(side(left)).toBe('left')
+            left.unmount()
+        })
+    })
+
+    // (the setting is changed from the shopping page's own drawer, with the list in view: it must not need a reload)
+    it('moves the checkmark when the setting is switched while the list is shown', async () => {
+        const wrapper = mountItem(false, null, false)
+        expect(side(wrapper)).toBe('right')
+
+        useUserPreferenceStore().userSettings.leftHanded = true
+        await wrapper.vm.$nextTick()
+        expect(side(wrapper)).toBe('left')
+
+        useUserPreferenceStore().userSettings.leftHanded = false
+        await wrapper.vm.$nextTick()
+        expect(side(wrapper)).toBe('right')
+        wrapper.unmount()
+    })
+})
+
 describe('ShoppingLineItem done button', () => {
     it('has a green checkmark on an open line', () => {
         const wrapper = mountItem(false, null, false)
