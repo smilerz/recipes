@@ -5,7 +5,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h, nextTick, ref} from 'vue'
 import {mount} from '@vue/test-utils'
-import {barsCoverage, useElementsInView} from '@/composables/useElementsInView'
+import {barsCoverage, lowerHalf, useElementsInView} from '@/composables/useElementsInView'
 
 class FakeObserver {
     static instances: FakeObserver[] = []
@@ -157,5 +157,20 @@ describe('barsCoverage', () => {
 
     it('covers nothing where there is no layout', () => {
         expect(barsCoverage(host(''), 0)).toEqual({top: 0, bottom: 0})
+    })
+})
+
+describe('lowerHalf', () => {
+    // (once only the upper half of the screen is the end of something, the reader is in what follows it)
+    it('covers the upper half of what the reader sees, below what the bars cover', () => {
+        expect(lowerHalf({top: 56, bottom: 56}, 664)).toEqual({top: 56 + 276, bottom: 56})
+    })
+
+    it('keeps what is covered at the bottom', () => {
+        expect(lowerHalf({top: 56, bottom: 0}, 600).bottom).toBe(0)
+    })
+
+    it('covers nothing more where nothing is left to see', () => {
+        expect(lowerHalf({top: 400, bottom: 300}, 600).top).toBe(400)
     })
 })

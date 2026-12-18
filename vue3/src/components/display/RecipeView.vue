@@ -246,7 +246,7 @@ import StepIngredientsSheet from "@/components/display/StepIngredientsSheet.vue"
 import ScrollFloatingBar from "@/components/common/ScrollFloatingBar.vue";
 import ScrollPeekButton from "@/components/common/ScrollPeekButton.vue";
 import {useCurrentStep} from "@/composables/useCurrentStep";
-import {barsCoverage, useElementsInView} from "@/composables/useElementsInView";
+import {barsCoverage, lowerHalf, useElementsInView} from "@/composables/useElementsInView";
 import {useScrolledPast} from "@/composables/useScrolledPast";
 import {bottomNavOffset} from "@/composables/useScrollChrome";
 import RecipePlannedChip from "@/components/display/RecipePlannedChip.vue";
@@ -295,12 +295,16 @@ const stepElements = ref<(HTMLElement | null)[]>([])
 const {current: currentStep} = useCurrentStep(stepElements)
 // (the app bar and the bottom navigation cover the window: a step under them is not one the reader sees)
 const barsCovering = () => barsCoverage(stepElements.value.find(Boolean) ?? document.body, bottomNavOffset.value)
-const stepsInView = useElementsInView(stepElements, barsCovering)
-// the button brings back ingredients that have been scrolled off: until the first ones have gone it is of no use. Steps that do not show their
-// ingredients have nothing to wait for
+const windowHeight = ref(window.innerHeight)
+const updateWindowHeight = () => { windowHeight.value = window.innerHeight }
+onMounted(() => window.addEventListener('resize', updateWindowHeight))
+onBeforeUnmount(() => window.removeEventListener('resize', updateWindowHeight))
+const stepsInView = useElementsInView(stepElements, () => lowerHalf(barsCovering(), windowHeight.value))
+// the button brings back ingredients that have been scrolled off: until the first one has gone it is of no use (one is enough: the reader
+// wants the others back too). Steps that do not show their ingredients have nothing to wait for
 const firstIngredients = ref<HTMLElement | null>(null)
 watch(stepElements, steps => {
-    firstIngredients.value = steps.map(step => step?.querySelector<HTMLElement>('.step-ingredients')).find(Boolean) ?? null
+    firstIngredients.value = steps.map(step => step?.querySelector<HTMLElement>('.step-ingredients [data-test="ingredient-item"], .step-ingredients tr')).find(Boolean) ?? null
 }, {immediate: true, flush: 'post', deep: true})
 const firstIngredientsGone = useScrolledPast(firstIngredients, barsCovering)
 const ingredientsButtonShown = computed(() => stepsInView.value && (firstIngredients.value == null || firstIngredientsGone.value))

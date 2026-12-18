@@ -59,3 +59,15 @@ export function barsCoverage(host: Element, navOffset: number) {
     const px = (name: string) => parseFloat(css.getPropertyValue(name)) || 0
     return {top: px('--v-layout-top'), bottom: Math.max(0, px('--v-layout-bottom') - navOffset)}
 }
+
+/**
+ * `covered` with the upper half of what the reader sees added to what is covered at the top, so that only the lower half counts as the screen.
+ * Once only the upper half of the screen is the end of something, the reader is in what follows it.
+ *
+ * @param covered what the bars cover (see barsCoverage)
+ * @param windowHeight the height of the window in px
+ */
+export function lowerHalf(covered: {top: number, bottom: number}, windowHeight: number) {
+    const seen = Math.max(0, windowHeight - covered.top - covered.bottom)
+    return {top: covered.top + seen / 2, bottom: covered.bottom}
+}

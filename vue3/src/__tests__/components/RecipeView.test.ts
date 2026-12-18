@@ -87,7 +87,7 @@ describe('RecipeView', () => {
                     RecipeImage: { template: '<div class="stub-recipe-image"/>' },
                     ExternalRecipeViewer: { template: '<div class="stub-external-viewer"/>' },
                     // (has the ingredient column where the real one has: when the step has ingredients and shows them)
-                    StepView: { props: ['ingredientFactor', 'modelValue'], emits: ['scale'], template: '<div class="stub-step-view" :data-factor="ingredientFactor"><div v-if="modelValue?.ingredients?.length && modelValue?.showIngredientsTable" class="step-ingredients"/></div>' },
+                    StepView: { props: ['ingredientFactor', 'modelValue'], emits: ['scale'], template: '<div class="stub-step-view" :data-factor="ingredientFactor"><div v-if="modelValue?.ingredients?.length && modelValue?.showIngredientsTable" class="step-ingredients"><div v-for="i in modelValue.ingredients" :key="i.id" data-test="ingredient-item"/></div></div>' },
                     PropertyView: { template: '<div class="stub-property-view"/>' },
                     PrivateRecipeBadge: { template: '<div class="stub-private-badge"/>' },
                     ModelSelect: { template: '<div class="stub-model-select"/>' },
@@ -257,7 +257,7 @@ describe('photo edit icon overlay on the hero image (#10 follow-up)', () => {
                     RecipeImage: { template: '<div class="stub-recipe-image"/>' },
                     ExternalRecipeViewer: { template: '<div class="stub-external-viewer"/>' },
                     // (has the ingredient column where the real one has: when the step has ingredients and shows them)
-                    StepView: { props: ['modelValue'], template: '<div class="stub-step-view"><div v-if="modelValue?.ingredients?.length && modelValue?.showIngredientsTable" class="step-ingredients"/></div>' },
+                    StepView: { props: ['modelValue'], template: '<div class="stub-step-view"><div v-if="modelValue?.ingredients?.length && modelValue?.showIngredientsTable" class="step-ingredients"><div v-for="i in modelValue.ingredients" :key="i.id" data-test="ingredient-item"/></div></div>' },
                     PropertyView: { template: '<div class="stub-property-view"/>' },
                     PrivateRecipeBadge: { template: '<div class="stub-private-badge"/>' },
                     ModelSelect: { template: '<div class="stub-model-select"/>' },
@@ -383,12 +383,33 @@ describe('photo edit icon overlay on the hero image (#10 follow-up)', () => {
                     viewport().cb([{ target: viewport().targets[0], isIntersecting: true }])
                     return flushPromises()
                 }
-                const ingredientsObserver = () => FakeObserver.instances.find(o => o.targets.some(t => (t as HTMLElement).classList?.contains('step-ingredients')))!
+                const ingredientsObserver = () => FakeObserver.instances.find(o => o.targets.some(t => (t as HTMLElement).dataset?.test === 'ingredient-item'))!
                 const ingredients = (state: 'above' | 'on') => ingredientsObserver().cb([{
                     isIntersecting: state === 'on',
                     boundingClientRect: state === 'above' ? { top: -300, bottom: 10 } : { top: 100, bottom: 300 },
                     rootBounds: { top: 56, bottom: 664 },
                 }])
+
+                // (not the whole list: one ingredient off the top is enough for the reader to want the others back)
+                it('waits for the first ingredient only, not for the whole list', async () => {
+                    setTestDisplay({ mobileBreakpoint: 9999 })
+                    const w = mountAuthenticated(withTable())
+                    await flushPromises()
+
+                    const watched = ingredientsObserver().targets[0] as HTMLElement
+                    expect(watched.dataset.test).toBe('ingredient-item')
+                    expect(watched.classList.contains('step-ingredients')).toBe(false)
+                })
+
+                // (a step counts as in view in the lower half of the screen: once only the upper half of the screen is its end, the reader is in what follows)
+                it('counts the steps in the lower half of the screen only', async () => {
+                    setTestDisplay({ mobileBreakpoint: 9999 })
+                    mountAuthenticated(withTable())
+                    await flushPromises()
+
+                    const margin = String(viewport().opts?.rootMargin)
+                    expect(margin).toBe(`-${window.innerHeight / 2}px 0px 0px 0px`)
+                })
 
                 it('is not shown while the first ingredients are on the screen, and is once they have gone', async () => {
                     setTestDisplay({ mobileBreakpoint: 9999 })
