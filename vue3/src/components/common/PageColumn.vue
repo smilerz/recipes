@@ -11,14 +11,17 @@
 </template>
 
 <script setup lang="ts">
+import {injectPageSpan} from '@/composables/usePageSpan'
+
 /**
  * Where the content of a bar goes (the head of a page, its footer). A bar spans the screen, but its content belongs to the page's column:
- * the same container as the page, and the same columns when the page's content is in some (`span`, the props of the page's v-col, e.g.
- * {md: 8}), so Back, the tabs and Save line up with the card under them.
+ * the same container as the page, and the same columns when the page's content is in some (the span the page provides, see usePageSpan),
+ * so Back, the tabs and Save line up with the card under them.
  */
 defineProps<{
-    span?: Record<string, string | number>
     /** not in a page (a dialog's footer): the content as it is, with no grid around it */
     bare?: boolean
 }>()
+
+const span = injectPageSpan()
 </script>

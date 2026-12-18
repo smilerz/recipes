@@ -1,6 +1,6 @@
 <template>
     <scroll-chrome-bar edge="bottom">
-        <page-column :span="span" :bare="!page">
+        <page-column :bare="!page">
         <v-card-actions class="dialog-actions" :class="{'dialog-actions--page': page}">
             <!-- card actions default their buttons to plain text: here every button is filled unless it says otherwise -->
             <v-defaults-provider :defaults="{VBtn: {variant: 'flat'}}">
@@ -15,8 +15,6 @@
 defineProps<{
     /** the footer of a page, not of a dialog: its buttons are in the page's container and line up with its content */
     page?: boolean
-    /** the columns the page's content is in (the props of its v-col, e.g. {md: 8}) */
-    span?: Record<string, string | number>
 }>()
 
 /**

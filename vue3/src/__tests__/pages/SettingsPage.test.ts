@@ -60,6 +60,16 @@ describe('SettingsPage', () => {
         expect(wrapper.find('[data-test="page-back"]').exists()).toBe(true)
     })
 
+    // the head is in the columns of the menu and the page under it (the page says so once)
+    it('has its head in the same columns as the menu and the section', async () => {
+        const {wrapper} = await mountAt('/settings', false)
+        const column = (wrapper.get('[data-test="page-title"]').element as HTMLElement).closest('.v-col')!
+
+        // (the bar's row is centred: 10 of 12 columns centred are the columns from the second to the eleventh, those of the menu and the section)
+        expect(column.classList.contains('v-col--cols-md-10')).toBe(true)
+        expect(column.className).not.toContain('offset')
+    })
+
     // a section on a phone has its own way back, to the menu: the title row must not offer a second one
     it('has only the way back to the menu on a section on a phone', async () => {
         const {wrapper} = await mountAt('/settings/account', true)

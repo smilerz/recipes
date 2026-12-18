@@ -2,7 +2,7 @@
     <scroll-chrome-bar edge="top" tone="background" :active="!expanded && (counts() || pageTopBars === 0)" :counts="counts()" :yields="!counts()">
         <div class="d-flex flex-column w-100">
             <v-card v-if="!noHeader" flat rounded="0" class="border-b">
-                <page-column :span="span">
+                <page-column>
                 <slot name="header">
                     <v-card-text class="d-flex align-center ga-2 py-2 px-0">
                         <v-btn v-if="hasBack" data-test="page-back" variant="flat" prepend-icon="fa-solid fa-arrow-left" @click="goBack">{{ $t('Back') }}</v-btn>
@@ -24,7 +24,7 @@
                 </slot>
                 </page-column>
             </v-card>
-            <page-column v-if="pinned()" :span="span">
+            <page-column v-if="pinned()">
             <div class="d-flex flex-column ga-1 py-1">
                 <slot name="search"></slot>
                 <slot name="toolbar"></slot>
@@ -63,8 +63,6 @@ const props = withDefaults(defineProps<{
     noHeader?: boolean
     /** open: the head also shows the page's description (the `description` slot) and scrolls away with the page instead of pinning */
     expanded?: boolean
-    /** the columns the page's content is in (the props of its v-col, e.g. {md: 8}): what is in the head lines up with it */
-    span?: Record<string, string | number>
 }>(), {
     showBack: undefined,
     noHeader: false,

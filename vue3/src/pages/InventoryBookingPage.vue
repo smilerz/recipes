@@ -1,5 +1,5 @@
 <template>
-    <page-header :title="$t('InventoryBooking')" icon="fa-solid fa-boxes-stacked" :span="{md: 8}">
+    <page-header :title="$t('InventoryBooking')" icon="fa-solid fa-boxes-stacked">
         <template #toolbar>
             <v-tabs v-model="tab" grow>
                 <v-tab value="book" data-test="tab-book">{{ $t('InventoryBooking') }}</v-tab>
@@ -10,13 +10,13 @@
     </page-header>
     <v-container>
         <v-row justify="center" class="mb-0">
-            <v-col cols="12" md="8" class="pb-0">
+            <v-col cols="12" v-bind="pageSpan" class="pb-0">
                 <closable-help-alert :title="$t('Help')" :text="$t('InventoryBookingHelp')"></closable-help-alert>
             </v-col>
         </v-row>
         <!-- the sections stay rendered, so what was typed into the form is still there on the way back from the stock -->
         <v-row v-show="tab === 'book'" justify="center" data-test="section-book">
-            <v-col cols="12" md="8">
+            <v-col cols="12" v-bind="pageSpan">
                 <v-card :loading="formLoading">
                     <v-card-text>
                         <v-form>
@@ -43,7 +43,7 @@
         </v-row>
 
         <v-row v-show="tab === 'stock'" justify="center" data-test="section-stock">
-            <v-col cols="12" md="8">
+            <v-col cols="12" v-bind="pageSpan">
                 <v-card :loading="tableLoading">
                     <v-card-text>
                         <v-data-table-server
@@ -101,7 +101,7 @@
         </v-row>
     </v-container>
 
-    <dialog-actions v-if="tab === 'book'" tone="background" page :span="{md: 8}">
+    <dialog-actions v-if="tab === 'book'" tone="background" page>
         <v-btn color="warning" prepend-icon="$reset" @click="resetFormAndReload()">{{ $t('Reset') }}</v-btn>
         <v-btn color="success" prepend-icon="$save" :disabled="formLoading" :loading="formLoading" @click="save()">{{ $t('Save') }}</v-btn>
     </dialog-actions>
@@ -125,6 +125,7 @@
 
 <script setup lang="ts">
 import {useTabScroll} from '@/composables/useTabScroll'
+import {providePageSpan} from '@/composables/usePageSpan'
 import LotSummary from "@/components/display/LotSummary.vue"
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
 import {usePageSize} from "@/composables/usePageSize"
@@ -164,6 +165,8 @@ onMounted(() => {
 })
 
 /** which of the three sections is shown; in the address, so a link can open one */
+// the content is a card in 8 of the 12 columns: the head and the footer are in the same ones
+const pageSpan = providePageSpan({md: 8})
 const tab = useRouteQuery<'book' | 'stock' | 'history'>('tab', 'book')
 useTabScroll(tab)
 

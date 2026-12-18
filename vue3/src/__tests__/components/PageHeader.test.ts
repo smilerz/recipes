@@ -14,24 +14,25 @@ import {createI18n} from 'vue-i18n'
 const back = vi.spyOn(window.history, 'go').mockImplementation(() => {})
 
 import PageHeader from '@/components/common/PageHeader.vue'
+import {PAGE_SPAN_KEY} from '@/composables/usePageSpan'
 import {currentPageName} from '@/utils/bottom_nav'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
-function mountHeader(props: Record<string, any> = {}, slots: Record<string, string> = {}) {
+function mountHeader(props: Record<string, any> = {}, slots: Record<string, string> = {}, pageSpan?: Record<string, number>) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     return mount(PageHeader, {
         props: {title: 'Foods', icon: 'fa-solid fa-carrot', ...props},
         slots,
-        global: {plugins: [createPinia(), i18n]},
+        global: {plugins: [createPinia(), i18n], provide: pageSpan ? {[PAGE_SPAN_KEY as symbol]: pageSpan} : {}},
     })
 }
 
 describe('PageHeader', () => {
     // the content of the bar is in the page's own grid (container, row, column), so it lines up with the page's content at every width;
     // a page whose content is in narrower columns gives the head the same spans
-    it('puts its content in the page\'s container and column, with the spans the page gives it', () => {
+    it('puts its content in the page\'s container and column, with the span the page provides', () => {
         const wide = mountHeader({}, {toolbar: '<div class="tb"/>'})
-        const narrow = mountHeader({span: {md: 8}}, {toolbar: '<div class="tb"/>'})
+        const narrow = mountHeader({}, {toolbar: '<div class="tb"/>'}, {md: 8})
         const columnOf = (w: any, selector: string) => (w.get(selector).element as HTMLElement).closest('.v-col')!
 
         expect(columnOf(wide, '[data-test="page-title"]').classList.contains('v-col--cols-md-8')).toBe(false)
