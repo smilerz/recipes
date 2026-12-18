@@ -95,6 +95,14 @@ describe('ShoppingLineItem done button', () => {
         expect(wrapper.findAllComponents({name: 'VBtn'}).find(b => b.props('icon') === 'fa-solid fa-check')!.props('color')).toBe('success')
         wrapper.unmount()
     })
+
+    // (a plain button is drawn faded, so its green reads as grey)
+    it('draws the checkmark in full colour, not faded', () => {
+        const wrapper = mountItem(false, null, false)
+
+        expect(wrapper.findAllComponents({name: 'VBtn'}).find(b => b.props('icon') === 'fa-solid fa-check')!.props('variant')).not.toBe('plain')
+        wrapper.unmount()
+    })
 })
 
 describe('ShoppingLineItem status icons', () => {

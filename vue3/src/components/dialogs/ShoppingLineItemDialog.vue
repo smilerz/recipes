@@ -3,7 +3,7 @@
         <v-label>{{ $t('Choose_Category') }}</v-label>
         <model-select model="SupermarketCategory" @update:modelValue="category => useShoppingStore().updateCategories([shoppingListFood], category, true)" allow-create></model-select>
 
-        <v-label>{{ $t('ShoppingList') }}</v-label>
+        <v-label>{{ $t('List') }}</v-label>
         <model-select model="ShoppingList" @update:modelValue="shoppingListUpdate" mode="tags" allow-create></model-select>
 
         <v-row>

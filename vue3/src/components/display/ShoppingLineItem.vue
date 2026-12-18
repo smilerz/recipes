@@ -57,7 +57,7 @@
         <template v-slot:[checkBtnSlot]>
             <div class="ps-3 pe-3" @click.native.stop="useShoppingStore().setEntriesCheckedState(entries, !isChecked, true);">
                 <v-btn :color="isChecked ? 'primary' : 'success'" size="large" :aria-label="isChecked ? $t('Undo') : $t('Done')" :title="isChecked ? $t('Undo') : $t('Done')"
-                       :class="{'btn-success': !isChecked, 'btn-warning': isChecked}" :icon="actionButtonIcon" variant="plain">
+                       :class="{'btn-success': !isChecked, 'btn-warning': isChecked}" :icon="actionButtonIcon" variant="text">
                 </v-btn>
             </div>
         </template>
