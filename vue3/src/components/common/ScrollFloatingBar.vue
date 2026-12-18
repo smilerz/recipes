@@ -28,7 +28,8 @@ const navStyle = computed(() => (bottomNavOffset.value > 0 ? {'--floating-nav-of
     z-index: 3;
     /* it must not catch a touch that is meant for the page: only the button does */
     pointer-events: none;
-    transition: bottom 0.2s ease;
+    /* the motion of the bars it moves with (ScrollChromeBar's --chrome-bar-motion), so it and the bottom navigation arrive together */
+    transition: bottom 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .scroll-floating-slot :deep(.chrome-bar__compact.scroll-peek--shown) {
