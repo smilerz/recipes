@@ -12,10 +12,10 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <editor-tabs v-model="tab" :loading="loading">
+            <tab-strip v-model="tab" :loading="loading">
                 <v-tab value="keyword">{{ $t('Keyword') }}</v-tab>
                 <v-tab value="hierarchy">{{ $t('Hierarchy') }}</v-tab>
-            </editor-tabs>
+            </tab-strip>
         </template>
 
         <template #body>
@@ -44,7 +44,7 @@
 import {PropType, ref} from "vue";
 import {Keyword} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
-import EditorTabs from "@/components/common/EditorTabs.vue";
+import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import HierarchyEditor from "@/components/inputs/HierarchyEditor.vue";
 

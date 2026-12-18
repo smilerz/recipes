@@ -94,7 +94,7 @@
             </v-sheet>
         </scroll-chrome-bar>
 
-        <v-card class="mt-2">
+        <v-card class="mt-2" ref="tableCard" data-test="ingredient-table" :class="{'table-fade--left': canScrollLeft, 'table-fade--right': canScrollRight}">
             <v-data-table-server
                 @update:options="loadItems"
                 :items="items"
@@ -185,6 +185,7 @@
 import {ingredientToString} from "@/utils/model_utils";
 import {shoppingNote} from "@/utils/delete_summary";
 import {usePageSize} from "@/composables/usePageSize"
+import {useHorizontalScrollCue} from "@/composables/useHorizontalScrollCue"
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
@@ -245,7 +246,13 @@ function rowProps({item}: { item: EditorIngredient }) {
     return {class: mobile.value && item.changed ? 'ingredient-row--changed' : ''}
 }
 
+// the table scrolls sideways on a phone: the side with more columns fades out (header included), the way every sideways row does
+const tableCard = ref<{$el: HTMLElement} | null>(null)
+const tableScroller = ref<HTMLElement | null>(null)
+const {canScrollLeft, canScrollRight} = useHorizontalScrollCue(tableScroller)
+
 onMounted(() => {
+    tableScroller.value = tableCard.value?.$el.querySelector<HTMLElement>('.v-table__wrapper') ?? null
     getAndLoadParameters()
 })
 
@@ -427,6 +434,19 @@ async function confirmDeleteIngredient(ingredient: EditorIngredient) {
 </script>
 
 <style scoped>
+/* the clipped side fades out: the mask only hides, it paints no colour, so it follows any theme. The fades are shared (Tandoor.vue) */
+.table-fade--right :deep(.v-table__wrapper) {
+    mask-image: var(--side-fade-right);
+}
+
+.table-fade--left :deep(.v-table__wrapper) {
+    mask-image: var(--side-fade-left);
+}
+
+.table-fade--left.table-fade--right :deep(.v-table__wrapper) {
+    mask-image: var(--side-fade-both);
+}
+
 .note-input :deep(input) {
     text-overflow: ellipsis;
 }

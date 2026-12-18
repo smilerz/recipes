@@ -20,7 +20,7 @@
         <v-row density="compact" v-if="protectingObjectsCount > 0 || cascadingObjectsCount > 0 || nullingObjectsCount > 0">
             <v-col>
                 <v-card>
-                    <editor-tabs v-model="tab">
+                    <tab-strip v-model="tab">
                         <v-tab value="protecting" v-if="protectingObjectsCount > 0">
                             {{ $t('Blocking') }}
                             <template #append>
@@ -39,7 +39,7 @@
                                 <v-chip size="small">{{ nullingObjectsCount }}</v-chip>
                             </template>
                         </v-tab>
-                    </editor-tabs>
+                    </tab-strip>
                 </v-card>
 
                 <v-tabs-window v-model="tab">
@@ -239,7 +239,7 @@
 
 <script setup lang="ts">
 import StateBlock from "@/components/common/StateBlock.vue";
-import EditorTabs from "@/components/common/EditorTabs.vue";
+import TabStrip from "@/components/common/TabStrip.vue";
 import {usePageSize} from "@/composables/usePageSize"
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'

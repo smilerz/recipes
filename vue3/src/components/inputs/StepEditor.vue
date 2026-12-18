@@ -139,7 +139,7 @@
 
                     <div class="text-center mt-2">
                         <v-btn :aria-label="$t('Add')" :title="$t('Add')" icon="$create" variant="outlined" size="x-small" @click="insertAndFocusIngredient()"></v-btn>
-                        <v-btn :aria-label="$t('Ingredients')" :title="$t('Ingredients')" icon="fa-solid fa-clipboard-list" variant="outlined" size="x-small" class="ms-2" @click="dialogIngredientParser = true"></v-btn>
+                        <v-btn :aria-label="$t('paste_ingredients')" :title="$t('paste_ingredients')" icon="fa-solid fa-clipboard-list" variant="outlined" size="x-small" class="ms-2" @click="dialogIngredientParser = true"></v-btn>
                     </div>
 
                 </v-col>
@@ -178,7 +178,7 @@
         </v-card>
     </v-dialog>
 
-    <dialog-shell v-model="dialogIngredientParser" :max-width="(mobile) ? '100vw': '75vw'" :fullscreen="mobile" :title="$t('Ingredients')" :loading="ingredientParserLoading">
+    <dialog-shell v-model="dialogIngredientParser" :max-width="(mobile) ? '100vw': '75vw'" :fullscreen="mobile" :title="$t('paste_ingredients')" :loading="ingredientParserLoading">
         <v-textarea v-model="ingredientTextInput" :placeholder="$t('paste_ingredients_placeholder')"></v-textarea>
 
         <template #actions>

@@ -1,11 +1,11 @@
 <template>
     <page-header :title="$t('InventoryBooking')" icon="fa-solid fa-boxes-stacked">
         <template #toolbar>
-            <v-tabs v-model="tab" grow>
+            <tab-strip v-model="tab">
                 <v-tab value="book" data-test="tab-book">{{ $t('InventoryBooking') }}</v-tab>
                 <v-tab value="stock" data-test="tab-stock">{{ $t('Stock') }}</v-tab>
                 <v-tab value="history" data-test="tab-history">{{ $t('History') }}</v-tab>
-            </v-tabs>
+            </tab-strip>
         </template>
     </page-header>
     <v-container>
@@ -126,6 +126,7 @@
 <script setup lang="ts">
 import {useTabScroll} from '@/composables/useTabScroll'
 import {providePageSpan} from '@/composables/usePageSpan'
+import TabStrip from "@/components/common/TabStrip.vue"
 import LotSummary from "@/components/display/LotSummary.vue"
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
 import {usePageSize} from "@/composables/usePageSize"

@@ -5,10 +5,10 @@
 
     <dialog-shell v-model="dialog" max-width="800px" :title="$t('ImportIntoTandoor')">
         <template #toolbar>
-            <v-tabs grow v-model="tab">
+            <tab-strip v-model="tab">
                 <v-tab value="hosted">tandoor.dev</v-tab>
                 <v-tab value="selfhosted">{{ $t('SelfHosted') }}</v-tab>
-            </v-tabs>
+            </tab-strip>
         </template>
 
         <v-tabs-window v-model="tab">
@@ -53,6 +53,7 @@
 
 <script setup lang="ts">
 
+import TabStrip from "@/components/common/TabStrip.vue"
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {computed, ref} from "vue";
 

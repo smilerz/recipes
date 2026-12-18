@@ -56,6 +56,11 @@ watch(revealed, async isRevealed => {
 </script>
 
 <style scoped>
+/* the same shadow as the bottom navigation (Vuetify's second elevation level): the bar is the page's top bar, not a line in its content */
+.scroll-reveal-slot :deep(.chrome-bar--top.chrome-bar--divider .chrome-bar__inner) {
+    box-shadow: 0 1px 2px rgba(var(--v-shadow-color), 0.3), 0 2px 6px 2px rgba(var(--v-shadow-color), 0.15);
+}
+
 /* zero height, stuck under the app bar: the bar inside hangs from it and moves with the scroll */
 .scroll-reveal-slot {
     position: sticky;

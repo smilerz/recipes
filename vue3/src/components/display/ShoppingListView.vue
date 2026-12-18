@@ -12,9 +12,7 @@
         </template>
         <!-- the two views, under the title row. In select mode the select bar has the whole head (as in the meal plan list, which has no tabs) -->
         <template #extra v-if="!selectEnabled && props.mealPlanId == undefined">
-            <!-- on a phone the bar can be wider than the screen: show-arrows only makes the slide group say which side has more
-                 (its arrow buttons are hidden, and the side with more fades instead) -->
-            <v-tabs v-model="currentTab" class="shopping-top-bar" show-arrows>
+            <tab-strip v-model="currentTab" :grow="false">
                 <v-tab value="shopping" :title="$t('Shopping_list')"><i class="fas fa-fw"
                                            :class="{'fa-circle-notch fa-spin':useShoppingStore().currentlyUpdating, 'fa-shopping-cart ': !useShoppingStore().currentlyUpdating}"></i> <span
                     class="d-none d-md-block ms-1">{{ $t('Shopping_list') }} ({{ useShoppingStore().totalFoods }})</span></v-tab>
@@ -37,7 +35,7 @@
                         <tab-switch-menu :items="listItems" :selected-ids="selectedListIds" clear-label="All" :none-id="-1" multiple @select="chooseLists"></tab-switch-menu>
                     </span>
                 </v-tab>
-            </v-tabs>
+            </tab-strip>
         </template>
         <template #header v-if="selectEnabled || props.mealPlanId != undefined">
         <selection-bar v-if="selectEnabled" class="mb-2" :selected-count="selectedLines.length" :actions="batchActions"
@@ -389,6 +387,7 @@ import {computed, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch} fro
 import {useShoppingStore} from "@/stores/ShoppingStore";
 import {ApiApi, Recipe, ResponseError, ShoppingList, ShoppingListEntry, ShoppingListRecipe, Supermarket, SupermarketCategory} from "@/openapi";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
+import TabStrip from "@/components/common/TabStrip.vue"
 import ShoppingLineItem from "@/components/display/ShoppingLineItem.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -802,24 +801,6 @@ function isAllSelected(category: IShoppingListCategory | undefined = undefined) 
 </script>
 
 <style scoped>
-/* The top bar says there is more the way every sideways row does: the side with more fades out (no arrow buttons). */
-.shopping-top-bar :deep(.v-slide-group__prev),
-.shopping-top-bar :deep(.v-slide-group__next) {
-    display: none;
-}
-
-.shopping-top-bar:has(.v-slide-group__next:not(.v-slide-group__next--disabled)) :deep(.v-slide-group__container) {
-    mask-image: var(--side-fade-right);
-}
-
-.shopping-top-bar:has(.v-slide-group__prev:not(.v-slide-group__prev--disabled)) :deep(.v-slide-group__container) {
-    mask-image: var(--side-fade-left);
-}
-
-.shopping-top-bar:has(.v-slide-group__next:not(.v-slide-group__next--disabled)):has(.v-slide-group__prev:not(.v-slide-group__prev--disabled)) :deep(.v-slide-group__container) {
-    mask-image: var(--side-fade-both);
-}
-
 /* Q2/DEC-5: make supermarket-category subheaders read as real section headers — bolder,
    tinted, and sticky — instead of faint grey text lost between dense rows. Tokens only. */
 .shopping-category-header {

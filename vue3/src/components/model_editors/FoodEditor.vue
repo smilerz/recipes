@@ -12,13 +12,13 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <editor-tabs v-model="tab" :loading="loading">
+            <tab-strip v-model="tab" :loading="loading">
                 <v-tab value="food">{{ $t('Food') }}</v-tab>
                 <v-tab value="properties" :disabled="!isUpdate()">{{ $t('Properties') }}</v-tab>
                 <v-tab value="conversions" :disabled="!isUpdate()">{{ $t('Conversion') }}</v-tab>
                 <v-tab value="hierarchy" :disabled="!isUpdate()">{{ $t('Hierarchy') }}</v-tab>
                 <v-tab value="misc" :disabled="!isUpdate()">{{ $t('Miscellaneous') }}</v-tab>
-            </editor-tabs>
+            </tab-strip>
         </template>
 
         <template #body>
@@ -240,7 +240,7 @@ import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import UserFileField from "@/components/inputs/UserFileField.vue";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
-import EditorTabs from "@/components/common/EditorTabs.vue";
+import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import PropertiesEditor from "@/components/inputs/PropertiesEditor.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";

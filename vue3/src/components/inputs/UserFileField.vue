@@ -23,11 +23,11 @@
 
     <dialog-shell v-model="dialog" :dismiss="(tab === 'preview' && recropActive) || tab === 'new' ? 'cancel' : 'close'" max-width="1000px" :title="$t('Files')" icon="fa-solid fa-file" :loading="loading">
         <template #toolbar>
-            <v-tabs v-model="tab" grow>
+            <tab-strip v-model="tab">
                 <v-tab v-if="model?.id" value="preview">{{ $t('Preview') }}</v-tab>
                 <v-tab value="new">{{ $t('New') }}</v-tab>
                 <v-tab value="search">{{ $t('Search') }}</v-tab>
-            </v-tabs>
+            </tab-strip>
         </template>
 
         <v-tabs-window v-model="tab">
@@ -115,6 +115,7 @@
 </template>
 
 <script setup lang="ts">
+import TabStrip from "@/components/common/TabStrip.vue"
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import {ApiApi} from "@/openapi"
 import type {CropData, UserFile} from "@/openapi"

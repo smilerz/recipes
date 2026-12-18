@@ -12,10 +12,10 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <editor-tabs v-model="tab" :loading="loading">
+            <tab-strip v-model="tab" :loading="loading">
                 <v-tab value="book">{{ $t('Book') }}</v-tab>
                 <v-tab value="recipes" :disabled="!isUpdate()">{{ $t('Recipes') }}</v-tab>
-            </editor-tabs>
+            </tab-strip>
         </template>
 
         <template #body>
@@ -78,7 +78,7 @@ import {VDataTableUpdateOptions} from "@/vuetify";
 
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
-import EditorTabs from "@/components/common/EditorTabs.vue";
+import TabStrip from "@/components/common/TabStrip.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import UserFileField from "@/components/inputs/UserFileField.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";

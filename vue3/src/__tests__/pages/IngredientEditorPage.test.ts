@@ -93,6 +93,25 @@ describe('IngredientEditorPage on a phone', () => {
         document.body.innerHTML = ''
     })
 
+    // (the table scrolls sideways on a phone: the side with more fades out, header included, or nothing says that it scrolls)
+    it('fades the side of the table that has more columns to scroll to', async () => {
+        const wrapper = await loaded(mountMobile)
+        const scroller = wrapper.get('.v-table__wrapper').element as HTMLElement
+        Object.defineProperty(scroller, 'scrollWidth', {value: 900, configurable: true})
+        Object.defineProperty(scroller, 'clientWidth', {value: 400, configurable: true})
+
+        scroller.dispatchEvent(new Event('scroll'))
+        await flushPromises()
+        expect(wrapper.get('[data-test="ingredient-table"]').classes()).toContain('table-fade--right')
+        expect(wrapper.get('[data-test="ingredient-table"]').classes()).not.toContain('table-fade--left')
+
+        scroller.scrollLeft = 500
+        scroller.dispatchEvent(new Event('scroll'))
+        await flushPromises()
+        expect(wrapper.get('[data-test="ingredient-table"]').classes()).toContain('table-fade--left')
+        expect(wrapper.get('[data-test="ingredient-table"]').classes()).not.toContain('table-fade--right')
+    })
+
     it('replaces the trailing Save/Delete buttons with a menu button at the start of every row', async () => {
         const wrapper = await loaded(mountMobile)
         expect(wrapper.findAll('[data-test="row-menu"]')).toHaveLength(2)

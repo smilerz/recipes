@@ -12,11 +12,11 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <editor-tabs v-model="tab" :loading="loading">
+            <tab-strip v-model="tab" :loading="loading">
                 <v-tab value="space">{{ $t('Space') }}</v-tab>
                 <v-tab value="cosmetic">{{ $t('Cosmetic') }}</v-tab>
                 <v-tab value="ai">{{ $t('AI') }}</v-tab>
-            </editor-tabs>
+            </tab-strip>
         </template>
 
         <template #body>
@@ -88,7 +88,7 @@
 import {PropType, ref} from "vue";
 import {ApiApi, ConnectorConfig, Space} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
-import EditorTabs from "@/components/common/EditorTabs.vue";
+import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import UserFileField from "@/components/inputs/UserFileField.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";

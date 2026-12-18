@@ -12,10 +12,10 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <editor-tabs v-model="tab" :loading="loading">
+            <tab-strip v-model="tab" :loading="loading">
                 <v-tab value="supermarket">{{ $t('Supermarket') }}</v-tab>
                 <v-tab value="categories" :disabled="!isUpdate()">{{ $t('Categories') }}</v-tab>
-            </editor-tabs>
+            </tab-strip>
         </template>
 
         <template #body>
@@ -100,7 +100,7 @@
 import {computed, onMounted, PropType, ref, watch} from "vue";
 import {ApiApi, Supermarket, SupermarketCategory, SupermarketCategoryRelation} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
-import EditorTabs from "@/components/common/EditorTabs.vue";
+import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import {VueDraggable} from "vue-draggable-plus";

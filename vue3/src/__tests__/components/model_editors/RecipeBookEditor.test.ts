@@ -81,7 +81,7 @@ describe('RecipeBookEditor paging', () => {
         const wrapper = mount(RecipeBookEditor, {
             global: {
                 plugins: [createPinia(), i18n],
-                stubs: {ModelEditorBase: {template: '<div><slot name="body"/></div>'}, VTabsWindow: slotted, VTabsWindowItem: slotted, EditorTabs: true, ModelSelect: true, UserFileField: true, ClosableHelpAlert: true},
+                stubs: {ModelEditorBase: {template: '<div><slot name="body"/></div>'}, VTabsWindow: slotted, VTabsWindowItem: slotted, TabStrip: true, ModelSelect: true, UserFileField: true, ClosableHelpAlert: true},
             },
         })
         await flushPromises()

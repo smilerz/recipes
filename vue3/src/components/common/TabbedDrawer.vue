@@ -2,12 +2,12 @@
     <side-panel v-model="isOpen" v-model:pinned="isPinned" :pinnable="pinnable" :width="width" :use-sheet="useSheet"
                 :title="asSheet && tabs.length === 1 ? tabs[0]!.label : ''">
         <template #toolbar v-if="tabs.length > 1">
-            <v-tabs v-model="currentTab" density="compact" grow>
+            <tab-strip v-model="currentTab" density="compact">
                 <v-tab v-for="tab in tabs" :key="tab.key" :value="tab.key">
                     <v-icon start size="small">{{ tab.icon }}</v-icon>
                     {{ tab.label }}
                 </v-tab>
-            </v-tabs>
+            </tab-strip>
         </template>
 
         <v-tabs-window v-model="currentTab">
@@ -28,6 +28,7 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue'
 import {useDisplay} from 'vuetify'
+import TabStrip from "@/components/common/TabStrip.vue"
 import SidePanel from '@/components/common/SidePanel.vue'
 
 const props = withDefaults(defineProps<{

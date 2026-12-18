@@ -84,9 +84,9 @@ const STRICT: Rule[] = [
         count: text => count(section(text, 'template'), /<v-card-text>\s*<v-form\b/g),
     },
     {
-        name: 'a tab strip written by hand in an editor',
-        advice: 'use <editor-tabs>: the tabs share the width and are disabled while the editor loads',
-        files: /^(components\/model_editors\/|pages\/ModelDeletePage)/,
+        name: 'a tab strip written by hand',
+        advice: 'use <tab-strip>: the tabs share the width, are disabled while loading, and fade at the side with more tabs',
+        files: /^(?!components\/common\/TabStrip)/,
         count: text => count(section(text, 'template'), /<v-tabs(?![\w-])/g),
     },
     {
