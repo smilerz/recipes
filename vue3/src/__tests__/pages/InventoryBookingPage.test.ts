@@ -5,6 +5,7 @@
  */
 import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+import {useMessageStore} from '@/stores/MessageStore'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -14,7 +15,8 @@ import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeUserPreference} from '@/__tests__/factories'
 
 vi.mock('@vueuse/core', async (imp) => ({...(await imp<any>()), useStorage: (_k: string, d: any) => ref(d)}))
-vi.mock('@vueuse/router', () => ({useRouteQuery: (_k: string, d: any) => ref(d)}))
+const routeQueryStart: Record<string, any> = vi.hoisted(() => ({}))
+vi.mock('@vueuse/router', () => ({useRouteQuery: (k: string, d: any) => ref(k in routeQueryStart ? routeQueryStart[k] : d)}))
 vi.mock('vue-router', () => ({
     useRoute: () => ({query: {}}),
     useRouter: () => ({push: vi.fn().mockResolvedValue(undefined)}),
@@ -58,6 +60,7 @@ describe('InventoryBookingPage', () => {
         localStorage.clear()
         setActivePinia(createPinia())
         resetApiMock()
+        for (const k of Object.keys(routeQueryStart)) delete routeQueryStart[k]
         apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 0} as any)
     })
 
@@ -604,5 +607,17 @@ describe('InventoryBookingPage', () => {
             await flushPromises()
             expect(w.find('.chrome-bar--top [aria-label="Pantry"]').exists()).toBe(false)
         })
+    })
+
+    it('an inventory entry that does not exist is reported and the page goes back to adding', async () => {
+        routeQueryStart.inventoryEntryId = '99999999'
+        routeQueryStart.bookingMode = 'edit'
+        apiMock.apiInventoryEntryRetrieve.mockRejectedValue(new Error('Not Found'))
+
+        const w = mountPage()
+        await flushPromises()
+
+        expect(useMessageStore().messages.length).toBe(1)
+        expect((w.vm as any).bookingMode).toBe('add')
     })
 })

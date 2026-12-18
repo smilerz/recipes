@@ -236,6 +236,10 @@ onMounted(() => {
             inventoryEntry.value = r
             inventoryEntryId.value = undefined
             inventoryEntrySelected()
+        }).catch(err => {
+            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+            inventoryEntryId.value = undefined
+            bookingMode.value = 'add'
         })
     }
 
