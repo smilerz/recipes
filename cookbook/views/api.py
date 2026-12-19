@@ -2765,7 +2765,7 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
         except (ValueError, TypeError):
             levels = 1
         qs = obj.get_related_recipes(
-            levels=levels)  # TODO: make levels a user setting, included in request data?, keep solely in the backend?
+            levels=levels, user=request.user)  # TODO: make levels a user setting, included in request data?, keep solely in the backend?
         return Response(self.serializer_class(qs, many=True).data)
 
     @extend_schema(responses=RecipeFlatSerializer(many=True))
@@ -3278,6 +3278,7 @@ class ViewLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         # working backwards from the test - this is supposed to be limited to user view logs only??
         qs = self.queryset.select_related('recipe').filter(created_by=self.request.user).filter(space=self.request.space)
+        qs = qs.filter(Q(recipe__private=False) | Q(recipe__created_by=self.request.user) | Q(recipe__shared=self.request.user)).distinct()
         query = self.request.query_params.get('query', None)
         if query:
             qs = qs.filter(recipe__name__icontains=query)
@@ -3324,6 +3325,8 @@ class CookLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
             if timezone.is_naive(moment):
                 moment = timezone.make_aware(moment, datetime.timezone.utc)
             self.queryset = self.queryset.filter(created_at__gte=moment)
+        user = self.request.user
+        self.queryset = self.queryset.filter(Q(recipe__private=False) | Q(recipe__created_by=user) | Q(recipe__shared=user)).distinct()
         return self._apply_ordering(self.queryset.filter(space=self.request.space))
 
 
@@ -3888,9 +3891,9 @@ class AiImportView(APIView):
             litellm.callbacks = [AiCallbackHandler(request.space, request.user, ai_provider, AiLog.F_FILE_IMPORT)]
 
             messages = []
-            uploaded_file = serializer.validated_data['file']
+            uploaded_file = serializer.validated_data.get('file')
 
-            if serializer.validated_data['recipe_id']:
+            if serializer.validated_data.get('recipe_id'):
                 if recipe := Recipe.objects.filter(id=serializer.validated_data['recipe_id']).first():
                     # check permissions
                     if not CustomRecipePermission().has_object_permission(request, self, recipe):
@@ -3932,7 +3935,7 @@ class AiImportView(APIView):
                         ]
                     },
                 ]
-            elif serializer.validated_data['text']:
+            elif serializer.validated_data.get('text'):
                 messages = [
                     {
                         "role": "user",
@@ -4159,13 +4162,17 @@ class AppExportView(APIView):
 
         serializer = ExportRequestSerializer(data=request.data, partial=True)
         if serializer.is_valid():
-            if serializer.validated_data['all']:
-                recipes = Recipe.objects.filter(space=request.space, internal=True).all()
-            elif serializer.validated_data['custom_filter']:
+            # a private recipe is exported only for those who may see it, whatever way the recipes were picked
+            exportable = Recipe.objects.filter(space=request.space, internal=True).filter(visible_recipes_q(request.user)).distinct()
+            if serializer.validated_data.get('all'):
+                recipes = exportable
+            elif serializer.validated_data.get('custom_filter'):
                 search = RecipeSearch(request, filter=serializer.initial_data['custom_filter']['id'])
-                recipes = search.get_queryset(Recipe.objects.filter(space=request.space, internal=True))
-            elif len(serializer.validated_data['recipes']) > 0:
-                recipes = Recipe.objects.filter(space=request.space, internal=True, id__in=[item['id'] for item in serializer.initial_data['recipes']]).all()
+                recipes = search.get_queryset(exportable)
+            elif len(serializer.validated_data.get('recipes') or []) > 0:
+                recipes = exportable.filter(id__in=[item['id'] for item in serializer.initial_data['recipes']])
+            else:
+                recipes = Recipe.objects.none()
 
             integration = get_integration(request, serializer.validated_data['type'])
 

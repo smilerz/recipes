@@ -1180,20 +1180,22 @@ class Recipe(ExportModelOperationsMixin('recipe'), models.Model, PermissionModel
     def __str__(self):
         return self.name
 
-    def get_related_recipes(self, levels=1):
-        # recipes for step recipe
-        step_recipes = Q(id__in=self.steps.exclude(step_recipe=None).values_list('step_recipe'))
-        # recipes for foods
-        food_recipes = Q(id__in=Food.objects.filter(ingredient__step__recipe=self).exclude(recipe=None).values_list('recipe'))
-        related_recipes = Recipe.objects.filter(step_recipes | food_recipes)
+    def get_related_recipes(self, levels=1, user=None):
+        """The recipes this one points at, as a step's sub-recipe or as a food's recipe; levels=2 adds the ones those point at.
+        With a user, only recipes that user may see are followed, so a private recipe hides itself and what hangs off it."""
+        def pointed_at(recipes):
+            step_recipes = Q(id__in=Step.objects.filter(recipe__in=recipes).exclude(step_recipe=None).values('step_recipe'))
+            food_recipes = Q(id__in=Food.objects.filter(ingredient__step__recipe__in=recipes).exclude(recipe=None).values('recipe'))
+            found = Recipe.objects.filter(step_recipes | food_recipes)
+            if user is not None:
+                found = Recipe.objects.filter(id__in=found.filter(Q(private=False) | Q(created_by=user) | Q(shared=user)).values('id'))
+            return found
+
+        related_recipes = pointed_at(Recipe.objects.filter(id=self.id))
         if levels == 1:
             return related_recipes
-
-        # this can loop over multiple levels if you update the value of related_recipes at each step (maybe an array?)
-        # for now keeping it at 2 levels max, should be sufficient in 99.9% of scenarios
-        sub_step_recipes = Q(id__in=Step.objects.filter(recipe__in=related_recipes.values_list('steps')).exclude(step_recipe=None).values_list('step_recipe'))
-        sub_food_recipes = Q(id__in=Food.objects.filter(ingredient__step__recipe__in=related_recipes).exclude(recipe=None).values_list('recipe'))
-        return Recipe.objects.filter(Q(id__in=related_recipes.values_list('id')) | sub_step_recipes | sub_food_recipes)
+        # two levels at most, which is enough for any real cookbook
+        return Recipe.objects.filter(Q(id__in=related_recipes.values('id')) | Q(id__in=pointed_at(related_recipes).values('id')))
 
     class Meta:
         indexes = (

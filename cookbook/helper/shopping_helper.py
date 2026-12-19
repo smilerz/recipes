@@ -181,7 +181,10 @@ class RecipeShoppingEditor():
         if not ingredients:
             return
         elif isinstance(ingredients, list):
-            ingredients = Ingredient.objects.filter(id__in=ingredients, food__ignore_shopping=False)
+            ingredients = Ingredient.objects.filter(id__in=ingredients, food__ignore_shopping=False, space=self.space)
+        # the lines of a private recipe stay off the list of anyone who may not see that recipe, whichever way they were picked
+        user = self.created_by
+        ingredients = ingredients.filter(Q(step__recipe__isnull=True) | Q(step__recipe__private=False) | Q(step__recipe__created_by=user) | Q(step__recipe__shared=user)).distinct()
         existing = self._shopping_list_recipe.entries.filter(ingredient__in=ingredients).values_list('ingredient__pk', flat=True)
         add_ingredients = ingredients.exclude(id__in=existing)
 
