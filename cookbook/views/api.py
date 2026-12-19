@@ -1005,6 +1005,12 @@ class InventoryLocationViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMix
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
 
+    def get_queryset(self):
+        # as the pantry itself: a household's locations belong to that household, so another one's never show in a shared space
+        queryset = super().get_queryset()
+        household = getattr(self.request.user_space, 'household', None)
+        return queryset.filter(household=household) if household is not None else queryset.none()
+
 
 @extend_schema_view(list=extend_schema(parameters=[
     OpenApiParameter(name='empty', description=_('If true also return empty entries, if false (default) only return entries with amount > 0.'), type=bool),

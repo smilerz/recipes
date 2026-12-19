@@ -46,6 +46,39 @@ from recipes.settings import EMAIL_HOST
 
 class WritableNestedModelSerializer(WNMS):
 
+    def _objects_the_requester_may_point_at(self, model_class):
+        """Every nested object is looked up here, so a request can only reach objects of its own space.
+        Models that belong to a space are narrowed to it whatever their manager does; models without one are shared."""
+        queryset = model_class._default_manager.all()
+        request = self.context.get('request')
+        if request is not None and any(field.name == 'space' for field in model_class._meta.concrete_fields):
+            queryset = queryset.filter(space_id__in=self._spaces_the_requester_may_point_at(request))
+        return queryset
+
+    @staticmethod
+    def _spaces_the_requester_may_point_at(request):
+        """The space of the request; the user's preferences are written outside any one space, so there it is every space the user belongs to."""
+        space = getattr(request, 'space', None)
+        if space is not None:
+            return [space.pk]
+        user = getattr(request, 'user', None)
+        if user is not None and user.is_authenticated:
+            return list(UserSpace.objects.filter(user=user).values_list('space_id', flat=True))
+        return []
+
+    # every nested object that arrives with an id, as a dict or inside a list, comes through here before it is read or updated
+    def _get_related_pk(self, data, model_class):
+        pk = super()._get_related_pk(data, model_class)
+        # an id the lookup cannot see is read as a new object, as before (scoped models hide other spaces' rows);
+        # an id it can see that belongs to another space (models without a scoped manager) is refused
+        if pk and self._belongs_to_another_space(model_class, pk):
+            raise ValidationError({model_class.__name__.lower(): _('This object does not exist in your space.')})
+        return pk
+
+    def _belongs_to_another_space(self, model_class, pk):
+        return (model_class._default_manager.filter(pk=pk).exists()
+                and not self._objects_the_requester_may_point_at(model_class).filter(pk=pk).exists())
+
     # overload to_internal_value to allow using PK only on nested object
     def to_internal_value(self, data):
         # iterate through every field on the posted object
@@ -57,7 +90,10 @@ class WritableNestedModelSerializer(WNMS):
                 if isinstance(data[f], int):
                     # only retrieve serializer required fields
                     required_fields = ['id'] + [field_name for field_name, field in self.fields[f].__class__().fields.items() if field.required]
-                    data[f] = model_to_dict(self.fields[f].Meta.model.objects.get(id=data[f]), fields=required_fields)
+                    related = self._objects_the_requester_may_point_at(self.fields[f].Meta.model).filter(id=data[f]).first()
+                    if related is None:
+                        raise ValidationError({f: _('This object does not exist in your space.')})
+                    data[f] = model_to_dict(related, fields=required_fields)
             elif issubclass(self.fields[f].__class__, serializers.ListSerializer):
                 # if the field is a ListSerializer get dict values of PKs provided
                 if any(isinstance(x, int) for x in data[f]):
@@ -67,7 +103,7 @@ class WritableNestedModelSerializer(WNMS):
                     pk_data = [x for x in data[f] if isinstance(x, int)]
                     # merge non-pk values with retrieved values
                     data[f] = [x for x in data[f] if not isinstance(x, int)] \
-                        + list(self.fields[f].child.Meta.model.objects.filter(id__in=pk_data).values(*required_fields))
+                        + list(self._objects_the_requester_may_point_at(self.fields[f].child.Meta.model).filter(id__in=pk_data).values(*required_fields))
         return super().to_internal_value(data)
 
 
@@ -1010,6 +1046,15 @@ class FoodSerializer(UniqueFieldsMixin, WritableNestedModelSerializer, RecipeCou
     food_image = UserFileViewSerializer(required=False, allow_null=True)
 
     recipe_filter = 'steps__ingredients__food'
+
+    def validate_substitute(self, value):
+        """A substitute is a food that already exists in the space; nothing here creates one (it would have no space)."""
+        request = self.context.get('request')
+        sent = (self.initial_data.get('substitute') or []) if request is not None else []
+        ids = {item.get('id') if isinstance(item, dict) else item for item in sent} - {None}
+        if ids and Food.objects.filter(id__in=ids, space=request.space).count() != len(ids):
+            raise ValidationError(_('A substitute has to be an existing food of your space.'))
+        return value
 
     def _substitute_candidates_filter(self, obj):
         """Build the Q filter matching this food's substitute candidates:
@@ -2169,6 +2214,17 @@ class InventoryEntrySerializer(SpacedModelSerializer, WritableNestedModelSeriali
     food = FoodSerializer()
     unit = UnitSerializer(allow_null=True)
     label = serializers.SerializerMethodField('get_label')
+
+    def validate_inventory_location(self, value):
+        """A pantry is the household's: stock goes into, and moves between, the locations of the user's own household."""
+        # the nested serializer's id is read-only, so what the client sent is read from the raw data
+        sent = self.initial_data.get('inventory_location')
+        location_id = sent.get('id') if isinstance(sent, dict) else sent
+        if location_id is not None:
+            household = getattr(self.context['request'].user_space, 'household', None)
+            if household is None or not InventoryLocation.objects.filter(pk=location_id, household=household).exists():
+                raise ValidationError(_('This location does not belong to your household.'))
+        return value
 
     def get_label(self, obj):
         text = f'#{obj.code} - ' if obj.code else ''
