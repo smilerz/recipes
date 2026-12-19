@@ -808,7 +808,7 @@ class GroupViewSet(LoggingMixin, viewsets.ModelViewSet):
 class SpaceViewSet(LoggingMixin, viewsets.ModelViewSet):
     queryset = Space.objects
     serializer_class = SpaceSerializer
-    permission_classes = [((IsReadOnlyDRF | IsCreateDRF) & CustomIsGuest) | CustomIsOwner & CustomIsAdmin & CustomTokenHasReadWriteScope]
+    permission_classes = [((IsReadOnlyDRF | IsCreateDRF) & CustomIsGuest & CustomTokenHasReadWriteScope) | CustomIsOwner & CustomIsAdmin & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
     http_method_names = ['get', 'post', 'put', 'patch']
 
@@ -2316,6 +2316,8 @@ class MealPlanViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
 
 class AutoPlanViewSet(LoggingMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
     serializer_class = AutoMealPlanSerializer
+    # guests plan their own meals like on the meal plan endpoint; what is missing is the token scope check
+    permission_classes = [CustomIsGuest & CustomTokenHasReadWriteScope]
     http_method_names = ['post', 'options']
 
     def create(self, request):
@@ -2785,6 +2787,10 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
             recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).filter(Q(private=False) | (Q(private=True) & (Q(created_by=self.request.user) | Q(shared=self.request.user))))
             safe_recipe_ids = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).filter(Q(private=False) | (Q(private=True) & (Q(created_by=self.request.user) | Q(shared=self.request.user)))).values_list('id', flat=True)
 
+            # who a recipe is shared with, and whether it is private, is the author's to change, not that of the people it is shared with
+            owned_recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space, created_by=self.request.user)
+            owned_recipe_ids = owned_recipes.values_list('id', flat=True)
+
             if 'keywords_add' in serializer.validated_data:
                 add_to_relation(Recipe.keywords.through, 'recipe_id', safe_recipe_ids, 'keyword_id', serializer.validated_data['keywords_add'])
 
@@ -2824,30 +2830,30 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
                 recipes.update(servings_text=serializer.validated_data['servings_text'])
 
             if 'private' in serializer.validated_data and serializer.validated_data['private'] is not None:
-                recipes.update(private=serializer.validated_data['private'])
+                owned_recipes.update(private=serializer.validated_data['private'])
 
             if 'shared_add' in serializer.validated_data:
                 shared_relation = []
                 safe_user_ids = users_in_space(request.space, serializer.validated_data['shared_add'])
-                for r in recipes:
+                for r in owned_recipes:
                     for u in safe_user_ids:
                         shared_relation.append(Recipe.shared.through(recipe_id=r.pk, user_id=u))
                 Recipe.shared.through.objects.bulk_create(shared_relation, ignore_conflicts=True, unique_fields=('recipe_id', 'user_id',))
 
             if 'shared_remove' in serializer.validated_data:
-                remove_from_relation(Recipe.shared.through, 'recipe_id', safe_recipe_ids, 'user_id', serializer.validated_data['shared_remove'])
+                remove_from_relation(Recipe.shared.through, 'recipe_id', owned_recipe_ids, 'user_id', serializer.validated_data['shared_remove'])
 
             if 'shared_set' in serializer.validated_data and len(serializer.validated_data['shared_set']) > 0:
                 shared_relation = []
-                Recipe.shared.through.objects.filter(recipe_id__in=safe_recipe_ids).delete()
+                Recipe.shared.through.objects.filter(recipe_id__in=owned_recipe_ids).delete()
                 safe_user_ids = users_in_space(request.space, serializer.validated_data['shared_set'])
-                for r in recipes:
+                for r in owned_recipes:
                     for u in safe_user_ids:
                         shared_relation.append(Recipe.shared.through(recipe_id=r.pk, user_id=u))
                 Recipe.shared.through.objects.bulk_create(shared_relation, ignore_conflicts=True, unique_fields=('recipe_id', 'user_id',))
 
             if 'shared_remove_all' in serializer.validated_data and serializer.validated_data['shared_remove_all']:
-                Recipe.shared.through.objects.filter(recipe_id__in=safe_recipe_ids).delete()
+                Recipe.shared.through.objects.filter(recipe_id__in=owned_recipe_ids).delete()
 
             if 'clear_description' in serializer.validated_data and serializer.validated_data['clear_description']:
                 recipes.update(description='')
@@ -3298,7 +3304,8 @@ class ViewLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
 class CookLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
     queryset = CookLog.objects
     serializer_class = CookLogSerializer
-    permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
+    # everyone in the space can read the log, only its author or a space admin can change or delete an entry
+    permission_classes = [CustomIsUser & (IsReadOnlyDRF | IsCreateDRF | CustomIsOwner | CustomIsAdmin) & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
 
     ordering_lower_fields = {
@@ -3584,7 +3591,7 @@ class AutomationViewSet(OrderingMixin, LoggingMixin, FuzzyFilterMixin):
     OpenApiParameter(name='internal_note', description=_('Text field to store data that gets carried over to the UserSpace created from the InviteLink'), type=str),
     OpenApiParameter(name='unused', description=_('Only return InviteLinks that have not been used yet.'), type=bool),
 ]))
-class InviteLinkViewSet(LoggingMixin, StandardFilterModelViewSet):
+class InviteLinkViewSet(ProtectedDestroyMixin, LoggingMixin, StandardFilterModelViewSet):
     queryset = InviteLink.objects
     serializer_class = InviteLinkSerializer
     permission_classes = [CustomIsSpaceOwner & CustomIsAdmin & CustomTokenHasReadWriteScope]
