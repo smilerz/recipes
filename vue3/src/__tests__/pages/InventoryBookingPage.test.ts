@@ -4,6 +4,8 @@
  * existed and was tracked (just never checked before dispatching another save).
  */
 import {describe, it, expect, vi, beforeEach} from 'vitest'
+import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+import {useMessageStore} from '@/stores/MessageStore'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -13,7 +15,8 @@ import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeUserPreference} from '@/__tests__/factories'
 
 vi.mock('@vueuse/core', async (imp) => ({...(await imp<any>()), useStorage: (_k: string, d: any) => ref(d)}))
-vi.mock('@vueuse/router', () => ({useRouteQuery: (_k: string, d: any) => ref(d)}))
+const routeQueryStart: Record<string, any> = vi.hoisted(() => ({}))
+vi.mock('@vueuse/router', () => ({useRouteQuery: (k: string, d: any) => ref(k in routeQueryStart ? routeQueryStart[k] : d)}))
 vi.mock('vue-router', () => ({
     useRoute: () => ({query: {}}),
     useRouter: () => ({push: vi.fn().mockResolvedValue(undefined)}),
@@ -54,8 +57,10 @@ function mountPage() {
 
 describe('InventoryBookingPage', () => {
     beforeEach(() => {
+        localStorage.clear()
         setActivePinia(createPinia())
         resetApiMock()
+        for (const k of Object.keys(routeQueryStart)) delete routeQueryStart[k]
         apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 0} as any)
     })
 
@@ -509,5 +514,110 @@ describe('InventoryBookingPage', () => {
         expect((w.vm as any).commonUnits.map((u: any) => u.id)).toEqual([1, 2])
 
         w.unmount()
+    })
+
+    // one view, one footer: booking, the stock and the history each have the page to themselves
+    describe('tabs', () => {
+        const entry = {id: 7, code: 'A', amount: 1, food: {id: 1, name: 'Flour'}, inventoryLocation: {id: 1, name: 'Pantry'}}
+        const section = (w: any, name: string) => w.find(`[data-test="section-${name}"]`)
+        const shown = (w: any) => ['book', 'stock', 'history'].filter(name => !(section(w, name).attributes('style') ?? '').includes('display: none'))
+        const footer = (w: any) => w.find('.chrome-bar--bottom')
+        const choose = async (w: any, name: string) => {
+            await w.get(`[data-test="tab-${name}"]`).trigger('click')
+            await flushPromises()
+        }
+
+        beforeEach(() => apiMock.apiInventoryEntryList.mockResolvedValue({results: [entry], count: 25} as any))
+
+        it('shows one section at a time, starting with booking', async () => {
+            const w = mountPage()
+            await flushPromises()
+            expect(shown(w)).toEqual(['book'])
+            await choose(w, 'stock')
+            expect(shown(w)).toEqual(['stock'])
+            await choose(w, 'history')
+            expect(shown(w)).toEqual(['history'])
+        })
+
+        it('has Save and Reset in the footer while booking, the paging while on the stock, and neither on the history', async () => {
+            const w = mountPage()
+            await flushPromises()
+            expect(footer(w).text()).toContain('Save')
+            expect(footer(w).text()).toContain('Reset')
+            expect(section(w, 'book').find('.v-card-actions').exists()).toBe(false)
+
+            await choose(w, 'stock')
+            expect(footer(w).text()).not.toContain('Save')
+            expect(footer(w).find('[data-test="page-range"]').text()).toBe('1-10 / 25')
+            expect(section(w, 'stock').find('[data-test="page-range"]').exists()).toBe(false)
+
+            await choose(w, 'history')
+            expect(footer(w).exists()).toBe(false)
+        })
+
+        // the content is a card in 8 of the 12 columns: the page says so once, and the head and the footer are in the same columns
+        it('has the head and the footer in the same columns as the card', async () => {
+            const w = mountPage()
+            await flushPromises()
+            const columnOf = (el: Element) => el.closest('.v-col')!.classList.contains('v-col--cols-md-8')
+
+            expect(columnOf(w.get('[data-test="page-title"]').element)).toBe(true)
+            expect(columnOf(w.get('.dialog-actions').element)).toBe(true)
+            expect(columnOf(w.get('[data-test="section-book"] .v-card').element)).toBe(true)
+        })
+
+        it('asks for the page of the stock it shows', async () => {
+            const w = mountPage()
+            await flushPromises()
+            await choose(w, 'stock')
+            await footer(w).get('[data-test="page-next"]').trigger('click')
+            await flushPromises()
+
+            expect(apiMock.apiInventoryEntryList.mock.calls.at(-1)![0]).toMatchObject({page: 2, pageSize: 10})
+        })
+
+        // the page has no settings panel: its paging bar has the size, and the size is this page's own
+        it('has the page size in the paging bar, and a new size shows the first page of it', async () => {
+            const w = mountPage()
+            await flushPromises()
+            await choose(w, 'stock')
+            await footer(w).get('[data-test="page-next"]').trigger('click')
+            await flushPromises()
+
+            w.findComponent({name: 'PaginationBar'}).vm.$emit('update:pageSize', 25)
+            await flushPromises()
+
+            expect(apiMock.apiInventoryEntryList.mock.calls.at(-1)![0]).toMatchObject({page: 1, pageSize: 25})
+            expect(useUserPreferenceStore().deviceSettings.general_pageSizes).toEqual({InventoryBooking: 25})
+        })
+
+        it('goes to booking when an edit is started from the stock', async () => {
+            const w = mountPage()
+            await flushPromises()
+            await choose(w, 'stock')
+
+            await w.get('tbody tr').trigger('click')
+            await flushPromises()
+
+            expect(shown(w)).toEqual(['book'])
+        })
+
+        it('has no button of its own to the pantry at the top', async () => {
+            const w = mountPage()
+            await flushPromises()
+            expect(w.find('.chrome-bar--top [aria-label="Pantry"]').exists()).toBe(false)
+        })
+    })
+
+    it('an inventory entry that does not exist is reported and the page goes back to adding', async () => {
+        routeQueryStart.inventoryEntryId = '99999999'
+        routeQueryStart.bookingMode = 'edit'
+        apiMock.apiInventoryEntryRetrieve.mockRejectedValue(new Error('Not Found'))
+
+        const w = mountPage()
+        await flushPromises()
+
+        expect(useMessageStore().messages.length).toBe(1)
+        expect((w.vm as any).bookingMode).toBe('add')
     })
 })

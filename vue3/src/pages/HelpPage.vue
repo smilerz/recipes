@@ -1,5 +1,6 @@
 <template>
 
+    <page-header :title="$t('Help')" icon="$help"></page-header>
     <v-container height="70vh">
         <v-row height="70vh" >
             <v-col height="70vh">
@@ -12,6 +13,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
 
 import HelpView from "@/components/display/HelpView.vue";
 </script>

@@ -1,7 +1,7 @@
 <template>
     <div class="pa-4">
         <!-- Parent + Remove Parent (tightly grouped) -->
-        <v-label class="text-overline text-medium-emphasis d-block mb-2">
+        <v-label class="text-label-medium text-uppercase text-medium-emphasis d-block mb-2">
             {{ $t('Parent') }}
         </v-label>
         <model-select
@@ -18,7 +18,7 @@
                     icon="$save"
                     size="small"
                     :disabled="!setParentObj || operating"
-                    :aria-label="$t('Save')"
+                    :aria-label="$t('Save')" :title="$t('Save')"
                     @click="onSetParent"
                 />
             </template>
@@ -38,7 +38,7 @@
         </v-btn>
 
         <!-- Add Child -->
-        <v-label class="text-overline text-medium-emphasis d-block mb-2">
+        <v-label class="text-label-medium text-uppercase text-medium-emphasis d-block mb-2">
             {{ $t('AddChild') }}
         </v-label>
         <model-select
@@ -55,14 +55,14 @@
                     icon="$save"
                     size="small"
                     :disabled="!addChildObj || operating"
-                    :aria-label="$t('Save')"
+                    :aria-label="$t('Save')" :title="$t('Save')"
                     @click="onAddChild"
                 />
             </template>
         </model-select>
 
         <!-- Merge -->
-        <v-label class="text-overline text-medium-emphasis d-block mb-2">
+        <v-label class="text-label-medium text-uppercase text-medium-emphasis d-block mb-2">
             {{ $t('Merge') }}
         </v-label>
         <model-select
@@ -79,7 +79,7 @@
                     icon="$save"
                     size="small"
                     :disabled="!mergeTargetObj || operating"
-                    :aria-label="$t('Merge')"
+                    :aria-label="$t('Merge')" :title="$t('Merge')"
                     @click="askMerge()"
                 />
             </template>

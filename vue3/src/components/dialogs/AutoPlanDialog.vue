@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="600px" :activator="props.activator" :title="$t('Auto_Planner')" icon="fa-solid fa-calendar-plus" :loading="loading">
+    <dialog-shell v-model="dialog" :dirty="dirty" max-width="600px" :activator="props.activator" :title="$t('Auto_Planner')" icon="fa-solid fa-calendar-plus" :loading="loading">
         <v-form>
             <model-select model="MealType" :label="$t('Meal_Type')" v-model="autoMealPlan.mealTypeId" :object="false"></model-select>
             <div class="d-flex keyword-row">
@@ -25,8 +25,7 @@
         </v-form>
 
         <template #actions>
-            <v-btn @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-            <v-btn color="create" prepend-icon="fa-solid fa-person-running" @click="doAutoPlan()" :loading="loading">{{ $t('Create') }}</v-btn>
+            <v-btn color="success" prepend-icon="fa-solid fa-person-running" @click="doAutoPlan()" :loading="loading">{{ $t('Create') }}</v-btn>
         </template>
     </dialog-shell>
 </template>
@@ -38,6 +37,7 @@ import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {ApiApi, AutoMealPlan, KeywordModeEnum} from "@/openapi";
 import {onMounted, ref} from "vue";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
+import {useUnsavedInput} from '@/composables/useUnsavedInput'
 import {VDateInput} from 'vuetify/components'
 import {DateTime} from "luxon";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
@@ -59,6 +59,8 @@ const dateRangeValue = ref([] as Date[])
 const autoMealPlan = ref<Partial<AutoMealPlan>>({})
 const keywordIds = ref([] as number[])
 const keywordMode = ref<KeywordModeEnum>('and')
+
+const {dirty} = useUnsavedInput(dialog, () => ({range: dateRangeValue.value, plan: autoMealPlan.value, keywordIds: keywordIds.value, keywordMode: keywordMode.value}))
 
 onMounted(() => {
     initializeRequest()

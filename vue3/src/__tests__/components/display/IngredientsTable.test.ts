@@ -154,7 +154,7 @@ describe('IngredientsTable inline onhand / substitute', () => {
         const mathSpy = vi.spyOn(Math, 'random').mockReturnValue(0.99)
         try {
             const w = mountTable([ing])
-            const visible = w.find('.text-caption.text-medium-emphasis').text()
+            const visible = w.find('.text-body-small.text-medium-emphasis').text()
             expect(visible).toContain('Gamma')
             expect(visible).not.toContain('Alpha')
             expect(visible).not.toContain('Beta')
@@ -327,7 +327,7 @@ describe('IngredientsTable mobile Option-C list layout', () => {
         ], substituteOnhand: true}
         const mathSpy = vi.spyOn(Math, 'random').mockReturnValue(0.5)  // steers off index 0
         try {
-            const textVisible = mountTable([makeIngredient({food})]).find('.text-caption.text-medium-emphasis').text()
+            const textVisible = mountTable([makeIngredient({food})]).find('.text-body-small.text-medium-emphasis').text()
             const picked = ['Alpha', 'Beta', 'Gamma'].find(n => textVisible.includes(n))
             expect(picked).toBeDefined()
 
@@ -345,11 +345,11 @@ describe('IngredientsTable mobile Option-C list layout', () => {
         ], substituteOnhand: true}
         const mathSpy = vi.spyOn(Math, 'random').mockReturnValue(0.99)  // steers to Gamma
         try {
-            const first = mountTable([makeIngredient({food})]).find('.text-caption.text-medium-emphasis').text()
+            const first = mountTable([makeIngredient({food})]).find('.text-body-small.text-medium-emphasis').text()
             expect(first).toContain('Gamma')
 
             mathSpy.mockReturnValue(0)  // would steer to Alpha if the pick re-rolled on remount
-            const second = mountTable([makeIngredient({food})]).find('.text-caption.text-medium-emphasis').text()
+            const second = mountTable([makeIngredient({food})]).find('.text-body-small.text-medium-emphasis').text()
             expect(second).toContain('Gamma')
         } finally {
             mathSpy.mockRestore()

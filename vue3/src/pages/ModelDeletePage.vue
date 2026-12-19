@@ -1,32 +1,26 @@
 <template>
 
+    <page-header v-if="!loadError">
+        <template #actions>
+        <v-btn variant="flat" @click="reloadAll()"
+               :loading="protectingObjectsLoading||cascadingObjectsLoading||nullingObjectsLoading" prepend-icon="fa-solid fa-arrows-rotate">
+            {{ $t('Refresh') }}
+        </v-btn>
+        </template>
+    </page-header>
     <v-container>
         <template v-if="!loadError">
-        <v-row>
-            <v-col>
-                <v-card>
-                    <v-card-text class="pt-2 pb-2">
-                        <v-btn variant="flat" @click="router.go(-1)" prepend-icon="fa-solid fa-arrow-left">{{ $t('Back') }}</v-btn>
-                        <v-btn variant="flat" @click="reloadAll()"
-                               :loading="protectingObjectsLoading||cascadingObjectsLoading||nullingObjectsLoading" class="float-right" prepend-icon="fa-solid fa-arrows-rotate">
-                            {{ $t('Refresh') }}
-                        </v-btn>
-
-                    </v-card-text>
-                </v-card>
-            </v-col>
-        </v-row>
         <v-row v-if="editingObj" density="compact">
             <v-col>
                 <v-card>
-                    <v-card-title class="text-h4">{{ $t('Delete') }} {{ $t(genericModel.model.localizationKey) }}{{ deleteLabel ? ': ' + deleteLabel : '' }}</v-card-title>
+                    <v-card-title class="text-headline-large">{{ $t('Delete') }} {{ $t(genericModel.model.localizationKey) }}{{ deleteLabel ? ': ' + deleteLabel : '' }}</v-card-title>
                 </v-card>
             </v-col>
         </v-row>
         <v-row density="compact" v-if="protectingObjectsCount > 0 || cascadingObjectsCount > 0 || nullingObjectsCount > 0">
             <v-col>
                 <v-card>
-                    <v-tabs v-model="tab" grow>
+                    <tab-strip v-model="tab">
                         <v-tab value="protecting" v-if="protectingObjectsCount > 0">
                             {{ $t('Blocking') }}
                             <template #append>
@@ -45,7 +39,7 @@
                                 <v-chip size="small">{{ nullingObjectsCount }}</v-chip>
                             </template>
                         </v-tab>
-                    </v-tabs>
+                    </tab-strip>
                 </v-card>
 
                 <v-tabs-window v-model="tab">
@@ -60,6 +54,8 @@
                                     :loading="protectingObjectsLoading"
                                     :items-length="protectingObjectsCount"
                                     :items="protectingObjects"
+                                    :items-per-page="pageSize"
+                                    :page="protectingPage"
                                     @update:options="loadProtected"
                                 >
                                     <template #item.model="{item}">
@@ -74,17 +70,19 @@
                                         </div>
                                     </template>
                                     <template #item.actions="{item}">
-                                        <v-btn icon="$delete" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small" target="_blank"
                                                v-if="canAdvancedDeleteRelated(item.model)"
                                                :to="{name: 'ModelDeletePage', params: {model: item.model, id: item.id}}"></v-btn>
-                                        <v-btn icon="$delete" variant="plain" size="small"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small"
                                                v-if="canSimpleDeleteRelated(item.model)" @click="confirmDeleteRelated(item)">
                                             <v-icon icon="$delete" variant="plain" size="small"></v-icon>
                                         </v-btn>
-                                        <v-btn icon="$edit" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Edit')" :title="$t('Edit')" icon="$edit" variant="plain" size="small" target="_blank"
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
                                     </template>
+                                    <!-- the lists share one paging bar, under them -->
+                                    <template #bottom></template>
                                 </v-data-table-server>
                             </v-card-text>
                         </v-card>
@@ -100,6 +98,8 @@
                                     :loading="cascadingObjectsLoading"
                                     :items-length="cascadingObjectsCount"
                                     :items="cascadingObjects"
+                                    :items-per-page="pageSize"
+                                    :page="cascadingPage"
                                     @update:options="loadCascading"
                                 >
                                     <template #item.model="{item}">
@@ -114,17 +114,19 @@
                                         </div>
                                     </template>
                                     <template #item.actions="{item}">
-                                        <v-btn icon="$delete" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small" target="_blank"
                                                v-if="canAdvancedDeleteRelated(item.model)"
                                                :to="{name: 'ModelDeletePage', params: {model: item.model, id: item.id}}"></v-btn>
-                                        <v-btn icon="$delete" variant="plain" size="small"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small"
                                                v-if="canSimpleDeleteRelated(item.model)" @click="confirmDeleteRelated(item)">
                                             <v-icon icon="$delete" variant="plain" size="small"></v-icon>
                                         </v-btn>
-                                        <v-btn icon="$edit" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Edit')" :title="$t('Edit')" icon="$edit" variant="plain" size="small" target="_blank"
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
                                     </template>
+                                    <!-- the lists share one paging bar, under them -->
+                                    <template #bottom></template>
                                 </v-data-table-server>
                             </v-card-text>
                         </v-card>
@@ -140,6 +142,7 @@
                                     :items-length="nullingObjectsCount"
                                     :items="nullingObjects"
                                     :items-per-page="pageSize"
+                                    :page="nullingPage"
                                     @update:options="loadNulling"
                                 >
                                     <template #item.model="{item}">
@@ -154,17 +157,19 @@
                                         </div>
                                     </template>
                                     <template #item.actions="{item}">
-                                        <v-btn icon="$delete" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small" target="_blank"
                                                v-if="canAdvancedDeleteRelated(item.model)"
                                                :to="{name: 'ModelDeletePage', params: {model: item.model, id: item.id}}"></v-btn>
-                                        <v-btn icon="$delete" variant="plain" size="small"
+                                        <v-btn :aria-label="$t('Delete')" :title="$t('Delete')" icon="$delete" variant="plain" size="small"
                                                v-if="canSimpleDeleteRelated(item.model)" @click="confirmDeleteRelated(item)">
                                             <v-icon icon="$delete" variant="plain" size="small"></v-icon>
                                         </v-btn>
-                                        <v-btn icon="$edit" variant="plain" size="small" target="_blank"
+                                        <v-btn :aria-label="$t('Edit')" :title="$t('Edit')" icon="$edit" variant="plain" size="small" target="_blank"
                                                v-if="canEditRelated(item.model)"
                                                :to="{name: 'ModelEditPage', params: {model: item.model, id: item.id}}"></v-btn>
                                     </template>
+                                    <!-- the lists share one paging bar, under them -->
+                                    <template #bottom></template>
                                 </v-data-table-server>
                             </v-card-text>
                         </v-card>
@@ -203,7 +208,7 @@
                         <v-tooltip location="top" eager :disabled="!(protectingObjectsCount > 0 || genericModel.model.disableDelete)">
                             <template v-slot:activator="{ props: tooltipProps }">
                                 <span v-bind="tooltipProps">
-                                    <v-btn color="delete" prepend-icon="$delete" data-test="model-delete-button" :disabled="protectingObjectsCount > 0 || genericModel.model.disableDelete" @click="deleteObject()" :loading="deleteLoading">{{
+                                    <v-btn color="error" prepend-icon="$delete" data-test="model-delete-button" :disabled="protectingObjectsCount > 0 || genericModel.model.disableDelete" @click="deleteObject()" :loading="deleteLoading">{{
                                             $t('Delete')
                                         }}
                                     </v-btn>
@@ -219,18 +224,25 @@
         </template>
         <v-row v-else density="compact">
             <v-col>
-                <v-card data-test="model-not-found" variant="flat" class="mt-md-4 text-center pa-8">
-                    <div class="text-h6 mb-4">{{ loadError === 'notfound' ? $t('NotFound') : $t('err_fetching_resource') }}</div>
+                <state-block data-test="model-not-found" :state="loadError === 'notfound' ? 'notfound' : 'error'">
                     <v-btn :to="{name: 'ModelListPage', params: {model}}" color="primary" variant="tonal">{{ $t('Back') }}</v-btn>
-                </v-card>
+                </state-block>
             </v-col>
         </v-row>
     </v-container>
+
+    <pagination-bar v-if="!loadError && shownList" :page="shownList.page" :items-length="shownList.count" :items-per-page="pageSize" :page-size="pageSize"
+                    @update:page="shownList.load({page: $event, itemsPerPage: pageSize})" @update:page-size="onPageSize"></pagination-bar>
 
     <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
+import TabStrip from "@/components/common/TabStrip.vue";
+import {usePageSize} from "@/composables/usePageSize"
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
 
 import {computed, onBeforeMount, onMounted, PropType, ref, shallowRef} from "vue";
 import {DateTime} from "luxon";
@@ -303,10 +315,13 @@ const tab = ref('protecting')
 const deleteLoading = ref(false)
 const loadError = ref<null | 'notfound' | 'error'>(null)
 
-const pageSize = ref(useUserPreferenceStore().deviceSettings.general_tableItemsPerPage)
+const pageSize = usePageSize('Delete')
 
 const protectingObjects = ref([] as GenericModelReference[])
 const protectingObjectsCount = ref(0)
+const protectingPage = ref(1)
+const cascadingPage = ref(1)
+const nullingPage = ref(1)
 const protectingObjectsLoading = ref(false)
 
 const cascadingObjects = ref([] as GenericModelReference[])
@@ -328,6 +343,13 @@ onBeforeMount(() => {
         genericModel.value = getGenericModelFromString('Food', t) as GenericModel
     }
 })
+
+/** the list whose tab is open, for the paging bar they share */
+const shownList = computed(() => ({
+    protecting: {page: protectingPage.value, count: protectingObjectsCount.value, load: loadProtected},
+    cascading: {page: cascadingPage.value, count: cascadingObjectsCount.value, load: loadCascading},
+    nulling: {page: nullingPage.value, count: nullingObjectsCount.value, load: loadNulling},
+}[tab.value as 'protecting' | 'cascading' | 'nulling']))
 
 onMounted(() => {
     loadObject()
@@ -378,6 +400,11 @@ function deleteObject() {
  * reload all related endpoints
  * @param cache if reload should occur using cached data or not
  */
+function onPageSize(size: number) {
+    pageSize.value = size
+    reloadAll()
+}
+
 function reloadAll(cache: boolean = true) {
     // only advanced-delete models expose apiXProtectingList/CascadingList/NullingList;
     // calling them for others (Space, User, Group, ...) throws on mount
@@ -393,6 +420,7 @@ function reloadAll(cache: boolean = true) {
  * @param cache if reload should occur using cached data or not
  */
 function loadProtected(options: VDataTableUpdateOptions, cache: boolean = true) {
+    protectingPage.value = options.page
     protectingObjectsLoading.value = true
     genericModel.value.getDeleteProtecting({id: Number(props.id), page: options.page, pageSize: options.itemsPerPage!, cache: cache}).then(r => {
         protectingObjects.value = r.results
@@ -410,6 +438,7 @@ function loadProtected(options: VDataTableUpdateOptions, cache: boolean = true) 
  * @param cache if reload should occur using cached data or not
  */
 function loadCascading(options: VDataTableUpdateOptions, cache: boolean = true) {
+    cascadingPage.value = options.page
 
     cascadingObjectsLoading.value = true
     genericModel.value.getDeleteCascading({id: Number(props.id), page: options.page, pageSize: options.itemsPerPage!, cache: cache}).then(r => {
@@ -429,6 +458,7 @@ function loadCascading(options: VDataTableUpdateOptions, cache: boolean = true) 
  * @param cache if reload should occur using cached data or not
  */
 function loadNulling(options: VDataTableUpdateOptions, cache: boolean = true) {
+    nullingPage.value = options.page
 
     nullingObjectsLoading.value = true
     genericModel.value.getDeleteNulling({id: Number(props.id), page: options.page, pageSize: options.itemsPerPage!, cache: cache}).then(r => {

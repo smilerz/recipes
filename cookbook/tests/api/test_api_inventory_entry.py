@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 from django.contrib import auth
 from django.urls import reverse
+from django.utils import timezone
 from django_scopes import scopes_disabled
 
 from cookbook.models import Food, Household, InventoryEntry, InventoryLog, UserSpace
@@ -855,3 +856,48 @@ def test_list_has_recipe_and_supermarket_category_filters(u1_s1, space_1):
 
     assert get_result_ids(u1_s1.get(reverse(LIST_URL), {'has_recipe': 'true'})) == [with_recipe.id]
     assert get_result_ids(u1_s1.get(reverse(LIST_URL), {'supermarket_category': categorised_food.supermarket_category_id})) == [categorised.id]
+
+
+@pytest.fixture
+def pantry_lots(u1_s1, space_1):
+    """Six lots named for what they are: expired, expiring within days, and in stock (dated, undated, frozen)."""
+    user = auth.get_user(u1_s1)
+    today = timezone.localdate()
+    with scopes_disabled():
+        household = Household.objects.create(name='hh', space=space_1)
+        UserSpace.objects.filter(user=user, space=space_1).update(household=household)
+        fridge = InventoryLocationFactory(space=space_1, household=household, name='b fridge', is_freezer=False)
+        freezer = InventoryLocationFactory(space=space_1, household=household, name='a freezer', is_freezer=True)
+
+        def lot(name, amount, days, location=fridge):
+            food = FoodFactory(space=space_1, name=name, shelf_life_days_frozen=None)
+            expires = None if days is None else today + timedelta(days=days)
+            return InventoryEntryFactory(space=space_1, food=food, inventory_location=location, amount=amount, expires=expires).id
+
+        return {
+            'gone': lot('gone', 6, -2),
+            'today': lot('today', 1, 0),
+            'soon': lot('soon', 5, 3),
+            'apple': lot('apple', 4, 90),
+            'zucchini': lot('zucchini', 2, None),
+            # frozen with nothing to say how long it keeps: its old date no longer counts
+            'mango': lot('mango', 3, -30, freezer),
+        }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('ordering, expected', [
+    # expired, then expiring soon (both soonest first), then the rest by name
+    ('default', ['gone', 'today', 'soon', 'apple', 'mango', 'zucchini']),
+    ('name', ['gone', 'today', 'soon', 'apple', 'mango', 'zucchini']),
+    ('-name', ['today', 'gone', 'soon', 'zucchini', 'mango', 'apple']),
+    ('amount', ['today', 'gone', 'soon', 'zucchini', 'mango', 'apple']),
+    ('-amount', ['gone', 'today', 'soon', 'apple', 'mango', 'zucchini']),
+    ('location', ['gone', 'today', 'soon', 'mango', 'apple', 'zucchini']),
+    ('-expires', ['today', 'gone', 'soon', 'zucchini', 'mango', 'apple']),
+])
+def test_list_pantry_ordering_keeps_the_groups_together_across_pages(u1_s1, pantry_lots, ordering, expected):
+    names = {lot_id: name for name, lot_id in pantry_lots.items()}
+    pages = [u1_s1.get(reverse(LIST_URL), {'pantry_ordering': ordering, 'page': page, 'page_size': 4}) for page in (1, 2)]
+
+    assert [names[lot_id] for response in pages for lot_id in get_result_ids(response)] == expected

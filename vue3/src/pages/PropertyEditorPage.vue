@@ -1,11 +1,11 @@
 <template>
+    <page-header :title="$t('Property_Editor')"></page-header>
     <v-container>
         <v-card :loading="recipeLoading || propertyTypesLoading">
-            <v-card-title>{{ $t('Property_Editor') }}</v-card-title>
             <v-card-text>
                 <model-select model="Recipe" v-model="recipe" @update:model-value="recipe != undefined && loadRecipe(recipe.id!)">
                     <template #append>
-                        <v-btn icon="fa-solid fa-arrow-up-right-from-square" :to="{name : 'RecipeViewPage', params: {id: recipe.id }}" v-if="recipe != undefined"></v-btn>
+                        <v-btn :aria-label="$t('Open')" :title="$t('Open')" icon="fa-solid fa-arrow-up-right-from-square" :to="{name : 'RecipeViewPage', params: {id: recipe.id }}" v-if="recipe != undefined"></v-btn>
                     </template>
                 </model-select>
             </v-card-text>
@@ -37,7 +37,7 @@
                             </v-btn>
                         </th>
                         <th>
-                            <v-btn color="create" class="mt-1 float-right">
+                            <v-btn color="success" class="mt-1 float-right">
                                 <v-icon icon="$create"></v-icon>
                                 <model-edit-dialog model="PropertyType" @create="(pt:PropertyType) => propertyTypes.push(pt)"></model-edit-dialog>
                             </v-btn>
@@ -69,11 +69,11 @@
                             <v-text-field type="number" v-model="ingredient.food.fdcId" density="compact" hide-details @change="updateFood(ingredient)" style="min-width: 180px"
                                           :loading="ingredient.loading">
                                 <template #append-inner>
-                                    <v-btn icon="$search" size="small" density="compact" variant="plain" v-if="ingredient.food.fdcId == undefined"
+                                    <v-btn :aria-label="$t('Search')" :title="$t('Search')" icon="$search" size="small" density="compact" variant="plain" v-if="ingredient.food.fdcId == undefined"
                                            @click="fdcSelectedIngredient = ingredient; fdcDialog = true"></v-btn>
-                                    <v-btn @click="updateFoodFdcData(ingredient)" icon="fa-solid fa-arrows-rotate" size="small" density="compact" variant="plain"
+                                    <v-btn :aria-label="$t('Refresh')" :title="$t('Refresh')" @click="updateFoodFdcData(ingredient)" icon="fa-solid fa-arrows-rotate" size="small" density="compact" variant="plain"
                                            v-if="ingredient.food.fdcId"></v-btn>
-                                    <v-btn @click="openFdcPage(ingredient.food.fdcId)" :href="fdcFoodUrl(ingredient.food.fdcId)"
+                                    <v-btn :aria-label="$t('Open')" :title="$t('Open')" @click="openFdcPage(ingredient.food.fdcId)" :href="fdcFoodUrl(ingredient.food.fdcId)"
                                            target="_blank"
                                            icon="fa-solid fa-arrow-up-right-from-square"
                                            size="small" variant="plain" v-if="ingredient.food.fdcId"></v-btn>
@@ -97,7 +97,7 @@
 
                             </v-number-input>
 
-                            <v-btn variant="outlined" color="create" block v-if="p.propertyAmount == null" @click="p.propertyAmount = 0; updateFood(ingredient)">
+                            <v-btn variant="outlined" color="success" block v-if="p.propertyAmount == null" @click="p.propertyAmount = 0; updateFood(ingredient)">
                                 <v-icon icon="$create"></v-icon>
                             </v-btn>
                         </td>
@@ -158,13 +158,13 @@
 
         <model-select model="Unit" :label="$t('Properties_Food_Unit')" v-model="dialogUnit">
             <template v-slot:append>
-                <v-btn @click="changeAllUnits(dialogUnit!)" icon="$save" color="save" :disabled="dialogUnit == undefined"></v-btn>
+                <v-btn :aria-label="$t('Save')" :title="$t('Save')" @click="changeAllUnits(dialogUnit!)" icon="$save" color="success" :disabled="dialogUnit == undefined"></v-btn>
             </template>
         </model-select>
 
         <v-text-field type="number" :label="$t('Properties_Food_Amount')" v-model="dialogAmount">
             <template v-slot:append>
-                <v-btn @click="changeAllPropertyFoodAmounts(dialogAmount)" icon="$save" color="save"></v-btn>
+                <v-btn :aria-label="$t('Save')" :title="$t('Save')" @click="changeAllPropertyFoodAmounts(dialogAmount)" icon="$save" color="success"></v-btn>
             </template>
         </v-text-field>
     </dialog-shell>
@@ -172,6 +172,7 @@
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
 
 import {computed, onMounted, ref} from "vue";
 import {ApiApi, Food, Ingredient, Property, PropertyType, Recipe, Unit} from "@/openapi";

@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" :activator="props.activator" style="max-width: 75vw;" :title="$t('Export')">
+    <dialog-shell v-model="dialog" dismiss="close" :activator="props.activator" style="max-width: 75vw;" :title="$t('Export')">
         <v-row>
             <v-col>
 

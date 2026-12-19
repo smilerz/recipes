@@ -253,6 +253,46 @@ describe('RecipeContextMenu', () => {
     })
 })
 
+// the recipe view's action bar (shown when the name row has scrolled away): the actions used while cooking as labelled buttons, then the menu
+describe('quick actions (bar context)', () => {
+    beforeEach(() => { resetApiMock() })
+
+    it('shows Edit, Shopping, Log cooking and Meal plan as labelled buttons, and the menu after them', () => {
+        const w = mountMenu({}, { context: 'bar' })
+
+        for (const key of ['edit', 'shopping', 'cooklog', 'plan']) {
+            expect(w.find(`[data-test="quick-${key}"]`).exists(), key).toBe(true)
+        }
+        expect(w.get('[data-test="quick-edit"]').text()).toBe('Edit')
+        expect(w.find('[aria-label="Actions"]').exists()).toBe(true)
+    })
+
+    it('shows the whole set whatever the card setting trims, like the recipe view', () => {
+        const w = mountMenu({ card_visibleMenuItems: [] }, { context: 'bar' })
+
+        expect(w.find('[data-test="quick-plan"]').exists()).toBe(true)
+        expect(w.find('[data-test="quick-shopping"]').exists()).toBe(true)
+    })
+
+    it('opens the dialog of the action that is tapped', async () => {
+        const w = mountMenu({}, { context: 'bar' })
+        expect(w.get('.stub-add-shopping').attributes('data-open')).toBe('false')
+        expect(w.find('.stub-log-cooking-dialog').exists()).toBe(false)
+
+        await w.get('[data-test="quick-shopping"]').trigger('click')
+        await w.get('[data-test="quick-cooklog"]').trigger('click')
+
+        expect(w.get('.stub-add-shopping').attributes('data-open')).toBe('true')
+        expect(w.find('.stub-log-cooking-dialog').exists()).toBe(true)
+    })
+
+    it('has no quick buttons on a card or on the recipe view, which have the menu and Use up', () => {
+        expect(mountMenu({}, { context: 'card' }).find('[data-test="quick-edit"]').exists()).toBe(false)
+        expect(mountMenu({}, { context: 'view' }).find('[data-test="quick-edit"]').exists()).toBe(false)
+        expect(mountMenu({}, { context: 'bar' }).text()).not.toContain('Use up')
+    })
+})
+
 describe('use up (view context only)', () => {
     beforeEach(() => { resetApiMock(); useUpOpenSpy.mockClear() })
 
@@ -343,6 +383,7 @@ describe('RecipeContextMenu delete', () => {
         resetApiMock()
         confirmOpen.mockReset()
         ;(apiMock as any).apiRecipeDestroy = vi.fn().mockResolvedValue({})
+        ;(apiMock as any).apiRecipeDeleteSummaryList = vi.fn().mockResolvedValue([{id: 31, protecting: 0, cascading: 0, nulling: 0, shopping: 0}])
     })
 
     const deleteItem = (w: ReturnType<typeof mountMenu>) => w.findAll('.v-list-item').find(i => i.text().includes('Delete'))!
@@ -355,9 +396,23 @@ describe('RecipeContextMenu delete', () => {
         await deleteItem(w).trigger('click')
         await flushPromises()
 
-        expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Goulash', subtext: 'Recipe' }], confirmColor: 'delete' }))
+        expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Goulash', subtext: 'Recipe' }], confirmColor: 'error' }))
         expect(apiMock.apiRecipeDestroy).toHaveBeenCalledWith({ id: 31 })
         expect(w.emitted('deleted')?.[0]).toEqual([31])
+    })
+
+    // a recipe others depend on (meal plans, books, ...) is deleted from the delete page, which lists them
+    it('goes to the delete page instead when other things are affected', async () => {
+        ;(apiMock as any).apiRecipeDeleteSummaryList = vi.fn().mockResolvedValue([{id: 31, protecting: 0, cascading: 3, nulling: 0, shopping: 0}])
+        const w = mountMenu({ card_visibleMenuItems: ['edit', 'delete'] }, { recipe: makeRecipeOverview({ id: 31, name: 'Goulash' }) })
+        const push = vi.spyOn((w as any).vm.$router, 'push')
+
+        await deleteItem(w).trigger('click')
+        await flushPromises()
+
+        expect(push).toHaveBeenCalledWith({ name: 'ModelDeletePage', params: { model: 'Recipe', id: 31 } })
+        expect(confirmOpen).not.toHaveBeenCalled()
+        expect(apiMock.apiRecipeDestroy).not.toHaveBeenCalled()
     })
 
     it('keeps the recipe when the answer is no', async () => {

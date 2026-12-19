@@ -41,8 +41,6 @@ export function useShoppingFilters() {
             defs.push({key: 'supermarketOnly', labelKey: 'SupermarketCategoriesOnly', type: 'toggle', icon: 'fa-solid fa-store', group: 'Status'})
         }
         defs.push(
-            {key: 'supermarket', labelKey: 'Supermarket', type: 'model-select', icon: 'fa-solid fa-store', modelName: 'Supermarket', group: 'Attributes'},
-            {key: 'lists', labelKey: 'ShoppingList', type: 'tag-select', icon: 'fa-solid fa-list', modelName: 'ShoppingList', group: 'Attributes'},
             {key: 'category', labelKey: 'Category', type: 'model-select', icon: 'fa-solid fa-boxes-stacked', modelName: 'SupermarketCategory', group: 'Attributes'},
         )
         return defs
@@ -65,8 +63,8 @@ export function useShoppingFilters() {
             return id != null ? String(id) : undefined
         }
         if (key === 'lists') {
-            // -1 stood for "entries on no list" in the old picker; the panel can only choose real lists
-            const ids = deviceSettings.shopping_selected_shopping_lists.filter(id => id !== -1)
+            // -1 is "entries on no list"
+            const ids = deviceSettings.shopping_selected_shopping_lists
             return ids.length > 0 ? ids.join(',') : undefined
         }
         return undefined

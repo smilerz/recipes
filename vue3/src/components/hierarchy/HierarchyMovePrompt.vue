@@ -5,7 +5,7 @@
         </p>
 
         <v-btn
-            color="save"
+            color="success"
             block
             prepend-icon="fa-solid fa-arrow-right"
             :disabled="operating || alreadyThere"

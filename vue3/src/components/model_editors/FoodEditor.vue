@@ -12,215 +12,217 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <v-tabs v-model="tab" :disabled="loading" grow>
+            <tab-strip v-model="tab" :loading="loading">
                 <v-tab value="food">{{ $t('Food') }}</v-tab>
                 <v-tab value="properties" :disabled="!isUpdate()">{{ $t('Properties') }}</v-tab>
                 <v-tab value="conversions" :disabled="!isUpdate()">{{ $t('Conversion') }}</v-tab>
                 <v-tab value="hierarchy" :disabled="!isUpdate()">{{ $t('Hierarchy') }}</v-tab>
                 <v-tab value="misc" :disabled="!isUpdate()">{{ $t('Miscellaneous') }}</v-tab>
-            </v-tabs>
+            </tab-strip>
         </template>
 
-        <v-card-text>
-            <v-tabs-window v-model="tab">
-                <v-tabs-window-item value="food">
-                    <v-form :disabled="loading">
-                        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                        <v-text-field :label="$t('Plural')" v-model="editingObj.pluralName"></v-text-field>
-                        <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
-                        <!-- TODO fix card overflow invisible, overflow-visible class is not working -->
-                        <user-file-field v-model="editingObj.foodImage" :label="$t('Image')" />
-                        <model-select :label="$t('Category')" v-model="editingObj.supermarketCategory" model="SupermarketCategory" allow-create></model-select>
-                        <model-select :label="$t('ShoppingList')" :hint="$t('DefaultShoppingListHelp')" v-model="editingObj.shoppingLists" model="ShoppingList" mode="tags" allow-create></model-select>
+        <template #body>
+            <v-card-text>
+                <v-tabs-window v-model="tab">
+                    <v-tabs-window-item value="food">
+                        <v-form :disabled="loading">
+                            <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+                            <v-text-field :label="$t('Plural')" v-model="editingObj.pluralName"></v-text-field>
+                            <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
+                            <!-- TODO fix card overflow invisible, overflow-visible class is not working -->
+                            <user-file-field v-model="editingObj.foodImage" :label="$t('Image')" />
+                            <model-select :label="$t('Category')" v-model="editingObj.supermarketCategory" model="SupermarketCategory" allow-create></model-select>
+                            <model-select :label="$t('ShoppingList')" :hint="$t('DefaultShoppingListHelp')" v-model="editingObj.shoppingLists" model="ShoppingList" mode="tags" allow-create></model-select>
 
-                        <div class="text-caption text-medium-emphasis mb-1">{{ $t('ShelfLife') }}</div>
+                            <div class="text-body-small text-medium-emphasis mb-1">{{ $t('ShelfLife') }}</div>
 
-                        <v-row density="compact" align="center">
-                            <v-col cols="7">
-                                <v-number-input :label="$t('Unopened')" v-model="shelfLifeValue" :precision="0" :min="0" control-variant="hidden" clearable hide-details></v-number-input>
-                            </v-col>
-                            <v-col cols="5">
-                                <v-select :label="$t('Period')" v-model="shelfLifePeriod" hide-details
-                                          :items="[{title: $t('Days'), value: 'day'}, {title: $t('Weeks'), value: 'week'}, {title: $t('Months'), value: 'month'}]"></v-select>
-                            </v-col>
-                            <v-col cols="12">
-                                <v-btn variant="text" size="small" prepend-icon="fa-solid fa-list-ul" @click="pantryPresetDialog = true">{{ $t('Presets') }}</v-btn>
-                                <expiry-preset-dialog v-model="pantryPresetDialog" :title="$t('Unopened')" :subtitle="$t('ExpiryPresetHelp')" :presets="genericExpiryPresets"
-                                                       @select="(days:number) => setShelfLife('pantry', days)"></expiry-preset-dialog>
-                            </v-col>
-                        </v-row>
+                            <v-row density="compact" align="center">
+                                <v-col cols="7">
+                                    <v-number-input :label="$t('Unopened')" v-model="shelfLifeValue" :precision="0" :min="0" control-variant="hidden" clearable hide-details></v-number-input>
+                                </v-col>
+                                <v-col cols="5">
+                                    <v-select :label="$t('Period')" v-model="shelfLifePeriod" hide-details
+                                              :items="[{title: $t('Days'), value: 'day'}, {title: $t('Weeks'), value: 'week'}, {title: $t('Months'), value: 'month'}]"></v-select>
+                                </v-col>
+                                <v-col cols="12">
+                                    <v-btn variant="text" size="small" prepend-icon="fa-solid fa-list-ul" @click="pantryPresetDialog = true">{{ $t('Presets') }}</v-btn>
+                                    <expiry-preset-dialog v-model="pantryPresetDialog" :title="$t('Unopened')" :subtitle="$t('ExpiryPresetHelp')" :presets="genericExpiryPresets"
+                                                           @select="(days:number) => setShelfLife('pantry', days)"></expiry-preset-dialog>
+                                </v-col>
+                            </v-row>
 
-                        <!-- #16/18: Frozen and Opened are opt-in — most foods only ever need Unopened
-                             (+ at most one of these). Genuinely everyday foods DO need both (USDA:
-                             hot dogs/lunch meat have distinct unopened/opened/frozen numbers), so
-                             both stay independently toggleable rather than a single either/or pick. -->
-                        <v-checkbox :label="$t('Frozen')" v-model="frozenEnabled" hide-details density="compact"></v-checkbox>
-                        <v-row density="compact" align="center" v-if="frozenEnabled">
-                            <v-col cols="7">
-                                <v-number-input :label="$t('Frozen')" v-model="shelfLifeFrozenValue" :precision="0" :min="0" control-variant="hidden" clearable hide-details></v-number-input>
-                            </v-col>
-                            <v-col cols="5">
-                                <v-select :label="$t('Period')" v-model="shelfLifeFrozenPeriod" hide-details
-                                          :items="[{title: $t('Days'), value: 'day'}, {title: $t('Weeks'), value: 'week'}, {title: $t('Months'), value: 'month'}]"></v-select>
-                            </v-col>
-                            <v-col cols="12">
-                                <v-btn variant="text" size="small" prepend-icon="fa-solid fa-list-ul" @click="frozenPresetDialog = true">{{ $t('Presets') }}</v-btn>
-                                <expiry-preset-dialog v-model="frozenPresetDialog" :title="$t('Frozen')"
-                                                       @select="(days:number) => setShelfLife('frozen', days)"></expiry-preset-dialog>
-                            </v-col>
-                        </v-row>
+                            <!-- #16/18: Frozen and Opened are opt-in — most foods only ever need Unopened
+                                 (+ at most one of these). Genuinely everyday foods DO need both (USDA:
+                                 hot dogs/lunch meat have distinct unopened/opened/frozen numbers), so
+                                 both stay independently toggleable rather than a single either/or pick. -->
+                            <v-checkbox :label="$t('Frozen')" v-model="frozenEnabled" hide-details density="compact"></v-checkbox>
+                            <v-row density="compact" align="center" v-if="frozenEnabled">
+                                <v-col cols="7">
+                                    <v-number-input :label="$t('Frozen')" v-model="shelfLifeFrozenValue" :precision="0" :min="0" control-variant="hidden" clearable hide-details></v-number-input>
+                                </v-col>
+                                <v-col cols="5">
+                                    <v-select :label="$t('Period')" v-model="shelfLifeFrozenPeriod" hide-details
+                                              :items="[{title: $t('Days'), value: 'day'}, {title: $t('Weeks'), value: 'week'}, {title: $t('Months'), value: 'month'}]"></v-select>
+                                </v-col>
+                                <v-col cols="12">
+                                    <v-btn variant="text" size="small" prepend-icon="fa-solid fa-list-ul" @click="frozenPresetDialog = true">{{ $t('Presets') }}</v-btn>
+                                    <expiry-preset-dialog v-model="frozenPresetDialog" :title="$t('Frozen')"
+                                                           @select="(days:number) => setShelfLife('frozen', days)"></expiry-preset-dialog>
+                                </v-col>
+                            </v-row>
 
-                        <v-checkbox :label="$t('Opened')" v-model="openedEnabled" hide-details density="compact"></v-checkbox>
-                        <v-row density="compact" align="center" class="mb-2" v-if="openedEnabled">
-                            <v-col cols="7">
-                                <v-number-input :label="$t('Opened')" v-model="shelfLifeOpenedValue" :precision="0" :min="0" control-variant="hidden" clearable hide-details></v-number-input>
-                            </v-col>
-                            <v-col cols="5">
-                                <v-select :label="$t('Period')" v-model="shelfLifeOpenedPeriod" hide-details
-                                          :items="[{title: $t('Days'), value: 'day'}, {title: $t('Weeks'), value: 'week'}, {title: $t('Months'), value: 'month'}]"></v-select>
-                            </v-col>
-                            <v-col cols="12">
-                                <v-btn variant="text" size="small" prepend-icon="fa-solid fa-list-ul" @click="openedPresetDialog = true">{{ $t('Presets') }}</v-btn>
-                                <expiry-preset-dialog v-model="openedPresetDialog" :title="$t('Opened')" :subtitle="$t('ExpiryPresetHelp')" :presets="genericExpiryPresets"
-                                                       @select="(days:number) => setShelfLife('opened', days)"></expiry-preset-dialog>
-                            </v-col>
-                        </v-row>
-                        <closable-help-alert class="mb-4" :title="$t('ShelfLife')" :text="$t('ShelfLifeHelp')"></closable-help-alert>
+                            <v-checkbox :label="$t('Opened')" v-model="openedEnabled" hide-details density="compact"></v-checkbox>
+                            <v-row density="compact" align="center" class="mb-2" v-if="openedEnabled">
+                                <v-col cols="7">
+                                    <v-number-input :label="$t('Opened')" v-model="shelfLifeOpenedValue" :precision="0" :min="0" control-variant="hidden" clearable hide-details></v-number-input>
+                                </v-col>
+                                <v-col cols="5">
+                                    <v-select :label="$t('Period')" v-model="shelfLifeOpenedPeriod" hide-details
+                                              :items="[{title: $t('Days'), value: 'day'}, {title: $t('Weeks'), value: 'week'}, {title: $t('Months'), value: 'month'}]"></v-select>
+                                </v-col>
+                                <v-col cols="12">
+                                    <v-btn variant="text" size="small" prepend-icon="fa-solid fa-list-ul" @click="openedPresetDialog = true">{{ $t('Presets') }}</v-btn>
+                                    <expiry-preset-dialog v-model="openedPresetDialog" :title="$t('Opened')" :subtitle="$t('ExpiryPresetHelp')" :presets="genericExpiryPresets"
+                                                           @select="(days:number) => setShelfLife('opened', days)"></expiry-preset-dialog>
+                                </v-col>
+                            </v-row>
+                            <closable-help-alert class="mb-4" :title="$t('ShelfLife')" :text="$t('ShelfLifeHelp')"></closable-help-alert>
 
-                        <v-row density="compact" align="center" class="mb-2">
-                            <v-col cols="7">
-                                <v-number-input :label="$t('ShoppingAmount')" v-model="editingObj.shoppingAmount" :precision="2" :min="0" control-variant="hidden" clearable hide-details></v-number-input>
-                            </v-col>
-                            <v-col cols="5">
-                                <model-select :label="$t('ShoppingUnit')" v-model="editingObj.preferredShoppingUnit" model="Unit" hide-details></model-select>
-                            </v-col>
-                        </v-row>
+                            <v-row density="compact" align="center" class="mb-2">
+                                <v-col cols="7">
+                                    <v-number-input :label="$t('ShoppingAmount')" v-model="editingObj.shoppingAmount" :precision="2" :min="0" control-variant="hidden" clearable hide-details></v-number-input>
+                                </v-col>
+                                <v-col cols="5">
+                                    <model-select :label="$t('ShoppingUnit')" v-model="editingObj.preferredShoppingUnit" model="Unit" hide-details></model-select>
+                                </v-col>
+                            </v-row>
 
-                        <v-row density="compact" align="center">
-                            <v-col cols="6">
-                                <model-select :label="$t('PreferredUnit')" v-model="editingObj.preferredUnit" model="Unit"></model-select>
-                            </v-col>
-                        </v-row>
-                    </v-form>
-                </v-tabs-window-item>
+                            <v-row density="compact" align="center">
+                                <v-col cols="6">
+                                    <model-select :label="$t('PreferredUnit')" v-model="editingObj.preferredUnit" model="Unit"></model-select>
+                                </v-col>
+                            </v-row>
+                        </v-form>
+                    </v-tabs-window-item>
 
-                <v-tabs-window-item value="properties">
-                    <closable-help-alert :title="$t('Properties')" :text="$t('PropertiesFoodHelp')"></closable-help-alert>
-                    <v-form :disabled="loading" class="mt-5">
-                        <v-number-input :label="$t('FDC_ID')" v-model="editingObj.fdcId" :precision="0" control-variant="hidden" clearable>
-                            <template #append-inner>
-                                <v-btn icon="$search" size="small" density="compact" variant="plain" v-if="editingObj.fdcId == undefined"
-                                       @click="fdcDialog = true"></v-btn>
-                                <v-btn @click="updateFoodFdcData()" icon="fa-solid fa-arrows-rotate" size="small" density="compact" variant="plain"
-                                       v-if="editingObj.fdcId"></v-btn>
-                                <v-btn @click="openFdcPage(editingObj.fdcId)" :href="`https://fdc.nal.usda.gov/food-details/${editingObj.fdcId}/nutrients`" target="_blank"
-                                       icon="fa-solid fa-arrow-up-right-from-square"
-                                       size="small" variant="plain" v-if="editingObj.fdcId"></v-btn>
-                            </template>
+                    <v-tabs-window-item value="properties">
+                        <closable-help-alert :title="$t('Properties')" :text="$t('PropertiesFoodHelp')"></closable-help-alert>
+                        <v-form :disabled="loading" class="mt-5">
+                            <v-number-input :label="$t('FDC_ID')" v-model="editingObj.fdcId" :precision="0" control-variant="hidden" clearable>
+                                <template #append-inner>
+                                    <v-btn :aria-label="$t('Search')" :title="$t('Search')" icon="$search" size="small" density="compact" variant="plain" v-if="editingObj.fdcId == undefined"
+                                           @click="fdcDialog = true"></v-btn>
+                                    <v-btn :aria-label="$t('Refresh')" :title="$t('Refresh')" @click="updateFoodFdcData()" icon="fa-solid fa-arrows-rotate" size="small" density="compact" variant="plain"
+                                           v-if="editingObj.fdcId"></v-btn>
+                                    <v-btn :aria-label="$t('Open')" :title="$t('Open')" @click="openFdcPage(editingObj.fdcId)" :href="`https://fdc.nal.usda.gov/food-details/${editingObj.fdcId}/nutrients`" target="_blank"
+                                           icon="fa-solid fa-arrow-up-right-from-square"
+                                           size="small" variant="plain" v-if="editingObj.fdcId"></v-btn>
+                                </template>
 
-                        </v-number-input>
+                            </v-number-input>
 
-                        <v-number-input :label="$t('Properties_Food_Amount')" v-model="editingObj.propertiesFoodAmount" :precision="2"></v-number-input>
-                        <model-select :label="$t('Properties_Food_Unit')" v-model="editingObj.propertiesFoodUnit" model="Unit"></model-select>
+                            <v-number-input :label="$t('Properties_Food_Amount')" v-model="editingObj.propertiesFoodAmount" :precision="2"></v-number-input>
+                            <model-select :label="$t('Properties_Food_Unit')" v-model="editingObj.propertiesFoodUnit" model="Unit"></model-select>
 
-                        <properties-editor v-model="editingObj" :amount-for="propertiesAmountFor"></properties-editor>
+                            <properties-editor v-model="editingObj" :amount-for="propertiesAmountFor"></properties-editor>
 
+                            <!-- TODO remove once append to body for model select is working properly -->
+                            <v-spacer style="margin-top: 80px;"></v-spacer>
+                        </v-form>
+                    </v-tabs-window-item>
+
+                    <v-tabs-window-item value="conversions">
+                        <closable-help-alert :title="$t('Conversion')" :text="$t('ConversionsHelp')"></closable-help-alert>
+                        <v-form :disabled="loading" class="mt-5">
+
+                            <v-btn color="success" @click="unitConversions.push({food: editingObj} as UnitConversion)" prepend-icon="$create">{{ $t('Add') }}</v-btn>
+
+                            <v-card class="mt-2" border v-for="uc in unitConversions">
+                                <v-card-title class="d-flex align-center">
+                                    <div class="d-flex flex-column flex-md-row align-md-center text-wrap flex-grow-1">
+                                        <span v-if="uc.baseUnit">{{ uc.baseAmount }} {{ uc.baseUnit.name }}</span>
+                                        <v-icon size="x-small" icon="fa-solid fa-arrows-left-right" class="my-1 mx-md-2"></v-icon>
+                                        <span v-if="uc.convertedUnit">{{ uc.convertedAmount }} {{ uc.convertedUnit.name }}</span>
+                                    </div>
+                                    <v-btn color="error" class="d-none d-md-block" @click="deleteUnitConversion(uc, true)">
+                                        <v-icon icon="$delete"></v-icon>
+                                    </v-btn>
+                                    <v-btn color="info" class="d-md-none">
+                                        <v-icon icon="$edit"></v-icon>
+                                        <model-edit-dialog model="UnitConversion" :item="uc" @delete="deleteUnitConversion(uc, false)" :disabled-fields="['food']"></model-edit-dialog>
+                                    </v-btn>
+                                </v-card-title>
+                                <v-card-text class="d-none d-md-block">
+                                    <v-row density="compact">
+                                        <v-col md="6">
+                                            <v-number-input :label="$t('Amount')" :step="10" v-model="uc.baseAmount" control-variant="stacked" :precision="3" hide-details></v-number-input>
+                                        </v-col>
+                                        <v-col md="6">
+                                            <!-- TODO fix card overflow invisible, overflow-visible class is not working -->
+                                            <model-select v-model="uc.baseUnit" model="Unit" :label="$t('Unit')" hide-details></model-select>
+                                        </v-col>
+                                    </v-row>
+                                    <v-row density="compact">
+                                        <v-col cols="12" class="text-center">
+                                            <v-icon icon="fa-solid fa-arrows-up-down" class="mt-4 mb-4"></v-icon>
+                                        </v-col>
+                                    </v-row>
+                                    <v-row density="compact">
+                                        <v-col md="6">
+                                            <v-number-input :label="$t('Amount')" :step="10" v-model="uc.convertedAmount" control-variant="stacked" :precision="3"></v-number-input>
+                                        </v-col>
+                                        <v-col md="6">
+                                            <!-- TODO fix card overflow invisible, overflow-visible class is not working -->
+                                            <model-select v-model="uc.convertedUnit" model="Unit" :label="$t('Unit')"></model-select>
+                                        </v-col>
+                                    </v-row>
+                                </v-card-text>
+
+                            </v-card>
+                        </v-form>
                         <!-- TODO remove once append to body for model select is working properly -->
-                        <v-spacer style="margin-top: 80px;"></v-spacer>
-                    </v-form>
-                </v-tabs-window-item>
+                            <v-spacer style="margin-top: 80px;"></v-spacer>
+                    </v-tabs-window-item>
 
-                <v-tabs-window-item value="conversions">
-                    <closable-help-alert :title="$t('Conversion')" :text="$t('ConversionsHelp')"></closable-help-alert>
-                    <v-form :disabled="loading" class="mt-5">
+                    <v-tabs-window-item value="hierarchy">
+                        <hierarchy-editor v-model="editingObj" :model="modelClass.model.name"></hierarchy-editor>
 
-                        <v-btn color="create" @click="unitConversions.push({food: editingObj} as UnitConversion)" prepend-icon="$create">{{ $t('Add') }}</v-btn>
+                        <v-divider class="my-4" />
+                        <div class="text-body-small text-medium-emphasis mb-2">
+                            <v-icon size="x-small" class="mr-1" icon="fa-solid fa-location-crosshairs" />
+                            {{ $t('Settings') }}: <strong>{{ editingObj.name }}</strong>
+                        </div>
 
-                        <v-card class="mt-2" border v-for="uc in unitConversions">
-                            <v-card-title class="d-flex align-center">
-                                <div class="d-flex flex-column flex-md-row align-md-center text-wrap flex-grow-1">
-                                    <span v-if="uc.baseUnit">{{ uc.baseAmount }} {{ uc.baseUnit.name }}</span>
-                                    <v-icon size="x-small" icon="fa-solid fa-arrows-left-right" class="my-1 mx-md-2"></v-icon>
-                                    <span v-if="uc.convertedUnit">{{ uc.convertedAmount }} {{ uc.convertedUnit.name }}</span>
-                                </div>
-                                <v-btn color="delete" class="d-none d-md-block" @click="deleteUnitConversion(uc, true)">
-                                    <v-icon icon="$delete"></v-icon>
-                                </v-btn>
-                                <v-btn color="edit" class="d-md-none">
-                                    <v-icon icon="$edit"></v-icon>
-                                    <model-edit-dialog model="UnitConversion" :item="uc" @delete="deleteUnitConversion(uc, false)" :disabled-fields="['food']"></model-edit-dialog>
-                                </v-btn>
-                            </v-card-title>
-                            <v-card-text class="d-none d-md-block">
-                                <v-row density="compact">
-                                    <v-col md="6">
-                                        <v-number-input :label="$t('Amount')" :step="10" v-model="uc.baseAmount" control-variant="stacked" :precision="3" hide-details></v-number-input>
-                                    </v-col>
-                                    <v-col md="6">
-                                        <!-- TODO fix card overflow invisible, overflow-visible class is not working -->
-                                        <model-select v-model="uc.baseUnit" model="Unit" :label="$t('Unit')" hide-details></model-select>
-                                    </v-col>
-                                </v-row>
-                                <v-row density="compact">
-                                    <v-col cols="12" class="text-center">
-                                        <v-icon icon="fa-solid fa-arrows-up-down" class="mt-4 mb-4"></v-icon>
-                                    </v-col>
-                                </v-row>
-                                <v-row density="compact">
-                                    <v-col md="6">
-                                        <v-number-input :label="$t('Amount')" :step="10" v-model="uc.convertedAmount" control-variant="stacked" :precision="3"></v-number-input>
-                                    </v-col>
-                                    <v-col md="6">
-                                        <!-- TODO fix card overflow invisible, overflow-visible class is not working -->
-                                        <model-select v-model="uc.convertedUnit" model="Unit" :label="$t('Unit')"></model-select>
-                                    </v-col>
-                                </v-row>
-                            </v-card-text>
-
-                        </v-card>
-                    </v-form>
-                    <!-- TODO remove once append to body for model select is working properly -->
-                        <v-spacer style="margin-top: 80px;"></v-spacer>
-                </v-tabs-window-item>
-
-                <v-tabs-window-item value="hierarchy">
-                    <hierarchy-editor v-model="editingObj" :model="modelClass.model.name"></hierarchy-editor>
-
-                    <v-divider class="my-4" />
-                    <div class="text-caption text-medium-emphasis mb-2">
-                        <v-icon size="x-small" class="mr-1" icon="fa-solid fa-location-crosshairs" />
-                        {{ $t('Settings') }}: <strong>{{ editingObj.name }}</strong>
-                    </div>
-
-                    <v-checkbox :label="$t('substitute_siblings')" :hint="$t('substitute_siblings_help')" v-model="editingObj.substituteSiblings" persistent-hint></v-checkbox>
-                    <v-checkbox :label="$t('substitute_children')" :hint="$t('substitute_children_help')" v-model="editingObj.substituteChildren" persistent-hint></v-checkbox>
-                    <ModelSelect model="Food" v-model="editingObj.substitute" :label="$t('Substitutes')" :hint="$t('substitute_help')" mode="tags"></ModelSelect>
-
-                    <ModelSelect model="FoodInheritField" v-model="editingObj.inheritFields" :label="$t('InheritFields')" :hint="$t('InheritFields_help')"
-                                 mode="tags"></ModelSelect>
-                    <ModelSelect model="FoodInheritField" v-model="editingObj.childInheritFields" :label="$t('ChildInheritFields')" :hint="$t('ChildInheritFields_help')"
-                                 mode="tags"></ModelSelect>
-
-                    <!-- TODO remove once append to body for model select is working properly -->
-                        <v-spacer style="margin-top: 100px;"></v-spacer>
-                </v-tabs-window-item>
-
-                <v-tabs-window-item value="misc">
-                    <v-form :disabled="loading" class="mt-5">
-                        <ModelSelect model="Recipe" v-model="editingObj.recipe" :label="$t('Recipe')"></ModelSelect>
-                        <v-text-field :label="$t('Website')" v-model="editingObj.url"></v-text-field>
-                        <v-checkbox :label="$t('OnHand')" :hint="$t('OnHand_help')" v-model="editingObj.foodOnhand" persistent-hint></v-checkbox>
-                        <v-checkbox :label="$t('Ignore_Shopping')" :hint="$t('ignore_shopping_help')" v-model="editingObj.ignoreShopping" persistent-hint></v-checkbox>
-                        <v-divider class="mt-2 mb-2"></v-divider>
+                        <v-checkbox :label="$t('substitute_siblings')" :hint="$t('substitute_siblings_help')" v-model="editingObj.substituteSiblings" persistent-hint></v-checkbox>
+                        <v-checkbox :label="$t('substitute_children')" :hint="$t('substitute_children_help')" v-model="editingObj.substituteChildren" persistent-hint></v-checkbox>
                         <ModelSelect model="Food" v-model="editingObj.substitute" :label="$t('Substitutes')" :hint="$t('substitute_help')" mode="tags"></ModelSelect>
 
-                        <!-- TODO re-add reset inheritance button/api call /function (previously annotated field on food -->
-                        <v-text-field :label="$t('Open_Data_Slug')" :hint="$t('open_data_help_text')" persistent-hint v-model="editingObj.openDataSlug" disabled></v-text-field>
-                    </v-form>
-                </v-tabs-window-item>
-            </v-tabs-window>
+                        <ModelSelect model="FoodInheritField" v-model="editingObj.inheritFields" :label="$t('InheritFields')" :hint="$t('InheritFields_help')"
+                                     mode="tags"></ModelSelect>
+                        <ModelSelect model="FoodInheritField" v-model="editingObj.childInheritFields" :label="$t('ChildInheritFields')" :hint="$t('ChildInheritFields_help')"
+                                     mode="tags"></ModelSelect>
 
-        </v-card-text>
+                        <!-- TODO remove once append to body for model select is working properly -->
+                            <v-spacer style="margin-top: 100px;"></v-spacer>
+                    </v-tabs-window-item>
+
+                    <v-tabs-window-item value="misc">
+                        <v-form :disabled="loading" class="mt-5">
+                            <ModelSelect model="Recipe" v-model="editingObj.recipe" :label="$t('Recipe')"></ModelSelect>
+                            <v-text-field :label="$t('Website')" v-model="editingObj.url"></v-text-field>
+                            <v-checkbox :label="$t('OnHand')" :hint="$t('OnHand_help')" v-model="editingObj.foodOnhand" persistent-hint></v-checkbox>
+                            <v-checkbox :label="$t('Ignore_Shopping')" :hint="$t('ignore_shopping_help')" v-model="editingObj.ignoreShopping" persistent-hint></v-checkbox>
+                            <v-divider class="mt-2 mb-2"></v-divider>
+                            <ModelSelect model="Food" v-model="editingObj.substitute" :label="$t('Substitutes')" :hint="$t('substitute_help')" mode="tags"></ModelSelect>
+
+                            <!-- TODO re-add reset inheritance button/api call /function (previously annotated field on food -->
+                            <v-text-field :label="$t('Open_Data_Slug')" :hint="$t('open_data_help_text')" persistent-hint v-model="editingObj.openDataSlug" disabled></v-text-field>
+                        </v-form>
+                    </v-tabs-window-item>
+                </v-tabs-window>
+
+            </v-card-text>
+        </template>
 
         <fdc-search-dialog v-model="fdcDialog"
                            @selected="(fdcId:number) => {editingObj.fdcId = fdcId;}"></fdc-search-dialog>
@@ -231,13 +233,14 @@
 
 <script setup lang="ts">
 
-import {computed, nextTick, onMounted, PropType, ref, watch} from "vue";
+import {computed, nextTick, PropType, ref, watch} from "vue";
 import {ApiApi, Food, Unit, UnitConversion} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import UserFileField from "@/components/inputs/UserFileField.vue";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
+import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import PropertiesEditor from "@/components/inputs/PropertiesEditor.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
@@ -253,7 +256,6 @@ import {useI18n} from "vue-i18n";
 
 const {t} = useI18n()
 
-
 const props = defineProps({
     item: {type: {} as PropType<Food>, required: false, default: null},
     itemId: {type: [Number, String], required: false, default: undefined},
@@ -262,15 +264,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<Food>('Food', emit)
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
+const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<Food>('Food', emit)
 
 // object specific data (for selects/display)
 
@@ -399,23 +393,13 @@ const stopConversionsWatcher = watch(tab, (value, oldValue, onCleanup) => {
     }
 })
 
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor() {
-    setupState(props.item, props.itemId, {
+initialize(props, {
         newItemFunction: () => {
             editingObj.value.propertiesFoodAmount = 100
             editingObj.value.propertiesFoodUnit = (useUserPreferenceStore().defaultUnitObj != null) ? useUserPreferenceStore().defaultUnitObj! : {name: 'g'} as Unit
         },
         itemDefaults: props.itemDefaults,
     })
-}
-
 
 /**
  * saves the edited object in the database

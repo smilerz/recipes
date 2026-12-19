@@ -1,7 +1,7 @@
 <template>
     <!-- help on request: a button, and a short note only once it is pressed (not the dismissable-forever alert, which could never be asked for again) -->
     <div class="prep-help">
-        <v-btn icon="$help" size="x-small" variant="text" :aria-label="$t('Help')" :aria-expanded="String(open)" data-test="prep-help" @click="open = !open"></v-btn>
+        <v-btn icon="$help" size="x-small" variant="text" :aria-label="$t('Help')" :title="$t('Help')" :aria-expanded="String(open)" data-test="prep-help" @click="open = !open"></v-btn>
         <v-alert v-if="open" density="compact" closable class="prep-help-text mt-1" data-test="prep-help-text" @click:close="open = false">
             <!-- the head is the "i" alone, like the app's other help alerts -->
             <div class="mb-1"><v-icon icon="$help" size="small"></v-icon></div>

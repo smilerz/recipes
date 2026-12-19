@@ -117,6 +117,17 @@ describe('StepEditor', () => {
         w.unmount()
     })
 
+    // (the button opens a box to paste a list of ingredients into: it says so, not just "Ingredients", which is what the step already has)
+    it('names the button that opens the ingredient box for what it does: pasting ingredients', async () => {
+        const w = mountEditor(makeStep())
+        await flushPromises()
+
+        const button = w.findAll('button').find(b => b.element.outerHTML.includes('clipboard-list'))!
+
+        expect(button.attributes('title')).toBe('paste_ingredients')
+        expect(button.attributes('aria-label')).toBe('paste_ingredients')
+    })
+
     it('shows a scale input for an embedded sub-recipe, bound to step_recipe_scale', async () => {
         const step = makeStep({stepRecipe: 7, stepRecipeScale: 0.5})
         const w = mountEditor(step)

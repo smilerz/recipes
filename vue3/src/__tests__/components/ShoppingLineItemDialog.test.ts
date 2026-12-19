@@ -138,7 +138,7 @@ describe('ShoppingLineItemDialog', () => {
         const w = mountDialog([makeShoppingListEntry({id: 5})])
         const spy = vi.spyOn(useShoppingStore(), 'deleteObject').mockImplementation(() => Promise.resolve() as any)
 
-        const remove = [...document.body.querySelectorAll('.v-btn')].find(b => b.className.includes('bg-delete')) as HTMLElement
+        const remove = [...document.body.querySelectorAll('.v-btn')].find(b => b.className.includes('bg-error')) as HTMLElement
         remove.click()
         await flushPromises()
 

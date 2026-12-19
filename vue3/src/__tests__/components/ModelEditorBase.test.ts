@@ -4,10 +4,14 @@ import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory, matchedRouteKey} from 'vue-router'
 import {computed, defineComponent, h} from 'vue'
 
+import {apiMock, resetApiMock} from '@/__tests__/api-mock'
+
+vi.mock('@/openapi', async (importOriginal) => ({...(await importOriginal<any>()), ApiApi: class { constructor() { return apiMock } }}))
+
 import ModelEditorBase from '@/components/model_editors/ModelEditorBase.vue'
 import {GenericModel} from '@/types/Models'
 import {setTestDisplay} from '../testDisplay'
-import {adoptScroller, removeScroller, scrollTo} from '../scrollContainer'
+import {adoptScroller, makePageScroller, removeScroller, scrollTo} from '../scrollContainer'
 
 async function mountBase(overrides: Partial<any> = {}, extraStubs: Record<string, any> = {}, mountOptions: Record<string, any> = {}) {
     const modelClass = Object.assign(Object.create(GenericModel.prototype), {
@@ -57,12 +61,40 @@ async function mountBase(overrides: Partial<any> = {}, extraStubs: Record<string
     return Object.assign(wrapper, {router})
 }
 
+// an editor gives only its fields: the base puts them in the card's body, in a form that is disabled while the editor loads
+describe('ModelEditorBase body', () => {
+    const fields = () => h('input', {class: 'field'})
+
+    it('puts the fields of an editor in a form in the card body', async () => {
+        const w = await mountBase({}, {}, {slots: {default: fields}})
+        expect(w.find('.v-card-text form .field').exists()).toBe(true)
+    })
+
+    it('disables the form while the editor loads', async () => {
+        const idle = await mountBase({loading: false}, {}, {slots: {default: fields}})
+        expect(idle.findComponent({name: 'VForm'}).props('disabled')).toBe(false)
+        expect((await mountBase({loading: true}, {}, {slots: {default: fields}})).findComponent({name: 'VForm'}).props('disabled')).toBe(true)
+    })
+
+    it('leaves the whole body to an editor that fills the body slot', async () => {
+        const w = await mountBase({}, {}, {slots: {body: () => h('div', {class: 'own-body'})}})
+        expect(w.find('.own-body').exists()).toBe(true)
+        expect(w.find('form').exists()).toBe(false)
+    })
+})
+
 describe('ModelEditorBase recipe edit', () => {
     it('renders the action bar for a Recipe model', async () => {
         const w = await mountBase()
         expect(w.html().includes('v-card-actions'), 'action bar must render for recipes').toBe(true)
         const saveBtn = w.findAll('.v-btn').find(b => b.text().includes('Save'))
         expect(saveBtn, 'Save button must be present for recipes').toBeDefined()
+    })
+
+    // (on a page the footer is a bar over the content and takes no more room than its buttons need; a dialog's keeps its room)
+    it('has a footer that takes no more room than its buttons on a page, not in a dialog', async () => {
+        expect((await mountBase({dialog: false})).find('.v-card-actions').classes()).toContain('dialog-actions--compact')
+        expect((await mountBase({dialog: true})).find('.v-card-actions').classes()).not.toContain('dialog-actions--compact')
     })
 })
 
@@ -85,7 +117,7 @@ describe('ModelEditorBase confirmations', () => {
 
         await remove().trigger('click')
         await flushPromises()
-        expect(open).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Butter', subtext: 'Recipe'}], confirmColor: 'delete'}))
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Butter', subtext: 'Recipe'}], confirmColor: 'error'}))
         expect(w.emitted('delete')).toHaveLength(1)
 
         await remove().trigger('click')
@@ -158,12 +190,12 @@ describe('ModelEditorBase header and footer bars', () => {
         expect(w.get('.chrome-bar--bottom').text()).toContain('Save')
     })
 
-    it('leaves them as they were on a page', async () => {
+    it('pins only the action bar on a page: the title is content and scrolls away with it', async () => {
         const w = await mountBase({dialog: false}, REAL_TITLE)
 
-        expect(w.find('.chrome-bar').exists()).toBe(false)
+        expect(w.find('.chrome-bar--top').exists()).toBe(false)
         expect(w.get('.v-card-title').text()).toContain('Butter')
-        expect(w.get('.v-card-actions').text()).toContain('Save')
+        expect(w.get('.chrome-bar--bottom').text()).toContain('Save')
     })
 
     it('has a toolbar under the title for tabs, in the same bar as the title in a dialog', async () => {
@@ -178,6 +210,29 @@ describe('ModelEditorBase header and footer bars', () => {
         expect(w.get('.my-tabs').text()).toBe('tabs')
     })
 
+    it('collapses the action bar of a page on mobile while the page scrolls down, and brings it back on scrolling up', async () => {
+        makePageScroller()
+        const w = await mountBase({dialog: false}, REAL_TITLE, {attachTo: document.body})
+
+        await scrollTo(200)
+        expect(w.get('.chrome-bar--bottom').classes()).toContain('chrome-bar--collapsed')
+
+        await scrollTo(175)
+        await scrollTo(150)
+        expect(w.get('.chrome-bar--bottom').classes()).not.toContain('chrome-bar--collapsed')
+        w.unmount()
+    })
+
+    it('does not follow its own card on a page, only the page scrolls there', async () => {
+        const w = await mountBase({dialog: false}, REAL_TITLE, {attachTo: document.body})
+        adoptScroller(w.get('.v-card').element as HTMLElement)
+
+        await scrollTo(200)
+
+        expect(w.get('.chrome-bar--bottom').classes()).not.toContain('chrome-bar--collapsed')
+        w.unmount()
+    })
+
     it('collapses both bars on mobile while the editor scrolls down: its card is the scroller they follow', async () => {
         const w = await mountBase({dialog: true}, REAL_TITLE, {attachTo: document.body})
         adoptScroller(w.get('.v-card').element as HTMLElement)
@@ -190,3 +245,98 @@ describe('ModelEditorBase header and footer bars', () => {
     })
 })
 
+// an editor in a dialog is left the same way as any other dialog: the header's close button and a neutral Cancel
+describe('ModelEditorBase footer in a dialog', () => {
+    const labels = (w: Awaited<ReturnType<typeof mountBase>>) => w.findAll('.v-card-actions .v-btn').map(b => b.text())
+
+    it('has Delete apart at the left, then Cancel and Save', async () => {
+        const w = await mountBase({dialog: true})
+
+        expect(labels(w)).toEqual(['Delete', 'Cancel', 'Save'])
+        expect(w.get('.dialog-dismiss').classes()).toContain('v-btn--variant-tonal')
+    })
+
+    it('closes from Cancel as it does from the header', async () => {
+        const w = await mountBase({dialog: true})
+
+        await w.get('.dialog-dismiss').trigger('click')
+        await flushPromises()
+
+        expect(w.emitted('close')).toHaveLength(1)
+    })
+
+    it('has no Cancel on a page of its own: there is no dialog to leave', async () => {
+        const w = await mountBase({dialog: false})
+
+        expect(labels(w)).not.toContain('Cancel')
+    })
+})
+
+// one rule for every delete: a plain confirmation when nothing else is affected, otherwise the delete page, which shows what is
+describe('ModelEditorBase delete of a model that others can depend on', () => {
+    const open = vi.fn()
+    const ConfirmStub = defineComponent({setup(_, {expose}) { expose({open}); return () => h('div', {class: 'stub-confirm'}) }})
+    const summary = (counts: Record<string, number>) => [{id: 1, protecting: 0, cascading: 0, nulling: 0, shopping: 0, ...counts}]
+
+    beforeEach(() => {
+        resetApiMock()
+        open.mockReset().mockResolvedValue(true)
+    })
+
+    async function pressDelete() {
+        const w = await mountBase({}, {ActionConfirmDialog: ConfirmStub})
+        await w.findAll('.v-btn').find(b => b.text().includes('Delete'))!.trigger('click')
+        await flushPromises()
+        return w
+    }
+
+    it('confirms and deletes when nothing else is affected', async () => {
+        ;(apiMock as any).apiRecipeDeleteSummaryList = vi.fn().mockResolvedValue(summary({}))
+        const w = await pressDelete()
+
+        expect((apiMock as any).apiRecipeDeleteSummaryList).toHaveBeenCalledWith({ids: [1]})
+        expect(open).toHaveBeenCalled()
+        expect(w.emitted('delete')).toHaveLength(1)
+        expect(w.router.currentRoute.value.path).toBe('/')
+    })
+
+    it.each(['protecting', 'cascading', 'nulling'])('goes to the delete page when something is %s', async kind => {
+        ;(apiMock as any).apiRecipeDeleteSummaryList = vi.fn().mockResolvedValue(summary({[kind]: 2}))
+        const w = await pressDelete()
+
+        expect(w.router.currentRoute.value.name).toBe('ModelDeletePage')
+        expect(open).not.toHaveBeenCalled()
+        expect(w.emitted('delete')).toBeUndefined()
+    })
+
+    it('goes to the delete page when it cannot tell', async () => {
+        ;(apiMock as any).apiRecipeDeleteSummaryList = vi.fn().mockRejectedValue(new Error('down'))
+        const w = await pressDelete()
+
+        expect(w.router.currentRoute.value.name).toBe('ModelDeletePage')
+        expect(open).not.toHaveBeenCalled()
+    })
+})
+
+describe('ModelEditorBase delete of a meal plan', () => {
+    const open = vi.fn()
+    const ConfirmStub = defineComponent({setup(_, {expose}) { expose({open}); return () => h('div', {class: 'stub-confirm'}) }})
+    const mealPlan = () => Object.assign(Object.create(GenericModel.prototype), {
+        model: {name: 'MealPlan', icon: 'fa-solid fa-calendar', localizationKey: 'Meal_Plan', disableCreate: false, disableDelete: false, disableUpdate: false},
+    })
+
+    beforeEach(() => {
+        resetApiMock()
+        open.mockReset().mockResolvedValue(false)
+    })
+
+    it.each([[3, true], [0, false]])('says how many shopping items go with it (%s)', async (shopping, said) => {
+        ;(apiMock as any).apiMealPlanDeleteSummaryList = vi.fn().mockResolvedValue([{id: 1, protecting: 0, cascading: shopping, nulling: 0, shopping}])
+        const w = await mountBase({modelClass: mealPlan()}, {ActionConfirmDialog: ConfirmStub})
+
+        await w.findAll('.v-btn').find(b => b.text().includes('Delete'))!.trigger('click')
+        await flushPromises()
+
+        expect(open.mock.calls[0][0].message.includes('ShoppingItemsDeletedToo')).toBe(said)
+    })
+})

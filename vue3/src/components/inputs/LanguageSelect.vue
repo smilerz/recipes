@@ -13,7 +13,7 @@
         <template #item="{item, props: itemProps}">
             <v-list-item v-bind="itemProps">
                 <template #append>
-                    <span class="text-caption" :style="{color: coverageColor(item.coverage)}">
+                    <span class="text-body-small" :style="{color: coverageColor(item.coverage)}">
                         {{ item.coverage }}%
                     </span>
                 </template>

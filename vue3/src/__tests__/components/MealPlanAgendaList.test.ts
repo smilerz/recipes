@@ -11,6 +11,8 @@ import {DateTime} from 'luxon'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeMealPlan, makeMealType, makeRecipeOverview} from '@/__tests__/factories'
+import {setTestDisplay} from '@/__tests__/testDisplay'
+import {makePageScroller, removeScroller, scrollTo} from '@/__tests__/scrollContainer'
 
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
 vi.mock('@vueuse/core', async (imp) => ({...(await imp<any>()), useStorage: (_key: string, defaultValue: any) => ({value: defaultValue})}))
@@ -166,7 +168,7 @@ describe('MealPlanAgendaList', () => {
     it('keeps the reader in place when earlier days are added above', async () => {
         const w = mountList()
         await flushPromises()
-        const container = w.find('[data-test="agenda-list"]').element as HTMLElement
+        const container = document.documentElement
         let scrollTop = 0
         Object.defineProperty(container, 'scrollTop', {get: () => scrollTop, set: (v: number) => { scrollTop = v }, configurable: true})
         Object.defineProperty(container, 'scrollHeight', {get: () => days(w).length * 100, configurable: true})
@@ -176,6 +178,7 @@ describe('MealPlanAgendaList', () => {
 
         // 7 days of 100px were added above, so the same content stays under the finger
         expect(scrollTop).toBe(700)
+        removeScroller()
     })
 
     it('shows an entry on its day, labelled with its meal type for screen readers', async () => {
@@ -526,5 +529,42 @@ describe('MealPlanAgendaList', () => {
         await flushPromises()
 
         expect(dayKeys(w)[0]).toBe('2026-11-23')
+    })
+})
+
+// the toolbar (view toggle, Today, jump to date, settings) is the bar of the list: it is pinned while the list is still, and follows the scroll
+// like the other bars (out of the way going down, back going up)
+describe('MealPlanAgendaList toolbar', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({toFake: ['Date']})
+        vi.setSystemTime(new Date(2026, 10, 23, 9, 0))
+        resetApiMock()
+        apiMock.apiMealPlanList.mockResolvedValue({results: [], count: 0})
+        setTestDisplay({mobileBreakpoint: 9999})
+    })
+
+    afterEach(() => {
+        removeScroller()
+        vi.useRealTimers()
+    })
+
+    // the page scrolls the list, as on every other page, so the app's bottom navigation follows the same scroll
+    it('is a bar that follows the scroll of the page', async () => {
+        makePageScroller()
+        const w = mountList()
+        await flushPromises()
+        const bar = () => w.get('.chrome-bar--top')
+        expect(bar().text()).toContain('Today')
+        // the list scrolled itself into place when it mounted: that is not the user, and it does not hide the bar
+        expect(bar().classes()).not.toContain('chrome-bar--collapsed')
+        await new Promise(r => setTimeout(r, 150))
+
+        await scrollTo(200)
+        expect(bar().classes()).toContain('chrome-bar--collapsed')
+
+        await scrollTo(160)
+        await scrollTo(120)
+        expect(bar().classes()).not.toContain('chrome-bar--collapsed')
+        w.unmount()
     })
 })

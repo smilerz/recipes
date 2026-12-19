@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="listDialog" max-width="70vw" min-height="80vh" :activator="activator" :title="$t('Messages')">
+    <dialog-shell v-model="listDialog" dismiss="close" max-width="70vw" min-height="80vh" :activator="activator" :title="$t('Messages')">
         <h4>Filter</h4>
 
         <v-text-field
@@ -7,7 +7,6 @@
             v-model="search"
             label="Search"
             prepend-inner-icon="$search"
-            variant="outlined"
             clearable
             hide-details
             single-line
@@ -41,8 +40,8 @@
             :headers="tableHeaders"
             :items="displayItems"
             :sort-by="sortBy"
-            :search="search"
-            :custom-filter="matchesSearch"
+            v-model:page="page"
+            :items-per-page="pageSize"
         >
 
             <template v-slot:item.createdAt="{ value }">
@@ -65,17 +64,19 @@
                 <v-icon class="ms-1" icon="$copy"
                         @click="copy(JSON.stringify({'type': item.type, 'createdAt': item.createdAt, 'msg': item.msg, 'data': item.data}));"></v-icon>
             </template>
+
+            <template #bottom>
+                <pagination-bar :pinned="false" :page="page" :items-length="displayItems.length" :items-per-page="pageSize" @update:page="page = $event"></pagination-bar>
+            </template>
         </v-data-table>
 
         <template #actions>
-            <v-spacer></v-spacer>
             <v-btn @click="useMessageStore().deleteAllMessages()" color="error">{{$t('Delete_All')}}</v-btn>
             <!--<v-btn @click="addTestMessage()" color="warning">{{$t('Add')}}</v-btn>-->
-            <v-btn @click="listDialog = false">{{ $t('Close')}}</v-btn>
         </template>
     </dialog-shell>
 
-    <dialog-shell v-model="showDetailDialog" max-width="50vw">
+    <dialog-shell v-model="showDetailDialog" dismiss="close" max-width="50vw">
         <template #title>
             {{$t('Created')}} <small>{{ DateTime.fromSeconds(detailItem.createdAt).toLocaleString(DateTime.DATETIME_MED) }}</small>
         </template>
@@ -93,22 +94,14 @@
 
         <v-label class="mt-2">{{ $t('Information')}}</v-label>
         <pre style="white-space: pre-wrap;" v-if="detailItem.data != null">{{ detailItem.data }}</pre>
-
-        <template #actions>
-            <v-spacer></v-spacer>
-
-            <v-btn
-                text="Close Dialog"
-                @click="showDetailDialog = false"
-            ></v-btn>
-        </template>
     </dialog-shell>
 
 </template>
 
 <script setup lang="ts">
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
-import {computed, ref} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {Message, MessageType, useMessageStore} from "@/stores/MessageStore";
 import {DateTime} from "luxon";
 import {useClipboard} from "@vueuse/core";
@@ -122,12 +115,12 @@ const props = defineProps({
 })
 
 /**
- * loads messages from store and filters them according to selected message types
+ * loads messages from store and filters them according to the selected message types and the search text
  */
 const displayItems = computed(() => {
     let items = [] as Message[]
     useMessageStore().messages.forEach(m => {
-        if (typeFilter.value.includes(m.type)) {
+        if (typeFilter.value.includes(m.type) && matchesSearch(m)) {
             items.push(m)
         }
     })
@@ -137,10 +130,9 @@ const displayItems = computed(() => {
 /**
  * a message is found by its type, its title or its text (the message column holds an object, which the table cannot search itself)
  */
-function matchesSearch(_value: unknown, query: string, item?: {raw: Message}): boolean {
-    if (!item) return false
-    const words = `${item.raw.type} ${item.raw.msg?.title ?? ''} ${item.raw.msg?.text ?? ''}`.toLowerCase()
-    return words.includes(query.toLowerCase())
+function matchesSearch(message: Message): boolean {
+    const words = `${message.type} ${message.msg?.title ?? ''} ${message.msg?.text ?? ''}`.toLowerCase()
+    return words.includes((search.value ?? '').toLowerCase())
 }
 
 const sortBy = ref([{key: 'createdAt', order: 'desc' as const}])
@@ -155,6 +147,11 @@ const typeFilter = ref([MessageType.SUCCESS, MessageType.INFO, MessageType.WARNI
 const detailItem = ref({} as Message)
 const showDetailDialog = ref(false)
 const listDialog = ref(false)
+
+const page = ref(1)
+const pageSize = 10
+// a different selection of messages starts at its first page
+watch([search, typeFilter], () => page.value = 1)
 
 /**
  * create test message (for testing message framework)

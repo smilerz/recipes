@@ -1,6 +1,6 @@
 <template>
     <v-card class="pa-2">
-        <span class="text-subtitle-2">{{ $t(group) }}</span>
+        <span class="text-title-small">{{ $t(group) }}</span>
         <FilterField
             v-for="def in visibleDefs" :key="def.key"
             :def="def"

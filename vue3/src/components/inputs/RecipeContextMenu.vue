@@ -3,8 +3,19 @@
            class="d-print-none" prepend-icon="$pantry" @click="openUseUp">
         {{ $t('UseUp') }}
     </v-btn>
-    <v-btn icon="fa-solid fa-ellipsis-v" variant="plain" :size="props.size" class="d-print-none" :aria-label="$t('Actions')">
-        <v-icon icon="fa-solid fa-ellipsis-v"></v-icon>
+    <!-- the recipe view's action bar: the actions used while cooking as labelled buttons, then the menu (which has everything) -->
+    <template v-if="props.context === 'bar'">
+        <v-btn v-if="isVisible('edit')" data-test="quick-edit" stacked variant="text" size="small" class="text-none d-print-none flex-grow-1"
+               prepend-icon="$edit" :to="{ name: 'ModelEditPage', params: {model: 'recipe', id: recipe.id} }">{{ $t('Edit') }}</v-btn>
+        <v-btn v-if="isVisible('shopping')" data-test="quick-shopping" stacked variant="text" size="small" class="text-none d-print-none flex-grow-1"
+               prepend-icon="$shopping" @click="shoppingDialog = true">{{ $t('Shopping') }}</v-btn>
+        <v-btn data-test="quick-cooklog" stacked variant="text" size="small" class="text-none d-print-none flex-grow-1"
+               prepend-icon="fa-solid fa-utensils" @click="logCookingDialog = true">{{ $t('Log_Cooking') }}</v-btn>
+        <v-btn v-if="isVisible('plan')" data-test="quick-plan" stacked variant="text" size="small" class="text-none d-print-none flex-grow-1"
+               prepend-icon="$mealplan" @click="mealPlanDialog = true">{{ $t('Meal_Plan') }}</v-btn>
+    </template>
+    <v-btn icon="$menu" variant="plain" :size="props.size" class="d-print-none" :aria-label="$t('Actions')" :title="$t('Actions')">
+        <v-icon icon="$menu"></v-icon>
         <v-menu activator="parent" close-on-content-click>
             <v-list density="compact" class="pt-1 pb-1">
                 <v-list-item v-if="isVisible('edit')"
@@ -63,7 +74,7 @@
                 </v-list-item>
                 <v-divider v-if="isVisible('delete')"></v-divider>
                 <v-list-item v-if="isVisible('delete')"
-                             prepend-icon="fa-solid fa-trash-can" class="text-error" @click="confirmDeleteRecipe()">
+                             prepend-icon="$delete" class="text-error" @click="confirmDeleteRecipe()">
                     {{ $t('Delete') }}
                 </v-list-item>
                 <v-divider />
@@ -91,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import {deletesOnlyItself} from "@/utils/delete_summary";
 import {computed, nextTick, PropType, ref, watch} from 'vue'
 import {ApiApi, Recipe, RecipeFlat, RecipeOverview, RecipeSimple} from "@/openapi";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
@@ -122,7 +134,7 @@ const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeOverview>, required: true},
     servings: {type: Number, default: undefined},
     size: {type: String, default: 'medium'},
-    context: {type: String as PropType<'card' | 'view'>, default: 'card'},
+    context: {type: String as PropType<'card' | 'view' | 'bar'>, default: 'card'},
 })
 
 const emit = defineEmits<{
@@ -148,7 +160,7 @@ function isVisible(key: string): boolean {
     // canonical menu and always shows its full applicable set, so trimming cards can never
     // hide (or strand) an action on the recipe page. Card-only items (cooklog/photo) keep
     // their own context guard in the template. (D13)
-    if (props.context === 'view') return true
+    if (props.context === 'view' || props.context === 'bar') return true
     return deviceSettings.card_visibleMenuItems.includes(key)
 }
 
@@ -251,6 +263,11 @@ function exportRecipe() {
 }
 
 async function confirmDeleteRecipe() {
+    // meal plans, books and the like go with a recipe: then it is deleted from the delete page, which lists them
+    if (!await deletesOnlyItself('Recipe', props.recipe.id!)) {
+        router.push({name: 'ModelDeletePage', params: {model: 'Recipe', id: props.recipe.id!}})
+        return
+    }
     if (await askDelete(t('Recipe'), props.recipe.name)) deleteRecipe()
 }
 

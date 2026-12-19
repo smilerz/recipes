@@ -1,4 +1,5 @@
 <template>
+    <page-header :title="$t('Settings')" icon="$settings" :show-back="atMenu || !mobile"></page-header>
     <v-container>
         <v-row>
             <!-- on a phone the menu and a page are two screens: /settings is the menu, a page is shown alone with a way back -->
@@ -33,9 +34,11 @@
 
             </v-col>
             <v-col v-if="!mobile || !atMenu" cols="12" md="7" xl="6" data-test="settings-content">
-                <v-btn v-if="mobile" variant="text" class="text-none mb-2" prepend-icon="fa-solid fa-chevron-left" :to="{name: 'SettingsPage'}" data-test="settings-back">
-                    {{ $t('Settings') }}
-                </v-btn>
+                <scroll-chrome-bar v-if="mobile" edge="top" tone="background" :counts="false">
+                    <v-btn block variant="text" class="text-none justify-start mb-2" prepend-icon="fa-solid fa-chevron-left" :to="{name: 'SettingsPage'}" data-test="settings-back">
+                        {{ $t('Settings') }}
+                    </v-btn>
+                </scroll-chrome-bar>
                 <router-view/>
 
             </v-col>
@@ -44,6 +47,9 @@
 </template>
 
 <script setup lang="ts">
+import ScrollChromeBar from "@/components/common/ScrollChromeBar.vue";
+import PageHeader from '@/components/common/PageHeader.vue'
+import {providePageSpan} from '@/composables/usePageSpan'
 
 import {computed, watch} from "vue";
 import {useRoute, useRouter} from "vue-router";
@@ -51,6 +57,8 @@ import {useDisplay} from "vuetify";
 import {useDjangoUrls} from "@/composables/useDjangoUrls";
 import {TANDOOR_PLUGINS} from "@/plugin_registry.ts";
 
+// the menu and the section are in the middle columns: the head is in the same ones
+providePageSpan({md: 10, xl: 8})
 const {getDjangoUrl} = useDjangoUrls()
 const {mobile} = useDisplay()
 const route = useRoute()

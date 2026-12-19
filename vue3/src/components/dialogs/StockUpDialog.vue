@@ -1,12 +1,8 @@
 <template>
-    <dialog-shell v-model="showDialog" :fullscreen="mobile" max-width="640px" :title="$t('StockUp')" icon="$pantry">
+    <dialog-shell v-model="showDialog" :dirty="dirty" :fullscreen="mobile" max-width="640px" :title="$t('StockUp')" icon="$pantry">
         <lookback-period-select class="mb-3" :model-value="days" :options="options" @update:model-value="onPeriodChange"></lookback-period-select>
-        <div v-if="loading" class="text-center pa-6">
-            <v-progress-circular indeterminate color="primary"></v-progress-circular>
-        </div>
-        <div v-else-if="rows.length === 0" class="text-center text-medium-emphasis pa-6">
-            {{ $t('NoRecentPurchases') }}
-        </div>
+        <state-block v-if="loading" state="loading"></state-block>
+        <state-block v-else-if="rows.length === 0" state="empty" :message="$t('NoRecentPurchases')"></state-block>
         <template v-else>
             <closable-help-alert :title="$t('StockUp')" :text="$t('StockUpHelp')"></closable-help-alert>
             <div class="d-flex justify-end mb-1">
@@ -21,7 +17,7 @@
                 </v-btn>
             </div>
             <template v-for="group in groupedRows" :key="group.key">
-                <div v-if="group.label" class="text-caption text-medium-emphasis mt-2 mb-1 px-1">{{ group.label }}</div>
+                <div v-if="group.label" class="text-body-small text-medium-emphasis mt-2 mb-1 px-1">{{ group.label }}</div>
                 <v-card v-for="row in group.rows" :key="`${row.food.id}-${row.unit?.id ?? 'none'}`" border class="mb-2">
                 <v-card-text class="pb-1">
                     <div class="d-flex align-center">
@@ -53,7 +49,7 @@
                 </v-card-text>
                 </v-card>
             </template>
-            <div v-if="olderCount > 0" class="text-caption text-medium-emphasis text-center mt-2" data-test="stock-up-older-not-shown">
+            <div v-if="olderCount > 0" class="text-body-small text-medium-emphasis text-center mt-2" data-test="stock-up-older-not-shown">
                 {{ $t('StockUpOlderNotShown', {count: olderCount}) }}
             </div>
             <expiry-preset-dialog v-model="freezerDialog" v-model:date="freezerDate"></expiry-preset-dialog>
@@ -61,9 +57,7 @@
         <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 
         <template #actions>
-            <v-spacer></v-spacer>
-            <v-btn variant="text" @click="showDialog = false">{{ $t('Cancel') }}</v-btn>
-            <v-btn color="save" variant="flat" :loading="saving" :disabled="checkedCount === 0" @click="confirm">
+            <v-btn color="success" variant="flat" :loading="saving" :disabled="checkedCount === 0" @click="confirm">
                 {{ $t('StockUp') }} ({{ checkedCount }})
             </v-btn>
         </template>
@@ -71,6 +65,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 
 import {computed, ref} from "vue";
 import {useDisplay} from "vuetify";
@@ -117,7 +112,9 @@ const confirmDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
 
 // what the user can change on a row; compared with the state the rows loaded in to know whether a reload would lose edits
 const editsSnapshot = () => JSON.stringify(rows.value.map(r => [r.checked, r.amount, r.unit?.id ?? null, r.location?.id ?? null, r.expires]))
-let loadedSnapshot = ''
+const loadedSnapshot = ref('')
+// the rows were changed after they loaded (a checked row is not a change: they load checked)
+const dirty = computed(() => showDialog.value && !loading.value && editsSnapshot() !== loadedSnapshot.value)
 
 const checkedCount = computed(() => rows.value.filter(r => r.checked).length)
 
@@ -186,7 +183,7 @@ async function open() {
 
 async function onPeriodChange(newDays: number) {
     if (newDays === days.value) return
-    if (!loading.value && editsSnapshot() !== loadedSnapshot) {
+    if (!loading.value && editsSnapshot() !== loadedSnapshot.value) {
         const discard = await confirmDialog.value!.open({title: t('LookBackChangeTitle'), message: t('LookBackChangeMessage'), confirmLabel: t('LookBackChangeConfirm')})
         if (!discard) return
     }
@@ -230,7 +227,7 @@ async function load() {
             return row
         })
         olderCount.value = Math.max(0, (checked.count ?? 0) - (checked.results ?? []).length)
-        loadedSnapshot = editsSnapshot()
+        loadedSnapshot.value = editsSnapshot()
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     } finally {

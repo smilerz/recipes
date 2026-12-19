@@ -1,5 +1,5 @@
 <template>
-    <batch-action-dialog v-model="dialog" max-width="600px" :activator="props.activator" :title="$t('BatchEdit')" :sub-title="$t('BatchEditUpdatingItemsCount', {type: TUserSpace.localizationKey, count: updateItems.length})" :icon="TUserSpace.icon" :submit="batchUpdateUserSpaces" :submit-disabled="updateItems.length < 1" @change="emit('change')">
+    <batch-action-dialog v-model="dialog" :dirty="dirty" max-width="600px" :activator="props.activator" :title="$t('BatchEdit')" :sub-title="$t('BatchEditUpdatingItemsCount', {type: TUserSpace.localizationKey, count: updateItems.length})" :icon="TUserSpace.icon" :submit="batchUpdateUserSpaces" :submit-disabled="updateItems.length < 1" @change="emit('change')">
         <v-form>
             <v-row>
 
@@ -28,6 +28,7 @@
 import {onMounted, PropType, ref, watch} from "vue";
 import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromString, TFood, TKeyword, TRecipe, TUserSpace} from "@/types/Models.ts";
 import BatchActionDialog from '@/components/dialogs/BatchActionDialog.vue'
+import {useUnsavedInput} from '@/composables/useUnsavedInput'
 import {useI18n} from "vue-i18n";
 import {ApiApi, ApiFoodBatchUpdateUpdateRequest, ApiRecipeBatchUpdateUpdateRequest, ApiUserSpaceBatchUpdateUpdateRequest, Food, Recipe, RecipeOverview, UserSpace} from "@/openapi";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -45,6 +46,8 @@ const dialog = defineModel<boolean>({default: false})
 
 const updateItems = ref([] as UserSpace[])
 const batchUpdateRequest = ref({userSpaceBatchUpdate: {}} as ApiUserSpaceBatchUpdateUpdateRequest)
+
+const {dirty} = useUnsavedInput(dialog, () => batchUpdateRequest.value.userSpaceBatchUpdate)
 
 
 /**

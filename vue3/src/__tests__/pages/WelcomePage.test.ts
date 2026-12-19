@@ -69,6 +69,14 @@ describe('WelcomePage', () => {
         expect(apiMock.apiSpaceCurrentRetrieve).toHaveBeenCalled()
     })
 
+    it('has the welcome message as its title, without a Back button', async () => {
+        apiMock.apiSpaceCurrentRetrieve.mockResolvedValue(makeSpace())
+        const wrapper = mountWelcome()
+        await flushPromises()
+        expect(wrapper.get('[data-test="page-title"]').text()).toBe('WelcometoTandoor')
+        expect(wrapper.find('[data-test="page-back"]').exists()).toBe(false)
+    })
+
     it('displays welcome message', async () => {
         apiMock.apiSpaceCurrentRetrieve.mockResolvedValue(makeSpace())
         const wrapper = mountWelcome()

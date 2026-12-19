@@ -77,7 +77,7 @@ describe('ModelMergeDialog', () => {
         expect(select.props('model')).toBe(model)
         select.vm.$emit('update:modelValue', { id: 9, name: 'Target' })
         await flushPromises()
-        const button = [...document.body.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Merge')!
+        const button = [...document.body.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Merge (1)')!
         button.click()
         await flushPromises()
 

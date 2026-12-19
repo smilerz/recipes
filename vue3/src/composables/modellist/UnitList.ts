@@ -9,10 +9,10 @@ export const UNIT_FILTER_DEFS: FilterDef[] = [
 ]
 
 export const UNIT_ACTION_DEFS: ActionDef[] = [
-    {key: 'edit', labelKey: 'Edit', icon: 'fa-solid fa-pen', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
+    {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
     {key: 'ingredient-editor', labelKey: 'Ingredient Editor', icon: 'fa-solid fa-table-list', group: 'Actions', routeName: 'IngredientEditorPage', routeQuery: (item: ModelItem) => ({unit_id: item.id})},
     {key: 'merge', labelKey: 'Merge', icon: 'fa-solid fa-arrows-to-dot', group: 'Actions'},
-    {key: 'delete', labelKey: 'Delete', icon: 'fa-solid fa-trash', group: 'Actions', isDanger: true,
+    {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true,
         routeName: 'ModelDeletePage',
         routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
 ]

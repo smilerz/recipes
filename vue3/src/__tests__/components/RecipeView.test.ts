@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { setTestDisplay } from '@/__tests__/testDisplay'
+import RecipeQuickActionBar from '@/components/display/RecipeQuickActionBar.vue'
+import StepIngredientsSheet from '@/components/display/StepIngredientsSheet.vue'
 import { makeRecipe, makeStep, makeIngredient, makeFood, makeUnit, makeKeyword, makeUserPreference, makeSpace } from '@/__tests__/factories'
 
 vi.mock('@/openapi', async (importOriginal) => ({
@@ -84,7 +86,8 @@ describe('RecipeView', () => {
                     KeywordsComponent: { template: '<div class="stub-keywords"/>' },
                     RecipeImage: { template: '<div class="stub-recipe-image"/>' },
                     ExternalRecipeViewer: { template: '<div class="stub-external-viewer"/>' },
-                    StepView: { props: ['ingredientFactor'], emits: ['scale'], template: '<div class="stub-step-view" :data-factor="ingredientFactor"/>' },
+                    // (has the ingredient column where the real one has: when the step has ingredients and shows them)
+                    StepView: { props: ['ingredientFactor', 'modelValue'], emits: ['scale'], template: '<div class="stub-step-view" :data-factor="ingredientFactor"><div v-if="modelValue?.ingredients?.length && modelValue?.showIngredientsTable" class="step-ingredients"><div v-for="i in modelValue.ingredients" :key="i.id" data-test="ingredient-item"/></div></div>' },
                     PropertyView: { template: '<div class="stub-property-view"/>' },
                     PrivateRecipeBadge: { template: '<div class="stub-private-badge"/>' },
                     ModelSelect: { template: '<div class="stub-model-select"/>' },
@@ -220,6 +223,7 @@ describe('photo edit icon overlay on the hero image (#10 follow-up)', () => {
                 store.userSettings = makeUserPreference() as any
                 store.activeSpace = makeSpace() as any
                 store.isAuthenticated = true
+                store.isPrintMode = false
             }
         }
         const pinia = createPinia()
@@ -252,7 +256,8 @@ describe('photo edit icon overlay on the hero image (#10 follow-up)', () => {
                     KeywordsComponent: { template: '<div class="stub-keywords"/>' },
                     RecipeImage: { template: '<div class="stub-recipe-image"/>' },
                     ExternalRecipeViewer: { template: '<div class="stub-external-viewer"/>' },
-                    StepView: { template: '<div class="stub-step-view"/>' },
+                    // (has the ingredient column where the real one has: when the step has ingredients and shows them)
+                    StepView: { props: ['modelValue'], template: '<div class="stub-step-view"><div v-if="modelValue?.ingredients?.length && modelValue?.showIngredientsTable" class="step-ingredients"><div v-for="i in modelValue.ingredients" :key="i.id" data-test="ingredient-item"/></div></div>' },
                     PropertyView: { template: '<div class="stub-property-view"/>' },
                     PrivateRecipeBadge: { template: '<div class="stub-private-badge"/>' },
                     ModelSelect: { template: '<div class="stub-model-select"/>' },
@@ -313,6 +318,169 @@ describe('photo edit icon overlay on the hero image (#10 follow-up)', () => {
         })
         await flushPromises()
         expect(wrapper.find('[data-test="photo-edit-overlay-btn"]').exists()).toBe(false)
+    })
+
+    // on a phone the recipe's actions leave the screen with its name row: a bar brings them back once that row has scrolled away
+    it('has the action bar on a phone, watching the name row', async () => {
+        setTestDisplay({ mobileBreakpoint: 9999 })
+        const w = mountAuthenticated()
+        await flushPromises()
+
+        const bar = w.findComponent(RecipeQuickActionBar)
+        expect(bar.exists()).toBe(true)
+        expect(bar.props('target')).toBeInstanceOf(HTMLElement)
+        expect(bar.props('recipe')).toMatchObject({ id: 1, name: 'Test Recipe' })
+    })
+
+    // reading a step's instructions on a phone its ingredients have scrolled out of view above: a button brings them back, in a sheet
+    describe('ingredients of the current step (phone)', () => {
+        const withIngredients = () => makeRecipe({
+            id: 1, name: 'Test Recipe', servings: 4,
+            steps: [makeStep({ ingredients: [makeIngredient({ food: makeFood({ name: 'Flour' }) })] })],
+        })
+
+        it('has a button for them, which opens the sheet', async () => {
+            setTestDisplay({ mobileBreakpoint: 9999 })
+            const w = mountAuthenticated(withIngredients())
+            await flushPromises()
+            expect(w.findComponent(StepIngredientsSheet).props('modelValue')).toBe(false)
+
+            await w.get('[data-test="step-ingredients-button"]').trigger('click')
+
+            expect(w.findComponent(StepIngredientsSheet).props('modelValue')).toBe(true)
+            expect(w.findComponent(StepIngredientsSheet).props('steps')).toHaveLength(1)
+        })
+
+        // it is there for the reading of the steps: it does not scroll away with them, it is shown while a step is on the screen and goes after
+        describe('while the steps are on the screen', () => {
+            class FakeObserver {
+                static instances: FakeObserver[] = []
+                targets: Element[] = []
+                constructor(public cb: (entries: any[]) => void, public opts?: any) { FakeObserver.instances.push(this) }
+                observe(element: Element) { this.targets.push(element) }
+                disconnect() {}
+                unobserve() {}
+            }
+            beforeEach(() => {
+                FakeObserver.instances = []
+                vi.stubGlobal('IntersectionObserver', FakeObserver)
+            })
+            afterEach(() => {
+                vi.unstubAllGlobals()
+            })
+
+            const shown = (w: ReturnType<typeof mountAuthenticated>) => w.get('[data-test="step-ingredients-button"]').classes().includes('scroll-peek--shown')
+            // (the other observer is the band across the middle, which has a margin in %)
+            const viewport = () => FakeObserver.instances.find(o => !String(o.opts?.rootMargin ?? '').includes('%'))!
+
+            // it brings back the ingredients that have been scrolled off: until the first ones have gone it is of no use
+            describe('until the first ingredients have been scrolled off', () => {
+                const withTable = () => makeRecipe({
+                    id: 1, name: 'Test Recipe', servings: 4,
+                    steps: [makeStep({ showIngredientsTable: true, ingredients: [makeIngredient({ food: makeFood({ name: 'Flour' }) })] })],
+                })
+                const stepsOnScreen = (w: ReturnType<typeof mountAuthenticated>) => {
+                    viewport().cb([{ target: viewport().targets[0], isIntersecting: true }])
+                    return flushPromises()
+                }
+                const ingredientsObserver = () => FakeObserver.instances.find(o => o.targets.some(t => (t as HTMLElement).dataset?.test === 'ingredient-item'))!
+                const ingredients = (state: 'above' | 'on') => ingredientsObserver().cb([{
+                    isIntersecting: state === 'on',
+                    boundingClientRect: state === 'above' ? { top: -300, bottom: 10 } : { top: 100, bottom: 300 },
+                    rootBounds: { top: 56, bottom: 664 },
+                }])
+
+                // (not the whole list: one ingredient off the top is enough for the reader to want the others back)
+                it('waits for the first ingredient only, not for the whole list', async () => {
+                    setTestDisplay({ mobileBreakpoint: 9999 })
+                    const w = mountAuthenticated(withTable())
+                    await flushPromises()
+
+                    const watched = ingredientsObserver().targets[0] as HTMLElement
+                    expect(watched.dataset.test).toBe('ingredient-item')
+                    expect(watched.classList.contains('step-ingredients')).toBe(false)
+                })
+
+                // (a step counts as in view in the lower half of the screen: once only the upper half of the screen is its end, the reader is in what follows)
+                it('counts the steps in the lower half of the screen only', async () => {
+                    setTestDisplay({ mobileBreakpoint: 9999 })
+                    mountAuthenticated(withTable())
+                    await flushPromises()
+
+                    const margin = String(viewport().opts?.rootMargin)
+                    expect(margin).toBe(`-${window.innerHeight / 2}px 0px 0px 0px`)
+                })
+
+                it('is not shown while the first ingredients are on the screen, and is once they have gone', async () => {
+                    setTestDisplay({ mobileBreakpoint: 9999 })
+                    const w = mountAuthenticated(withTable())
+                    await flushPromises()
+                    await stepsOnScreen(w)
+
+                    ingredients('on')
+                    await flushPromises()
+                    expect(shown(w)).toBe(false)
+
+                    ingredients('above')
+                    await flushPromises()
+                    expect(shown(w)).toBe(true)
+
+                    ingredients('on')
+                    await flushPromises()
+                    expect(shown(w)).toBe(false)
+                })
+
+                // (the steps of this recipe do not show their ingredients: there is nothing to wait for)
+                it('does not wait for ingredients that are not shown', async () => {
+                    setTestDisplay({ mobileBreakpoint: 9999 })
+                    const w = mountAuthenticated(withIngredients())
+                    await flushPromises()
+                    await stepsOnScreen(w)
+
+                    expect(w.find('.step-ingredients').exists()).toBe(false)
+                    expect(shown(w)).toBe(true)
+                })
+            })
+
+            it('is shown while a step is on the screen, and goes when none is', async () => {
+                setTestDisplay({ mobileBreakpoint: 9999 })
+                const w = mountAuthenticated(withIngredients())
+                await flushPromises()
+                expect(shown(w)).toBe(false)
+
+                viewport().cb([{ target: viewport().targets[0], isIntersecting: true }])
+                await flushPromises()
+                expect(shown(w)).toBe(true)
+
+                viewport().cb([{ target: viewport().targets[0], isIntersecting: false }])
+                await flushPromises()
+                expect(shown(w)).toBe(false)
+            })
+        })
+
+        it('has none on a desktop, where the ingredients sit beside the instructions', async () => {
+            setTestDisplay({ mobileBreakpoint: 0 })
+            const w = mountAuthenticated(withIngredients())
+            await flushPromises()
+
+            expect(w.find('[data-test="step-ingredients-button"]').exists()).toBe(false)
+        })
+
+        it('has none when no step has ingredients', async () => {
+            setTestDisplay({ mobileBreakpoint: 9999 })
+            const w = mountAuthenticated()
+            await flushPromises()
+
+            expect(w.find('[data-test="step-ingredients-button"]').exists()).toBe(false)
+        })
+    })
+
+    it('has no action bar on a desktop, where the layout keeps its actions in view', async () => {
+        setTestDisplay({ mobileBreakpoint: 0 })
+        const w = mountAuthenticated()
+        await flushPromises()
+
+        expect(w.findComponent(RecipeQuickActionBar).exists()).toBe(false)
     })
 })
 

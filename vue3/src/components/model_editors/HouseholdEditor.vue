@@ -10,24 +10,20 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
 
-                <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
 
-                <v-checkbox v-model="joinAfterSave" v-if="!isUpdate() || editingObj.id != useUserPreferenceStore().activeUserSpace?.household?.id" :label="$t('Join')"></v-checkbox>
+        <v-checkbox v-model="joinAfterSave" v-if="!isUpdate() || editingObj.id != useUserPreferenceStore().activeUserSpace?.household?.id" :label="$t('Join')"></v-checkbox>
 
-                <closable-help-alert class="mb-2" :title="$t('Household')" :text="$t('AssignHouseholdHelp')"></closable-help-alert>
-                <database-model-col model="UserSpace"></database-model-col>
-            </v-form>
-        </v-card-text>
+        <closable-help-alert class="mb-2" :title="$t('Household')" :text="$t('AssignHouseholdHelp')"></closable-help-alert>
+        <database-model-col model="UserSpace"></database-model-col>
     </model-editor-base>
 
 </template>
 
 <script setup lang="ts">
 
-import {onMounted, PropType, ref, watch} from "vue";
+import {PropType, ref} from "vue";
 import {ApiApi, Household} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -45,40 +41,13 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {
-    setupState,
-    deleteObject,
-    saveObject,
-    isUpdate,
-    editingObjName,
-    loading,
-    editingObj,
-    editingObjChanged,
-    modelClass
-} = useModelEditorFunctions<Household>('Household', emit)
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
+const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<Household>('Household', emit)
 
 // object specific data (for selects/display)
 
 let joinAfterSave = ref(false)
 
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor() {
-    setupState(props.item, props.itemId, {itemDefaults: props.itemDefaults, onAfterSave: onAfterSave},)
-}
+initialize(props, {itemDefaults: props.itemDefaults, onAfterSave: onAfterSave})
 
 function onAfterSave() {
     let userSpace = useUserPreferenceStore().activeUserSpace

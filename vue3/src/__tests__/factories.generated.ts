@@ -11,6 +11,7 @@
 
 import type {
     AccessToken,
+    AccessTokenRotate,
     AiLog,
     AiProvider,
     AuthToken,
@@ -23,6 +24,7 @@ import type {
     CookLog,
     CropData,
     CustomFilter,
+    DeleteSummary,
     DrawDown,
     DrawDownItem,
     ExportLog,
@@ -156,6 +158,26 @@ export function makeEdgeCaseAccessToken(overrides: Partial<AccessToken> = {}): A
         updated: new Date(0),
         ...overrides,
     } as AccessToken
+}
+
+export function makeAccessTokenRotate(overrides: Partial<AccessTokenRotate> = {}): AccessTokenRotate {
+    return {
+        graceDays: 0,
+        ...overrides,
+    } as AccessTokenRotate
+}
+
+export function makeMinimalAccessTokenRotate(overrides: Partial<AccessTokenRotate> = {}): AccessTokenRotate {
+    return {
+        ...overrides,
+    } as AccessTokenRotate
+}
+
+export function makeEdgeCaseAccessTokenRotate(overrides: Partial<AccessTokenRotate> = {}): AccessTokenRotate {
+    return {
+        graceDays: 0,
+        ...overrides,
+    } as AccessTokenRotate
 }
 
 export function makeAiLog(overrides: Partial<AiLog> = {}): AiLog {
@@ -591,6 +613,39 @@ export function makeEdgeCaseCustomFilter(overrides: Partial<CustomFilter> = {}):
         createdBy: undefined as any,
         ...overrides,
     } as CustomFilter
+}
+
+export function makeDeleteSummary(overrides: Partial<DeleteSummary> = {}): DeleteSummary {
+    return {
+        id: 1,
+        protecting: 0,
+        cascading: 0,
+        nulling: 0,
+        shopping: 0,
+        ...overrides,
+    } as DeleteSummary
+}
+
+export function makeMinimalDeleteSummary(overrides: Partial<DeleteSummary> = {}): DeleteSummary {
+    return {
+        id: 1,
+        protecting: 0,
+        cascading: 0,
+        nulling: 0,
+        shopping: 0,
+        ...overrides,
+    } as DeleteSummary
+}
+
+export function makeEdgeCaseDeleteSummary(overrides: Partial<DeleteSummary> = {}): DeleteSummary {
+    return {
+        id: 0,
+        protecting: 0,
+        cascading: 0,
+        nulling: 0,
+        shopping: 0,
+        ...overrides,
+    } as DeleteSummary
 }
 
 export function makeDrawDown(overrides: Partial<DrawDown> = {}): DrawDown {
@@ -2669,6 +2724,7 @@ export function makeSearchPreference(overrides: Partial<SearchPreference> = {}):
         trigram: [],
         fulltext: [],
         trigramThreshold: 0,
+        lookupThreshold: 0,
         ...overrides,
     } as SearchPreference
 }
@@ -2691,6 +2747,7 @@ export function makeEdgeCaseSearchPreference(overrides: Partial<SearchPreference
         trigram: null,
         fulltext: null,
         trigramThreshold: 0,
+        lookupThreshold: 0,
         ...overrides,
     } as SearchPreference
 }

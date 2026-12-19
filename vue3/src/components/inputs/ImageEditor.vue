@@ -22,17 +22,17 @@
             <div class="d-flex align-center ga-2 mt-2">
                 <v-tooltip :text="$t('ZoomOut')" location="bottom">
                     <template #activator="{ props: tp }">
-                        <v-btn v-bind="tp" icon="fa-solid fa-magnifying-glass-minus" size="small" variant="tonal" @click="zoom(-0.1)" />
+                        <v-btn v-bind="tp" :aria-label="$t('ZoomOut')" :title="$t('ZoomOut')" icon="fa-solid fa-magnifying-glass-minus" size="small" variant="tonal" @click="zoom(-0.1)" />
                     </template>
                 </v-tooltip>
                 <v-tooltip :text="$t('ZoomIn')" location="bottom">
                     <template #activator="{ props: tp }">
-                        <v-btn v-bind="tp" icon="fa-solid fa-magnifying-glass-plus" size="small" variant="tonal" @click="zoom(0.1)" />
+                        <v-btn v-bind="tp" :aria-label="$t('ZoomIn')" :title="$t('ZoomIn')" icon="fa-solid fa-magnifying-glass-plus" size="small" variant="tonal" @click="zoom(0.1)" />
                     </template>
                 </v-tooltip>
                 <v-tooltip :text="$t('Reset')" location="bottom">
                     <template #activator="{ props: tp }">
-                        <v-btn v-bind="tp" icon="fa-solid fa-expand" size="small" variant="tonal" @click="resetZoom" />
+                        <v-btn v-bind="tp" :aria-label="$t('Reset')" :title="$t('Reset')" icon="fa-solid fa-expand" size="small" variant="tonal" @click="resetZoom" />
                     </template>
                 </v-tooltip>
             </div>
@@ -40,7 +40,7 @@
             <v-switch v-model="fitToFrame" :label="$t('FitToFrame')" density="compact" hide-details class="mt-2" />
 
             <!-- Live preview strip -->
-            <div v-if="liveCropData" class="text-caption text-disabled mt-3">{{ $t('Preview') }}</div>
+            <div v-if="liveCropData" class="text-body-small text-disabled mt-3">{{ $t('Preview') }}</div>
             <div v-if="liveCropData" class="d-flex ga-3 mt-1 align-end">
                 <div v-for="p in previewContexts" :key="p.label" class="text-center">
                     <crop-image class="preview-box"
@@ -49,7 +49,7 @@
                                 :width="p.previewWidth + 'px'"
                                 :height="p.previewHeight + 'px'"
                                 :force-crop="p.ratio === 1" />
-                    <div class="text-caption text-disabled mt-1">{{ p.label }}</div>
+                    <div class="text-body-small text-disabled mt-1">{{ p.label }}</div>
                 </div>
             </div>
         </div>

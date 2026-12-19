@@ -1,39 +1,15 @@
 <template>
-    <v-container>
-        <v-row v-if="selectMode">
-            <v-col>
+        <page-header :title="$t('Search')" icon="$search">
+            <template #header v-if="selectMode">
                 <SelectionBar
                     :selected-count="selectedItems.length"
+                    :actions="batchActions"
                     @close="selectedItems = []; selectMode = false"
                     @select-all="selectedItems = recipes.map(r => r as any)"
                     @select-none="selectedItems = []"
-                >
-                    <template #actions>
-                        <v-btn data-test="batch-edit-action" variant="text" prepend-icon="$edit" class="text-none" @click="batchEditDialog = true">
-                            {{ $t('BatchEdit') }}
-                        </v-btn>
-                        <v-btn data-test="batch-mealplan-action" variant="text" prepend-icon="$mealplan" class="text-none" @click="batchMealPlanDialog = true">
-                            {{ $t('Add_to_Plan') }}
-                        </v-btn>
-                        <v-btn data-test="batch-export-action" variant="text" prepend-icon="fa-solid fa-file-export" class="text-none" @click="batchExportDialog = true">
-                            {{ $t('Export') }}
-                        </v-btn>
-                        <v-btn data-test="batch-delete-action" variant="text" prepend-icon="$delete" class="text-none" @click="batchDeleteDialog = true">
-                            {{ $t('Delete_All') }}
-                        </v-btn>
-                    </template>
-                    <template #actions-menu>
-                        <v-list-item data-test="batch-edit-action" prepend-icon="$edit" @click="batchEditDialog = true">{{ $t('BatchEdit') }}</v-list-item>
-                        <v-list-item data-test="batch-mealplan-action" prepend-icon="$mealplan" @click="batchMealPlanDialog = true">{{ $t('Add_to_Plan') }}</v-list-item>
-                        <v-list-item data-test="batch-export-action" prepend-icon="fa-solid fa-file-export" @click="batchExportDialog = true">{{ $t('Export') }}</v-list-item>
-                        <v-list-item data-test="batch-delete-action" prepend-icon="$delete" @click="batchDeleteDialog = true">{{ $t('Delete_All') }}</v-list-item>
-                    </template>
-                </SelectionBar>
-            </v-col>
-        </v-row>
-
-        <v-row>
-            <v-col>
+                ></SelectionBar>
+            </template>
+            <template #toolbar>
                 <ModelListToolbar
                     v-model:query="query"
                     v-model:ordering="ordering"
@@ -42,11 +18,9 @@
                     :active-filter-count="activeFilterCount"
                     :has-multi-select="true"
                     :select-mode="selectMode"
-                    :show-reset="hasActiveSearchState"
                     @open-filters="openSettingsPanel('filters')"
                     @open-settings="openSettingsPanel('settings')"
                     @toggle-select="selectMode = !selectMode"
-                    @reset="resetAll"
                 >
                     <template #below-search v-if="savedSearchInline && !selectMode">
                         <model-select v-show="!filtersCollapsed" model="CustomFilter" v-model="selectedCustomFilter" density="compact" class="mt-1" />
@@ -70,7 +44,7 @@
                             <v-btn v-if="editMode" variant="text" size="small" @click="cancelEdit()" class="text-none">
                                 {{ $t('Cancel') }}
                             </v-btn>
-                            <v-btn v-if="editMode" variant="text" size="small" color="delete" prepend-icon="$delete"
+                            <v-btn v-if="editMode" variant="text" size="small" color="error" prepend-icon="$delete"
                                    @click="deleteCustomFilter()" class="text-none ms-2">
                                 {{ $t('Delete') }}
                             </v-btn>
@@ -78,7 +52,7 @@
                     </template>
                     <template #search-append-inner v-if="!selectMode && (inlineGroups.length > 0 || savedSearchInline)">
                         <v-btn
-                            :icon="filtersCollapsed ? 'fa-solid fa-caret-down' : 'fa-solid fa-caret-up'"
+                            :aria-label="$t('Filters')" :title="$t('Filters')" :icon="filtersCollapsed ? 'fa-solid fa-caret-down' : 'fa-solid fa-caret-up'"
                             color="primary"
                             variant="flat"
                             size="small"
@@ -86,20 +60,30 @@
                         />
                     </template>
                 </ModelListToolbar>
-
+            </template>
+            <template #chips v-if="hasActiveSearchState && !selectMode">
                 <!-- Active-filter chips live OUTSIDE the collapsible input panel so an active filter
                      is always surfaced and removable, even when the filter inputs are collapsed (D02). -->
                 <ModelListFilterChips
-                    v-if="activeFilterCount > 0 && !selectMode"
                     :filter-defs="filterDefs"
                     :get-filter="getFilter"
                     :set-filter="setFilter"
                     :clear-filter="clearFilter"
                     :clear-all-filters="clearAllFilters"
                     :active-filter-count="activeFilterCount"
+                    :show-reset="true"
                     @open-filters="openSettingsPanel('filters')"
+                    @reset="resetAll"
                 />
+            </template>
+        </page-header>
+    <v-container>
+        <!-- the head: the title (the selection bar replaces it in select mode), the search and filter toolbar and the active-filter chips, in one
+             bar that follows the scroll. The chips stay OUTSIDE the collapsible input panel below, so an active filter is always surfaced and
+             removable, even when the filter inputs are collapsed (D02); Reset sits with them. -->
 
+        <v-row>
+            <v-col>
                 <v-expand-transition>
                 <div v-show="!filtersCollapsed && !selectMode">
                     <closable-help-alert
@@ -156,7 +140,7 @@
                         :page="page"
                         :items-per-page="pageSize"
                         :items-length="tableItemCount"
-                        :items-per-page-options="[10, 25, 50, 100]"
+                        hide-default-footer
                         @click:row="handleRowClick"
                         disable-sort
                         :show-select="selectMode"
@@ -198,10 +182,7 @@
 
         <v-row v-if="recipes.length === 0 && !loading">
             <v-col cols="12" md="6" offset-md="3">
-                <v-card class="pa-6 text-center" variant="outlined">
-                    <v-icon size="64" color="grey" icon="fa-solid fa-utensils" class="mb-3" />
-                    <div class="text-h6 mb-2">{{ $t('NoRecipesMatch') }}</div>
-                    <div class="text-body-2 text-medium-emphasis mb-4">{{ $t('NoRecipesMatchHint') }}</div>
+                <state-block state="empty" icon="fa-solid fa-utensils" :message="$t('NoRecipesMatch')" :hint="$t('NoRecipesMatchHint')">
                     <v-btn
                         data-test="empty-state-reset"
                         color="primary"
@@ -211,7 +192,7 @@
                     >
                         {{ $t('Reset') }}
                     </v-btn>
-                </v-card>
+                </state-block>
             </v-col>
         </v-row>
 
@@ -228,18 +209,9 @@
             </v-col>
         </v-row>
 
-        <v-row>
+        <v-row v-if="isRandomOrdering">
             <v-col cols="12" md="6" offset-md="3" class="text-center">
-                <v-pagination
-                    v-if="tableItemCount > 0"
-                    v-model="page"
-                    :length="Math.ceil(tableItemCount / pageSize)"
-                    @update:model-value="searchRecipes({page})"
-                    class="ms-2 me-2"
-                    size="small"
-                />
                 <v-btn
-                    v-if="isRandomOrdering"
                     size="x-large"
                     rounded="xl"
                     prepend-icon="fa-solid fa-dice"
@@ -278,7 +250,7 @@
                         <v-btn v-if="editMode" variant="text" size="small" @click="cancelEdit()" class="text-none">
                             {{ $t('Cancel') }}
                         </v-btn>
-                        <v-btn v-if="editMode" variant="text" size="small" color="delete" prepend-icon="$delete"
+                        <v-btn v-if="editMode" variant="text" size="small" color="error" prepend-icon="$delete"
                                @click="deleteCustomFilter()" class="text-none ms-2">
                             {{ $t('Delete') }}
                         </v-btn>
@@ -317,8 +289,20 @@
                     />
                 </div>
 
+                <div class="px-4 py-2">
+                    <v-select
+                        data-test="page-size-select"
+                        :model-value="pageSize"
+                        :items="PAGE_SIZES"
+                        :label="$t('Items_per_page')"
+                        density="compact"
+                        hide-details
+                        @update:model-value="pageSize = $event"
+                    />
+                </div>
+
                 <div class="d-flex align-center px-4 py-1 ga-1">
-                    <span class="text-body-2 flex-grow-1">{{ $t('View') }}</span>
+                    <span class="text-body-medium flex-grow-1">{{ $t('View') }}</span>
                     <v-btn-toggle density="compact" mandatory color="primary"
                         :model-value="useUserPreferenceStore().deviceSettings.search_viewMode"
                         @update:model-value="useUserPreferenceStore().deviceSettings.search_viewMode = $event">
@@ -328,7 +312,7 @@
                 </div>
 
                 <div class="d-flex align-center px-4 py-1 ga-1">
-                    <span class="text-body-2 flex-grow-1">{{ $t('SavedSearch') }}</span>
+                    <span class="text-body-medium flex-grow-1">{{ $t('SavedSearch') }}</span>
                     <v-btn-toggle density="compact" mandatory color="primary" :model-value="savedSearchInline ? 'page' : 'panel'" @update:model-value="savedSearchInline = $event === 'page'">
                         <v-btn value="page" size="x-small">{{ $t('Page') }}</v-btn>
                         <v-btn value="panel" size="x-small">{{ $t('Panel') }}</v-btn>
@@ -341,7 +325,7 @@
                 <template v-for="[group, defs] in configurableFiltersByGroup" :key="group">
                     <CollapsibleSection :label="$t(group)">
                         <div v-for="def in defs" :key="def.key" class="d-flex align-center px-4 py-1 ga-1">
-                            <span class="text-body-2 flex-grow-1">{{ $t(def.labelKey) }}</span>
+                            <span class="text-body-medium flex-grow-1">{{ $t(def.labelKey) }}</span>
                             <!-- Page and Panel are independent placements (both/either/neither),
                                  so a multiple v-btn-toggle driven by model-value — matching the
                                  View / Saved Search toggles above — stays compact and highlights
@@ -358,7 +342,7 @@
                 </template>
             </template>
 
-            <template #footer="{ activeTab }">
+            <template #footer-start="{ activeTab }">
                 <v-btn
                     v-show="activeTab === 'filters'"
                     variant="text"
@@ -367,7 +351,8 @@
                 >
                     {{ $t('Clear_All') }}
                 </v-btn>
-                <v-spacer />
+            </template>
+            <template #footer>
                 <v-btn variant="flat" color="primary" @click="settingsPanelOpen = false">
                     {{ $t('Done') }}
                 </v-btn>
@@ -379,7 +364,7 @@
             <v-checkbox v-if="ordering" v-model="includeSort" :label="$t('IncludeSortOrder')" hide-details density="compact" />
 
             <template #actions>
-                <v-btn prepend-icon="$create" color="create" @click="createCustomFilter()">{{ $t('Create') }}</v-btn>
+                <v-btn prepend-icon="$create" color="success" @click="createCustomFilter()">{{ $t('Create') }}</v-btn>
             </template>
         </dialog-shell>
 
@@ -396,14 +381,24 @@
         <batch-delete-dialog :items="selectedItems" model="Recipe" v-model="batchDeleteDialog" activator="model"
                              @change="onBatchActionComplete()"></batch-delete-dialog>
     </v-container>
+
+    <!-- outside the page column, like the head, so it spans the screen -->
+    <pagination-bar
+        :page="page"
+        :items-length="tableItemCount"
+        :items-per-page="pageSize"
+        @update:page="searchRecipes({page: $event})"
+    ></pagination-bar>
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import {computed, onMounted, ref, watch} from 'vue'
 import {useRouter, useRoute} from 'vue-router'
 import {useRouteQuery} from '@vueuse/router'
 import {isRandomOrder, isSeedExpired, mintSeed} from '@/utils/randomSeed'
 import {useDebounceFn} from '@vueuse/core'
+import {SEARCH_DEBOUNCE_MS} from '@/utils/utils'
 import {useI18n} from 'vue-i18n'
 import {useDisplay} from 'vuetify'
 
@@ -441,8 +436,10 @@ import RecipeTagFilterGroup from '@/components/search/RecipeTagFilterGroup.vue'
 import InlineFilterCard from '@/components/search/InlineFilterCard.vue'
 
 import ModelListToolbar from '@/components/model_list/ListToolbar.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
 import ModelListFilterChips from '@/components/model_list/ModelListFilterChips.vue'
 import ModelListStatsFooter from '@/components/model_list/ModelListStatsFooter.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import FilterPanel from '@/components/model_list/FilterPanel.vue'
 import TabbedDrawer from '@/components/common/TabbedDrawer.vue'
 import CollapsibleSection from '@/components/common/CollapsibleSection.vue'
@@ -490,6 +487,7 @@ const seed = useRouteQuery<string>('seed', '')
 // The sort and its random seed come back with the filters; apply them now so the first fetch already uses them
 if (urlFilters.restoredExtras.ordering) ordering.value = urlFilters.restoredExtras.ordering
 if (urlFilters.restoredExtras.seed) seed.value = urlFilters.restoredExtras.seed
+const PAGE_SIZES = [10, 25, 50, 100]
 const page = useRouteQuery('page', 1, {transform: Number})
 const pageSize = useRouteQuery('pageSize', useUserPreferenceStore().deviceSettings.search_itemsPerPage, {transform: Number})
 
@@ -528,7 +526,7 @@ const drawerTabs = computed(() => [
 
 // ─── Saved search placement ─────────────────────────────────────────────
 const savedSearchInline = computed({
-    get: () => useUserPreferenceStore().deviceSettings.search_savedSearchInline ?? true,
+    get: () => useUserPreferenceStore().deviceSettings.search_savedSearchInline ?? false,
     set: (val: boolean) => { useUserPreferenceStore().deviceSettings.search_savedSearchInline = val },
 })
 
@@ -581,10 +579,16 @@ const batchMealPlanDialog = ref(false)
 const batchExportDialog = ref(false)
 const batchDeleteDialog = ref(false)
 
+const batchActions = [
+    {key: 'edit', dataTest: 'batch-edit-action', labelKey: 'BatchEdit', icon: '$edit', run: () => { batchEditDialog.value = true }},
+    {key: 'mealplan', dataTest: 'batch-mealplan-action', labelKey: 'Add_to_Plan', icon: '$mealplan', run: () => { batchMealPlanDialog.value = true }},
+    {key: 'export', dataTest: 'batch-export-action', labelKey: 'Export', icon: 'fa-solid fa-file-export', run: () => { batchExportDialog.value = true }},
+    {key: 'delete', dataTest: 'batch-delete-action', labelKey: 'Delete_All', icon: '$delete', danger: true, run: () => { batchDeleteDialog.value = true }},
+]
+
 /** Shared @change handler for the batch edit/delete dialogs — reload the list (which also
- * clears selectedItems, see searchRecipes()) and drop out of select mode. */
+ * clears selectedItems, see searchRecipes()). Select mode stays on until the user turns it off. */
 function onBatchActionComplete() {
-    selectMode.value = false
     searchRecipes()
 }
 
@@ -732,7 +736,7 @@ function handleRowClick(_event: PointerEvent, data: any) {
 const debouncedSearch = useDebounceFn(() => {
     rerollSeed()
     searchRecipes({page: 1})
-}, 300)
+}, SEARCH_DEBOUNCE_MS)
 let stopReQueryWatcher: (() => void) | null = null
 function startReQueryWatcher() {
     if (stopReQueryWatcher) return
@@ -816,7 +820,7 @@ async function deleteCustomFilter() {
         title: t('Delete'),
         message: t('delete_confirmation', {source: selectedCustomFilter.value.name}),
         confirmLabel: t('Delete'),
-        confirmColor: 'delete',
+        confirmColor: 'error',
         confirmIcon: '$delete',
     })
     if (!confirmed) return

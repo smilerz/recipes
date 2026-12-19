@@ -15,8 +15,19 @@
         >
             {{ chipLabel(filter.def, filter.value) }}
         </v-chip>
+        <!-- a list with a Reset has it here, with the chips of what it resets: the search, the filters and the sort -->
         <v-chip
-            v-if="activeFilterCount >= 1"
+            v-if="showReset"
+            data-test="chips-reset"
+            variant="text"
+            size="small"
+            prepend-icon="fa-solid fa-arrow-rotate-left"
+            @click="emit('reset')"
+        >
+            {{ $t('Reset') }}
+        </v-chip>
+        <v-chip
+            v-else-if="activeFilterCount >= 1"
             variant="text"
             size="small"
             @click="clearAllFilters()"
@@ -34,17 +45,22 @@ import {getGenericModelFromString} from '@/types/Models'
 
 const {t} = useI18n()
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     filterDefs: FilterDef[]
     getFilter: (key: string) => string | undefined
     setFilter: (key: string, value: FilterValue) => void
     clearFilter: (key: string) => void
     clearAllFilters: () => void
     activeFilterCount: number
-}>()
+    /** the list has a Reset (the search, the filters and the sort): it is shown here in place of Clear All */
+    showReset?: boolean
+}>(), {
+    showReset: false,
+})
 
 const emit = defineEmits<{
     'open-filters': []
+    'reset': []
 }>()
 
 const activeFilters = computed(() => {

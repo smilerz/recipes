@@ -29,7 +29,7 @@ export const vuetifyOptions = {
         },
         // limiting max width of base container so UIs dont become too wide
         VContainer: {
-            maxWidth: '1400px'
+            maxWidth: 'var(--page-max-width)'
         },
         // always use color for switches to properly see if enabled or not
         VSwitch: {
@@ -56,16 +56,10 @@ export const vuetifyOptions = {
                     primary: '#b98766',
                     secondary: '#b55e4f',
                     success: '#82aa8b',
-                    'on-success': '#000000',
+                    'on-success': '#ffffff',
                     info: '#385f84',
                     warning: '#eaaa21',
                     error: '#a7240e',
-
-                    save: '#82aa8b',
-                    create: '#82aa8b',
-                    edit: '#385f84',
-                    delete: '#a7240e',
-                    cancel: '#eaaa21',
 
                     recipeImagePlaceholderBg: '#ffffff',
                 },
@@ -76,29 +70,22 @@ export const vuetifyOptions = {
                     primary: '#b98766',
                     secondary: '#b55e4f',
                     success: '#82aa8b',
-                    'on-success': '#000000',
+                    'on-success': '#ffffff',
                     info: '#385f84',
                     warning: '#eaaa21',
                     error: '#a7240e',
-
-                    save: '#82aa8b',
-                    create: '#82aa8b',
-                    edit: '#385f84',
-                    delete: '#a7240e',
-                    cancel: '#eaaa21',
 
                     recipeImagePlaceholderBg: '#212121',
                 },
             },
             // Bootswatch-3-derived palettes. nav (`tandoor`) follows each theme's
-            // primary; save/create→success, edit→info, delete→error, cancel→warning.
+            // primary.
             cerulean: {
                 dark: false,
                 colors: {
                     background: '#f2f7fb', surface: '#ffffff',
                     tandoor: '#2fa4e7', primary: '#2fa4e7', secondary: '#317eac',
-                    success: '#73a839', 'on-success': '#000000', info: '#033c73', warning: '#dd5600', error: '#c71c22',
-                    save: '#73a839', create: '#73a839', edit: '#033c73', delete: '#c71c22', cancel: '#dd5600',
+                    success: '#73a839', 'on-success': '#ffffff', info: '#033c73', warning: '#dd5600', error: '#c71c22',
                     recipeImagePlaceholderBg: '#ffffff',
                 },
             },
@@ -107,8 +94,7 @@ export const vuetifyOptions = {
                 colors: {
                     background: '#ecf0f1', surface: '#ffffff',
                     tandoor: '#2c3e50', primary: '#2c3e50', secondary: '#18bc9c',
-                    success: '#18bc9c', 'on-success': '#000000', info: '#3498db', warning: '#f39c12', error: '#e74c3c',
-                    save: '#18bc9c', create: '#18bc9c', edit: '#3498db', delete: '#e74c3c', cancel: '#f39c12',
+                    success: '#18bc9c', 'on-success': '#ffffff', info: '#3498db', warning: '#f39c12', error: '#e74c3c',
                     recipeImagePlaceholderBg: '#ffffff',
                 },
             },
@@ -117,8 +103,7 @@ export const vuetifyOptions = {
                 colors: {
                     background: '#222222', surface: '#2b2b2b',
                     tandoor: '#375a7f', primary: '#375a7f', secondary: '#00bc8c',
-                    success: '#00bc8c', 'on-success': '#000000', info: '#3498db', warning: '#f39c12', error: '#e74c3c',
-                    save: '#00bc8c', create: '#00bc8c', edit: '#3498db', delete: '#e74c3c', cancel: '#f39c12',
+                    success: '#00bc8c', 'on-success': '#ffffff', info: '#3498db', warning: '#f39c12', error: '#e74c3c',
                     recipeImagePlaceholderBg: '#2b2b2b',
                 },
             },
@@ -127,8 +112,7 @@ export const vuetifyOptions = {
                 colors: {
                     background: '#272b30', surface: '#2e3338',
                     tandoor: '#7a8288', primary: '#7a8288', secondary: '#5bc0de',
-                    success: '#62c462', 'on-success': '#000000', info: '#5bc0de', warning: '#f89406', error: '#ee5f5b',
-                    save: '#62c462', create: '#62c462', edit: '#5bc0de', delete: '#ee5f5b', cancel: '#f89406',
+                    success: '#62c462', 'on-success': '#ffffff', info: '#5bc0de', warning: '#f89406', error: '#ee5f5b',
                     recipeImagePlaceholderBg: '#2e3338',
                 },
             },
@@ -146,7 +130,6 @@ export const vuetifyOptions = {
             download: 'fa-solid fa-download',
             search: 'fa-solid fa-magnifying-glass',
             copy: 'fa-solid fa-copy',
-            add: 'fa-solid fa-plus',
             close: 'fa-solid fa-xmark',
             help: 'fa-solid fa-info',
             settings: 'fa-solid fa-sliders',

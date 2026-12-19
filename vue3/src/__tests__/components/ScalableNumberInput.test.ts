@@ -30,6 +30,13 @@ describe('ScalableNumberInput', () => {
         expect(double(w).attributes('aria-label')).toBe('Double')
     })
 
+    it('says on hover what ÷ and × do', () => {
+        const w = mountInput()
+
+        expect(halve(w).attributes('title')).toBe('Halve')
+        expect(double(w).attributes('title')).toBe('Double')
+    })
+
     it('shows the label it is given', () => {
         expect(mountInput({label: 'Servings'}).text()).toContain('Servings')
     })

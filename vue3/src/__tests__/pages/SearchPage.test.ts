@@ -58,9 +58,9 @@ const HEAVY_STUBS: Record<string, any> = {
     // That responsive behavior is covered by SelectionBar's own test file - here we only need
     // SearchPage's dialog-wiring logic, so render both slots unconditionally and inline.
     SelectionBar: {
-        props: ['selectedCount'],
+        props: ['selectedCount', 'actions'],
         emits: ['close', 'select-all', 'select-none'],
-        template: '<div><slot name="actions"/><slot name="actions-menu"/></div>',
+        template: '<div><button v-for="a in actions" :key="a.key" :data-test="a.dataTest" @click="a.run()"></button><slot name="actions"/><slot name="actions-menu"/></div>',
     },
     ModelSelect: {props: ['model', 'modelValue'], render() { return h('div', {class: 'stub-model-select'}) }},
     ModelListSettingsPanel: {render() { return h('div', {class: 'stub-settings-panel'}) }},
@@ -195,7 +195,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
             expect((wrapper.vm as any).batchExportDialog).toBe(true)
         })
 
-        it('onBatchActionComplete reloads the recipe list and exits select mode', async () => {
+        it('onBatchActionComplete reloads the recipe list and stays in select mode', async () => {
             const {wrapper} = await mountLogicOnly()
             ;(wrapper.vm as any).selectMode = true
             const callsBefore = (apiMock.apiRecipeList as any).mock.calls.length
@@ -203,7 +203,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
             ;(wrapper.vm as any).onBatchActionComplete()
             await flushPromises()
 
-            expect((wrapper.vm as any).selectMode).toBe(false)
+            expect((wrapper.vm as any).selectMode).toBe(true)
             expect((apiMock.apiRecipeList as any).mock.calls.length).toBeGreaterThan(callsBefore)
         })
     })
@@ -545,6 +545,47 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         })
     })
 
+    // the head is one bar: Back (search is not a button in the bottom bar), the title, the search and filter toolbar and, once something is set, the chips with Reset
+    describe('head', () => {
+        it('is one bar with Back, the Search title and the toolbar', async () => {
+            const {wrapper} = await mountSearchPage({}, 'grid')
+            const bar = wrapper.get('.chrome-bar--top')
+
+            expect(bar.get('[data-test="page-title"]').text()).toBe('Search')
+            expect(bar.find('[data-test="page-back"]').exists()).toBe(true)
+            expect(bar.find('.model-list-toolbar-desktop, .model-list-toolbar-carousel').exists()).toBe(true)
+            expect(bar.find('.stub-filter-chips').exists()).toBe(false)
+            wrapper.unmount()
+        })
+
+        it('has the chips, with Reset, in the same bar once the search is changed, and no Reset in the toolbar', async () => {
+            const {wrapper} = await mountSearchPage({query: 'butter'}, 'grid')
+            const bar = wrapper.get('.chrome-bar--top')
+
+            expect(bar.find('.stub-filter-chips').exists()).toBe(true)
+            expect(bar.html()).toContain('show-reset="true"')
+            expect(bar.findAll('button').some(b => b.text().trim() === 'Reset')).toBe(false)
+            wrapper.unmount()
+        })
+    })
+
+    describe('items per page', () => {
+        // the paging bar has no items-per-page control, so the settings tab has it
+        it('is set in the settings tab', async () => {
+            const {wrapper} = await mountSearchPage({}, 'grid')
+            const vm = wrapper.vm as any
+            vm.openSettingsPanel('settings')
+            await flushPromises()
+
+            const select: any = wrapper.findComponent('[data-test="page-size-select"]')
+            expect(select.exists()).toBe(true)
+            select.vm.$emit('update:modelValue', 50)
+            await flushPromises()
+
+            expect(vm.pageSize).toBe(50)
+        })
+    })
+
     describe('settings panel default tab (UX Critical #1)', () => {
         it('opens Settings tab in grid view (includes children + filter visibility)', async () => {
             // Settings tab now has include-children and filter visibility controls
@@ -630,7 +671,7 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         // Random used to reshuffle on every request, so paging was hidden and only a Shuffle
         // button was offered. With a seed, pages of one random order are stable, so the pager
         // is shown again and Shuffle stays as the re-roll.
-        it('shows v-pagination and the Shuffle re-roll when ordering is random', async () => {
+        it('shows the paging bar and the Shuffle re-roll when ordering is random', async () => {
             apiMock.apiRecipeList = vi.fn().mockResolvedValue({
                 results: [{id: 1, name: 'Test', image: null, keywords: []}],
                 count: 100,
@@ -639,11 +680,21 @@ describe('SearchPage (Phase 3 rewrite)', () => {
             })
             const {wrapper} = await mountSearchPage({ordering: 'random'})
             await flushPromises()
-            expect(wrapper.find('.v-pagination').exists()).toBe(true)
+            expect(wrapper.find('[data-test="pagination-bar"]').exists()).toBe(true)
             expect(wrapper.text()).toContain('Shuffle')
         })
 
-        it('shows v-pagination for non-random ordering', async () => {
+        // a bar sticks only inside its parent: wrapped in a row of its own it had no room to stick, and sat below the fold
+        it('has the paging bar beside the page column, so it can stay at the bottom of the screen', async () => {
+            apiMock.apiRecipeList = vi.fn().mockResolvedValue({results: [{id: 1, name: 'Test', image: null, keywords: []}], count: 100, next: null, previous: null})
+            const {wrapper} = await mountSearchPage({ordering: '-lastcooked'})
+            await flushPromises()
+            const bar = wrapper.get('[data-test="pagination-bar"]').element.closest('.chrome-bar')!
+            // outside the page's column too, so it runs edge to edge
+            expect(bar.closest('.v-container')).toBeNull()
+        })
+
+        it('shows the paging bar for non-random ordering', async () => {
             // Need at least 1 result for pagination to render at all
             apiMock.apiRecipeList = vi.fn().mockResolvedValue({
                 results: [{id: 1, name: 'Test', image: null, keywords: []}],
@@ -653,7 +704,26 @@ describe('SearchPage (Phase 3 rewrite)', () => {
             })
             const {wrapper} = await mountSearchPage({ordering: '-lastcooked'})
             await flushPromises()
-            expect(wrapper.find('.v-pagination').exists()).toBe(true)
+            expect(wrapper.find('[data-test="pagination-bar"]').exists()).toBe(true)
+        })
+
+        // the paging bar is first, previous, the range of the items on the page and their total, next, last: no page numbers
+        it('shows the range of the page and pages forward through the bar', async () => {
+            apiMock.apiRecipeList = vi.fn().mockResolvedValue({
+                results: [{id: 1, name: 'Test', image: null, keywords: []}],
+                count: 100,
+                next: null,
+                previous: null,
+            })
+            const {wrapper} = await mountSearchPage({ordering: '-lastcooked'})
+            await flushPromises()
+            expect(wrapper.get('[data-test="page-range"]').text()).toBe('1-25 / 100')
+
+            await wrapper.get('[data-test="page-next"]').trigger('click')
+            await flushPromises()
+
+            const calls = (apiMock.apiRecipeList as any).mock.calls
+            expect(calls[calls.length - 1][0].page).toBe(2)
         })
     })
 

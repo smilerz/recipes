@@ -12,152 +12,154 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <v-tabs v-model="tab" :disabled="loading" grow>
+            <tab-strip v-model="tab" :loading="loading">
                 <v-tab value="recipe">{{ $t('Recipe') }}</v-tab>
                 <v-tab value="steps">{{ $t('Steps') }}</v-tab>
                 <v-tab value="properties" :disabled="!isUpdate()">{{ $t('Properties') }}</v-tab>
                 <v-tab value="settings" :disabled="!isUpdate()">{{ $t('Miscellaneous') }}</v-tab>
-            </v-tabs>
+            </tab-strip>
         </template>
-        <v-card-text v-if="!isSpaceAtRecipeLimit(useUserPreferenceStore().activeSpace)">
-            <v-tabs-window v-model="tab">
-                <v-tabs-window-item value="recipe">
+        <template #body>
+            <v-card-text v-if="!isSpaceAtRecipeLimit(useUserPreferenceStore().activeSpace)">
+                <v-tabs-window v-model="tab">
+                    <v-tabs-window-item value="recipe">
 
-                    <v-form :disabled="loading">
-                        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                        <v-textarea :label="$t('Description')" v-model="editingObj.description" clearable counter="512" maxlength="512" rows="2" auto-grow></v-textarea>
+                        <v-form :disabled="loading">
+                            <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+                            <v-textarea :label="$t('Description')" v-model="editingObj.description" clearable counter="512" maxlength="512" rows="2" auto-grow></v-textarea>
 
-                        <recipe-image-editor v-if="isUpdate()" :recipe-id="editingObj.id!" :source-url="editingObj.sourceUrl" v-model:images="editingObj.images" />
+                            <recipe-image-editor v-if="isUpdate()" :recipe-id="editingObj.id!" :source-url="editingObj.sourceUrl" v-model:images="editingObj.images" />
 
-                        <model-select :label="$t('Keywords')" mode="tags" v-model="editingObj.keywords" model="Keyword" allow-create></model-select>
-                        <v-row density="compact">
-                            <v-col cols="12" md="6">
-                                <v-number-input :label="$t('WaitingTime')" v-model="editingObj.waitingTime" :step="5"></v-number-input>
-                            </v-col>
-                            <v-col cols="12" md="6">
-                                <v-number-input :label="$t('WorkingTime')" v-model="editingObj.workingTime" :step="5"></v-number-input>
-                            </v-col>
-                            <v-col cols="12" md="6">
-                                <v-number-input :label="$t('Servings')" v-model="editingObj.servings" :min="1">
-                                    <template #append-inner>
-                                        <v-btn icon variant="plain">
-                                            <v-icon icon="fa-solid fa-sort-numeric-up"></v-icon>
-                                            <number-scaler-dialog :number="editingObj.servings" @confirm="scaleRecipe" :text="$t('ScaleRecipeHelp')"></number-scaler-dialog>
-                                        </v-btn>
-                                    </template>
-                                </v-number-input>
-                            </v-col>
-                            <v-col cols="12" md="6">
-                                <v-text-field :label="$t('ServingsText')" v-model="editingObj.servingsText" clearable></v-text-field>
-                            </v-col>
-                            <v-col cols="12">
-                                <closable-help-alert :text="$t('ScalingHelp')"></closable-help-alert>
-                            </v-col>
-                            <v-col cols="12" md="6">
-                                <v-number-input :label="$t('Diameter')" v-model="editingObj.diameter"></v-number-input>
-                            </v-col>
-                            <v-col cols="12" md="6">
-                                <v-text-field :label="$t('DiameterUnit')" v-model="editingObj.diameterText"></v-text-field>
-                            </v-col>
-                        </v-row>
+                            <model-select :label="$t('Keywords')" mode="tags" v-model="editingObj.keywords" model="Keyword" allow-create></model-select>
+                            <v-row density="compact">
+                                <v-col cols="12" md="6">
+                                    <v-number-input :label="$t('WaitingTime')" v-model="editingObj.waitingTime" :step="5"></v-number-input>
+                                </v-col>
+                                <v-col cols="12" md="6">
+                                    <v-number-input :label="$t('WorkingTime')" v-model="editingObj.workingTime" :step="5"></v-number-input>
+                                </v-col>
+                                <v-col cols="12" md="6">
+                                    <v-number-input :label="$t('Servings')" v-model="editingObj.servings" :min="1">
+                                        <template #append-inner>
+                                            <v-btn icon variant="plain">
+                                                <v-icon icon="fa-solid fa-sort-numeric-up"></v-icon>
+                                                <number-scaler-dialog :number="editingObj.servings" @confirm="scaleRecipe" :text="$t('ScaleRecipeHelp')"></number-scaler-dialog>
+                                            </v-btn>
+                                        </template>
+                                    </v-number-input>
+                                </v-col>
+                                <v-col cols="12" md="6">
+                                    <v-text-field :label="$t('ServingsText')" v-model="editingObj.servingsText" clearable></v-text-field>
+                                </v-col>
+                                <v-col cols="12">
+                                    <closable-help-alert :text="$t('ScalingHelp')"></closable-help-alert>
+                                </v-col>
+                                <v-col cols="12" md="6">
+                                    <v-number-input :label="$t('Diameter')" v-model="editingObj.diameter"></v-number-input>
+                                </v-col>
+                                <v-col cols="12" md="6">
+                                    <v-text-field :label="$t('DiameterUnit')" v-model="editingObj.diameterText"></v-text-field>
+                                </v-col>
+                            </v-row>
 
-                        <!--                        <closable-help-alert :text="$t('RecipeStepsHelp')" :action-text="$t('Steps')" @click="tab='steps'"></closable-help-alert>-->
-                        <v-btn @click="tab='steps'" class="float-right" variant="tonal" append-icon="fa-solid fa-arrow-right">{{ $t('Steps') }}</v-btn>
-                    </v-form>
+                            <!--                        <closable-help-alert :text="$t('RecipeStepsHelp')" :action-text="$t('Steps')" @click="tab='steps'"></closable-help-alert>-->
+                            <v-btn @click="tab='steps'" class="float-right" variant="tonal" append-icon="fa-solid fa-arrow-right">{{ $t('Steps') }}</v-btn>
+                        </v-form>
 
-                </v-tabs-window-item>
-                <v-tabs-window-item value="steps">
-                    <v-row>
-                        <v-col>
-                            <v-btn-group density="compact" divided border>
-
-                                <v-btn prepend-icon="fa-solid fa-maximize" @click="handleSplitAllSteps" :disabled="editingObj.steps.length < 1"><span
-                                    v-if="!mobile">{{ $t('Split') }}</span></v-btn>
-                                <v-btn prepend-icon="fa-solid fa-minimize" @click="editingObj.steps = handleMergeAllSteps()" :disabled="editingObj.steps.length < 2"><span
-                                    v-if="!mobile">{{ $t('Merge') }}</span></v-btn>
-                                <ai-action-button :text="$t('Auto_Sort')" prepend-icon="$ai" :loading="aiStepSortLoading" @selected="aiStepSort"
-                                                  :disabled="editingObj.steps.length < 1"></ai-action-button>
-                            </v-btn-group>
-
-
-                        </v-col>
-                    </v-row>
-
-                    <v-form :disabled="loading">
-                        <v-row v-if="editingObj.steps.length == 0">
-                            <v-col class="text-center">
-                                <v-btn data-test="add-first-step-button" icon="$create" variant="outlined" size="x-small" @click="addStep()"></v-btn>
-                            </v-col>
-                        </v-row>
-
-                        <v-row v-for="(s,i ) in editingObj.steps" :key="s.id" density="compact">
+                    </v-tabs-window-item>
+                    <v-tabs-window-item value="steps">
+                        <v-row>
                             <v-col>
-                                <step-editor v-model="editingObj.steps[i]" v-model:recipe="editingObj" :step-index="i" @delete="deleteStepAtIndex(i)"
-                                             @move="dialogStepManager = true"></step-editor>
+                                <v-btn-group density="compact" divided border>
 
-                                <div class="text-center mt-2">
-                                    <v-btn icon="$create" variant="outlined" size="x-small" @click="addStep(i+1)"></v-btn>
-                                    <v-btn icon="fa-solid fa-down-left-and-up-right-to-center" style="transform: rotate(135deg)" variant="outlined" size="x-small" class="ms-2"
-                                           @click="mergeStep(s, editingObj.steps[i+1]); editingObj.steps.splice(i+1,1)" v-if="editingObj.steps.length > i + 1"
-                                    ></v-btn>
-                                    <v-btn icon="fa-solid fa-arrow-down-1-9" variant="outlined" size="x-small" class="ms-2" @click="dialogStepManager = true"
-                                           :disabled="editingObj.steps.length < 2"></v-btn>
-                                </div>
+                                    <v-btn prepend-icon="fa-solid fa-maximize" @click="handleSplitAllSteps" :disabled="editingObj.steps.length < 1"><span
+                                        v-if="!mobile">{{ $t('Split') }}</span></v-btn>
+                                    <v-btn prepend-icon="fa-solid fa-minimize" @click="editingObj.steps = handleMergeAllSteps()" :disabled="editingObj.steps.length < 2"><span
+                                        v-if="!mobile">{{ $t('Merge') }}</span></v-btn>
+                                    <ai-action-button :text="$t('Auto_Sort')" prepend-icon="$ai" :loading="aiStepSortLoading" @selected="aiStepSort"
+                                                      :disabled="editingObj.steps.length < 1"></ai-action-button>
+                                </v-btn-group>
+
+
                             </v-col>
                         </v-row>
-                    </v-form>
-                </v-tabs-window-item>
-                <v-tabs-window-item value="properties">
-                    <v-form :disabled="loading">
-                        <closable-help-alert :text="$t('PropertiesFoodHelp')"></closable-help-alert>
-                        <properties-editor v-model="editingObj" :amount-for="$t('Serving')"></properties-editor>
 
-                        <!-- TODO remove once append to body for model select is working properly -->
-                        <v-spacer style="margin-top: 100px;"></v-spacer>
-                    </v-form>
-                </v-tabs-window-item>
-                <v-tabs-window-item value="settings">
-                    <v-form :disabled="loading">
-                        <v-checkbox :label="$t('show_ingredient_overview')"
-                                    v-model="editingObj.showIngredientOverview"></v-checkbox>
+                        <v-form :disabled="loading">
+                            <v-row v-if="editingObj.steps.length == 0">
+                                <v-col class="text-center">
+                                    <v-btn :aria-label="$t('Add')" :title="$t('Add')" data-test="add-first-step-button" icon="$create" variant="outlined" size="x-small" @click="addStep()"></v-btn>
+                                </v-col>
+                            </v-row>
 
-                        <v-text-field :label="$t('Imported_From')" v-model="editingObj.sourceUrl"></v-text-field>
-                        <v-checkbox :label="$t('Private_Recipe')" persistent-hint :hint="$t('Private_Recipe_Help')" v-model="editingObj._private"></v-checkbox>
-                        <model-select mode="tags" model="User" :label="$t('Share')" persistent-hint v-model="editingObj.shared"
-                                      v-if="editingObj._private"></model-select>
+                            <v-row v-for="(s,i ) in editingObj.steps" :key="s.id" density="compact">
+                                <v-col>
+                                    <step-editor v-model="editingObj.steps[i]" v-model:recipe="editingObj" :step-index="i" @delete="deleteStepAtIndex(i)"
+                                                 @move="dialogStepManager = true"></step-editor>
 
-                        <div class="mt-2" v-if="editingObj.filePath">
-                            {{ $t('ExternalRecipe') }}
-                            <v-text-field readonly v-model="editingObj.filePath"></v-text-field>
+                                    <div class="text-center mt-2">
+                                        <v-btn :aria-label="$t('Add')" :title="$t('Add')" icon="$create" variant="outlined" size="x-small" @click="addStep(i+1)"></v-btn>
+                                        <v-btn :aria-label="$t('Merge')" :title="$t('Merge')" icon="fa-solid fa-down-left-and-up-right-to-center" style="transform: rotate(135deg)" variant="outlined" size="x-small" class="ms-2"
+                                               @click="mergeStep(s, editingObj.steps[i+1]); editingObj.steps.splice(i+1,1)" v-if="editingObj.steps.length > i + 1"
+                                        ></v-btn>
+                                        <v-btn :aria-label="$t('Steps')" :title="$t('Steps')" icon="fa-solid fa-arrow-down-1-9" variant="outlined" size="x-small" class="ms-2" @click="dialogStepManager = true"
+                                               :disabled="editingObj.steps.length < 2"></v-btn>
+                                    </div>
+                                </v-col>
+                            </v-row>
+                        </v-form>
+                    </v-tabs-window-item>
+                    <v-tabs-window-item value="properties">
+                        <v-form :disabled="loading">
+                            <closable-help-alert :text="$t('PropertiesFoodHelp')"></closable-help-alert>
+                            <properties-editor v-model="editingObj" :amount-for="$t('Serving')"></properties-editor>
 
-                            <v-btn prepend-icon="$delete" color="error" :loading="loading" @click="confirmDeleteExternalFile()">{{ $t('delete_title', {type: $t('ExternalRecipe')}) }}
-                            </v-btn>
-                            <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
-                        </div>
+                            <!-- TODO remove once append to body for model select is working properly -->
+                            <v-spacer style="margin-top: 100px;"></v-spacer>
+                        </v-form>
+                    </v-tabs-window-item>
+                    <v-tabs-window-item value="settings">
+                        <v-form :disabled="loading">
+                            <v-checkbox :label="$t('show_ingredient_overview')"
+                                        v-model="editingObj.showIngredientOverview"></v-checkbox>
 
-                        <template v-if="isUpdate()">
-                            <v-divider class="my-4"></v-divider>
-                            <v-label>{{ $t('Create Food') }}</v-label>
-                            <div v-if="linkedFood" class="text-body-2 mt-1" data-test="linked-food-message">
-                                {{ $t('RecipeTrackedAsFood', {name: linkedFood.name}) }}
-                            </div>
-                            <template v-else>
-                                <v-text-field :label="$t('Name')" density="compact" v-model="createFoodName" data-test="create-food-name"></v-text-field>
-                                <v-btn color="create" prepend-icon="$create" :loading="creatingFood" @click="createFoodFromRecipe" data-test="create-food-button">
-                                    {{ $t('Create Food') }}
+                            <v-text-field :label="$t('Imported_From')" v-model="editingObj.sourceUrl"></v-text-field>
+                            <v-checkbox :label="$t('Private_Recipe')" persistent-hint :hint="$t('Private_Recipe_Help')" v-model="editingObj._private"></v-checkbox>
+                            <model-select mode="tags" model="User" :label="$t('Share')" persistent-hint v-model="editingObj.shared"
+                                          v-if="editingObj._private"></model-select>
+
+                            <div class="mt-2" v-if="editingObj.filePath">
+                                {{ $t('ExternalRecipe') }}
+                                <v-text-field readonly v-model="editingObj.filePath"></v-text-field>
+
+                                <v-btn prepend-icon="$delete" color="error" :loading="loading" @click="confirmDeleteExternalFile()">{{ $t('delete_title', {type: $t('ExternalRecipe')}) }}
                                 </v-btn>
-                                <div class="text-caption text-medium-emphasis mt-1">{{ $t('create_food_desc') }}</div>
-                            </template>
-                        </template>
+                                <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
+                            </div>
 
-                    </v-form>
-                </v-tabs-window-item>
-            </v-tabs-window>
-        </v-card-text>
+                            <template v-if="isUpdate()">
+                                <v-divider class="my-4"></v-divider>
+                                <v-label>{{ $t('Create Food') }}</v-label>
+                                <div v-if="linkedFood" class="text-body-medium mt-1" data-test="linked-food-message">
+                                    {{ $t('RecipeTrackedAsFood', {name: linkedFood.name}) }}
+                                </div>
+                                <template v-else>
+                                    <v-text-field :label="$t('Name')" density="compact" v-model="createFoodName" data-test="create-food-name"></v-text-field>
+                                    <v-btn color="success" prepend-icon="$create" :loading="creatingFood" @click="createFoodFromRecipe" data-test="create-food-button">
+                                        {{ $t('Create Food') }}
+                                    </v-btn>
+                                    <div class="text-body-small text-medium-emphasis mt-1">{{ $t('create_food_desc') }}</div>
+                                </template>
+                            </template>
+
+                        </v-form>
+                    </v-tabs-window-item>
+                </v-tabs-window>
+            </v-card-text>
+        </template>
         <v-card-text v-if="isSpaceAtRecipeLimit(useUserPreferenceStore().activeSpace)">
             <v-alert color="warning" icon="fa-solid fa-triangle-exclamation">
                 {{ $t('SpaceLimitReached') }}
-                <v-btn color="success" variant="flat" :to="{name: 'SpaceSettings'}">{{ $t('SpaceSettings') }}</v-btn>
+                <v-btn color="primary" variant="flat" :to="{name: 'SpaceSettings'}">{{ $t('SpaceSettings') }}</v-btn>
             </v-alert>
         </v-card-text>
     </model-editor-base>
@@ -185,6 +187,7 @@
 import {onMounted, PropType, ref, watch} from "vue";
 import {ApiApi, Food, Ingredient, Recipe, Step} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
+import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import StepEditor from "@/components/inputs/StepEditor.vue";

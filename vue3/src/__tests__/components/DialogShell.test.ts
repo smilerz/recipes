@@ -5,7 +5,7 @@
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {h} from 'vue'
-import {mount} from '@vue/test-utils'
+import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {setTestDisplay} from '../testDisplay'
@@ -21,13 +21,13 @@ function mountShell(props: Record<string, unknown> = {}, attrs: Record<string, u
         slots: {default: () => h('p', {class: 'body-content'}, 'the body'), ...slots},
         attachTo: document.body,
         global: {
-            plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})],
-            stubs: {VDialog: VDialogStub},
+            plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More', Cancel: 'Cancel', Close: 'Close'}}, missingWarn: false, fallbackWarn: false})],
+            stubs: {VDialog: VDialogStub, VBottomSheet: {inheritAttrs: false, template: '<div class="sheet-stub" v-bind="$attrs"><slot /></div>'}},
         },
     })
 }
 
-const actions = {actions: () => [h('button', {class: 'cancel'}, 'Cancel'), h('button', {class: 'save'}, 'Save')]}
+const actions = {actions: () => [h('button', {class: 'save'}, 'Save')]}
 
 beforeEach(() => {
     setTestDisplay({mobileBreakpoint: 9999})
@@ -43,6 +43,16 @@ describe('DialogShell', () => {
         expect(header.text()).toContain('Editing 3 Foods')
         expect(header.find('button').exists()).toBe(true)
     })
+
+    // header and footer go together; a header with only its title and close button goes nowhere by itself
+    it.each([['with a footer', actions, undefined, true], ['with only a title', {}, undefined, false], ['switched off', actions, false, false], ['switched on', {}, true, true]])(
+        'on a phone %s: its bars step aside: %#', async (_name, slots, peek, away) => {
+            const w = mountShell({peek}, {}, slots as Record<string, unknown>)
+            adoptScroller(w.get('.v-card').element as HTMLElement)
+            await flushPromises()
+            await scrollTo(200)
+            expect(w.get('.chrome-bar--top').classes().includes('chrome-bar--collapsed')).toBe(away)
+        })
 
     it('puts what it is given as content in the body of the card', () => {
         const w = mountShell()
@@ -143,5 +153,137 @@ describe('DialogShell', () => {
         expect(w.get('.chrome-bar--top').classes()).toContain('chrome-bar--collapsed')
         expect(w.get('.chrome-bar--top').find('.my-toolbar').exists()).toBe(true)
     })
-})
 
+    // a sheet can be swiped away by the handle at its top; a short drag springs back
+    it.each([[150, [[false]]], [50, undefined]])('closes a sheet dragged down by its handle %ipx', async (distance, closed) => {
+        const w = mountShell({sheet: true})
+        const handle = w.get('[data-test="sheet-handle"]')
+        await handle.trigger('touchstart', {touches: [{clientY: 100}]})
+        await handle.trigger('touchmove', {touches: [{clientY: 100 + distance}]})
+        await handle.trigger('touchend')
+        expect(w.emitted('update:modelValue')).toEqual(closed)
+    })
+
+    it('has no drag handle on a dialog', () => {
+        expect(mountShell().find('[data-test="sheet-handle"]').exists()).toBe(false)
+    })
+
+    // a bottom sheet is a dialog that slides up from the bottom: the same header, body and footer, the same scroll behaviour
+    it('can be a bottom sheet, with the same header, body and footer', () => {
+        const w = mountShell({sheet: true}, {}, actions)
+
+        expect(w.find('.dialog-stub').exists()).toBe(false)
+        expect(w.get('.sheet-stub .chrome-bar--top').text()).toContain('Batch edit')
+        expect(w.get('.sheet-stub .v-card-text .body-content').text()).toBe('the body')
+        expect(w.find('.sheet-stub .chrome-bar--bottom .save').exists()).toBe(true)
+    })
+
+    it('is a dialog unless it is told it is a sheet', () => {
+        const w = mountShell()
+
+        expect(w.find('.sheet-stub').exists()).toBe(false)
+        expect(w.find('.dialog-stub').exists()).toBe(true)
+    })
+
+    // the way out of a dialog is one neutral button the shell draws, so no dialog writes (and styles) its own
+    describe('dismiss button', () => {
+        const footerButtons = (w: ReturnType<typeof mountShell>) => w.get('.chrome-bar--bottom .v-card-actions').findAll('button').map(b => b.text())
+
+        it('is a Cancel beside the actions, before them', () => {
+            expect(footerButtons(mountShell({}, {}, actions))).toEqual(['Cancel', 'Save'])
+        })
+
+        it('closes the dialog and does nothing else', async () => {
+            const w = mountShell({}, {}, actions)
+
+            await w.get('.chrome-bar--bottom .dialog-dismiss').trigger('click')
+
+            expect(w.emitted('update:modelValue')?.at(-1)).toEqual([false])
+        })
+
+        it('is a Close where nothing is pending, with or without actions, and is then the footer on its own', () => {
+            expect(footerButtons(mountShell({dismiss: 'close'}))).toEqual(['Close'])
+            expect(footerButtons(mountShell({dismiss: 'close'}, {}, actions))).toEqual(['Close', 'Save'])
+        })
+
+        it('can be left out, for a dialog that has its own way out', () => {
+            expect(footerButtons(mountShell({dismiss: 'none'}, {}, actions))).toEqual(['Save'])
+            expect(mountShell({dismiss: 'none'}).find('.chrome-bar--bottom').exists()).toBe(false)
+        })
+
+        it('has no footer for a dialog without actions, as before', () => {
+            expect(mountShell().find('.chrome-bar--bottom').exists()).toBe(false)
+        })
+
+        it('puts what the actions-start slot holds at the far left, before the dismiss button', () => {
+            const w = mountShell({}, {}, {...actions, 'actions-start': () => h('button', {class: 'reset'}, 'Reset')})
+
+            expect(footerButtons(w)).toEqual(['Reset', 'Cancel', 'Save'])
+        })
+
+        it('is neutral, not coloured like an action', () => {
+            const classes = mountShell({}, {}, actions).get('.dialog-dismiss').classes()
+
+            expect(classes).toContain('v-btn--variant-tonal')
+            expect(classes.some(c => /^text-(save|create|edit|delete|cancel)$/.test(c))).toBe(false)
+        })
+    })
+
+    // typed input is not lost by a stray click: every way out asks first, as an editor does
+    describe('unsaved input (dirty)', () => {
+        const closeCalls = (w: ReturnType<typeof mountShell>) => (w.emitted('update:modelValue') ?? []).filter(e => e[0] === false)
+        const askedToDiscard = (w: ReturnType<typeof mountShell>) => w.findComponent({name: 'ActionConfirmDialog'}).exists()
+
+        it('closes at once when nothing was typed, as before', async () => {
+            const w = mountShell({dirty: false}, {}, actions)
+            await w.get('.chrome-bar--bottom .dialog-dismiss').trigger('click')
+            expect(closeCalls(w)).toHaveLength(1)
+        })
+
+        it('asks before the Cancel button closes a dialog with unsaved input, and stays open meanwhile', async () => {
+            const w = mountShell({dirty: true}, {}, actions)
+            await w.get('.chrome-bar--bottom .dialog-dismiss').trigger('click')
+            expect(askedToDiscard(w)).toBe(true)
+            expect(closeCalls(w)).toHaveLength(0)
+        })
+
+        it('asks before the header close button closes it, too', async () => {
+            const w = mountShell({dirty: true}, {}, actions)
+            await w.get('.chrome-bar--top button').trigger('click')
+            expect(closeCalls(w)).toHaveLength(0)
+            expect(askedToDiscard(w)).toBe(true)
+        })
+
+        it('asks when the dialog itself asks to close (a click outside, Escape)', async () => {
+            const w = mountShell({dirty: true}, {}, actions)
+            w.findComponent(VDialogStub).vm.$emit('update:modelValue', false)
+            await w.vm.$nextTick()
+            expect(closeCalls(w)).toHaveLength(0)
+            expect(askedToDiscard(w)).toBe(true)
+        })
+
+        // a date field only takes what was typed when it is left: Escape from inside it must not close over that text
+        it('lets the focused field commit what was typed before deciding whether there is something to lose', async () => {
+            const w = mountShell({dirty: false}, {}, {...actions, default: '<input data-test="field"/>'})
+            document.body.appendChild(w.element)
+            const field = w.get('[data-test="field"]').element as HTMLInputElement
+            field.addEventListener('blur', () => { void w.setProps({dirty: true}) })
+            field.focus()
+
+            w.findComponent(VDialogStub).vm.$emit('update:modelValue', false)
+            await flushPromises()
+
+            expect(closeCalls(w)).toHaveLength(0)
+            expect(askedToDiscard(w)).toBe(true)
+            w.unmount()
+        })
+
+        it('closes once the discard is confirmed', async () => {
+            const w = mountShell({dirty: true}, {}, actions)
+            await w.get('.chrome-bar--bottom .dialog-dismiss').trigger('click')
+            ;(w.findComponent({name: 'ActionConfirmDialog'}).vm as any).confirm()
+            await w.vm.$nextTick()
+            expect(closeCalls(w)).toHaveLength(1)
+        })
+    })
+})

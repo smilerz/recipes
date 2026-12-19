@@ -11,13 +11,13 @@
                 <v-icon icon="$menu"></v-icon>
                 <v-menu activator="parent">
                     <v-list>
-                        <v-list-item prepend-icon="fas fa-plus-circle" @click="showName = true" v-if="!showName && (step.name == null || step.name == '')">{{
+                        <v-list-item prepend-icon="$create" @click="showName = true" v-if="!showName && (step.name == null || step.name == '')">{{
                                 $t('Name')
                             }}
                         </v-list-item>
-                        <v-list-item prepend-icon="fas fa-plus-circle" @click="showTime = true" v-if="!showTime && step.time == 0">{{ $t('Time') }}</v-list-item>
-                        <v-list-item prepend-icon="fas fa-plus-circle" @click="showFile = true" v-if="!showFile &&  step.file == null">{{ $t('File') }}</v-list-item>
-                        <v-list-item prepend-icon="fas fa-plus-circle" @click="showRecipe = true" v-if="!showRecipe && step.stepRecipe == null">{{ $t('Recipe') }}</v-list-item>
+                        <v-list-item prepend-icon="$create" @click="showTime = true" v-if="!showTime && step.time == 0">{{ $t('Time') }}</v-list-item>
+                        <v-list-item prepend-icon="$create" @click="showFile = true" v-if="!showFile &&  step.file == null">{{ $t('File') }}</v-list-item>
+                        <v-list-item prepend-icon="$create" @click="showRecipe = true" v-if="!showRecipe && step.stepRecipe == null">{{ $t('Recipe') }}</v-list-item>
 
                         <v-list-item>
                             <v-switch v-model="step.showIngredientsTable" :label="$t('ShowIngredients')" hide-details></v-switch>
@@ -29,7 +29,7 @@
                             {{ $t('Move') }}
                         </v-list-item>
 
-                        <v-list-item prepend-icon="$delete" @click="emit('delete')">{{ $t('Delete') }}</v-list-item>
+                        <v-list-item prepend-icon="$delete" @click="emit('delete')" class="text-error">{{ $t('Delete') }}</v-list-item>
                     </v-list>
                 </v-menu>
             </v-btn>
@@ -113,7 +113,7 @@
                                                         <v-list-item @click="editingIngredientIndex = index; dialogIngredientSorter = true" prepend-icon="fa-solid fa-sort">
                                                             {{ $t('Move') }}
                                                         </v-list-item>
-                                                        <v-list-item @click="step.ingredients.splice(index, 1)" prepend-icon="$delete">{{ $t('Delete') }}</v-list-item>
+                                                        <v-list-item @click="step.ingredients.splice(index, 1)" prepend-icon="$delete" class="text-error">{{ $t('Delete') }}</v-list-item>
                                                     </v-list>
                                                 </v-menu>
                                             </v-btn>
@@ -138,8 +138,8 @@
                     </v-list>
 
                     <div class="text-center mt-2">
-                        <v-btn icon="$create" variant="outlined" size="x-small" @click="insertAndFocusIngredient()"></v-btn>
-                        <v-btn icon="fa-solid fa-clipboard-list" variant="outlined" size="x-small" class="ms-2" @click="dialogIngredientParser = true"></v-btn>
+                        <v-btn :aria-label="$t('Add')" :title="$t('Add')" icon="$create" variant="outlined" size="x-small" @click="insertAndFocusIngredient()"></v-btn>
+                        <v-btn :aria-label="$t('paste_ingredients')" :title="$t('paste_ingredients')" icon="fa-solid fa-clipboard-list" variant="outlined" size="x-small" class="ms-2" @click="dialogIngredientParser = true"></v-btn>
                     </div>
 
                 </v-col>
@@ -170,7 +170,7 @@
         :max-width="(mobile) ? '100vw': '75vw'"
         :fullscreen="mobile">
         <v-card>
-            <v-closable-card-title :title="$t('Instructions')" v-model="dialogMarkdownEditor"></v-closable-card-title>
+            <v-closable-card-title scroll-aware :title="$t('Instructions')" v-model="dialogMarkdownEditor"></v-closable-card-title>
             <step-markdown-editor class="h-100" v-model="step"></step-markdown-editor>
             <v-card-actions v-if="!mobile">
                 <v-btn @click="dialogMarkdownEditor = false">{{ $t('Close') }}</v-btn>
@@ -178,21 +178,20 @@
         </v-card>
     </v-dialog>
 
-    <dialog-shell v-model="dialogIngredientParser" :max-width="(mobile) ? '100vw': '75vw'" :fullscreen="mobile" :title="$t('Ingredients')" :loading="ingredientParserLoading">
+    <dialog-shell v-model="dialogIngredientParser" :max-width="(mobile) ? '100vw': '75vw'" :fullscreen="mobile" :title="$t('paste_ingredients')" :loading="ingredientParserLoading">
         <v-textarea v-model="ingredientTextInput" :placeholder="$t('paste_ingredients_placeholder')"></v-textarea>
 
         <template #actions>
-            <v-btn @click="parseAndInsertIngredients()" color="save" :loading="ingredientParserLoading">{{ $t('Add') }}</v-btn>
+            <v-btn @click="parseAndInsertIngredients()" color="success" :loading="ingredientParserLoading">{{ $t('Add') }}</v-btn>
         </template>
     </dialog-shell>
 
     <step-ingredient-sorter-dialog :step-index="props.stepIndex" v-model:step="step" v-model:recipe="recipe" v-model="dialogIngredientSorter"
                                    :ingredient-index="editingIngredientIndex"></step-ingredient-sorter-dialog>
 
-    <v-bottom-sheet v-model="dialogIngredientEditor">
-        <v-card v-if="editingIngredientIndex >= 0">
-            <v-closable-card-title :title="$t('Ingredient Editor')" v-model="dialogIngredientEditor"></v-closable-card-title>
-            <v-card-text>
+    <!-- the ingredient editor: a bottom sheet with the dialog shell's header, body and footer, which follow the scroll like the dialogs' do -->
+    <dialog-shell v-model="dialogIngredientEditor" sheet :title="$t('Ingredient Editor')">
+        <template v-if="editingIngredientIndex >= 0">
                 <v-form>
                     <v-text-field :label="$t('Original_Text')" readonly v-model="step.ingredients[editingIngredientIndex].originalText"
                                   v-if="step.ingredients[editingIngredientIndex].originalText"></v-text-field>
@@ -222,15 +221,15 @@
                     ></v-checkbox>
                 </v-form>
                 <v-btn color="info" class="mt-2" @click="dialogIngredientEditor = false; dialogIngredientSorter = true" prepend-icon="fa-solid fa-sort">{{ $t('Move') }}</v-btn>
-            </v-card-text>
-            <v-card-actions>
-                <v-btn @click="dialogIngredientEditor = false; deleteIngredientAtIndex(editingIngredientIndex); editingIngredientIndex = -1" color="delete" prepend-icon="$delete">
+        </template>
+
+        <template #actions v-if="editingIngredientIndex >= 0">
+                <v-btn @click="dialogIngredientEditor = false; deleteIngredientAtIndex(editingIngredientIndex); editingIngredientIndex = -1" color="error" prepend-icon="$delete">
                     {{ $t('Delete') }}
                 </v-btn>
-                <v-btn @click="dialogIngredientEditor = false" color="save" prepend-icon="$save">{{ $t('Save') }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-bottom-sheet>
+                <v-btn @click="dialogIngredientEditor = false" color="success" prepend-icon="$save">{{ $t('Save') }}</v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">

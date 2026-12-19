@@ -7,7 +7,7 @@ const STUBS = {
     ModelSelect: {name: 'ModelSelect', props: ['modelValue', 'model'], emits: ['update:modelValue'], template: '<div class="stub-model-select"/>'},
 }
 
-describe('PantryFields — Food, Location and Add on one line', () => {
+describe('PantryFields — Food and Location on one line', () => {
     const originalWidth = window.innerWidth
     afterEach(() => {
         window.innerWidth = originalWidth
@@ -49,23 +49,14 @@ describe('PantryFields — Food, Location and Add on one line', () => {
         expect(w.emitted('update:inventoryLocation')).toEqual([[{id: 4, name: 'Fridge'}]])
     })
 
-    it('ends the line with Add, which tells the page to add', async () => {
-        const w = mountFields()
-        const add = w.element.lastElementChild as HTMLElement
-
-        expect(add.getAttribute('data-test')).toBe('pantry-add')
-        await w.find('[data-test="pantry-add"]').trigger('click')
-        expect(w.emitted('add')).toHaveLength(1)
+    // the page's + adds (and quick-adds a filtered food): the pickers have no Add of their own
+    it('has no Add button', () => {
+        expect(mountFields({}, 1400).find('[data-test="pantry-add"]').exists()).toBe(false)
+        expect(mountFields({}, 600).find('[data-test="pantry-add"]').exists()).toBe(false)
     })
 
-    it('labels Add on desktop', () => {
-        expect(mountFields({}, 1400).find('[data-test="pantry-add"]').text()).toContain('Add')
-    })
-
-    it('shows Add as an icon on a phone, still labelled for screen readers', () => {
-        const add = mountFields({}, 600).find('[data-test="pantry-add"]')
-
-        expect(add.attributes('aria-label')).toBe('Add')
-        expect(add.text()).toBe('')
+    it('is a narrow bar on desktop and the full width on a phone', () => {
+        expect((mountFields({}, 1400).element as HTMLElement).style.maxWidth).toBe('560px')
+        expect((mountFields({}, 600).element as HTMLElement).style.maxWidth).toBe('')
     })
 })

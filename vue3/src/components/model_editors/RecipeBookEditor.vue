@@ -12,60 +12,73 @@
         :editing-object="editingObj">
 
         <template #toolbar>
-            <v-tabs v-model="tab" :disabled="loading" grow>
+            <tab-strip v-model="tab" :loading="loading">
                 <v-tab value="book">{{ $t('Book') }}</v-tab>
                 <v-tab value="recipes" :disabled="!isUpdate()">{{ $t('Recipes') }}</v-tab>
-            </v-tabs>
+            </tab-strip>
         </template>
 
-        <v-card-text>
-            <v-tabs-window v-model="tab">
+        <template #body>
+            <v-card-text>
+                <v-tabs-window v-model="tab">
 
-                <v-tabs-window-item value="book">
-                    <closable-help-alert :title="$t('Book')" :text="$t('BookHelp')"></closable-help-alert>
-                    <v-form :disabled="loading" class="mt-5">
-                        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                        <v-textarea :label="$t('Description')" v-model="editingObj.description" rows="3"></v-textarea>
-                        <user-file-field v-model="editingObj.image" :label="$t('Image')" />
-                        <model-select model="User" :label="$t('Shared')" :hint="$t('SharedHelp')" v-model="editingObj.shared" mode="tags"></model-select>
-                        <model-select model="CustomFilter" :label="$t('SavedSearch')" v-model="editingObj.filter"></model-select>
-                        <v-number-input :label="$t('Order')" :hint="$t('OrderInformation')" v-model="editingObj.order"></v-number-input>
-                    </v-form>
-                </v-tabs-window-item>
+                    <v-tabs-window-item value="book">
+                        <closable-help-alert :title="$t('Book')" :text="$t('BookHelp')"></closable-help-alert>
+                        <v-form :disabled="loading" class="mt-5">
+                            <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+                            <v-textarea :label="$t('Description')" v-model="editingObj.description" rows="3"></v-textarea>
+                            <user-file-field v-model="editingObj.image" :label="$t('Image')" />
+                            <model-select model="User" :label="$t('Shared')" :hint="$t('SharedHelp')" v-model="editingObj.shared" mode="tags"></model-select>
+                            <model-select model="CustomFilter" :label="$t('SavedSearch')" v-model="editingObj.filter"></model-select>
+                            <v-number-input :label="$t('Order')" :hint="$t('OrderInformation')" v-model="editingObj.order"></v-number-input>
+                        </v-form>
+                    </v-tabs-window-item>
 
-                <v-tabs-window-item value="recipes">
-                    <model-select model="Recipe" v-model="selectedRecipe">
-                        <template #append>
-                            <v-btn icon color="create" @click="addRecipeToBook()">
-                                <v-icon icon="$create"></v-icon>
-                            </v-btn>
-                        </template>
-                    </model-select>
-                    <v-data-table-server
-                        @update:options="loadRecipeBookEntries"
-                        :items="recipeBookEntries"
-                        :headers="tableHeaders"
-                        :items-length="itemCount"
-                    >
-                        <template #item.action="{item}">
-                            <v-btn icon="$delete" color="delete" @click="removeRecipeFromBook(item)"></v-btn>
-                        </template>
+                    <v-tabs-window-item value="recipes">
+                        <model-select model="Recipe" v-model="selectedRecipe">
+                            <template #append>
+                                <v-btn icon color="success" @click="addRecipeToBook()">
+                                    <v-icon icon="$create"></v-icon>
+                                </v-btn>
+                            </template>
+                        </model-select>
+                        <v-data-table-server
+                            @update:options="loadRecipeBookEntries"
+                            :items="recipeBookEntries"
+                            :headers="tableHeaders"
+                            :items-length="itemCount"
+                            :page="tablePage"
+                            :items-per-page="pageSize"
+                        >
+                            <template #item.action="{item}">
+                                <v-btn :aria-label="$t('Remove')" :title="$t('Remove')" icon="$delete" color="error" @click="removeRecipeFromBook(item)"></v-btn>
+                            </template>
 
-                    </v-data-table-server>
-                </v-tabs-window-item>
-            </v-tabs-window>
-        </v-card-text>
+                            <!-- paged in place: the footer of the editor is Save -->
+                            <template #bottom>
+                                <pagination-bar :pinned="false" :page="tablePage" :items-length="itemCount" :items-per-page="pageSize" :page-size="pageSize"
+                                                @update:page="loadRecipeBookEntries({page: $event, itemsPerPage: pageSize})"
+                                                @update:page-size="onPageSize"></pagination-bar>
+                            </template>
+                        </v-data-table-server>
+                    </v-tabs-window-item>
+                </v-tabs-window>
+            </v-card-text>
+        </template>
     </model-editor-base>
 </template>
 
 <script setup lang="ts">
 
-import {onMounted, PropType, ref, watch} from "vue";
+import {usePageSize} from "@/composables/usePageSize"
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import {PropType, ref} from "vue";
 import {ApiApi, Recipe, RecipeBook, RecipeBookEntry, User} from "@/openapi";
 import {VDataTableUpdateOptions} from "@/vuetify";
 
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
+import TabStrip from "@/components/common/TabStrip.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import UserFileField from "@/components/inputs/UserFileField.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
@@ -81,15 +94,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<RecipeBook>('RecipeBook', emit)
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
+const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<RecipeBook>('RecipeBook', emit)
 
 const {t} = useI18n()
 const tab = ref("book")
@@ -99,21 +104,19 @@ const selectedRecipe = ref({} as Recipe)
 
 const tablePage = ref(1)
 const itemCount = ref(0)
+const pageSize = usePageSize('RecipeBook')
+
+function onPageSize(size: number) {
+    pageSize.value = size
+    loadRecipeBookEntries({page: 1, itemsPerPage: size})
+}
 
 const tableHeaders = [
     {title: t('Name'), key: 'recipeContent.name',},
     {key: 'action', width: '1%', noBreak: true, align: 'end' as const},
 ]
 
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor() {
-    setupState(props.item, props.itemId, {
+initialize(props, {
         newItemFunction: () => {
             editingObj.value.shared = [] as User[]
             recipeBookEntries.value = []
@@ -123,7 +126,6 @@ function initializeEditor() {
         },
         itemDefaults: props.itemDefaults
     })
-}
 
 /**
  * add selected recipe into the book and client list
@@ -190,7 +192,6 @@ function restoreRecipeToBook(book: number, recipe: number, index: number) {
     })
 }
 
-
 /**
  * load items from API whenever the table calls for it
  * parameters defined by vuetify
@@ -206,11 +207,7 @@ function loadRecipeBookEntries(options: VDataTableUpdateOptions) {
         tablePage.value = options.page
     }
 
-    if (options.itemsPerPage != null) {
-        useUserPreferenceStore().deviceSettings.general_tableItemsPerPage = options.itemsPerPage
-    }
-
-    api.apiRecipeBookEntryList({page: options.page, pageSize: options.itemsPerPage, book: editingObj.value.id, makenowBadge: false}).then((r: any) => {
+    api.apiRecipeBookEntryList({page: options.page, pageSize: options.itemsPerPage ?? pageSize.value, book: editingObj.value.id, makenowBadge: false}).then((r: any) => {
         recipeBookEntries.value = r.results
         itemCount.value = r.count
     }).catch((err: any) => {

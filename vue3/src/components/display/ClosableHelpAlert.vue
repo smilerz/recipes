@@ -4,12 +4,12 @@
              width of the alert instead of being indented under a prepend icon. -->
         <div class="d-flex align-center mb-1" data-test="help-alert-head">
             <v-icon icon="$help" size="small" :class="{'me-2': props.title}"></v-icon>
-            <span v-if="props.title" class="text-subtitle-2 font-weight-bold" data-test="help-alert-title">{{ props.title }}</span>
+            <span v-if="props.title" class="text-title-small font-weight-bold" data-test="help-alert-title">{{ props.title }}</span>
         </div>
         <p class="close-clearance">
         {{ props.text}}
-            <v-btn color="success" class="float-right" v-if="props.actionText && !props.actionLink" @click="emit('click')">{{ actionText}}</v-btn>
-            <v-btn v-if="props.actionLink" icon="$help" variant="plain" size="small" class="float-right" @click="emit('click')" :aria-label="props.actionText" />
+            <v-btn color="primary" class="float-right" v-if="props.actionText && !props.actionLink" @click="emit('click')">{{ actionText}}</v-btn>
+            <v-btn v-if="props.actionLink" icon="$help" variant="plain" size="small" class="float-right" @click="emit('click')" :aria-label="props.actionText" :title="props.actionText" />
         </p>
     </v-alert>
 </template>

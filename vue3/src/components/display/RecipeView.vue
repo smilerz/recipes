@@ -13,6 +13,9 @@
         <template v-if="mobile">
 
             <!-- mobile layout -->
+            <!-- the actions of the name row, once it has scrolled away (labelled buttons for what is used while cooking) -->
+            <recipe-quick-action-bar v-if="useUserPreferenceStore().isAuthenticated && !useUserPreferenceStore().isPrintMode"
+                                     :target="nameRow" :recipe="recipe" :servings="servings" @update:recipe="recipe = ($event as Recipe)"></recipe-quick-action-bar>
             <v-card class="rounded-0">
                 <div class="position-relative">
                     <recipe-image :recipe="recipe" width="100%" height="25vh" disable-lightbox
@@ -23,12 +26,12 @@
                            variant="text" class="photo-edit-overlay-btn" data-test="photo-edit-overlay-btn"
                            :aria-label="$t('Edit_Photo')" :title="$t('Edit_Photo')"
                            @click.stop="contextMenuRef?.openPhotoEditor()"></v-btn>
-                    <recipe-image-strip :images="recipe.images ?? []" @open-lightbox="openGalleryLightbox" class="hero-strip" />
+                    <recipe-image-strip :images="recipe.images ?? []" :hero-index="heroImageIndex" @open-lightbox="openGalleryLightbox" class="hero-strip" />
                 </div>
 
                 <v-card>
-                    <div class="d-flex align-center">
-                    <span class="ps-2 text-h5  flex-grow-1 pa-1" style="min-width: 0" :class="{'text-truncate': !showFullRecipeName}" @click="showFullRecipeName = !showFullRecipeName">
+                    <div ref="nameRow" class="d-flex align-center">
+                    <span class="ps-2 text-headline-small  flex-grow-1 pa-1" style="min-width: 0" :class="{'text-truncate': !showFullRecipeName}" @click="showFullRecipeName = !showFullRecipeName">
                         {{ recipe.name }}
                     </span>
                         <recipe-context-menu :recipe="recipe" :servings="servings" context="view" ref="contextMenuRef" v-if="useUserPreferenceStore().isAuthenticated"
@@ -46,7 +49,7 @@
 
             <v-card class="mt-1" v-if="deviceSettings.recipe_showTimeChips || deviceSettings.recipe_showServings">
                 <v-container>
-                    <v-row class="text-center text-body-2">
+                    <v-row class="text-center text-body-medium">
                         <v-col class="pt-1 pb-1" v-if="deviceSettings.recipe_showTimeChips">
                             <i class="fas fa-cogs fa-fw mr-1"></i> {{ recipe.workingTime }} min<br/>
                             <div class="text-grey">{{ $t('WorkingTime') }}</div>
@@ -81,7 +84,7 @@
                                variant="text" class="photo-edit-overlay-btn" data-test="photo-edit-overlay-btn"
                                :aria-label="$t('Edit_Photo')" :title="$t('Edit_Photo')"
                                @click.stop="contextMenuRef?.openPhotoEditor()"></v-btn>
-                        <recipe-image-strip :images="recipe.images ?? []" @open-lightbox="openGalleryLightbox" class="hero-strip" />
+                        <recipe-image-strip :images="recipe.images ?? []" :hero-index="heroImageIndex" @open-lightbox="openGalleryLightbox" class="hero-strip" />
                     </div>
                 </v-col>
                 <v-col cols="4">
@@ -111,7 +114,7 @@
 
                         </v-card-text>
 
-                        <v-row class="text-center text-body-2 mb-1 flex-grow-0" v-if="deviceSettings.recipe_showTimeChips || deviceSettings.recipe_showServings">
+                        <v-row class="text-center text-body-medium mb-1 flex-grow-0" v-if="deviceSettings.recipe_showTimeChips || deviceSettings.recipe_showServings">
                             <v-col v-if="deviceSettings.recipe_showTimeChips">
                                 <i class="fas fa-cogs fa-fw mr-1"></i> {{ recipe.workingTime }} {{ $t('min') }}<br/>
                                 <div class="text-grey">{{ $t('WorkingTime') }}</div>
@@ -146,7 +149,7 @@
 
                     <model-select model="AiProvider" v-model="selectedAiProvider">
                         <template #append>
-                            <v-btn @click="aiConvertRecipe()" icon="fa-solid fa-person-running" color="success"></v-btn>
+                            <v-btn :aria-label="$t('AI')" :title="$t('AI')" @click="aiConvertRecipe()" icon="fa-solid fa-person-running" color="primary"></v-btn>
                         </template>
                     </model-select>
                     <v-spacer class="mt-10"></v-spacer>
@@ -159,10 +162,22 @@
             <steps-overview :steps="recipe.steps" :ingredient-factor="ingredientFactor" @scale="(factor: number) => {servings = (recipe.servings ?? 1) * factor}"></steps-overview>
         </v-card>
 
-        <v-card class="mt-1" v-for="(step, index) in recipe.steps" :key="step.id">
+        <v-card class="mt-1" v-for="(step, index) in recipe.steps" :key="step.id" :ref="(el: any) => setStepElement(el, index)">
             <step-view v-model="recipe.steps[index]" :step-number="index+1" :ingredientFactor="ingredientFactor"
                        @scale="(factor: number) => {servings = (recipe.servings ?? 1) * factor}"></step-view>
         </v-card>
+
+        <!-- on a phone a step's ingredients are above its instructions, out of view while they are read: a button brings them back in a sheet. It
+             does not scroll with the page: it is shown while a step is on the screen (and the first ingredients have been scrolled off), and goes
+             when none is -->
+        <template v-if="mobile && hasStepIngredients && !useUserPreferenceStore().isPrintMode">
+            <scroll-floating-bar>
+                <scroll-peek-button edge="bottom" :shown="ingredientsButtonShown" data-test="step-ingredients-button" icon="fa-solid fa-list-ul" :label="$t('Ingredients')"
+                                    @click="ingredientsSheet = true"></scroll-peek-button>
+            </scroll-floating-bar>
+            <step-ingredients-sheet v-model="ingredientsSheet" v-model:step-index="currentStep" :steps="recipe.steps" :ingredient-factor="ingredientFactor"
+                                    @scale="(factor: number) => {servings = (recipe.servings ?? 1) * factor}"></step-ingredients-sheet>
+        </template>
 
         <property-view v-model="recipe" :ingredientFactor="ingredientFactor"></property-view>
 
@@ -226,6 +241,14 @@ import NumberScalerDialog from "@/components/inputs/NumberScalerDialog.vue"
 import StepsOverview from "@/components/display/StepsOverview.vue";
 import RecipeActivity from "@/components/display/RecipeActivity.vue";
 import RecipeContextMenu from "@/components/inputs/RecipeContextMenu.vue";
+import RecipeQuickActionBar from "@/components/display/RecipeQuickActionBar.vue";
+import StepIngredientsSheet from "@/components/display/StepIngredientsSheet.vue";
+import ScrollFloatingBar from "@/components/common/ScrollFloatingBar.vue";
+import ScrollPeekButton from "@/components/common/ScrollPeekButton.vue";
+import {useCurrentStep} from "@/composables/useCurrentStep";
+import {barsCoverage, lowerHalf, useElementsInView} from "@/composables/useElementsInView";
+import {useScrolledPast} from "@/composables/useScrolledPast";
+import {bottomNavOffset} from "@/composables/useScrollChrome";
 import RecipePlannedChip from "@/components/display/RecipePlannedChip.vue";
 import KeywordsComponent from "@/components/display/KeywordsBar.vue";
 import RecipeImage from "@/components/display/RecipeImage.vue";
@@ -264,6 +287,33 @@ const props = defineProps<{
 
 const servings = ref(props.servings ?? recipe.value.servings ?? 1)
 const showFullRecipeName = ref(false)
+// the recipe's name row on a phone: the action bar is there once it has scrolled out of view
+const nameRow = ref<HTMLElement | null>(null)
+
+// the phone's ingredients button: the step the reader is in, and the sheet of its ingredients
+const stepElements = ref<(HTMLElement | null)[]>([])
+const {current: currentStep} = useCurrentStep(stepElements)
+// (the app bar and the bottom navigation cover the window: a step under them is not one the reader sees)
+const barsCovering = () => barsCoverage(stepElements.value.find(Boolean) ?? document.body, bottomNavOffset.value)
+const windowHeight = ref(window.innerHeight)
+const updateWindowHeight = () => { windowHeight.value = window.innerHeight }
+onMounted(() => window.addEventListener('resize', updateWindowHeight))
+onBeforeUnmount(() => window.removeEventListener('resize', updateWindowHeight))
+const stepsInView = useElementsInView(stepElements, () => lowerHalf(barsCovering(), windowHeight.value))
+// the button brings back ingredients that have been scrolled off: until the first one has gone it is of no use (one is enough: the reader
+// wants the others back too). Steps that do not show their ingredients have nothing to wait for
+const firstIngredients = ref<HTMLElement | null>(null)
+watch(stepElements, steps => {
+    firstIngredients.value = steps.map(step => step?.querySelector<HTMLElement>('.step-ingredients [data-test="ingredient-item"], .step-ingredients tr')).find(Boolean) ?? null
+}, {immediate: true, flush: 'post', deep: true})
+const firstIngredientsGone = useScrolledPast(firstIngredients, barsCovering)
+const ingredientsButtonShown = computed(() => stepsInView.value && (firstIngredients.value == null || firstIngredientsGone.value))
+const ingredientsSheet = ref(false)
+const hasStepIngredients = computed(() => (recipe.value.steps ?? []).some(step => step.ingredients?.length))
+
+function setStepElement(component: any, index: number) {
+    stepElements.value[index] = component?.$el ?? null
+}
 
 const deviceSettings = useUserPreferenceStore().deviceSettings
 
@@ -392,7 +442,7 @@ function aiConvertRecipe() {
 
 .hero-strip {
     position: absolute;
-    bottom: 8px;
+    bottom: 0;
     left: 0;
     right: 0;
     z-index: 1;
@@ -406,7 +456,7 @@ function aiConvertRecipe() {
     top: 8px;
     right: 8px;
     z-index: 2;
-    background: rgba(0, 0, 0, 0.5);
+    background: rgba(var(--v-shadow-color), 0.5);
     border-radius: 50%;
 }
 </style>

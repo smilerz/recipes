@@ -17,11 +17,11 @@
 
             <v-spacer></v-spacer>
             <global-search-dialog></global-search-dialog>
-            <v-btn icon="$add" class="d-print-none">
-                <v-icon icon="$add" class="fa-fw"></v-icon>
+            <v-btn :aria-label="$t('Add')" :title="$t('Add')" icon="$create" class="d-print-none">
+                <v-icon icon="$create" class="fa-fw"></v-icon>
                 <v-menu activator="parent">
                     <v-list>
-                        <v-list-item prepend-icon="$add" :to="{ name: 'ModelEditPage', params: {model: 'recipe'} }">{{ $t('Create Recipe') }}</v-list-item>
+                        <v-list-item prepend-icon="$create" :to="{ name: 'ModelEditPage', params: {model: 'recipe'} }">{{ $t('Create Recipe') }}</v-list-item>
                         <v-list-item prepend-icon="fa-solid fa-globe" :to="{ name: 'RecipeImportPage', params: {} }">{{ $t('Import Recipe') }}</v-list-item>
                     </v-list>
                 </v-menu>
@@ -49,13 +49,13 @@
                    v-if="useUserPreferenceStore().isAuthenticated && useUserPreferenceStore().activeSpace.maxRecipes == 10 && useUserPreferenceStore().serverSettings.hosted">
             <p class="text-center w-100">
                 {{ $t('HostedFreeVersion') }}
-                <v-btn color="success" size="small" variant="flat" :to="{name: 'EnterpriseSettingsBillingSubscription'}">{{ $t('UpgradeNow') }}</v-btn>
+                <v-btn color="primary" size="small" variant="flat" :to="{name: 'EnterpriseSettingsBillingSubscription'}">{{ $t('UpgradeNow') }}</v-btn>
             </p>
         </v-app-bar>
         <v-app-bar color="warning" v-if="useUserPreferenceStore().isAuthenticated && isSpaceAboveLimit(useUserPreferenceStore().activeSpace)">
             <p class="text-center w-100">
                 {{ $t('SpaceLimitExceeded') }}
-                <v-btn color="success" size="small" variant="flat" :to="{name: 'SpaceSettings'}">{{ $t('SpaceSettings') }}</v-btn>
+                <v-btn color="primary" size="small" variant="flat" :to="{name: 'SpaceSettings'}">{{ $t('SpaceSettings') }}</v-btn>
             </p>
         </v-app-bar>
 
@@ -90,17 +90,9 @@
 
         </v-navigation-drawer>
 
-        <v-bottom-navigation grow v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode">
-            <v-btn value="recent" :to="{ name: 'StartPage', params: {} }">
-                <v-icon icon="fa-fw fas fa-book "/>
-            </v-btn>
-
-            <v-btn value="favorites" to="/mealplan">
-                <v-icon icon="fa-fw fas fa-calendar-alt"></v-icon>
-            </v-btn>
-
-            <v-btn value="nearby" to="/shopping">
-                <v-icon icon="fa-fw fas fa-shopping-cart"></v-icon>
+        <v-bottom-navigation ref="bottomNav" grow class="app-bottom-nav" :class="{'app-bottom-nav--at-edge': bottomNavAtEdge}" :style="bottomNavStyle" @focusin="expandBottomNav" v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode">
+            <v-btn v-for="page in BOTTOM_NAV_PAGES" :key="page.route" :value="page.route" :to="{ name: page.route }">
+                <v-icon :icon="page.icon"></v-icon>
             </v-btn>
 
             <v-btn value="nearby">
@@ -112,6 +104,8 @@
                 </v-bottom-sheet>
             </v-btn>
         </v-bottom-navigation>
+        <scroll-peek-button v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode" data-test="nav-peek" class="app-nav-peek d-print-none" aria-expanded="false"
+                            edge="bottom" :shown="bottomNavCollapsed && pageBottomButtons === 0" @click="openBottomNav"></scroll-peek-button>
 
         <v-snackbar-queued
             :vertical="true"
@@ -133,7 +127,12 @@ import {VDivider} from "vuetify/components"
 import {toVuetifyLocale} from "@/vuetify"
 import VSnackbarQueued from "@/components/display/VSnackbarQueued.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
-import {nextTick, onMounted, ref, watch} from "vue";
+import {computed, nextTick, onMounted, ref, watch} from "vue";
+import {setupPageAfterStart} from "@/utils/setup_pages";
+import {bottomNavOffset, useScrollChrome, showPageBars, pageBottomButtons, pagePeek} from "@/composables/useScrollChrome";
+import {BOTTOM_NAV_PAGES, currentPageName} from "@/utils/bottom_nav";
+import ScrollPeekButton from '@/components/common/ScrollPeekButton.vue'
+import {usePrefersReducedMotion} from "@/composables/usePrefersReducedMotion";
 import {isSpaceAboveLimit} from "@/utils/logic_utils";
 import {useTitle} from "@vueuse/core";
 import HelpDialog from "@/components/dialogs/HelpDialog.vue";
@@ -144,6 +143,23 @@ import {useRecipeViewSettings} from '@/composables/useRecipeViewSettings'
 import MenuUserInfo from "@/components/display/MenuUserInfo.vue";
 
 const {mobile} = useDisplay()
+
+// on a phone the bottom navigation goes and comes with the header and footer of the page. It does not count by itself: with nothing in
+// those it stays. It keeps its place in the layout, so the page does not change height while it moves.
+const reduceMotion = usePrefersReducedMotion()
+const bottomNav = ref<{ $el: HTMLElement } | null>(null)
+const bottomNavElement = computed(() => bottomNav.value?.$el ?? null)
+const {hidden: bottomNavHidden, collapsed: bottomNavCollapsed, atEdge: bottomNavAtEdge, expand: expandBottomNav} = useScrollChrome(
+    bottomNavElement, 'bottom', () => mobile.value && !reduceMotion.value, undefined, () => bottomNavElement.value?.offsetHeight || 56, {counts: false},
+)
+watch(bottomNavHidden, offset => bottomNavOffset.value = offset)
+
+/** the navigation's own peek button: it must not keep focus once it has hidden itself */
+function openBottomNav() {
+    showPageBars()
+    nextTick(() => bottomNavElement.value?.querySelector<HTMLElement>('a[href], button')?.focus({preventScroll: true}))
+}
+const bottomNavStyle = computed(() => (bottomNavHidden.value > 0 ? {transform: `translateY(${bottomNavHidden.value}px)`} : undefined))
 const {t} = useI18n()
 
 const title = useTitle()
@@ -151,6 +167,12 @@ const router = useRouter()
 const route = useRoute()
 const {isOpen: recipeSettingsOpen} = useRecipeViewSettings()
 
+// a page can say for itself whether its bars step aside; whichever it is, it starts with them shown
+watch(() => route.path, () => {
+    currentPageName.value = route.name as string | undefined
+    pagePeek.value = route.meta.peek as boolean | undefined
+    showPageBars()
+}, {immediate: true})
 watch(() => route.name, (name) => {
     if (name !== 'RecipeViewPage') recipeSettingsOpen.value = false
 })
@@ -174,8 +196,17 @@ onMounted(() => {
  * global title update handler, might be overridden by page specific handlers
  */
 router.afterEach((to, from) => {
-    if (to.name == 'StartPage' && useUserPreferenceStore().initCompleted && !useUserPreferenceStore().activeSpace.spaceSetupCompleted != undefined && !useUserPreferenceStore().activeSpace.spaceSetupCompleted && useUserPreferenceStore().activeSpace.createdBy.id! == useUserPreferenceStore().userSettings.user.id!) {
-        router.push({name: 'WelcomePage'})
+    if (to.name == 'StartPage') {
+        const preferences = useUserPreferenceStore()
+        const page = setupPageAfterStart({
+            initCompleted: preferences.initCompleted,
+            spaceSetupCompleted: !!preferences.activeSpace?.spaceSetupCompleted,
+            householdSetupCompleted: !!preferences.activeSpace?.householdSetupCompleted,
+            createdById: preferences.activeSpace?.createdBy?.id,
+            userId: preferences.userSettings.user?.id,
+            hasHousehold: preferences.activeUserSpace?.household != null,
+        })
+        if (page) router.push({name: page})
     }
     nextTick(() => {
         if (to.meta.title) {
@@ -189,6 +220,25 @@ router.afterEach((to, from) => {
 </script>
 
 <style>
+/* the fade of the clipped side of anything that scrolls sideways (the toolbar rows, the shopping tabs): used as a mask-image */
+:root {
+    /* the width of a page's container (set once, in vuetify.ts) */
+    --page-max-width: 1400px;
+    --side-fade: 96px;
+    --side-fade-right: linear-gradient(to right, black calc(100% - var(--side-fade)), transparent);
+    --side-fade-left: linear-gradient(to left, black calc(100% - var(--side-fade)), transparent);
+    --side-fade-both: linear-gradient(to right, transparent, black var(--side-fade), black calc(100% - var(--side-fade)), transparent);
+}
+
+/* the bottom navigation goes and comes over Vuetify's layout motion; at the end of the content it is there at once, as a footer is */
+.app-bottom-nav {
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.app-bottom-nav--at-edge {
+    transition: none;
+}
+
 
 .v-theme--dark {
 
@@ -477,5 +527,20 @@ router.afterEach((to, from) => {
 .bg-warning { background-color: rgb(var(--v-theme-warning)) !important; color: rgb(var(--v-theme-on-warning)) !important; }
 .bg-error { background-color: rgb(var(--v-theme-error)) !important; color: rgb(var(--v-theme-on-error)) !important; }
 .bg-info { background-color: rgb(var(--v-theme-info)) !important; color: rgb(var(--v-theme-on-info)) !important; }
+
+/*
+ * Disabled buttons as Material draws them: grey whatever their own colour (label 38%, a filled button's background 12% of the text colour).
+ * Vuetify keeps the theme colour under a dark veil, which reads as another enabled colour. The class chain outweighs the .bg-X/.text-X above.
+ */
+.v-btn.v-btn.v-btn--disabled { opacity: 1; color: rgba(var(--v-theme-on-surface), .38) !important; }
+.v-btn.v-btn.v-btn--disabled.v-btn--variant-elevated,
+.v-btn.v-btn.v-btn--disabled.v-btn--variant-flat { background-color: rgba(var(--v-theme-on-surface), .12) !important; }
+.v-btn.v-btn.v-btn--disabled > .v-btn__overlay { opacity: 0; }
+
+/* the navigation's peek button sits where a page bar's would */
+.v-application .chrome-bar__compact.app-nav-peek {
+    position: fixed;
+    z-index: 1005;
+}
 
 </style>

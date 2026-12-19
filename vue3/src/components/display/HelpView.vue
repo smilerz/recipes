@@ -59,7 +59,7 @@
                             <v-btn class="mt-2" color="secondary" href="https://docs.tandoor.dev/contribute/contribute/" target="_blank" prepend-icon="fa-solid fa-code-branch">
                                 Contribute
                             </v-btn>
-                            <v-btn class="mt-2 ms-2" color="success" href="https://github.com/sponsors/vabene1111" target="_blank" prepend-icon="fa-solid fa-dollar-sign">Sponsor
+                            <v-btn class="mt-2 ms-2" color="primary" href="https://github.com/sponsors/vabene1111" target="_blank" prepend-icon="fa-solid fa-dollar-sign">Sponsor
                             </v-btn>
                         </v-alert>
 
@@ -439,7 +439,7 @@
                                                 style="max-width: 100px"
                                             >
                                                 <template #default>
-                                                    <span class="text-caption" style="font-size: 10px !important">{{ lang.fe }}%</span>
+                                                    <span class="text-label-small">{{ lang.fe }}%</span>
                                                 </template>
                                             </v-progress-linear>
                                         </div>
@@ -454,7 +454,7 @@
                                                 style="max-width: 100px"
                                             >
                                                 <template #default>
-                                                    <span class="text-caption" style="font-size: 10px !important">{{ lang.be }}%</span>
+                                                    <span class="text-label-small">{{ lang.be }}%</span>
                                                 </template>
                                             </v-progress-linear>
                                         </div>
@@ -463,10 +463,10 @@
                                         <v-btn
                                             size="x-small"
                                             variant="text"
-                                            icon="fa-solid fa-pen"
+                                            icon="$edit"
                                             :href="weblateUrl(lang.filename)"
                                             target="_blank"
-                                            :aria-label="'Translate ' + lang.name"
+                                            :aria-label="'Translate ' + lang.name" :title="'Translate ' + lang.name"
                                         ></v-btn>
                                     </td>
                                 </tr>

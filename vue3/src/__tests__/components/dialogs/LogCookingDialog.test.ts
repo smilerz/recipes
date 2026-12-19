@@ -38,6 +38,12 @@ describe('LogCookingDialog', () => {
         expect((wrapper.find('input[inputmode="decimal"], input[type="text"]').element as HTMLInputElement).value).toBe('4.00')
     })
 
+    // a Save is drawn with the disk, as in every editor: the + is for Create
+    it('draws its Save with the save icon', () => {
+        const save = mountDialog().findAllComponents({name: 'VBtn'}).find(b => b.text() === 'Save')!
+        expect(save.props('prependIcon')).toBe('$save')
+    })
+
     it('saves the cook log for the recipe with its servings and no empty rating or comment', async () => {
         apiMock.apiCookLogCreate.mockResolvedValue({})
         const wrapper = mountDialog()

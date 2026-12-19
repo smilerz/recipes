@@ -10,6 +10,12 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ApiApi: class { constructor() { return apiMock } },
 }))
 
+const addError = vi.hoisted(() => vi.fn())
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError, addMessage: vi.fn()}),
+}))
+
 vi.mock('@vueuse/core', async () => {
     const { ref } = await import('vue')
     return {
@@ -26,6 +32,42 @@ import BooksPage from '@/pages/BooksPage.vue'
 describe('BooksPage', () => {
     beforeEach(() => {
         resetApiMock()
+        addError.mockReset()
+    })
+
+    // the head is one bar: the Books title with the create button, and the search
+    it('has the title, the create button and the search in one bar', async () => {
+        apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+        const bar = wrapper.get('.chrome-bar--top')
+
+        expect(bar.text()).toContain('Books')
+        expect(bar.find('[data-test="page-back"]').exists()).toBe(true)
+        expect(bar.find('input').exists()).toBe(true)
+        expect(bar.find('.v-btn.bg-success').exists()).toBe(true)
+    })
+
+    // the page had no paging bar: no way past the first page of books, and nothing at the bottom for a peek button
+    it('pages the books with the shared bar, and starts a new search at the first page', async () => {
+        vi.useFakeTimers()
+        apiMock.apiRecipeBookList.mockResolvedValue({ results: [makeRecipeBook({ id: 1, name: 'Favorites' })], count: 120 })
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+        const lastRequest = () => apiMock.apiRecipeBookList.mock.lastCall![0]
+        expect(lastRequest()).toMatchObject({ page: 1, pageSize: 50 })
+        expect(wrapper.get('[data-test="page-range"]').text()).toContain('120')
+        expect(wrapper.get('[data-test="pagination-bar"]').element.closest('.v-container')).toBeNull()
+
+        await wrapper.get('[data-test="page-next"]').trigger('click')
+        await flushPromises()
+        expect(lastRequest()).toMatchObject({ page: 2 })
+
+        await wrapper.get('input').setValue('week')
+        await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS)
+        await flushPromises()
+        expect(lastRequest()).toMatchObject({ page: 1, query: 'week' })
+        vi.useRealTimers()
     })
 
     it('calls apiRecipeBookList on mount', async () => {
@@ -103,5 +145,24 @@ describe('BooksPage', () => {
             const lastCall = apiMock.apiRecipeBookList.mock.calls.at(-1)
             expect(lastCall?.[0]).toEqual(expect.objectContaining({ query: 'Weeknight' }))
         })
+    })
+
+    // typing on cancels the search before it, which is not an error
+    it('does not report a search that a newer one cancelled', async () => {
+        const aborted = Object.assign(new Error('fetch'), {cause: {name: 'AbortError'}})
+        apiMock.apiRecipeBookList.mockRejectedValue(aborted)
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+
+        expect(addError).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    it('says there is nothing when no book comes back, rather than showing a blank page', async () => {
+        apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+        expect(wrapper.find('.state-block--empty').exists()).toBe(true)
+        wrapper.unmount()
     })
 })

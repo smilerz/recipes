@@ -56,9 +56,22 @@ describe('VClosableCardTitle', () => {
             expect(w.find('.chrome-bar--top button').exists()).toBe(true)
         })
 
-        it('collapses on mobile while the content scrolls down', async () => {
+        // a title and a close button are not reason enough to hide anything, as Back is not on a page
+        it('stays on mobile when the dialog has nothing else in its header or footer', async () => {
             setTestDisplay({mobileBreakpoint: 9999})
             const w = mountTitle({scrollAware: true})
+            await scrollTo(200)
+            expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+        })
+
+        it('collapses on mobile while the content scrolls down when it has a toolbar', async () => {
+            setTestDisplay({mobileBreakpoint: 9999})
+            const w = mount(VClosableCardTitle, {
+                props: {title: 'Edit food', scrollAware: true},
+                slots: {toolbar: () => h('div', 'tabs')},
+                attachTo: scrollerHost(),
+                global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {More: 'More'}}, missingWarn: false, fallbackWarn: false})]},
+            })
             await scrollTo(200)
             expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
         })

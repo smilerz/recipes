@@ -9,7 +9,7 @@ import {ref} from 'vue'
 const editingObj = ref<any>({amount: 4})
 vi.mock('@/composables/useModelEditorFunctions', () => ({
     useModelEditorFunctions: () => ({
-        setupState: vi.fn(), deleteObject: vi.fn(), saveObject: vi.fn(), isUpdate: () => true, editingObjName: () => 'Entry',
+        initialize: vi.fn(), setupState: vi.fn(), deleteObject: vi.fn(), saveObject: vi.fn(), isUpdate: () => true, editingObjName: () => 'Entry',
         loading: ref(false), editingObj, editingObjChanged: ref(false), modelClass: {},
     }),
 }))

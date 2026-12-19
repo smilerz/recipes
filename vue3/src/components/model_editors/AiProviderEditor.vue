@@ -10,29 +10,25 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
-                <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
+        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+        <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
 
 
-                <v-text-field :label="$t('APIKey')" v-model="editingObj.apiKey"></v-text-field>
+        <v-text-field :label="$t('APIKey')" v-model="editingObj.apiKey"></v-text-field>
 
-                <v-combobox :label="$t('Model')" :items="aiModels" v-model="editingObj.modelName" hide-details>
+        <v-combobox :label="$t('Model')" :items="aiModels" v-model="editingObj.modelName" hide-details>
 
-                </v-combobox>
+        </v-combobox>
 
-                <p class="mt-2 mb-2">{{ $t('AiModelHelp') }} <a href="https://docs.litellm.ai/docs/providers" target="_blank">LiteLLM</a></p>
+        <p class="mt-2 mb-2">{{ $t('AiModelHelp') }} <a href="https://docs.litellm.ai/docs/providers" target="_blank">LiteLLM</a></p>
 
-                <v-checkbox :label="$t('LogCredits')" :hint="$t('LogCreditsHelp')" v-model="editingObj.logCreditCost" v-if="useUserPreferenceStore().userSettings.user.isSuperuser" persistent-hint
-                            class="mb-2"></v-checkbox>
-                <v-text-field :label="$t('Url')" v-model="editingObj.url" :hint="$t('AllowedAiUrlHelp')"></v-text-field>
+        <v-checkbox :label="$t('LogCredits')" :hint="$t('LogCreditsHelp')" v-model="editingObj.logCreditCost" v-if="useUserPreferenceStore().userSettings.user.isSuperuser" persistent-hint
+                    class="mb-2"></v-checkbox>
+        <v-text-field :label="$t('Url')" v-model="editingObj.url" :hint="$t('AllowedAiUrlHelp')"></v-text-field>
 
-                <v-checkbox :label="$t('Global')" :hint="$t('GlobalHelp')" v-model="globalProvider" v-if="useUserPreferenceStore().userSettings.user.isSuperuser" persistent-hint
-                            class="mb-2"></v-checkbox>
+        <v-checkbox :label="$t('Global')" :hint="$t('GlobalHelp')" v-model="globalProvider" v-if="useUserPreferenceStore().userSettings.user.isSuperuser" persistent-hint
+                    class="mb-2"></v-checkbox>
 
-            </v-form>
-        </v-card-text>
     </model-editor-base>
 
 </template>

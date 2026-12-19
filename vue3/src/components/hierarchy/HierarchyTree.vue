@@ -1,16 +1,13 @@
 <template>
     <div class="hierarchy-tree">
         <!-- Hint at top when nothing selected -->
-        <div v-if="flatTree.length > 0 && selectedId == null" class="tree-hint">
+        <div v-if="flatTree.length > 0 && selectedId == null" class="tree-hint text-body-medium">
             <v-icon size="small" class="mr-1" icon="fa-solid fa-hand-point-down" />
             {{ $t('hierarchy_select_hint') }}
         </div>
 
         <!-- Loading state for initial load -->
-        <div v-if="flatTree.length === 0 && hasLoading" class="text-center pa-4">
-            <v-progress-circular indeterminate size="24" class="mr-2" />
-            {{ $t('Loading') }}...
-        </div>
+        <state-block v-if="flatTree.length === 0 && hasLoading" state="loading" inline :message="$t('Loading') + '...'"></state-block>
 
         <!-- Tree rows — virtualized so a large flattened tree (many expanded branches)
              doesn't render every row into the DOM at once. Rows are uniform height
@@ -20,7 +17,7 @@
             <!-- Load more sentinel -->
             <div
                 v-if="node.isLoadMore"
-                class="tree-load-more"
+                class="tree-load-more text-body-medium"
                 :style="{ paddingLeft: (node.depth * 20 + 28) + 'px' }"
                 role="button"
                 tabindex="0"
@@ -71,7 +68,7 @@
                 <span v-else class="tree-chevron tree-chevron--leaf" />
 
                 <!-- Name -->
-                <span class="tree-name">{{ node.name }}</span>
+                <span class="tree-name text-body-medium">{{ node.name }}</span>
 
                 <!-- Editing indicator -->
                 <v-icon
@@ -97,6 +94,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import {computed} from "vue"
 import type {FlatTreeNode} from "@/composables/hierarchy/types"
 
@@ -173,7 +171,6 @@ const hasLoading = computed(() => props.loadingIds.size > 0)
 
 .tree-name {
     flex: 1;
-    font-size: 0.875rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -187,7 +184,6 @@ const hasLoading = computed(() => props.loadingIds.size > 0)
     cursor: pointer;
     border-radius: 6px;
     color: rgb(var(--v-theme-primary));
-    font-size: 0.85rem;
     font-weight: 500;
     transition: background 0.15s;
 }
@@ -216,6 +212,5 @@ const hasLoading = computed(() => props.loadingIds.size > 0)
     font-style: italic;
     color: rgba(var(--v-theme-on-surface), 0.5);
     padding: 24px 16px;
-    font-size: 0.875rem;
 }
 </style>

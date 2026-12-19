@@ -6,7 +6,7 @@
                 icon
                 variant="text"
                 size="small"
-                :aria-label="$t('Filters')"
+                :aria-label="$t('Filters')" :title="$t('Filters')"
                 @click="emit('open-filters')"
             >
                 <v-badge
@@ -24,7 +24,7 @@
                 variant="text"
                 size="small"
                 :color="selectMode ? 'primary' : undefined"
-                :aria-label="$t('Select')"
+                :aria-label="$t('Select')" :title="$t('Select')"
                 @click="emit('toggle-select')"
             >
                 <v-icon>{{ selectMode ? 'fa-solid fa-square-check' : 'fa-regular fa-square-check' }}</v-icon>
@@ -37,8 +37,8 @@
                 v-if="!disableSearch"
                 prepend-inner-icon="$search"
                 :label="$t('Search')"
-                :model-value="query"
-                @update:model-value="onSearchInput"
+                :model-value="inputValue"
+                @update:model-value="(val: string | null) => inputValue = val ?? ''"
                 clearable
                 hide-details
                 density="compact"
@@ -50,18 +50,6 @@
         </slot>
 
         <div class="model-list-toolbar-right">
-            <v-btn
-                v-if="showReset"
-                icon
-                variant="text"
-                size="small"
-                :aria-label="$t('Reset')"
-                @click="emit('reset')"
-            >
-                <v-icon>fa-solid fa-arrow-rotate-left</v-icon>
-                <v-tooltip activator="parent" :text="$t('Reset')" location="top" :open-delay="400" />
-            </v-btn>
-
             <sort-menu-button
                 v-if="sortOptions.length > 0"
                 :options="sortOptions"
@@ -76,7 +64,7 @@
                 icon
                 variant="text"
                 size="small"
-                :aria-label="$t('Settings')"
+                :aria-label="$t('Settings')" :title="$t('Settings')"
                 @click="emit('open-settings')"
             >
                 <v-icon>fa-solid fa-sliders</v-icon>
@@ -92,39 +80,7 @@
     </div>
 
     <div v-else>
-        <v-text-field
-            v-if="!disableSearch"
-            prepend-inner-icon="$search"
-            :label="$t('Search')"
-            :model-value="query"
-            @update:model-value="onSearchInput"
-            clearable
-            hide-details
-            density="compact"        >
-            <template v-if="$slots['search-append-inner']" #append>
-                <slot name="search-append-inner" />
-            </template>
-        </v-text-field>
-        <div v-if="$slots['below-search']" class="d-flex align-center ga-2 mt-1">
-            <div style="flex: 1 1 0; min-width: 0">
-                <slot name="below-search" />
-            </div>
-            <slot name="below-search-actions" />
-        </div>
-
-        <div class="model-list-toolbar-carousel-wrapper mt-2">
-        <div ref="carouselRef" class="model-list-toolbar-carousel" role="toolbar" :aria-label="$t('Actions')" @scroll.passive="onCarouselScroll">
-            <v-btn
-                v-if="showReset"
-                variant="text"
-                size="large"
-                prepend-icon="fa-solid fa-arrow-rotate-left"
-                class="text-none flex-shrink-0"
-                @click="emit('reset')"
-            >
-                {{ $t('Reset') }}
-            </v-btn>
-
+        <horizontal-scroll-row class="model-list-toolbar-carousel mb-1" role="toolbar" :aria-label="$t('Actions')">
             <v-btn
                 v-if="hasFilters"
                 variant="text"
@@ -175,41 +131,42 @@
             >
                 {{ $t('Settings') }}
             </v-btn>
+        </horizontal-scroll-row>
+
+        <v-text-field
+            v-if="!disableSearch"
+            prepend-inner-icon="$search"
+            :label="$t('Search')"
+            :model-value="inputValue"
+            @update:model-value="(val: string | null) => inputValue = val ?? ''"
+            clearable
+            hide-details
+            density="compact"        >
+            <template v-if="$slots['search-append-inner']" #append>
+                <slot name="search-append-inner" />
+            </template>
+        </v-text-field>
+        <div v-if="$slots['below-search']" class="d-flex align-center ga-2 mt-1">
+            <div style="flex: 1 1 0; min-width: 0">
+                <slot name="below-search" />
+            </div>
+            <slot name="below-search-actions" />
         </div>
-        <v-icon
-            v-if="canScrollRight"
-            icon="fa-solid fa-chevron-right"
-            size="x-small"
-            class="carousel-scroll-hint"
-        />
-        </div>
+
     </div>
 </template>
 
 <script setup lang="ts">
-import {computed, onMounted, ref} from 'vue'
+import {watch, computed, ref} from 'vue'
 import {useDisplay} from 'vuetify'
 import SortMenuButton from '@/components/common/SortMenuButton.vue'
 import {useI18n} from 'vue-i18n'
 import type {SortDef} from '@/composables/modellist/types'
-import {useDebounceFn, useResizeObserver} from '@vueuse/core'
+import {useDebouncedSearch} from '@/composables/useDebouncedSearch'
+import HorizontalScrollRow from '@/components/common/HorizontalScrollRow.vue'
 
 const {t} = useI18n()
 const {mobile} = useDisplay()
-
-const carouselRef = ref<HTMLElement | null>(null)
-const canScrollRight = ref(false)
-
-function checkCarouselOverflow() {
-    const el = carouselRef.value
-    if (!el) { canScrollRight.value = false; return }
-    canScrollRight.value = el.scrollWidth > el.clientWidth + el.scrollLeft + 4
-}
-
-function onCarouselScroll() { checkCarouselOverflow() }
-
-onMounted(() => checkCarouselOverflow())
-useResizeObserver(carouselRef, () => checkCarouselOverflow())
 
 const props = withDefaults(defineProps<{
     query?: string
@@ -220,7 +177,6 @@ const props = withDefaults(defineProps<{
     activeFilterCount?: number
     hasMultiSelect?: boolean
     selectMode?: boolean
-    showReset?: boolean
     disableSearch?: boolean
 }>(), {
     query: '',
@@ -231,7 +187,6 @@ const props = withDefaults(defineProps<{
     activeFilterCount: 0,
     hasMultiSelect: false,
     selectMode: false,
-    showReset: false,
     disableSearch: false,
 })
 
@@ -241,16 +196,14 @@ const emit = defineEmits<{
     'open-filters': []
     'open-settings': []
     'toggle-select': []
-    'reset': []
 }>()
 
-const debouncedEmitQuery = useDebounceFn((val: string) => {
-    emit('update:query', val)
-}, 300)
-
-function onSearchInput(val: string | null) {
-    debouncedEmitQuery(val ?? '')
-}
+// the one debounce of typed searches (see useDebouncedSearch); the page's query is what the box starts from and follows
+const {inputValue, debouncedValue} = useDebouncedSearch({initialValue: props.query})
+watch(() => props.query, value => inputValue.value = value ?? '')
+watch(debouncedValue, value => {
+    if (value !== (props.query ?? '')) emit('update:query', value)
+})
 
 const effectiveOrdering = computed(() => {
     if (props.ordering) return props.ordering
@@ -307,30 +260,7 @@ function onSortSelect(key: string) {
     grid-column: 2;
 }
 
-.model-list-toolbar-carousel-wrapper {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
 .model-list-toolbar-carousel {
-    display: flex;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
     gap: 4px;
-    align-items: center;
-    flex: 1;
-    min-width: 0;
-}
-
-.model-list-toolbar-carousel::-webkit-scrollbar {
-    display: none;
-}
-
-.carousel-scroll-hint {
-    flex-shrink: 0;
-    opacity: 0.4;
-    margin-left: 2px;
 }
 </style>

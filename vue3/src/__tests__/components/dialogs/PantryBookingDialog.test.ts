@@ -426,3 +426,28 @@ describe('PantryBookingDialog - post-Add confirm step (copy-picker)', () => {
         w.unmount()
     })
 })
+
+// a dialog's buttons are in its footer bar, not in the middle of its body
+describe('PantryBookingDialog footer', () => {
+    beforeEach(() => {
+        resetApiMock()
+        document.body.innerHTML = ''
+    })
+
+    const footer = () => document.body.querySelector('.chrome-bar--bottom')?.textContent ?? ''
+
+    it('has Save in the footer while booking, and Copy and Close once a lot was added', async () => {
+        const w = mountDialog(undefined as unknown as number, 'add')
+        await flushPromises()
+        expect(footer()).toContain('Save')
+
+        ;(w.vm as any).bookingMode = 'confirm'
+        ;(w.vm as any).bookingConfirmEntry = {id: 1, code: 'A', amount: 1, food: {id: 1, name: 'Flour'}, inventoryLocation: {id: 1, name: 'Pantry'}}
+        await flushPromises()
+
+        expect(footer()).toContain('Copy')
+        expect(footer()).toContain('Close')
+        expect(footer()).not.toContain('Save')
+        w.unmount()
+    })
+})

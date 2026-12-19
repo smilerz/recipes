@@ -1,18 +1,20 @@
 <template>
-    <v-card>
-        <v-card-text class="d-flex align-center pt-2 pb-2" :class="mobile ? 'px-1' : undefined">
+    <!-- it lies on the page head's band: no card of its own -->
+    <v-card flat>
+        <!-- wraps: five buttons, two chips and Undo do not fit in the room beside a sidebar, and the chips are what shrinks, to a clipped stub -->
+        <v-card-text class="d-flex align-center flex-wrap pt-2 pb-2" :class="mobile ? 'px-1' : undefined">
             <v-btn
                 icon
                 variant="text"
                 size="small"
-                :aria-label="$t('Close')"
+                :aria-label="$t('Close')" :title="$t('Close')"
                 @click="emit('close')"
             >
-                <v-icon>fa-solid fa-xmark</v-icon>
+                <v-icon icon="$close"></v-icon>
             </v-btn>
 
             <v-btn variant="text" class="text-none" :size="mobile ? 'small' : 'default'" append-icon="fa-solid fa-caret-down">
-                {{ $t('Select') }}
+                <span aria-live="polite">{{ $t('Select') }} ({{ selectedCount }})</span>
                 <v-menu activator="parent" close-on-content-click>
                     <v-list density="compact">
                         <v-list-item @click="emit('select-all')">
@@ -25,13 +27,20 @@
                 </v-menu>
             </v-btn>
 
-            <span :class="mobile ? 'text-caption ml-1' : 'text-body-2 ml-2'" aria-live="polite">
-                {{ $t('Selected') }} {{ selectedCount }}
-            </span>
-
             <v-spacer />
 
             <template v-if="!mobile">
+                <v-btn
+                    v-for="a in props.actions"
+                    :key="a.key"
+                    variant="text"
+                    class="text-none"
+                    :class="a.danger ? 'text-error' : undefined"
+                    :prepend-icon="a.icon"
+                    :disabled="a.disabled"
+                    :data-test="a.dataTest ?? `batch-${a.key}`"
+                    @click="a.run()"
+                >{{ $t(a.labelKey) }}</v-btn>
                 <slot name="actions" />
             </template>
             <template v-else>
@@ -39,6 +48,16 @@
                     {{ $t('Actions') }}
                     <v-menu activator="parent" close-on-content-click>
                         <v-list density="compact">
+                            <v-list-item
+                                v-for="a in props.actions"
+                                :key="a.key"
+                                :prepend-icon="a.icon"
+                                :title="$t(a.labelKey)"
+                                :class="a.danger ? 'text-error' : undefined"
+                                :disabled="a.disabled"
+                                :data-test="a.dataTest ?? `batch-${a.key}`"
+                                @click="a.run()"
+                            ></v-list-item>
                             <slot name="actions-menu" />
                         </v-list>
                     </v-menu>
@@ -53,8 +72,24 @@ import {useDisplay} from 'vuetify'
 
 const {mobile} = useDisplay()
 
-defineProps<{
+/**
+ * What can be done to the selection. A host gives the list once and the bar draws it as buttons on a desktop and as menu items on a phone;
+ * what does not fit a list (a chip with its own menu) goes in the `actions` / `actions-menu` slots, drawn after the list.
+ */
+export interface SelectionAction {
+    key: string
+    labelKey: string
+    icon: string
+    run: () => void
+    danger?: boolean
+    disabled?: boolean
+    /** defaults to `batch-<key>` */
+    dataTest?: string
+}
+
+const props = defineProps<{
     selectedCount: number
+    actions?: SelectionAction[]
 }>()
 
 const emit = defineEmits<{

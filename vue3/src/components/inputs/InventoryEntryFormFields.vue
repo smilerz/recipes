@@ -7,11 +7,11 @@
 
     <slot name="after-identity"></slot>
 
-    <v-tabs v-if="bookingMode === 'edit'" v-model="form.editTab.value" class="mb-4" density="compact">
+    <tab-strip v-if="bookingMode === 'edit'" v-model="form.editTab.value" :grow="false" class="mb-4" density="compact">
         <v-tab value="amount">{{ $t('Amount') }}</v-tab>
         <v-tab value="location">{{ $t('InventoryLocation') }}</v-tab>
         <v-tab value="expires">{{ $t('Expires') }}</v-tab>
-    </v-tabs>
+    </tab-strip>
 
     <model-select model="InventoryLocation" :label="$t('InventoryLocation')" v-model="form.inventoryLocation.value"
                   v-if="bookingMode === 'add' || (bookingMode === 'edit' && form.editTab.value === 'location')">
@@ -28,7 +28,7 @@
     <closable-help-alert :text="$t('CodeHelp')" class="mb-2" v-if="bookingMode === 'add'"></closable-help-alert>
     <v-text-field :label="$t('Code')" v-model="form.code.value" v-if="bookingMode === 'add'"></v-text-field>
 
-    <div v-if="bookingMode === 'edit' && form.editTab.value === 'amount'" class="text-caption text-medium-emphasis mb-2 d-flex align-center justify-space-between">
+    <div v-if="bookingMode === 'edit' && form.editTab.value === 'amount'" class="text-body-small text-medium-emphasis mb-2 d-flex align-center justify-space-between">
         <span>
             {{ $t('InStock') }}: {{ form.entryOriginalAmount.value }} {{ form.entryOriginalUnit.value?.name || '' }}
             <span v-if="form.amountChanged.value" class="text-warning">→ {{ form.amount.value }} {{ form.unit.value?.name || '' }}</span>
@@ -56,6 +56,7 @@
 
 <script setup lang="ts">
 import {ref} from "vue";
+import TabStrip from "@/components/common/TabStrip.vue"
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";

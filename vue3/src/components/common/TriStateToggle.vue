@@ -1,7 +1,7 @@
 <template>
     <div class="d-flex align-center px-4 py-1">
         <v-icon v-if="icon" :icon="icon" size="small" class="me-3 text-medium-emphasis" />
-        <span class="text-body-2 flex-grow-1">{{ label }}</span>
+        <span class="text-body-medium flex-grow-1">{{ label }}</span>
         <v-btn-toggle
             :model-value="toggleValue"
             @update:model-value="onToggle"

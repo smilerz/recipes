@@ -3,7 +3,7 @@
     <div v-if="rows.length" class="prep-section mb-3" data-test="prep-section">
         <!-- a section of its own: a header, with what is under it indented -->
         <div class="d-flex flex-wrap align-center mb-1">
-            <span class="text-subtitle-1 font-weight-bold" data-test="prep-heading">{{ $t('PrepSection') }}</span>
+            <span class="text-title-medium font-weight-bold" data-test="prep-heading">{{ $t('PrepSection') }}</span>
             <prep-help></prep-help>
         </div>
 
@@ -15,32 +15,32 @@
                                     @update:model-value="setMake(row.recipe.id!, $event)"></prep-toggle-button>
             </div>
 
-            <div v-if="row.planned.length" class="ps-3 text-caption text-medium-emphasis" data-test="prep-existing">{{ $t('ExistingPlans') }}</div>
+            <div v-if="row.planned.length" class="ps-3 text-body-small text-medium-emphasis" data-test="prep-existing">{{ $t('ExistingPlans') }}</div>
             <!-- Prep on: where this dish's servings go, as one list (each existing plan, or a new one). Off: the plans, for information -->
-            <v-radio-group v-if="row.planned.length && isOn(row)" :model-value="chosenValue(row)" density="compact" hide-details color="primary" class="ps-3 prep-choice text-body-2"
+            <v-radio-group v-if="row.planned.length && isOn(row)" :model-value="chosenValue(row)" density="compact" hide-details color="primary" class="ps-3 prep-choice text-body-medium"
                            @update:model-value="choose(row, $event)">
                 <div v-for="plan in row.planned" :key="plan.id!" class="d-flex align-center" data-test="prep-planned">
                     <v-radio :value="'plan-' + plan.id" density="compact" class="flex-grow-1" data-test="prep-increase" :data-plan-id="plan.id">
                         <template #label>
-                            <span class="text-body-2">{{ planSummary(plan) }}<span v-if="plan.note" class="text-caption text-medium-emphasis"> ({{ plan.note }})</span></span>
+                            <span class="text-body-medium">{{ planSummary(plan) }}<span v-if="plan.note" class="text-body-small text-medium-emphasis"> ({{ plan.note }})</span></span>
                         </template>
                     </v-radio>
                     <v-btn size="x-small" variant="text" class="text-none" data-test="prep-edit" @click="editingId = plan.id!">{{ $t('Edit') }}</v-btn>
                 </div>
                 <v-radio value="new" density="compact" data-test="prep-new-plan">
-                    <template #label><span class="text-body-2">{{ $t('CreateNewPlan') }}</span></template>
+                    <template #label><span class="text-body-medium">{{ $t('CreateNewPlan') }}</span></template>
                 </v-radio>
             </v-radio-group>
             <template v-else>
-                <div v-for="plan in row.planned" :key="plan.id!" class="d-flex align-center ps-3 text-body-2" data-test="prep-planned">
-                    <span class="flex-grow-1">{{ planSummary(plan) }}<span v-if="plan.note" class="text-caption text-medium-emphasis"> ({{ plan.note }})</span></span>
+                <div v-for="plan in row.planned" :key="plan.id!" class="d-flex align-center ps-3 text-body-medium" data-test="prep-planned">
+                    <span class="flex-grow-1">{{ planSummary(plan) }}<span v-if="plan.note" class="text-body-small text-medium-emphasis"> ({{ plan.note }})</span></span>
                     <v-btn size="x-small" variant="text" class="text-none" data-test="prep-edit" @click="editingId = plan.id!">{{ $t('Edit') }}</v-btn>
                 </div>
             </template>
 
             <div v-for="(entry, index) in row.entries" :key="index" class="ps-3" :class="row.planned.length ? 'mt-1' : 'mt-n1'" data-test="prep-new-entry">
                 <!-- one line with the day and servings, and the fields behind Change -->
-                <div class="d-flex align-center text-caption text-medium-emphasis" data-test="prep-summary">
+                <div class="d-flex align-center text-body-small text-medium-emphasis" data-test="prep-summary">
                     <span class="flex-grow-1">
                         <template v-if="row.planned.length">{{ $t('NewPlan') }} · </template>{{ shortDate(entry.date) }} · {{ $t('ServingsCount', {n: entry.servings}, entry.servings) }}
                     </span>

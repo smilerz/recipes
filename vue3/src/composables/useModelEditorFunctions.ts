@@ -285,5 +285,15 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
         })
     }
 
-    return {setupState, saveObject, deleteObject, isUpdate, editingObjName, applyItemDefaults, loading, editingObj, editingObjChanged, modelClass}
+    /**
+     * what every editor does with the item it is given: set up from it when mounted, and again when the item or id changes (an editor embedded
+     * in a page can be pointed at another item from outside). `options` are those of setupState, for what an editor's own fields need.
+     */
+    function initialize(props: {item?: T | null, itemId?: number | string, itemDefaults?: T}, options: Parameters<typeof setupState>[2] = {}) {
+        const run = () => setupState(props.item ?? null, props.itemId, {itemDefaults: props.itemDefaults, ...options})
+        watch([() => props.item, () => props.itemId], run)
+        onMounted(run)
+    }
+
+    return {initialize, setupState, saveObject, deleteObject, isUpdate, editingObjName, applyItemDefaults, loading, editingObj, editingObjChanged, modelClass}
 }

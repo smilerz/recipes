@@ -11,7 +11,7 @@
                         <v-btn size="small" color="info" v-if="step.time != undefined && step.time > 0" @click="timerRunning = true"><i
                             class="fas fa-stopwatch mr-1 fa-fw"></i> {{ step.time }}
                         </v-btn>
-                        <v-btn size="small" color="success" v-if="hasDetails" @click="stepChecked = !stepChecked"><i class="fas fa-fw"
+                        <v-btn size="small" color="primary" v-if="hasDetails" @click="stepChecked = !stepChecked"><i class="fas fa-fw"
                                                                                                                      :class="{'fa-check': !stepChecked, 'fa-times': stepChecked}"></i>
                         </v-btn>
                     </v-btn-group>
@@ -22,7 +22,7 @@
             <timer :seconds="step.time != undefined ? step.time*60 : 0" @stop="timerRunning = false" v-if="timerRunning"></timer>
             <v-card-text v-if="step.ingredients.length > 0 || step.instruction != ''">
                 <v-row>
-                    <v-col :cols="(useUserPreferenceStore().isPrintMode) ? 6 : 12" md="6" v-if="step.ingredients.length > 0 && (step.showIngredientsTable || (step as any).show_ingredients_table)">
+                    <v-col class="step-ingredients" :cols="(useUserPreferenceStore().isPrintMode) ? 6 : 12" md="6" v-if="step.ingredients.length > 0 && (step.showIngredientsTable || (step as any).show_ingredients_table)">
                         <ingredients-table v-model="step.ingredients" :ingredient-factor="ingredientFactor"
                                            :show-actions="showStepActions"
                                            :show-checkbox="useUserPreferenceStore().deviceSettings.recipe_stepShowCheckboxes"
@@ -42,7 +42,7 @@
                     <v-card-title class="d-flex align-center">
                         <v-icon icon="$recipes"></v-icon>
                         {{ step.stepRecipeData.name }}
-                        <v-btn icon="fa-solid fa-up-right-from-square" size="x-small" :to="{name: 'RecipeViewPage', params: {id: step.stepRecipeData.id}}" target="_blank" variant="plain"></v-btn>
+                        <v-btn :aria-label="$t('Open')" :title="$t('Open')" icon="fa-solid fa-up-right-from-square" size="x-small" :to="{name: 'RecipeViewPage', params: {id: step.stepRecipeData.id}}" target="_blank" variant="plain"></v-btn>
                         <!-- how much of the recipe this step uses: a chip that opens the same small dialog as the servings; changing it lasts while the page is open (nothing is saved) -->
                         <v-chip class="ms-auto" size="small" variant="tonal" rounded="sm" data-test="step-recipe-scale" :aria-label="$t('StepRecipeScale')">
                             {{ $t('Scale') }}: {{ scaleLabel }}

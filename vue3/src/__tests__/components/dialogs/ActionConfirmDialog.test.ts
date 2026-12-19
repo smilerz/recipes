@@ -42,6 +42,14 @@ describe('ActionConfirmDialog', () => {
     // useShoppingActions / useInventoryActions tests that mock a dialog
     // fixture with the resolved promise already.
 
+    it('is drawn by the dialog shell: a divider under the title, a Cancel beside the confirm button', async () => {
+        const wrapper = mountDialog()
+        ;(wrapper.vm as any).open({title: 'Delete it', confirmLabel: 'Delete'})
+        await flushPromises()
+        expect(wrapper.findComponent({name: 'DialogShell'}).exists()).toBe(true)
+        expect(document.body.querySelector('.dialog-dismiss')?.textContent).toContain('Cancel')
+    })
+
     it('setEntries() replaces the entry list', async () => {
         const wrapper = mountDialog()
         const api = wrapper.vm as any

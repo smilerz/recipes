@@ -16,13 +16,13 @@
                                 <v-list-item class="text-center">
                                     <div class="d-flex ">
                                         <div class="flex-col align-self-start">
-                                            <v-btn @click="currentWindowIndex--" v-if="currentWindowIndex != 0" icon="fa-solid fa-chevron-left" size="small"></v-btn>
+                                            <v-btn :aria-label="$t('Previous')" :title="$t('Previous')" @click="currentWindowIndex--" v-if="currentWindowIndex != 0" icon="fa-solid fa-chevron-left" size="small"></v-btn>
                                         </div>
                                         <div class="flex-col flex-grow-1 mt-auto mb-auto">
                                             {{ mealPlanGridItem.date_label }}
                                         </div>
                                         <div class="flex-col align-self-end">
-                                            <v-btn @click="currentWindowIndex++" v-if="currentWindowIndex + 1 < mealPlanWindows.length" icon="fa-solid fa-chevron-right"
+                                            <v-btn :aria-label="$t('Next')" :title="$t('Next')" @click="currentWindowIndex++" v-if="currentWindowIndex + 1 < mealPlanWindows.length" icon="fa-solid fa-chevron-right"
                                                    size="small"></v-btn>
                                         </div>
                                     </div>

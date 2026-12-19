@@ -2,11 +2,11 @@
     <v-text-field :label="$t('Shopping_input_placeholder')" density="compact" @keyup.enter="parseIngredient()" v-model="ingredientInput" :loading="props.loading" hide-detail
                   v-if="!useUserPreferenceStore().deviceSettings.shopping_input_autocomplete" s>
         <template #append>
-            <v-btn
+            <v-btn :aria-label="$t('Add')" :title="$t('Add')"
                 density="comfortable"
                 @click="parseIngredient()"
                 :icon="ingredientInputIcon"
-                color="create"
+                color="success"
             ></v-btn>
         </template>
     </v-text-field>
@@ -54,7 +54,7 @@ const props = defineProps({
 })
 
 const ingredientInput = ref('')
-const ingredientInputIcon = ref('fa-solid fa-plus')
+const ingredientInputIcon = ref('$create')
 
 const searchText = ref('')
 const foodOptions = ref<Food[]>([])
@@ -83,7 +83,7 @@ function addIngredient(amount: number, unit: Unit | null, food: Food|FoodSimple 
 
     ingredientInputIcon.value = 'fa-solid fa-check'
     setTimeout(() => {
-        ingredientInputIcon.value = 'fa-solid fa-plus'
+        ingredientInputIcon.value = '$create'
     }, 1000)
 }
 

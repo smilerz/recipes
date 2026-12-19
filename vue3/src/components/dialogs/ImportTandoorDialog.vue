@@ -5,10 +5,10 @@
 
     <dialog-shell v-model="dialog" max-width="800px" :title="$t('ImportIntoTandoor')">
         <template #toolbar>
-            <v-tabs grow v-model="tab">
+            <tab-strip v-model="tab">
                 <v-tab value="hosted">tandoor.dev</v-tab>
                 <v-tab value="selfhosted">{{ $t('SelfHosted') }}</v-tab>
-            </v-tabs>
+            </tab-strip>
         </template>
 
         <v-tabs-window v-model="tab">
@@ -19,13 +19,13 @@
                     <v-list-item border>
                         <v-card-title>1. {{ $t('CreateAccount') }}</v-card-title>
                         <template #append>
-                            <v-btn icon="fa-solid fa-arrow-up-right-from-square" href="https://app.tandoor.dev" target="_blank"></v-btn>
+                            <v-btn :aria-label="$t('Open')" :title="$t('Open')" icon="fa-solid fa-arrow-up-right-from-square" href="https://app.tandoor.dev" target="_blank"></v-btn>
                         </template>
                     </v-list-item>
                     <v-list-item border>
                         <v-card-title>2. {{ $t('Import') }}</v-card-title>
                         <template #append>
-                            <v-btn icon="fa-solid fa-paper-plane" :href="hostedImportUrl" target="_blank"></v-btn>
+                            <v-btn :aria-label="$t('Import')" :title="$t('Import')" icon="fa-solid fa-paper-plane" :href="hostedImportUrl" target="_blank"></v-btn>
                         </template>
                     </v-list-item>
                 </v-list>
@@ -41,7 +41,7 @@
                 <v-list-item border>
                     <v-card-title>2. {{ $t('Import') }}</v-card-title>
                     <template #append>
-                        <v-btn icon="fa-solid fa-paper-plane" :href="selfhostedImportUrl" :disabled="selfhostedUrl == ''" target="_blank"></v-btn>
+                        <v-btn :aria-label="$t('Import')" :title="$t('Import')" icon="fa-solid fa-paper-plane" :href="selfhostedImportUrl" :disabled="selfhostedUrl == ''" target="_blank"></v-btn>
                     </template>
                 </v-list-item>
 
@@ -53,6 +53,7 @@
 
 <script setup lang="ts">
 
+import TabStrip from "@/components/common/TabStrip.vue"
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {computed, ref} from "vue";
 

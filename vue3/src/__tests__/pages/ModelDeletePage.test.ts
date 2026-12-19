@@ -97,6 +97,49 @@ describe('ModelDeletePage', () => {
         expect(mockGetDeleteNulling).toHaveBeenCalled()
     })
 
+    // a footer belongs to the page: inside a section it only sticks while that section is on screen, and sits mid-page otherwise
+    it('has the paging bar as the page footer, not inside one of its sections', async () => {
+        mockGetDeleteCascading.mockResolvedValue({ results: [], count: 30 })
+        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        await flushPromises()
+
+        const bar = wrapper.get('[data-test="pagination-bar"]').element
+        expect(bar.closest('.v-container, .v-row, .v-col')).toBeNull()
+    })
+
+    // the page has no settings panel: the bar has the size, which is the page's own and applies to its lists
+    it('has the page size in the paging bar, and a new size reloads the lists from the first page', async () => {
+        mockGetDeleteCascading.mockResolvedValue({ results: [], count: 120 })
+        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        await flushPromises()
+        mockGetDeleteCascading.mockClear()
+
+        wrapper.findComponent({ name: 'PaginationBar' }).vm.$emit('update:pageSize', 50)
+        await flushPromises()
+
+        expect(mockGetDeleteCascading.mock.calls.at(-1)![0]).toMatchObject({ page: 1, pageSize: 50 })
+    })
+
+    // one list shows at a time, so there is one paging bar, at the bottom, for whichever it is
+    it('pages the list being shown through one bar at the bottom of the lists', async () => {
+        mockGetDeleteProtecting.mockResolvedValue({ results: [], count: 30 })
+        mockGetDeleteCascading.mockResolvedValue({ results: [], count: 120 })
+        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        await flushPromises()
+        const ranges = () => wrapper.findAll('.chrome-bar--bottom [data-test="page-range"]').map(range => range.text())
+        expect(wrapper.findAll('[data-test="page-range"]')).toHaveLength(1)
+        expect(ranges()[0]).toMatch(/^1-\d+ \/ 30$/)
+
+        await wrapper.findAll('.v-tab')[1].trigger('click')
+        await flushPromises()
+        expect(ranges()[0]).toMatch(/^1-\d+ \/ 120$/)
+
+        await wrapper.get('[data-test="page-next"]').trigger('click')
+        await flushPromises()
+
+        expect(mockGetDeleteCascading.mock.calls.at(-1)![0].page).toBe(2)
+    })
+
     it('shows delete button when no protecting objects', async () => {
         const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
         await flushPromises()

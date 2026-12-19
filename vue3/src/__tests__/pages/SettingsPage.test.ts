@@ -11,6 +11,7 @@ vi.mock('@/plugin_registry.ts', () => ({TANDOOR_PLUGINS: []}))
 vi.mock('@/composables/useDjangoUrls', () => ({useDjangoUrls: () => ({getDjangoUrl: (name: string) => `/${name}/`})}))
 
 import SettingsPage from '@/pages/SettingsPage.vue'
+import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
 const PAGE_NAMES = [
     ['account', 'AccountSettings'], ['cosmetic', 'CosmeticSettings'], ['shopping', 'ShoppingSettings'], ['meal-plan', 'MealPlanSettings'],
@@ -43,6 +44,37 @@ const back = (w: any) => w.find('[data-test="settings-back"]')
 describe('SettingsPage', () => {
     beforeEach(() => {
         document.body.innerHTML = ''
+    })
+
+    it('has the way back on a phone in a bar that follows the scroll', async () => {
+        const {wrapper: w} = await mountAt('/settings/account', true)
+        expect(w.find('.chrome-bar--top [data-test="settings-back"]').exists()).toBe(true)
+        // the way back is not reason enough to hide anything by itself
+        expect(w.findComponent(ScrollChromeBar).props('counts')).toBe(false)
+    })
+
+    // the page has a title and Back like the others, on a phone and on a desktop
+    it.each([true, false])('has the Settings title and Back (phone: %s)', async (phone) => {
+        const {wrapper} = await mountAt('/settings', phone)
+        expect(wrapper.get('[data-test="page-title"]').text()).toBe('Settings')
+        expect(wrapper.find('[data-test="page-back"]').exists()).toBe(true)
+    })
+
+    // the head is in the columns of the menu and the page under it (the page says so once)
+    it('has its head in the same columns as the menu and the section', async () => {
+        const {wrapper} = await mountAt('/settings', false)
+        const column = (wrapper.get('[data-test="page-title"]').element as HTMLElement).closest('.v-col')!
+
+        // (the bar's row is centred: 10 of 12 columns centred are the columns from the second to the eleventh, those of the menu and the section)
+        expect(column.classList.contains('v-col--cols-md-10')).toBe(true)
+        expect(column.className).not.toContain('offset')
+    })
+
+    // a section on a phone has its own way back, to the menu: the title row must not offer a second one
+    it('has only the way back to the menu on a section on a phone', async () => {
+        const {wrapper} = await mountAt('/settings/account', true)
+        expect(wrapper.find('[data-test="page-back"]').exists()).toBe(false)
+        expect(wrapper.find('[data-test="settings-back"]').exists()).toBe(true)
     })
 
     it('shows only the menu on a phone at /settings', async () => {

@@ -9,6 +9,8 @@ const API_METHODS = [
     'apiServerSettingsCurrentRetrieve',
     'apiSpaceCurrentRetrieve',
     'apiSpacePartialUpdate',
+    'apiHouseholdCreate',
+    'apiUserSpaceUpdate',
     'apiUserSpaceAllPersonalList',
     'apiUserSpaceCreateUserCreate',
     'apiSpaceList',

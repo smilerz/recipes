@@ -95,6 +95,12 @@ export interface PatchedSearchPreference {
      * @memberof PatchedSearchPreference
      */
     trigramThreshold?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof PatchedSearchPreference
+     */
+    lookupThreshold?: number;
 }
 
 
@@ -125,6 +131,7 @@ export function PatchedSearchPreferenceFromJSONTyped(json: any, ignoreDiscrimina
         'trigram': json['trigram'] == null ? undefined : ((json['trigram'] as Array<any>).map(SearchFieldsFromJSON)),
         'fulltext': json['fulltext'] == null ? undefined : ((json['fulltext'] as Array<any>).map(SearchFieldsFromJSON)),
         'trigramThreshold': json['trigram_threshold'] == null ? undefined : json['trigram_threshold'],
+        'lookupThreshold': json['lookup_threshold'] == null ? undefined : json['lookup_threshold'],
     };
 }
 
@@ -147,6 +154,7 @@ export function PatchedSearchPreferenceToJSONTyped(value?: Omit<PatchedSearchPre
         'trigram': value['trigram'] == null ? undefined : ((value['trigram'] as Array<any>).map(SearchFieldsToJSON)),
         'fulltext': value['fulltext'] == null ? undefined : ((value['fulltext'] as Array<any>).map(SearchFieldsToJSON)),
         'trigram_threshold': value['trigramThreshold'],
+        'lookup_threshold': value['lookupThreshold'],
     };
 }
 

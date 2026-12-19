@@ -28,7 +28,7 @@ describe('useDeleteConfirm', () => {
             message: 'Sure?',
             entries: [{text: 'Butter', subtext: 'Food'}],
             confirmLabel: 'Delete',
-            confirmColor: 'delete',
+            confirmColor: 'error',
             confirmIcon: '$delete',
         })
         expect(answer).toBe(true)
@@ -43,6 +43,16 @@ describe('useDeleteConfirm', () => {
 
         expect(open.mock.calls[0][0].entries).toEqual([{text: 'Ingredient'}])
         expect(answer).toBe(false)
+    })
+
+    it('adds what else goes with it to the question', async () => {
+        const {confirmDialog, askDelete} = inComponent()
+        const open = vi.fn().mockResolvedValue(true)
+        confirmDialog.value = {open} as any
+
+        await askDelete('Meal Plan', 'Soup', '2 shopping items go too.')
+
+        expect(open.mock.calls[0][0].message).toBe('Sure? 2 shopping items go too.')
     })
 
     it('answers no when there is no dialog to ask with', async () => {

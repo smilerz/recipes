@@ -1,5 +1,5 @@
 <template>
-    <batch-action-dialog v-model="dialog" max-width="400px" :title="$t('Add_to_Plan')" :submit="addToMealPlan" :submit-label="$t('Add')" submit-color="create" submit-icon="$create"
+    <batch-action-dialog v-model="dialog" :dirty="dirty" max-width="400px" :title="$t('Add_to_Plan')" :submit="addToMealPlan" :submit-label="$t('Add')" submit-color="success" submit-icon="$create"
                          :submit-disabled="!date || !mealType" :success-message="PreparedMessage.CREATE_SUCCESS" :error-type="ErrorMessageType.CREATE_ERROR" @change="emit('change')">
         <p>{{ $t('BatchAddToMealPlanSummary', {count: props.items.length}) }}</p>
         <v-date-input v-model="date" :label="$t('Date')" prepend-icon="" prepend-inner-icon="$calendar" hide-details></v-date-input>
@@ -13,6 +13,7 @@ import {VDateInput} from 'vuetify/components'
 import {ApiApi, MealPlan, MealType, RecipeOverview} from '@/openapi'
 import {ErrorMessageType, PreparedMessage} from '@/stores/MessageStore'
 import BatchActionDialog from '@/components/dialogs/BatchActionDialog.vue'
+import {useUnsavedInput} from '@/composables/useUnsavedInput'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 
 const props = defineProps({
@@ -24,6 +25,8 @@ const emit = defineEmits(['change'])
 const dialog = defineModel<boolean>({default: false})
 const date = ref<Date | null>(null)
 const mealType = ref<MealType | null>(null)
+
+const {dirty} = useUnsavedInput(dialog, () => ({date: date.value, mealType: mealType.value?.id}))
 
 /** reset so re-opening the dialog on a new selection doesn't carry a stale date/meal type */
 watch(dialog, (newValue, oldValue) => {

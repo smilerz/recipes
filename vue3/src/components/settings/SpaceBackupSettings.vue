@@ -1,9 +1,8 @@
 <template>
-    <p class="text-h6">{{ $t('Backup') }}</p>
-    <v-divider></v-divider>
+    <settings-section-header :title="$t('Backup')"></settings-section-header>
     <closable-help-alert class="mt-2" :title="$t('Help')" :text="$t('SpaceBackupHelp')"></closable-help-alert>
 
-    <v-btn class="mt-2 mb-4" color="save" @click="createBackup()" :loading="creating" data-test="create-backup-btn">
+    <v-btn class="mt-2 mb-4" color="success" @click="createBackup()" :loading="creating" data-test="create-backup-btn">
         {{ $t('CreateBackup') }}
     </v-btn>
 
@@ -50,7 +49,7 @@
                 </v-table>
 
                 <template v-if="restorePreview.users.length > 0">
-                    <p class="text-subtitle-2 mt-4">{{ $t('UserReLink') }}</p>
+                    <p class="text-title-small mt-4">{{ $t('UserReLink') }}</p>
                     <v-table density="compact">
                         <tbody>
                         <tr v-for="u in restorePreview.users" :key="u.username">
@@ -67,10 +66,10 @@
 
                 <v-checkbox :label="$t('RestoreAckLabel')" v-model="acknowledged" class="mt-2" hide-details data-test="restore-ack-checkbox"></v-checkbox>
 
-                <v-btn color="delete" class="mt-4 mr-2" :disabled="!acknowledged" :loading="restoring" @click="confirmRestore()" data-test="restore-confirm-btn">
+                <v-btn color="error" class="mt-4 mr-2" :disabled="!acknowledged" :loading="restoring" @click="confirmRestore()" data-test="restore-confirm-btn">
                     {{ $t('Restore') }}
                 </v-btn>
-                <v-btn variant="text" class="mt-4" @click="cancelRestore()">{{ $t('Cancel') }}</v-btn>
+                <v-btn variant="tonal" class="mt-4" @click="cancelRestore()">{{ $t('Cancel') }}</v-btn>
             </template>
 
             <template v-else>
@@ -85,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {onMounted, onUnmounted, ref} from "vue"

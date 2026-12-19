@@ -1,15 +1,14 @@
 <template>
     <v-form>
-        <p class="text-h6">{{ $t('Meal_Plan') }}</p>
-        <v-divider class="mb-3"></v-divider>
+        <settings-section-header :title="$t('Meal_Plan')"></settings-section-header>
 
         <closable-help-alert :text="$t('HouseholdHelp')" :title="$t('Household')"></closable-help-alert>
 
         <model-select model="MealType" v-model="useUserPreferenceStore().userSettings.defaultMealType"></model-select>
 
-        <v-btn class="mt-3" color="success" @click="useUserPreferenceStore().updateUserSettings()" prepend-icon="$save">{{ $t('Save') }}</v-btn>
+        <settings-save-bar :dirty="useUserPreferenceStore().userSettingsDirty" @save="useUserPreferenceStore().updateUserSettings()"></settings-save-bar>
 
-        <p class="text-h6 mt-2">{{ $t('DeviceSettings') }}</p>
+        <p class="text-title-large mt-2">{{ $t('DeviceSettings') }}</p>
         <v-divider></v-divider>
         <closable-help-alert class="mt-2 mb-2" :title="$t('Help')" :text="$t('DeviceSettingsHelp')"></closable-help-alert>
 
@@ -20,6 +19,8 @@
 
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
+import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import MealPlanDeviceSettings from "@/components/settings/MealPlanDeviceSettings.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";

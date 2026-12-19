@@ -1,112 +1,36 @@
 <template>
-    <v-container v-if="genericModel.model">
-        <v-row v-if="selectMode">
-            <v-col>
+        <page-header v-if="genericModel.model" :title="$t(genericModel.model.localizationKey)" :icon="genericModel.model.icon" :expanded="descriptionOpen">
+            <template #description v-if="genericModel.model.localizationKeyDescription">
+                <div data-test="model-description">{{ $t(genericModel.model.localizationKeyDescription) }}</div>
+            </template>
+            <template #header v-if="selectMode">
                 <SelectionBar
                     :selected-count="selectedItems.length"
+                    :actions="selectionActions"
                     @close="exitSelectMode"
                     @select-all="selectedItems = items.filter(i => !i._isLoadMore)"
                     @select-none="selectedItems = []"
-                >
-                    <template #actions>
-                        <v-btn v-for="ba in genericModel.model.batchActions" :key="ba.key" variant="text" :prepend-icon="ba.icon" class="text-none" @click="handleBatchAction(ba.key)">
-                            {{ $t(ba.labelKey) }}
-                        </v-btn>
-                        <v-btn variant="text" prepend-icon="fa-solid fa-arrows-to-dot" class="text-none" @click="batchMergeDialog = true" v-if="genericModel.model.isMerge">
-                            {{ $t('Merge') }}
-                        </v-btn>
-                        <v-btn variant="text" prepend-icon="$delete" class="text-none" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete">
-                            {{ $t('Delete_All') }}
-                        </v-btn>
+                ></SelectionBar>
+            </template>
+            <template #actions>
+                <page-header-actions :info="!!genericModel.model.localizationKeyDescription" :info-open="descriptionOpen" create
+                                     @update:info-open="showDescription = $event">
+                    <template v-for="ha in visibleHeaderActions" :key="ha.type === 'button' ? ha.key : 'widget'">
+                        <v-btn v-if="ha.type === 'button'" :prepend-icon="ha.icon" :color="ha.color" :size="ha.size ?? 'small'"
+                               v-bind="ha.routeName ? {to: {name: ha.routeName, params: ha.routeParams}} : {}"
+                               @click="onHeaderAction(ha)">{{ $t(ha.labelKey) }}</v-btn>
                     </template>
-                    <template #actions-menu>
-                        <v-list-item v-for="ba in genericModel.model.batchActions" :key="ba.key" :prepend-icon="ba.icon" @click="handleBatchAction(ba.key)">
-                            {{ $t(ba.labelKey) }}
-                        </v-list-item>
-                        <v-list-item prepend-icon="fa-solid fa-arrows-to-dot" @click="batchMergeDialog = true" v-if="genericModel.model.isMerge">
-                            {{ $t('Merge') }}
-                        </v-list-item>
-                        <v-list-item prepend-icon="$delete" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete">
-                            {{ $t('Delete_All') }}
-                        </v-list-item>
-                    </template>
-                </SelectionBar>
-            </v-col>
-        </v-row>
-
-        <v-row v-else-if="!showDescription">
-            <v-col>
-                <v-card>
-                    <v-card-text class="d-flex align-center pt-2 pb-2">
-                        <v-btn variant="flat" @click="router.go(-1)" prepend-icon="fa-solid fa-arrow-left">{{ $t('Back') }}</v-btn>
-                        <v-spacer />
-                        <v-icon :icon="genericModel.model.icon" size="small" class="mr-2" />
-                        <span class="text-subtitle-1 font-weight-medium">{{ $t(genericModel.model.localizationKey) }}</span>
-                        <v-btn
-                            v-if="genericModel.model.localizationKeyDescription"
-                            icon="fa-solid fa-circle-info"
-                            variant="plain"
-                            size="small"
-                            @click="showDescription = true"
-                        />
-                        <template v-for="ha in visibleHeaderActions" :key="ha.type === 'button' ? ha.key : 'widget'">
-                            <v-btn v-if="ha.type === 'button'" :prepend-icon="ha.icon" :color="ha.color" :size="ha.size ?? 'small'"
-                                   v-bind="ha.routeName ? {to: {name: ha.routeName, params: ha.routeParams}} : {}"
-                                   @click="onHeaderAction(ha)">{{ $t(ha.labelKey) }}</v-btn>
-                        </template>
+                    <template #create>
                         <model-list-create-button :model="model" :disable-create="genericModel.model.disableCreate" compact @change="loadItems({page: page}); loadStats()" />
-                    </v-card-text>
-                    <template v-for="ha in visibleHeaderActions" :key="'cw-' + (ha.type === 'button' ? ha.key : 'widget')">
-                        <component v-if="ha.type === 'widget'" :is="ha.component" />
                     </template>
-                </v-card>
-            </v-col>
-        </v-row>
-
-        <template v-else>
-            <v-row>
-                <v-col>
-                    <v-card>
-                        <v-card-text class="pt-2 pb-2">
-                            <v-btn variant="flat" @click="router.go(-1)" prepend-icon="fa-solid fa-arrow-left">{{ $t('Back') }}</v-btn>
-                        </v-card-text>
-                    </v-card>
-                </v-col>
-            </v-row>
-
-            <v-row density="compact">
-                <v-col>
-                    <v-card :prepend-icon="genericModel.model.icon" :title="$t(genericModel.model.localizationKey)">
-                        <template #subtitle v-if="genericModel.model.localizationKeyDescription">
-                            <div class="text-wrap">
-                                {{ $t(genericModel.model.localizationKeyDescription) }}
-                            </div>
-                        </template>
-                        <template #append>
-                            <v-btn
-                                v-if="genericModel.model.localizationKeyDescription"
-                                icon="fa-solid fa-chevron-up"
-                                variant="plain"
-                                size="small"
-                                @click="showDescription = false"
-                            />
-                            <model-list-create-button :model="model" :disable-create="genericModel.model.disableCreate" @change="loadItems({page: page}); loadStats()" />
-                        </template>
-
-                        <template v-for="ha in visibleHeaderActions" :key="ha.type === 'button' ? ha.key : 'widget'">
-                            <v-card-actions v-if="ha.type === 'button'">
-                                <v-btn :prepend-icon="ha.icon" :color="ha.color"
-                                       v-bind="ha.routeName ? {to: {name: ha.routeName, params: ha.routeParams}} : {}"
-                                       @click="onHeaderAction(ha)">{{ $t(ha.labelKey) }}</v-btn>
-                            </v-card-actions>
-                            <component v-else-if="ha.type === 'widget'" :is="ha.component" />
-                        </template>
-                    </v-card>
-                </v-col>
-            </v-row>
-        </template>
-        <v-row>
-            <v-col>
+                </page-header-actions>
+            </template>
+            <template #extra>
+                <template v-for="ha in visibleHeaderActions" :key="'cw-' + (ha.type === 'button' ? ha.key : 'widget')">
+                    <component v-if="ha.type === 'widget'" :is="ha.component" />
+                </template>
+            </template>
+            <template #toolbar>
                 <ListToolbar
                     v-if="showListToolbar"
                     v-model:query="query"
@@ -116,28 +40,34 @@
                     :active-filter-count="activeFilterCount"
                     :has-multi-select="!genericModel.model.disableDelete || genericModel.model.isMerge"
                     :select-mode="selectMode"
-                    :show-reset="hasActiveSearchState"
                     :disable-search="genericModel.model.disableSearch"
                     @open-filters="openSettingsPanel('filters')"
                     @open-settings="openSettingsPanel('settings')"
                     @toggle-select="selectMode = !selectMode"
-                    @reset="resetAll"
                 />
-
+            </template>
+            <template #chips v-if="hasEnhancedList && hasActiveSearchState">
                 <ModelListFilterChips
-                    v-if="hasEnhancedList && activeFilterCount > 0"
                     :filter-defs="filterDefs"
                     :get-filter="getFilter"
                     :set-filter="setFilter"
                     :clear-filter="clearFilter"
                     :clear-all-filters="clearAllFilters"
                     :active-filter-count="activeFilterCount"
+                    :show-reset="true"
                     @open-filters="openSettingsPanel('filters')"
+                    @reset="resetAll"
                 />
-
+            </template>
+        </page-header>
+    <!-- the head ends with its own padding: no more of it above the list -->
+    <v-container v-if="genericModel.model" class="pt-0">
+        <!-- the head of the page: Back, the title and the actions (the selection bar replaces them in select mode), the search and filter
+             toolbar and the filter chips, in one bar that steps aside while the page scrolls down -->
+        <v-row>
+            <v-col>
                 <model-list-mobile-view
                     v-if="useMobileList"
-                    class="mt-2"
                     :key="props.model + '-mobile'"
                     :items="items"
                     :items-length="itemCount"
@@ -161,7 +91,11 @@
                     @update:options="loadItems"
                     @action="handleActionWithConfirmation"
                     @load-more="loadMoreChildren"
-                />
+                >
+                    <template #before-footer>
+                        <model-list-stats-footer v-if="statsAvailable && showStats" v-bind="statsFooterProps" />
+                    </template>
+                </model-list-mobile-view>
                 <model-list-data-table
                     v-else
                     :key="props.model"
@@ -174,7 +108,6 @@
                     :items-length="itemCount"
                     :loading="loading || anyItemLoading"
                     :headers="visibleHeaders"
-                    :items-per-page-options="itemsPerPageOptions"
                     :show-select="selectMode"
                     :page="page"
                     :items-per-page="pageSize"
@@ -182,10 +115,13 @@
                 >
                     <!-- Non-paginated models (e.g. User/Group) return a bare array, not a server
                          page — suppress VDataTableServer's server-pagination footer for them. -->
-                    <template v-if="!genericModel.model.isPaginated" #bottom></template>
+                    <!-- the stats of the list sit above the paging; a non-paginated model (User/Group) has none -->
+                    <template #bottom>
+                        <model-list-stats-footer v-if="statsAvailable && showStats" v-bind="statsFooterProps" />
+                    </template>
                     <template v-slot:header.action v-if="selectedItems.length > 0">
-                        <v-btn icon="fa-solid fa-ellipsis-v" variant="plain" color="info">
-                            <v-icon icon="fa-solid fa-ellipsis-v"></v-icon>
+                        <v-btn :aria-label="$t('Actions')" :title="$t('Actions')" icon="$menu" variant="plain" color="info">
+                            <v-icon icon="$menu"></v-icon>
                             <v-menu activator="parent" close-on-content-click>
                                 <v-list density="compact" class="pt-1 pb-1" activatable>
                                     <v-list-item prepend-icon="fa-solid fa-list-check" @click="batchEditDialog = true" v-if="genericModel.model.name == 'Food' || genericModel.model.name == 'UserSpace'">
@@ -194,7 +130,7 @@
                                     <v-list-item prepend-icon="fa-solid fa-arrows-to-dot" @click="batchMergeDialog = true" v-if="genericModel.model.isMerge">
                                         {{ $t('Merge') }}
                                     </v-list-item>
-                                    <v-list-item prepend-icon="$delete" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete">
+                                    <v-list-item prepend-icon="$delete" @click="batchDeleteDialog = true" v-if="!genericModel.model.disableDelete" class="text-error">
                                         {{ $t('Delete_All') }}
                                     </v-list-item>
                                 </v-list>
@@ -210,7 +146,7 @@
                     </template>
                     <template v-slot:item.active="{ item }" v-if="genericModel.model.name == 'Space'">
                         <v-chip label v-if="item.id == useUserPreferenceStore().activeSpace.id!" color="success">{{ $t('Active') }}</v-chip>
-                        <v-chip label v-else color="info" @click="useUserPreferenceStore().switchSpace(item)">{{ $t('Select') }}</v-chip>
+                        <v-btn v-else size="small" variant="tonal" data-test="space-select" @click="useUserPreferenceStore().switchSpace(item)">{{ $t('Select') }}</v-btn>
                     </template>
                     <template v-slot:item.color="{ item }">
                         <v-chip label :color="item.color">{{ item.color }}</v-chip>
@@ -232,15 +168,6 @@
                         />
                     </template>
                 </model-list-data-table>
-
-                <model-list-stats-footer
-                    v-if="statsAvailable && showStats"
-                    :page-count="rawItems.length"
-                    :item-count="itemCount"
-                    :stats="stats"
-                    :stat-defs="currentModel?.statDefs ?? []"
-                    :loading="statsLoading"
-                />
             </v-col>
         </v-row>
 
@@ -259,20 +186,23 @@
             :set-filter="setFilter"
             :clear-all-filters="clearAllFilters"
             :active-filter-count="activeFilterCount"
+            :page-size="pageSize"
+            :page-size-options="itemsPerPageOptions.map(o => o.value)"
+            @update:page-size="loadItems({page: 1, itemsPerPage: $event})"
             :action-defs="actionDefs"
         />
 
         <batch-delete-dialog :items="selectedItems" :model="props.model" v-model="batchDeleteDialog" activator="model"
-                             @change="reloadAfterMutation(); exitSelectMode()"></batch-delete-dialog>
+                             @change="reloadAfterMutation()"></batch-delete-dialog>
 
         <model-merge-dialog :model="model" :source="selectedItems" v-model="batchMergeDialog" activator="model"
-                            @change="reloadAfterMutation(); exitSelectMode()"></model-merge-dialog>
+                            @change="reloadAfterMutation()"></model-merge-dialog>
 
         <model-merge-dialog :model="model" :source="singleMergeSource" v-model="singleMergeDialog" activator="model"
                             @change="reloadAfterMutation()"></model-merge-dialog>
 
         <batch-edit-food-dialog :items="(selectedItems as any)" v-model="batchEditDialog" v-if="genericModel.model.name === 'Food'" activator="model"
-                                @change="reloadAfterMutation(); exitSelectMode()"></batch-edit-food-dialog>
+                                @change="reloadAfterMutation()"></batch-edit-food-dialog>
 
         <sync-dialog v-if="syncDialogItem" :sync="(syncDialogItem as any)" v-model="syncDialogOpen" activator="model" />
 
@@ -285,13 +215,18 @@
                                        @created="loadItems({page: page, itemsPerPage: pageSize}); loadStats()"></user-space-create-user-dialog>
 
     </v-container>
+
+    <!-- outside the page column, like the head, so it spans the screen -->
+    <pagination-bar v-if="genericModel.model?.isPaginated" :page="page" :items-length="itemCount" :items-per-page="pageSize"
+                    @update:page="loadItems({page: $event, itemsPerPage: pageSize})"></pagination-bar>
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 
 
 import {computed, h, onBeforeMount, provide, ref, shallowRef, toRef, triggerRef, watch, type Ref} from "vue";
-import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
+import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useI18n} from "vue-i18n";
 import {EditorSupportedModels, GenericModel, getGenericModelFromString, Model, ModelTableHeaders} from "@/types/Models";
 import {type Group} from "@/openapi";
@@ -314,12 +249,16 @@ import ModelListCellRenderer from "@/components/model_list/ModelListCellRenderer
 import ModelListDataTable from "@/components/model_list/ModelListDataTable.vue";
 import ModelListSettingsPanel from "@/components/model_list/ModelListSettingsPanel.vue"
 import ListToolbar from "@/components/model_list/ListToolbar.vue";
+import {usePageSize} from "@/composables/usePageSize";
 import ModelListCreateButton from "@/components/model_list/ModelListCreateButton.vue";
+import PageHeaderActions from "@/components/common/PageHeaderActions.vue";
 import ModelListFilterChips from "@/components/model_list/ModelListFilterChips.vue";
 import SelectionBar from "@/components/common/SelectionBar.vue";
 import ActionMenu from "@/components/common/ActionMenu.vue";
 import ModelListMobileView from "@/components/model_list/ModelListMobileView.vue";
 import ModelListStatsFooter from "@/components/model_list/ModelListStatsFooter.vue";
+import PaginationBar from "@/components/common/PaginationBar.vue";
+import PageHeader from "@/components/common/PageHeader.vue";
 import {useModelListActions} from "@/composables/modellist/useModelListActions";
 import {useModelListSettings, MODEL_LIST_SETTINGS_KEY} from "@/composables/modellist/useModelListSettings";
 import {useModelListTree, CHILD_PAGE_SIZE} from "@/composables/modellist/useModelListTree";
@@ -352,8 +291,9 @@ const query = useRouteQuery('query', "")
 const page = useRouteQuery('page', 1, {transform: Number})
 // Pinia v3 useStore() disrupts Vue's injection context when called inline as a
 // function argument — evaluate the default separately before calling useRouteQuery.
-const _defaultPageSize = useUserPreferenceStore().deviceSettings.general_tableItemsPerPage
-const pageSize = useRouteQuery('pageSize', _defaultPageSize, {transform: Number})
+// each list has its own page size, remembered on the device; the address can still carry one
+const chosenPageSize = usePageSize(props.model)
+const pageSize = useRouteQuery('pageSize', chosenPageSize.value, {transform: Number})
 const ordering = useRouteQuery('ordering', '')
 
 // Clear custom ordering when a search query is entered — relevance takes priority
@@ -367,6 +307,12 @@ const batchDeleteDialog = ref(false)
 const batchMergeDialog = ref(false)
 const batchEditDialog = ref(false)
 const createUserDialog = ref(false)
+
+const selectionActions = computed(() => [
+    ...(genericModel.value.model.batchActions ?? []).map(ba => ({key: ba.key, labelKey: ba.labelKey, icon: ba.icon, run: () => handleBatchAction(ba.key)})),
+    ...(genericModel.value.model.isMerge ? [{key: 'merge', labelKey: 'Merge', icon: 'fa-solid fa-arrows-to-dot', run: () => { batchMergeDialog.value = true }}] : []),
+    ...(!genericModel.value.model.disableDelete ? [{key: 'delete', labelKey: 'Delete_All', icon: '$delete', danger: true, run: () => { batchDeleteDialog.value = true }}] : []),
+])
 
 function handleBatchAction(key: string) {
     switch (key) {
@@ -395,11 +341,18 @@ const modelSettingsKey = computed(() => currentModel.value?.listSettings?.settin
 const modelDefaults = computed(() => currentModel.value?.listSettings?.defaults)
 const settings = useModelListSettings(modelSettingsKey, modelDefaults)
 const {isPinned, showStats, showColumnHeaders, quickActionKeys, desktopSubtitleKeys,
-    mobileSubtitleKeys, swipeEnabled, swipeLeftKeys, swipeRightKeys,
-    showMobileHeaders, treeEnabled} = settings
+    mobileSubtitleKeys, swipeEnabled, swipeLeftKeys, swipeRightKeys, treeEnabled} = settings
 provide(MODEL_LIST_SETTINGS_KEY, settings)
 const useMobileList = computed(() => mobile.value && hasEnhancedList.value && !!currentModel.value?.listSettings?.mobileList)
 const statsAvailable = computed(() => !!currentModel.value?.listSettings?.statsFooter)
+// what the stats card shows, for the table's footer and for the list of a phone
+const statsFooterProps = computed(() => ({
+    pageCount: rawItems.value.length,
+    itemCount: itemCount.value,
+    stats: stats.value,
+    statDefs: currentModel.value?.statDefs ?? [],
+    loading: statsLoading.value,
+}))
 const fetchChildren = (parentId: number, page: number) =>
     genericModel.value.list({...filterParams.value, root: parentId, pageSize: CHILD_PAGE_SIZE, page} as any)
         .then((r: any) => ({results: r.results ?? [], hasMore: !!r.next}))
@@ -430,10 +383,12 @@ const showListToolbar = computed(() => {
     return !m.disableSearch || hasMultiSelect || hasEnhancedList.value || (m.sortDefs?.length ?? 0) > 0
 })
 
-function resetAll() {
+// clearing the filters rewrites the URL from what the route holds at that moment, so the search and the sort are cleared after it has
+// settled; written together they were overwritten by that stale copy and came back on reload
+async function resetAll() {
+    await clearAllFilters()
     query.value = ''
     ordering.value = ''
-    clearAllFilters()
 }
 
 // Always return a fresh array reference so that triggerRef(rawItems) propagates
@@ -549,6 +504,8 @@ const showDescription = computed({
     get: () => useUserPreferenceStore().deviceSettings.general_showModelListDescription,
     set: (val: boolean) => { useUserPreferenceStore().deviceSettings.general_showModelListDescription = val },
 })
+// open only where there is a description to show, and not while the selection bar has the head
+const descriptionOpen = computed(() => !selectMode.value && showDescription.value && !!genericModel.value.model?.localizationKeyDescription)
 const settingsPanelOpen = ref(false)
 const settingsActiveTab = ref('settings')
 const selectMode = ref(false)
@@ -586,7 +543,7 @@ function renderNameContent(item: ModelItem, col: ModelTableHeaders) {
     if (treeActive.value && !effectiveTreeActive.value) {
         const path = getAncestorPath(item)
         if (path) {
-            lines.push(h('span', {class: 'text-caption text-disabled text-truncate'}, path))
+            lines.push(h('span', {class: 'text-body-small text-disabled text-truncate'}, path))
         }
     }
 
@@ -601,7 +558,7 @@ function renderNameContent(item: ModelItem, col: ModelTableHeaders) {
                 children.push(part.text)
             }
         })
-        lines.push(h('span', {class: 'text-caption text-medium-emphasis text-truncate'}, children))
+        lines.push(h('span', {class: 'text-body-small text-medium-emphasis text-truncate'}, children))
     }
 
     if (lines.length === 1) return renderer
@@ -689,11 +646,15 @@ onBeforeMount(() => {
 /** Reload after a mutation (delete, merge, edit) — clears tree cache so re-expand shows fresh data */
 function reloadAfterMutation() {
     clearTreeState()
-    loadItems({page: page.value, itemsPerPage: pageSize.value, search: query.value})
+    loadItems({page: page.value, itemsPerPage: pageSize.value, search: query.value}, true)
     loadStats()
 }
 
-function loadItems(options: VDataTableUpdateOptions) {
+let latestLoad = 0
+/** the address asks for a page the list does not have */
+
+/** `afterTask` — the reload after a delete or a merge, which steps back on its own if it emptied the page */
+function loadItems(options: VDataTableUpdateOptions, afterTask = false) {
     loading.value = true
     selectedItems.value = []
 
@@ -704,7 +665,7 @@ function loadItems(options: VDataTableUpdateOptions) {
     }
     if (options.itemsPerPage != null) {
         pageSize.value = options.itemsPerPage
-        useUserPreferenceStore().deviceSettings.general_tableItemsPerPage = options.itemsPerPage
+        chosenPageSize.value = options.itemsPerPage
     }
 
     // Don't send ordering when search query is active (relevance ordering takes
@@ -721,13 +682,24 @@ function loadItems(options: VDataTableUpdateOptions) {
         pageSize: pageSize.value,
         ordering: effectiveOrdering,
     }
+    const load = ++latestLoad
     genericModel.value.list(listParams).then((r: any) => {
+        if (load !== latestLoad) return // a newer search or page is on its way: this answer is out of date
         rawItems.value = r.results
         itemCount.value = r.count
-    }).catch((err: any) => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }).finally(() => {
-        loading.value = false
+        // before the catch, so that the retry it may start keeps its own loading state
+        if (load === latestLoad) loading.value = false
+    }).catch((err: any) => {
+        if (load !== latestLoad) return
+        // the page number comes from the URL, so it can point past the end of the list (a bookmark, a reload, an emptied last page):
+        // the first page is shown and the address corrected, and unless a task emptied the page it says so
+        if (err?.response?.status === 404 && options.page > 1) {
+            loadItems({...options, page: 1})
+            if (!afterTask) useMessageStore().addPreparedMessage(PreparedMessage.NOT_FOUND)
+            return
+        }
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
 }
 
@@ -783,9 +755,6 @@ async function executeHeaderAction(handler: () => Promise<void> | void) {
     background-repeat: no-repeat;
     background-position: bottom;
 }
-:deep(.bg-transparent .v-data-table-footer) {
-    background: transparent;
-}
 :deep(.bg-transparent > .v-divider) {
     border-color: rgba(var(--v-theme-on-surface), 0.08);
 }
@@ -794,6 +763,5 @@ async function executeHeaderAction(handler: () => Promise<void> | void) {
 }
 .tree-expand-btn i {
     transition: transform 0.2s;
-    font-size: 12px;
 }
 </style>

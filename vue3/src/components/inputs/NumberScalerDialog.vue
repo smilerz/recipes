@@ -5,13 +5,13 @@
         <!-- more controls that work on the number, given what it is now and a way to set it -->
         <slot name="extra" :value="mutableNumber" :set="setNumber"></slot>
 
-        <template #actions>
+        <template #actions-start v-if="$slots['actions-start']">
             <!-- extra buttons on the left, e.g. Reset -->
             <slot name="actions-start" :value="mutableNumber" :set="setNumber"></slot>
-            <v-spacer></v-spacer>
-            <!-- nothing is applied until Save, so leaving is Cancel -->
-            <v-btn variant="text" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-            <v-btn color="save" prepend-icon="$save" @click="emit('confirm', mutableNumber); dialog=false">{{ $t('Save') }}</v-btn>
+        </template>
+
+        <template #actions>
+            <v-btn color="success" prepend-icon="$save" @click="emit('confirm', mutableNumber); dialog=false">{{ $t('Save') }}</v-btn>
         </template>
     </dialog-shell>
 </template>

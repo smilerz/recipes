@@ -52,7 +52,6 @@ export function useModelListSettings(settingsKey: ComputedRef<string>, modelDefa
         swipeEnabled: setting('swipeEnabled', false),
         swipeLeftKeys: setting<string[]>('swipeLeft', []),
         swipeRightKeys: setting<string[]>('swipeRight', []),
-        showMobileHeaders: modelSetting('showMobileHeaders', 'showMobileHeaders', false),
 
         swipeHintDismissed: setting('swipeHintDismissed', false),
         includeChildren: setting('includeChildren', true),

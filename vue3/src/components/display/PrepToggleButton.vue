@@ -2,7 +2,7 @@
     <!-- Prep turns a related recipe on; once on it says what pressing it does next: a food goes back to its shopping line (Shop), a recipe
          a step embeds has no line to go back to, so it is left out (Skip). The same button is used on the meal plan and in the shopping dialog. -->
     <!-- the project's small inline action: an action-intent colour, tonal, with a leading icon. Off it creates (create); on it undoes (cancel) -->
-    <v-btn size="small" variant="tonal" :color="modelValue ? 'cancel' : 'create'" :prepend-icon="icon" class="text-none flex-shrink-0"
+    <v-btn size="small" variant="tonal" :color="modelValue ? 'warning' : 'success'" :prepend-icon="icon" class="text-none flex-shrink-0"
            :aria-pressed="String(modelValue)" :aria-label="label" :disabled="disabled" data-test="prep-button" @click="press">
         {{ text }}
     </v-btn>

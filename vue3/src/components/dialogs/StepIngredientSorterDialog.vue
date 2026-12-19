@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" :max-width="(mobile) ? '100vw': '25vw'" :fullscreen="mobile" :title="$t('Move')" :sub-title="step.ingredients?.[editingIngredientIndex] ? ingredientToString(step.ingredients[editingIngredientIndex] as Ingredient) : ''">
+    <dialog-shell v-model="dialog" dismiss="close" :max-width="(mobile) ? '100vw': '25vw'" :fullscreen="mobile" :title="$t('Move')" :sub-title="step.ingredients?.[editingIngredientIndex] ? ingredientToString(step.ingredients[editingIngredientIndex] as Ingredient) : ''">
         <template v-if="step.ingredients.length > 1">
             {{$t('Order')}}
             <v-btn block :disabled="editingIngredientIndex== 0" @click="moveIngredient(editingIngredientIndex, props.stepIndex, 0)">{{ $t('First') }}</v-btn>
@@ -20,10 +20,6 @@
         <v-btn block v-for="(s,i) in recipe.steps" :disabled="i == props.stepIndex" class="mt-1"
                @click="moveIngredient(editingIngredientIndex, i, recipe.steps[i].ingredients.length)">{{ i + 1 }} <span v-if="'name' in s">{{ s.name }}</span>
         </v-btn>
-
-        <template #actions>
-            <v-btn @click="dialog = false">{{ $t('Close') }}</v-btn>
-        </template>
     </dialog-shell>
 </template>
 

@@ -2,7 +2,7 @@
     <dialog-shell v-model="dialog" max-width="1200px" :activator="props.modelValue === undefined ? 'parent' : undefined" icon="fa-solid fa-question" :title="title" flush>
         <template #title>
             <div class="d-flex align-center">
-                <v-btn variant="text" icon="fa-solid fa-bars" @click.stop="drawer = !drawer"></v-btn>
+                <v-btn :aria-label="$t('Menu')" :title="$t('Menu')" variant="text" icon="fa-solid fa-bars" @click.stop="drawer = !drawer"></v-btn>
                 <span>{{ title }}</span>
             </div>
         </template>

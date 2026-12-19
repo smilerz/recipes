@@ -1,6 +1,6 @@
 <template>
     <slot name="activator" >
-        <v-btn @click="dialog = true" variant="plain" icon="fa-solid fa-search" class="mr-1 fa-fw d-print-none" v-if="mobile"></v-btn>
+        <v-btn :aria-label="$t('Search')" :title="$t('Search')" @click="dialog = true" variant="plain" icon="fa-solid fa-search" class="mr-1 fa-fw d-print-none" v-if="mobile"></v-btn>
         <v-btn @click="dialog = true" variant="plain" class="d-print-none"  v-else>
             <v-icon icon="fa-solid fa-search" class="mr-1 fa-fw"></v-icon>
             <span class="d-none d-sm-block">{{ $t('Search') }}</span>
@@ -8,7 +8,7 @@
         </v-btn>
     </slot>
 
-    <dialog-shell v-model="dialog"
+    <dialog-shell v-model="dialog" dismiss="close"
                   location-strategy="connected"
                   :max-width="(mobile) ? '100vw': '800px'"
                   :fullscreen="mobile"
@@ -51,8 +51,7 @@
         </div>
 
         <template #actions>
-        <v-btn @click="dialog=false"  :to="{name: 'SearchPage'}" variant="plain" prepend-icon="$search">{{ $t('Advanced') }}</v-btn>
-        <v-btn @click="dialog=false" variant="plain">{{ $t('Close') }}</v-btn>
+        <v-btn @click="dialog=false"  :to="{name: 'SearchPage'}" variant="tonal" prepend-icon="$search">{{ $t('Advanced') }}</v-btn>
         </template>
     </dialog-shell>
 </template>

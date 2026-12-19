@@ -7,16 +7,14 @@
                 </p>
 
                 <p class="text-disabled mt-4">{{ $t('Code') }}</p>
-                <p class="text-h3 text-pre">
+                <p class="text-display-medium text-pre">
                     #{{ form.bookingConfirmEntry.value.code }}
                 </p>
 
                 <template v-if="form.bookingConfirmEntry.value.expires">
                     <p class="text-disabled mt-4">{{ $t('Expires') }}</p>
                     <p>
-                        <v-chip label :color="(DateTime.fromJSDate(form.bookingConfirmEntry.value.expires) < DateTime.now() ? 'error' : 'success')">
-                            {{ DateTime.fromJSDate(form.bookingConfirmEntry.value.expires).toLocaleString(DateTime.DATE_MED) }}
-                        </v-chip>
+                        <expiry-chip size="default" :expires="form.bookingConfirmEntry.value.expires"></expiry-chip>
                     </p>
                 </template>
             </v-card-text>
@@ -27,16 +25,14 @@
             </p>
 
             <p class="text-disabled mt-4">{{ $t('Code') }}</p>
-            <p class="text-h3 text-pre">
+            <p class="text-display-medium text-pre">
                 #{{ form.bookingConfirmEntry.value.code }}
             </p>
 
             <template v-if="form.bookingConfirmEntry.value.expires">
                 <p class="text-disabled mt-4">{{ $t('Expires') }}</p>
                 <p>
-                    <v-chip label :color="(DateTime.fromJSDate(form.bookingConfirmEntry.value.expires) < DateTime.now() ? 'error' : 'success')">
-                        {{ DateTime.fromJSDate(form.bookingConfirmEntry.value.expires).toLocaleString(DateTime.DATE_MED) }}
-                    </v-chip>
+                    <expiry-chip size="default" :expires="form.bookingConfirmEntry.value.expires"></expiry-chip>
                 </p>
             </template>
         </template>
@@ -51,15 +47,11 @@
             hide-details
         >
         </v-select>
-        <div class="mt-4 d-flex flex-column ga-2">
-            <v-btn block color="create" prepend-icon="$copy" @click="form.copyConfirmEntry">{{ $t('Copy') }}</v-btn>
-            <slot name="extra-actions"></slot>
-            <v-btn block color="cancel" prepend-icon="$close" @click="emit('close')">{{ $t('Close') }}</v-btn>
-        </div>
-    </template>
+</template>
 </template>
 
 <script setup lang="ts">
+import ExpiryChip from '@/components/display/ExpiryChip.vue'
 import {DateTime} from "luxon";
 import {ingredientToString} from "@/utils/model_utils.ts";
 import type {Ingredient} from "@/openapi";
@@ -72,6 +64,4 @@ defineProps<{
      * shows the confirm step in its own dedicated dialog (InventoryBookingPage) doesn't need it. */
     wrapInCard?: boolean,
 }>()
-
-const emit = defineEmits<{close: []}>()
 </script>

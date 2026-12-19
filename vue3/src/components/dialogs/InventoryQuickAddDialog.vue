@@ -1,10 +1,8 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="400" persistent :title="title" icon="$pantry">
+    <dialog-shell v-model="dialog" dismiss="none" max-width="400" persistent :title="title" icon="$pantry">
         <!-- Manage mode: existing entries list -->
         <template v-if="isManageMode">
-            <div v-if="loadingEntries" class="d-flex justify-center py-2">
-                <v-progress-circular indeterminate size="24" width="2" />
-            </div>
+            <state-block v-if="loadingEntries" state="loading" inline></state-block>
             <v-list v-else-if="existingEntries.length" density="compact" class="mb-3 pa-0">
                 <v-list-item
                     v-for="entry in existingEntries"
@@ -12,7 +10,7 @@
                     class="px-0"
                     density="compact"
                 >
-                    <v-list-item-title class="text-body-2">
+                    <v-list-item-title class="text-body-medium">
                         {{ entryLabel(entry) }}
                     </v-list-item-title>
                     <template #append>
@@ -24,12 +22,12 @@
                             :loading="deletingId === entry.id"
                             @click="handleDeleteEntry(entry.id!)"
                         >
-                            <v-icon icon="fa-solid fa-trash" size="small" />
+                            <v-icon icon="$delete" size="small" />
                         </v-btn>
                     </template>
                 </v-list-item>
             </v-list>
-            <p v-else class="text-body-2 text-medium-emphasis mb-3">{{ $t('NoEntries') }}</p>
+            <state-block v-else state="empty" inline :message="$t('NoEntries')"></state-block>
             <v-divider class="mb-3" />
         </template>
 
@@ -40,7 +38,6 @@
             :object="false"
             :can-clear="false"
             :label="$t('InventoryLocation')"
-            variant="outlined"
             density="compact"
             hide-details
             class="mb-3"
@@ -52,7 +49,6 @@
             control-variant="split"
             :precision="2"
             :min="0"
-            variant="outlined"
             density="compact"
             hide-details
             class="mb-3"
@@ -62,7 +58,6 @@
             model="Unit"
             v-model="selectedUnit"
             :label="$t('Unit')"
-            variant="outlined"
             density="compact"
             can-clear
             hide-details
@@ -72,7 +67,6 @@
             v-model="expires"
             :label="$t('Expires')"
             type="date"
-            variant="outlined"
             density="compact"
             hide-details
             class="mt-3"
@@ -93,8 +87,7 @@
         <expiry-preset-dialog v-model="freezerDialog" v-model:date="freezerDate" />
 
         <template #actions>
-            <v-spacer />
-            <v-btn variant="text" @click="isManageMode ? closeManage() : cancel()">
+            <v-btn variant="tonal" @click="isManageMode ? closeManage() : cancel()">
                 {{ $t(isManageMode ? 'Close' : 'Cancel') }}
             </v-btn>
             <v-btn
@@ -112,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import {computed, ref, watch} from 'vue'
 import {DateTime} from 'luxon'
 import DialogShell from '@/components/dialogs/DialogShell.vue'

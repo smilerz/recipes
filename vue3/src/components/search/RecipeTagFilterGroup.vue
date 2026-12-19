@@ -2,12 +2,12 @@
     <v-card v-bind="$attrs" class="pa-2" style="overflow: visible">
         <div class="d-flex align-center" style="min-height: 32px">
             <v-badge :model-value="totalCount > 0" :content="totalCount" color="primary" inline>
-                <span class="text-subtitle-2 flex-shrink-0">{{ label }}</span>
+                <span class="text-title-small flex-shrink-0">{{ label }}</span>
             </v-badge>
             <v-spacer />
             <template v-if="expandable">
                 <v-btn v-if="!expanded" icon size="x-small" variant="text" @click="expanded = true">
-                    <v-icon size="small">fa-solid fa-plus</v-icon>
+                    <v-icon size="small" icon="$create"></v-icon>
                 </v-btn>
                 <v-btn v-else icon size="x-small" variant="text" @click="onCollapse">
                     <v-icon size="small">fa-solid fa-minus</v-icon>
@@ -19,7 +19,7 @@
         <template v-if="compact">
             <div class="d-flex align-center ga-1 mt-3">
                 <div class="floating-label-wrap flex-grow-1" @click.stop>
-                    <span class="floating-label text-medium-emphasis">{{ $t('with') }}</span>
+                    <span class="floating-label text-medium-emphasis text-label-small">{{ $t('with') }}</span>
                     <ModelSelect :model="modelName" :placeholder="selectPlaceholder" :model-value="row1Values" @update:model-value="v => onUpdate(row1Key, v)"
                         :object="false" mode="tags" density="compact" :can-clear="true" :search-on-load="false" :hide-details="true" />
                 </div>
@@ -30,7 +30,7 @@
             </div>
             <div class="d-flex align-center ga-1 mt-3">
                 <div class="floating-label-wrap flex-grow-1" @click.stop>
-                    <span class="floating-label text-medium-emphasis">{{ $t('without') }}</span>
+                    <span class="floating-label text-medium-emphasis text-label-small">{{ $t('without') }}</span>
                     <ModelSelect :model="modelName" :placeholder="selectPlaceholder" :model-value="row2Values" @update:model-value="v => onUpdate(row2Key, v)"
                         :object="false" mode="tags" density="compact" :can-clear="true" :search-on-load="false" :hide-details="true" />
                 </div>
@@ -42,7 +42,7 @@
             <template v-if="expanded">
                 <div class="d-flex align-center ga-1 mt-3">
                     <div class="floating-label-wrap flex-grow-1" @click.stop>
-                        <span class="floating-label text-medium-emphasis">{{ $t('with') }}</span>
+                        <span class="floating-label text-medium-emphasis text-label-small">{{ $t('with') }}</span>
                         <ModelSelect :model="modelName" :placeholder="selectPlaceholder" :model-value="row3Values" @update:model-value="v => onUpdate(row3Key, v)"
                             :object="false" mode="tags" density="compact" :can-clear="true" :search-on-load="false" :hide-details="true" />
                     </div>
@@ -53,7 +53,7 @@
                 </div>
                 <div class="d-flex align-center ga-1 mt-3">
                     <div class="floating-label-wrap flex-grow-1" @click.stop>
-                        <span class="floating-label text-medium-emphasis">{{ $t('without') }}</span>
+                        <span class="floating-label text-medium-emphasis text-label-small">{{ $t('without') }}</span>
                         <ModelSelect :model="modelName" :placeholder="selectPlaceholder" :model-value="row4Values" @update:model-value="v => onUpdate(row4Key, v)"
                             :object="false" mode="tags" density="compact" :can-clear="true" :search-on-load="false" :hide-details="true" />
                     </div>
@@ -69,7 +69,7 @@
         <template v-else>
             <div class="d-flex align-center ga-2 mt-3">
                 <div class="floating-label-wrap flex-grow-1" @click.stop>
-                    <span class="floating-label text-medium-emphasis">{{ $t('with') }}</span>
+                    <span class="floating-label text-medium-emphasis text-label-small">{{ $t('with') }}</span>
                     <ModelSelect :model="modelName" :placeholder="selectPlaceholder" :model-value="row1Values" @update:model-value="v => onUpdate(row1Key, v)"
                         :object="false" mode="tags" density="compact" :can-clear="true" :search-on-load="false" :hide-details="true" />
                 </div>
@@ -80,7 +80,7 @@
             </div>
             <div class="d-flex align-center ga-2 mt-3">
                 <div class="floating-label-wrap flex-grow-1" @click.stop>
-                    <span class="floating-label text-medium-emphasis">{{ $t('without') }}</span>
+                    <span class="floating-label text-medium-emphasis text-label-small">{{ $t('without') }}</span>
                     <ModelSelect :model="modelName" :placeholder="selectPlaceholder" :model-value="row2Values" @update:model-value="v => onUpdate(row2Key, v)"
                         :object="false" mode="tags" density="compact" :can-clear="true" :search-on-load="false" :hide-details="true" />
                 </div>
@@ -91,7 +91,7 @@
             </div>
             <div v-if="expanded" class="d-flex align-center ga-2 mt-3">
                 <div class="floating-label-wrap flex-grow-1" @click.stop>
-                    <span class="floating-label text-medium-emphasis">{{ $t('with') }}</span>
+                    <span class="floating-label text-medium-emphasis text-label-small">{{ $t('with') }}</span>
                     <ModelSelect :model="modelName" :placeholder="selectPlaceholder" :model-value="row3Values" @update:model-value="v => onUpdate(row3Key, v)"
                         :object="false" mode="tags" density="compact" :can-clear="true" :search-on-load="false" :hide-details="true" />
                 </div>
@@ -102,7 +102,7 @@
             </div>
             <div v-if="expanded" class="d-flex align-center ga-2 mt-3">
                 <div class="floating-label-wrap flex-grow-1" @click.stop>
-                    <span class="floating-label text-medium-emphasis">{{ $t('without') }}</span>
+                    <span class="floating-label text-medium-emphasis text-label-small">{{ $t('without') }}</span>
                     <ModelSelect :model="modelName" :placeholder="selectPlaceholder" :model-value="row4Values" @update:model-value="v => onUpdate(row4Key, v)"
                         :object="false" mode="tags" density="compact" :can-clear="true" :search-on-load="false" :hide-details="true" />
                 </div>
@@ -264,7 +264,6 @@ defineExpose({onCollapse, confirmDialogRef})
     position: absolute;
     top: -6px;
     left: 6px;
-    font-size: 0.6875rem;
     line-height: 1;
     padding: 0 2px;
     z-index: 1;

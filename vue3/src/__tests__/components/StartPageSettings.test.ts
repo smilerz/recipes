@@ -25,6 +25,7 @@ vi.mock('vuetify', async (importOriginal) => ({
 
 vi.mock('vue-router', () => ({
     useRouter: () => ({ push: vi.fn().mockResolvedValue(undefined) }),
+    onBeforeRouteLeave: vi.fn(), onBeforeRouteUpdate: vi.fn(),
 }))
 
 vi.mock('@vueuse/router', () => ({

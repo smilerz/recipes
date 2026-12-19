@@ -18,7 +18,7 @@
             </v-btn>
         </template>
 
-        <v-btn icon="$menu" variant="plain" :aria-label="$t('Actions')">
+        <v-btn icon="$menu" variant="plain" :aria-label="$t('Actions')" :title="$t('Actions')">
             <v-icon icon="$menu" />
             <v-menu v-model="menuOpen" activator="parent" :close-on-content-click="false">
                 <v-list density="compact">
@@ -95,7 +95,8 @@ function isVisible(action: ActionDef): boolean {
 
 function resolveColor(action: ActionDef, item: ModelItem): string | undefined {
     if (action.colorResolver) return action.colorResolver(item)
-    if (!action.isToggle) return undefined
+    // destructive actions are red wherever they are drawn: on the row and in the menu
+    if (!action.isToggle) return action.isDanger ? 'error' : undefined
     return props.getToggleState(action, item) ? action.activeColor : action.inactiveColor
 }
 </script>

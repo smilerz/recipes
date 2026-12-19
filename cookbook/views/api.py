@@ -29,7 +29,8 @@ from django.core.exceptions import FieldError, ValidationError
 from django.core.files import File
 from django.core.files.base import ContentFile
 from django.db import DEFAULT_DB_ALIAS, transaction
-from django.db.models import Case, Count, Exists, F, OuterRef, ProtectedError, Q, Subquery, Value, When, QuerySet
+from django.db.models import Case, Count, DateField, Exists, F, OuterRef, ProtectedError, Q, Subquery, Value, When, QuerySet
+from django.db.models import IntegerField as DjangoIntegerField
 from django.db.models import Prefetch
 from django.db.models.fields import BooleanField
 from django.db.models.fields.related import ForeignObjectRel
@@ -103,7 +104,7 @@ from cookbook.provider.local import Local
 from cookbook.provider.nextcloud import Nextcloud
 from cookbook.serializer import (AccessTokenRotateSerializer, AccessTokenSerializer, AutomationSerializer, AutoMealPlanSerializer,
                                  BookmarkletImportListSerializer, BookmarkletImportSerializer,
-                                 CookLogSerializer, CustomFilterSerializer,
+                                 CookLogSerializer, CustomFilterSerializer, DeleteSummarySerializer,
                                  ExportLogSerializer, FoodInheritFieldSerializer, FoodSerializer,
                                  FoodSimpleSerializer, FoodStatsSerializer, UnitStatsSerializer,
                                  KeywordStatsSerializer, AutomationStatsSerializer, RecipeStatsSerializer, GroupSerializer,
@@ -357,22 +358,23 @@ class FuzzyFilterMixin(viewsets.ModelViewSet, ExtendedRecipeMixin):
         self.queryset = self.queryset.filter(space=self.request.space).order_by(*self._default_ordering())
         query = self.request.query_params.get('query', None)
         if self.request.user.is_authenticated:
-            fuzzy = self.request.user.searchpreference.lookup or any(
-                [self.model.__name__.lower() in x for x in
-                 self.request.user.searchpreference.trigram.values_list('field', flat=True)])
+            fuzzy = self.request.user.searchpreference.lookup
         else:
             fuzzy = True
 
         if query is not None and query not in ["''", '']:
             if fuzzy and (settings.DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql'):
+                name_field = 'name'
                 if (
                         self.request.user.is_authenticated
                         and any([self.model.__name__.lower() in x for x in
                                  self.request.user.searchpreference.unaccent.values_list('field', flat=True)])
                 ):
-                    self.queryset = self.queryset.annotate(trigram=TrigramSimilarity('name__unaccent', query))
-                else:
-                    self.queryset = self.queryset.annotate(trigram=TrigramSimilarity('name', query))
+                    name_field = 'name__unaccent'
+                self.queryset = self.queryset.annotate(trigram=TrigramSimilarity(name_field, query))
+                if self.request.user.is_authenticated:
+                    # a name is found when it holds the text, or is as close to it as the user's threshold for lists asks
+                    self.queryset = self.queryset.filter(Q(**{f'{name_field}__icontains': query}) | Q(trigram__gt=self.request.user.searchpreference.lookup_threshold))
                 self.queryset = self.queryset.order_by('-trigram')
             else:
                 # TODO have this check unaccent search settings or other search preferences?
@@ -619,9 +621,9 @@ def paginate(func):
     return inner
 
 
-class DeleteRelationMixing:
+class DeleteSummaryMixin:
     """
-    mixin to add custom API function for model delete dependency checking
+    adds the counts of what deleting items would touch, for the delete confirmations
     """
 
     @staticmethod
@@ -634,6 +636,48 @@ class DeleteRelationMixing:
         collector = NestedObjects(using=DEFAULT_DB_ALIAS)
         collector.collect([obj])
         return collector
+
+    @staticmethod
+    def cascading_of(collector, obj):
+        """what would be deleted along with obj: not its own kind, and not the rows that only link it to something (an M2M link)"""
+        return [o for objs in collector.model_objs.values() for o in objs
+                if o.__class__.__name__ != obj.__class__.__name__ and not o._meta.auto_created]
+
+    @staticmethod
+    def nulling_of(collector):
+        """what would lose its reference to the deleted object"""
+        return [o for value in collector.field_updates.values() for qs in value for o in qs]
+
+    def delete_summary_queryset(self):
+        return self.queryset.filter(space=self.request.space)
+
+    @extend_schema(responses=DeleteSummarySerializer(many=True), filters=False, parameters=[
+        OpenApiParameter(name='ids', description='The items to look at. For multiple repeat the parameter.', type=int, many=True),
+    ])
+    @decorators.action(detail=False, methods=['GET'], pagination_class=None, serializer_class=DeleteSummarySerializer)
+    def delete_summary(self, request):
+        """
+        for each item how many others protect it from deletion, would be deleted with it or would lose their reference to it
+        """
+        ids = [i for i in request.query_params.getlist('ids') if i.isdigit()]
+        rows = []
+        for obj in self.delete_summary_queryset().filter(pk__in=ids):
+            collector = self.collect(obj)
+            cascading = self.cascading_of(collector, obj)
+            rows.append({
+                'id': obj.pk,
+                'protecting': len(collector.protected),
+                'cascading': len(cascading),
+                'nulling': len(self.nulling_of(collector)),
+                'shopping': sum(isinstance(o, ShoppingListEntry) for o in cascading),
+            })
+        return Response(DeleteSummarySerializer(rows, many=True).data)
+
+
+class DeleteRelationMixing(DeleteSummaryMixin):
+    """
+    mixin to add custom API function for model delete dependency checking
+    """
 
     @extend_schema(responses=GenericModelReferenceSerializer(many=True), parameters=[
         OpenApiParameter(name='cache', description='If results can be cached or not', type=bool, default=True),
@@ -683,15 +727,7 @@ class DeleteRelationMixing:
 
             collector = self.collect(obj)
 
-            cascading_objects = []
-            for model, objs in collector.model_objs.items():
-                for o in objs:
-                    if o.pk != pk and o.__class__.__name__ != obj.__class__.__name__:
-                        cascading_objects.append({
-                            'id': o.pk,
-                            'model': o.__class__.__name__,
-                            'name': str(o),
-                        })
+            cascading_objects = [{'id': o.pk, 'model': o.__class__.__name__, 'name': str(o)} for o in self.cascading_of(collector, obj)]
             caches['default'].set(CACHE_KEY, cascading_objects, 60)
             return cascading_objects
         else:
@@ -715,20 +751,7 @@ class DeleteRelationMixing:
 
             collector = self.collect(obj)
 
-            nulling_objects = []
-            # field_updates is a dict of relations that will be updated and querysets of items affected
-            for key, value in collector.field_updates.items():
-                # iterate over each queryset for relation
-                for qs in value:
-                    # itereate over each object in queryset of relation
-                    for o in qs:
-                        nulling_objects.append(
-                            {
-                                'id': o.pk,
-                                'model': o.__class__.__name__,
-                                'name': str(o),
-                            }
-                        )
+            nulling_objects = [{'id': o.pk, 'model': o.__class__.__name__, 'name': str(o)} for o in self.nulling_of(collector)]
             caches['default'].set(CACHE_KEY, nulling_objects, 60)
             return nulling_objects
         else:
@@ -996,9 +1019,14 @@ class InventoryLocationViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMix
     OpenApiParameter(name='supermarket_category', description=_('Filter entries by the food\'s supermarket category id.'), type=int),
     OpenApiParameter(name='expired', description=_('Filter entries that are (true) / are not (false) past their expiry date.'), type=bool),
     OpenApiParameter(name='expiring_soon', description=_('Filter entries expiring from today up to this many days ahead.'), type=int),
+    OpenApiParameter(name='pantry_ordering', description=_('Order as the pantry page shows entries: expired, expiring soon, then the rest, each by this column.'),
+                     type=str, enum=['default', 'name', '-name', 'amount', '-amount', 'location', '-location', 'expires', '-expires']),
 ]))
 class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing):
     queryset = InventoryEntry.objects
+    # the pantry page's "expiring soon" group, as utils/pantry_utils.ts EXPIRING_SOON_DAYS
+    PANTRY_EXPIRING_SOON_DAYS = 5
+    PANTRY_ORDERINGS = ('default', 'name', '-name', 'amount', '-amount', 'location', '-location', 'expires', '-expires')
     serializer_class = InventoryEntrySerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
@@ -1036,8 +1064,36 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
 
             queryset = self._apply_discovery_filters(queryset)
 
+        ordering = self.request.query_params.get('pantry_ordering')
+        if ordering in self.PANTRY_ORDERINGS:
+            return self._order_for_pantry(queryset, ordering)
         queryset = queryset.order_by('expires')
         return queryset
+
+    def _order_for_pantry(self, queryset, ordering):
+        """The order the pantry page shows: expired, then expiring soon, then the rest, so a page never jumps between the groups.
+        Within a group by the chosen column; by default soonest expiry first, and the rest by name."""
+        today = timezone.localdate()
+        queryset = queryset.annotate(
+            # a frozen lot whose food has no frozen shelf life has no live date, whatever it still carries
+            live_expires=Case(
+                When(inventory_location__is_freezer=True, food__shelf_life_days_frozen__isnull=True, then=Value(None)),
+                default=F('expires'), output_field=DateField()),
+        ).annotate(
+            pantry_group=Case(
+                When(live_expires__lte=today, then=Value(0)),
+                When(live_expires__lte=today + datetime.timedelta(days=self.PANTRY_EXPIRING_SOON_DAYS), then=Value(1)),
+                default=Value(2), output_field=DjangoIntegerField()),
+        )
+        name = Lower('food__name')
+        if ordering == 'default':
+            columns = [Case(When(pantry_group=2, then=Value(None)), default=F('live_expires'), output_field=DateField()).asc(), name.asc()]
+        else:
+            column = {'name': name, 'amount': F('amount'), 'location': Lower('inventory_location__name'), 'expires': F('live_expires')}[ordering.lstrip('-')]
+            direction = 'desc' if ordering.startswith('-') else 'asc'
+            # equal values go by name, in the same direction
+            columns = [getattr(column, direction)(), getattr(name, direction)()]
+        return queryset.order_by('pantry_group', *columns, 'id')
 
     def _filter_by_food(self, queryset):
         """food_id / food_ids / query narrow the lots to those foods; include_children widens that
@@ -2193,12 +2249,16 @@ MealPlanViewQueryParameters = [
 
 
 @extend_schema_view(list=extend_schema(parameters=MealPlanViewQueryParameters))
-class MealPlanViewSet(LoggingMixin, viewsets.ModelViewSet):
+class MealPlanViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
     queryset = MealPlan.objects
     serializer_class = MealPlanSerializer
     permission_classes = [(CustomIsOwner | CustomIsHousehold) & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
     required_scopes = ['mealplan']
+
+    def delete_summary_queryset(self):
+        # only what this user can see
+        return self.get_queryset()
 
     def get_queryset(self):
         queryset = self.queryset.filter(Q(created_by=self.request.user) |
@@ -2347,11 +2407,15 @@ class MealTypeViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing)
     OpenApiParameter(name='food', description='ID of food to filter for', type=int),
     OpenApiParameter(name='unit', description='ID of unit to filter for', type=int),
 ]))
-class IngredientViewSet(LoggingMixin, viewsets.ModelViewSet):
+class IngredientViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
     queryset = Ingredient.objects
     serializer_class = IngredientSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
+
+    def delete_summary_queryset(self):
+        # only what this user can see
+        return self.get_queryset()
 
     def get_serializer_class(self):
         if self.request and self.request.query_params.get('simple', False):
@@ -2590,7 +2654,8 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
     def paginate_queryset(self, queryset):
         page = super().paginate_queryset(queryset)
         if page is not None:
-            self.set_makenow_ids([recipe.id for recipe in page])
+            # custom actions page other things too (the objects protecting a recipe come as dicts)
+            self.set_makenow_ids([recipe.id for recipe in page if isinstance(recipe, Recipe)])
         return page
 
     def get_serializer_class(self):
