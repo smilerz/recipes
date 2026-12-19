@@ -534,6 +534,7 @@ describe('ModelListPage', () => {
             await scrollTo(300)
             expect(wrapper.get('.chrome-bar--top').classes()).toContain('chrome-bar--collapsed')
 
+            await scrollTo(270)
             await scrollTo(240)
             expect(wrapper.get('.chrome-bar--top').classes()).not.toContain('chrome-bar--collapsed')
             wrapper.unmount()

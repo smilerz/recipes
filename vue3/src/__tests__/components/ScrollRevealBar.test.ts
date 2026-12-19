@@ -125,6 +125,7 @@ describe('ScrollRevealBar', () => {
 
         await scrollTo(300)
         expect(w.get('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+        await scrollTo(250)
         await scrollTo(200)
 
         expect(w.get('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')

@@ -169,6 +169,7 @@ describe('IngredientEditorPage on a phone', () => {
             await scrollTo(300)
             expect(bar().classes()).toContain('chrome-bar--collapsed')
 
+            await scrollTo(270)
             await scrollTo(240)
             expect(bar().classes()).not.toContain('chrome-bar--collapsed')
         } finally {

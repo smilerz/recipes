@@ -191,6 +191,7 @@ describe('ScrollChromeBar', () => {
             const w = mountBar()
             await scrollTo(200)
             expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+            await scrollTo(150)
             await scrollTo(100)
             expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
         })

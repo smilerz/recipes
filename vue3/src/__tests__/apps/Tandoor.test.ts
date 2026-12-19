@@ -221,6 +221,7 @@ describe('Tandoor bottom navigation on a phone', () => {
         expect(offset(wrapper)).toContain(AWAY)
         expect(wrapper.get('.v-bottom-navigation').classes()).toContain('v-bottom-navigation--active')
 
+        await scrollTo(20)
         await scrollTo(10)
         expect(offset(wrapper)).not.toContain(AWAY)
     })

@@ -210,13 +210,14 @@ describe('ModelEditorBase header and footer bars', () => {
         expect(w.get('.my-tabs').text()).toBe('tabs')
     })
 
-    it('collapses the action bar of a page on mobile while the page scrolls down, and brings it back on the first scroll up', async () => {
+    it('collapses the action bar of a page on mobile while the page scrolls down, and brings it back on scrolling up', async () => {
         makePageScroller()
         const w = await mountBase({dialog: false}, REAL_TITLE, {attachTo: document.body})
 
         await scrollTo(200)
         expect(w.get('.chrome-bar--bottom').classes()).toContain('chrome-bar--collapsed')
 
+        await scrollTo(175)
         await scrollTo(150)
         expect(w.get('.chrome-bar--bottom').classes()).not.toContain('chrome-bar--collapsed')
         w.unmount()

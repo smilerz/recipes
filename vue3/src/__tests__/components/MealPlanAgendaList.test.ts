@@ -562,6 +562,7 @@ describe('MealPlanAgendaList toolbar', () => {
         await scrollTo(200)
         expect(bar().classes()).toContain('chrome-bar--collapsed')
 
+        await scrollTo(160)
         await scrollTo(120)
         expect(bar().classes()).not.toContain('chrome-bar--collapsed')
         w.unmount()

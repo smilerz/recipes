@@ -10,7 +10,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h, MaybeRefOrGetter, nextTick, ref} from 'vue'
 import {mount, VueWrapper} from '@vue/test-utils'
-import {pagePeek, SWIPE_END_DELAY, useScrollChrome} from '@/composables/useScrollChrome'
+import {pagePeek, resetScrollInput, SWIPE_END_DELAY, useScrollChrome} from '@/composables/useScrollChrome'
 import {CONTENT, FITS, makePageScroller, makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
 
 /** the bar is 100px high: that is how far it has to move to be out of sight */
@@ -39,6 +39,7 @@ function mountChrome(edge: 'top' | 'bottom', collapsible: MaybeRefOrGetter<boole
 }
 
 beforeEach(() => {
+    resetScrollInput()
     // only the timers the composable uses: newer jsdom schedules its own work with setImmediate, which would be counted otherwise
     vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
 })
@@ -101,6 +102,7 @@ describe('useScrollChrome', () => {
             const footer = mountChrome('bottom')
             await scrollTo(100)
             expect([header.chrome.collapsed.value, footer.chrome.collapsed.value]).toEqual([true, true])
+            await scrollTo(80)
             await scrollTo(60)
             expect([header.chrome.collapsed.value, footer.chrome.collapsed.value]).toEqual([false, false])
         })
@@ -138,8 +140,11 @@ describe('useScrollChrome', () => {
                 const {chrome} = mountChrome('top')
                 await scrollTo(from as number)
                 stopScrolling()
+                await scrollTo(((from as number) + (to as number)) / 2)
                 await scrollTo(to as number)
                 stopScrolling()
+                // a turn is two moves the new way
+                await scrollTo(((to as number) + (turn as number)) / 2)
                 await scrollTo(turn as number)
                 // the swipe that turned keeps them, however far it goes on
                 expect(chrome.collapsed.value).toBe(false)
@@ -173,6 +178,68 @@ describe('useScrollChrome', () => {
             await scrollTo(294)
             await scrollTo(291)
             expect(chrome.collapsed.value).toBe(false)
+        })
+
+        // a turn of the finger is read from more than one scroll event: one stray event the other way is a slip, not a decision
+        describe('turning round takes more than one move', () => {
+            /** hidden, scrolled down to 400, the swipe over */
+            async function hiddenAt400() {
+                makeScroller()
+                const {chrome} = mountChrome('top')
+                await scrollTo(300)
+                await scrollTo(400)
+                stopScrolling()
+                expect(chrome.collapsed.value).toBe(true)
+                return chrome
+            }
+            const wheel = (deltaY: number) => window.dispatchEvent(new WheelEvent('wheel', {deltaY}))
+            const key = (name: string) => window.dispatchEvent(new KeyboardEvent('keydown', {key: name}))
+
+            it('a finger: one event back is a slip, a second one the same way is a turn', async () => {
+                const chrome = await hiddenAt400()
+                window.dispatchEvent(new Event('touchstart'))
+                await scrollTo(380)
+                expect(chrome.collapsed.value).toBe(true)
+                await scrollTo(360)
+                expect(chrome.collapsed.value).toBe(false)
+            })
+
+            it('a mouse wheel: it takes three notches up, not two', async () => {
+                const chrome = await hiddenAt400()
+                wheel(-100)
+                await scrollTo(380)
+                wheel(-100)
+                await scrollTo(360)
+                expect(chrome.collapsed.value).toBe(true)
+                wheel(-100)
+                await scrollTo(340)
+                expect(chrome.collapsed.value).toBe(false)
+            })
+
+            it('the arrow keys count the same as the wheel', async () => {
+                const chrome = await hiddenAt400()
+                for (const y of [380, 360]) {
+                    key('ArrowUp')
+                    await scrollTo(y)
+                }
+                expect(chrome.collapsed.value).toBe(true)
+                key('ArrowUp')
+                await scrollTo(340)
+                expect(chrome.collapsed.value).toBe(false)
+            })
+
+            it('a notch the other way starts the count again', async () => {
+                const chrome = await hiddenAt400()
+                wheel(-100)
+                await scrollTo(380)
+                wheel(-100)
+                await scrollTo(360)
+                wheel(100)
+                await scrollTo(380)
+                wheel(-100)
+                await scrollTo(360)
+                expect(chrome.collapsed.value).toBe(true)
+            })
         })
 
         it('does not treat an event without any movement as scrolling', async () => {
@@ -275,6 +342,7 @@ describe('useScrollChrome', () => {
 
             await scrollTo(300)
             stopScrolling()
+            await scrollTo(285)
             await scrollTo(270)
             expect(chrome.hidden.value).toBe(0)
         })

@@ -18,6 +18,56 @@ export const SWIPE_END_DELAY = 150
 /** ms during which the scroll a page makes itself (told with ignoreNextScroll) is ignored */
 const IGNORE_WINDOW = 100
 
+/** scroll events one way a finger has to make before that is a turn: one event the other way is a slip */
+const TURN_MOVES_TOUCH = 2
+/** notches of the wheel, or presses of an arrow key, one way before that is a turn: each of them is a deliberate move */
+const TURN_MOVES_DISCRETE = 3
+
+/** what moved the content last: a finger, or a wheel or a key whose every notch or press counts as one move */
+const input = {kind: 'touch' as 'touch' | 'discrete', way: 0, moves: 0}
+let listeningForInput = false
+/** ms without a notch or a press after which the count of them starts again */
+const DISCRETE_MOVES_WINDOW = 600
+let inputTimer: ReturnType<typeof setTimeout> | undefined
+
+/** forgets what moved the content: for the tests, which share the one page */
+export function resetScrollInput() {
+    clearTimeout(inputTimer)
+    input.kind = 'touch'
+    input.way = 0
+    input.moves = 0
+}
+
+function countDiscreteMove(way: number) {
+    input.kind = 'discrete'
+    input.moves = way === input.way ? input.moves + 1 : 1
+    input.way = way
+    clearTimeout(inputTimer)
+    inputTimer = setTimeout(() => {
+        input.moves = 0
+    }, DISCRETE_MOVES_WINDOW)
+}
+
+const KEY_WAYS: Record<string, number> = {ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1}
+
+/** one listener for the whole page: a scroll event does not say what caused it */
+function listenForInput() {
+    if (listeningForInput || typeof window === 'undefined') {
+        return
+    }
+    listeningForInput = true
+    window.addEventListener('wheel', event => countDiscreteMove(Math.sign(event.deltaY)), {passive: true, capture: true})
+    window.addEventListener('keydown', event => {
+        const way = KEY_WAYS[event.key]
+        if (way) {
+            countDiscreteMove(way)
+        }
+    }, {passive: true, capture: true})
+    window.addEventListener('touchstart', () => {
+        input.kind = 'touch'
+    }, {passive: true, capture: true})
+}
+
 /** px the app's bottom navigation has moved off the screen; the bars of a page that sit on it move down by as much */
 export const bottomNavOffset = ref(0)
 
@@ -61,7 +111,10 @@ function createScrollSwitch(element: HTMLElement, isPage: boolean) {
     /** whether a bar sits at the bottom of this screen: its small button is the one way back for every bar, a header's own is then not needed */
     const hasBottomBar = computed(() => [...members].some(member => member.edge === 'bottom'))
 
+    listenForInput()
     let lastTop = element.scrollTop
+    // how many scroll events in a row have gone the way they go now
+    let streak = 0
     // how far the scrolling has gone in the direction it is going now (negative up)
     let run = 0
     // the way the content is going (1 down, -1 up), 0 before it has gone anywhere
@@ -104,6 +157,7 @@ function createScrollSwitch(element: HTMLElement, isPage: boolean) {
             return // no movement is not scrolling (rubber-banding, repeated events)
         }
         const way = Math.sign(delta)
+        streak = way === Math.sign(run) ? streak + 1 : 1
         run = way === Math.sign(run) ? run + delta : delta
 
         if (!enabled() || atTop.value || atBottom.value) {
@@ -119,8 +173,9 @@ function createScrollSwitch(element: HTMLElement, isPage: boolean) {
         }, SWIPE_END_DELAY)
 
         const counted = Math.abs(run) >= TURN_DISTANCE
+        const meant = input.kind === 'touch' ? streak >= TURN_MOVES_TOUCH : input.way === way && input.moves >= TURN_MOVES_DISCRETE
         if (heading !== 0 && way !== heading) {
-            if (counted) {
+            if (counted && meant) {
                 heading = way
                 shownByTurn = true
                 away.value = false
