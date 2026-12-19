@@ -1090,9 +1090,10 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
             columns = [Case(When(pantry_group=2, then=Value(None)), default=F('live_expires'), output_field=DateField()).asc(), name.asc()]
         else:
             column = {'name': name, 'amount': F('amount'), 'location': Lower('inventory_location__name'), 'expires': F('live_expires')}[ordering.lstrip('-')]
-            direction = 'desc' if ordering.startswith('-') else 'asc'
+            descending = ordering.startswith('-')
+            # no date goes where PostgreSQL puts it (first when descending, last when ascending), so SQLite agrees;
             # equal values go by name, in the same direction
-            columns = [getattr(column, direction)(), getattr(name, direction)()]
+            columns = [column.desc(nulls_first=True) if descending else column.asc(nulls_last=True), name.desc() if descending else name.asc()]
         return queryset.order_by('pantry_group', *columns, 'id')
 
     def _filter_by_food(self, queryset):
