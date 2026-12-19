@@ -2654,7 +2654,8 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
     def paginate_queryset(self, queryset):
         page = super().paginate_queryset(queryset)
         if page is not None:
-            self.set_makenow_ids([recipe.id for recipe in page])
+            # custom actions page other things too (the objects protecting a recipe come as dicts)
+            self.set_makenow_ids([recipe.id for recipe in page if isinstance(recipe, Recipe)])
         return page
 
     def get_serializer_class(self):
