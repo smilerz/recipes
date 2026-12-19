@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django_scopes import scopes_disabled
 
-from cookbook.models import Food, Recipe, ShareLink, Unit
+from cookbook.models import Food, Recipe, ShareLink, Step, Unit
 from cookbook.tests.conftest import get_random_json_recipe, validate_recipe
 from cookbook.tests.factories import CookLogFactory, RecipeFactory
 
@@ -717,3 +717,18 @@ def test_add_is_allowed_below_the_recipe_limit(u1_s1, space_1, recipe_1_s1):
         space_1.max_recipes += 1
         space_1.save()
     assert u1_s1.post(reverse(LIST_URL), get_random_json_recipe(), content_type='application/json').status_code == 201
+
+
+def test_protecting_lists_the_recipes_that_use_it_as_a_step(u1_s1, space_1):
+    """a recipe used as the step of another cannot be deleted; asking what protects it must not crash"""
+    with scopes_disabled():
+        user = auth.get_user(u1_s1)
+        child = RecipeFactory(space=space_1, created_by=user, private=False)
+        parent = RecipeFactory(space=space_1, created_by=user, private=False)
+        step = Step.objects.create(space=space_1, instruction='use the child', step_recipe=child)
+        parent.steps.add(step)
+
+    r = u1_s1.get(reverse('api:recipe-protecting', args=[child.id]))
+
+    assert r.status_code == 200
+    assert json.loads(r.content)['count'] >= 1

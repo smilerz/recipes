@@ -63,7 +63,7 @@ describe('editors with tabs, in a dialog', () => {
         const wrapper = await mountInDialog(editor)
 
         expect(wrapper.get('.chrome-bar--top').findAll('.v-tab')).toHaveLength(tabs)
-        expect(wrapper.get('.chrome-bar--top .v-card-title').exists()).toBe(true)
+        expect(wrapper.find('.chrome-bar--top .v-card-title').exists()).toBe(true)
         wrapper.unmount()
     })
 })

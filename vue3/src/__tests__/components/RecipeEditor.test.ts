@@ -60,7 +60,7 @@ function mountEditor(item: any, extraStubs: Record<string, any> = {}) {
         global: {
             plugins: [pinia, i18n],
             stubs: {
-                ModelEditorBase: {template: '<div><slot name="toolbar" /><slot /></div>'},
+                ModelEditorBase: {template: '<div><slot name="toolbar" /><slot name="body"><slot /></slot></div>'},
                 ModelSelect: {template: '<div class="stub-model-select"/>'},
                 RecipeImageEditor: {template: '<div class="stub-recipe-image-editor"/>'},
                 StepEditor: {template: '<div class="stub-step-editor"/>'},
@@ -265,7 +265,7 @@ describe('RecipeEditor - delete the external file', () => {
         await deleteButton(w).trigger('click')
         await flushPromises()
 
-        expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: '/data/scan.pdf', subtext: 'ExternalRecipe'}], confirmColor: 'delete'}))
+        expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: '/data/scan.pdf', subtext: 'ExternalRecipe'}], confirmColor: 'error'}))
         expect((apiMock as any).apiRecipeDeleteExternalPartialUpdate).toHaveBeenCalled()
         w.unmount()
     })

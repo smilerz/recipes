@@ -476,8 +476,8 @@ export const TMealType = {
         {title: 'Actions', key: 'action', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: 'fa-solid fa-pen', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: 'fa-solid fa-trash', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
     ],
 } as unknown as Model
 registerModel(TMealType)
@@ -624,8 +624,8 @@ export const TSupermarket = {
         {title: 'Actions', key: 'action', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: 'fa-solid fa-pen', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: 'fa-solid fa-trash', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
     ],
 } as unknown as Model
 registerModel(TSupermarket)
@@ -648,8 +648,8 @@ export const TSupermarketCategory = {
         {title: 'Actions', key: 'action', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: 'fa-solid fa-pen', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: 'fa-solid fa-trash', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
     ],
 } as unknown as Model
 registerModel(TSupermarketCategory)
@@ -714,8 +714,8 @@ export const TPropertyType = {
         {title: 'Actions', key: 'action', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: 'fa-solid fa-pen', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: 'fa-solid fa-trash', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
     ],
 } as unknown as Model
 registerModel(TPropertyType)
@@ -922,13 +922,13 @@ export const TUserSpace = {
         {title: 'Actions', key: 'action', align: 'end'},
     ],
     headerActions: [
-        {type: 'button', key: 'createUser', labelKey: 'CreateUser', icon: 'fa-solid fa-user-plus', color: 'create', dialogKey: 'createUser', requires: 'admin'},
+        {type: 'button', key: 'createUser', labelKey: 'CreateUser', icon: 'fa-solid fa-user-plus', color: 'success', dialogKey: 'createUser', requires: 'admin'},
         {type: 'button', key: 'invites', labelKey: 'Invites', icon: 'fa-solid fa-link', requires: 'owner',
             routeName: 'ModelListPage', routeParams: {model: 'InviteLink'}},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: 'fa-solid fa-pen', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: 'fa-solid fa-trash', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
     ],
 } as unknown as Model
 registerModel(TUserSpace)
@@ -978,7 +978,7 @@ export const TSpace = {
         {title: 'Actions', key: 'action', type: 'action-menu', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: 'fa-solid fa-pen', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
         {key: 'leave', labelKey: 'LeaveSpace', icon: 'fa-solid fa-arrow-right-from-bracket', group: 'Actions', isDanger: true, reloadAfterAction: true,
             visible: (item: any) => item.createdBy?.id !== useUserPreferenceStore().userSettings.user?.id,
             handler: async (item: any) => {
@@ -1034,8 +1034,8 @@ export const TInventoryLocation = {
         {title: 'Actions', key: 'action', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: 'fa-solid fa-pen', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: 'fa-solid fa-trash', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
     ],
 } as unknown as Model
 registerModel(TInventoryLocation)
@@ -1107,9 +1107,9 @@ export const TSync = {
         {title: 'Actions', key: 'action', type: 'action-menu', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: 'fa-solid fa-pen', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item, modelName) => ({model: modelName, id: item.id})},
+        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item, modelName) => ({model: modelName, id: item.id})},
         {key: 'sync-import', labelKey: 'Import', icon: 'fa-solid fa-rotate', group: 'Actions'},
-        {key: 'delete', labelKey: 'Delete', icon: 'fa-solid fa-trash', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item, modelName) => ({model: modelName, id: item.id})},
+        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item, modelName) => ({model: modelName, id: item.id})},
     ],
 } as Model
 registerModel(TSync)
@@ -1165,7 +1165,7 @@ export const TRecipeImport = {
                 await api.apiRecipeImportImportRecipeCreate({id: item.id, recipeImport: item as RecipeImport})
             },
         },
-        {key: 'delete', labelKey: 'Delete', icon: 'fa-solid fa-trash', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
     ],
     headerActions: [
         {type: 'button', key: 'importAll', labelKey: 'ImportAll', icon: 'fa-solid fa-rotate', color: 'success',

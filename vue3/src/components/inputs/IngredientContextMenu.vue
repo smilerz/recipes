@@ -1,6 +1,6 @@
 <template>
     <v-btn density="compact" variant="plain" @click.stop="" icon :style="triggerStyle" :aria-label="$t('IngredientMenu')">
-        <v-icon icon="fa-solid fa-ellipsis-v"></v-icon>
+        <v-icon icon="$menu"></v-icon>
         <v-menu activator="parent" :close-on-content-click="false" v-model="menuOpen">
             <v-list density="compact" min-width="220">
                 <!-- Shopping List toggle -->
@@ -46,7 +46,7 @@
                 </v-list-item>
                 <template v-if="substitutesExpanded">
                     <v-list-item v-for="sub in allSubstitutes" :key="sub.id" class="pl-8" density="compact">
-                        <v-list-item-title class="text-body-2">{{ sub.name }}</v-list-item-title>
+                        <v-list-item-title class="text-body-medium">{{ sub.name }}</v-list-item-title>
                     </v-list-item>
                 </template>
 

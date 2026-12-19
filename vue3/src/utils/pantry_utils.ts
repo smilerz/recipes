@@ -1,3 +1,4 @@
+import type {InventoryEntry} from '@/openapi'
 import {DateTime} from "luxon"
 import type {ApiInventoryEntryListRequest, Unit} from "@/openapi"
 import {parseBooleanAnnotation} from "@/utils/model_utils"
@@ -510,7 +511,6 @@ export function pantryJarState(inInventory: boolean, earliestExpiry: Date | null
 
 
 /** Every pantry lot in one call — the grouped view does its own sectioning, no server pagination. */
-const PANTRY_PAGE_SIZE = 500
 
 /**
  * List-request params for the pantry table. A picked food or a search query also pulls in child
@@ -525,7 +525,7 @@ export function inventoryListParams(
         filters?: Partial<ApiInventoryEntryListRequest>,
     },
 ): ApiInventoryEntryListRequest {
-    const params: ApiInventoryEntryListRequest = {pageSize: PANTRY_PAGE_SIZE}
+    const params: ApiInventoryEntryListRequest = {}
     for (const [key, value] of Object.entries(filters ?? {})) {
         if (value !== undefined) (params as Record<string, unknown>)[key] = value
     }
@@ -575,3 +575,25 @@ export const PANTRY_SORT_OPTIONS = [
     {key: 'location', labelKey: 'InventoryLocation'},
 ] as const
 export type PantrySortKey = typeof PANTRY_SORT_OPTIONS[number]['key']
+
+/** True when a lot is currently frozen but its food has no frozen shelf-life number configured —
+ * "nothing to suggest" server-side (see recompute_lot_expiry), so any expires value still on the
+ * entry predates being frozen and is no longer meaningful. Freezing arrests decay; without this, a
+ * stale pre-freeze date keeps counting down (or can even show as already "Expired") for an item
+ * that's actually safely frozen — the backend deliberately never clears the stale value itself, but
+ * the display shouldn't treat it as live either. */
+function isFrozenWithoutSuggestion(item: InventoryEntry): boolean {
+    return !!item.inventoryLocation.isFreezer && item.food.shelfLifeDaysFrozen == null
+}
+
+/** The expiry date to actually treat a lot as having, for both grouping and display — null (no
+ * known expiry, same as a lot that was never dated) while frozen with nothing to suggest,
+ * regardless of whatever stale value the entry still carries from before it was frozen. */
+export function effectiveExpires(item: InventoryEntry): Date | null | undefined {
+    return isFrozenWithoutSuggestion(item) ? null : item.expires
+}
+
+/** What tells a lot apart from another of the same food: how much, and where. */
+export function lotDetail(lot: {amount?: number, unit?: {name?: string} | null, inventoryLocation: {name?: string}}): string {
+    return [lot.amount, lot.unit?.name, lot.inventoryLocation.name].filter(Boolean).join(' · ')
+}

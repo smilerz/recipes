@@ -7,7 +7,7 @@
                :disabled="!useShoppingStore().canUndo" @click="useShoppingStore().undoChange()">
             {{ $t('Undo') }}
         </v-btn>
-        <v-btn icon variant="text" size="x-small" width="20" class="ms-n1" data-test="shopping-history" :aria-label="$t('History')"
+        <v-btn icon variant="text" size="x-small" width="20" class="ms-n1" data-test="shopping-history" :aria-label="$t('History')" :title="$t('History')"
                :disabled="historyItems.length === 0">
             <v-icon icon="fa-solid fa-caret-down"></v-icon>
             <v-menu activator="parent">

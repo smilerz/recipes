@@ -1,5 +1,6 @@
 import {createApp} from "vue";
 import {createRouter, createWebHistory, type RouteRecordRaw} from 'vue-router'
+import {scrollBehavior} from '@/utils/scrollBehavior'
 import {createPinia} from 'pinia'
 // @ts-ignore
 import App from './Tandoor.vue'
@@ -21,6 +22,7 @@ let routes: RouteRecordRaw[] = [
     {path: '/search', redirect: {name: 'StartPage'}},
     {path: '/test', component: () => import("@/pages/TestPage.vue"), name: 'view_test'},
     {path: '/welcome', component: () => import("@/pages/WelcomePage.vue"), name: 'WelcomePage', meta: {title: 'Welcome'}},
+    {path: '/household-setup', component: () => import("@/pages/HouseholdPage.vue"), name: 'HouseholdPage', meta: {title: 'Household'}},
     {path: '/help', component: () => import("@/pages/HelpPage.vue"), name: 'HelpPage', meta: {title: 'Help'}},
 
     //{path: '/settings/:page', component: SettingsPage, name: 'view_settings_page', props: true},
@@ -79,6 +81,7 @@ routes.push(settings)
 const router = createRouter({
     history: createWebHistory(),
     routes,
+    scrollBehavior,
 })
 
 // Map the generic model routes to the operation they perform. The router accepts any

@@ -1,5 +1,5 @@
 <template>
-    <v-btn icon="$help" variant="plain" size="small" :aria-label="$t('Help')" data-test="api-help" @click="dialog = true"></v-btn>
+    <v-btn icon="$help" variant="plain" size="small" :aria-label="$t('Help')" :title="$t('Help')" data-test="api-help" @click="dialog = true"></v-btn>
 
     <dialog-shell v-model="dialog" max-width="700px" :title="$t('ApiTokenHelpTitle')">
         <p>{{ $t('ApiAuthHelp') }}</p>
@@ -11,7 +11,7 @@
         <v-list density="compact">
             <v-list-item v-for="s in TOKEN_SCOPES" :key="s.scope">
                 <v-list-item-title class="font-weight-bold">{{ $t(s.nameKey) }}</v-list-item-title>
-                <div class="text-body-2 text-medium-emphasis text-wrap">{{ $t(s.helpKey) }}</div>
+                <div class="text-body-medium text-medium-emphasis text-wrap">{{ $t(s.helpKey) }}</div>
             </v-list-item>
         </v-list>
 

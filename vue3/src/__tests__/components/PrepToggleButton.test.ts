@@ -47,7 +47,7 @@ describe('PrepToggleButton', () => {
     it('looks like the project\'s other inline actions: create colour, tonal, with the cooking icon, while off', () => {
         const button = mountButton({modelValue: false, kind: 'food'}).findComponent({name: 'VBtn'})
 
-        expect(button.props('color')).toBe('create')
+        expect(button.props('color')).toBe('success')
         expect(button.props('variant')).toBe('tonal')
         expect(button.props('prependIcon')).toBe('fa-solid fa-utensils')
     })
@@ -55,7 +55,7 @@ describe('PrepToggleButton', () => {
     it('turns to the cancel colour, with the shopping cart for a food, once on', () => {
         const button = mountButton({modelValue: true, kind: 'food'}).findComponent({name: 'VBtn'})
 
-        expect(button.props('color')).toBe('cancel')
+        expect(button.props('color')).toBe('warning')
         expect(button.props('prependIcon')).toBe('$shopping')
     })
 

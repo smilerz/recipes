@@ -11,7 +11,7 @@
                     variant="text"
                     color="white"
                     class="lightbox-nav lightbox-prev"
-                    :aria-label="$t('Previous')"
+                    :aria-label="$t('Previous')" :title="$t('Previous')"
                     @click.stop="prev"
                 />
                 <v-btn
@@ -20,19 +20,19 @@
                     variant="text"
                     color="white"
                     class="lightbox-nav lightbox-next"
-                    :aria-label="$t('Next')"
+                    :aria-label="$t('Next')" :title="$t('Next')"
                     @click.stop="next"
                 />
-                <div class="lightbox-counter">{{ currentIndex + 1 }} / {{ images.length }}</div>
+                <div class="lightbox-counter text-body-medium">{{ currentIndex + 1 }} / {{ images.length }}</div>
             </template>
 
             <v-btn
-                icon="fa-solid fa-xmark"
+                icon="$close"
                 size="large"
                 variant="text"
                 color="white"
                 class="lightbox-close"
-                :aria-label="$t('Close')"
+                :aria-label="$t('Close')" :title="$t('Close')"
                 @click="show = false"
             />
         </div>
@@ -134,7 +134,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeyDown))
     left: 50%;
     transform: translateX(-50%);
     color: white;
-    font-size: 14px;
     opacity: 0.7;
 }
 </style>

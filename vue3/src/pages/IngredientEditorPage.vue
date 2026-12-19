@@ -1,7 +1,7 @@
 <template>
+    <page-header :title="$t('Ingredient Editor')"></page-header>
     <v-container>
         <v-card :loading="filtersLoading">
-            <v-card-title>{{ $t('Ingredient Editor') }}</v-card-title>
             <v-card-text>
                 <v-row>
                     <v-col>
@@ -36,13 +36,12 @@
                                                                    v-if="selectedFood"></model-edit-dialog>
                                             </v-list-item>
 
-                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedFood" @click="confirmDeleteFood()">
+                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedFood" @click="confirmDeleteFood()" class="text-error">
                                                 {{ $t('Delete') }}
                                             </v-list-item>
                                         </v-list>
                                     </v-menu>
                                 </v-btn>
-                                <v-btn icon="fa-solid fa-carrot" :to="{name: 'ModelListPage', params: {model: 'food'}}" variant="plain"></v-btn>
                             </template>
                         </model-select>
                     </v-col>
@@ -68,13 +67,12 @@
                                                 <model-edit-dialog model="Automation" activator="parent" :item-defaults="{param1: selectedUnit.name, type: 'UNIT_ALIAS'}"
                                                                    v-if="selectedUnit"></model-edit-dialog>
                                             </v-list-item>
-                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedUnit" @click="confirmDeleteUnit()">
+                                            <v-list-item link prepend-icon="$delete" :disabled="!selectedUnit" @click="confirmDeleteUnit()" class="text-error">
                                                 {{ $t('Delete') }}
                                             </v-list-item>
                                         </v-list>
                                     </v-menu>
                                 </v-btn>
-                                <v-btn icon="fa-solid fa-scale-balanced" :to="{name: 'ModelListPage', params: {model: 'unit'}}" variant="plain"></v-btn>
                             </template>
                         </model-select>
                     </v-col>
@@ -82,16 +80,19 @@
             </v-card-text>
         </v-card>
 
-        <!-- phones: the table scrolls sideways, so Save All cannot live in its last column -->
-        <v-sheet v-if="mobile" class="save-bar d-flex align-center px-3 py-2 mt-2" data-test="save-bar" border rounded>
-            <v-chip v-if="changedCount > 0" size="small" color="warning" variant="tonal" data-test="unsaved-count">{{ changedCount }} {{ $t('unsaved') }}</v-chip>
-            <v-spacer></v-spacer>
-            <v-btn size="small" color="save" data-test="save-all-button" :disabled="!hasChanges" @click="updateAllIngredients()">
-                <v-icon icon="$save"></v-icon>
-            </v-btn>
-        </v-sheet>
+        <!-- phones: the table scrolls sideways, so Save All cannot live in its last column. It is an action: pinned under the app bar, it
+             steps aside while the page scrolls down and is back on the first scroll up -->
+        <scroll-chrome-bar v-if="mobile" edge="top" class="mt-2">
+            <v-sheet class="save-bar d-flex align-center px-3 py-2" data-test="save-bar" border rounded>
+                <v-chip v-if="changedCount > 0" size="small" color="warning" variant="tonal" data-test="unsaved-count">{{ changedCount }} {{ $t('unsaved') }}</v-chip>
+                <v-spacer></v-spacer>
+                <v-btn size="small" color="success" data-test="save-all-button" :disabled="!hasChanges" @click="updateAllIngredients()">
+                    <v-icon icon="$save"></v-icon>
+                </v-btn>
+            </v-sheet>
+        </scroll-chrome-bar>
 
-        <v-card class="mt-2">
+        <v-card class="mt-2" ref="tableCard" data-test="ingredient-table" :class="{'table-fade--left': canScrollLeft, 'table-fade--right': canScrollRight}">
             <v-data-table-server
                 @update:options="loadItems"
                 :items="items"
@@ -105,7 +106,7 @@
                 disable-sort
             >
                 <template v-slot:header.action="{ column }">
-                    <v-btn size="small" color="save" data-test="save-all-button" :disabled="!hasChanges" @click="updateAllIngredients()">
+                    <v-btn size="small" color="success" data-test="save-all-button" :disabled="!hasChanges" @click="updateAllIngredients()">
                         <v-icon icon="$save"></v-icon>
                     </v-btn>
                 </template>
@@ -140,11 +141,11 @@
                 <template v-slot:item.rowmenu="{ item }">
                     <v-menu>
                         <template #activator="{ props: menuProps }">
-                            <v-btn v-bind="menuProps" data-test="row-menu" icon="fa-solid fa-ellipsis-v" variant="text" size="small" :loading="item.loading" :aria-label="$t('Actions')"></v-btn>
+                            <v-btn v-bind="menuProps" data-test="row-menu" icon="$menu" variant="text" size="small" :loading="item.loading" :aria-label="$t('Actions')" :title="$t('Actions')"></v-btn>
                         </template>
                         <v-list density="compact">
                             <v-list-item data-test="row-save" prepend-icon="$save" :title="$t('Save')" :disabled="!item.changed" @click="updateIngredient(item)"></v-list-item>
-                            <v-list-item data-test="row-delete" prepend-icon="$delete" class="text-delete" @click="confirmDeleteIngredient(item)">
+                            <v-list-item data-test="row-delete" prepend-icon="$delete" class="text-error" @click="confirmDeleteIngredient(item)">
                                 {{ $t('Delete') }}
                             </v-list-item>
                         </v-list>
@@ -153,15 +154,21 @@
 
                 <template v-slot:item.action="{ item }">
                     <v-btn-group density="comfortable">
-                        <v-btn size="small" color="save" :loading="item.loading" @click="updateIngredient(item)" :disabled="!item.changed">
+                        <v-btn size="small" color="success" :loading="item.loading" @click="updateIngredient(item)" :disabled="!item.changed">
                             <v-icon icon="$save"></v-icon>
                         </v-btn>
-                        <v-btn size="small" color="delete" :loading="item.loading" @click="confirmDeleteIngredient(item)">
+                        <v-btn size="small" color="error" :loading="item.loading" @click="confirmDeleteIngredient(item)">
                             <v-icon icon="$delete"></v-icon>
                         </v-btn>
                     </v-btn-group>
                 </template>
 
+                <!-- the table pages itself in place with the shared bar (it is in a card, which does not pin it) -->
+                <template #bottom>
+                    <pagination-bar :pinned="false" :page="tablePage" :items-length="tableItemCount" :items-per-page="tablePageSize" :page-size="tablePageSize"
+                                    @update:page="loadItems({page: $event, itemsPerPage: tablePageSize})"
+                                    @update:page-size="onTablePageSize"></pagination-bar>
+                </template>
             </v-data-table-server>
 
         </v-card>
@@ -173,6 +180,13 @@
 </template>
 
 <script setup lang="ts">
+import {ingredientToString} from "@/utils/model_utils";
+import {shoppingNote} from "@/utils/delete_summary";
+import {usePageSize} from "@/composables/usePageSize"
+import {useHorizontalScrollCue} from "@/composables/useHorizontalScrollCue"
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import PageHeader from '@/components/common/PageHeader.vue'
+import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
@@ -211,7 +225,7 @@ const tableHeaders = computed(() => mobile.value
     : [...dataHeaders, {key: 'action', width: '1%', noBreak: true, align: 'end' as const}])
 
 const tablePage = ref(1)
-const tablePageSize = ref(25)
+const tablePageSize = usePageSize('IngredientEditor', 25)
 const tableItemCount = ref(0)
 
 const ingredientsLoading = ref(false)
@@ -230,7 +244,13 @@ function rowProps({item}: { item: EditorIngredient }) {
     return {class: mobile.value && item.changed ? 'ingredient-row--changed' : ''}
 }
 
+// the table scrolls sideways on a phone: the side with more columns fades out (header included), the way every sideways row does
+const tableCard = ref<{$el: HTMLElement} | null>(null)
+const tableScroller = ref<HTMLElement | null>(null)
+const {canScrollLeft, canScrollRight} = useHorizontalScrollCue(tableScroller)
+
 onMounted(() => {
+    tableScroller.value = tableCard.value?.$el.querySelector<HTMLElement>('.v-table__wrapper') ?? null
     getAndLoadParameters()
 })
 
@@ -311,6 +331,11 @@ function getAndLoadParameters() {
 /**
  * manually trigger item load
  */
+function onTablePageSize(size: number) {
+    tablePageSize.value = size
+    loadItems({page: 1, itemsPerPage: size})
+}
+
 function refreshPage() {
     loadItems({page: tablePage.value, itemsPerPage: tablePageSize.value})
 }
@@ -399,20 +424,29 @@ async function confirmDeleteUnit() {
 }
 
 async function confirmDeleteIngredient(ingredient: EditorIngredient) {
-    if (await askDelete(t('Ingredient'))) deleteIngredient(ingredient)
+    const usedIn = ingredient.usedInRecipes?.map(r => r.name).join(', ')
+    const note = await shoppingNote('Ingredient', ingredient.id!, t)
+    if (await askDelete(usedIn || t('Ingredient'), ingredientToString(ingredient), note)) deleteIngredient(ingredient)
 }
 
 </script>
 
 <style scoped>
-.note-input :deep(input) {
-    text-overflow: ellipsis;
+/* the clipped side fades out: the mask only hides, it paints no colour, so it follows any theme. The fades are shared (Tandoor.vue) */
+.table-fade--right :deep(.v-table__wrapper) {
+    mask-image: var(--side-fade-right);
 }
 
-.save-bar {
-    position: sticky;
-    top: var(--v-layout-top, 56px);
-    z-index: 4;
+.table-fade--left :deep(.v-table__wrapper) {
+    mask-image: var(--side-fade-left);
+}
+
+.table-fade--left.table-fade--right :deep(.v-table__wrapper) {
+    mask-image: var(--side-fade-both);
+}
+
+.note-input :deep(input) {
+    text-overflow: ellipsis;
 }
 
 :deep(.ingredient-row--changed td:first-child) {

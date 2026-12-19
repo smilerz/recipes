@@ -24,10 +24,10 @@ vi.mock('@/types/Models', async (importOriginal) => {
 import ModelListFilterChips from '@/components/model_list/ModelListFilterChips.vue'
 import type {FilterDef} from '@/composables/modellist/types'
 
-function mountChips(defs: FilterDef[], filterValues: Record<string, string> = {}) {
+function mountChips(defs: FilterDef[], filterValues: Record<string, string> = {}, extraProps: Record<string, any> = {}) {
     const i18n = createI18n({
         legacy: false, locale: 'en',
-        messages: {en: {Keywords: 'Keywords', Rating: 'Rating', CookedOn: 'Cooked on', Clear_All: 'Clear All'}},
+        messages: {en: {Keywords: 'Keywords', Rating: 'Rating', CookedOn: 'Cooked on', Clear_All: 'Clear All', Reset: 'Reset'}},
         missingWarn: false, fallbackWarn: false,
     })
 
@@ -39,6 +39,7 @@ function mountChips(defs: FilterDef[], filterValues: Record<string, string> = {}
             clearFilter: vi.fn(),
             clearAllFilters: vi.fn(),
             activeFilterCount: Object.keys(filterValues).length,
+            ...extraProps,
         },
         global: {plugins: [i18n]},
     })
@@ -170,5 +171,31 @@ describe('ModelListFilterChips', () => {
             const chip = wrapper.find('.v-chip')
             expect(chip.text()).toContain('1')
         })
+    })
+})
+
+// a list's Reset is here, with the chips of what it resets: it undoes the search, the filters and the sort, so it stands in for Clear All
+describe('ModelListFilterChips reset', () => {
+    const defs: FilterDef[] = [{key: 'rating', labelKey: 'Rating', type: 'number-range'} as FilterDef]
+
+    it('has Clear All, which clears the filters only, unless the list has a Reset', () => {
+        const w = mountChips(defs, {rating: '3'})
+        expect(w.text()).toContain('Clear All')
+        expect(w.find('[data-test="chips-reset"]').exists()).toBe(false)
+    })
+
+    it('has Reset instead of Clear All when the list has one, and Reset tells its list', async () => {
+        const w = mountChips(defs, {rating: '3'}, {showReset: true})
+        expect(w.text()).not.toContain('Clear All')
+
+        await w.get('[data-test="chips-reset"]').trigger('click')
+
+        expect(w.text()).toContain('Reset')
+        expect(w.emitted('reset')).toHaveLength(1)
+    })
+
+    it('has Reset even when nothing is filtered but the search or the sort was changed', () => {
+        const w = mountChips(defs, {}, {showReset: true})
+        expect(w.find('[data-test="chips-reset"]').exists()).toBe(true)
     })
 })

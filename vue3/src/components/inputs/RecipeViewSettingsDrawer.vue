@@ -17,14 +17,14 @@
                              table, which can't be shown faithfully in the narrow drawer, so on
                              desktop we rely on the labelled Overview/Steps controls below. -->
                         <div v-if="mobile" class="settings-preview mb-4">
-                            <div class="text-caption text-medium-emphasis">{{ $t('Overview') }}</div>
+                            <div class="text-body-small text-medium-emphasis">{{ $t('Overview') }}</div>
                             <div data-test="preview-summary" class="preview-pane">
                                 <IngredientsTable
                                     :model-value="previewSummary" :ingredient-factor="1" context="overview"
                                     :show-checkbox="deviceSettings.recipe_overviewShowCheckboxes" :show-actions="deviceSettings.recipe_overviewShowActions"
                                 />
                             </div>
-                            <div class="text-caption text-medium-emphasis mt-2">{{ $t('Steps') }}</div>
+                            <div class="text-body-small text-medium-emphasis mt-2">{{ $t('Steps') }}</div>
                             <div data-test="preview-detail" class="preview-pane">
                                 <IngredientsTable
                                     :model-value="previewDetail" :ingredient-factor="1" context="step"
@@ -36,16 +36,16 @@
                         <!-- Per-setting Overview / Steps controls. -->
                         <div class="settings-grid">
                             <div></div>
-                            <div class="col-head">{{ $t('Overview') }}</div>
-                            <div class="col-head">{{ $t('Steps') }}</div>
+                            <div class="col-head text-label-small">{{ $t('Overview') }}</div>
+                            <div class="col-head text-label-small">{{ $t('Steps') }}</div>
 
-                            <div class="setting-label">{{ $t('StartExpanded') }}</div>
+                            <div class="setting-label text-body-medium">{{ $t('StartExpanded') }}</div>
                             <div class="setting-cell" data-test="summary-expanded">
                                 <v-switch v-model="deviceSettings.recipe_overviewExpanded" hide-details density="compact" color="primary" />
                             </div>
                             <div class="setting-cell text-disabled">—</div>
 
-                            <div class="setting-label">{{ $t('Checkboxes') }}</div>
+                            <div class="setting-label text-body-medium">{{ $t('Checkboxes') }}</div>
                             <div class="setting-cell" data-test="summary-checkboxes">
                                 <v-switch v-model="deviceSettings.recipe_overviewShowCheckboxes" hide-details density="compact" color="primary" />
                             </div>
@@ -53,7 +53,7 @@
                                 <v-switch v-model="deviceSettings.recipe_stepShowCheckboxes" hide-details density="compact" color="primary" />
                             </div>
 
-                            <div class="setting-label">{{ $t('IngredientMenu') }}</div>
+                            <div class="setting-label text-body-medium">{{ $t('IngredientMenu') }}</div>
                             <div class="setting-cell" data-test="summary-actions">
                                 <v-switch v-model="deviceSettings.recipe_overviewShowActions" hide-details density="compact" color="primary" />
                             </div>
@@ -68,7 +68,7 @@
                                     data-test="highlight-color"
                                     :label="$t('HighlightWhen')"
                                     :items="contextMenuColorOptions" item-title="label" item-value="value"
-                                    hide-details density="compact" variant="outlined"
+                                    hide-details density="compact"
                                 />
                             </div>
 
@@ -86,19 +86,19 @@
                             <!-- Notes selects need more room than the switch columns, so they
                                  break to a full-width row with their own Overview/Steps labels. -->
                             <div class="full-row">
-                                <div class="setting-label mb-1">{{ $t('IngredientNotes') }}</div>
+                                <div class="setting-label mb-1 text-body-medium">{{ $t('IngredientNotes') }}</div>
                                 <div class="notes-selects">
                                     <v-select
                                         v-model="deviceSettings.recipe_overviewNotesDisplay"
                                         data-test="summary-notes" :label="$t('Overview')"
                                         :items="notesDisplayOptions" item-title="label" item-value="value"
-                                        hide-details density="compact" variant="outlined"
+                                        hide-details density="compact"
                                     />
                                     <v-select
                                         v-model="deviceSettings.recipe_stepNotesDisplay"
                                         data-test="detail-notes" :label="$t('Steps')"
                                         :items="notesDisplayOptions" item-title="label" item-value="value"
-                                        hide-details density="compact" variant="outlined"
+                                        hide-details density="compact"
                                     />
                                 </div>
                             </div>
@@ -110,11 +110,11 @@
                                     data-test="truncate-length"
                                     :label="$t('MaxCharacters')"
                                     type="number" min="10" max="200"
-                                    hide-details density="compact" variant="outlined"
+                                    hide-details density="compact"
                                 />
                             </div>
 
-                            <div class="setting-label">{{ $t('StatusIcons') }}</div>
+                            <div class="setting-label text-body-medium">{{ $t('StatusIcons') }}</div>
                             <div class="setting-cell" data-test="summary-status">
                                 <v-switch v-model="deviceSettings.recipe_overviewInlineStatus" hide-details density="compact" color="primary" />
                             </div>
@@ -210,10 +210,10 @@
                             :label="$t('Max_Keywords')"
                             :items="maxKeywordsOptions"
                             item-title="title" item-value="value"
-                            hide-details density="compact" variant="outlined"
+                            hide-details density="compact"
                             class="py-2"
                         />
-                        <div class="text-caption pt-2 pb-1 text-medium-emphasis">{{ $t('Menu_Items') }}</div>
+                        <div class="text-body-small pt-2 pb-1 text-medium-emphasis">{{ $t('Menu_Items') }}</div>
                         <v-checkbox
                             v-for="item in menuItemDefs"
                             :key="item.key"
@@ -356,7 +356,6 @@ const previewDetail = [sample()]
 
 .col-head {
     text-align: center;
-    font-size: 0.7rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -364,7 +363,6 @@ const previewDetail = [sample()]
 }
 
 .setting-label {
-    font-size: 0.875rem;
 }
 
 .setting-cell {

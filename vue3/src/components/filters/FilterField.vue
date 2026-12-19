@@ -8,7 +8,7 @@
         @update:model-value="setFilter(def.key, $event)"
     />
     <div v-else-if="def.type === 'model-select' && def.modelName" :class="wrapClass" @click.stop>
-        <span class="text-body-2 text-medium-emphasis">{{ $t(def.labelKey) }}</span>
+        <span class="text-body-medium text-medium-emphasis">{{ $t(def.labelKey) }}</span>
         <ModelSelect
             :model="def.modelName"
             :model-value="getFilter(def.key) ? Number(getFilter(def.key)) : null"
@@ -80,7 +80,7 @@
             hover
             density="comfortable"
         />
-        <v-btn
+        <v-btn :aria-label="$t('Clear')" :title="$t('Clear')"
             v-if="getFilter(def.key)"
             icon="$close" variant="plain" size="x-small" density="compact"
             @click="clearFilter(def.key)"
@@ -106,7 +106,7 @@
                 variant="text"
                 :color="isUnrated ? 'primary' : undefined"
                 size="small" density="compact"
-                :aria-label="$t('Unrated')"
+                :aria-label="$t('Unrated')" :title="$t('Unrated')"
                 :aria-pressed="isUnrated"
                 @click="toggleUnrated"
             />
@@ -126,7 +126,7 @@
             v-if="hasRatingFilter"
             class="rating-clear"
             icon="$close" variant="plain" size="x-small" density="compact"
-            :aria-label="$t('Clear')"
+            :aria-label="$t('Clear')" :title="$t('Clear')"
             @click="clearRatingAndUnrated"
         />
     </div>
@@ -136,7 +136,6 @@
             :label="$t(def.labelKey) + ' ≥'"
             :model-value="parseRangePart(getFilter(def.key), 'gte')"
             @update:model-value="setFilter(def.key, buildRangeUpdate(getFilter(def.key), 'gte', $event))"
-            variant="outlined"
             density="compact"
             hide-details
             clearable
@@ -149,7 +148,6 @@
             :label="$t(def.labelKey) + ' ≤'"
             :model-value="parseRangePart(getFilter(def.key), 'lte')"
             @update:model-value="setFilter(def.key, buildRangeUpdate(getFilter(def.key), 'lte', $event))"
-            variant="outlined"
             density="compact"
             hide-details
             clearable
@@ -164,7 +162,6 @@
             :label="$t(def.labelKey) + ' ≥'"
             :model-value="parseRangePart(getFilter(def.key), 'gte')"
             @update:model-value="setFilter(def.key, buildRangeUpdate(getFilter(def.key), 'gte', $event))"
-            variant="outlined"
             density="compact"
             hide-details
             clearable
@@ -175,7 +172,6 @@
             :label="$t(def.labelKey) + ' ≤'"
             :model-value="parseRangePart(getFilter(def.key), 'lte')"
             @update:model-value="setFilter(def.key, buildRangeUpdate(getFilter(def.key), 'lte', $event))"
-            variant="outlined"
             density="compact"
             hide-details
             clearable

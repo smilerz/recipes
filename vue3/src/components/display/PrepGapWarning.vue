@@ -4,7 +4,7 @@
     <v-btn icon variant="text" size="x-small" density="comfortable" :aria-label="text" @click.stop @keydown.enter.stop>
         <v-icon icon="fa-solid fa-triangle-exclamation" color="warning" size="small"></v-icon>
         <v-menu activator="parent">
-            <v-card class="pa-2 text-body-2" data-test="prep-gap-text">{{ text }}</v-card>
+            <v-card class="pa-2 text-body-medium" data-test="prep-gap-text">{{ text }}</v-card>
         </v-menu>
     </v-btn>
 </template>

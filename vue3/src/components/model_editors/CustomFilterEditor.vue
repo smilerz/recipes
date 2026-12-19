@@ -10,44 +10,40 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
-                <v-text-field :label="$t('Name')" v-model="editingObj.name" />
+        <v-text-field :label="$t('Name')" v-model="editingObj.name" />
 
-                <v-select
-                    :label="$t('Type')"
-                    v-model="(editingObj as any).type"
-                    :items="filterTypes"
-                    item-title="label"
-                    item-value="value"
-                />
+        <v-select
+            :label="$t('Type')"
+            v-model="(editingObj as any).type"
+            :items="filterTypes"
+            item-title="label"
+            item-value="value"
+        />
 
-                <model-select
-                    model="User"
-                    v-model="editingObj.shared"
-                    :label="$t('Shared')"
-                    mode="tags"
-                />
+        <model-select
+            model="User"
+            v-model="editingObj.shared"
+            :label="$t('Shared')"
+            mode="tags"
+        />
 
-                <v-select
-                    :label="$t('SortOrder')"
-                    v-model="sortOrder"
-                    :items="sortOptions"
-                    item-title="title"
-                    item-value="value"
-                    clearable
-                />
+        <v-select
+            :label="$t('SortOrder')"
+            v-model="sortOrder"
+            :items="sortOptions"
+            item-title="title"
+            item-value="value"
+            clearable
+        />
 
-                <v-alert v-if="hasUnknownKeys" type="info" variant="tonal" density="compact" class="mt-1">
-                    {{ $t('SavedSearchFilterCriteriaNotice') }}
-                </v-alert>
-            </v-form>
-        </v-card-text>
+        <v-alert v-if="hasUnknownKeys" type="info" variant="tonal" density="compact" class="mt-1">
+            {{ $t('SavedSearchFilterCriteriaNotice') }}
+        </v-alert>
     </model-editor-base>
 </template>
 
 <script setup lang="ts">
-import {computed, onMounted, PropType, watch} from "vue"
+import {computed, PropType} from "vue"
 import {CustomFilter} from "@/openapi"
 import {useI18n} from "vue-i18n"
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions"
@@ -66,7 +62,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<CustomFilter>('CustomFilter', emit)
+const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<CustomFilter>('CustomFilter', emit)
+initialize(props)
 
 const filterTypes = computed(() => [
     {value: 'RECIPE', label: t('Recipe')},
@@ -105,17 +102,6 @@ const hasUnknownKeys = computed(() => {
 
 defineExpose({sortOrder, hasUnknownKeys})
 
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
-
-onMounted(() => {
-    initializeEditor()
-})
-
-function initializeEditor() {
-    setupState(props.item, props.itemId, {itemDefaults: props.itemDefaults})
-}
 </script>
 
 <style scoped></style>

@@ -72,7 +72,7 @@ describe('ModelDeletePage deleting a related object', () => {
         await wrapper.get('tbody button[class*="v-btn--icon"]').trigger('click')
         await flushPromises()
 
-        expect(open).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Soup', subtext: 'Recipe'}], confirmColor: 'delete'}))
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: 'Soup', subtext: 'Recipe'}], confirmColor: 'error'}))
         expect(destroy).toHaveBeenCalledWith(7)
     })
 

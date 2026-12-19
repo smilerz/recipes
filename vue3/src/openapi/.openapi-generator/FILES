@@ -22,6 +22,7 @@ models/CropData.ts
 models/CustomFilter.ts
 models/CustomFilterTypeEnum.ts
 models/DefaultPageEnum.ts
+models/DeleteSummary.ts
 models/DrawDown.ts
 models/DrawDownItem.ts
 models/ExportLog.ts

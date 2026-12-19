@@ -1741,7 +1741,9 @@ class SearchPreference(models.Model, PermissionModelMixin):
     user = AutoOneToOneField(User, on_delete=models.CASCADE, primary_key=True)
     search = models.CharField(choices=SEARCH_STYLE, max_length=32, default=SIMPLE)
 
+    # fuzzy search of the lists and pick lists, and how close a name must be for it. Recipe search has its own settings (trigram, trigram_threshold)
     lookup = models.BooleanField(default=False)
+    lookup_threshold = models.DecimalField(default=0.2, decimal_places=2, max_digits=3)
     unaccent = models.ManyToManyField(SearchFields, related_name="unaccent_fields", blank=True)
     icontains = models.ManyToManyField(SearchFields, related_name="icontains_fields", blank=True)
     istartswith = models.ManyToManyField(SearchFields, related_name="istartswith_fields", blank=True)

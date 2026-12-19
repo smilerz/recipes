@@ -1,4 +1,5 @@
-import {describe, it, expect} from 'vitest'
+import {describe, it, expect, vi} from 'vitest'
+import {ApiApi} from '@/openapi'
 import {nextTick} from 'vue'
 import {mount} from '@vue/test-utils'
 import {createTestRouter} from '@/__tests__/testRouter'
@@ -53,6 +54,26 @@ describe('BatchDeleteDialog, open', () => {
         expect(deleted.find('a').exists()).toBe(false)
     })
 
+    it('leaves an unchecked item alone, and cannot delete when nothing is checked', async () => {
+        const destroy = vi.spyOn(ApiApi.prototype, 'apiFoodDestroy').mockResolvedValue(undefined as any)
+        const {wrapper, vm} = mountOpen()
+        await nextTick()
+        const boxes = () => wrapper.findAll('.v-list-item input[type="checkbox"]')
+        expect(boxes().map(b => (b.element as HTMLInputElement).checked)).toEqual([true, true])
+
+        const button = () => wrapper.findAll('.chrome-bar--bottom .v-btn').find(b => b.text().startsWith('Delete'))!
+        await boxes()[0]!.setValue(false)
+        await boxes()[1]!.setValue(false)
+        expect(button().attributes('disabled')).toBeDefined()
+
+        await boxes()[1]!.setValue(true)
+        vm.deleteAll()
+        await vi.waitFor(() => expect(vm.loading).toBe(false))
+        expect(destroy.mock.calls.map((c: any[]) => c[0].id)).toEqual([2])
+        // what is already deleted cannot be deleted again
+        expect(button().attributes('disabled')).toBeDefined()
+    })
+
     it('shows a spinner on an item while the deletion is running', async () => {
         const {wrapper, vm} = mountOpen()
         vm.loading = true
@@ -62,13 +83,9 @@ describe('BatchDeleteDialog, open', () => {
 })
 
 describe('BatchDeleteDialog', () => {
-    // The card subtitle read props.source, a prop that was never declared (the real prop is
-    // `items`) - so it always rendered blank. Build it from the actual `items` prop instead.
-    it('builds the subtitle from the items prop, comma-joining each item label', () => {
+    // the names are in the list once: not again in a subtitle
+    it('does not repeat the names in a subtitle', () => {
         const wrapper = mountDialog()
-        const itemNames: string = (wrapper.vm as any).itemNames
-        expect(itemNames).toContain('Milk')
-        expect(itemNames).toContain('Eggs')
-        expect(itemNames).toContain(',')
+        expect(wrapper.findComponent({name: 'DialogShell'}).props('subTitle')).toBeFalsy()
     })
 })

@@ -1,7 +1,6 @@
 <template>
     <v-form>
-        <p class="text-h6">{{ useUserPreferenceStore().activeSpace.name }}</p>
-        <v-divider class="mb-3"></v-divider>
+        <settings-section-header :title="useUserPreferenceStore().activeSpace.name ?? ''"></settings-section-header>
 
         <space-editor :item-id="useUserPreferenceStore().activeSpace.id!"></space-editor>
     </v-form>
@@ -9,6 +8,7 @@
 
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 
 
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";

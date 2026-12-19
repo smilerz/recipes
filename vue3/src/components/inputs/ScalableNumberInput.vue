@@ -4,12 +4,12 @@
     <v-number-input v-bind="$attrs" :model-value="modelValue" :control-variant="stepper ? 'split' : 'hidden'" :precision="precision" :min="min" :disabled="disabled"
                     @update:model-value="emit('update:modelValue', $event)">
         <template v-if="halveDouble" #prepend>
-            <v-btn icon variant="text" :disabled="disabled" :aria-label="$t('Halve')" data-test="scale-halve" @click="scale(0.5)">
+            <v-btn icon variant="text" :disabled="disabled" :aria-label="$t('Halve')" :title="$t('Halve')" data-test="scale-halve" @click="scale(0.5)">
                 <v-icon icon="fa-solid fa-divide"></v-icon>
             </v-btn>
         </template>
         <template v-if="halveDouble" #append>
-            <v-btn icon variant="text" :disabled="disabled" :aria-label="$t('Double')" data-test="scale-double" @click="scale(2)">
+            <v-btn icon variant="text" :disabled="disabled" :aria-label="$t('Double')" :title="$t('Double')" data-test="scale-double" @click="scale(2)">
                 <v-icon icon="fa-solid fa-times"></v-icon>
             </v-btn>
         </template>

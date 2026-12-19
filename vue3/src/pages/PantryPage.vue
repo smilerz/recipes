@@ -1,75 +1,77 @@
 <template>
-    <v-container>
-        <v-card prepend-icon="$pantry" :title="$t('Pantry')" class="mb-4">
-            <!-- the help line only pushes the list down on a phone -->
-            <template v-if="!mobile" #subtitle>
-                <div class="text-wrap">{{ $t('PantryHelp') }}</div>
-            </template>
-            <!-- Desktop: actions in the header append. On mobile the 3 full-size buttons overflow
-                 the row (collapsing the title), so they move to one compact row below (see v-card-text):
-                 the least-used one is icon-only so all three fit on a single line. -->
-            <template v-if="!mobile" #append>
-                <v-btn v-for="a in headerActions" :key="a.key" :prepend-icon="a.icon" :color="a.color" :data-test="`header-action-${a.key}`"
-                       variant="tonal" class="me-2" v-bind="a.to ? {to: a.to} : {}" @click="a.action?.()">
-                    {{ $t(a.labelKey) }}
-                </v-btn>
-            </template>
-
-            <v-card-text>
-                <div v-if="mobile" class="d-flex flex-nowrap ga-2 mb-2" data-test="pantry-header-actions">
-                    <v-btn v-for="a in headerActions" :key="a.key" :color="a.color" variant="tonal" size="small"
-                           :icon="a.iconOnlyOnPhone" :prepend-icon="a.iconOnlyOnPhone ? undefined : a.icon"
-                           :height="a.iconOnlyOnPhone ? 28 : undefined" :width="a.iconOnlyOnPhone ? 28 : undefined"
-                           :aria-label="$t(a.labelKey)" :title="$t(a.labelKey)" :data-test="`header-action-${a.key}`"
-                           v-bind="a.to ? {to: a.to} : {}" @click="a.action?.()">
-                        <!-- a v-btn with any default slot ignores its icon prop, so the icon goes in the slot -->
-                        <v-icon v-if="a.iconOnlyOnPhone" :icon="a.icon" size="small"></v-icon>
-                        <template v-else>{{ $t(a.labelKey) }}</template>
-                    </v-btn>
+    <!-- the head: the title and its actions (the selection bar replaces them in select mode) and the filter bar, in one bar that follows the
+         scroll. The filter drawer cannot sit inside it, so it is rendered into the target below. -->
+    <page-header :title="$t('Pantry')" icon="$pantry" :expanded="descriptionOpen">
+        <template #header v-if="selectMode">
+            <selection-bar :selected-count="selected.length" :actions="batchActions"
+                           @close="exitSelectMode" @select-all="selectAll" @select-none="selected = []"></selection-bar>
+        </template>
+        <template #description>
+            <div data-test="pantry-description">
+                {{ $t('PantryHelp') }}
+                <div class="d-flex flex-wrap ga-4 mt-2">
+                    <router-link :to="{name: 'InventoryBookingPage', query: {tab: 'history'}}">{{ $t('History') }}</router-link>
+                    <router-link :to="{name: 'ModelListPage', params: {model: 'InventoryLocation'}}">{{ $t('InventoryLocation') }}</router-link>
                 </div>
-                <selection-bar v-if="selectMode" class="mb-2" :selected-count="selected.length"
-                               @close="exitSelectMode" @select-all="selectAll" @select-none="selected = []">
-                    <template #actions>
-                        <v-btn v-for="a in batchActions" :key="a.key" variant="text" class="text-none" :prepend-icon="a.icon"
-                               :data-test="`batch-${a.key}`" :disabled="!selected.length" @click="a.run()">{{ $t(a.labelKey) }}</v-btn>
-                    </template>
-                    <template #actions-menu>
-                        <v-list-item v-for="a in batchActions" :key="a.key" :prepend-icon="a.icon" :title="$t(a.labelKey)"
-                                     :data-test="`batch-${a.key}`" :disabled="!selected.length" @click="a.run()"></v-list-item>
-                    </template>
-                </selection-bar>
+            </div>
+        </template>
+        <template #actions v-if="!noHousehold">
+            <page-header-actions info v-model:info-open="showDescription" create :menu="menu" @create="onAdd"></page-header-actions>
+        </template>
+        <template #toolbar v-if="!noHousehold">
+            <pantry-filter-bar drawer-target="#pantry-drawer" :select-mode="selectMode" v-model:inventory-location="inventoryLocation" v-model:sort-field="sortField"
+                               v-model:sort-descending="sortDescending" @update="onFilterUpdate" @toggle-select="toggleSelectMode"></pantry-filter-bar>
+        </template>
+    </page-header>
+    <!-- nothing in the pantry works without a household: the way to set one up is all there is -->
+    <v-container v-if="noHousehold">
+        <state-block state="empty" icon="$pantry" :message="$t('PantryNeedsHousehold')" :hint="isSpaceOwner ? '' : $t('PantryAskOwner')" data-test="pantry-needs-household">
+            <v-btn v-if="isSpaceOwner" color="primary" data-test="pantry-setup-household" @click="router.push({name: 'HouseholdPage'})">{{ $t('SetUpHousehold') }}</v-btn>
+        </state-block>
+    </v-container>
+    <v-container v-else>
+        <div id="pantry-drawer"></div>
 
-                <!-- the toolbar owns Food, Location and Add; the page just shares the location and the sort with the table -->
-                <pantry-filter-bar :select-mode="selectMode" v-model:inventory-location="inventoryLocation" v-model:sort-field="sortField"
-                                   v-model:sort-descending="sortDescending" @update="onFilterUpdate" @toggle-select="toggleSelectMode"
-                                   @add="onAdd"></pantry-filter-bar>
-
+        <v-card class="mb-4">
+            <v-card-text>
                 <inventory-entry-table ref="entryTable" class="mt-2" :inventory-location="inventoryLocation" :query="query" :filters="filters"
                                        :select-mode="selectMode" v-model:selected="selected" v-model:sort-field="sortField"
-                                       v-model:sort-descending="sortDescending"></inventory-entry-table>
+                                       v-model:sort-descending="sortDescending" v-model:page="page" :page-size="pageSize" v-model:item-count="itemCount"></inventory-entry-table>
             </v-card-text>
         </v-card>
 
-        <pantry-batch-dialog v-model="batchDialog" :mode="batchMode" :count="selected.length" @confirm="onBatchConfirm"></pantry-batch-dialog>
+        <action-confirm-dialog ref="deleteDialog"></action-confirm-dialog>
+        <pantry-batch-dialog v-model="batchDialog" :mode="batchMode" :lots="selected" v-model:excluded="excluded" @confirm="onBatchConfirm"></pantry-batch-dialog>
         <pantry-booking-dialog v-model="addDialog" booking-mode="add" @update="entryTable?.load()"></pantry-booking-dialog>
 
         <stock-up-dialog ref="stockUpDialog" @stocked="entryTable?.load()"></stock-up-dialog>
         <use-up-dialog ref="useUpDialog" @used="entryTable?.load()"></use-up-dialog>
         <inventory-quick-add-dialog ref="quickAddDialog"></inventory-quick-add-dialog>
     </v-container>
+
+    <!-- outside the page column, like the head, so it spans the screen -->
+    <pagination-bar v-if="!noHousehold" v-model:page="page" v-model:page-size="pageSize" :items-length="itemCount" :items-per-page="pageSize"></pagination-bar>
 </template>
 
 <script setup lang="ts">
 
+import PaginationBar from '@/components/common/PaginationBar.vue'
+import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import InventoryEntryTable from "@/components/display/InventoryEntryTable.vue";
 import PantryFilterBar from "@/components/display/PantryFilterBar.vue";
+import PageHeader from "@/components/common/PageHeader.vue";
 import StockUpDialog from "@/components/dialogs/StockUpDialog.vue";
 import UseUpDialog from "@/components/dialogs/UseUpDialog.vue";
 import InventoryQuickAddDialog from "@/components/dialogs/InventoryQuickAddDialog.vue";
 import PantryBatchDialog from "@/components/dialogs/PantryBatchDialog.vue";
+import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
 import PantryBookingDialog from "@/components/dialogs/PantryBookingDialog.vue";
 import SelectionBar from "@/components/common/SelectionBar.vue";
-import {ref, watch} from "vue";
+import {computed, ref, watch} from "vue";
+import {useRouter} from "vue-router";
+import {usePageSize} from "@/composables/usePageSize";
+import StateBlock from "@/components/common/StateBlock.vue";
+import PageHeaderActions, {type PageMenuItem} from "@/components/common/PageHeaderActions.vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {ApiApi, ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
@@ -77,6 +79,7 @@ import type {RouteLocationRaw} from "vue-router";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore";
 import {useInventoryActions} from "@/composables/useInventoryActions";
 import {usePantryBatchActions} from "@/composables/usePantryBatchActions";
+import {lotDetail} from '@/utils/pantry_utils'
 import type {PantrySortKey} from "@/utils/pantry_utils";
 
 const {mobile} = useDisplay()
@@ -87,6 +90,9 @@ const sortField = ref<PantrySortKey | null>(null)
 const sortDescending = ref(false)
 const query = ref('')
 const filters = ref<Partial<ApiInventoryEntryListRequest>>({})
+const page = ref(1)
+const itemCount = ref(0)
+const pageSize = usePageSize('Pantry')
 const entryTable = ref<InstanceType<typeof InventoryEntryTable> | null>(null)
 const stockUpDialog = ref<InstanceType<typeof StockUpDialog> | null>(null)
 const useUpDialog = ref<InstanceType<typeof UseUpDialog> | null>(null)
@@ -114,6 +120,7 @@ watch(() => filters.value.foodId, id => {
 const selectMode = ref(false)
 const selected = ref<InventoryEntry[]>([])
 const batchDialog = ref(false)
+const excluded = ref<number[]>([])
 const batchMode = ref<'location' | 'expires'>('location')
 
 function toggleSelectMode() {
@@ -132,14 +139,15 @@ function selectAll() {
 
 function openBatchDialog(mode: 'location' | 'expires') {
     batchMode.value = mode
+    excluded.value = []
     batchDialog.value = true
 }
 
-/** Report a batch outcome — a warning (not a success) as soon as any lot failed — then leave select mode and refresh. */
+/** Report a batch outcome — a warning (not a success) as soon as any lot failed — then clear the ticks and refresh. */
 function finishBatch(done: number, failed: number, successText: string) {
     useMessageStore().addMessage(failed ? MessageType.WARNING : MessageType.SUCCESS,
         failed ? t('PantryBatchPartial', {updated: done, failed}) : successText, 4000)
-    exitSelectMode()
+    selected.value = []
     entryTable.value?.load()
 }
 
@@ -148,22 +156,48 @@ async function batchAddToShopping() {
     finishBatch(added + alreadyListed, failed, t('PantryBatchShopping', {added, listed: alreadyListed}))
 }
 
+const deleteDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
+
+/** Delete the selected lots, after a list of them in which any can be unticked to keep it. */
+async function batchDelete() {
+    const lots = selected.value
+    const confirmed = await deleteDialog.value?.open({
+        title: t('Delete'), message: t('PantryDeleteConfirm'), selectable: true, confirmLabel: t('Delete'), confirmColor: 'error',
+        entries: lots.map(lot => ({id: lot.id!, text: lot.food.name, subtext: lotDetail(lot)})),
+    })
+    if (!confirmed) return
+    const ticked = deleteDialog.value!.selectedEntryIds
+    const {deleted, failed} = await usePantryBatchActions().deleteLots(lots.filter(lot => ticked.includes(lot.id!)))
+    finishBatch(deleted, failed, t('PantryBatchDeleted', {count: deleted}))
+}
+
 async function onBatchConfirm(value: InventoryLocation | Date | null) {
     batchDialog.value = false
     const batch = usePantryBatchActions()
+    const lots = selected.value.filter(lot => !excluded.value.includes(lot.id!))
     const {updated, failed} = batchMode.value === 'location'
-        ? await batch.moveLots(selected.value, value as InventoryLocation)
-        : await batch.setLotsExpiry(selected.value, value as Date | null)
+        ? await batch.moveLots(lots, value as InventoryLocation)
+        : await batch.setLotsExpiry(lots, value as Date | null)
     finishBatch(updated, failed, t('PantryBatchUpdated', {count: updated}))
 }
 
-const batchActions = [
+const batchActions = computed(() => [
     {key: 'shopping', labelKey: 'AddToShopping', icon: '$shopping', run: batchAddToShopping},
     {key: 'move', labelKey: 'Move', icon: 'fa-solid fa-location-dot', run: () => openBatchDialog('location')},
     {key: 'expiry', labelKey: 'Expires', icon: 'fa-solid fa-calendar-day', run: () => openBatchDialog('expires')},
-]
+    {key: 'delete', labelKey: 'Delete', icon: '$delete', danger: true, run: batchDelete},
+].map(a => ({...a, disabled: !selected.value.length})))
 
 const addDialog = ref(false)
+
+const router = useRouter()
+/** only the space owner can create a household: the server refuses anyone else */
+const isSpaceOwner = computed(() => useUserPreferenceStore().isSpaceOwner)
+/** the user's household is known and there is none: loading it is not the same as having none */
+const noHousehold = computed(() => {
+    const userSpace = useUserPreferenceStore().activeUserSpace
+    return userSpace != null && userSpace.household == null
+})
 
 /** With a food filtered, Add is the quick add for it; otherwise the add dialog, which has its own food picker. */
 function onAdd() {
@@ -182,12 +216,20 @@ async function quickAdd() {
     if (added) entryTable.value?.load()
 }
 
-// Header actions, rendered in the card append on desktop and a wrapping row on mobile (DEFECT-02).
-const headerActions: Array<{key: string, labelKey: string, icon: string, color?: string, to?: RouteLocationRaw, action?: () => void, iconOnlyOnPhone?: boolean}> = [
-    {key: 'stock', labelKey: 'StockUp', icon: '$pantry', action: () => stockUpDialog.value?.open()},
-    {key: 'use', labelKey: 'UseUp', icon: '$pantry', action: () => useUpDialog.value?.open()},
-    {key: 'booking', labelKey: 'InventoryBooking', icon: 'fa-solid fa-boxes-stacked fa-fw', color: 'create', to: {name: 'InventoryBookingPage'}, iconOnlyOnPhone: true},
+// the menu of the + (after Add): the tasks done on this page, then under a divider the booking page. The other pages related to the pantry are links in the info panel.
+const menu: PageMenuItem[] = [
+    {key: 'stock', label: 'StockUp', icon: '$pantry', action: () => stockUpDialog.value?.open()},
+    {key: 'use', label: 'UseUp', icon: '$pantry', action: () => useUpDialog.value?.open()},
+    {divider: true},
+    {key: 'booking', label: 'InventoryBooking', icon: 'fa-solid fa-boxes-stacked fa-fw', to: {name: 'InventoryBookingPage'}},
 ]
+
+// the help is the info panel, open or closed as on every list (not while the selection bar has the head)
+const showDescription = computed({
+    get: () => useUserPreferenceStore().deviceSettings.general_showModelListDescription,
+    set: (val: boolean) => { useUserPreferenceStore().deviceSettings.general_showModelListDescription = val },
+})
+const descriptionOpen = computed(() => !selectMode.value && showDescription.value)
 
 </script>
 

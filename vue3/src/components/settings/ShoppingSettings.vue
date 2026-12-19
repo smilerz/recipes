@@ -1,7 +1,6 @@
 <template>
     <v-form>
-        <p class="text-h6">{{ $t('Shopping_list') }}</p>
-        <v-divider class="mb-3"></v-divider>
+        <settings-section-header :title="$t('Shopping_list')"></settings-section-header>
 
         <closable-help-alert :text="$t('HouseholdHelp')" :title="$t('Household')"></closable-help-alert>
 
@@ -48,14 +47,14 @@
         <v-text-field :label="$t('csv_delim_label')" :hint="$t('csv_delim_help')" persistent-hint v-model="useUserPreferenceStore().userSettings.csvDelim"></v-text-field>
         <v-text-field :label="$t('csv_prefix_label')" :hint="$t('csv_prefix_help')" persistent-hint v-model="useUserPreferenceStore().userSettings.csvPrefix"></v-text-field>
 
-        <v-btn class="mt-3" color="success" @click="useUserPreferenceStore().updateUserSettings()" prepend-icon="$save">
-            {{ $t('Save') }}
-        </v-btn>
+        <settings-save-bar :dirty="useUserPreferenceStore().userSettingsDirty" @save="useUserPreferenceStore().updateUserSettings()"></settings-save-bar>
     </v-form>
 </template>
 
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
+import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 
 
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";

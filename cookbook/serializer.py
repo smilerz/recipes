@@ -726,7 +726,7 @@ class SearchPreferenceSerializer(WritableNestedModelSerializer):
 
     class Meta:
         model = SearchPreference
-        fields = ('user', 'search', 'lookup', 'unaccent', 'icontains', 'istartswith', 'trigram', 'fulltext', 'trigram_threshold')
+        fields = ('user', 'search', 'lookup', 'unaccent', 'icontains', 'istartswith', 'trigram', 'fulltext', 'trigram_threshold', 'lookup_threshold')
         read_only_fields = ('user',)
 
 
@@ -2414,6 +2414,14 @@ class GenericModelReferenceSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     model = serializers.CharField()
     name = serializers.CharField()
+
+
+class DeleteSummarySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    protecting = serializers.IntegerField()
+    cascading = serializers.IntegerField()
+    nulling = serializers.IntegerField()
+    shopping = serializers.IntegerField()
 
 
 # Export/Import Serializers

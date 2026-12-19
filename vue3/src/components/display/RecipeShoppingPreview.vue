@@ -17,7 +17,7 @@
                         <td v-if="item.type === 'recipe'" colspan="4" class="py-1">
                             <div class="d-flex align-center">
                                 <span class="flex-grow-1 font-weight-medium">{{ item.row!.stepNumber ? $t('StepRecipeRow', {n: item.row!.stepNumber, name: item.row!.recipe.name}) : item.row!.recipe.name }}</span>
-                                <span v-if="item.row!.locked" class="text-caption text-medium-emphasis me-2">{{ $t('AlreadyPlanned') }}</span>
+                                <span v-if="item.row!.locked" class="text-body-small text-medium-emphasis me-2">{{ $t('AlreadyPlanned') }}</span>
                                 <prep-toggle-button :model-value="item.row!.on" :kind="item.row!.kind" :name="item.row!.recipe.name" :disabled="item.row!.locked"
                                                     @update:model-value="setMake(item.row!.recipe.id!, $event)"></prep-toggle-button>
                             </div>
@@ -46,7 +46,7 @@
                                                       :earliest-expiry="item.entry!.food?.earliestExpiry" size="x-small" class="ml-1"></pantry-jar-indicator>
                                 <v-icon v-else-if="item.entry!.food?.substituteOnhand" icon="fa-solid fa-right-left" color="warning" size="x-small" class="ml-1"
                                         :aria-label="substituteAvailableLabel(item.entry!.food, $t)"></v-icon>
-                                <span v-if="!parseBooleanAnnotation(item.entry!.food?.inInventory) && item.entry!.food?.substituteOnhand" class="text-caption text-medium-emphasis ml-1">
+                                <span v-if="!parseBooleanAnnotation(item.entry!.food?.inInventory) && item.entry!.food?.substituteOnhand" class="text-body-small text-medium-emphasis ml-1">
                                     ({{ item.entry!.food?.availableSubstitutes?.[0]?.name }})
                                 </span>
                                 </span>
@@ -65,15 +65,15 @@
         </v-expansion-panel>
     </v-expansion-panels>
     <scalable-number-input v-model="servings" class="mt-3" :label="$t('Servings')" :disabled="loading || liveMode"></scalable-number-input>
-    <v-row v-if="!liveMode" class="mt-1" no-gutters align="center">
+    <v-row v-if="!liveMode && !props.externalCommit" class="mt-1" no-gutters align="center">
         <v-spacer></v-spacer>
-        <v-btn prepend-icon="$create" color="create" @click="createShoppingListRecipe()" :disabled="loading">{{ $t('Add_to_Shopping') }}</v-btn>
+        <v-btn prepend-icon="$shopping" variant="tonal" color="success" @click="createShoppingListRecipe()" :disabled="loading">{{ $t('Add_to_Shopping') }}</v-btn>
     </v-row>
 </template>
 
 <script setup lang="ts">
 
-import {computed, onMounted, PropType, ref} from "vue";
+import {computed, nextTick, onMounted, PropType, ref, watch} from "vue";
 import {ApiApi, MealPlan, Recipe, RecipeFlat, RecipeOverview, ShoppingList, ShoppingListEntry, type ShoppingListEntryBulkCreate, ShoppingListRecipe} from "@/openapi";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {ShoppingDialogRecipe, ShoppingDialogRecipeEntry} from "@/types/Shopping";
@@ -93,6 +93,8 @@ const emit = defineEmits(['created', 'make'])
 const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeFlat | RecipeOverview>, required: true},
     mealPlan: {type: Object as PropType<MealPlan>, required: false},
+    /** the host draws the Add button (in its footer) and calls `createShoppingListRecipe` */
+    externalCommit: {type: Boolean, default: false},
     // Called on commit when mealPlan has no id yet - lets the opener persist an unsaved plan
     // (staging/reviewing ingredients never needed one) right before entries link to it.
     onBeforeCommit: {type: Function as PropType<() => Promise<MealPlan | undefined>>, required: false},
@@ -215,6 +217,20 @@ const panels = computed(() => {
     return [{recipe: dish.recipe, items}]
 })
 
+// what the reader chose here and would lose by closing: the servings, the lists, what to make and what is ticked. Live mode saves each
+// tick at once, so it has nothing to lose
+const choices = computed(() => JSON.stringify([
+    servings.value,
+    selectedShoppingLists.value.map(list => list.id),
+    Object.keys(makeChoice.value).filter(id => makeChoice.value[Number(id)]),
+    dialogRecipes.value.flatMap(r => r.entries.map(entry => entry.checked)),
+]))
+const loadedChoices = ref<string>()
+const dirty = computed(() => !liveMode.value && loadedChoices.value !== undefined && choices.value !== loadedChoices.value)
+// whether closing would lose a choice, for the dialog around this to ask first
+const unsaved = defineModel<boolean>('dirty', {default: false})
+watch(dirty, value => unsaved.value = value, {immediate: true})
+
 const ingredientFactor = computed(() => {
     return servings.value / ((recipe.value.servings != undefined) ? recipe.value.servings : 1)
 })
@@ -274,6 +290,11 @@ function buildDialogRecipes() {
     })
 }
 
+/** what the dialog opened with; taken a tick later, once servings bound by the opener have come back down */
+function rememberLoadedChoices() {
+    nextTick(() => loadedChoices.value = choices.value)
+}
+
 /**
  * load data for the given recipe and all of its related recipes
  */
@@ -289,6 +310,7 @@ function loadRecipeData() {
         panel.value = props.preloaded.dish.id!
         relatedRecipes.value = [...props.preloaded.related]
         buildDialogRecipes()
+        rememberLoadedChoices()
         loading.value = false
         return
     }
@@ -313,6 +335,7 @@ function loadRecipeData() {
         Promise.allSettled(promises).then(() => {
             loading.value = false
             buildDialogRecipes()
+            rememberLoadedChoices()
         })
     })
 }
@@ -435,6 +458,8 @@ function toggleEntry(entry: ShoppingDialogRecipeEntry) {
     }
 }
 
+
+defineExpose({createShoppingListRecipe, loading})
 </script>
 
 <style scoped>

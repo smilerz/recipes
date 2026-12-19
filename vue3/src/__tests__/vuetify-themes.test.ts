@@ -2,7 +2,7 @@
 /**
  * Guards the Bootswatch-derived themes: every theme the CosmeticSettings selector
  * exposes must define ALL colour tokens the base "light" theme has — otherwise the
- * app's custom tokens (tandoor nav, save/create/edit/delete/cancel, …) fall back to
+ * app's custom tokens (the tandoor nav, …) fall back to
  * undefined and buttons/nav lose their colour under that theme. Also guards that the
  * store's THEME_MAP-able set (the enum values the selector offers) each have a theme.
  */
@@ -37,5 +37,40 @@ describe('vuetify themes', () => {
         expect((themes.slate as any).dark).toBe(true)
         expect((themes.cerulean as any).dark).toBe(false)
         expect((themes.flat as any).dark).toBe(false)
+    })
+})
+
+// A colour has one name: the theme decides how it looks, so a screen names only what a theme defines.
+const sources = import.meta.glob(['../**/*.vue', '../**/*.ts', '!../__tests__/**', '!../openapi/**', '!../locales/**'],
+    {query: '?raw', import: 'default', eager: true}) as Record<string, string>
+
+// Vuetify's own: the surfaces behind content, and white for controls drawn over a photograph
+const BUILT_IN = ['surface', 'background', 'transparent', 'white']
+
+function colourNames(text: string): string[] {
+    const code = text.replace(/<!--[\s\S]*?-->/g, '')
+    const literal = [
+        ...code.matchAll(/(?<![\w:])(?:base-|confirm-|submit-|bg-)?color="([a-z-]+)"/g),
+        ...code.matchAll(/(?<!contextMenu)[cC]olor:\s*'([a-z-]+)'/g),
+        ...code.matchAll(/[cC]olor:\s*\{[^}]*default:\s*'([a-z-]+)'/g),
+    ].map(m => m[1])
+    const bound = [...code.matchAll(/:(?:base-|bg-)?color="([^"]*)"/g)]
+        .flatMap(m => [...m[1].matchAll(/(?:[?:]|\|\|)\s*'([a-z-]+)'/g)].map(n => n[1]))
+    return [...literal, ...bound]
+}
+
+describe('theme colour names', () => {
+    it('no theme gives a colour a second name for an action', () => {
+        for (const [name, theme] of Object.entries(themes)) {
+            const seconds = ['save', 'create', 'edit', 'delete', 'cancel'].filter(t => t in theme.colors)
+            expect(seconds, `theme "${name}"`).toEqual([])
+        }
+    })
+
+    it('screens name only colours the theme defines', () => {
+        const allowed = new Set([...requiredTokens, ...BUILT_IN])
+        const unknown = Object.entries(sources).flatMap(([path, text]) =>
+            colourNames(text).filter(c => !allowed.has(c)).map(c => `${path.replace(/^\.\.\//, '')}: ${c}`))
+        expect(unknown).toEqual([])
     })
 })

@@ -13,18 +13,18 @@ import ModelListMobileView from '@/components/model_list/ModelListMobileView.vue
 import {MODEL_LIST_SETTINGS_KEY} from '@/composables/modellist/useModelListSettings'
 import type {ModelItem} from '@/composables/modellist/types'
 
-function mountView(props: Record<string, any> = {}) {
+function mountView(props: Record<string, any> = {}, slots: Record<string, string> = {}) {
     const settings = {
         quickActionKeys: computed(() => []),
         mobileSubtitleKeys: computed(() => []),
         swipeEnabled: ref(false),
         swipeLeftKeys: computed(() => []),
         swipeRightKeys: computed(() => []),
-        showMobileHeaders: ref(false),
         swipeHintDismissed: ref(false),
     } as any
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     return mount(ModelListMobileView, {
+        slots,
         props: {
             items: [],
             itemsLength: 0,
@@ -106,7 +106,6 @@ describe('ModelListMobileView — subtitle filter links', () => {
             swipeEnabled: ref(false),
             swipeLeftKeys: computed(() => []),
             swipeRightKeys: computed(() => []),
-            showMobileHeaders: ref(false),
             swipeHintDismissed: ref(false),
         } as any
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Recipes: 'Recipes'}}, missingWarn: false, fallbackWarn: false})
@@ -140,5 +139,33 @@ describe('ModelListMobileView — subtitle filter links', () => {
         const w = mountWithSubtitle({id: 42, name: 'Butter', numrecipe: 0})
         expect(w.find('a.rl-stub').exists()).toBe(false)
         expect(w.text()).toContain('Recipes: 0')
+    })
+})
+
+describe('ModelListMobileView — before-footer slot', () => {
+    beforeEach(() => setActivePinia(createPinia()))
+
+    it('shows what a parent puts in the before-footer slot', () => {
+        const w = mountView({items: [{id: 1, name: 'Butter'}], itemsLength: 1}, {'before-footer': '<div class="stats-probe">stats</div>'})
+
+        expect(w.find('.stats-probe').exists()).toBe(true)
+        // the page pages the list: the bar has to be outside the page's column to span the screen
+        expect(w.find('[data-test="pagination-bar"]').exists()).toBe(false)
+    })
+})
+
+// a phone list has one column: a "Name" heading over it says nothing. In select mode the row holds "select all".
+describe('ModelListMobileView — heading row', () => {
+    beforeEach(() => setActivePinia(createPinia()))
+    const items = [{id: 1, name: 'Butter'}]
+
+    it('has no heading row', () => {
+        expect(mountView({items, itemsLength: 1}).find('.mobile-list-header').exists()).toBe(false)
+    })
+
+    it('has one in select mode, with select all', () => {
+        const header = mountView({items, itemsLength: 1, selectMode: true}).get('.mobile-list-header')
+
+        expect(header.find('input[type="checkbox"]').exists()).toBe(true)
     })
 })

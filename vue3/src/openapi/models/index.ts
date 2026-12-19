@@ -20,6 +20,7 @@ export * from './CropData';
 export * from './CustomFilter';
 export * from './CustomFilterTypeEnum';
 export * from './DefaultPageEnum';
+export * from './DeleteSummary';
 export * from './DrawDown';
 export * from './DrawDownItem';
 export * from './ExportLog';

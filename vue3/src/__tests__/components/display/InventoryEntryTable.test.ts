@@ -36,16 +36,54 @@ describe('InventoryEntryTable — grouped pantry view', () => {
         resetApiMock()
     })
 
-    it('fetches all entries at once (bespoke grouped view, no server pagination)', async () => {
+    it('asks for one page at a time, in the order of its groups', async () => {
         apiMock.apiInventoryEntryList.mockResolvedValue({ results: [], count: 0 })
         mountPage(InventoryEntryTable)
         await flushPromises()
 
-        // the table loads all entries in one page-500 call; the mounted PantryBookingDialog's
-        // own InventoryEntry picker also hits this endpoint, so target the table's call specifically
-        const tableCall = apiMock.apiInventoryEntryList.mock.calls.map(c => c[0]).find(p => p.pageSize === 500)
-        expect(tableCall).toBeTruthy()
-        expect(tableCall!.page).toBeUndefined()
+        // the mounted PantryBookingDialog's own picker also hits this endpoint, so target the table's call
+        const tableCall = apiMock.apiInventoryEntryList.mock.calls.map(c => c[0]).find(p => p.pantryOrdering)
+        expect(tableCall).toMatchObject({ page: 1, pageSize: 10, pantryOrdering: 'default' })
+    })
+
+    it('loads the page it is given, and goes back to the first when the filters or the sort change', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({ results: [], count: 25 })
+        const wrapper = mountPage(InventoryEntryTable, { props: { page: 2 } })
+        await flushPromises()
+        const last = () => apiMock.apiInventoryEntryList.mock.calls.map(c => c[0]).filter(p => p.pantryOrdering).at(-1)
+        expect(last()).toMatchObject({ page: 2 })
+        expect(wrapper.emitted('update:itemCount')!.at(-1)).toEqual([25])
+
+        await wrapper.setProps({ sortField: 'amount', sortDescending: true })
+        await flushPromises()
+
+        expect(last()).toMatchObject({ page: 1, pantryOrdering: '-amount' })
+        expect(wrapper.emitted('update:page')!.at(-1)).toEqual([1])
+    })
+
+    it('reloads from the first page with the page size it is given', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({ results: [], count: 120 })
+        const wrapper = mountPage(InventoryEntryTable, { props: { page: 3, pageSize: 25 } })
+        await flushPromises()
+        const last = () => apiMock.apiInventoryEntryList.mock.calls.map(c => c[0]).filter(p => p.pantryOrdering).at(-1)
+        expect(last()).toMatchObject({ page: 3, pageSize: 25 })
+
+        await wrapper.setProps({ pageSize: 50 })
+        await flushPromises()
+
+        expect(last()).toMatchObject({ page: 1, pageSize: 50 })
+        expect(wrapper.emitted('update:page')!.at(-1)).toEqual([1])
+    })
+
+    it('goes back a page when the page it was on has emptied', async () => {
+        apiMock.apiInventoryEntryList.mockImplementation((p: any) => p.pantryOrdering && p.page === 3
+            ? Promise.reject({ response: { status: 404 } })
+            : Promise.resolve({ results: [], count: 20 }))
+        const wrapper = mountPage(InventoryEntryTable, { props: { page: 3 } })
+        await flushPromises()
+
+        expect(wrapper.emitted('update:page')!.at(-1)).toEqual([2])
+        apiMock.apiInventoryEntryList.mockReset()
     })
 
     it('splits entries into Expiring soon and In stock groups', async () => {
@@ -382,7 +420,7 @@ describe('InventoryEntryTable — pantry discovery filters', () => {
     })
 
     function tableCall() {
-        return apiMock.apiInventoryEntryList.mock.calls.map(c => c[0]).find(p => p.pageSize === 500)
+        return apiMock.apiInventoryEntryList.mock.calls.map(c => c[0]).filter(p => p.pantryOrdering).at(-1)
     }
 
     it('sends the search query and filters to the list call, including children for a query', async () => {
@@ -511,6 +549,14 @@ describe('InventoryEntryTable — select mode', () => {
 
         const emitted = wrapper.emitted('update:selected')!
         expect((emitted[emitted.length - 1][0] as any[]).map(l => l.id)).toEqual([5, 6])
+    })
+
+    // "all" is the page on screen; what was ticked on other pages stays ticked
+    it('selectAll adds this page to what is already ticked', async () => {
+        const wrapper = await mountSelect({ selected: [entry({ id: 99, food: { id: 9, name: 'Elsewhere' } })] })
+        ;(wrapper.vm as any).selectAll()
+        const [ticked] = wrapper.emitted('update:selected')!.at(-1) as any[]
+        expect(ticked.map((l: any) => l.id)).toEqual([99, ...lots().map((l: any) => l.id)])
     })
 })
 

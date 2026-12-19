@@ -2,22 +2,22 @@
     <div>
         <v-progress-linear v-if="loading || childrenLoading" indeterminate color="primary" />
 
-        <div v-if="showSwipeHint" class="d-flex align-center px-3 py-1 text-caption text-medium-emphasis">
+        <div v-if="showSwipeHint" class="d-flex align-center px-3 py-1 text-body-small text-medium-emphasis">
             <v-icon icon="fa-solid fa-hand-pointer" size="x-small" class="mr-2" />
             <span class="flex-grow-1">{{ $t('SwipeHint') }}</span>
             <v-btn
-                icon="fa-solid fa-xmark"
+                icon="$close"
                 variant="plain"
                 size="x-small"
                 density="compact"
-                :aria-label="$t('Dismiss')"
+                :aria-label="$t('Dismiss')" :title="$t('Dismiss')"
                 @click="dismissSwipeHint"
             />
         </div>
 
         <v-list v-if="items.length > 0" class="mobile-list bg-transparent" density="compact">
             <v-list-item
-                v-if="showMobileHeaders"
+                v-if="selectMode"
                 class="mobile-list-header"
                 density="compact"
             >
@@ -32,7 +32,7 @@
                         @update:model-value="toggleSelectAll"
                     />
                 </template>
-                <v-list-item-title class="text-caption text-medium-emphasis font-weight-medium">
+                <v-list-item-title class="text-body-small text-medium-emphasis font-weight-medium">
                     {{ $t('Name') }}
                 </v-list-item-title>
             </v-list-item>
@@ -52,7 +52,7 @@
                     variant="text"
                     size="small"
                     color="primary"
-                    class="text-none text-caption"
+                    class="text-none text-body-small"
                     :loading="loadingIds?.has(item._parentId)"
                     @click="$emit('load-more', item._parentId)"
                 >
@@ -89,7 +89,7 @@
                         @click.prevent
                     >
                         <v-icon :icon="action.icon" size="small" color="white" />
-                        <span class="swipe-action-label">{{ $t(action.labelKey) }}</span>
+                        <span class="swipe-action-label text-label-small">{{ $t(action.labelKey) }}</span>
                     </button>
                 </div>
 
@@ -117,7 +117,7 @@
                         @click.prevent
                     >
                         <v-icon :icon="action.icon" size="small" color="white" />
-                        <span class="swipe-action-label">{{ $t(action.labelKey) }}</span>
+                        <span class="swipe-action-label text-label-small">{{ $t(action.labelKey) }}</span>
                     </button>
                 </div>
 
@@ -131,7 +131,8 @@
                     @touchend.passive="swipeActive && swipe.onTouchEnd($event, item.id)"
                     @touchcancel.passive="swipeActive && swipe.onTouchCancel($event, item.id)"
                 >
-                    <v-list-item density="compact">
+                    <!-- in tree view the chevron column stands in the row's own left padding, so the names are not pushed further in -->
+                    <v-list-item density="compact" :class="{'tree-row': treeActive}">
                         <template #prepend>
                             <div class="d-flex align-center" :style="treeActive ? { paddingLeft: ((item._depth ?? 0) * 20) + 'px' } : undefined">
                                 <v-checkbox-btn
@@ -157,7 +158,7 @@
                                             :icon="expandedIds.has(item.id) ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'"
                                         />
                                     </v-btn>
-                                    <span v-else-if="(item._depth ?? 0) > 0" class="tree-chevron-spacer" />
+                                    <span v-else class="tree-chevron-spacer" />
                                 </template>
                             </div>
                         </template>
@@ -191,42 +192,16 @@
             </template>
         </v-list>
 
-        <v-card v-else-if="!loading" variant="flat" class="text-center pa-8 text-medium-emphasis">
-            {{ $t('No_Results') }}
-        </v-card>
+        <state-block v-else-if="!loading" state="empty" :message="$t('No_Results')"></state-block>
 
-        <div v-if="itemsLength > 0" class="v-data-table-footer" style="background: transparent;">
-            <div class="v-data-table-footer__items-per-page">
-                <span>{{ $t('Items_per_page') }}</span>
-                <v-select
-                    :model-value="itemsPerPage"
-                    :items="[10, 25, 50, 100]"
-                    density="compact"
-                    variant="outlined"
-                    hide-details
-                    @update:model-value="onPageSizeChange"
-                />
-            </div>
-            <div class="v-data-table-footer__info">
-                {{ rangeText }}
-            </div>
-            <div class="v-data-table-footer__pagination">
-                <v-pagination
-                    :model-value="page"
-                    :length="totalPages"
-                    density="comfortable"
-                    rounded
-                    show-first-last-page
-                    :total-visible="0"
-                    variant="plain"
-                    @update:model-value="onPageChange"
-                />
-            </div>
-        </div>
+        <!-- what belongs above the footer, such as the stats of the list -->
+        <slot name="before-footer"></slot>
+
     </div>
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 import {computed, inject, onMounted, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import type {ActionDef, ModelItem} from '@/composables/modellist/types'
@@ -263,7 +238,7 @@ const props = withDefaults(defineProps<{
     labelField: 'name',
 })
 
-const {quickActionKeys, mobileSubtitleKeys, swipeEnabled, swipeLeftKeys, swipeRightKeys, showMobileHeaders, swipeHintDismissed} = inject(MODEL_LIST_SETTINGS_KEY)!
+const {quickActionKeys, mobileSubtitleKeys, swipeEnabled, swipeLeftKeys, swipeRightKeys, swipeHintDismissed} = inject(MODEL_LIST_SETTINGS_KEY)!
 
 const emit = defineEmits<{
     'update:selectedItems': [items: ModelItem[]],
@@ -353,23 +328,8 @@ function onActionClick(e: Event, key: string, item: ModelItem) {
     emit('action', key, item)
 }
 
-const totalPages = computed(() =>
-    props.itemsPerPage > 0 ? Math.ceil(props.itemsLength / props.itemsPerPage) : 1
-)
-
 const childrenLoading = computed(() => props.items.some(item => item._isLoading))
 
-
-const rangeText = computed(() => {
-    if (props.itemsLength === 0) return `0 / 0`
-    const start = (props.page - 1) * props.itemsPerPage + 1
-    const end = Math.min(props.page * props.itemsPerPage, props.itemsLength)
-    return `${start}-${end} / ${props.itemsLength}`
-})
-
-function onPageSizeChange(size: number) {
-    emit('update:options', {page: 1, itemsPerPage: size})
-}
 
 // Select-all header logic — compare by ID to handle cross-page selections
 // Filter out sentinel rows (Load More) which have string IDs and no real data
@@ -441,16 +401,16 @@ const subtitleMap = computed(() => {
     return map
 })
 
-function onPageChange(newPage: number) {
-    emit('update:options', {page: newPage, itemsPerPage: props.itemsPerPage})
-}
-
 onMounted(() => {
     emit('update:options', {page: props.page, itemsPerPage: props.itemsPerPage})
 })
 </script>
 
 <style scoped>
+.tree-row {
+    padding-inline-start: 0;
+}
+
 .tree-chevron-spacer {
     width: 28px;
     min-width: 28px;
@@ -512,7 +472,6 @@ onMounted(() => {
 }
 
 .swipe-action-label {
-    font-size: 10px;
     color: white;
     white-space: nowrap;
     overflow: hidden;

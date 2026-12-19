@@ -1,18 +1,22 @@
 <template>
     <dialog-shell v-model="dialog"
+                  :dirty="dirty"
                   max-width="600px"
                   :activator="props.activator"
                   :title="$t('merge_title', {type: $t(genericModel.model.localizationKey)})"
-                  :sub-title="sourceNames"
                   :icon="genericModel.model.icon"
                   :loading="loading">
-        {{ $t('merge_selection', {source: sourceNames, type: $t(genericModel.model.localizationKey)}) }}
+        {{ $t('merge_checked', {type: $t(genericModel.model.localizationKey)}) }}
         <model-select :model="props.model" v-model="target" allow-create></model-select>
 
         <v-row>
             <v-col>
                 <v-list>
-                    <v-list-item border v-for="item in sourceItems">
+                    <v-list-item v-for="item in sourceItems" :key="item.id">
+                        <template #prepend>
+                            <v-checkbox-btn :model-value="!excluded.includes(item.id!)" :disabled="loading || updatedItems.includes(item)"
+                                            :aria-label="genericModel.getLabel(item)" @update:model-value="setIncluded(item, $event)"></v-checkbox-btn>
+                        </template>
                         {{ genericModel.getLabel(item) }}
 
                         <template #append>
@@ -37,8 +41,7 @@
         <v-checkbox :label="$t('Automate')" v-model="automate" :hint="$t('MergeAutomateHelp')" persistent-hint v-if="genericModel.model.mergeAutomation"></v-checkbox>
 
         <template #actions>
-            <v-btn :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
-            <v-btn color="warning" @click="mergeModel()" :loading="loading" :disabled="!target">{{ $t('Merge') }}</v-btn>
+            <v-btn color="warning" @click="mergeModel()" :loading="loading" :disabled="!target || !chosen.length">{{ $t('Merge') }} ({{ chosen.length }})</v-btn>
         </template>
     </dialog-shell>
 </template>
@@ -51,6 +54,7 @@ import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromStringOr
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useI18n} from "vue-i18n";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
+import {useUnsavedInput} from '@/composables/useUnsavedInput'
 import {ApiApi, Automation} from "@/openapi";
 
 const emit = defineEmits(['change'])
@@ -70,6 +74,8 @@ const automate = ref(false)
 const genericModel = getGenericModelFromStringOrDefault(props.model, t)
 const target = ref<null | EditorSupportedTypes>(null)
 
+const {dirty} = useUnsavedInput(dialog, () => ({target: target.value?.id, automate: automate.value}))
+
 const sourceItems = ref<EditorSupportedTypes[]>([])
 const failedItems = ref<EditorSupportedTypes[]>([])
 const updatedItems = ref<EditorSupportedTypes[]>([])
@@ -81,18 +87,17 @@ watch(dialog, (newValue, oldValue) => {
         updatedItems.value = []
         failedItems.value = []
         automate.value = false
+        excluded.value = []
     }
 })
 
-/**
- * generate comma seperated list of item names that act as the source
- */
-const sourceNames = computed(() => {
-    if (sourceItems.value) {
-        return sourceItems.value.map((i: EditorSupportedTypes) => genericModel.getLabel(i)).join(', ')
-    }
-    return ''
-})
+// unchecked items stay in the list and are left out of the merge
+const excluded = ref<number[]>([])
+const chosen = computed(() => sourceItems.value.filter(item => !excluded.value.includes(item.id!) && !updatedItems.value.includes(item)))
+
+function setIncluded(item: EditorSupportedTypes, included: boolean) {
+    excluded.value = included ? excluded.value.filter(id => id !== item.id) : [...excluded.value, item.id!]
+}
 
 /**
  * merge source into selected target
@@ -105,7 +110,7 @@ function mergeModel() {
         loading.value = true
         const mergeTarget: EditorSupportedTypes = target.value
 
-        sourceItems.value.forEach((sourceItem: EditorSupportedTypes) => {
+        chosen.value.forEach((sourceItem: EditorSupportedTypes) => {
             promises.push(genericModel.merge(sourceItem, mergeTarget).then((r: any) => {
 
                 updatedItems.value.push(sourceItem)

@@ -69,7 +69,7 @@ function mountEditor(item: any, extraStubs: Record<string, any> = {}) {
                 HierarchyEditor: {template: '<div class="stub-hierarchy-editor"/>'},
                 FdcSearchDialog: {template: '<div class="stub-fdc-dialog"/>'},
                 ModelEditDialog: {template: '<div class="stub-model-edit-dialog"/>'},
-                ModelEditorBase: {template: '<div><slot name="toolbar" /><slot /></div>'},
+                ModelEditorBase: {template: '<div><slot name="toolbar" /><slot name="body"><slot /></slot></div>'},
                 ...extraStubs,
             },
         },

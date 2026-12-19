@@ -4,10 +4,10 @@
         icon
         :size="compact ? 'small' : undefined"
         :class="{'float-right': !compact}"
-        color="create"
+        color="success"
         @click="openDialog"
     >
-        <v-icon icon="fa-solid fa-plus" />
+        <v-icon icon="$create" />
         <model-edit-dialog
             v-model="dialogOpen"
             :persistent="justOpened"

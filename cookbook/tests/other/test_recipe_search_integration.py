@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -7,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone as django_timezone
 from django_scopes import scope, scopes_disabled
 
-from cookbook.models import Keyword, Recipe, SearchFields
+from cookbook.models import Food, Keyword, Recipe, SearchFields
 from cookbook.tests.factories import CookLogFactory, FoodFactory, IngredientFactory, KeywordFactory, RecipeBookEntryFactory, RecipeFactory, UnitFactory, ViewLogFactory
 from cookbook.tests.other.conftest import _make_recipe_with_step, requires_postgres
 
@@ -154,6 +155,68 @@ class TestFuzzyLookupFood:
             _set_fuzzy_prefs(user, trigram=True, unaccent=True)
         ids = _get_list_ids(u1_s1, 'api:food-list', f'query={UNACCENTED}')
         assert food.id in ids
+
+
+# list search has its own threshold, apart from the recipe search's
+
+def _seed_list_search(client, space, threshold):
+    user = auth.get_user(client)
+    with scopes_disabled():
+        user.searchpreference.lookup = True
+        user.searchpreference.lookup_threshold = Decimal(threshold)
+        user.searchpreference.save()
+        for name in ['Vodka', 'Bar Hill Vodka', 'Cheddar cheese', 'Watermelon']:
+            Food.objects.create(name=name, space=space)
+
+
+def _list_names(client, query):
+    response = client.get(reverse('api:food-list'), {'query': query})
+    return [r['name'] for r in response.json()['results']]
+
+
+def test_fuzzy_search_drops_what_is_not_close(u1_s1, space_1):
+    _seed_list_search(u1_s1, space_1, '0.2')
+
+    assert _list_names(u1_s1, 'vodka') == ['Vodka', 'Bar Hill Vodka']
+    assert _list_names(u1_s1, 'zzzz') == []
+
+
+@requires_postgres
+def test_fuzzy_search_keeps_names_holding_the_text_and_close_spellings(u1_s1, space_1):
+    _seed_list_search(u1_s1, space_1, '0.2')
+
+    assert 'Cheddar cheese' in _list_names(u1_s1, 'ch')
+    assert 'Cheddar cheese' in _list_names(u1_s1, 'chedar chese')
+
+
+def test_fuzzy_search_has_its_own_threshold(u1_s1, space_1):
+    _seed_list_search(u1_s1, space_1, '0.9')
+
+    assert _list_names(u1_s1, 'chedar chese') == []
+
+
+@requires_postgres
+def test_recipe_search_threshold_does_not_change_list_search(u1_s1, space_1):
+    _seed_list_search(u1_s1, space_1, '0.2')
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        user.searchpreference.trigram_threshold = Decimal('0.9')
+        user.searchpreference.save()
+
+    assert 'Cheddar cheese' in _list_names(u1_s1, 'chedar chese')
+
+
+def test_recipe_search_fields_do_not_make_a_list_search_fuzzy(u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        user.searchpreference.lookup = False
+        user.searchpreference.save()
+        user.searchpreference.trigram.set([SearchFields.objects.get(field='keywords__name')])
+        Keyword.objects.create(name='Vegetarian', space=space_1)
+
+    response = u1_s1.get(reverse('api:keyword-list'), {'query': 'vegetarain'})
+
+    assert response.json()['results'] == []
 
 
 class TestFuzzyLookupKeyword:

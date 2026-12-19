@@ -10,20 +10,16 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
-                <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-                <model-select model="Household" :label="$t('Household')" v-model="editingObj.household" allow-create></model-select>
-                <v-checkbox :label="$t('Freezer')" v-model="editingObj.isFreezer"></v-checkbox>
-            </v-form>
-        </v-card-text>
+        <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
+        <model-select model="Household" :label="$t('Household')" v-model="editingObj.household" allow-create></model-select>
+        <v-checkbox :label="$t('Freezer')" v-model="editingObj.isFreezer"></v-checkbox>
     </model-editor-base>
 
 </template>
 
 <script setup lang="ts">
 
-import {onMounted, PropType, watch} from "vue";
+import {PropType} from "vue";
 import {InventoryLocation} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -37,26 +33,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<InventoryLocation>('InventoryLocation', emit)
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
-
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor() {
-    setupState(props.item, props.itemId, {itemDefaults: props.itemDefaults})
-}
+const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<InventoryLocation>('InventoryLocation', emit)
+initialize(props)
 
 </script>
 

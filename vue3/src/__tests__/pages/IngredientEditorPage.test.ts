@@ -24,6 +24,7 @@ vi.mock('@vueuse/core', async () => {
 
 import IngredientEditorPage from '@/pages/IngredientEditorPage.vue'
 import {setTestDisplay} from '@/__tests__/testDisplay'
+import {makePageScroller, removeScroller, scrollTo} from '@/__tests__/scrollContainer'
 
 // None of these tests touches a picker. Each real one is an autocomplete with its field, menu and overlay (about 19 component
 // instances), and the six on this page are about half of everything it renders, enough for the first test to time out on a busy machine.
@@ -61,6 +62,22 @@ describe('IngredientEditorPage', () => {
 
 // On a phone the table scrolls sideways, which left the row Save/Delete buttons and the Save All button (both in the
 // last column) off-screen. Phones get a leading row menu and a Save All bar above the table; desktop is unchanged.
+// (the carrot and the scale next to the pickers led to the food and unit lists: the lists are in the app's own menus)
+describe('IngredientEditorPage pickers', () => {
+    it('have only their menu beside them, no buttons to the food and unit lists', async () => {
+        resetApiMock()
+        apiMock.apiFoodRetrieve.mockResolvedValue(makeFood({ id: 1, name: 'Flour' }))
+        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1 })], count: 1 })
+        const ModelSelect = { template: '<div class="stub-model-select"><slot name="append"/></div>' }
+        const wrapper = mountPage(IngredientEditorPage, { global: { stubs: { ModelSelect } } })
+        await flushPromises()
+
+        expect(wrapper.findAll('.stub-model-select').length).toBeGreaterThan(0)
+        expect(wrapper.html()).not.toContain('fa-carrot')
+        expect(wrapper.html()).not.toContain('fa-scale-balanced')
+    })
+})
+
 describe('IngredientEditorPage on a phone', () => {
     function mountMobile() {
         setTestDisplay({mobileBreakpoint: 9999})
@@ -92,6 +109,25 @@ describe('IngredientEditorPage on a phone', () => {
         document.body.innerHTML = ''
     })
 
+    // (the table scrolls sideways on a phone: the side with more fades out, header included, or nothing says that it scrolls)
+    it('fades the side of the table that has more columns to scroll to', async () => {
+        const wrapper = await loaded(mountMobile)
+        const scroller = wrapper.get('.v-table__wrapper').element as HTMLElement
+        Object.defineProperty(scroller, 'scrollWidth', {value: 900, configurable: true})
+        Object.defineProperty(scroller, 'clientWidth', {value: 400, configurable: true})
+
+        scroller.dispatchEvent(new Event('scroll'))
+        await flushPromises()
+        expect(wrapper.get('[data-test="ingredient-table"]').classes()).toContain('table-fade--right')
+        expect(wrapper.get('[data-test="ingredient-table"]').classes()).not.toContain('table-fade--left')
+
+        scroller.scrollLeft = 500
+        scroller.dispatchEvent(new Event('scroll'))
+        await flushPromises()
+        expect(wrapper.get('[data-test="ingredient-table"]').classes()).toContain('table-fade--left')
+        expect(wrapper.get('[data-test="ingredient-table"]').classes()).not.toContain('table-fade--right')
+    })
+
     it('replaces the trailing Save/Delete buttons with a menu button at the start of every row', async () => {
         const wrapper = await loaded(mountMobile)
         expect(wrapper.findAll('[data-test="row-menu"]')).toHaveLength(2)
@@ -120,6 +156,25 @@ describe('IngredientEditorPage on a phone', () => {
         await wrapper.find('[data-test="save-bar"] [data-test="save-all-button"]').trigger('click')
         await flushPromises()
         expect(apiMock.apiIngredientUpdate).toHaveBeenCalledTimes(2)
+    })
+
+    // Save All is an action: it steps aside while the page scrolls down and is back on the first scroll up, not only at the top of the page
+    it('collapses the Save All bar while the page scrolls down and brings it back on the first scroll up', async () => {
+        makePageScroller()
+        try {
+            const wrapper = await loaded(mountMobile)
+            const bar = () => wrapper.get('.chrome-bar--top')
+            expect(bar().find('[data-test="save-bar"]').exists()).toBe(true)
+
+            await scrollTo(300)
+            expect(bar().classes()).toContain('chrome-bar--collapsed')
+
+            await scrollTo(270)
+            await scrollTo(240)
+            expect(bar().classes()).not.toContain('chrome-bar--collapsed')
+        } finally {
+            removeScroller()
+        }
     })
 
     it('marks a changed row so the unsaved edit can be seen', async () => {
@@ -214,6 +269,19 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
 
     afterEach(() => { urlParams.current = { food_id: '1' } })
 
+    // no settings panel here: the table's bar has the size (25 until chosen), and a new size shows the first page of it
+    it('has the page size in the table\'s paging bar', async () => {
+        apiMock.apiIngredientList.mockResolvedValue({ results: [], count: 120 })
+        const wrapper = await mountFor({ food_id: '1' })
+        const bar = () => wrapper.findComponent({ name: 'PaginationBar' })
+        expect(bar().props('pageSize')).toBe(25)
+
+        bar().vm.$emit('update:pageSize', 50)
+        await flushPromises()
+
+        expect(apiMock.apiIngredientList.mock.calls.at(-1)![0]).toMatchObject({ page: 1, pageSize: 50 })
+    })
+
     it('asks about the food by name, and deletes it on a yes', async () => {
         open.mockResolvedValueOnce(true)
         const wrapper = await mountFor({ food_id: '1' })
@@ -221,7 +289,7 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
         await (wrapper.vm as any).confirmDeleteFood()
         await flushPromises()
 
-        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Flour', subtext: 'Food' }], confirmColor: 'delete' }))
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Flour', subtext: 'Food' }], confirmColor: 'error' }))
         expect(apiMock.apiFoodDestroy).toHaveBeenCalledWith({ id: 1 })
     })
 
@@ -269,14 +337,20 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
 
     it('asks from the Delete button of a row on a desktop, and deletes the row on a yes', async () => {
         open.mockResolvedValueOnce(true)
-        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1 }), makeIngredient({ id: 2 })], count: 2 })
+        const second = makeIngredient({ id: 2, food: makeFood({ name: 'Onion' }), usedInRecipes: [{ id: 5, name: 'Soup' }] as any })
+        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1 }), second], count: 2 })
         apiMock.apiIngredientDestroy.mockResolvedValue({})
+        ;(apiMock as any).apiIngredientDeleteSummaryList = vi.fn().mockResolvedValue([{ id: 2, protecting: 0, cascading: 2, nulling: 0, shopping: 2 }])
         const wrapper = await mountFor({ food_id: '1' })
 
         await wrapper.findAll('.v-btn-group')[1].findAll('button')[1].trigger('click')
         await flushPromises()
 
-        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Ingredient' }] }))
+        // the question names the ingredient and where it is used, and counts the shopping items that go with it
+        const [asked] = open.mock.calls.at(-1)!
+        expect(asked.entries).toEqual([{ text: expect.stringContaining('Onion'), subtext: 'Soup' }])
+        expect(asked.message).toContain('ShoppingItemsDeletedToo')
+        expect((apiMock as any).apiIngredientDeleteSummaryList).toHaveBeenCalledWith({ ids: [2] })
         expect(apiMock.apiIngredientDestroy).toHaveBeenCalledWith({ id: 2 })
         wrapper.unmount()
     })

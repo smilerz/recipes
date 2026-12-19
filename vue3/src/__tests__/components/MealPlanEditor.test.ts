@@ -57,14 +57,14 @@ function mountEditor(item: any) {
             plugins: [pinia, i18n],
             stubs: {
                 ModelEditorBase: {
-                    template: '<div><button class="save-btn" @click="$emit(\'save\')" /><slot name="toolbar" /><slot /></div>',
+                    template: '<div><button class="save-btn" @click="$emit(\'save\')" /><slot name="toolbar" /><slot name="body"><slot /></slot></div>',
                     emits: ['save'],
                 },
                 ModelSelect: {template: '<div class="stub-model-select"/>'},
                 RecipeCard: {props: {showOpenButton: Boolean, linkTarget: String}, template: '<div class="stub-recipe-card" :data-open-button="String(showOpenButton)" :data-target="linkTarget"/>'},
                 ClosableHelpAlert: {template: '<div class="stub-help-alert"/>'},
                 RecipeShoppingPreview: {
-                    props: {madeRecipeIds: Array, lockedRecipeIds: Array, prepServings: Object, prepEntryFor: Function}, emits: ['make', 'update:servings'],
+                    props: {madeRecipeIds: Array, lockedRecipeIds: Array, prepServings: Object, prepEntryFor: Function}, emits: ['make', 'update:servings', 'update:dirty'],
                     template: '<div class="stub-recipe-shopping-preview" :data-made="JSON.stringify(madeRecipeIds)" :data-locked="JSON.stringify(lockedRecipeIds)" :data-servings="JSON.stringify(prepServings)"/>',
                 },
                 MealPlanPrepSection: {
@@ -388,6 +388,26 @@ describe('MealPlanEditor', () => {
         expect((w.vm as any).editingObj.shopping).toBe(true)
         expect((w.vm as any).editingObjChanged).toBe(false)
 
+        w.unmount()
+    })
+
+    // ticks in the list that have not been added yet would be lost on closing, so they count as unsaved until they are added
+    it('warns about ticks in the shopping list that have not been added yet', async () => {
+        ;(apiMock as any).apiShoppingListEntryList = vi.fn().mockResolvedValue({count: 0, next: null, previous: null, results: [], timestamp: new Date()})
+        const w = mountEditor(makeMealPlan({id: 10, shopping: false}))
+        await flushPromises()
+
+        ;(w.vm as any).tab = 'shopping'
+        await flushPromises()
+        ;(w.findComponent('.stub-recipe-shopping-preview') as any).vm.$emit('update:dirty', true)
+        await flushPromises()
+        expect(w.attributes('is-changed')).toBe('true')
+        expect(w.emitted('changedState')?.at(-1)).toEqual([true])
+
+        ;(w.vm as any).onShoppingCreated()
+        await flushPromises()
+        expect(w.attributes('is-changed')).toBe('false')
+        expect(w.emitted('changedState')?.at(-1)).toEqual([false])
         w.unmount()
     })
 

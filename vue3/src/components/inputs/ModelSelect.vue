@@ -52,7 +52,7 @@
         <template #item="{props: itemProps, item}">
             <v-list-item v-bind="itemProps" role="option" :aria-label="item.__create__ ? `${$t('Create')} ${item[itemLabel]}` : undefined">
                 <template v-if="item.__create__" #append>
-                    <v-chip size="x-small" variant="flat" color="create" class="ml-2">
+                    <v-chip size="x-small" variant="flat" color="success" class="ml-2">
                         <v-icon icon="$create"></v-icon>
                         <span class="d-none d-lg-inline ml-1">{{ $t('Create') }}</span>
                     </v-chip>
@@ -66,7 +66,7 @@
         </template>
 
         <template v-if="hasMoreItems && !loading" #append-item>
-            <v-list-item class="text-disabled font-italic text-caption" :title="$t('ModelSelectResultsHelp')"></v-list-item>
+            <v-list-item class="text-disabled font-italic text-body-small" :title="$t('ModelSelectResultsHelp')"></v-list-item>
         </template>
     </v-autocomplete>
 </template>
@@ -436,7 +436,7 @@ onMounted(async () => {
    than Vuetify's 24 px near-black defaults. */
 .model-select :deep(.v-field__clearable .v-icon),
 .model-select :deep(.v-autocomplete__menu-icon) {
-    font-size: 14px;
+    --v-icon-size-multiplier: 0.875;
     opacity: 1;
     color: rgba(var(--v-theme-on-surface), 0.4);
 }
@@ -444,7 +444,7 @@ onMounted(async () => {
 /* The chip's close x is Vuetify's 18px, one and a half times the 12px chip text. It is drawn at 14px like the field's own icons,
    inside the same 18px tap area so it is no harder to hit. */
 .model-select :deep(.v-chip__close) {
-    font-size: 14px;
+    --v-icon-size-multiplier: 0.875;
     width: 14px;
     height: 14px;
     padding: 2px;

@@ -34,7 +34,7 @@
             <!-- Quick Actions -->
             <template v-if="actionDefs.length > 0">
                 <CollapsibleSection :label="$t('QuickActions')">
-                    <div class="text-caption px-4 text-medium-emphasis">{{ t('QuickActionsDescription_N', { n: maxQuickActions }) }}</div>
+                    <div class="text-body-small px-4 text-medium-emphasis">{{ t('QuickActionsDescription_N', { n: maxQuickActions }) }}</div>
                     <div class="d-flex flex-wrap ga-2 px-4 py-2">
                         <v-chip
                             v-for="action in actionDefs"
@@ -50,7 +50,7 @@
                             {{ $t(action.labelKey) }}
                         </v-chip>
                     </div>
-                    <div class="text-caption px-4 pb-1 text-medium-emphasis">{{ quickActionSelectedCount }}/{{ maxQuickActions }} {{ $t('Selected') }}</div>
+                    <div class="text-body-small px-4 pb-1 text-medium-emphasis">{{ quickActionSelectedCount }}/{{ maxQuickActions }} {{ $t('Selected') }}</div>
                 </CollapsibleSection>
                 <v-divider class="my-2" />
             </template>
@@ -87,7 +87,7 @@
                 <v-divider class="my-2" />
 
                 <CollapsibleSection :label="$t('Subtitle')">
-                    <div class="text-caption px-4 text-medium-emphasis">{{ $t('Subtitle_Description') }}</div>
+                    <div class="text-body-small px-4 text-medium-emphasis">{{ $t('Subtitle_Description') }}</div>
                     <div class="d-flex flex-wrap ga-2 px-4 py-2">
                         <v-chip
                             v-for="col in toggleableColumns"
@@ -103,7 +103,7 @@
                             {{ $t(col.title) }}
                         </v-chip>
                     </div>
-                    <div class="text-caption px-4 pb-1 text-medium-emphasis">{{ desktopSubtitleKeys.length }}/2 {{ $t('Selected') }}</div>
+                    <div class="text-body-small px-4 pb-1 text-medium-emphasis">{{ desktopSubtitleKeys.length }}/2 {{ $t('Selected') }}</div>
                 </CollapsibleSection>
                 <v-divider class="my-2" />
 
@@ -126,7 +126,7 @@
                 <template v-for="[group, defs] in configurableFiltersByGroup" :key="group">
                     <CollapsibleSection :label="$t(group)">
                         <div v-for="def in defs" :key="def.key" class="d-flex align-center px-4 py-1 ga-1">
-                            <span class="text-body-2 flex-grow-1">{{ $t(def.labelKey) }}</span>
+                            <span class="text-body-medium flex-grow-1">{{ $t(def.labelKey) }}</span>
                             <v-btn-toggle density="compact" multiple>
                                 <v-btn
                                     size="x-small"
@@ -167,29 +167,26 @@
                 />
             </div>
 
+            <!-- Items per page (the paging bar has no control for it) -->
+            <div class="px-4 py-2" v-if="pageSizeOptions.length > 0">
+                <v-select
+                    data-test="page-size-select"
+                    :model-value="pageSize"
+                    :items="pageSizeOptions"
+                    :label="$t('Items_per_page')"
+                    density="compact"
+                    hide-details
+                    @update:model-value="emit('update:pageSize', $event)"
+                />
+            </div>
 
             <!-- Mobile-specific settings -->
             <template v-if="hasMobileList && mobile">
                 <v-divider class="my-2" />
 
-                <!-- Mobile: Display -->
-                <CollapsibleSection :label="$t('Display')">
-                    <div class="px-4 py-1">
-                        <v-switch
-                            v-model="showMobileHeaders"
-                            :label="$t('ShowColumnHeaders')"
-                            color="primary"
-                            hide-details
-                            density="compact"
-                        />
-                    </div>
-                </CollapsibleSection>
-
-                <v-divider class="my-2" />
-
                 <!-- Mobile: Subtitle -->
                 <CollapsibleSection :label="$t('Subtitle')">
-                    <div class="text-caption px-4 text-medium-emphasis">{{ $t('Subtitle_Description') }}</div>
+                    <div class="text-body-small px-4 text-medium-emphasis">{{ $t('Subtitle_Description') }}</div>
                     <div class="d-flex flex-wrap ga-2 px-4 py-2">
                         <v-chip
                             v-for="col in toggleableColumns"
@@ -205,7 +202,7 @@
                             {{ $t(col.title) }}
                         </v-chip>
                     </div>
-                    <div class="text-caption px-4 pb-1 text-medium-emphasis">{{ mobileSubtitleKeys.length }}/2 {{ $t('Selected') }}</div>
+                    <div class="text-body-small px-4 pb-1 text-medium-emphasis">{{ mobileSubtitleKeys.length }}/2 {{ $t('Selected') }}</div>
                 </CollapsibleSection>
 
                 <!-- Mobile: Swipe (touch only) -->
@@ -227,16 +224,16 @@
                                 <div class="d-flex px-4 py-2 ga-2">
                                     <!-- Swipe right (left-side actions) -->
                                     <div class="flex-grow-1">
-                                        <div class="text-caption text-success mb-1">{{ $t('SwipeRight') }} &rarr;</div>
+                                        <div class="text-body-small text-success mb-1">{{ $t('SwipeRight') }} &rarr;</div>
                                         <div
                                             v-for="(key, idx) in swipeRightKeys"
                                             :key="'swr-' + idx"
                                             class="d-flex align-center mb-1"
                                         >
                                             <v-icon :icon="getActionIcon(key)" size="x-small" class="mr-1" />
-                                            <span class="text-caption flex-grow-1">{{ getActionLabel(key) }}</span>
-                                            <v-btn
-                                                icon="fa-solid fa-xmark"
+                                            <span class="text-body-small flex-grow-1">{{ getActionLabel(key) }}</span>
+                                            <v-btn :aria-label="$t('Remove')" :title="$t('Remove')"
+                                                icon="$close"
                                                 variant="plain"
                                                 size="x-small"
                                                 density="compact"
@@ -248,7 +245,7 @@
                                             variant="tonal"
                                             size="small"
                                             block
-                                            prepend-icon="fa-solid fa-plus"
+                                            prepend-icon="$create"
                                             @click="openSwipePicker('right')"
                                         >
                                             {{ $t('Add') }}
@@ -259,16 +256,16 @@
 
                                     <!-- Swipe left (right-side actions) -->
                                     <div class="flex-grow-1">
-                                        <div class="text-caption text-error mb-1">&larr; {{ $t('SwipeLeft') }}</div>
+                                        <div class="text-body-small text-error mb-1">&larr; {{ $t('SwipeLeft') }}</div>
                                         <div
                                             v-for="(key, idx) in swipeLeftKeys"
                                             :key="'swl-' + idx"
                                             class="d-flex align-center mb-1"
                                         >
                                             <v-icon :icon="getActionIcon(key)" size="x-small" class="mr-1" />
-                                            <span class="text-caption flex-grow-1">{{ getActionLabel(key) }}</span>
-                                            <v-btn
-                                                icon="fa-solid fa-xmark"
+                                            <span class="text-body-small flex-grow-1">{{ getActionLabel(key) }}</span>
+                                            <v-btn :aria-label="$t('Remove')" :title="$t('Remove')"
+                                                icon="$close"
                                                 variant="plain"
                                                 size="x-small"
                                                 density="compact"
@@ -280,7 +277,7 @@
                                             variant="tonal"
                                             size="small"
                                             block
-                                            prepend-icon="fa-solid fa-plus"
+                                            prepend-icon="$create"
                                             @click="openSwipePicker('left')"
                                         >
                                             {{ $t('Add') }}
@@ -308,7 +305,7 @@
             </dialog-shell>
         </template>
 
-        <template #footer="{ activeTab }">
+        <template #footer-start="{ activeTab }">
             <v-btn
                 v-show="activeTab === 'filters'"
                 variant="text"
@@ -317,7 +314,8 @@
             >
                 {{ $t('Clear_All') }}
             </v-btn>
-            <v-spacer />
+        </template>
+        <template #footer>
             <v-btn variant="flat" color="primary" @click="isOpen = false">
                 {{ $t('Done') }}
             </v-btn>
@@ -363,6 +361,9 @@ const props = withDefaults(defineProps<{
     clearAllFilters?: () => void
     activeFilterCount?: number
     actionDefs?: ActionDef[]
+    /** how many items a page shows, and the sizes to pick from; a page without page sizes shows no such setting */
+    pageSize?: number
+    pageSizeOptions?: number[]
 }>(), {
     activeTab: 'settings',
     allColumns: () => [],
@@ -377,11 +378,14 @@ const props = withDefaults(defineProps<{
     clearAllFilters: () => () => {},
     activeFilterCount: 0,
     actionDefs: () => [],
+    pageSize: undefined,
+    pageSizeOptions: () => [],
 })
 
 const emit = defineEmits<{
     'update:modelValue': [val: boolean]
     'update:activeTab': [val: string]
+    'update:pageSize': [val: number]
 }>()
 
 const isOpen = computed({
@@ -403,7 +407,7 @@ const drawerTabs = computed(() => [
 // Settings from parent via provide/inject (single instance shared across page, mobile view, settings panel)
 const {isPinned, showStats, showColumnHeaders, treeEnabled, quickActionKeys,
     desktopSubtitleKeys, mobileSubtitleKeys, swipeEnabled, swipeLeftKeys,
-    swipeRightKeys, showMobileHeaders, includeChildren} = inject(MODEL_LIST_SETTINGS_KEY)!
+    swipeRightKeys, includeChildren} = inject(MODEL_LIST_SETTINGS_KEY)!
 
 // Computed model flags
 const treeAvailable = computed(() => !!props.model.isTree && !!props.model.listSettings?.treeEnabled)

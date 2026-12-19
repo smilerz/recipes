@@ -2,8 +2,8 @@
     <div>
         <!-- search is a filter in the drawer (so it shows as a chip, like the rest). On desktop the Food and Location
              pickers and Add share the toolbar's row with Filters and Select (Add anchoring the end, and the column
-             titles sort the list). On a phone that row has no room: the toolbar keeps Filters, Select and a sort icon,
-             and the pickers and Add take their own line right under it. The Food picker is the same Food filter the
+             titles sort the list). On a phone that row has no room: the toolbar is the one every list has (Filters,
+             Select, Sort in a row that fades at its edge), and the pickers and Add take their own line right under it. The Food picker is the same Food filter the
              drawer has, so the two never disagree. -->
         <list-toolbar
             has-filters
@@ -12,21 +12,20 @@
             has-multi-select
             :select-mode="selectMode"
             :active-filter-count="activeFilterCount"
-            :show-reset="activeFilterCount > 0"
+            :sort-options="mobile ? [...PANTRY_SORT_OPTIONS] : []"
+            :ordering="ordering"
+            @update:ordering="onOrderingPicked"
             @toggle-select="emit('toggle-select')"
             @open-filters="drawerOpen = true"
-            @reset="clearAllFilters"
         >
-            <template #search>
-                <pantry-fields v-if="!mobile" :food-id="foodId" v-model:inventory-location="inventoryLocation"
-                               @update:food-id="onFoodPicked" @add="emit('add')"></pantry-fields>
-                <sort-menu-button v-else data-test="pantry-sort" icon-only size="small" :options="PANTRY_SORT_OPTIONS" :field="sortField"
-                                  :descending="sortDescending" :label="$t('Sort')" @select="onSortSelect"></sort-menu-button>
+            <template v-if="!mobile" #search>
+                <pantry-fields :food-id="foodId" v-model:inventory-location="inventoryLocation"
+                               @update:food-id="onFoodPicked"></pantry-fields>
             </template>
         </list-toolbar>
 
         <pantry-fields v-if="mobile" class="mt-2" :food-id="foodId" v-model:inventory-location="inventoryLocation"
-                       @update:food-id="onFoodPicked" @add="emit('add')"></pantry-fields>
+                       @update:food-id="onFoodPicked"></pantry-fields>
 
         <model-list-filter-chips
             v-if="activeFilterCount > 0"
@@ -36,9 +35,13 @@
             :clear-filter="clearFilter"
             :clear-all-filters="clearAllFilters"
             :active-filter-count="activeFilterCount"
+            :show-reset="true"
             @open-filters="drawerOpen = true"
+            @reset="clearAllFilters"
         />
 
+        <!-- a drawer cannot sit inside a bar that follows the scroll, so a page that puts this bar in its head says where the drawer goes -->
+        <teleport :to="drawerTarget ?? 'body'" :disabled="!drawerTarget" defer>
         <tabbed-drawer v-model="drawerOpen" :tabs="TABS" :pinnable="false">
             <template #filters>
                 <filter-panel
@@ -51,6 +54,7 @@
                 />
             </template>
         </tabbed-drawer>
+        </teleport>
     </div>
 </template>
 
@@ -61,7 +65,6 @@ import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {useRoute} from "vue-router";
 import PantryFields from "@/components/display/PantryFields.vue";
-import SortMenuButton from "@/components/common/SortMenuButton.vue";
 import ListToolbar from "@/components/model_list/ListToolbar.vue";
 import ModelListFilterChips from "@/components/model_list/ModelListFilterChips.vue";
 import FilterPanel from "@/components/model_list/FilterPanel.vue";
@@ -74,6 +77,8 @@ import type {ApiInventoryEntryListRequest, InventoryLocation} from "@/openapi";
 
 defineProps<{
     selectMode?: boolean
+    /** a selector for where the filter drawer is rendered; without it the drawer stays in the bar */
+    drawerTarget?: string
 }>()
 
 // shared with the page, which hands them to the table
@@ -84,7 +89,6 @@ const sortDescending = defineModel<boolean>('sortDescending', {default: false})
 const emit = defineEmits<{
     update: [value: {query: string, filters: Partial<ApiInventoryEntryListRequest>}]
     'toggle-select': []
-    add: []
 }>()
 
 const {t} = useI18n()
@@ -104,7 +108,14 @@ function onFoodPicked(value: number | null) {
     setFilter('foodId', value != null ? String(value) : undefined)
 }
 
-/** The phone's sort icon: the same pick-again-to-flip-then-clear cycle as clicking a column title. */
+/** the toolbar's sort reads one string, '-field' for descending, and none while the list is in its own order */
+const ordering = computed(() => sortField.value ? (sortDescending.value ? '-' : '') + sortField.value : '')
+
+/** The phone's sort menu: the same pick-again-to-flip-then-clear cycle as clicking a column title (the toolbar's string says which field). */
+function onOrderingPicked(value: string) {
+    onSortSelect(value.replace(/^-/, ''))
+}
+
 function onSortSelect(key: string) {
     const next = nextSort({field: sortField.value, descending: sortDescending.value}, key)
     sortField.value = next.field as PantrySortKey | null

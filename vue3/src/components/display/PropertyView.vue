@@ -25,9 +25,9 @@
                     <td>{{ $n(roundDecimals(p.propertyAmountPerServing)) }} {{ p.unit }}</td>
                     <td>{{ $n(roundDecimals(p.propertyAmountTotal)) }} {{ p.unit }}</td>
                     <td v-if="sourceSelectedToShow == 'food'">
-                        <v-btn @click="dialogProperty = p; dialog = true" variant="plain" color="warning" icon="fa-solid fa-triangle-exclamation" size="small" class="d-print-none"
+                        <v-btn :aria-label="$t('Warning')" :title="$t('Warning')" @click="dialogProperty = p; dialog = true" variant="plain" color="warning" icon="fa-solid fa-triangle-exclamation" size="small" class="d-print-none"
                                v-if="p.missingValue"></v-btn>
-                        <v-btn @click="dialogProperty = p; dialog = true" variant="plain" icon="fa-solid fa-circle-info" size="small" v-if="!p.missingValue" class="d-print-none"></v-btn>
+                        <v-btn :aria-label="$t('Properties')" :title="$t('Properties')" @click="dialogProperty = p; dialog = true" variant="plain" icon="fa-solid fa-circle-info" size="small" v-if="!p.missingValue" class="d-print-none"></v-btn>
                     </td>
                 </tr>
                 </tbody>
@@ -35,7 +35,7 @@
         </v-card-text>
     </v-card>
 
-    <dialog-shell v-model="dialog" max-width="900px" :title="dialogProperty ? `${roundDecimals(dialogProperty.propertyAmountTotal)} ${(dialogProperty.unit != null) ? dialogProperty.unit : ''} ${dialogProperty.name}` : ''" :sub-title="$t('total')" icon="$properties" :loading="loading">
+    <dialog-shell v-model="dialog" dismiss="close" max-width="900px" :title="dialogProperty ? `${roundDecimals(dialogProperty.propertyAmountTotal)} ${(dialogProperty.unit != null) ? dialogProperty.unit : ''} ${dialogProperty.name}` : ''" :sub-title="$t('total')" icon="$properties" :loading="loading">
         <v-list v-if="dialogProperty">
             <v-list-item border v-for="fv in dialogProperty.foodValues" :key="`${dialogProperty.id}_${fv.id}`">
                 <template #prepend>
@@ -49,7 +49,7 @@
                     {{ fv.food.name }}
                 </span>
                 <template #append>
-                    <v-chip color="create" v-if="fv.missing_conversion" class="cursor-pointer" prepend-icon="$create">
+                    <v-chip color="success" v-if="fv.missing_conversion" class="cursor-pointer" prepend-icon="$create">
                         {{ $t('Conversion') }}: {{ fv.missing_conversion.base_unit.name }} <i class="fa-solid fa-arrow-right me-1 ms-1"></i>
                         {{ fv.missing_conversion.converted_unit.name }}
                         <model-edit-dialog model="UnitConversion" @create="refreshRecipe()"

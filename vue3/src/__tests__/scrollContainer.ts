@@ -41,13 +41,28 @@ export function scrollerHost(levels = 0): HTMLElement {
     return host
 }
 
+/** the page itself scrolls: the document reports the sizes and the position, and its scroll events fire on the window, as in a browser */
+export function makePageScroller(size = CONTENT): HTMLElement {
+    removeScroller()
+    document.documentElement.style.overflowY = 'scroll'
+    return adoptScroller(document.documentElement, size)
+}
+
 export async function scrollTo(y: number) {
     top = y
-    scroller!.dispatchEvent(new Event('scroll'))
+    // a scrolling element fires its own scroll events; the page's fire on the window
+    const target: EventTarget = scroller === document.documentElement ? window : scroller!
+    target.dispatchEvent(new Event('scroll'))
     await nextTick()
 }
 
 export function removeScroller() {
-    scroller?.remove()
+    if (scroller === document.documentElement) {
+        // the document stays; it only stops reporting the sizes of a scroller
+        for (const key of ['scrollHeight', 'clientHeight', 'scrollTop']) delete (scroller as any)[key]
+        scroller.style.overflowY = ''
+    } else {
+        scroller?.remove()
+    }
     scroller = undefined
 }

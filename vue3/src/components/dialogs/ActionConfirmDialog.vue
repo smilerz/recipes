@@ -1,70 +1,63 @@
 <template>
-    <v-dialog v-model="dialog" max-width="450" persistent>
-        <v-card :loading="loading">
-            <v-closable-card-title :title="title" :icon="icon" v-model="dialog" />
+    <dialog-shell v-model="dialog" max-width="450" persistent hide-close :title="title" :icon="icon" :loading="loading">
+        <p v-if="message">{{ message }}</p>
 
-            <v-card-text v-if="message" class="pb-2 text-body-1">{{ message }}</v-card-text>
+        <v-select
+            v-if="selectOptions.length > 0"
+            v-model="selectedValue"
+            :items="selectOptions"
+            item-title="label"
+            item-value="value"
+            :aria-label="title"
+            density="compact"
+            hide-details
+            class="mt-2"
+        />
 
-            <v-card-text v-if="selectOptions.length > 0" class="pb-2">
-                <v-select
-                    v-model="selectedValue"
-                    :items="selectOptions"
-                    item-title="label"
-                    item-value="value"
-                    :aria-label="title"
-                    variant="outlined"
-                    density="compact"
-                    hide-details
-                />
-            </v-card-text>
+        <v-list v-if="entries.length > 0" density="compact" class="py-0 mx-n6">
+            <v-list-item v-if="selectable && selectableEntryIds.length > 1" @click="toggleAll">
+                <template #prepend>
+                    <v-checkbox-btn
+                        :model-value="allSelected"
+                        @update:model-value="toggleAll"
+                        density="compact"
+                        class="me-2"
+                    />
+                </template>
+                <v-list-item-title class="text-body-medium font-italic">{{ allSelected ? $t('DeselectAll') : $t('SelectAll') }}</v-list-item-title>
+            </v-list-item>
+            <v-divider v-if="selectable && selectableEntryIds.length > 1" />
+            <v-list-item v-for="(entry, idx) in entries" :key="idx" class="px-6" :prepend-icon="selectable ? undefined : entry.icon">
+                <template v-if="selectable" #prepend>
+                    <v-checkbox-btn
+                        :model-value="entry.id != null && selectedIds.has(entry.id)"
+                        @update:model-value="toggleEntry(entry)"
+                        density="compact"
+                        class="me-2"
+                    />
+                </template>
+                <v-list-item-title class="text-title-medium">{{ entry.text }}</v-list-item-title>
+                <v-list-item-subtitle v-if="entry.subtext" class="text-body-small">{{ entry.subtext }}</v-list-item-subtitle>
+            </v-list-item>
+        </v-list>
 
-            <v-list v-if="entries.length > 0" density="compact" class="py-0">
-                <v-list-item v-if="selectable && selectableEntryIds.length > 1" @click="toggleAll">
-                    <template #prepend>
-                        <v-checkbox-btn
-                            :model-value="allSelected"
-                            @update:model-value="toggleAll"
-                            density="compact"
-                            class="me-2"
-                        />
-                    </template>
-                    <v-list-item-title class="text-body-2 font-italic">{{ allSelected ? $t('DeselectAll') : $t('SelectAll') }}</v-list-item-title>
-                </v-list-item>
-                <v-divider v-if="selectable && selectableEntryIds.length > 1" />
-                <v-list-item v-for="(entry, idx) in entries" :key="idx" :prepend-icon="selectable ? undefined : entry.icon">
-                    <template v-if="selectable" #prepend>
-                        <v-checkbox-btn
-                            :model-value="entry.id != null && selectedIds.has(entry.id)"
-                            @update:model-value="toggleEntry(entry)"
-                            density="compact"
-                            class="me-2"
-                        />
-                    </template>
-                    <v-list-item-title>{{ entry.text }}</v-list-item-title>
-                    <v-list-item-subtitle v-if="entry.subtext">{{ entry.subtext }}</v-list-item-subtitle>
-                </v-list-item>
-            </v-list>
-
-            <v-card-actions>
-                <v-spacer />
-                <v-btn variant="text" @click="cancel">{{ $t('Cancel') }}</v-btn>
-                <v-btn
-                    :color="confirmColor"
-                    :prepend-icon="confirmIcon"
-                    :disabled="(selectOptions.length > 0 && selectedValue == null) || (selectable && selectedIds.size === 0)"
-                    variant="flat"
-                    @click="confirm"
-                >
-                    {{ confirmLabel }}
-                </v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        <template #actions>
+            <v-btn
+                :color="confirmColor"
+                :prepend-icon="confirmIcon"
+                :disabled="(selectOptions.length > 0 && selectedValue == null) || (selectable && selectedIds.size === 0)"
+                variant="flat"
+                @click="confirm"
+            >
+                {{ confirmLabel }}
+            </v-btn>
+        </template>
+    </dialog-shell>
 </template>
 
 <script setup lang="ts">
 import {ref, computed, watch} from 'vue'
-import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 
 export type ActionConfirmEntry = {
     id?: number,
@@ -163,13 +156,7 @@ function confirm() {
     resolvePromise = null
 }
 
-function cancel() {
-    dialog.value = false
-    resolvePromise?.(false)
-    resolvePromise = null
-}
-
-// Resolve as false if dialog closes without confirm/cancel (e.g. via title X button)
+// Resolve as false if dialog closes without confirm (the shell's Cancel, or escape)
 watch(dialog, (val) => {
     if (!val && resolvePromise) {
         resolvePromise(false)

@@ -54,7 +54,7 @@ function mountPanel(left: string[], right: string[]) {
                     isPinned: ref(false), showStats: ref(false), showColumnHeaders: ref(true),
                     treeEnabled: ref(false), quickActionKeys: ref([]), desktopSubtitleKeys: ref([]),
                     mobileSubtitleKeys: ref([]), swipeEnabled: ref(true), swipeLeftKeys,
-                    swipeRightKeys, showMobileHeaders: ref(false), swipeHintDismissed: ref(false),
+                    swipeRightKeys, swipeHintDismissed: ref(false),
                     includeChildren: ref(true),
                 },
             },

@@ -1,6 +1,6 @@
 <template>
     <v-btn-group density="compact">
-        <v-btn color="create" @click="(editingObj.properties ??= []).push({} as Property); addPropertiesFoodUnit()" prepend-icon="$create">{{ $t('Add') }}</v-btn>
+        <v-btn color="success" @click="(editingObj.properties ??= []).push({} as Property); addPropertiesFoodUnit()" prepend-icon="$create">{{ $t('Add') }}</v-btn>
         <v-btn color="secondary" @click="addAllProperties" prepend-icon="fa-solid fa-list">{{ $t('AddAll') }}</v-btn>
         <ai-action-button color="info" @selected="propertiesFromAi" :loading="aiLoading" prepend-icon="$ai">{{ $t('AI') }}</ai-action-button>
     </v-btn-group>
@@ -17,7 +17,7 @@
         <v-col cols="0" md="6">
             <model-select v-model="p.propertyType" model="PropertyType">
                 <template #append>
-                    <v-btn color="delete" icon @click="deleteProperty(p)">
+                    <v-btn color="error" icon @click="deleteProperty(p)">
                         <v-icon icon="$delete"></v-icon>
                     </v-btn>
                 </template>
@@ -30,7 +30,7 @@
             </span>
             <span v-else><i><{{ $t('New') }}></i></span>
             <template #append>
-                <v-btn color="edit">
+                <v-btn color="info">
                     <v-icon icon="$edit"></v-icon>
                     <model-edit-dialog model="Property" :item="p"></model-edit-dialog>
                 </v-btn>

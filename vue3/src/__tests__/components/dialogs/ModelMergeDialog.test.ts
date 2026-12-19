@@ -73,4 +73,24 @@ describe('ModelMergeDialog', () => {
         expect(vm.updatedItems.map((i: any) => i.name)).toEqual(['Milk'])
         expect(vm.failedItems).toEqual([])
     })
+
+    // the list is where items are left out of the merge; their names are not repeated above it
+    it('leaves an unchecked item out of the merge', async () => {
+        const merge = vi.spyOn(ApiApi.prototype, 'apiFoodMergeUpdate').mockResolvedValue({} as any)
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const wrapper = mount(ModelMergeDialog, {
+            props: {model: 'Food', source: [makeFood({name: 'Milk', id: 1}), makeFood({name: 'Butter', id: 2})], modelValue: false},
+            global: {plugins: [i18n], stubs: {ModelSelect: true, VDialog: {inheritAttrs: false, template: '<div><slot /></div>'}}},
+        })
+        const vm = wrapper.vm as any
+        await setOpen(wrapper as any, true)
+        expect(wrapper.findComponent({name: 'DialogShell'}).props('subTitle')).toBeFalsy()
+
+        await wrapper.findAll('.v-list-item input[type="checkbox"]')[0]!.setValue(false)
+        vm.target = makeFood({name: 'Cream', id: 3})
+        vm.mergeModel()
+        await vi.waitFor(() => expect(vm.loading).toBe(false))
+
+        expect(merge.mock.calls.map((c: any[]) => c[0].id)).toEqual([2])
+    })
 })

@@ -27,12 +27,12 @@ const ACTION_DEFS: ActionDef[] = [
     {key: 'delete', labelKey: 'Delete', icon: 'fa-solid fa-trash'} as ActionDef,
 ]
 
-function mountPanel() {
+function mountPanel(extraProps: Record<string, any> = {}) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     const pinia = createPinia()
 
     return mount(ModelListSettingsPanel, {
-        props: {modelValue: true, model: MODEL, actionDefs: ACTION_DEFS},
+        props: {modelValue: true, model: MODEL, actionDefs: ACTION_DEFS, ...extraProps},
         global: {
             plugins: [pinia, i18n],
             // a navigation drawer needs a layout around it; here it only has to render its content
@@ -42,7 +42,7 @@ function mountPanel() {
                     isPinned: ref(false), showStats: ref(false), showColumnHeaders: ref(true),
                     treeEnabled: ref(false), quickActionKeys: ref([]), desktopSubtitleKeys: ref([]),
                     mobileSubtitleKeys: ref([]), swipeEnabled: ref(true), swipeLeftKeys: ref([]),
-                    swipeRightKeys: ref([]), showMobileHeaders: ref(false), swipeHintDismissed: ref(false),
+                    swipeRightKeys: ref([]), swipeHintDismissed: ref(false),
                     includeChildren: ref(true),
                 },
             },
@@ -77,6 +77,32 @@ describe('ModelListSettingsPanel — swipe action picker dialog', () => {
         // in this codebase, so this test only asserts the structural fix: which title component
         // is actually in use.)
         expect(findSwipePickerCloseButton()).toBeTruthy()
+        w.unmount()
+    })
+})
+
+describe('ModelListSettingsPanel — items per page', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+    })
+
+    // the paging bar has no items-per-page control; it is set here
+    it('lets the user pick how many items a page shows', async () => {
+        const w = mountPanel({pageSize: 25, pageSizeOptions: [10, 25, 50, 100]})
+        const select: any = w.findComponent('[data-test="page-size-select"]')
+
+        expect(select.exists()).toBe(true)
+        expect(select.props('modelValue')).toBe(25)
+        select.vm.$emit('update:modelValue', 50)
+
+        expect(w.emitted('update:pageSize')![0]).toEqual([50])
+        w.unmount()
+    })
+
+    it('has no such setting for a page that gives no page sizes', () => {
+        const w = mountPanel()
+
+        expect(w.find('[data-test="page-size-select"]').exists()).toBe(false)
         w.unmount()
     })
 })

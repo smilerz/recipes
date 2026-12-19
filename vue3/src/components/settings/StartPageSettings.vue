@@ -1,7 +1,6 @@
 <template>
     <v-form>
-        <p class="text-h6">{{ $t('Home') }}</p>
-        <v-divider class="mb-3" />
+        <settings-section-header :title="$t('Home')"></settings-section-header>
 
         <!-- Default page -->
         <v-select
@@ -17,10 +16,10 @@
         />
 
         <!-- Meal Plan toggle -->
-        <v-label class="text-overline text-medium-emphasis d-block mb-1">{{ $t('Meal_Plan') }}</v-label>
+        <v-label class="text-label-medium text-uppercase text-medium-emphasis d-block mb-1">{{ $t('Meal_Plan') }}</v-label>
         <v-card variant="outlined" class="d-flex align-center ga-2 pa-3 mb-2">
             <v-icon icon="fa-solid fa-calendar-days" size="small" />
-            <span class="text-body-2 font-weight-medium flex-grow-1">{{ $t('show_meal_plan_on_home') }}</span>
+            <span class="text-body-medium font-weight-medium flex-grow-1">{{ $t('show_meal_plan_on_home') }}</span>
             <v-switch
                 v-model="showMealPlan"
                 density="compact"
@@ -31,8 +30,8 @@
         </v-card>
 
         <!-- Recipe Sections -->
-        <v-label class="text-overline text-medium-emphasis d-block mb-1 mt-4">{{ $t('Sections') }}</v-label>
-        <p class="text-body-2 text-medium-emphasis mb-2">{{ $t('home_sections_help') }}</p>
+        <v-label class="text-label-medium text-uppercase text-medium-emphasis d-block mb-1 mt-4">{{ $t('Sections') }}</v-label>
+        <p class="text-body-medium text-medium-emphasis mb-2">{{ $t('home_sections_help') }}</p>
 
         <VueDraggable
             v-model="localSections"
@@ -46,14 +45,14 @@
             >
                 <v-icon
                     class="drag-handle flex-shrink-0"
-                    icon="fa-solid fa-grip-vertical"
+                    icon="$dragHandle"
                     size="small"
                     aria-label="Drag to reorder"
                 />
 
                 <div class="flex-grow-1 d-flex flex-column ga-1" style="min-height: 48px" @click.stop @mousedown.stop>
-                    <span class="text-body-2 font-weight-medium">{{ modeLabel(section.mode) }}</span>
-                    <span class="text-caption text-medium-emphasis">{{ modeDescription(section.mode) }}</span>
+                    <span class="text-body-medium font-weight-medium">{{ modeLabel(section.mode) }}</span>
+                    <span class="text-body-small text-medium-emphasis">{{ modeDescription(section.mode) }}</span>
 
                     <div v-if="MODEL_FOR_MODE[section.mode]" style="max-width: 280px">
                         <model-select
@@ -103,13 +102,13 @@
                 </div>
 
                 <v-btn
-                    icon="fa-solid fa-trash"
+                    icon="$delete"
                     variant="plain"
                     size="default"
-                    :aria-label="$t('Delete')"
+                    :aria-label="$t('Delete')" :title="$t('Delete')"
                     @click="removeSection(section._key)"
                 >
-                    <v-icon size="small" icon="fa-solid fa-trash" />
+                    <v-icon size="small" icon="$delete" />
                     <v-tooltip activator="parent" location="top">{{ $t('remove_section') }}</v-tooltip>
                 </v-btn>
             </v-card>
@@ -124,31 +123,24 @@
                 item-value="value"
                 density="compact"
                 hide-details
-                variant="outlined"
                 :placeholder="$t('add_section')"
                 class="flex-grow-1"
             />
             <v-btn
-                icon="fa-solid fa-plus"
+                icon="$create"
                 color="primary"
                 size="default"
                 :disabled="!newMode"
-                :aria-label="$t('add_section')"
+                :aria-label="$t('add_section')" :title="$t('add_section')"
                 @click="addSection"
             >
-                <v-icon icon="fa-solid fa-plus" />
+                <v-icon icon="$create" />
             </v-btn>
         </div>
 
         <!-- Actions -->
         <div class="d-flex align-center mt-4 ga-2">
-            <v-btn
-                color="success"
-                prepend-icon="$save"
-                @click="save"
-            >
-                {{ $t('Save') }}
-            </v-btn>
+            <settings-save-bar class="mt-0" :dirty="changed" @save="save"></settings-save-bar>
             <v-spacer />
             <v-btn
                 variant="text"
@@ -165,6 +157,8 @@
 </template>
 
 <script setup lang="ts">
+import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
+import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 import {ref, onMounted, computed} from "vue"
 import {VueDraggable} from "vue-draggable-plus"
 import {useI18n} from "vue-i18n"
@@ -293,7 +287,7 @@ async function removeSection(key: string) {
         title: t('Delete'),
         message: t('confirm_delete_section', {name: modeLabel(localSections.value[idx].mode)}),
         confirmLabel: t('Delete'),
-        confirmColor: 'delete',
+        confirmColor: 'error',
         confirmIcon: '$delete',
     })
     if (!confirmed) return
@@ -313,9 +307,8 @@ function addSection() {
 
 // --- Save (explicit only) ---
 
-async function save() {
-    try {
-        // Serialize sections: meal plan first (if enabled), then recipe sections
+/** the sections as they are saved: meal plan first (if enabled), then recipe sections */
+function serializeSections(): StartPageSection[] {
         const serialized: StartPageSection[] = []
 
         if (showMealPlan.value) {
@@ -339,10 +332,23 @@ async function save() {
             serialized.push(out)
         }
 
+        return serialized
+}
+
+// the sections and default page as the server last had them, to tell whether what is shown was changed and not saved
+const savedSnapshot = ref('')
+const currentSnapshot = () => JSON.stringify({sections: serializeSections(), defaultPage: defaultPage.value})
+const changed = computed(() => savedSnapshot.value !== '' && currentSnapshot() !== savedSnapshot.value)
+
+async function save() {
+    try {
+        const serialized = serializeSections()
+
         // Save sections and default page
         userPrefs.userSettings.startPageSections = serialized
         userPrefs.userSettings.defaultPage = defaultPage.value as DefaultPageEnum
         await userPrefs.updateUserSettings()
+        savedSnapshot.value = currentSnapshot()
     } catch (err: any) {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
     }
@@ -390,6 +396,7 @@ function loadFromStore() {
     resolveFilterObjects()
 
     defaultPage.value = (userPrefs.userSettings.defaultPage as string) || 'HOME'
+    savedSnapshot.value = currentSnapshot()
 }
 
 // --- Init ---

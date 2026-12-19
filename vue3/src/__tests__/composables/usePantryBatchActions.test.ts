@@ -83,6 +83,17 @@ describe('usePantryBatchActions', () => {
             expect(result).toEqual({updated: 2, failed: 0})
         })
 
+        // the list takes seconds to reload for a large pantry, so the rows change as each save succeeds
+        it('updates each lot that was saved, and not one that failed', async () => {
+            const target = {id: 2, name: 'Fridge'} as any
+            apiMock.apiInventoryEntryPartialUpdate = vi.fn()
+                .mockResolvedValueOnce({id: 1, inventoryLocation: target})
+                .mockRejectedValueOnce(new Error('boom'))
+            const lots = [lot(1, 10, 1), lot(3, 12, 1)]
+            await usePantryBatchActions().moveLots(lots, target)
+            expect(lots.map(l => l.inventoryLocation.id)).toEqual([2, 1])
+        })
+
         it('counts failures and keeps going', async () => {
             apiMock.apiInventoryEntryPartialUpdate.mockRejectedValueOnce(new Error('boom')).mockResolvedValue({})
             const {moveLots} = usePantryBatchActions()
@@ -90,6 +101,15 @@ describe('usePantryBatchActions', () => {
             const result = await moveLots([lot(1, 10, 1), lot(3, 12, 1)], {id: 2, name: 'Fridge'} as any)
 
             expect(result).toEqual({updated: 1, failed: 1})
+        })
+    })
+
+    describe('deleteLots', () => {
+        it('deletes each lot and counts the ones that failed', async () => {
+            apiMock.apiInventoryEntryDestroy = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('boom'))
+            const result = await usePantryBatchActions().deleteLots([lot(1, 10), lot(2, 11)])
+            expect(apiMock.apiInventoryEntryDestroy.mock.calls).toEqual([[{id: 1}], [{id: 2}]])
+            expect(result).toEqual({deleted: 1, failed: 1})
         })
     })
 

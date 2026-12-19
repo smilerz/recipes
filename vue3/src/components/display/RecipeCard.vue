@@ -9,23 +9,23 @@
             <recipe-image :style="{height: props.height}" :recipe="recipe" rounded="lg" class="mr-3 ml-3" :class="{'recipe-card-makenow-ring': showMakeNow}" :disable-lightbox="true">
                 <template #overlay>
                     <span v-if="deviceSettings.card_showRating && recipe.rating != null"
-                          class="card-overlay-top-right recipe-card-rating">
-                        <v-icon icon="fa-solid fa-star" size="x-small" color="amber" />
-                        <span class="card-overlay-rating-text">{{ recipe.rating.toFixed(1) }}</span>
+                          class="card-overlay-top-right recipe-card-rating text-label-small">
+                        <v-icon icon="fa-solid fa-star" size="x-small" color="warning" />
+                        <span class="card-overlay-rating-text text-label-small">{{ recipe.rating.toFixed(1) }}</span>
                     </span>
                     <span v-if="showCookTime" class="card-overlay-top-left recipe-card-cooktime">
                         <v-icon icon="far fa-clock" size="x-small"></v-icon>{{ recipe.workingTime! + recipe.waitingTime! }}
                     </span>
                     <span v-if="showMakeNow" role="img" :aria-label="t('MakeNow')" :title="t('MakeNow')"
-                          class="card-overlay-bottom-right card-overlay-makenow recipe-card-makenow-badge">
+                          class="card-overlay-bottom-right card-overlay-makenow recipe-card-makenow-badge text-label-small">
                         <v-icon icon="fa-solid fa-utensils" size="x-small"></v-icon>
                     </span>
                     <span v-if="deviceSettings.card_showNewBadge && (recipe as any)._new"
-                          class="card-overlay-bottom-left card-overlay-new recipe-card-new-badge">
+                          class="card-overlay-bottom-left card-overlay-new recipe-card-new-badge text-label-small">
                         {{ t('New') }}
                     </span>
                     <span v-if="hasMetadataOverlay"
-                          class="card-overlay-bottom-right" :class="{'recipe-card-meta-shifted': showMakeNow}">
+                          class="card-overlay-bottom-right text-label-small" :class="{'recipe-card-meta-shifted': showMakeNow}">
                         <span v-if="deviceSettings.card_showAuthor" class="recipe-card-author">{{ recipe.createdBy?.displayName }}</span>
                         <span v-if="deviceSettings.card_showAuthor && deviceSettings.card_showLastCooked && recipe.lastCooked"> · </span>
                         <span v-if="deviceSettings.card_showLastCooked && recipe.lastCooked" class="recipe-card-last-cooked">{{ lastCookedText }}</span>
@@ -39,7 +39,7 @@
                     <p class="font-weight-bold mt-1">{{ recipe.name }}</p>
                 </div>
                 <div class="mt-1">
-                    <v-btn v-if="props.showOpenButton" icon="$recipes" variant="text" size="small" :aria-label="t('OpenRecipe', {name: recipe.name})"
+                    <v-btn v-if="props.showOpenButton" icon="$recipes" variant="text" size="small" :aria-label="t('OpenRecipe', {name: recipe.name})" :title="t('OpenRecipe', {name: recipe.name})"
                            data-test="recipe-card-open" @click.stop="openRecipe()"></v-btn>
                     <recipe-context-menu :recipe="recipe" size="small" v-if="props.showMenu" @update:recipe="onContextMenuRecipeUpdated" @preview="previewDialog = true"></recipe-context-menu>
                 </div>
@@ -211,10 +211,9 @@ function openRecipe() {
 .card-overlay-bottom-left {
     position: absolute;
     z-index: 1;
-    background: rgba(0, 0, 0, 0.55);
-    color: rgba(255, 255, 255, 0.95);
+    background: rgba(var(--v-shadow-color), 0.55);
+    color: white;
     backdrop-filter: blur(4px);
-    font-size: 10px;
     line-height: 1;
     padding: 3px 6px;
     border-radius: 4px;
@@ -238,7 +237,6 @@ function openRecipe() {
 
 .card-overlay-rating-text {
     font-weight: 600;
-    font-size: 11px;
 }
 
 .card-overlay-bottom-right {
@@ -283,7 +281,7 @@ function openRecipe() {
 }
 
 .card-overlay-new {
-    background: rgba(76, 175, 80, 0.85);
+    background: rgba(var(--v-theme-success), 0.85);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.5px;

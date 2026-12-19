@@ -32,9 +32,10 @@ vi.mock('@/composables/useUrlFilters', async () => {
 })
 
 import PantryFilterBar from '@/components/display/PantryFilterBar.vue'
+import {PANTRY_SORT_OPTIONS} from '@/utils/pantry_utils'
 
 const STUBS = {
-    ListToolbar: {name: 'ListToolbar', props: {hasMultiSelect: Boolean, selectMode: Boolean, disableSearch: Boolean}, template: '<div class="stub-list-toolbar"><slot name="search"/></div>'},
+    ListToolbar: {name: 'ListToolbar', props: {hasMultiSelect: Boolean, selectMode: Boolean, disableSearch: Boolean, sortOptions: Array, ordering: String}, emits: ['update:ordering'], template: '<div class="stub-list-toolbar"><slot name="search"/></div>'},
     ModelSelect: {name: 'ModelSelect', props: ['modelValue', 'model'], emits: ['update:modelValue'], template: '<div class="stub-model-select"/>'},
     TabbedDrawer: {name: 'TabbedDrawer', props: ['modelValue'], template: '<div class="stub-drawer"><slot name="filters"/></div>'},
     FilterPanel: {name: 'FilterPanel', template: '<div class="stub-filter-panel"/>'},
@@ -136,7 +137,7 @@ describe('PantryFilterBar', () => {
         expect(wrapper.findComponent({name: 'TabbedDrawer'}).props('modelValue')).toBe(true)
     })
 
-    describe('Food selector and Add, inline with Filters and Select', () => {
+    describe('Food selector, inline with Filters and Select', () => {
         const toolbar = (w: any) => w.findComponent({name: 'ListToolbar'})
         const foodSelect = (w: any) => toolbar(w).findComponent({name: 'ModelSelect'})
 
@@ -181,33 +182,31 @@ describe('PantryFilterBar', () => {
             expect(state.setFilter).toHaveBeenCalledWith('foodId', undefined)
         })
 
-        it('has an Add button beside the selector that tells the page to add', async () => {
+        it('has no Add button of its own: the page\'s + adds', async () => {
             const wrapper = mountBar()
             await flushPromises()
 
-            await toolbar(wrapper).find('[data-test="pantry-add"]').trigger('click')
-
-            expect(wrapper.emitted('add')).toHaveLength(1)
+            expect(wrapper.find('[data-test="pantry-add"]').exists()).toBe(false)
         })
     })
 
-    describe('layout: Food, Location and Add on one line, Filters and Select with them', () => {
+    describe('layout: Food and Location on one line, Filters and Select with them', () => {
         const toolbar = (w: any) => w.findComponent({name: 'ListToolbar'})
         const fields = (w: any) => w.findComponent({name: 'PantryFields'})
 
-        it('desktop: the fields share the toolbar row, and there is no sort icon (the column titles sort)', async () => {
+        it('desktop: the fields share the toolbar row, and there is no sort menu (the column titles sort)', async () => {
             const wrapper = mountBar({}, 1400)
             await flushPromises()
 
             expect(toolbar(wrapper).findComponent({name: 'PantryFields'}).exists()).toBe(true)
-            expect(wrapper.find('[data-test="pantry-sort"]').exists()).toBe(false)
+            expect(toolbar(wrapper).props('sortOptions')).toEqual([])
         })
 
-        it('phone: the toolbar row holds a sort icon, and the fields get their own row below it', async () => {
+        it('phone: the toolbar is the one the other lists have, with the pantry sort fields, and the fields get their own row below it', async () => {
             const wrapper = mountBar({}, 600)
             await flushPromises()
 
-            expect(toolbar(wrapper).find('[data-test="pantry-sort"]').exists()).toBe(true)
+            expect(toolbar(wrapper).props('sortOptions')).toEqual(PANTRY_SORT_OPTIONS)
             expect(toolbar(wrapper).findComponent({name: 'PantryFields'}).exists()).toBe(false)
             expect(fields(wrapper).exists()).toBe(true)
         })
@@ -216,7 +215,7 @@ describe('PantryFilterBar', () => {
             const wrapper = mountBar({}, 600)
             await flushPromises()
 
-            wrapper.findComponent({name: 'SortMenuButton'}).vm.$emit('select', 'amount')
+            toolbar(wrapper).vm.$emit('update:ordering', 'amount')
 
             expect(wrapper.emitted('update:sortField')![0]).toEqual(['amount'])
         })
@@ -225,9 +224,16 @@ describe('PantryFilterBar', () => {
             const wrapper = mountBar({sortField: 'amount', sortDescending: false}, 600)
             await flushPromises()
 
-            wrapper.findComponent({name: 'SortMenuButton'}).vm.$emit('select', 'amount')
+            toolbar(wrapper).vm.$emit('update:ordering', '-amount')
 
             expect(wrapper.emitted('update:sortDescending')![0]).toEqual([true])
+        })
+
+        it('phone: the toolbar shows the page sort as its ordering', async () => {
+            const wrapper = mountBar({sortField: 'amount', sortDescending: true}, 600)
+            await flushPromises()
+
+            expect(toolbar(wrapper).props('ordering')).toBe('-amount')
         })
 
         it('passes the chosen location up to the page', async () => {
@@ -237,6 +243,45 @@ describe('PantryFilterBar', () => {
             fields(wrapper).vm.$emit('update:inventoryLocation', {id: 4, name: 'Fridge'})
 
             expect(wrapper.emitted('update:inventoryLocation')![0]).toEqual([{id: 4, name: 'Fridge'}])
+        })
+    })
+
+    // Reset sits with the chips of what it resets, as on the other lists, not in the toolbar
+    it('has Reset in the chip row once a filter is set, and none in the toolbar', async () => {
+        const wrapper = mountBar()
+        await flushPromises()
+        expect(wrapper.find('.stub-model-list-filter-chips').exists()).toBe(false)
+
+        state.filterParams.value = {expired: true}
+        await flushPromises()
+
+        expect(wrapper.get('.stub-model-list-filter-chips').attributes('show-reset')).toBe('true')
+        expect(wrapper.get('.stub-list-toolbar').attributes('show-reset')).not.toBe('true')
+    })
+
+    // a drawer cannot sit inside a bar that follows the scroll (the drawer is positioned against the nearest positioned ancestor), so a page
+    // that puts the bar in its head says where the drawer goes
+    describe('drawer target', () => {
+        afterEach(() => {
+            document.body.innerHTML = ''
+        })
+
+        it('keeps the drawer in the bar unless the page names a target', async () => {
+            const wrapper = mountBar()
+            await flushPromises()
+            expect(wrapper.find('.stub-drawer').exists()).toBe(true)
+        })
+
+        it('renders the drawer in the target the page names, outside the bar', async () => {
+            const target = document.createElement('div')
+            target.id = 'pantry-drawer'
+            document.body.appendChild(target)
+
+            const wrapper = mountBar({drawerTarget: '#pantry-drawer'})
+            await flushPromises()
+
+            expect(target.querySelector('.stub-drawer')).not.toBeNull()
+            expect(wrapper.find('.stub-drawer').exists()).toBe(false)
         })
     })
 })

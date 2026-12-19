@@ -117,4 +117,14 @@ describe('ActionMenu', () => {
             expect(w.findAll('.v-btn').length).toBe(1)
         })
     })
+
+    // a delete shown as a button on the row, not only in the menu, is red too
+    it('colours a destructive quick action red', () => {
+        const w = mountMenu({
+            actionDefs: [{key: 'delete', labelKey: 'Delete', icon: '$delete', isDanger: true} as ActionDef],
+            quickActionKeys: ['delete'],
+        })
+        const icon = w.find('button[aria-label="Delete"] .v-icon')
+        expect(icon.classes()).toContain('text-error')
+    })
 })

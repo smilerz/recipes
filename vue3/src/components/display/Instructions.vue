@@ -56,21 +56,13 @@ p, ol, ul, li {
 
 /* css classes needed to render markdown blockquotes */
 blockquote {
-    background: rgb(200,200,200,0.2);
-    border-left: 4px solid #ccc;
+    background: rgba(var(--v-theme-on-surface), 0.08);
+    border-left: 4px solid rgba(var(--v-theme-on-surface), 0.2);
     margin: 1.5em 10px;
     padding: .5em 10px;
     quotes: none;
 }
 
-blockquote:before {
-    color: #ccc;
-    content: open-quote;
-    font-size: 4em;
-    line-height: .1em;
-    margin-right: .25em;
-    vertical-align: -.4em;
-}
 
 blockquote p {
     display: inline;

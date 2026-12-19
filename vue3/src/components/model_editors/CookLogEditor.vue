@@ -10,34 +10,30 @@
         :model-class="modelClass"
         :object-name="editingObjName()"
         :editing-object="editingObj">
-        <v-card-text>
-            <v-form :disabled="loading">
 
-                <v-textarea :label="$t('Comment')" rows="2" v-model="editingObj.comment"></v-textarea>
-                <v-row density="compact">
-                    <v-col cols="12" md="4">
-                        <v-label>{{ $t('Rating') }}</v-label>
-                        <br/>
-                        <v-rating v-model="editingObjRating" clearable hover density="compact"></v-rating>
-                    </v-col>
-                    <v-col cols="12" md="4">
-                        <v-number-input :label="$t('Servings')" v-model="editingObj.servings" :precision="2"></v-number-input>
-                    </v-col>
-                    <v-col cols="12" md="4">
-                        <v-date-input :label="$t('Date')" v-model="editingObj.createdAt"></v-date-input>
+        <v-textarea :label="$t('Comment')" rows="2" v-model="editingObj.comment"></v-textarea>
+        <v-row density="compact">
+            <v-col cols="12" md="4">
+                <v-label>{{ $t('Rating') }}</v-label>
+                <br/>
+                <v-rating v-model="editingObjRating" clearable hover density="compact"></v-rating>
+            </v-col>
+            <v-col cols="12" md="4">
+                <v-number-input :label="$t('Servings')" v-model="editingObj.servings" :precision="2"></v-number-input>
+            </v-col>
+            <v-col cols="12" md="4">
+                <v-date-input :label="$t('Date')" v-model="editingObj.createdAt"></v-date-input>
 
-                    </v-col>
-                </v-row>
+            </v-col>
+        </v-row>
 
-            </v-form>
-        </v-card-text>
     </model-editor-base>
 
 </template>
 
 <script setup lang="ts">
 
-import {computed, onMounted, PropType, watch} from "vue";
+import {computed, PropType} from "vue";
 import {CookLog} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -51,7 +47,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<CookLog>('CookLog', emit)
+const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<CookLog>('CookLog', emit)
+initialize(props)
 
 // v-rating's v-model wants number|string|undefined; CookLog.rating is number|null|undefined
 const editingObjRating = computed<number | undefined>({
@@ -59,26 +56,7 @@ const editingObjRating = computed<number | undefined>({
     set: (v) => { editingObj.value.rating = v ?? null },
 })
 
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
-
 // object specific data (for selects/display)
-
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor() {
-    setupState(props.item, props.itemId, {itemDefaults: props.itemDefaults})
-}
 
 </script>
 

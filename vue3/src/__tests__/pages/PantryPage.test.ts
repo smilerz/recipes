@@ -10,8 +10,15 @@ import {createI18n} from 'vue-i18n'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
+// the preference store watches the address for print mode
+vi.mock('@vueuse/router', async () => {
+    const {ref} = await import('vue')
+    return {useRouteQuery: (_key: string, value: any) => ref(value)}
+})
+const {routerPush} = vi.hoisted(() => ({routerPush: vi.fn(() => Promise.resolve())}))
 vi.mock('vue-router', () => ({
     useRoute: () => ({query: {}}),
+    useRouter: () => ({push: routerPush}),
 }))
 vi.mock('vue-i18n', async (importOriginal) => ({
     ...(await importOriginal<typeof import('vue-i18n')>()),
@@ -24,18 +31,21 @@ vi.mock('@/composables/useInventoryActions', () => ({
     useInventoryActions: () => ({quickAddToInventory}),
 }))
 
-const {addFoodsToShopping, moveLots, setLotsExpiry, addMessage, selectAll, tableLoad} = vi.hoisted(() => ({
-    addFoodsToShopping: vi.fn(), moveLots: vi.fn(), setLotsExpiry: vi.fn(), addMessage: vi.fn(), selectAll: vi.fn(), tableLoad: vi.fn(),
+const {addFoodsToShopping, moveLots, setLotsExpiry, deleteLots, addMessage, selectAll, tableLoad} = vi.hoisted(() => ({
+    addFoodsToShopping: vi.fn(), moveLots: vi.fn(), setLotsExpiry: vi.fn(), deleteLots: vi.fn(), addMessage: vi.fn(), selectAll: vi.fn(), tableLoad: vi.fn(),
 }))
 vi.mock('@/composables/usePantryBatchActions', () => ({
-    usePantryBatchActions: () => ({addFoodsToShopping, moveLots, setLotsExpiry}),
+    usePantryBatchActions: () => ({addFoodsToShopping, moveLots, setLotsExpiry, deleteLots}),
 }))
 vi.mock('@/stores/MessageStore', async (imp) => ({
     ...(await imp<any>()),
     useMessageStore: () => ({addMessage, addError: vi.fn()}),
 }))
 
+import {VListItem} from 'vuetify/components'
 import PantryPage from '@/pages/PantryPage.vue'
+import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+import {makeHousehold, makeSpace, makeUser, makeUserPreference, makeUserSpace} from '@/__tests__/factories'
 
 function mountPage() {
     const pinia = createPinia()
@@ -45,7 +55,7 @@ function mountPage() {
             plugins: [pinia, i18n],
             stubs: {
                 'model-select': {name: 'ModelSelect', props: ['model'], template: '<div/>'},
-                'inventory-entry-table': {name: 'InventoryEntryTable', props: ['food', 'inventoryLocation', 'query', 'filters', 'selectMode', 'selected', 'sortField', 'sortDescending'], template: '<div/>', methods: {load: tableLoad, selectAll}},
+                'inventory-entry-table': {name: 'InventoryEntryTable', props: ['food', 'inventoryLocation', 'query', 'filters', 'selectMode', 'selected', 'sortField', 'sortDescending', 'page', 'pageSize', 'itemCount'], template: '<div/>', methods: {load: tableLoad, selectAll}},
                 'pantry-filter-bar': {name: 'PantryFilterBar', props: ['selectMode', 'inventoryLocation', 'sortField', 'sortDescending'], template: '<div/>'},
                 'pantry-batch-dialog': {name: 'PantryBatchDialog', props: ['modelValue', 'mode', 'count'], template: '<div/>'},
                 'pantry-booking-dialog': {name: 'PantryBookingDialog', props: ['modelValue', 'bookingMode'], template: '<div/>'},
@@ -57,11 +67,137 @@ function mountPage() {
     })
 }
 
+// the pantry has no settings panel, so its paging bar has the page size, and the size is the pantry's own
+// the + opens one menu (Add first, then Stock up and Use up): pressing Add is the + and then its first item
+async function pressAdd(w: any, root = '') {
+    await w.get(`${root}[data-test="page-create"]`.trim()).trigger('click')
+    await flushPromises()
+    await w.findAllComponents(VListItem)[0].trigger('click')
+}
+
+describe('PantryPage page size', () => {
+    beforeEach(() => localStorage.clear())
+
+    it('gives the paging bar and the table the size, and a new size goes back to the first page', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 120})
+        const w = mountPage()
+        await flushPromises()
+        const bar = () => w.findComponent({name: 'PaginationBar'})
+        const table = () => w.findComponent({name: 'InventoryEntryTable'})
+        expect(bar().props('pageSize')).toBe(10)
+        expect(table().props('pageSize')).toBe(10)
+
+        bar().vm.$emit('update:pageSize', 50)
+        await flushPromises()
+
+        expect(table().props('pageSize')).toBe(50)
+        expect(bar().props('itemsPerPage')).toBe(50)
+        expect(useUserPreferenceStore().deviceSettings.general_pageSizes).toEqual({Pantry: 50})
+        w.unmount()
+    })
+})
+
+// without a household nothing in the pantry works: the page is off, with only the way to set one up
+describe('PantryPage without a household', () => {
+    beforeEach(() => routerPush.mockClear())
+
+    async function mountFor(household: unknown, owner = true) {
+        const w = mountPage()
+        const store = useUserPreferenceStore()
+        store.userSettings = makeUserPreference({user: makeUser({id: 7})}) as any
+        store.activeSpace = makeSpace({id: 1, createdBy: makeUser({id: owner ? 7 : 8})}) as any
+        store.userSpaces = [makeUserSpace({space: 1, household: household as any})]
+        await flushPromises()
+        return w
+    }
+
+    it('shows only a link to the household setup, with nothing of the pantry', async () => {
+        const w = await mountFor(null)
+
+        expect(w.get('[data-test="pantry-needs-household"]').text()).toContain('PantryNeedsHousehold')
+        expect(w.findComponent({name: 'InventoryEntryTable'}).exists()).toBe(false)
+        expect(w.find('[data-test="page-create"]').exists()).toBe(false)
+        expect(w.find('[data-test="header-action-stock"]').exists()).toBe(false)
+
+        await w.get('[data-test="pantry-setup-household"]').trigger('click')
+
+        expect(routerPush).toHaveBeenCalledWith({name: 'HouseholdPage'})
+        w.unmount()
+    })
+
+    // only the space owner can create a household (the server refuses anyone else), so a member is told whom to ask
+    it('tells a member to ask the space owner, with no button', async () => {
+        const w = await mountFor(null, false)
+
+        expect(w.get('[data-test="pantry-needs-household"]').text()).toContain('PantryAskOwner')
+        expect(w.find('[data-test="pantry-setup-household"]').exists()).toBe(false)
+        w.unmount()
+    })
+
+    it('is the normal pantry when the user has a household', async () => {
+        const w = await mountFor(makeHousehold())
+
+        expect(w.find('[data-test="pantry-needs-household"]').exists()).toBe(false)
+        expect(w.findComponent({name: 'InventoryEntryTable'}).exists()).toBe(true)
+        w.unmount()
+    })
+})
+
+// the info panel's open or closed state is a device setting, kept in the browser: each test starts from the default
+beforeEach(() => localStorage.clear())
+
+describe('PantryPage head', () => {
+    // the title, its actions and the filter bar are one bar that follows the scroll; the filter drawer cannot sit in it, so the page gives it a target
+    // (while the info panel is open the head scrolls away with the page, as on every list: the panel is closed here)
+    it('has the title and the filter bar in one bar', async () => {
+        const w = mountPage()
+        await w.get('[data-test="description-toggle"]').trigger('click')
+        const bar = w.get('.chrome-bar--top')
+
+        expect(bar.text()).toContain('Pantry')
+        expect(bar.findComponent({name: 'PantryFilterBar'}).exists()).toBe(true)
+        w.unmount()
+    })
+
+    // a page with something to add has its + at the top right; this one opens the add dialog, whatever the filter bar holds
+    it('has an Add button among the title actions that opens the add dialog', async () => {
+        const w = mountPage()
+        await w.get('[data-test="description-toggle"]').trigger('click')
+
+        await pressAdd(w, '.chrome-bar--top ')
+
+        expect(w.findComponent({name: 'PantryBookingDialog'}).props('modelValue')).toBe(true)
+        w.unmount()
+    })
+
+    it('has a target for the filter drawer outside the bar, and tells the filter bar about it', () => {
+        const w = mountPage()
+
+        expect(w.find('.chrome-bar--top #pantry-drawer').exists()).toBe(false)
+        expect(w.find('#pantry-drawer').exists()).toBe(true)
+        expect(w.findComponent({name: 'PantryFilterBar'}).attributes('drawer-target')).toBe('#pantry-drawer')
+        w.unmount()
+    })
+})
+
 describe('PantryPage', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
         resetApiMock()
         quickAddToInventory.mockReset()
+    })
+
+    // the + at the top right is the one Add: with a food filtered it is the quick add for that food, otherwise the add dialog
+    it('the + opens the add dialog when no food is filtered', async () => {
+        const w = mountPage()
+        await flushPromises()
+        await w.get('[data-test="description-toggle"]').trigger('click')
+
+        await pressAdd(w)
+
+        expect(w.findComponent({name: 'PantryBookingDialog'}).props('modelValue')).toBe(true)
+        expect(quickAddToInventory).not.toHaveBeenCalled()
+        w.unmount()
     })
 
     it('quickAdd does nothing when no food is selected', async () => {
@@ -120,6 +256,7 @@ describe('PantryPage — select mode and batch actions', () => {
         addFoodsToShopping.mockReset()
         moveLots.mockReset()
         setLotsExpiry.mockReset()
+        deleteLots.mockReset()
         addMessage.mockReset()
         selectAll.mockReset()
         tableLoad.mockReset()
@@ -129,7 +266,10 @@ describe('PantryPage — select mode and batch actions', () => {
         window.innerWidth = originalWidth
     })
 
-    const lots = [{id: 1, food: {id: 10, name: 'Flour'}}, {id: 2, food: {id: 11, name: 'Salt'}}]
+    const lots = [
+        {id: 1, food: {id: 10, name: 'Flour'}, amount: 1, inventoryLocation: {id: 1, name: 'Shelf'}},
+        {id: 2, food: {id: 11, name: 'Salt'}, amount: 2, inventoryLocation: {id: 1, name: 'Shelf'}},
+    ]
 
     async function mountInSelectMode(selected: any[] = lots) {
         const w = mountPage()
@@ -166,14 +306,15 @@ describe('PantryPage — select mode and batch actions', () => {
         w.unmount()
     })
 
-    it('leaves select mode and reloads after a batch action', async () => {
+    // select mode is the user's to turn off: a task clears what was ticked and leaves it on
+    it('stays in select mode with nothing ticked, and reloads, after a batch action', async () => {
         addFoodsToShopping.mockResolvedValue({added: 2, alreadyListed: 0, failed: 0})
         const w = await mountInSelectMode()
 
         await w.find('[data-test="batch-shopping"]').trigger('click')
         await flushPromises()
 
-        expect(w.find('[data-test="batch-shopping"]').exists()).toBe(false)
+        expect(w.get('[data-test="batch-shopping"]').attributes('disabled')).toBeDefined()
         expect(tableLoad).toHaveBeenCalled()
         w.unmount()
     })
@@ -225,6 +366,37 @@ describe('PantryPage — select mode and batch actions', () => {
         await flushPromises()
 
         expect(addMessage.mock.calls[0][0]).toBe('warning')
+        w.unmount()
+    })
+
+    it('deletes only the lots still ticked in the confirmation', async () => {
+        deleteLots.mockResolvedValue({deleted: 1, failed: 0})
+        const w = await mountInSelectMode()
+
+        await w.find('[data-test="batch-delete"]').trigger('click')
+        await flushPromises()
+        const confirm = w.findComponent({name: 'ActionConfirmDialog'}).vm as any
+        confirm.toggleEntry({id: 2})
+        confirm.confirm()
+        await flushPromises()
+
+        expect(deleteLots).toHaveBeenCalledWith([lots[0]])
+        expect(addMessage).toHaveBeenCalled()
+        expect(tableLoad).toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('leaves out the lots unticked in the move dialog', async () => {
+        moveLots.mockResolvedValue({updated: 1, failed: 0})
+        const w = await mountInSelectMode()
+        await w.find('[data-test="batch-move"]').trigger('click')
+        const dialog = w.findComponent({name: 'PantryBatchDialog'})
+
+        dialog.vm.$emit('update:excluded', [2])
+        dialog.vm.$emit('confirm', {id: 3, name: 'Fridge'})
+        await flushPromises()
+
+        expect(moveLots).toHaveBeenCalledWith([lots[0]], {id: 3, name: 'Fridge'})
         w.unmount()
     })
 
@@ -306,7 +478,7 @@ describe('PantryPage — Food lives in the filter drawer', () => {
         await flushPromises()
         ;(w.vm as any).food = {id: 5, name: 'Flour'}
 
-        filterBar(w).vm.$emit('add')
+        await pressAdd(w)
         await flushPromises()
 
         expect(quickAddToInventory).toHaveBeenCalledTimes(1)
@@ -317,7 +489,7 @@ describe('PantryPage — Food lives in the filter drawer', () => {
         const w = mountPage()
         await flushPromises()
 
-        filterBar(w).vm.$emit('add')
+        await pressAdd(w)
         await flushPromises()
 
         const dialog = w.findComponent({name: 'PantryBookingDialog'})
@@ -330,7 +502,7 @@ describe('PantryPage — Food lives in the filter drawer', () => {
     it('reloads the list after the add dialog saves', async () => {
         const w = mountPage()
         await flushPromises()
-        filterBar(w).vm.$emit('add')
+        await pressAdd(w)
 
         w.findComponent({name: 'PantryBookingDialog'}).vm.$emit('update')
         await flushPromises()
@@ -351,43 +523,39 @@ describe('PantryPage — compact header on a phone', () => {
         window.innerWidth = originalWidth
     })
 
-    it('drops the help subtitle on a phone, where it only pushes the list down', async () => {
-        window.innerWidth = 600
+    // the help is the info panel every list has (open until closed, as on the lists), and there is no subtitle
+    it.each([1400, 600])('has the help in the info panel, which the info button closes (width %s)', async width => {
+        window.innerWidth = width
         const w = mountPage()
         await flushPromises()
+        expect(w.get('[data-test="page-description"]').text()).toContain('PantryHelp')
 
+        await w.get('[data-test="description-toggle"]').trigger('click')
+
+        expect(w.find('[data-test="page-description"]').exists()).toBe(false)
         expect(w.text()).not.toContain('PantryHelp')
         w.unmount()
     })
 
-    it('keeps the help subtitle on desktop', async () => {
-        window.innerWidth = 1400
+    // the head is the same everywhere: one + whose menu has Add and the tasks done here, then under a divider Inventory Booking; the other related pages are links in the info panel
+    it.each([1400, 600])('has one + with Add, Stock up, Use up and under a divider Inventory Booking, and the other related pages in the info panel (width %s)', async width => {
+        window.innerWidth = width
         const w = mountPage()
         await flushPromises()
 
-        expect(w.text()).toContain('PantryHelp')
-        w.unmount()
-    })
+        expect(w.find('[data-test="header-action-stock"]').exists()).toBe(false)
+        expect(w.find('[data-test="pantry-header-actions"]').exists()).toBe(false)
+        expect(w.find('[data-test="page-more"]').exists()).toBe(false)
 
-    it('shows Inventory Booking as an icon on a phone, still labelled for screen readers', async () => {
-        window.innerWidth = 600
-        const w = mountPage()
+        await w.get('[data-test="page-create"]').trigger('click')
         await flushPromises()
+        const items = w.findAllComponents(VListItem)
+        expect(items.map(item => item.props('title'))).toEqual(['Add', 'StockUp', 'UseUp', 'InventoryBooking'])
+        expect(items[3].props('to')).toEqual({name: 'InventoryBookingPage'})
+        expect(w.findAllComponents({name: 'VDivider'}).length).toBe(1)
 
-        const booking = w.find('[data-test="header-action-booking"]')
-        expect(booking.exists()).toBe(true)
-        expect(booking.attributes('aria-label')).toBe('InventoryBooking')
-        expect(booking.text()).toBe('')
-        w.unmount()
-    })
-
-    it('keeps Stock up, Use up and Booking on one row on a phone', async () => {
-        window.innerWidth = 600
-        const w = mountPage()
-        await flushPromises()
-
-        expect(w.find('[data-test="pantry-header-actions"]').classes()).toContain('flex-nowrap')
-        expect(w.find('[data-test="header-action-stock"]').text()).toContain('StockUp')
+        // (no router in the test: the links are plain router-link elements)
+        expect(w.get('[data-test="pantry-description"]').findAll('router-link').map(l => l.text())).toEqual(['History', 'InventoryLocation'])
         w.unmount()
     })
 })
@@ -428,6 +596,23 @@ describe('PantryPage — the toolbar and the table share location and sort', () 
         table(w).vm.$emit('update:sortField', 'name')
         await flushPromises()
         expect(bar(w).props('sortField')).toBe('name')
+        w.unmount()
+    })
+})
+
+describe('PantryPage paging', () => {
+    it('pages the entries from the footer of the page', async () => {
+        setActivePinia(createPinia())
+        const w = mountPage()
+        await flushPromises()
+        const table = w.findComponent({name: 'InventoryEntryTable'})
+        table.vm.$emit('update:itemCount', 25)
+        await flushPromises()
+        expect(w.find('.chrome-bar--bottom [data-test="page-range"]').text()).toBe('1-10 / 25')
+
+        await w.get('[data-test="page-next"]').trigger('click')
+
+        expect(table.props('page')).toBe(2)
         w.unmount()
     })
 })

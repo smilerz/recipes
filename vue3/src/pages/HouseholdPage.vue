@@ -1,45 +1,34 @@
 <template>
+    <page-header :title="$t('Households')" :icon="THousehold.icon" :show-back="false"></page-header>
     <v-container>
+        <closable-help-alert class="mb-4" :text="$t('HouseholdHelp')"></closable-help-alert>
         <v-card>
-            <v-card-title class="text-h5">
-                <v-icon :icon="THousehold.icon" size="small" class="mr-3"></v-icon>
-                {{ $t('Households') }}
-            </v-card-title>
-            <v-card-text class="text-body-1">
-                <p>{{ $t('HouseholdSetup1') }}</p>
-                <p class="mt-2">{{ $t('HouseholdSetup2') }}</p>
-                <p class="mt-2">{{ $t('HouseholdSetup3') }}</p>
-                <p class="mt-2">{{ $t('HouseholdSetup4') }}</p>
-
-                <v-row>
-                    <v-col>
-                        <v-text-field v-model="householdName" :label="$t('Household')" :disabled="useUserPreferenceStore().activeUserSpace?.household != null" class="mt-4">
-                        </v-text-field>
-                        <v-btn color="success" @click="createAndJoinHousehold" :loading="loading" :disabled="useUserPreferenceStore().activeUserSpace?.household != null">
-                            {{ $t('CreateAndJoin') }}
-                        </v-btn>
-                    </v-col>
+            <v-card-text>
+                <v-text-field v-model="householdName" :label="$t('Household')" :disabled="hasHousehold" hide-details></v-text-field>
+                <v-row class="mt-2">
+                    <database-model-col model="UserSpace" :disabled="!hasHousehold || loading"></database-model-col>
                 </v-row>
-
-                <v-row>
-                    <database-model-col model="UserSpace" :disabled="useUserPreferenceStore().activeUserSpace?.household == null || loading"></database-model-col>
-                </v-row>
-
             </v-card-text>
-            <v-card-actions>
-                <v-btn color="warning" variant="tonal" @click=" skipHouseholdSetup()" :loading="loading">{{ $t('Skip') }}</v-btn>
-            </v-card-actions>
         </v-card>
-
-
     </v-container>
+
+    <dialog-actions page tone="background">
+        <v-btn v-if="hasHousehold" color="primary" @click="router.push({name: 'StartPage'})">{{ $t('Done') }}</v-btn>
+        <template v-else>
+            <v-btn variant="tonal" @click="skipHouseholdSetup()" :loading="loading">{{ $t('Skip') }}</v-btn>
+            <v-btn color="success" prepend-icon="$create" :disabled="!householdName.trim()" :loading="loading" @click="createAndJoinHousehold()">{{ $t('CreateAndJoin') }}</v-btn>
+        </template>
+    </dialog-actions>
 </template>
 
 <script setup lang="ts">
+import PageHeader from '@/components/common/PageHeader.vue'
+import DialogActions from '@/components/dialogs/DialogActions.vue'
+import ClosableHelpAlert from '@/components/display/ClosableHelpAlert.vue'
 
 
 import {ApiApi} from "@/openapi";
-import {onMounted, ref} from "vue";
+import {computed, ref} from "vue";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore.ts";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import {THousehold} from "@/types/Models.ts";
@@ -52,9 +41,8 @@ const loading = ref(false)
 const householdName = ref("")
 
 
-onMounted(() => {
-
-})
+/** the user is in a household: created just now, or before */
+const hasHousehold = computed(() => useUserPreferenceStore().activeUserSpace?.household != null)
 
 function createAndJoinHousehold() {
     let api = new ApiApi()

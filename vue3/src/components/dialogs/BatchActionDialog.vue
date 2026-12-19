@@ -1,9 +1,8 @@
 <template>
-    <dialog-shell v-model="dialog" :title="props.title" :sub-title="props.subTitle" :icon="props.icon" :loading="loading">
+    <dialog-shell v-model="dialog" :dirty="props.dirty" :title="props.title" :sub-title="props.subTitle" :icon="props.icon" :loading="loading" :dismiss-disabled="loading">
         <slot></slot>
 
         <template #actions>
-            <v-btn variant="text" :disabled="loading" @click="dialog = false">{{ $t('Cancel') }}</v-btn>
             <v-btn :color="props.submitColor" :prepend-icon="props.submitIcon || undefined" :loading="loading" :disabled="props.submitDisabled" @click="run()">
                 {{ props.submitLabel || $t('Update') }}
             </v-btn>
@@ -28,9 +27,11 @@ const props = defineProps({
     icon: {type: String, default: ''},
     submit: {type: Function as PropType<() => Promise<unknown>>, required: true},
     submitLabel: {type: String, default: ''},
-    submitColor: {type: String, default: 'edit'},
+    submitColor: {type: String, default: 'info'},
     submitIcon: {type: String, default: ''},
     submitDisabled: {type: Boolean, default: false},
+    /** the fields hold input that is not applied: closing asks first (see useUnsavedInput) */
+    dirty: {type: Boolean, default: false},
     successMessage: {type: String as PropType<PreparedMessage>, default: PreparedMessage.UPDATE_SUCCESS},
     errorType: {type: String as PropType<ErrorMessageType>, default: ErrorMessageType.UPDATE_ERROR},
 })

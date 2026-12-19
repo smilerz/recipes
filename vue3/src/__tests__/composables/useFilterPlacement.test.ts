@@ -45,8 +45,8 @@ describe('useFilterPlacement — default fallback', () => {
         const { composable, store } = setup()
         store.deviceSettings.search_inlineFilters = undefined as unknown as string[]
         store.deviceSettings.search_drawerFilters = undefined as unknown as string[]
-        expect(composable.isInlineSelected('_keywordsGroup')).toBe(true)   // an inline default
-        expect(composable.isInlineSelected('ratingGte')).toBe(false)       // not an inline default
+        expect(composable.isInlineSelected('_keywordsGroup')).toBe(false)  // nothing is on the page by default
+        expect(composable.isDrawerSelected('_keywordsGroup')).toBe(true)
         expect(composable.isDrawerSelected('ratingGte')).toBe(true)        // a drawer default
     })
 

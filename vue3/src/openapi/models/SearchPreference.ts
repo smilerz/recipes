@@ -95,6 +95,12 @@ export interface SearchPreference {
      * @memberof SearchPreference
      */
     trigramThreshold?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof SearchPreference
+     */
+    lookupThreshold?: number;
 }
 
 
@@ -126,6 +132,7 @@ export function SearchPreferenceFromJSONTyped(json: any, ignoreDiscriminator: bo
         'trigram': json['trigram'] == null ? undefined : ((json['trigram'] as Array<any>).map(SearchFieldsFromJSON)),
         'fulltext': json['fulltext'] == null ? undefined : ((json['fulltext'] as Array<any>).map(SearchFieldsFromJSON)),
         'trigramThreshold': json['trigram_threshold'] == null ? undefined : json['trigram_threshold'],
+        'lookupThreshold': json['lookup_threshold'] == null ? undefined : json['lookup_threshold'],
     };
 }
 
@@ -148,6 +155,7 @@ export function SearchPreferenceToJSONTyped(value?: Omit<SearchPreference, 'user
         'trigram': value['trigram'] == null ? undefined : ((value['trigram'] as Array<any>).map(SearchFieldsToJSON)),
         'fulltext': value['fulltext'] == null ? undefined : ((value['fulltext'] as Array<any>).map(SearchFieldsToJSON)),
         'trigram_threshold': value['trigramThreshold'],
+        'lookup_threshold': value['lookupThreshold'],
     };
 }
 

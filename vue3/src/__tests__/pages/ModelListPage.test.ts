@@ -1,10 +1,20 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { ref } from 'vue'
+
+// the real store needs a component's setup to be created; the page only tells it about errors
+const {addError, addPreparedMessage} = vi.hoisted(() => ({addError: vi.fn(), addPreparedMessage: vi.fn()}))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError, addMessage: vi.fn(), addPreparedMessage}),
+}))
 import { flushPromises } from '@vue/test-utils'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { mountPage } from '@/__tests__/pages/page-mount-helper'
+import BatchDeleteDialog from '@/components/dialogs/BatchDeleteDialog.vue'
 import { makeUser, makeGroup, makeSpace, makeUserSpace, makeUserPreference } from '@/__tests__/factories'
 import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
+import { setTestDisplay } from '@/__tests__/testDisplay'
+import { makePageScroller, removeScroller, scrollTo } from '@/__tests__/scrollContainer'
 
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<any>()),
@@ -32,6 +42,7 @@ const mockTreeModel = {
         tableHeaders: [{ title: 'Name', key: 'name' }, { title: 'Actions', key: 'action' }],
     },
     list: mockList,
+    stats: vi.fn().mockResolvedValue({}),
     getTableHeaders: () => [{ title: 'Name', key: 'name' }, { title: 'Actions', key: 'action' }],
     getLabel: (obj: any) => obj?.name ?? '',
 }
@@ -81,6 +92,7 @@ vi.mock('@vueuse/router', async () => {
     }
 })
 
+import {PreparedMessage} from '@/stores/MessageStore'
 import ModelListPage from '@/pages/ModelListPage.vue'
 
 // the role the signed-in user has in the space: a plain user, an admin, or the space owner (who is an admin too)
@@ -109,6 +121,36 @@ describe('ModelListPage', () => {
         const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
         await flushPromises()
         expect(wrapper.text()).toContain('Back')
+    })
+
+    it('stays in select mode after a batch dialog has done its work', async () => {
+        const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+        await flushPromises()
+        ;(wrapper.vm as any).selectMode = true
+        await flushPromises()
+
+        wrapper.findComponent(BatchDeleteDialog).vm.$emit('change')
+        await flushPromises()
+
+        expect((wrapper.vm as any).selectMode).toBe(true)
+    })
+
+    // a slow list answers out of order while someone types
+    it('ignores the answer to a search that a newer one has replaced', async () => {
+        const answers: Array<(r: any) => void> = []
+        const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+        await flushPromises()
+        mockList.mockImplementation(() => new Promise(resolve => answers.push(resolve)))
+
+        ;(wrapper.vm as any).loadItems({page: 1, itemsPerPage: 25})
+        ;(wrapper.vm as any).loadItems({page: 1, itemsPerPage: 25})
+        answers[1]({results: [{id: 2, name: 'newer'}], count: 1})
+        await flushPromises()
+        answers[0]({results: [{id: 1, name: 'older'}], count: 9})
+        await flushPromises()
+
+        expect((wrapper.vm as any).itemCount).toBe(1)
+        expect((wrapper.vm as any).items.map((i: any) => i.name)).toEqual(['newer'])
     })
 
     // The route string is whatever the URL says (/list/food as well as /list/Food); the model it resolves to is what decides
@@ -242,5 +284,260 @@ describe('ModelListPage', () => {
             calls.some(c => c?.page === 1 && c?.query === 'choc'),
             `expected a page-1 reload for the new query: ${JSON.stringify(calls)}`
         ).toBe(true)
+    })
+
+    // each list has its own page size: the one chosen on the Food list is not the Unit list's
+    it('keeps the page size chosen on a list for that list only', async () => {
+        const wrapper = mountPage(ModelListPage, {props: {model: 'Food'}})
+        await flushPromises()
+
+        ;(wrapper.vm as any).loadItems({page: 1, itemsPerPage: 50})
+        await flushPromises()
+
+        const settings = useUserPreferenceStore().deviceSettings
+        expect(settings.general_pageSizes).toEqual({Food: 50})
+        expect(settings.general_tableItemsPerPage).toBe(10)
+    })
+
+    // the page number lives in the URL, so a reload, a bookmark or emptying the last page can ask for a page the list no longer has
+    describe('a page past the end of the list', () => {
+        beforeEach(() => {
+            addError.mockClear()
+            addPreparedMessage.mockClear()
+        })
+        const notFound = () => Object.assign(new Error('Not Found'), {response: {status: 404}})
+
+        it('shows the first page instead, with a not found message', async () => {
+            routeQueryOverrides['page'] = 3
+            mockList.mockImplementation((params: any) => params.page > 1 ? Promise.reject(notFound()) : Promise.resolve({results: [], count: 0}))
+            const wrapper = mountPage(ModelListPage, {props: {model: 'Food'}})
+            await flushPromises()
+            mockList.mockClear()
+            ;(wrapper.vm as any).loadItems({page: 3})
+            await flushPromises()
+
+            expect(mockList.mock.calls.map((c: any[]) => c[0]?.page)).toEqual([3, 1])
+            expect(routeQueryRefs['page'].value).toBe(1)
+            expect(addPreparedMessage).toHaveBeenCalledWith(PreparedMessage.NOT_FOUND)
+            expect(addError).not.toHaveBeenCalled()
+            expect(wrapper.find('[data-test="past-end"]').exists()).toBe(false)
+        })
+
+        // deleting the last item of the last page is not the user asking for a page that is not there
+        it('steps back to page 1 on its own after a task emptied the page', async () => {
+            routeQueryOverrides['page'] = 3
+            const wrapper = mountPage(ModelListPage, {props: {model: 'Food'}})
+            await flushPromises()
+            mockList.mockClear()
+            mockList.mockImplementation((params: any) => params.page > 1 ? Promise.reject(notFound()) : Promise.resolve({results: [], count: 0}))
+
+            ;(wrapper.vm as any).reloadAfterMutation()
+            await flushPromises()
+
+            expect(mockList.mock.calls.map((c: any[]) => c[0]?.page)).toEqual([3, 1])
+            expect(addPreparedMessage).not.toHaveBeenCalled()
+            expect(wrapper.find('[data-test="past-end"]').exists()).toBe(false)
+        })
+
+        it('still reports a 404 for page 1, and does not ask again', async () => {
+            mockList.mockImplementation(() => Promise.reject(notFound()))
+            mountPage(ModelListPage, {props: {model: 'Food'}})
+            await flushPromises()
+            addError.mockClear()
+            mockList.mockClear()
+            routeQueryRefs['query'].value = 'x'
+            await flushPromises()
+
+            expect(mockList).toHaveBeenCalledTimes(1)
+            expect(addError).toHaveBeenCalled()
+        })
+    })
+
+    // switching space is something you do, so it is a button; the chip beside it only says which space is the current one
+    it('offers a button to switch to another space', async () => {
+        mockTreeModel.model.name = 'Space'
+        const stubs = { ModelListDataTable: { template: '<div><slot name="item.active" :item="{id: 2, name: \'Other\'}"/></div>' } }
+        try {
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Space' }, global: { stubs } })
+            const store = useUserPreferenceStore()
+            store.activeSpace = makeSpace({ id: 1 }) as any
+            const switchSpace = vi.spyOn(store, 'switchSpace').mockImplementation(() => undefined as any)
+            await flushPromises()
+
+            const button = wrapper.get('[data-test="space-select"]')
+            expect(button.element.tagName).toBe('BUTTON')
+            await button.trigger('click')
+            expect(switchSpace).toHaveBeenCalled()
+        } finally {
+            mockTreeModel.model.name = 'Food'
+        }
+    })
+
+    // the stats of the list sit above the footer with the page buttons, on a desktop table and on a phone list alike: the page fills the slot of
+    // the table (its bottom) or of the phone list (before its footer) with the card
+    describe('stats card of the list', () => {
+        const listSettings = mockTreeModel.model.listSettings
+        // the table and the phone list show the slots the page fills, in the order they put them
+        const stubs = {
+            // like the real table, it asks for its first page as soon as it is shown
+            ModelListDataTable: { emits: ['update:options'], mounted() { (this as any).$emit('update:options', { page: 1, itemsPerPage: 25 }) }, template: '<div class="stub-table"><slot name="bottom"/><div class="v-data-table-footer"/></div>' },
+            ModelListMobileView: { template: '<div class="stub-phone-list"><slot name="before-footer"/><div class="mobile-list-footer"/></div>' },
+            VDataTableFooter: { template: '<div class="v-data-table-footer"/>' },
+        }
+        const order = (wrapper: any, list: string) => {
+            const children = Array.from(wrapper.get(list).element.children as HTMLCollection).map(c => c.className)
+            return { stats: children.findIndex(c => c.includes('stub-model-list-stats-footer')), footer: children.findIndex(c => c.includes('footer') && !c.includes('stats')) }
+        }
+
+        beforeEach(() => {
+            mockList.mockResolvedValue({ results: [{ id: 1, name: 'Butter' }], count: 1 })
+            // the model of these lists has a stats card and a list for phones, as Food does
+            mockTreeModel.model.listSettings = { ...listSettings, statsFooter: true, mobileList: true, defaults: { showStats: true } } as any
+            ;(mockTreeModel.model as any).isPaginated = true
+        })
+
+        afterEach(() => {
+            mockTreeModel.model.listSettings = listSettings
+            delete (mockTreeModel.model as any).isPaginated
+        })
+
+        it('is above the footer of the table on a desktop', async () => {
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs } })
+            await flushPromises()
+
+            const { stats, footer } = order(wrapper, '.stub-table')
+            expect(stats).toBeGreaterThanOrEqual(0)
+            expect(stats).toBeLessThan(footer)
+        })
+
+        it('is followed by the paging bar, which pages the table', async () => {
+            mockList.mockResolvedValue({ results: [{ id: 1, name: 'Butter' }], count: 100 })
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs } })
+            await flushPromises()
+
+            await wrapper.get('[data-test="page-next"]').trigger('click')
+            await flushPromises()
+
+            expect(mockList.mock.calls.at(-1)![0].page).toBe(2)
+        })
+
+        // edge to edge, like the head: a bar inside the page's column is inset by its margins
+        it.each([['a desktop', 0], ['a phone', 9999]])('has the paging bar outside the page column on %s', async (_, mobileBreakpoint) => {
+            if (mobileBreakpoint) setTestDisplay({ mobileBreakpoint })
+            mockList.mockResolvedValue({ results: [{ id: 1, name: 'Butter' }], count: 100 })
+            // like the real phone list, the stand-in asks for its first page as soon as it is shown
+            const ModelListMobileView = { emits: ['update:options'], mounted() { (this as any).$emit('update:options', { page: 1, itemsPerPage: 25 }) }, template: '<div class="stub-phone-list"><slot name="before-footer"/></div>' }
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs: { ...stubs, ModelListMobileView } } })
+            await flushPromises()
+
+            const bars = wrapper.findAll('[data-test="pagination-bar"]')
+            expect(bars).toHaveLength(1)
+            expect(bars[0].element.closest('.v-container')).toBeNull()
+        })
+
+        it('is above the footer of the list on a phone', async () => {
+            setTestDisplay({ mobileBreakpoint: 9999 })
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs } })
+            await flushPromises()
+
+            const { stats, footer } = order(wrapper, '.stub-phone-list')
+            expect(stats).toBeGreaterThanOrEqual(0)
+            expect(stats).toBeLessThan(footer)
+        })
+    })
+
+    // the actions at the top of a list (Back and the create button, the search and filter toolbar, the selection bar) are one bar: it steps
+    // aside while the page scrolls down and is back on the first scroll up
+    describe('top bar', () => {
+        afterEach(removeScroller)
+
+        // the head pins once the description is closed (open, it scrolls with the page)
+        const closeDescription = async (wrapper: ReturnType<typeof mountPage>) => {
+            if (wrapper.find('[data-test="model-description"]').exists()) {
+                (wrapper.get('[data-test="description-toggle"]').element as HTMLButtonElement).click()
+                await flushPromises()
+            }
+        }
+
+        // one head in two states, its controls in the same place in both: the info button opens and closes the description
+        it('opens the description under the title row, where the info button becomes an up arrow, and pins the head while closed', async () => {
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+            await flushPromises()
+            const info = () => wrapper.get('[data-test="description-toggle"]').element as HTMLButtonElement
+            const open = () => wrapper.find('[data-test="page-description"] [data-test="model-description"]').exists()
+            const backs = () => wrapper.findAll('button').filter(b => b.text() === 'Back')
+            if (!open()) {
+                info().click()
+                await flushPromises()
+            }
+            expect(info().querySelector('.fa-chevron-up')).not.toBeNull()
+            expect(info().getAttribute('aria-expanded')).toBe('true')
+            expect(wrapper.findAll('[data-test="page-title"]')).toHaveLength(1)
+            expect(backs()).toHaveLength(1)
+            expect(wrapper.find('.chrome-bar--top').exists()).toBe(false)
+
+            info().click()
+            await flushPromises()
+
+            expect(open()).toBe(false)
+            expect(info().querySelector('.fa-circle-info')).not.toBeNull()
+            expect(info().getAttribute('aria-expanded')).toBe('false')
+            const bar = wrapper.get('.chrome-bar--top')
+            expect(bar.text()).toContain('Back')
+            expect(bar.find('.stub-list-toolbar').exists()).toBe(true)
+        })
+
+        // Reset (search, filters and sort) sits with the chips of what it resets, not in the toolbar
+        it('has Reset in the chip row, not the toolbar, once the search is changed', async () => {
+            routeQueryOverrides['query'] = 'butter'
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+            await flushPromises()
+            await closeDescription(wrapper)
+
+            const bar = wrapper.get('.chrome-bar--top')
+            expect(bar.get('.stub-model-list-filter-chips').attributes('show-reset')).toBe('true')
+            expect(bar.get('.stub-list-toolbar').attributes('show-reset')).not.toBe('true')
+        })
+
+        // clearing the filters rewrites the whole URL from what the route holds at that moment; the search and the sort written at once with it
+        // were overwritten by that stale copy, so a reset left the search in the URL and it came back on reload
+        it('resets the filters first and the search and the sort after, so the one does not overwrite the other', async () => {
+            routeQueryOverrides['query'] = 'butter'
+            routeQueryOverrides['ordering'] = '-name'
+            const chips = { emits: ['reset'], template: '<button class="stub-reset" @click="$emit(\'reset\')"/>' }
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs: { ModelListFilterChips: chips } } })
+            await flushPromises()
+
+            await wrapper.get('.stub-reset').trigger('click')
+            expect(routeQueryRefs['query'].value).toBe('butter')
+            expect(routeQueryRefs['ordering'].value).toBe('-name')
+
+            await flushPromises()
+            expect(routeQueryRefs['query'].value).toBe('')
+            expect(routeQueryRefs['ordering'].value).toBe('')
+        })
+
+        it('has no chip row when nothing is set', async () => {
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+            await flushPromises()
+
+            expect(wrapper.find('.chrome-bar--top .stub-model-list-filter-chips').exists()).toBe(false)
+        })
+
+        it('collapses as one while the page scrolls down on a phone, and returns on the first scroll up', async () => {
+            setTestDisplay({ mobileBreakpoint: 9999 })
+            makePageScroller()
+            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, attachTo: document.body })
+            await flushPromises()
+            await closeDescription(wrapper)
+
+            await scrollTo(300)
+            expect(wrapper.get('.chrome-bar--top').classes()).toContain('chrome-bar--collapsed')
+
+            await scrollTo(270)
+            await scrollTo(240)
+            expect(wrapper.get('.chrome-bar--top').classes()).not.toContain('chrome-bar--collapsed')
+            wrapper.unmount()
+        })
     })
 })

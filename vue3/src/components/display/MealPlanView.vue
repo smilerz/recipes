@@ -1,7 +1,8 @@
 <template>
     <v-row class="h-100">
         <v-col class="pb-0">
-            <v-card class="h-100" :loading="useMealPlanStore().loading">
+            <!-- the list is scrolled by the page: a card of fixed height that clips would stop its bar from staying in view -->
+            <v-card :class="showList ? 'overflow-visible' : 'h-100'" :loading="useMealPlanStore().loading">
                 <!-- TODO add hint about CTRL key while drag/drop -->
                 <!-- TODO multi selection? date range selection ? -->
                 <meal-plan-agenda-list v-if="showList" @add="addPlanOnDate" @edit="editPlan">
@@ -9,7 +10,7 @@
                         <meal-plan-view-toggle :showing-list="true" @select="(view: string) => setView(view === 'list')"></meal-plan-view-toggle>
                     </template>
                     <template #toolbar-end>
-                        <v-btn icon="$settings" variant="text" :aria-label="$t('Settings')" data-test="mealplan-settings" @click="settingsDrawer = true"></v-btn>
+                        <v-btn icon="$settings" variant="text" :aria-label="$t('Settings')" :title="$t('Settings')" data-test="mealplan-settings" @click="settingsDrawer = true"></v-btn>
                     </template>
                 </meal-plan-agenda-list>
                 <calendar-view v-else
@@ -33,7 +34,7 @@
                                 <meal-plan-view-toggle :showing-list="false" @select="(view: string) => setView(view === 'list')"></meal-plan-view-toggle>
                             </template>
                             <template #end-actions>
-                                <v-btn icon="$settings" variant="text" :aria-label="$t('Settings')" data-test="mealplan-settings" @click="settingsDrawer = true"></v-btn>
+                                <v-btn icon="$settings" variant="text" :aria-label="$t('Settings')" :title="$t('Settings')" data-test="mealplan-settings" @click="settingsDrawer = true"></v-btn>
                             </template>
                         </meal-plan-calendar-header>
                     </template>

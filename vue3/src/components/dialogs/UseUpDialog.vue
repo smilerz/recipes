@@ -1,18 +1,14 @@
 <template>
-    <dialog-shell v-model="showDialog" :fullscreen="mobile" max-width="700px" :title="title" icon="$pantry">
+    <dialog-shell v-model="showDialog" :dirty="showDialog && changedCount > 0" :fullscreen="mobile" max-width="700px" :title="title" icon="$pantry">
         <!-- a recipe-scoped open has no "recently cooked" section, so no period to choose -->
         <lookback-period-select v-if="!scoped" class="mb-3" :model-value="days" :options="options" @update:model-value="onPeriodChange"></lookback-period-select>
-        <div v-if="loading" class="text-center pa-6">
-            <v-progress-circular indeterminate color="primary"></v-progress-circular>
-        </div>
-        <div v-else-if="rows.length === 0" class="text-center text-medium-emphasis pa-6">
-            {{ scoped ? $t('NoRecipePantryItems') : $t('NoPantryEntries') }}
-        </div>
+        <state-block v-if="loading" state="loading"></state-block>
+        <state-block v-else-if="rows.length === 0" state="empty" :message="scoped ? $t('NoRecipePantryItems') : $t('NoPantryEntries')"></state-block>
         <template v-else>
             <closable-help-alert :title="$t('UseUp')" :text="$t('UseUpHelp')"></closable-help-alert>
 
             <template v-for="section in sections" :key="section.key">
-                <div v-if="section.header" class="text-overline text-medium-emphasis mt-1 mb-1">{{ section.header }}</div>
+                <div v-if="section.header" class="text-label-medium text-uppercase text-medium-emphasis mt-1 mb-1">{{ section.header }}</div>
                 <v-btn v-if="section.expandable" variant="text" size="small" prepend-icon="fa-solid fa-boxes-stacked"
                        class="mb-2" @click="showAll = true">
                     {{ $t('ShowWholePantry', {count: section.expandable}) }}
@@ -30,7 +26,7 @@
                                              density="compact" hide-details variant="plain" class="font-weight-medium substitute-picker"
                                              :menu-props="{maxHeight: 300}"></v-autocomplete>
                             <div v-else class="font-weight-medium text-truncate">{{ row.food.name }}</div>
-                            <div class="text-caption text-medium-emphasis">
+                            <div class="text-body-small text-medium-emphasis">
                                 {{ $t('InStock') }}: {{ row.original }} {{ row.unit?.name || '' }}
                                 <span v-if="rowChanged(row)" class="text-warning">
                                     → {{ row.amount }} {{ (row.newUnit ?? row.unit)?.name || '' }}
@@ -42,7 +38,7 @@
                                     :color="skipShopping.has(row.food.id!) ? undefined : 'success'" @click="toggleShopping(row.food.id!)">
                                 {{ $t(skipShopping.has(row.food.id!) ? 'NotAddedToList' : 'AddsToShoppingList') }}
                             </v-chip>
-                            <div v-if="row.substituteFor" class="text-caption text-info text-truncate">
+                            <div v-if="row.substituteFor" class="text-body-small text-info text-truncate">
                                 {{ $t('UsedAsSubstituteFor', {food: row.substituteFor}) }}
                             </div>
                         </div>
@@ -66,9 +62,7 @@
         <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 
         <template #actions>
-            <v-spacer></v-spacer>
-            <v-btn variant="text" @click="showDialog = false">{{ $t('Cancel') }}</v-btn>
-            <v-btn color="save" variant="flat" :loading="saving" :disabled="changedCount === 0" @click="confirm">
+            <v-btn color="success" variant="flat" :loading="saving" :disabled="changedCount === 0" @click="confirm">
                 {{ $t('Save') }} ({{ changedCount }})
             </v-btn>
         </template>
@@ -76,6 +70,7 @@
 </template>
 
 <script setup lang="ts">
+import StateBlock from "@/components/common/StateBlock.vue";
 
 import {computed, ref} from "vue";
 import {useDisplay} from "vuetify";

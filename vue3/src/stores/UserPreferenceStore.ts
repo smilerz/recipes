@@ -55,6 +55,9 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
      * database user settings, cache in local storage in case application is started offline
      */
     let userSettings = useStorage(USER_PREFERENCE_KEY, {} as UserPreference)
+    /** the settings as the server last had them (loaded or saved), to tell whether what is shown has been saved */
+    const savedUserSettings = ref('')
+    const userSettingsDirty = computed(() => savedUserSettings.value !== '' && JSON.stringify(userSettings.value) !== savedUserSettings.value)
     /**
      * some defaults and values returned by server
      */
@@ -132,6 +135,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
         return api.apiUserPreferenceList().then(r => {
             if (r.length == 1) {
                 userSettings.value = r[0]
+                savedUserSettings.value = JSON.stringify(userSettings.value)
                 isAuthenticated.value = true
                 updateTheme()
                 loadDefaultUnit()
@@ -175,6 +179,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
 
         return api.apiUserPreferencePartialUpdate({user: userSettings.value.user.id!, patchedUserPreference: userSettings.value}).then(r => {
             userSettings.value = r
+            savedUserSettings.value = JSON.stringify(userSettings.value)
             updateTheme()
             if (!silent) {
                 useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
@@ -315,15 +320,16 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
             search_viewMode: 'grid',
             search_visibleFilters: [],
             search_includeChildren: true,
-            search_inlineFilters: ['_keywordsGroup', '_foodsGroup', '_booksGroup'],
+            search_inlineFilters: [],
             search_drawerFilters: ['_keywordsGroup', '_foodsGroup', '_booksGroup', 'ratingGte', 'unrated', 'servings', 'timescooked', 'makenow', 'planned', 'cookedon', 'createdon', 'totalTime', 'createdby', 'internal'],
-            search_savedSearchInline: true,
+            search_savedSearchInline: false,
             search_savedSearchInPanel: true,
             search_showStats: true,
 
             start_showMealPlan: true,
 
             general_tableItemsPerPage: 10,
+            general_pageSizes: {},
             general_closedHelpAlerts: [],
             general_showModelListDescription: true,
 
@@ -342,7 +348,6 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
             food_swipeRight: ['pantry', 'delete'],
             food_mobileSubtitle: ['supermarketCategory.name'],
             food_desktopSubtitle: [],
-            food_showMobileHeaders: true,
             food_defaultInventoryLocation: null,
 
             card_showRating: false,
@@ -417,6 +422,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
         loadUserSettings,
         loadServerSettings,
         updateUserSettings,
+        userSettingsDirty,
         switchSpace,
         resetDeviceSettings,
         loadUserSpaces,
