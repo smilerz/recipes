@@ -98,7 +98,7 @@
             <v-btn value="nearby">
                 <v-icon icon="fa-fw fas fa-bars"></v-icon>
                 <v-bottom-sheet activator="parent" close-on-content-click>
-                    <v-list nav>
+                    <v-list nav class="app-sheet-list">
                         <component :is="item.component" v-bind="{prependIcon: item.prependIcon, title: item.title, to: item.to, href: item.href, onClick: item.onClick}" :key="item.title" v-for="item in useNavigation().getBottomNavigation()"></component>
                     </v-list>
                 </v-bottom-sheet>
@@ -555,6 +555,11 @@ router.afterEach((to, from) => {
     min-height: 0;
     padding: 0;
     border: 0;
+}
+
+/* the navigation's menu is a sheet over the layout, so it clears the strip the layout keeps at the bottom by itself */
+.app-sheet-list.v-list {
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
 }
 
 </style>

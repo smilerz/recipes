@@ -35,7 +35,8 @@ import PageColumn from '@/components/common/PageColumn.vue'
     float: none !important;
     justify-content: flex-end;
     gap: 8px;
-    padding: 16px 24px 24px;
+    /* the shell sets the inset on a card that reaches the bottom of a phone's screen (a sheet, a full-screen dialog); elsewhere it is 0 */
+    padding: 16px 24px calc(24px + var(--dialog-bottom-inset, 0px));
 }
 /* on a page the buttons end at the edge of the page's column, with the content above them */
 .dialog-actions--page {

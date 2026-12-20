@@ -1,6 +1,6 @@
 <template>
     <component :is="props.sheet ? VBottomSheet : VDialog" v-model="open" v-bind="$attrs">
-        <v-card ref="card" :loading="props.loading" :style="dragStyle">
+        <v-card ref="card" :loading="props.loading" :style="[dragStyle, bottomInsetStyle]" :class="{'dialog-shell__card--no-footer': reachesScreenBottom && !hasFooter}">
             <!-- a sheet can be swiped away by this handle; tapping it closes the sheet too -->
             <div v-if="props.sheet" data-test="sheet-handle" class="sheet-handle" role="button" :aria-label="$t('Close')" @click="open = false"
                  @touchstart.passive="onDragStart" @touchmove="onDragMove" @touchend.passive="onDragEnd">
@@ -130,6 +130,12 @@ const dragStart = ref<number | null>(null)
 const dragOffset = ref(0)
 const dragStyle = computed(() => dragOffset.value > 0 ? {transform: `translateY(${dragOffset.value}px)`} : undefined)
 
+// a sheet and a full-screen dialog reach the bottom edge of the screen, where a phone keeps a strip for itself (an iPhone's home indicator): the
+// footer's buttons (see DialogActions), or the end of the card when there is no footer, are lifted by it. A dialog in the middle of the screen needs none.
+const attrs = useAttrs()
+const reachesScreenBottom = computed(() => props.sheet || (attrs.fullscreen !== undefined && attrs.fullscreen !== false))
+const bottomInsetStyle = computed(() => (reachesScreenBottom.value ? {'--dialog-bottom-inset': 'env(safe-area-inset-bottom, 0px)'} : undefined))
+
 function onDragStart(event: TouchEvent) {
     dragStart.value = event.touches[0]!.clientY
 }
@@ -151,6 +157,10 @@ provide(SCROLL_CHROME_PEEK_KEY, computed(() => props.peek))
 </script>
 
 <style scoped>
+.dialog-shell__card--no-footer {
+    padding-bottom: var(--dialog-bottom-inset, 0px);
+}
+
 .sheet-handle {
     display: flex;
     align-items: center;

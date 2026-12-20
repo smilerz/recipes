@@ -185,6 +185,31 @@ describe('DialogShell', () => {
         expect(w.find('.dialog-stub').exists()).toBe(true)
     })
 
+    // where the card reaches the bottom edge of the screen, its last row must clear the strip a phone keeps there (an iPhone's home indicator)
+    describe('at the bottom of a phone screen', () => {
+        const inset = (w: ReturnType<typeof mountShell>) => (w.get('.v-card').element as HTMLElement).style.getPropertyValue('--dialog-bottom-inset')
+
+        it('a bottom sheet gives its footer the strip', () => {
+            expect(inset(mountShell({sheet: true}, {}, actions))).toContain('safe-area-inset-bottom')
+        })
+
+        it('a full-screen dialog gives its footer the strip', () => {
+            expect(inset(mountShell({}, {fullscreen: true}, actions))).toContain('safe-area-inset-bottom')
+            expect(inset(mountShell({}, {fullscreen: ''}, actions))).toContain('safe-area-inset-bottom')
+        })
+
+        it('a dialog in the middle of the screen does not', () => {
+            expect(inset(mountShell({}, {}, actions))).toBe('')
+            expect(inset(mountShell({}, {fullscreen: false}, actions))).toBe('')
+        })
+
+        it('a sheet or full-screen dialog with no footer pads the end of its card instead', () => {
+            expect(mountShell({sheet: true}).get('.v-card').classes()).toContain('dialog-shell__card--no-footer')
+            expect(mountShell({}, {fullscreen: true}).get('.v-card').classes()).toContain('dialog-shell__card--no-footer')
+            expect(mountShell({sheet: true}, {}, actions).get('.v-card').classes()).not.toContain('dialog-shell__card--no-footer')
+        })
+    })
+
     // the way out of a dialog is one neutral button the shell draws, so no dialog writes (and styles) its own
     describe('dismiss button', () => {
         const footerButtons = (w: ReturnType<typeof mountShell>) => w.get('.chrome-bar--bottom .v-card-actions').findAll('button').map(b => b.text())
