@@ -17,7 +17,9 @@
 <h5>Header 5</h5>
 <h6>Header 6</h6>
 <p><a href="https://www.google.com">Google</a></p>
-<p>&gt; Quote</p>
+<blockquote>
+<p>Quote</p>
+</blockquote>
 <p><scalable-number v-bind:number="100.0" v-bind:factor="ingredient_factor"></scalable-number> </p>
 <p></p>
 <p>Various direct injections of script trough jinja</p>
@@ -59,5 +61,15 @@
 </li>
 </ol>
 <p>Various injections trough scalable number</p>
-<p><scalable-number v-bind:number="1"></scalable-number><br>
-<scalable-number></scalable-number></p>
+<p><br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+</p>
