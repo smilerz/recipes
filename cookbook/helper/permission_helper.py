@@ -405,7 +405,7 @@ class CustomRecipePermission(permissions.BasePermission):
 
     def has_object_permission(self, request, view, obj):
         share = request.query_params.get('share', None)
-        if share:
+        if share and request.method in SAFE_METHODS:  # a share link opens a recipe for reading, never for changing it
             if share_link_valid(obj, share):
                 return True
             # Invalid share link - check if user has normal access

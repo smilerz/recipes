@@ -259,3 +259,38 @@ def test_share_link_of_one_recipe_does_not_open_a_private_sub_recipe_directly(u1
 
     assert r.status_code in (403, 404)
     assert SECRET not in r.content.decode()
+
+
+def _share_link(space, owner_client, recipe):
+    with scopes_disabled():
+        return ShareLink.objects.create(recipe=recipe, created_by=auth.get_user(owner_client), space=space)
+
+
+def test_a_share_link_does_not_let_another_user_change_a_private_recipe(u1_s1, u2_s1, space_1):
+    recipe = _private_recipe(space_1, u1_s1, name='Original')
+    link = _share_link(space_1, u1_s1, recipe)
+
+    r = u2_s1.patch(reverse('api:recipe-detail', args=[recipe.id]) + f'?share={link.uuid}', {'name': 'Hijacked'}, content_type='application/json')
+
+    assert r.status_code in (403, 404), r.content
+    with scopes_disabled():
+        recipe.refresh_from_db()
+        assert recipe.name == 'Original'
+
+
+def test_a_share_link_does_not_let_another_user_delete_a_private_recipe(u1_s1, u2_s1, space_1):
+    recipe = _private_recipe(space_1, u1_s1)
+    link = _share_link(space_1, u1_s1, recipe)
+
+    r = u2_s1.delete(reverse('api:recipe-detail', args=[recipe.id]) + f'?share={link.uuid}')
+
+    assert r.status_code in (403, 404), r.content
+    with scopes_disabled():
+        assert type(recipe).objects.filter(pk=recipe.pk).exists()
+
+
+def test_a_share_link_still_lets_another_user_read_a_private_recipe(u1_s1, u2_s1, space_1):
+    recipe = _private_recipe(space_1, u1_s1)
+    link = _share_link(space_1, u1_s1, recipe)
+
+    assert u2_s1.get(reverse('api:recipe-detail', args=[recipe.id]) + f'?share={link.uuid}').status_code == 200
