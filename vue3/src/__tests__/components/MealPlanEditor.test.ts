@@ -689,3 +689,20 @@ describe('MealPlanEditor', () => {
         })
     })
 })
+
+describe('MealPlanEditor reads every shopping entry of the plan', () => {
+    it('holds all the entries of a plan that has more than one page of them', async () => {
+        const entries = Array.from({length: 250}, (_, i) => ({id: i + 1}))
+        ;(apiMock as any).apiShoppingListEntryList = vi.fn().mockImplementation(async (p: any) => ({
+            count: 250, next: null, previous: null, results: entries.slice((p.page - 1) * p.pageSize, p.page * p.pageSize), timestamp: new Date(),
+        }))
+        const w = mountEditor(makeMealPlan({id: 20, shopping: true}))
+        await flushPromises()
+
+        ;(w.vm as any).tab = 'shopping'
+        await flushPromises()
+
+        expect((w.vm as any).shoppingEntries).toHaveLength(250)
+        w.unmount()
+    })
+})

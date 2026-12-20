@@ -225,7 +225,7 @@ const tableHeaders = computed(() => mobile.value
     : [...dataHeaders, {key: 'action', width: '1%', noBreak: true, align: 'end' as const}])
 
 const tablePage = ref(1)
-const tablePageSize = usePageSize('IngredientEditor', 25)
+const tablePageSize = usePageSize('IngredientEditor')
 const tableItemCount = ref(0)
 
 const ingredientsLoading = ref(false)

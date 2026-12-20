@@ -187,3 +187,13 @@ describe('EditRecipeBooksDialog', () => {
         expect(w.text()).toContain('Favourites')
     })
 })
+
+describe('EditRecipeBooksDialog reads every book entry of the recipe', () => {
+    it('shows the books of a recipe that is in more than one page of them', async () => {
+        const all = Array.from({ length: 250 }, (_, i) => entry(i + 1, 100 + i, `Book ${i + 1}`))
+        listMock.mockImplementation(async (p: any) => ({ count: 250, results: all.slice((p.page - 1) * p.pageSize, p.page * p.pageSize) }))
+        const w = mountDialog()
+        await flushPromises()
+        expect(w.text()).toContain('Book 250')
+    })
+})

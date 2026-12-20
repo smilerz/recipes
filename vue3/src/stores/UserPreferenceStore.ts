@@ -327,7 +327,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
 
             start_showMealPlan: true,
 
-            general_tableItemsPerPage: 10,
+            general_tableItemsPerPage: 50,
             general_pageSizes: {},
             general_closedHelpAlerts: [],
             general_showModelListDescription: true,

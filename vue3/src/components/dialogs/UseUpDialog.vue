@@ -81,6 +81,7 @@ import {useI18n} from "vue-i18n";
 import {ApiApi, type FoodSimple, type InventoryEntryGroup, type Unit, type UnitSimple} from "@/openapi";
 import PaginationBar from "@/components/common/PaginationBar.vue";
 import {usePageSize} from "@/composables/usePageSize";
+import {fetchAllPages} from "@/utils/paging_utils";
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import LookbackPeriodSelect from "@/components/inputs/LookbackPeriodSelect.vue";
@@ -122,8 +123,6 @@ interface Row {
 const RECENT_RECIPE_LIMIT = 10
 /** Cook-log entries to read per open: enough that repeats of one recipe cannot crowd out ten distinct ones. */
 const COOK_LOG_PAGE_SIZE = 100
-/** The most groups the server returns in one page; a read of every group of a set of foods goes page by page at this size. */
-const MAX_GROUP_PAGE_SIZE = 200
 
 const {t} = useI18n()
 const {mobile} = useDisplay()
@@ -255,13 +254,8 @@ function toUseUpGroup(g: InventoryEntryGroup) {
 }
 
 /** Every group of the given foods, however many pages that takes: a recipe's rows must not stop at the first page. */
-async function loadAllGroups(api: ApiApi, params: {foodIds: number[]}): Promise<InventoryEntryGroup[]> {
-    const groups: InventoryEntryGroup[] = []
-    for (let page = 1; ; page++) {
-        const response = await api.apiInventoryEntryGroupedList({...params, page, pageSize: MAX_GROUP_PAGE_SIZE})
-        groups.push(...(response.results ?? []))
-        if (!response.results?.length || groups.length >= (response.count ?? 0)) return groups
-    }
+function loadAllGroups(api: ApiApi, params: {foodIds: number[]}): Promise<InventoryEntryGroup[]> {
+    return fetchAllPages((page, pageSize) => api.apiInventoryEntryGroupedList({...params, page, pageSize}))
 }
 
 function resetRest() {

@@ -541,6 +541,7 @@ describe('InventoryBookingPage', () => {
 
         it('has Save and Reset in the footer while booking, the paging while on the stock, and neither on the history', async () => {
             const w = mountPage()
+            useUserPreferenceStore().deviceSettings.general_pageSizes = {InventoryBooking: 10}
             await flushPromises()
             expect(footer(w).text()).toContain('Save')
             expect(footer(w).text()).toContain('Reset')
@@ -568,6 +569,7 @@ describe('InventoryBookingPage', () => {
 
         it('asks for the page of the stock it shows', async () => {
             const w = mountPage()
+            useUserPreferenceStore().deviceSettings.general_pageSizes = {InventoryBooking: 10}
             await flushPromises()
             await choose(w, 'stock')
             await footer(w).get('[data-test="page-next"]').trigger('click')

@@ -23,6 +23,7 @@ import {PropType, ref, computed, watch} from "vue";
 import {useI18n} from "vue-i18n";
 import {ApiApi, RecipeBook, RecipeBookEntry, Recipe, RecipeOverview} from "@/openapi";
 import {ErrorMessageType, MessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
+import {fetchAllPages} from "@/utils/paging_utils";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 
@@ -57,8 +58,9 @@ watch(() => [props.modelValue, props.recipe.id], ([open]) => {
 function loadEntries() {
     const recipeId = props.recipe.id!
     loading.value = true
-    new ApiApi().apiRecipeBookEntryList({recipe: recipeId, pageSize: 100, makenowBadge: false}).then(r => {
-        if (recipeId === props.recipe.id) entries.value = r.results
+    const api = new ApiApi()
+    fetchAllPages((page, pageSize) => api.apiRecipeBookEntryList({recipe: recipeId, page, pageSize, makenowBadge: false})).then(rows => {
+        if (recipeId === props.recipe.id) entries.value = rows
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }).finally(() => {
