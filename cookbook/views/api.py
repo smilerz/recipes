@@ -3053,7 +3053,7 @@ class ShoppingListRecipeViewSet(LoggingMixin, viewsets.ModelViewSet):
                                     | Q(entries__created_by=self.request.user)
                                     | Q(entries__created_by__in=get_household_user_ids(self.request.user_space))).distinct().all()
 
-    @decorators.action(detail=True, methods=['POST'], serializer_class=ShoppingListEntryBulkCreateSerializer, permission_classes=[CustomIsUser])
+    @decorators.action(detail=True, methods=['POST'], serializer_class=ShoppingListEntryBulkCreateSerializer, permission_classes=[CustomIsUser & CustomTokenHasReadWriteScope])
     def bulk_create_entries(self, request, pk):
         obj = self.get_object()
         if obj.get_space() != request.space:
@@ -3202,7 +3202,7 @@ class ShoppingListEntryViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSe
             return self._apply_ordering(self.queryset)[:1000]
 
     @decorators.action(detail=False, methods=['POST'], serializer_class=ShoppingListEntryBulkSerializer,
-                       permission_classes=[CustomIsUser])
+                       permission_classes=[CustomIsUser & CustomTokenHasReadWriteScope])
     def bulk(self, request):
         serializer = self.serializer_class(data=request.data)
 

@@ -10,7 +10,8 @@ from django_scopes import scopes_disabled
 from oauth2_provider.models import AccessToken
 from rest_framework.test import APIClient
 
-from cookbook.models import (CookLog, InviteLink, MealType, Recipe, UserSpace)
+from cookbook.models import (CookLog, InviteLink, MealType, Recipe, ShoppingListEntry, ShoppingListRecipe, UserSpace)
+from cookbook.tests.factories import FoodFactory, RecipeFactory
 
 
 def token_client(client, scope, name):
@@ -107,3 +108,35 @@ def test_deleting_an_invite_link_a_member_joined_with_is_refused_not_a_server_er
     except ProtectedError:
         pytest.fail('deleting a used invite link raised an unhandled ProtectedError (500)')
     assert 400 <= r.status_code < 500
+
+
+def test_shopping_bulk_refuses_a_read_only_token(u1_s1, space_1):
+    with scopes_disabled():
+        entry = ShoppingListEntry.objects.create(food=FoodFactory(space=space_1), amount=1, created_by=auth.get_user(u1_s1), space=space_1)
+    c = token_client(u1_s1, 'read', 'shopping_bulk_ro')
+
+    r = c.post(reverse('api:shoppinglistentry-bulk'), {'ids': [entry.id], 'checked': True}, format='json')
+
+    assert r.status_code == 403
+    with scopes_disabled():
+        assert not ShoppingListEntry.objects.get(pk=entry.pk).checked
+
+
+def test_shopping_bulk_create_entries_refuses_a_read_only_token(u1_s1, space_1):
+    with scopes_disabled():
+        slr = ShoppingListRecipe.objects.create(recipe=RecipeFactory(space=space_1), servings=1, created_by=auth.get_user(u1_s1), space=space_1)
+    c = token_client(u1_s1, 'read', 'shopping_bulk_create_ro')
+
+    r = c.post(reverse('api:shoppinglistrecipe-bulk-create-entries', args=[slr.id]), {'entries': []}, format='json')
+
+    assert r.status_code == 403
+
+
+def test_shopping_bulk_still_works_with_a_write_token(u1_s1, space_1):
+    with scopes_disabled():
+        entry = ShoppingListEntry.objects.create(food=FoodFactory(space=space_1), amount=1, created_by=auth.get_user(u1_s1), space=space_1)
+    c = token_client(u1_s1, 'read write', 'shopping_bulk_rw')
+
+    r = c.post(reverse('api:shoppinglistentry-bulk'), {'ids': [entry.id], 'checked': True}, format='json')
+
+    assert r.status_code == 200, r.content
