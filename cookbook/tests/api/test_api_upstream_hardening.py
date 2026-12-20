@@ -108,13 +108,45 @@ def test_an_ai_provider_without_a_url_cannot_reach_a_local_model_server(mock_com
 
 def test_an_image_with_an_enormous_pixel_count_is_refused():
     buf = BytesIO()
-    Image.new('1', (5000, 5000)).save(buf, 'PNG')
+    Image.new('1', (9000, 9000)).save(buf, 'PNG')
     upload = SimpleUploadedFile('big.png', buf.getvalue(), content_type='image/png')
     try:
         result = handle_image(None, upload, '.png')
     except Exception:
         return
     assert result is None
+
+
+def _upload(width, height, image_format, name, mode='L'):
+    buf = BytesIO()
+    Image.new(mode, (width, height)).save(buf, image_format)
+    return SimpleUploadedFile(name, buf.getvalue(), content_type=f'image/{image_format.lower()}')
+
+
+def test_the_default_photo_of_a_current_iphone_is_accepted():
+    # 5712 x 4284 is the 24 MP size the main camera of an iPhone 15 and later takes by default
+    assert handle_image(None, _upload(5712, 4284, 'JPEG', 'iphone.jpg'), '.jpg') is not None
+
+
+def test_a_jpeg_far_larger_than_the_page_needs_is_shrunk_to_the_stored_width():
+    result = handle_image(None, _upload(9000, 9000, 'JPEG', 'huge.jpg'), '.jpg')
+    assert result is not None
+    assert Image.open(result).width == 1020
+
+
+def test_a_large_jpeg_is_decoded_at_a_reduced_size_not_in_full():
+    from PIL.JpegImagePlugin import JpegImageFile
+    with patch.object(JpegImageFile, 'draft', autospec=True, side_effect=JpegImageFile.draft) as draft:
+        assert handle_image(None, _upload(9000, 9000, 'JPEG', 'huge.jpg'), '.jpg') is not None
+    assert draft.called
+
+
+def test_a_jpeg_over_a_hundred_megapixels_is_refused():
+    assert handle_image(None, _upload(10100, 10100, 'JPEG', 'absurd.jpg'), '.jpg') is None
+
+
+def test_a_png_that_cannot_be_decoded_at_a_reduced_size_is_refused_above_64_megapixels():
+    assert handle_image(None, _upload(8100, 8100, 'PNG', 'big.png', mode='1'), '.png') is None
 
 
 def test_a_valid_share_link_does_not_let_a_user_mint_links_for_a_private_recipe(u1_s1, u2_s1, space_1, recipe_1_s1):
