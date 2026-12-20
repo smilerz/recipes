@@ -104,6 +104,10 @@
                 </v-bottom-sheet>
             </v-btn>
         </v-bottom-navigation>
+        <!-- the strip a phone keeps at the bottom of its screen (an iPhone's home indicator) is reserved here, once, as the last row of the layout: the
+             bottom navigation, the page bars and the floating buttons all stack above it through the layout's own bottom value -->
+        <v-footer v-if="mobile && safeBottom > 0 && !useUserPreferenceStore().isPrintMode" app :order="-1" :height="safeBottom" color="background" class="app-safe-bottom d-print-none"
+                  aria-hidden="true"></v-footer>
         <scroll-peek-button v-if="useUserPreferenceStore().isAuthenticated && mobile && !useUserPreferenceStore().isPrintMode" data-test="nav-peek" class="app-nav-peek d-print-none" aria-expanded="false"
                             edge="bottom" :shown="bottomNavCollapsed && pageBottomButtons === 0" @click="openBottomNav"></scroll-peek-button>
 
@@ -133,6 +137,7 @@ import {bottomNavOffset, useScrollChrome, showPageBars, pageBottomButtons, pageP
 import {BOTTOM_NAV_PAGES, currentPageName} from "@/utils/bottom_nav";
 import ScrollPeekButton from '@/components/common/ScrollPeekButton.vue'
 import {usePrefersReducedMotion} from "@/composables/usePrefersReducedMotion";
+import {useSafeAreaBottom} from "@/composables/useSafeAreaBottom";
 import {isSpaceAboveLimit} from "@/utils/logic_utils";
 import {useTitle} from "@vueuse/core";
 import HelpDialog from "@/components/dialogs/HelpDialog.vue";
@@ -143,6 +148,7 @@ import {useRecipeViewSettings} from '@/composables/useRecipeViewSettings'
 import MenuUserInfo from "@/components/display/MenuUserInfo.vue";
 
 const {mobile} = useDisplay()
+const safeBottom = useSafeAreaBottom()
 
 // on a phone the bottom navigation goes and comes with the header and footer of the page. It does not count by itself: with nothing in
 // those it stays. It keeps its place in the layout, so the page does not change height while it moves.
@@ -541,8 +547,14 @@ router.afterEach((to, from) => {
 .v-application .chrome-bar__compact.app-nav-peek {
     position: fixed;
     z-index: 1005;
-    /* above the phone's home indicator, as the page's own floating button is */
+    /* it is fixed to the screen, not placed by the layout: above the strip the layout keeps at the bottom */
     bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+}
+
+.app-safe-bottom.v-footer {
+    min-height: 0;
+    padding: 0;
+    border: 0;
 }
 
 </style>
