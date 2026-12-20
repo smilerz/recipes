@@ -3341,7 +3341,11 @@ class ImportLogViewSet(LoggingMixin, viewsets.ModelViewSet):
     pagination_class = DefaultPagination
 
     def get_queryset(self):
-        return self.queryset.filter(space=self.request.space)
+        # an import log names what a user imported: it is theirs, and a space admin who manages the space sees all of them
+        queryset = self.queryset.filter(space=self.request.space)
+        if has_group_permission(self.request.user, ['admin']):
+            return queryset
+        return queryset.filter(created_by=self.request.user)
 
 
 class ExportLogViewSet(LoggingMixin, viewsets.ModelViewSet):
