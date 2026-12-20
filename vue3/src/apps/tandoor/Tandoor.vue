@@ -541,6 +541,8 @@ router.afterEach((to, from) => {
 .v-application .chrome-bar__compact.app-nav-peek {
     position: fixed;
     z-index: 1005;
+    /* above the phone's home indicator, as the page's own floating button is */
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
 }
 
 </style>

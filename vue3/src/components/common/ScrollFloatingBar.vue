@@ -23,7 +23,8 @@ const navStyle = computed(() => (bottomNavOffset.value > 0 ? {'--floating-nav-of
     position: fixed;
     left: 0;
     right: 0;
-    bottom: calc(var(--v-layout-bottom, 0px) - var(--floating-nav-offset, 0px));
+    /* never lower than the phone's home indicator: with the navigation gone the button would sit in that strip, against the rounded corner */
+    bottom: max(calc(var(--v-layout-bottom, 0px) - var(--floating-nav-offset, 0px)), env(safe-area-inset-bottom, 0px));
     height: 0;
     z-index: 3;
     /* it must not catch a touch that is meant for the page: only the button does */
