@@ -950,6 +950,69 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         })
     })
 
+    // The drawer shows the filters the user placed there. A "show all filters" switch reveals the
+    // rest for the moment only: it is a view state, so it never touches the saved placement and a
+    // reload starts from the saved placement again.
+    describe('show all filters (temporary)', () => {
+        it('drawer: the filters not placed there appear while the switch is on and go when it is off', async () => {
+            const {wrapper} = await mountSearchPage({}, 'grid', {search_drawerFilters: ['_keywordsGroup']})
+            const vm = wrapper.vm as any
+            const keys = () => [...vm.drawerFilterDefs.values()].flat().map((d: any) => d.key)
+            expect(keys()).not.toContain('servings')
+
+            vm.showAllFilters = true
+            await flushPromises()
+            expect(keys()).toContain('servings')
+            expect(keys()).not.toContain('unrated')   // a hidden def never shows
+            expect(keys()).not.toContain('keywords')  // nor a tag-select variant key
+
+            vm.showAllFilters = false
+            await flushPromises()
+            expect(keys()).not.toContain('servings')
+            wrapper.unmount()
+        })
+
+        it('does not change the saved placement', async () => {
+            const {wrapper} = await mountSearchPage({}, 'grid', {search_drawerFilters: ['_keywordsGroup'], search_inlineFilters: []})
+            const vm = wrapper.vm as any
+
+            vm.showAllFilters = true
+            await flushPromises()
+
+            const settings = useUserPreferenceStore().deviceSettings
+            expect(settings.search_drawerFilters).toEqual(['_keywordsGroup'])
+            expect(settings.search_inlineFilters).toEqual([])
+            wrapper.unmount()
+        })
+
+        it('leaves the filters shown inline on the page as they were', async () => {
+            const {wrapper} = await mountSearchPage({}, 'grid', {search_inlineFilters: []})
+            const vm = wrapper.vm as any
+
+            vm.showAllFilters = true
+            await flushPromises()
+
+            expect(vm.inlineGroups).toEqual([])
+            wrapper.unmount()
+        })
+
+        it('is offered only while some filter is not in the drawer', async () => {
+            const {wrapper} = await mountSearchPage({}, 'grid', {search_drawerFilters: []})
+            const vm = wrapper.vm as any
+            expect(vm.moreFiltersAvailable).toBe(true)
+
+            vm.showAllFilters = true
+            await flushPromises()
+            const every = [...vm.drawerFilterDefs.values()].flat().map((d: any) => d.key)
+            vm.showAllFilters = false
+            useUserPreferenceStore().deviceSettings.search_drawerFilters = every
+            await flushPromises()
+
+            expect(vm.moreFiltersAvailable).toBe(false)
+            wrapper.unmount()
+        })
+    })
+
     describe('edit-mode Save / Cancel / Delete', () => {
         async function mountEditing(logicOnly = false) {
             const {wrapper} = await mountSearchPage({}, 'grid', {}, 0, logicOnly)
