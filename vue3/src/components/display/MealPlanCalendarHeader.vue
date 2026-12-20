@@ -11,7 +11,7 @@
                 {{ DateTime.fromJSDate(props.headerProps?.displayLastDate).toLocaleString(DateTime.DATE_MED) }}
             </v-col>
             <v-col cols="12" md="4" class="order-2 order-md-2">
-                <v-date-input
+                <date-input
                     v-model="date"
                     prepend-icon=""
                     density="compact"
@@ -26,7 +26,7 @@
                     <template #append>
                         <v-btn :aria-label="$t('Next')" :title="$t('Next')" density="compact" icon="fa-solid fa-chevron-right" variant="plain" @click="date = props.headerProps.nextFullPeriod"></v-btn>
                     </template>
-                </v-date-input>
+                </date-input>
             </v-col>
             <v-col cols="auto" class="py-1 order-1 order-md-3">
                 <slot name="end-actions"></slot>
@@ -38,7 +38,7 @@
 <script setup lang="ts">
 
 import {ref, watch} from "vue";
-import {VDateInput} from "vuetify/components";
+import DateInput from '@/components/inputs/DateInput.vue'
 import {DateTime} from "luxon";
 
 const emit = defineEmits(['input'])

@@ -43,7 +43,7 @@
                :pinned-items="form.commonUnits.value"
                v-if="bookingMode === 'add' || (bookingMode === 'edit' && form.editTab.value === 'amount')"></model-select>
 
-    <v-date-input :label="$t('Expires')" v-model="form.expires.value" clearable
+    <date-input :label="$t('Expires')" v-model="form.expires.value" clearable
                   v-if="bookingMode === 'add' || (bookingMode === 'edit' && form.editTab.value === 'expires')">
         <template #append-inner v-if="form.inventoryLocation.value?.isFreezer">
             <v-btn variant="text" data-test="freezer-expiry-btn" @click.stop="freezerExpiryDialog = true">
@@ -51,7 +51,7 @@
                 <expiry-preset-dialog v-model:date="form.expires.value" v-model="freezerExpiryDialog"></expiry-preset-dialog>
             </v-btn>
         </template>
-    </v-date-input>
+    </date-input>
 </template>
 
 <script setup lang="ts">
@@ -61,7 +61,7 @@ import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import ExpiryPresetDialog from "@/components/dialogs/ExpiryPresetDialog.vue";
-import {VDateInput} from "vuetify/components";
+import DateInput from '@/components/inputs/DateInput.vue'
 import type {useInventoryEntryForm} from "@/composables/useInventoryEntryForm.ts";
 import type {InventoryLocation} from "@/openapi";
 

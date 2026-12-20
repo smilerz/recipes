@@ -2,14 +2,14 @@
     <batch-action-dialog v-model="dialog" :dirty="dirty" max-width="400px" :title="$t('Add_to_Plan')" :submit="addToMealPlan" :submit-label="$t('Add')" submit-color="success" submit-icon="$create"
                          :submit-disabled="!date || !mealType" :success-message="PreparedMessage.CREATE_SUCCESS" :error-type="ErrorMessageType.CREATE_ERROR" @change="emit('change')">
         <p>{{ $t('BatchAddToMealPlanSummary', {count: props.items.length}) }}</p>
-        <v-date-input v-model="date" :label="$t('Date')" prepend-icon="" prepend-inner-icon="$calendar" hide-details></v-date-input>
+        <date-input v-model="date" :label="$t('Date')" prepend-icon="" prepend-inner-icon="$calendar" hide-details></date-input>
         <model-select model="MealType" :label="$t('Meal_Type')" allow-create v-model="mealType"></model-select>
     </batch-action-dialog>
 </template>
 
 <script setup lang="ts">
 import {PropType, ref, watch} from 'vue'
-import {VDateInput} from 'vuetify/components'
+import DateInput from '@/components/inputs/DateInput.vue'
 import {ApiApi, MealPlan, MealType, RecipeOverview} from '@/openapi'
 import {ErrorMessageType, PreparedMessage} from '@/stores/MessageStore'
 import BatchActionDialog from '@/components/dialogs/BatchActionDialog.vue'
