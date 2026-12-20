@@ -135,8 +135,13 @@ registerRoute(
     })
 )
 
+// pages Django serves itself for signing in (and the allauth API) must always come from the network: a cached copy of a login page
+// carries a stale CSRF token and a sign-in or logout that was answered from the cache never reaches the server
+const AUTH_PATHS = ['accounts/', 'account/', '_allauth/']
+const isAuthPage = (pathname: string) => AUTH_PATHS.some(path => pathname.startsWith(scope + path))
+
 registerRoute(
-    ({request}) => request.destination === 'document',
+    ({request, url}) => request.destination === 'document' && !isAuthPage(url.pathname),
     new NetworkFirst({
         cacheName: 'html',
         plugins: [
