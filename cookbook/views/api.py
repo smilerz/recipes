@@ -72,7 +72,7 @@ from cookbook.connectors.connector_manager import ConnectorManager, ActionType
 from cookbook.forms import ImportForm, ImportExportBase
 from cookbook.helper import recipe_url_import as helper
 from cookbook.helper.HelperFunctions import str2bool, safe_request
-from cookbook.helper.ai_helper import can_perform_ai_request, apply_api_base, AiCallbackHandler
+from cookbook.helper.ai_helper import can_perform_ai_request, apply_api_base, parse_ai_json, AiCallbackHandler
 from cookbook.helper.batch_edit_helper import add_to_relation, invalid_id_response, remove_from_relation, remove_all_from_relation, set_relation, users_in_space
 from cookbook.helper.food_availability_helper import (
     _is_available, annotate_food_inventory, annotate_food_substitute_availability, compute_substitute_flags, request_household,
@@ -294,9 +294,10 @@ class ExtendedRecipeMixin():
         recipe_filter = getattr(serializer, 'recipe_filter', None)
         if recipe_filter:
             space = request.space
+            visible = visible_recipes_q(request.user)  # a private recipe is counted, and its image used, only for those who may see it
 
             # recipe_count is always annotated — used by _apply_list_filters regardless of extended
-            recipe_count = Recipe.objects.filter(**{recipe_filter: OuterRef('id')}, space=space).values(
+            recipe_count = Recipe.objects.filter(**{recipe_filter: OuterRef('id')}, space=space).filter(visible).values(
                 recipe_filter).annotate(count=Count('pk', distinct=True)).values('count')
             queryset = queryset.annotate(recipe_count=Coalesce(Subquery(recipe_count), 0))
 
@@ -312,12 +313,12 @@ class ExtendedRecipeMixin():
                 ).exclude(file__isnull=True).exclude(file__exact='').order_by('order', 'pk').values('file')[:1]
                 image_subquery = Recipe.objects.filter(**{
                     recipe_filter: OuterRef('id')
-                }, space=space).annotate(primary_image=Subquery(primary_image)).exclude(
+                }, space=space).filter(visible).annotate(primary_image=Subquery(primary_image)).exclude(
                     primary_image__isnull=True).order_by('pk').values('primary_image')[:1]
                 if tree:
                     image_children_subquery = Recipe.objects.filter(**{
                         f"{recipe_filter}__path__startswith": OuterRef('path')
-                    }, space=space).annotate(primary_image=Subquery(primary_image)).exclude(
+                    }, space=space).filter(visible).annotate(primary_image=Subquery(primary_image)).exclude(
                         primary_image__isnull=True).order_by('pk').values('primary_image')[:1]
                 else:
                     image_children_subquery = None
@@ -1988,7 +1989,7 @@ class FoodViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixing):
 
                 response_text = ai_response.choices[0].message.content
 
-                return Response(json.loads(response_text), status=status.HTTP_200_OK)
+                return Response(parse_ai_json(response_text), status=status.HTTP_200_OK)
             except LitellmTimeout:
                 response = {
                     'error': True,
@@ -2331,7 +2332,8 @@ class AutoPlanViewSet(LoggingMixin, mixins.CreateModelMixin, viewsets.GenericVie
                     shared_pks.append(shared[i]['id'])
                 shared_pks = users_in_space(request.space, shared_pks)
 
-            if not MealType.objects.filter(id=serializer.validated_data['meal_type_id'], space=request.space).exists():
+            meal_type = MealType.objects.filter(id=serializer.validated_data['meal_type_id'], space=request.space).first()
+            if meal_type is None:
                 return invalid_id_response('meal_type_id', serializer.validated_data['meal_type_id'])
 
             # count days in UTC: both dates arrive in the local timezone, and subtracting two datetimes with the
@@ -2360,7 +2362,8 @@ class AutoPlanViewSet(LoggingMixin, mixins.CreateModelMixin, viewsets.GenericVie
             recipes = list(recipes.order_by('?')[:days])
 
             for i in range(0, days):
-                day = start_date + datetime.timedelta(i)
+                # a day planned without a time gets the time of its meal type, as a meal plan saved on its own does
+                day = MealPlanSerializer._apply_default_time(start_date + datetime.timedelta(i), meal_type)
                 recipe = recipes[i % len(recipes)]
                 args = {
                     'recipe_id': recipe['id'],
@@ -2928,7 +2931,7 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
 
                 response_text = ai_response.choices[0].message.content
 
-                return Response(json.loads(response_text), status=status.HTTP_200_OK)
+                return Response(parse_ai_json(response_text), status=status.HTTP_200_OK)
             except LitellmTimeout:
                 response = {
                     'error': True,
@@ -3909,7 +3912,7 @@ class AiImportView(APIView):
                     img = PIL.Image.open(uploaded_file)
                     buffer = io.BytesIO()
                     img.save(buffer, format=img.format)
-                    base64type = 'image/' + img.format
+                    base64type = 'image/' + img.format.lower()
                     file_bytes = buffer.getvalue()
                 except PIL.UnidentifiedImageError:
                     uploaded_file.seek(0)
@@ -3986,7 +3989,7 @@ class AiImportView(APIView):
             response_text = ai_response.choices[0].message.content
 
             try:
-                data_json = json.loads(response_text)
+                data_json = parse_ai_json(response_text)
                 data = "<script type='application/ld+json'>" + json.dumps(data_json) + "</script>"
 
                 scrape = scrape_html(html=data, org_url='https://urlnotfound.none', supported_only=False)
@@ -4086,7 +4089,7 @@ class AiStepSortView(APIView):
                 response_text = ai_response.choices[0].message.content
                 # TODO validate by loading/dumping using serializer ?
 
-                return Response(json.loads(response_text), status=status.HTTP_200_OK)
+                return Response(parse_ai_json(response_text), status=status.HTTP_200_OK)
             except LitellmTimeout:
                 response = {
                     'error': True,
@@ -4637,7 +4640,7 @@ def share_link(request, pk):
 def meal_plans_to_ical(queryset, filename):
     cal = Calendar()
     cal.add('prodid', '-//Tandoor Recipes//')
-    cal.add('version', TANDOOR_VERSION)
+    cal.add('version', '2.0')  # the iCalendar format version, not the app's
 
     for p in queryset:
         event = Event()

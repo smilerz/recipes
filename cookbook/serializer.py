@@ -2478,6 +2478,17 @@ class BookmarkletImportSerializer(BookmarkletImportListSerializer):
 class AccessTokenSerializer(serializers.ModelSerializer):
     token = serializers.SerializerMethodField('get_token')
 
+    MAX_TOKEN_LIFETIME = timedelta(days=3650)
+
+    def validate_expires(self, value):
+        # a token is created to be used: not already expired, and not valid for longer than ten years
+        if self.instance is not None and value == self.instance.expires:
+            return value
+        now = timezone.now()
+        if value <= now or value > now + self.MAX_TOKEN_LIFETIME:
+            raise serializers.ValidationError(_('The expiry has to be in the future, and at most 10 years ahead.'))
+        return value
+
     def create(self, validated_data):
         validated_data['token'] = f'tda_{str(uuid.uuid4()).replace("-", "_")}'
         validated_data['user'] = self.context['request'].user

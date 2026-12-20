@@ -92,7 +92,8 @@ def get_integration(request, export_type):
 
 @group_required('user')
 def export_file(request, pk):
-    el = get_object_or_404(ExportLog, pk=pk, space=request.space)
+    # an export is the file of the one who made it, not of everyone in the space
+    el = get_object_or_404(ExportLog, pk=pk, space=request.space, created_by=request.user)
 
     cacheData = cache.get(f'export_file_{el.pk}')
 

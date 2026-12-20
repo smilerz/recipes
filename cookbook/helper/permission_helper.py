@@ -9,10 +9,11 @@ from django.http import Http404, HttpResponseRedirect
 from django.urls import reverse_lazy
 from django.utils.translation import gettext as _
 from django_scopes import scopes_disabled
-from oauth2_provider.contrib.rest_framework import TokenHasReadWriteScope, TokenHasScope
+from oauth2_provider.contrib.rest_framework import OAuth2Authentication, TokenHasReadWriteScope, TokenHasScope
 from oauth2_provider.models import AccessToken
 from oauth2_provider.settings import oauth2_settings
 from rest_framework import permissions
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import SAFE_METHODS
 import random
 from cookbook.models import Recipe, ShareLink, UserSpace, Space
@@ -247,6 +248,16 @@ class GroupRequiredMixin(object):
 
 
 # Django Rest Framework Permission classes
+
+class ActiveUserOAuth2Authentication(OAuth2Authentication):
+    """A bearer token stops working when its user is deactivated, which the token's own validity does not check."""
+
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result is not None and not result[0].is_active:
+            raise AuthenticationFailed(_('User account is disabled.'))
+        return result
+
 
 class CustomIsOwner(permissions.BasePermission):
     """

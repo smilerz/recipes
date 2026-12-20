@@ -1,3 +1,5 @@
+import json
+import re
 from decimal import Decimal
 
 from django.utils import timezone
@@ -100,3 +102,9 @@ def apply_api_base(ai_request, ai_provider):
         ai_request['api_base'] = ai_provider.url
     elif (ai_provider.model_name or '').lower().startswith(SELF_HOSTED_MODEL_PREFIXES):
         raise Exception(f'AI provider model {ai_provider.model_name} needs a URL')
+
+
+def parse_ai_json(text):
+    """The JSON of an AI reply; models often wrap it in a markdown fence, with or without a sentence before and after."""
+    fenced = re.search(r'```(?:json)?\s*(.*?)```', text, re.DOTALL | re.IGNORECASE)
+    return json.loads(fenced.group(1) if fenced else text)

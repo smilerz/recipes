@@ -1,12 +1,13 @@
 import os
 from io import BytesIO
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 
 def rescale_image_jpeg(image_object, base_width=1020):
     img = Image.open(image_object)
     icc_profile = img.info.get('icc_profile')  # remember color profile to not mess up colors
+    img = ImageOps.exif_transpose(img)  # the orientation tag is dropped on save, so the pixels have to be turned
     width_percent = (base_width / float(img.size[0]))
     height = int((float(img.size[1]) * float(width_percent)))
 
@@ -18,7 +19,7 @@ def rescale_image_jpeg(image_object, base_width=1020):
 
 
 def rescale_image_png(image_object, base_width=1020):
-    image_object = Image.open(image_object)
+    image_object = ImageOps.exif_transpose(Image.open(image_object))
     wpercent = (base_width / float(image_object.size[0]))
     hsize = int((float(image_object.size[1]) * float(wpercent)))
     img = image_object.resize((base_width, hsize), Image.LANCZOS)
@@ -29,7 +30,7 @@ def rescale_image_png(image_object, base_width=1020):
 
 
 def rescale_image_webp(image_object, base_width=1020):
-    image_object = Image.open(image_object)
+    image_object = ImageOps.exif_transpose(Image.open(image_object))
     wpercent = (base_width / float(image_object.size[0]))
     hsize = int((float(image_object.size[1]) * float(wpercent)))
     img = image_object.resize((base_width, hsize), Image.LANCZOS)
@@ -86,6 +87,7 @@ def strip_image_meta(image_object, file_format):
             image_object.save(im_io, file_format)
         return im_io
 
+    image_object = ImageOps.exif_transpose(image_object)
     data = list(image_object.getdata())
     image_without_exif = Image.new(image_object.mode, image_object.size)
     image_without_exif.putdata(data)
@@ -113,15 +115,16 @@ def handle_image(request, image_object, filetype):
     except Exception:
         return None
 
+    # the format is what the file really is, not what its name claims
     file_format = None
-    if filetype == '.jpeg' or filetype == '.jpg':
-        file_format = 'JPEG'
-    elif filetype == '.png':
-        file_format = 'PNG'
-    elif filetype == '.webp':
-        file_format = 'WEBP'
-    elif filetype == '.gif':
-        file_format = 'GIF'
+    try:
+        with Image.open(image_object) as img:
+            actual = img.format
+        image_object.seek(0)
+    except Exception:
+        return None
+    if actual in ('JPEG', 'PNG', 'WEBP', 'GIF'):
+        file_format = actual
 
     if not file_format:
         return image_object
