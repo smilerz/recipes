@@ -72,7 +72,7 @@ from cookbook.connectors.connector_manager import ConnectorManager, ActionType
 from cookbook.forms import ImportForm, ImportExportBase
 from cookbook.helper import recipe_url_import as helper
 from cookbook.helper.HelperFunctions import str2bool, safe_request
-from cookbook.helper.ai_helper import can_perform_ai_request, AiCallbackHandler
+from cookbook.helper.ai_helper import can_perform_ai_request, apply_api_base, AiCallbackHandler
 from cookbook.helper.batch_edit_helper import add_to_relation, invalid_id_response, remove_from_relation, remove_all_from_relation, set_relation, users_in_space
 from cookbook.helper.food_availability_helper import (
     _is_available, annotate_food_inventory, annotate_food_substitute_availability, compute_substitute_flags, request_household,
@@ -88,7 +88,7 @@ from cookbook.helper.permission_helper import (CustomIsAdmin, CustomIsOwner, Cus
                                                above_space_limit,
                                                group_required, has_group_permission, is_space_owner,
                                                switch_user_active_space, CustomAiProviderPermission, IsCreateDRF, CustomIsOwnerDestroyOnly, CustomIsHousehold,
-                                               get_household_user_ids, visible_recipes_q, can_view_meal_plan)
+                                               get_household_user_ids, visible_recipes_q, can_view_meal_plan, can_view_recipe)
 from cookbook.helper.recipe_search import RecipeSearch
 from cookbook.helper.recipe_url_import import clean_dict, get_from_youtube_scraper, get_images_from_soup
 from cookbook.helper.shopping_helper import RecipeShoppingEditor
@@ -133,7 +133,7 @@ from cookbook.serializer import (AccessTokenRotateSerializer, AccessTokenSeriali
 from cookbook.version_info import TANDOOR_VERSION
 from cookbook.views.import_export import get_integration
 from recipes import settings
-from recipes.settings import DRF_THROTTLE_RECIPE_URL_IMPORT, FDC_API_KEY, AI_RATELIMIT, AI_ALLOWED_URLS
+from recipes.settings import DRF_THROTTLE_RECIPE_URL_IMPORT, FDC_API_KEY, AI_RATELIMIT
 
 DateExample = OpenApiExample('Date Format', value='1972-12-05', request_only=True)
 BeforeDateExample = OpenApiExample('Before Date Format', value='-1972-12-05', request_only=True)
@@ -1983,10 +1983,7 @@ class FoodViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixing):
                     'response_format': {"type": "json_object"},
                     'messages': messages,
                 }
-                if ai_provider.url:
-                    if ai_provider.url not in AI_ALLOWED_URLS:
-                        raise Exception(f'AI provider URL not allowed: {ai_provider.url}')
-                    ai_request['api_base'] = ai_provider.url
+                apply_api_base(ai_request, ai_provider)
                 ai_response = completion(**ai_request)
 
                 response_text = ai_response.choices[0].message.content
@@ -2926,10 +2923,7 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
                     'response_format': {"type": "json_object"},
                     'messages': messages,
                 }
-                if ai_provider.url:
-                    if ai_provider.url not in AI_ALLOWED_URLS:
-                        raise Exception(f'AI provider URL not allowed: {ai_provider.url}')
-                    ai_request['api_base'] = ai_provider.url
+                apply_api_base(ai_request, ai_provider)
                 ai_response = completion(**ai_request)
 
                 response_text = ai_response.choices[0].message.content
@@ -3975,10 +3969,7 @@ class AiImportView(APIView):
                     'response_format': {"type": "json_object"},
                     'messages': messages,
                 }
-                if ai_provider.url:
-                    if ai_provider.url not in AI_ALLOWED_URLS:
-                        raise Exception(f'AI provider URL not allowed: {ai_provider.url}')
-                    ai_request['api_base'] = ai_provider.url
+                apply_api_base(ai_request, ai_provider)
                 ai_response = completion(**ai_request)
             except LitellmTimeout:
                 response = {
@@ -4089,10 +4080,7 @@ class AiStepSortView(APIView):
                     'response_format': {"type": "json_object"},
                     'messages': messages,
                 }
-                if ai_provider.url:
-                    if ai_provider.url not in AI_ALLOWED_URLS:
-                        raise Exception(f'AI provider URL not allowed: {ai_provider.url}')
-                    ai_request['api_base'] = ai_provider.url
+                apply_api_base(ai_request, ai_provider)
                 ai_response = completion(**ai_request)
 
                 response_text = ai_response.choices[0].message.content
@@ -4635,6 +4623,9 @@ def share_link(request, pk):
         for permission in [CustomRecipePermission()]:
             if not permission.has_object_permission(request, share_link, recipe):
                 raise PermissionDenied()
+        # holding a share link opens a recipe to read, it does not make the holder one who may hand out links to it
+        if not can_view_recipe(request.user, recipe):
+            raise PermissionDenied()
 
         link = ShareLink.objects.create(recipe=recipe, created_by=request.user, space=request.space)
         return JsonResponse({'pk': pk, 'share': link.uuid,

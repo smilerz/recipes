@@ -99,8 +99,16 @@ def strip_image_meta(image_object, file_format):
 # TODO also add env variable to define which images sizes should be compressed
 # filetype argument can not be optional, otherwise this function will treat all images as if they were a jpeg
 # Because it's no longer optional, no reason to return it
+# a 24 megapixel photo is the largest taken in without a rescale that can exhaust memory (about 100 MB decoded)
+MAX_IMAGE_PIXELS = 24_000_000
+
+
 def handle_image(request, image_object, filetype):
     try:
+        with Image.open(image_object) as img:
+            if img.width * img.height > MAX_IMAGE_PIXELS:
+                return None
+        image_object.seek(0)
         Image.open(image_object).verify()
     except Exception:
         return None

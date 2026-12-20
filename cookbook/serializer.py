@@ -1,6 +1,7 @@
 import traceback
 import uuid
 from datetime import timedelta
+from urllib.parse import urlparse
 from decimal import Decimal
 from gettext import gettext as _
 from html import escape
@@ -456,6 +457,15 @@ class UserFileViewSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'file', 'file_download', 'file_size_kb', 'preview', 'crop_data', 'created_by', 'created_at')
 
 
+def clear_secrets_when_url_changes(instance, validated_data, secret_fields):
+    """A stored credential must not follow a changed address: unless a new one is sent along, the old one is cleared."""
+    if instance is not None and 'url' in validated_data and validated_data['url'] != instance.url:
+        for name in secret_fields:
+            if name not in validated_data:
+                validated_data[name] = '' if not instance._meta.get_field(name).null else None
+    return validated_data
+
+
 class AiProviderSerializer(serializers.ModelSerializer):
     api_key = serializers.CharField(required=False, write_only=True)
 
@@ -466,6 +476,7 @@ class AiProviderSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         validated_data = self.handle_global_space_logic(validated_data, instance=instance)
+        validated_data = clear_secrets_when_url_changes(instance, validated_data, ('api_key',))
         return super().update(instance, validated_data)
 
     def handle_global_space_logic(self, validated_data, instance=None):
@@ -785,6 +796,9 @@ class ConnectorConfigSerializer(SpacedModelSerializer):
         validated_data['created_by'] = self.context['request'].user
         return super().create(validated_data)
 
+    def update(self, instance, validated_data):
+        return super().update(instance, clear_secrets_when_url_changes(instance, validated_data, ('token',)))
+
     class Meta:
         model = ConnectorConfig
         fields = (
@@ -805,6 +819,9 @@ class StorageSerializer(WritableNestedModelSerializer, SpacedModelSerializer):
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
         return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        return super().update(instance, clear_secrets_when_url_changes(instance, validated_data, ('password', 'token')))
 
     class Meta:
         model = Storage
@@ -1567,8 +1584,14 @@ class RecipeSerializer(PrimaryRecipeImageMixin, RecipeBaseSerializer):
             'internal', 'show_ingredient_overview', 'nutrition', 'properties', 'food_properties', 'servings', 'file_path', 'servings_text', 'diameter', 'diameter_text', 'rating',
             'last_cooked', 'private', 'shared'
         )
-        read_only_fields = ['image', 'images', 'created_by', 'created_at', 'food_properties']
+        read_only_fields = ['image', 'images', 'created_by', 'created_at', 'food_properties', 'file_path']
         extra_kwargs = {'servings': {'min_value': 1}}
+
+    def validate_source_url(self, value):
+        # the address is shown as a link, so only web addresses are kept (no javascript:, data: or file:)
+        if value and urlparse(value).scheme.lower() not in ('http', 'https'):
+            raise serializers.ValidationError(_('The source URL has to be a web address (http or https).'))
+        return value
 
     def validate(self, data):
         # the limit keeps a space from getting more recipes, it must not stop it from working on the ones it has

@@ -4678,7 +4678,8 @@ paths:
   /api/invite-link/:
     get:
       operationId: apiInviteLinkList
-      description: logs request counts to redis cache total/per user/
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       parameters:
       - in: query
         name: internal_note
@@ -4741,7 +4742,8 @@ paths:
           description: ''
     post:
       operationId: apiInviteLinkCreate
-      description: logs request counts to redis cache total/per user/
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       tags:
       - api
       requestBody:
@@ -4768,7 +4770,8 @@ paths:
   /api/invite-link/{id}/:
     get:
       operationId: apiInviteLinkRetrieve
-      description: logs request counts to redis cache total/per user/
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       parameters:
       - in: path
         name: id
@@ -4789,7 +4792,8 @@ paths:
           description: ''
     put:
       operationId: apiInviteLinkUpdate
-      description: logs request counts to redis cache total/per user/
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       parameters:
       - in: path
         name: id
@@ -4822,7 +4826,8 @@ paths:
           description: ''
     patch:
       operationId: apiInviteLinkPartialUpdate
-      description: logs request counts to redis cache total/per user/
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       parameters:
       - in: path
         name: id
@@ -4854,7 +4859,8 @@ paths:
           description: ''
     delete:
       operationId: apiInviteLinkDestroy
-      description: logs request counts to redis cache total/per user/
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       parameters:
       - in: path
         name: id
@@ -17080,7 +17086,7 @@ components:
           minimum: 1
         file_path:
           type: string
-          maxLength: 512
+          readOnly: true
         servings_text:
           type: string
           maxLength: 32
@@ -18225,7 +18231,7 @@ components:
           minimum: 1
         file_path:
           type: string
-          maxLength: 512
+          readOnly: true
         servings_text:
           type: string
           maxLength: 32
@@ -18255,6 +18261,7 @@ components:
       required:
       - created_at
       - created_by
+      - file_path
       - food_properties
       - image
       - image_crop_data
