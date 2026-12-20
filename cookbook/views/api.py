@@ -29,7 +29,7 @@ from django.core.exceptions import FieldError, ValidationError
 from django.core.files import File
 from django.core.files.base import ContentFile
 from django.db import DEFAULT_DB_ALIAS, transaction
-from django.db.models import Case, Count, DateField, Exists, F, OuterRef, ProtectedError, Q, Subquery, Value, When, QuerySet
+from django.db.models import Case, Count, DateField, Exists, F, Min, OuterRef, ProtectedError, Q, Subquery, Sum, Value, When, QuerySet
 from django.db.models import IntegerField as DjangoIntegerField
 from django.db.models import Prefetch
 from django.db.models.fields import BooleanField
@@ -106,7 +106,7 @@ from cookbook.serializer import (AccessTokenRotateSerializer, AccessTokenSeriali
                                  BookmarkletImportListSerializer, BookmarkletImportSerializer,
                                  CookLogSerializer, CustomFilterSerializer, DeleteSummarySerializer,
                                  ExportLogSerializer, FoodInheritFieldSerializer, FoodSerializer,
-                                 FoodSimpleSerializer, FoodStatsSerializer, UnitStatsSerializer,
+                                 FoodSimpleSerializer, FoodStatsSerializer, InventoryEntryGroupSerializer, UnitStatsSerializer,
                                  KeywordStatsSerializer, AutomationStatsSerializer, RecipeStatsSerializer, GroupSerializer,
                                  ImportLogSerializer, IngredientSerializer, IngredientSimpleSerializer,
                                  InviteLinkSerializer, KeywordSerializer, MealPlanSerializer, MealTypeSerializer,
@@ -1237,6 +1237,38 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
                 )
                 created += 1
         return Response({'created': created})
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(name='food_ids', description='only these foods (repeatable)', type={'type': 'array', 'items': {'type': 'integer'}}, explode=True),
+            OpenApiParameter(name='exclude_food_ids', description='all but these foods (repeatable)', type={'type': 'array', 'items': {'type': 'integer'}}, explode=True),
+            OpenApiParameter(name='include_children', description='food_ids also takes in every descendant of those foods', type=bool),
+        ],
+        responses=InventoryEntryGroupSerializer(many=True))
+    @decorators.action(detail=False, methods=['GET'], serializer_class=InventoryEntryGroupSerializer)
+    def grouped(self, request):
+        """The household's lots as one row per food and unit (a lot with no unit is a unit of its own), the sum of the amounts, the number of
+        lots and the earliest expiry. A page holds whole groups, so a group is never cut in two; the order is by food name then unit."""
+        household = getattr(request.user_space, 'household', None)
+        lots = InventoryEntry.objects.filter(
+            space=request.space, inventory_location__household=household, amount__gt=0, food__isnull=False) if household is not None else InventoryEntry.objects.none()
+        lots = self._filter_by_food(lots)
+        try:
+            excluded = [int(i) for i in request.query_params.getlist('exclude_food_ids')]
+        except ValueError:
+            raise DRFValidationError({'exclude_food_ids': _('Food ids must be numbers.')})
+        if excluded:
+            lots = lots.exclude(food_id__in=excluded)
+
+        groups = lots.values('food_id', 'unit_id').annotate(
+            amount_sum=Sum('amount'), lots=Count('id'), earliest=Min('expires'),
+        ).order_by(Lower('food__name'), F('unit__name').asc(nulls_first=True), 'food_id', 'unit_id')
+
+        page = self.paginate_queryset(groups)
+        foods = Food.objects.in_bulk([g['food_id'] for g in page])
+        units = Unit.objects.in_bulk([g['unit_id'] for g in page if g['unit_id'] is not None])
+        rows = [{'food': foods[g['food_id']], 'unit': units.get(g['unit_id']), 'amount': g['amount_sum'], 'lot_count': g['lots'], 'earliest_expires': g['earliest']} for g in page]
+        return self.get_paginated_response(InventoryEntryGroupSerializer(rows, many=True, context=self.get_serializer_context()).data)
 
     @extend_schema(request=DrawDownSerializer, responses=None)
     @decorators.action(detail=False, methods=['POST'], serializer_class=DrawDownSerializer)

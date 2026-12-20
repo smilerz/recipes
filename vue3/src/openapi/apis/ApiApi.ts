@@ -69,6 +69,7 @@ import type {
   PaginatedHouseholdList,
   PaginatedImportLogList,
   PaginatedIngredientList,
+  PaginatedInventoryEntryGroupList,
   PaginatedInventoryEntryList,
   PaginatedInventoryLocationList,
   PaginatedInventoryLogList,
@@ -296,6 +297,8 @@ import {
     PaginatedImportLogListToJSON,
     PaginatedIngredientListFromJSON,
     PaginatedIngredientListToJSON,
+    PaginatedInventoryEntryGroupListFromJSON,
+    PaginatedInventoryEntryGroupListToJSON,
     PaginatedInventoryEntryListFromJSON,
     PaginatedInventoryEntryListToJSON,
     PaginatedInventoryLocationListFromJSON,
@@ -1109,6 +1112,14 @@ export interface ApiInventoryEntryDestroyRequest {
 
 export interface ApiInventoryEntryDrawDownCreateRequest {
     drawDown: DrawDown;
+}
+
+export interface ApiInventoryEntryGroupedListRequest {
+    excludeFoodIds?: Array<number>;
+    foodIds?: Array<number>;
+    includeChildren?: boolean;
+    page?: number;
+    pageSize?: number;
 }
 
 export interface ApiInventoryEntryListRequest {
@@ -8085,6 +8096,59 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiInventoryEntryDrawDownCreate(requestParameters: ApiInventoryEntryDrawDownCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.apiInventoryEntryDrawDownCreateRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     * The household\'s lots as one row per food and unit (a lot with no unit is a unit of its own), the sum of the amounts, the number of lots and the earliest expiry. A page holds whole groups, so a group is never cut in two; the order is by food name then unit.
+     */
+    async apiInventoryEntryGroupedListRaw(requestParameters: ApiInventoryEntryGroupedListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PaginatedInventoryEntryGroupList>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['excludeFoodIds'] != null) {
+            queryParameters['exclude_food_ids'] = requestParameters['excludeFoodIds'];
+        }
+
+        if (requestParameters['foodIds'] != null) {
+            queryParameters['food_ids'] = requestParameters['foodIds'];
+        }
+
+        if (requestParameters['includeChildren'] != null) {
+            queryParameters['include_children'] = requestParameters['includeChildren'];
+        }
+
+        if (requestParameters['page'] != null) {
+            queryParameters['page'] = requestParameters['page'];
+        }
+
+        if (requestParameters['pageSize'] != null) {
+            queryParameters['page_size'] = requestParameters['pageSize'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/inventory-entry/grouped/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => PaginatedInventoryEntryGroupListFromJSON(jsonValue));
+    }
+
+    /**
+     * The household\'s lots as one row per food and unit (a lot with no unit is a unit of its own), the sum of the amounts, the number of lots and the earliest expiry. A page holds whole groups, so a group is never cut in two; the order is by food name then unit.
+     */
+    async apiInventoryEntryGroupedList(requestParameters: ApiInventoryEntryGroupedListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PaginatedInventoryEntryGroupList> {
+        const response = await this.apiInventoryEntryGroupedListRaw(requestParameters, initOverrides);
+        return await response.value();
     }
 
     /**
