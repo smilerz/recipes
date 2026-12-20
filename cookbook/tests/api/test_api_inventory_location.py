@@ -5,7 +5,7 @@ from django.contrib import auth
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import UserSpace
+from cookbook.models import InventoryLocation, UserSpace
 from cookbook.tests.factories import HouseholdFactory, InventoryLocationFactory
 
 LIST_URL = 'api:inventorylocation-list'
@@ -51,3 +51,106 @@ def test_list_is_deterministically_ordered_by_name(u1_s1, space_1):
 
     assert len(names) >= 3
     assert names == sorted(names, key=str.lower)
+
+
+# A household's locations belong to that household: reading them is already limited to it (see test_api_upstream_scoping), and so is writing them.
+DETAIL_URL = 'api:inventorylocation-detail'
+
+
+def household_data(household):
+    return {'id': household.pk, 'name': household.name}
+
+
+def own_and_other_household(client, space):
+    mine = household_of(client, space)
+    with scopes_disabled():
+        theirs = HouseholdFactory(space=space)
+    return mine, theirs
+
+
+@pytest.mark.django_db
+def test_a_location_can_be_created_in_the_users_own_household(u1_s1, space_1):
+    mine, _ = own_and_other_household(u1_s1, space_1)
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'Cellar', 'is_freezer': False, 'household': household_data(mine)}, content_type='application/json')
+
+    assert r.status_code == 201, r.content
+    assert json.loads(r.content)['household']['id'] == mine.pk
+
+
+@pytest.mark.django_db
+def test_a_location_cannot_be_created_in_another_household(u1_s1, space_1):
+    _, theirs = own_and_other_household(u1_s1, space_1)
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'Sneaky', 'is_freezer': False, 'household': household_data(theirs)}, content_type='application/json')
+
+    assert r.status_code == 400, r.content
+    with scopes_disabled():
+        assert not InventoryLocation.objects.filter(name='Sneaky').exists()
+
+
+@pytest.mark.django_db
+def test_a_location_cannot_be_created_by_a_user_without_a_household(u1_s1, space_1):
+    with scopes_disabled():
+        theirs = HouseholdFactory(space=space_1)
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'Sneaky', 'is_freezer': False, 'household': household_data(theirs)}, content_type='application/json')
+
+    assert r.status_code == 400, r.content
+    with scopes_disabled():
+        assert not InventoryLocation.objects.filter(name='Sneaky').exists()
+
+
+@pytest.mark.django_db
+def test_a_location_cannot_be_moved_to_another_household(u1_s1, space_1):
+    mine, theirs = own_and_other_household(u1_s1, space_1)
+    with scopes_disabled():
+        location = InventoryLocationFactory(space=space_1, household=mine)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[location.pk]), {'household': household_data(theirs)}, content_type='application/json')
+
+    assert r.status_code == 400, r.content
+    with scopes_disabled():
+        location.refresh_from_db()
+        assert location.household_id == mine.pk
+
+
+@pytest.mark.django_db
+def test_a_location_of_the_users_own_household_can_be_renamed(u1_s1, space_1):
+    mine, _ = own_and_other_household(u1_s1, space_1)
+    with scopes_disabled():
+        location = InventoryLocationFactory(space=space_1, household=mine, name='Old')
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[location.pk]), {'name': 'New'}, content_type='application/json')
+
+    assert r.status_code == 200, r.content
+    with scopes_disabled():
+        location.refresh_from_db()
+        assert location.name == 'New'
+
+
+@pytest.mark.django_db
+def test_a_location_of_another_household_cannot_be_renamed(u1_s1, space_1):
+    _, theirs = own_and_other_household(u1_s1, space_1)
+    with scopes_disabled():
+        location = InventoryLocationFactory(space=space_1, household=theirs, name='Theirs')
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[location.pk]), {'name': 'Mine now'}, content_type='application/json')
+
+    assert r.status_code == 404
+    with scopes_disabled():
+        location.refresh_from_db()
+        assert location.name == 'Theirs'
+
+
+@pytest.mark.django_db
+def test_a_location_of_another_household_cannot_be_deleted(u1_s1, space_1):
+    _, theirs = own_and_other_household(u1_s1, space_1)
+    with scopes_disabled():
+        location = InventoryLocationFactory(space=space_1, household=theirs)
+
+    r = u1_s1.delete(reverse(DETAIL_URL, args=[location.pk]))
+
+    assert r.status_code == 404
+    with scopes_disabled():
+        assert InventoryLocation.objects.filter(pk=location.pk).exists()

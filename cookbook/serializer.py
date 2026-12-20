@@ -2250,6 +2250,16 @@ class AutomationSerializer(serializers.ModelSerializer):
 class InventoryLocationSerializer(UniqueFieldsMixin, SpacedModelSerializer, WritableNestedModelSerializer):
     household = HouseholdSerializer()
 
+    def validate(self, attrs):
+        """A household's locations belong to that household: a location is only created in, or moved to, the household of the user making the request
+        (a household given without an id would be created on the spot, and is no more the user's own)."""
+        data = self.initial_data.get('household') if hasattr(self, 'initial_data') else None
+        if data is not None:
+            own = getattr(self.context['request'].user_space, 'household_id', None)
+            if own is None or str(data.get('id')) != str(own):
+                raise serializers.ValidationError({'household': _('A location can only belong to your own household.')})
+        return super().validate(attrs)
+
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
         validated_data['space'] = self.context['request'].space
