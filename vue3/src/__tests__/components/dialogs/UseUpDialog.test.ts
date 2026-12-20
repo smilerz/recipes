@@ -70,7 +70,7 @@ function clickSave() {
 }
 
 async function openWith(lots: any[]) {
-    apiMock.apiInventoryEntryList.mockResolvedValue({results: lots})
+    serveGroups(lots)
     apiMock.apiCookLogList.mockResolvedValue({results: []})  // default: no recents (floor)
     const wrapper = mountDialog()
     void (wrapper.vm as any).open()
@@ -194,10 +194,10 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
     })
 
     it('UU-08: open({foodIds}) scopes rows to that recipe (no whole-pantry, no CookLog fetch)', async () => {
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: [
+        serveGroups([
             {food: MILK, unit: GAL, amount: 1},
             {food: BUTTER, unit: null, amount: 1},
-        ]})
+        ])
         const wrapper = mountDialog()
         void (wrapper.vm as any).open({foodIds: [1], title: 'Use up: Pancakes'})
         await flushPromises()
@@ -209,10 +209,10 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
     })
 
     it('UU-09: default open groups recently-cooked foods under the recipe; the rest go behind the expander', async () => {
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: [
+        serveGroups([
             {food: MILK, unit: GAL, amount: 1},    // used in Pancakes
             {food: BUTTER, unit: null, amount: 1}, // not cooked -> behind the expander
-        ]})
+        ])
         apiMock.apiCookLogList.mockResolvedValue({results: [{recipe: 10, recipeName: 'Pancakes'}]})
         apiMock.apiRecipeRetrieve.mockResolvedValue({id: 10, name: 'Pancakes', steps: [{ingredients: [{food: {id: 1}}]}]})
 
@@ -238,7 +238,7 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
     })
 
     it('UU-11: recipe-scoped empty state is "none of this recipe\'s ingredients" not "pantry empty"', async () => {
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: [{food: MILK, unit: GAL, amount: 1}]})
+        serveGroups([{food: MILK, unit: GAL, amount: 1}])
         const wrapper = mountDialog()
         void (wrapper.vm as any).open({foodIds: [999], title: 'Use up: X'})  // no pantry food matches
         await flushPromises()
@@ -250,15 +250,15 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
     it('UU-13: includes an on-hand substitute for a recipe food that is not itself on hand, labeled', async () => {
         const MARGARINE = {id: 3, name: 'Margarine'}
         apiMock.apiFoodRetrieve.mockResolvedValue({id: 2, name: 'Butter', availableSubstitutes: [MARGARINE]})
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: [
+        serveGroups([
             {food: MARGARINE, unit: null, amount: 1},
-        ]})
+        ])
         const wrapper = mountDialog()
         void (wrapper.vm as any).open({foodIds: [2], title: 'Use up: Toast'})
         await flushPromises()
 
         expect(apiMock.apiFoodRetrieve).toHaveBeenCalledWith({id: 2})
-        const call = apiMock.apiInventoryEntryList.mock.calls[0][0]
+        const call = apiMock.apiInventoryEntryGroupedList.mock.calls[0][0]
         expect(call.foodIds).toEqual(expect.arrayContaining([2, 3]))
 
         const rows = (wrapper.vm as any).rows
@@ -270,10 +270,10 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
     it('UU-14: an unmocked/failed food lookup degrades to exact-match only, no crash', async () => {
         // apiFoodRetrieve is left on its default (rejecting) mock - mirrors UU-08's setup, proving
         // the substitute lookup is best-effort and never blocks the existing exact-match path.
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: [
+        serveGroups([
             {food: MILK, unit: GAL, amount: 1},
             {food: BUTTER, unit: null, amount: 1},
-        ]})
+        ])
         const wrapper = mountDialog()
         void (wrapper.vm as any).open({foodIds: [1], title: 'Use up: Pancakes'})
         await flushPromises()
@@ -291,11 +291,11 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
         const RUM2 = {id: 12, name: 'Mount Gay'}
         const RUM3 = {id: 13, name: 'Appleton'}
         apiMock.apiFoodRetrieve.mockResolvedValue({id: 10, name: 'Aged Rum', availableSubstitutes: [RUM1, RUM2, RUM3]})
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: [
+        serveGroups([
             {food: RUM1, unit: null, amount: 1},
             {food: RUM2, unit: null, amount: 1},
             {food: RUM3, unit: null, amount: 1},
-        ]})
+        ])
         const wrapper = mountDialog()
         void (wrapper.vm as any).open({foodIds: [10], title: 'Use up: Cocktail'})
         await flushPromises()
@@ -318,10 +318,10 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
     })
 
     it('UU-12: sections put the rest behind a collapsed expander, revealed by showAll', async () => {
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: [
+        serveGroups([
             {food: MILK, unit: GAL, amount: 1},    // recent
             {food: BUTTER, unit: null, amount: 1}, // rest
-        ]})
+        ])
         apiMock.apiCookLogList.mockResolvedValue({results: [{recipe: 10, recipeName: 'Pancakes'}]})
         apiMock.apiRecipeRetrieve.mockResolvedValue({id: 10, name: 'Pancakes', steps: [{ingredients: [{food: {id: 1}}]}]})
 
@@ -352,7 +352,7 @@ describe('UseUpDialog lookback period', () => {
     }
 
     async function openPantry() {
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: [LOT]})
+        serveGroups([LOT])
         apiMock.apiCookLogList.mockResolvedValue({results: []})
         const wrapper = mountDialog()
         void (wrapper.vm as any).open()
@@ -388,7 +388,7 @@ describe('UseUpDialog lookback period', () => {
     })
 
     it('UP-03: looks back over the period chosen on this device', async () => {
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: [LOT]})
+        serveGroups([LOT])
         apiMock.apiCookLogList.mockResolvedValue({results: []})
         const wrapper = mountDialog()
         useUserPreferenceStore().deviceSettings.pantry_useUpLookbackDays = 90
@@ -399,7 +399,7 @@ describe('UseUpDialog lookback period', () => {
     })
 
     it('UP-04: seeds "Recently cooked" from up to 10 distinct recipes', async () => {
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: [LOT]})
+        serveGroups([LOT])
         apiMock.apiCookLogList.mockResolvedValue({results: Array.from({length: 12}, (_, i) => ({recipe: i + 1, recipeName: `Recipe ${i + 1}`}))})
         apiMock.apiRecipeRetrieve.mockImplementation(async ({id}: any) => ({id, name: `Recipe ${id}`, steps: [{ingredients: [{food: {id: 1}}]}]}))
         const wrapper = mountDialog()
@@ -415,7 +415,7 @@ describe('UseUpDialog lookback period', () => {
         expect(pantry.findComponent({name: 'LookbackPeriodSelect'}).exists()).toBe(true)
 
         document.body.innerHTML = ''
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: [LOT]})
+        serveGroups([LOT])
         const scoped = mountDialog()
         void (scoped.vm as any).open({foodIds: [1], title: 'Pancakes'})
         await flushPromises()
@@ -555,5 +555,127 @@ describe('UseUpDialog — visible, overridable add-to-shopping', () => {
         await flushPromises()
 
         expect(addMessageMock.mock.calls[0][0]).toBe('info')
+    })
+})
+
+
+/**
+ * What the dialog is served: the pantry as one row per (food, unit) with the whole amount, from the server's grouped endpoint, which filters by
+ * `foodIds` / `excludeFoodIds` and pages. `cap` is the most rows a page can hold, whatever size the caller asked for.
+ */
+function serveGroups(groups: any[], cap = 200) {
+    apiMock.apiInventoryEntryGroupedList.mockImplementation(async (p: any = {}) => {
+        let matching = groups
+        if (p.foodIds) matching = matching.filter(g => p.foodIds.includes(g.food.id))
+        if (p.excludeFoodIds) matching = matching.filter(g => !p.excludeFoodIds.includes(g.food.id))
+        const size = Math.min(p.pageSize ?? 50, cap)
+        const page = p.page ?? 1
+        return {count: matching.length, results: matching.slice((page - 1) * size, page * size)}
+    })
+}
+
+const group = (food: any, unit: any, amount: number, lotCount = 1) => ({food, unit, amount, lotCount, earliestExpires: null})
+
+describe('UseUpDialog reads whole (food, unit) groups from the server', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        addMessageMock.mockClear()
+        addErrorMock.mockClear()
+        confirmMock.mockReset()
+        document.body.innerHTML = ''
+        apiMock.apiCookLogList.mockResolvedValue({results: []})
+    })
+
+    it('a recipe asks for its foods\' groups, not for lots, and shows the whole amount of a group', async () => {
+        serveGroups([group(MILK, GAL, 8, 5)])
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open({foodIds: [1], title: 'Use up: Pancakes'})
+        await flushPromises()
+
+        expect(apiMock.apiInventoryEntryGroupedList.mock.calls[0][0]).toMatchObject({foodIds: [1]})
+        expect(apiMock.apiInventoryEntryList).not.toHaveBeenCalled()
+        expect((wrapper.vm as any).rows[0]).toMatchObject({amount: 8, original: 8})
+    })
+
+    it('a recipe with more groups than one page holds still gets every one of them', async () => {
+        serveGroups([group(MILK, GAL, 1), group(BUTTER, null, 1), group({id: 3, name: 'Egg'}, null, 6)], 2)
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open({foodIds: [1, 2, 3]})
+        await flushPromises()
+
+        expect((wrapper.vm as any).rows.map((r: any) => r.food.id)).toEqual([1, 2, 3])
+        expect(apiMock.apiInventoryEntryGroupedList.mock.calls.map(c => c[0].page)).toEqual([1, 2])
+    })
+
+    it('the pantry takes the recently cooked foods in one call and pages the rest, which leaves those foods out', async () => {
+        serveGroups([group(MILK, GAL, 1), group(BUTTER, null, 1)])
+        apiMock.apiCookLogList.mockResolvedValue({results: [{recipe: 10, recipeName: 'Pancakes'}]})
+        apiMock.apiRecipeRetrieve.mockResolvedValue({id: 10, name: 'Pancakes', steps: [{ingredients: [{food: {id: 1}}]}]})
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+
+        const calls = apiMock.apiInventoryEntryGroupedList.mock.calls.map(c => c[0])
+        expect(calls.find((c: any) => c.foodIds)).toMatchObject({foodIds: [1]})
+        expect(calls.find((c: any) => c.excludeFoodIds)).toMatchObject({excludeFoodIds: [1]})
+        expect((wrapper.vm as any).sections.find((s: any) => s.header === 'Pancakes').rows.map((r: any) => r.food.id)).toEqual([1])
+        expect((wrapper.vm as any).sections.find((s: any) => s.key === 'rest').expandable).toBe(1)
+    })
+
+    it('with nothing cooked recently the pantry is one paged list with nothing left out', async () => {
+        serveGroups([group(MILK, GAL, 1), group(BUTTER, null, 1)])
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+
+        expect(apiMock.apiInventoryEntryGroupedList).toHaveBeenCalledTimes(1)
+        expect(apiMock.apiInventoryEntryGroupedList.mock.calls[0][0].foodIds).toBeUndefined()
+        expect(apiMock.apiInventoryEntryGroupedList.mock.calls[0][0].excludeFoodIds).toBeUndefined()
+        expect((wrapper.vm as any).rows.map((r: any) => r.food.id)).toEqual([1, 2])
+    })
+
+    it('another page of the pantry is asked for by number, and what was changed on the page left is still counted', async () => {
+        serveGroups([1, 2, 3, 4, 5].map(i => group({id: 100 + i, name: `Food ${i}`}, null, 4)), 2)
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+        expect((wrapper.vm as any).restCount).toBe(5)
+        ;(wrapper.vm as any).rows[0].amount = 1
+
+        await (wrapper.vm as any).loadRestPage(2)
+        await flushPromises()
+
+        expect(apiMock.apiInventoryEntryGroupedList.mock.calls.at(-1)![0]).toMatchObject({page: 2})
+        expect((wrapper.vm as any).sections.find((s: any) => s.key === 'all').rows.map((r: any) => r.food.id)).toEqual([103, 104])
+        expect((wrapper.vm as any).changedCount).toBe(1)
+    })
+
+    it('a page visited again keeps what was typed on it', async () => {
+        serveGroups([1, 2, 3].map(i => group({id: 100 + i, name: `Food ${i}`}, null, 4)), 2)
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+        ;(wrapper.vm as any).rows[0].amount = 1
+        await (wrapper.vm as any).loadRestPage(2)
+        await flushPromises()
+        await (wrapper.vm as any).loadRestPage(1)
+        await flushPromises()
+
+        expect((wrapper.vm as any).sections.find((s: any) => s.key === 'all').rows[0].amount).toBe(1)
+    })
+
+    it('saving a group sets the whole food in that unit to the new total, not a part of it', async () => {
+        serveGroups([group(MILK, GAL, 8, 5)])
+        apiMock.apiInventoryEntryDrawDownCreate.mockResolvedValue({})
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+        ;(wrapper.vm as any).rows[0].amount = 3
+        await flushPromises()
+        clickSave()
+        await flushPromises()
+
+        expect(apiMock.apiInventoryEntryDrawDownCreate).toHaveBeenCalledWith({drawDown: {items: [{food: 1, amount: 3, unit: 7, newUnit: null}]}})
     })
 })

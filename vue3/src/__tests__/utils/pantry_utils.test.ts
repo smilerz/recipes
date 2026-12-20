@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {describe, it, expect, beforeEach, afterEach} from 'vitest'
 import {DateTime, Settings} from 'luxon'
-import {expiryStatus, expiryColor, expiryDateLabel, pantryGroup, EXPIRING_SOON_DAYS, shelfLifeToDays, shelfLifeFromDays, isoDateToApiDate, stockUpRowFromFood, stockUpRowsFromEntries, stockUpItemsFromRows, useUpItemsFromRows, groupInventoryByFoodUnit, groupUseUpBySubstituteSlot, distinctRecentRecipes, foodRecipeUsageMap, recipeFoodIds, partitionUseUpRows, groupUseUpRowsByRecipe, pantryJarState, EXPIRY_PRESET_DAYS, formatShelfLifeDuration, daysFromNow, suggestedExpiryForNewLot, inventoryListParams, apiDateToLocalNoon, expiryPatchValue} from '@/utils/pantry_utils'
+import {expiryStatus, expiryColor, expiryDateLabel, pantryGroup, EXPIRING_SOON_DAYS, shelfLifeToDays, shelfLifeFromDays, isoDateToApiDate, stockUpRowFromFood, stockUpRowsFromEntries, stockUpItemsFromRows, useUpItemsFromRows, groupUseUpBySubstituteSlot, distinctRecentRecipes, foodRecipeUsageMap, recipeFoodIds, partitionUseUpRows, groupUseUpRowsByRecipe, pantryJarState, EXPIRY_PRESET_DAYS, formatShelfLifeDuration, daysFromNow, suggestedExpiryForNewLot, inventoryListParams, apiDateToLocalNoon, expiryPatchValue} from '@/utils/pantry_utils'
 
 const NOW = new Date('2026-07-15T12:00:00')
 const day = (iso: string) => new Date(iso)
@@ -375,36 +375,6 @@ describe('useUpItemsFromRows', () => {
 
     it('skips rows with neither amount nor unit change', () => {
         expect(useUpItemsFromRows([{food: {id: 1}, unit: gal, newUnit: null, amount: 1, original: 1}])).toEqual([])
-    })
-})
-
-describe('groupInventoryByFoodUnit', () => {
-    const gal = {id: 7, name: 'gallon'}
-    const cup = {id: 8, name: 'cup'}
-    const milk = {id: 1, name: 'Milk'}
-    const butter = {id: 2, name: 'Butter'}
-    const lot = (food: any, unit: any, amount: number) => ({food, unit, amount} as any)
-
-    it('one row per (food, unit), summing lots that share both', () => {
-        const rows = groupInventoryByFoodUnit([lot(milk, gal, 1), lot(milk, gal, 2), lot(butter, null, 1)])
-        expect(rows).toHaveLength(2)
-        expect(rows[0]).toMatchObject({amount: 3, original: 3, unit: gal})
-        expect(rows[1]).toMatchObject({amount: 1, unit: null})
-    })
-
-    it('does NOT merge different units of one food (regression: gallon + cup is not "3 gallon")', () => {
-        const rows = groupInventoryByFoodUnit([lot(milk, gal, 1), lot(milk, cup, 2)])
-        expect(rows).toHaveLength(2)
-        expect(rows.map(r => [r.amount, r.unit])).toEqual([[1, gal], [2, cup]])
-    })
-
-    it('skips zeroed and food-less lots', () => {
-        const rows = groupInventoryByFoodUnit([lot(milk, gal, 0), lot(null, gal, 2)])
-        expect(rows).toHaveLength(0)
-    })
-
-    it('skips lots whose amount does not parse (NaN never seeds a row)', () => {
-        expect(groupInventoryByFoodUnit([lot(milk, gal, 'not-a-number' as any)])).toHaveLength(0)
     })
 })
 
