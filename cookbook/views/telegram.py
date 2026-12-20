@@ -1,19 +1,27 @@
 import json
 import traceback
 
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
 
 from cookbook.helper.ingredient_parser import IngredientParser
 from cookbook.helper.HelperFunctions import safe_request
-from cookbook.helper.permission_helper import group_required
+from cookbook.helper.permission_helper import group_required, has_group_permission
 from cookbook.models import ShoppingListEntry, TelegramBot
+
+
+def _own_bot(request, pk):
+    """A bot holds a token and a webhook secret: only the user who created it, or an admin of the space, may set it up or remove it."""
+    bot = get_object_or_404(TelegramBot, pk=pk, space=request.space)
+    if bot.created_by_id != request.user.id and not has_group_permission(request.user, ['admin']):
+        raise Http404()
+    return bot
 
 
 @group_required('user')
 def setup_bot(request, pk):
-    bot = get_object_or_404(TelegramBot, pk=pk, space=request.space)
+    bot = _own_bot(request, pk)
 
     hook_url = f'{request.build_absolute_uri("/")}telegram/hook/{bot.webhook_token}/'
 
@@ -26,7 +34,7 @@ def setup_bot(request, pk):
 
 @group_required('user')
 def remove_bot(request, pk):
-    bot = get_object_or_404(TelegramBot, pk=pk, space=request.space)
+    bot = _own_bot(request, pk)
 
     remove_response = safe_request('GET', f'https://api.telegram.org/bot{bot.token}/deleteWebhook')
     info_response = safe_request('GET', f'https://api.telegram.org/bot{bot.token}/getWebhookInfo')
