@@ -15068,7 +15068,12 @@ components:
           type: array
           items:
             type: string
+        missing_food_ids:
+          type: array
+          items:
+            type: integer
       required:
+      - missing_food_ids
       - missing_foods
     MealType:
       type: object

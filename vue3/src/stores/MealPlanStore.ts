@@ -278,6 +278,8 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     const prepGaps = ref(new Map<number, string[]>())
     // the dishes from today on and the foods each is missing (plan id -> names), shown beside the prep gaps
     const missingFoods = ref(new Map<number, string[]>())
+    // the same foods by id, in the same order, for acting on them
+    const missingFoodIds = ref(new Map<number, number[]>())
     let prepGapsRun = 0
 
     /** What is on hand against the dishes of these days, asked fresh each time (the pantry changes without the plan). Never an error: without it there is just no cue. */
@@ -311,11 +313,13 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
             if (run === prepGapsRun) {
                 prepGaps.value = findPrepGaps({plans: upcoming, related: relatedCache, planned, today: today.toJSDate(), prepared})
                 missingFoods.value = new Map((readiness?.plans ?? []).filter(entry => entry.id != undefined && entry.missingFoods.length).map((entry): [number, string[]] => [entry.id!, entry.missingFoods]))
+                missingFoodIds.value = new Map((readiness?.plans ?? []).filter(entry => entry.id != undefined && entry.missingFoodIds?.length).map((entry): [number, number[]] => [entry.id!, entry.missingFoodIds]))
             }
         } catch (err) {
             if (run === prepGapsRun) {
                 prepGaps.value = new Map()
                 missingFoods.value = new Map()
+                missingFoodIds.value = new Map()
             }
         }
     }
@@ -386,7 +390,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     //         return JSON.parse(s)
     //     }
     // }
-    return {plans, invalidateCache, currently_updating, planList, loading, prepGaps, missingFoods, refreshPrepGaps, relatedOf, plannedFor, invalidateRecipePlans, upsertRecipePlans, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
+    return {plans, invalidateCache, currently_updating, planList, loading, prepGaps, missingFoods, missingFoodIds, refreshPrepGaps, relatedOf, plannedFor, invalidateRecipePlans, upsertRecipePlans, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
 })
 
 // enable hot reload for store

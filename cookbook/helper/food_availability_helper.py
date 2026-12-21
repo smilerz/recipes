@@ -238,9 +238,9 @@ def resolved_food_ids(food_ids, household, include_makeable=True):
     return set(Food.objects.filter(id__in=food_ids).filter(covered).values_list('id', flat=True))
 
 
-def missing_foods_by_recipe(recipe_ids, household):
-    """Per recipe id, the names of the foods in its own steps the household would have to buy, in alphabetical order.
-    A food a recipe makes is left out: not having it is a preparation to plan, not something to shop for."""
+def missing_food_rows(recipe_ids, household):
+    """Per recipe id, the (name, id) of each food in its own steps the household would have to buy, by name. A food a recipe
+    makes is left out: not having it is a preparation to plan, not something to shop for."""
     from cookbook.models import Recipe
     needed = set(Recipe.objects.filter(
         id__in=recipe_ids, steps__ingredients__food__isnull=False, steps__ingredients__food__recipe__isnull=True,
@@ -249,8 +249,13 @@ def missing_foods_by_recipe(recipe_ids, household):
     missing = {recipe_id: set() for recipe_id in recipe_ids}
     for recipe_id, food_id, name in needed:
         if food_id not in covered:
-            missing[recipe_id].add(name)
-    return {recipe_id: sorted(names) for recipe_id, names in missing.items()}
+            missing[recipe_id].add((name, food_id))
+    return {recipe_id: sorted(rows) for recipe_id, rows in missing.items()}
+
+
+def missing_foods_by_recipe(recipe_ids, household):
+    """Per recipe id, the names of the foods in its own steps the household would have to buy, in alphabetical order."""
+    return {recipe_id: [name for name, _ in rows] for recipe_id, rows in missing_food_rows(recipe_ids, household).items()}
 
 
 def prepared_recipe_ids(recipe_ids, household):

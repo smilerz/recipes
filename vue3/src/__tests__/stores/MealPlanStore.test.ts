@@ -281,6 +281,16 @@ describe('MealPlanStore', () => {
             expect(store.missingFoods.has(11)).toBe(false)
         })
 
+        it('keeps the ids of the missing foods, in the order of their names, beside the names', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+            apiMock.apiMealPlanReadinessRetrieve = vi.fn().mockResolvedValue({plans: [{id: 10, missingFoods: ['Anchovy', 'Zucchini'], missingFoodIds: [7, 3]}], preparedRecipeIds: []})
+
+            await store.refreshPrepGaps()
+
+            expect(store.missingFoodIds.get(10)).toEqual([7, 3])
+        })
+
         it('has no gap for a sub-recipe whose food is on hand', async () => {
             const store = useMealPlanStore()
             store.plans.set(10, dish(10, 2))
