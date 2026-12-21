@@ -3,7 +3,7 @@ import {ApiApi, MealPlan} from "@/openapi";
 import {computed, ref, watch} from "vue";
 import {useStorage} from "@vueuse/core";
 import {DateTime} from "luxon";
-import {findPrepGaps} from "@/utils/mealplan_prep";
+import {findPrepGapSubs, type PrepSub} from "@/utils/mealplan_prep";
 import {ErrorMessageType, MessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {ACTIVE_SPACE_KEY, USER_PREFERENCE_KEY} from "@/utils/signedInStorage";
 import {CacheSpan, FRESH_MS, addSpan, covers, invalidateSpans, isoDay, overlaps, parseCache, pruneToSpans, serializeCache} from "@/utils/meal_plan_cache";
@@ -174,10 +174,10 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     // the dishes on the plan whose sub-recipes are not planned (plan id -> names), shown as a warning on the day list and calendar
     // ---- what recipes are related to, and the plans they already have: asked for once, shared by the warnings and the Prep section
     // a recipe's sub-recipes, asked for once (and a lookup that is still on its way is shared, not asked for again)
-    const relatedCache = new Map<number, {id: number, name: string}[]>()
+    const relatedCache = new Map<number, PrepSub[]>()
     const relatedLookups = new Map<number, Promise<{id: number, name: string}[]>>()
 
-    function relatedOf(recipeId: number): Promise<{id: number, name: string}[]> {
+    function relatedOf(recipeId: number): Promise<PrepSub[]> {
         let lookup = relatedLookups.get(recipeId)
         if (!lookup) {
             lookup = new ApiApi().apiRecipeRelatedList({id: recipeId}).then(list => {
@@ -276,6 +276,8 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     }
 
     const prepGaps = ref(new Map<number, string[]>())
+    // the same gaps as the sub-recipes themselves, for planning them from the warning
+    const prepGapSubs = ref(new Map<number, PrepSub[]>())
     // the dishes from today on and the foods each is missing (plan id -> names), shown beside the prep gaps
     const missingFoods = ref(new Map<number, string[]>())
     // the same foods by id, in the same order, for acting on them
@@ -311,13 +313,15 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
                 planned = [...(await plannedFor(subRecipeIds, today.toJSDate(), lastDay.toJSDate())).values()].flat()
             }
             if (run === prepGapsRun) {
-                prepGaps.value = findPrepGaps({plans: upcoming, related: relatedCache, planned, today: today.toJSDate(), prepared})
+                prepGapSubs.value = findPrepGapSubs({plans: upcoming, related: relatedCache, planned, today: today.toJSDate(), prepared})
+                prepGaps.value = new Map([...prepGapSubs.value].map(([id, subs]): [number, string[]] => [id, subs.map(sub => sub.name)]))
                 missingFoods.value = new Map((readiness?.plans ?? []).filter(entry => entry.id != undefined && entry.missingFoods.length).map((entry): [number, string[]] => [entry.id!, entry.missingFoods]))
                 missingFoodIds.value = new Map((readiness?.plans ?? []).filter(entry => entry.id != undefined && entry.missingFoodIds?.length).map((entry): [number, number[]] => [entry.id!, entry.missingFoodIds]))
             }
         } catch (err) {
             if (run === prepGapsRun) {
                 prepGaps.value = new Map()
+                prepGapSubs.value = new Map()
                 missingFoods.value = new Map()
                 missingFoodIds.value = new Map()
             }
@@ -390,7 +394,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     //         return JSON.parse(s)
     //     }
     // }
-    return {plans, invalidateCache, currently_updating, planList, loading, prepGaps, missingFoods, missingFoodIds, refreshPrepGaps, relatedOf, plannedFor, invalidateRecipePlans, upsertRecipePlans, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
+    return {plans, invalidateCache, currently_updating, planList, loading, prepGaps, prepGapSubs, missingFoods, missingFoodIds, refreshPrepGaps, relatedOf, plannedFor, invalidateRecipePlans, upsertRecipePlans, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
 })
 
 // enable hot reload for store

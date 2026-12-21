@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {appendDishToNote, findPrepGaps, prepNote, prepServings} from '@/utils/mealplan_prep'
+import {appendDishToNote, findPrepGaps, findPrepGapSubs, prepNote, prepServings} from '@/utils/mealplan_prep'
 import {makeMealPlan, makeRecipeOverview} from '@/__tests__/factories'
 
 describe('prepServings', () => {
@@ -130,5 +130,26 @@ describe('findPrepGaps', () => {
 
         expect(gaps.get(10)).toEqual(['Simple syrup', 'Lime cordial'])  // the prep comes after this dish
         expect(gaps.has(11)).toBe(false)
+    })
+})
+
+describe('findPrepGapSubs', () => {
+    const today = new Date(2026, 10, 25, 9)
+    const syrup = {id: 2, name: 'Simple syrup'}
+    const cordial = {id: 3, name: 'Lime cordial'}
+    const related = new Map([[1, [syrup, cordial]]])
+    const dish = (id: number, day: number) =>
+        makeMealPlan({id, recipe: makeRecipeOverview({id: 1}), fromDate: new Date(2026, 10, day, 18), toDate: new Date(2026, 10, day, 18)})
+
+    it('gives the sub-recipes themselves (id and name), not only their names', () => {
+        const gaps = findPrepGapSubs({plans: [dish(10, 27)], related, planned: [], today})
+
+        expect(gaps.get(10)).toEqual([syrup, cordial])
+    })
+
+    it('leaves out what is prepared, as findPrepGaps does', () => {
+        const gaps = findPrepGapSubs({plans: [dish(10, 27)], related, planned: [], today, prepared: new Set([2])})
+
+        expect(gaps.get(10)).toEqual([cordial])
     })
 })

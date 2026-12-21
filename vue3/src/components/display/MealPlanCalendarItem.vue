@@ -13,7 +13,7 @@
                 <div class="flex-column flex-grow-0 pa-1 title-wrap"
                      :class="{'title-wrap-compact': !detailedItems && mealPlan.recipe && !mealPlan.shopping, 'title-wrap-compact-both': !detailedItems && mealPlan.recipe && mealPlan.shopping}">
                     <span class="font-light" :class="{'two-line-text': detailedItems,'one-line-text': !detailedItems,}">
-                        <prep-gap-warning v-if="prepGaps.length || missingFoods.length" :names="prepGaps" :missing="missingFoods" :missing-ids="missingFoodIds" class="float-left me-1 calendar-gap" data-test="calendar-prep-gap"></prep-gap-warning>
+                        <prep-gap-warning v-if="prepGaps.length || missingFoods.length" :names="prepGaps" :missing="missingFoods" :missing-ids="missingFoodIds" :subs="prepGapSubs" :plan="mealPlan" class="float-left me-1 calendar-gap" data-test="calendar-prep-gap"></prep-gap-warning>
                         {{ itemTitle }}
                     </span>
                 </div>
@@ -65,6 +65,7 @@ const mealPlan = computed(() => {
 const prepGaps = computed(() => mealPlan.value.id != undefined ? useMealPlanStore().prepGaps.get(mealPlan.value.id) ?? [] : [])
 // the foods this dish is missing, by name
 const missingFoods = computed(() => mealPlan.value.id != undefined ? useMealPlanStore().missingFoods.get(mealPlan.value.id) ?? [] : [])
+const prepGapSubs = computed(() => mealPlan.value.id != undefined ? useMealPlanStore().prepGapSubs.get(mealPlan.value.id) ?? [] : [])
 const missingFoodIds = computed(() => mealPlan.value.id != undefined ? useMealPlanStore().missingFoodIds.get(mealPlan.value.id) ?? [] : [])
 
 const router = useRouter()

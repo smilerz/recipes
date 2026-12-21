@@ -291,6 +291,18 @@ describe('MealPlanStore', () => {
             expect(store.missingFoodIds.get(10)).toEqual([7, 3])
         })
 
+        it('keeps the sub-recipes that are not planned (id and name) beside their names', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+            apiMock.apiRecipeRelatedList = vi.fn().mockResolvedValue([{id: 2, name: 'Simple syrup'}])
+            apiMock.apiMealPlanReadinessRetrieve = vi.fn().mockResolvedValue({plans: [], preparedRecipeIds: []})
+
+            await store.refreshPrepGaps()
+
+            expect(store.prepGaps.get(10)).toEqual(['Simple syrup'])
+            expect(store.prepGapSubs.get(10)).toEqual([{id: 2, name: 'Simple syrup'}])
+        })
+
         it('has no gap for a sub-recipe whose food is on hand', async () => {
             const store = useMealPlanStore()
             store.plans.set(10, dish(10, 2))
