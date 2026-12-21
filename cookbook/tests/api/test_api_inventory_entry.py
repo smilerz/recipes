@@ -901,3 +901,40 @@ def test_list_pantry_ordering_keeps_the_groups_together_across_pages(u1_s1, pant
     pages = [u1_s1.get(reverse(LIST_URL), {'pantry_ordering': ordering, 'page': page, 'page_size': 4}) for page in (1, 2)]
 
     assert [names[lot_id] for response in pages for lot_id in get_result_ids(response)] == expected
+
+
+# Regression coverage (not test-first): the pantry list is serialized for a whole page at once, and these lock in what each
+# row says about its food, so the list can be made cheaper without changing a value in it.
+@pytest.mark.django_db
+def test_list_rows_carry_the_parent_and_full_name_of_their_food(u1_s1, space_1):
+    hh, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        root = Food.add_root(name='pantry root', space=space_1)
+        child = Food.objects.get(pk=root.pk).add_child(name='pantry child', space=space_1)
+        child = Food.objects.get(pk=child.pk)
+        stocked_root = InventoryEntryFactory(space=space_1, food=Food.objects.get(pk=root.pk), inventory_location=loc, amount=1)
+        stocked_child = InventoryEntryFactory(space=space_1, food=child, inventory_location=loc, amount=1)
+
+    rows = {row['id']: row['food'] for row in json.loads(u1_s1.get(reverse(LIST_URL)).content)['results']}
+
+    assert rows[stocked_root.id]['parent'] is None
+    assert rows[stocked_root.id]['full_name'] == 'pantry root'
+    assert rows[stocked_child.id]['parent'] == root.id
+    assert rows[stocked_child.id]['full_name'] == 'pantry root > pantry child'
+
+
+@pytest.mark.django_db
+def test_list_rows_say_whether_their_food_is_on_hand_in_the_household(u1_s1, space_1):
+    hh, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        stocked = FoodFactory(space=space_1)
+        used_up = FoodFactory(space=space_1)
+        also_used_up = InventoryEntryFactory(space=space_1, food=used_up, inventory_location=loc, amount=0)
+        has_lot = InventoryEntryFactory(space=space_1, food=stocked, inventory_location=loc, amount=2)
+        empty_lot_of_stocked = InventoryEntryFactory(space=space_1, food=stocked, inventory_location=loc, amount=0)
+
+    rows = {row['id']: row['food']['food_onhand'] for row in json.loads(u1_s1.get(reverse(LIST_URL), {'empty': 'true'}).content)['results']}
+
+    assert rows[has_lot.id] is True
+    assert rows[empty_lot_of_stocked.id] is True  # another lot of the same food is on hand
+    assert rows[also_used_up.id] is False

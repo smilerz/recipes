@@ -106,8 +106,21 @@ class TreeModel(MP_Node):
     def __str__(self):
         return f"{self.name}"
 
+    @classmethod
+    def prime_ancestors(cls, nodes):
+        """Load the ancestors of every given node in ONE query, so reading ``parent`` and ``full_name``
+        of each node of a page costs nothing more. Nodes that were not primed look the ancestors up themselves."""
+        nodes = list(nodes)
+        paths = {node.path[:cls.steplen * level] for node in nodes for level in range(1, node.depth)}
+        by_path = {ancestor.path: ancestor for ancestor in cls.objects.filter(path__in=paths).only('id', 'path', 'name', 'depth')} if paths else {}
+        for node in nodes:
+            node._primed_ancestors = [by_path[node.path[:cls.steplen * level]] for level in range(1, node.depth) if node.path[:cls.steplen * level] in by_path]
+
     @property
     def parent(self):
+        primed = getattr(self, '_primed_ancestors', None)
+        if primed is not None:
+            return primed[-1].id if primed else None
         parent = self.get_parent()
         if parent:
             return self.get_parent().id
@@ -128,6 +141,9 @@ class TreeModel(MP_Node):
         if you don't want to include the node itself. It's a separate
         function as it's commonly used in templates.
         """
+        primed = getattr(self, '_primed_ancestors', None)
+        if primed is not None:
+            return [*primed, self]
         if self.is_root():
             return [self]
         return list(self.get_ancestors()) + [self]

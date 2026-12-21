@@ -6,7 +6,9 @@ from django.db.models import Subquery, OuterRef
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import Ingredient, Step
+from cookbook.helper.permission_helper import invalidate_household_cache
+from cookbook.models import Food, Ingredient, Step, UserSpace
+from cookbook.tests.factories import FoodFactory, HouseholdFactory, IngredientFactory, InventoryEntryFactory, InventoryLocationFactory, RecipeFactory, StepFactory
 
 LIST_URL = 'api:ingredient-list'
 DETAIL_URL = 'api:ingredient-detail'
@@ -168,3 +170,72 @@ def test_delete(u1_s1, u1_s2, a1_s1, recipe_1_s1):
 
         assert r.status_code == 204
         assert not Ingredient.objects.filter(pk=i.id).exists()
+
+
+# Regression coverage (not test-first): the ingredient list serializes the whole food of every row; these lock in what each row says
+# about its food (place in the tree, what is on hand), so a page can be made cheaper without changing a value in it.
+def _ingredients_of_foods(space, foods):
+    with scopes_disabled():
+        step = StepFactory(ingredients__count=0, space=space)
+        ingredients = {}
+        for food in foods:
+            ingredient = IngredientFactory(food=food, space=space)
+            step.ingredients.add(ingredient)
+            ingredients[food.id] = ingredient.id
+        recipe = RecipeFactory(steps__count=0, space=space)
+        recipe.steps.add(step)
+    return ingredients
+
+
+def _food_of_each_ingredient(client):
+    r = client.get(reverse(LIST_URL), {'page_size': 200})
+    return {row['food']['id']: row['food'] for row in json.loads(r.content)['results'] if row['food']}
+
+
+def test_list_food_carries_parent_and_full_name_at_every_depth(u1_s1, space_1):
+    with scopes_disabled():
+        root = Food.add_root(name='ing tree root', space=space_1)
+        child = Food.objects.get(pk=root.pk).add_child(name='ing tree child', space=space_1)
+        grandchild = Food.objects.get(pk=child.pk).add_child(name='ing tree grandchild', space=space_1)
+    _ingredients_of_foods(space_1, [root, child, grandchild])
+
+    foods = _food_of_each_ingredient(u1_s1)
+
+    assert foods[root.id]['parent'] is None
+    assert foods[root.id]['full_name'] == 'ing tree root'
+    assert foods[child.id]['parent'] == root.id
+    assert foods[child.id]['full_name'] == 'ing tree root > ing tree child'
+    assert foods[grandchild.id]['parent'] == child.id
+    assert foods[grandchild.id]['full_name'] == 'ing tree root > ing tree child > ing tree grandchild'
+
+
+def test_list_food_says_what_is_on_hand_for_the_household_and_what_a_substitute_covers(u1_s1, space_1):
+    with scopes_disabled():
+        stocked = FoodFactory(name='ing stocked', space=space_1)
+        covered = FoodFactory(name='ing covered by a substitute', space=space_1)
+        covered.substitute.add(stocked)
+        missing = FoodFactory(name='ing missing', space=space_1)
+        user_space = UserSpace.objects.get(user=auth.get_user(u1_s1), space=space_1)
+        if user_space.household_id is None:
+            user_space.household = HouseholdFactory(space=space_1)
+            user_space.save()
+        location = InventoryLocationFactory(space=space_1, household=user_space.household)
+        InventoryEntryFactory(space=space_1, food=stocked, inventory_location=location, amount=1)
+        invalidate_household_cache(user_space)
+    _ingredients_of_foods(space_1, [stocked, covered, missing])
+
+    foods = _food_of_each_ingredient(u1_s1)
+
+    assert (foods[stocked.id]['food_onhand'], foods[covered.id]['food_onhand'], foods[missing.id]['food_onhand']) == (True, False, False)
+    assert (foods[stocked.id]['substitute_onhand'], foods[covered.id]['substitute_onhand'], foods[missing.id]['substitute_onhand']) == (False, True, False)
+
+
+def test_list_food_is_not_on_hand_for_a_user_without_a_household(u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(name='ing nobody stocks', space=space_1)
+    _ingredients_of_foods(space_1, [food])
+
+    foods = _food_of_each_ingredient(u1_s1)
+
+    assert foods[food.id]['food_onhand'] is False
+    assert foods[food.id]['substitute_onhand'] is False

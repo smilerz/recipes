@@ -511,6 +511,12 @@ class MergeMixin(ViewSetMixin):
 class TreeMixin(MergeMixin, FuzzyFilterMixin):
     model = None
 
+    def paginate_queryset(self, queryset):
+        page = super().paginate_queryset(queryset)
+        if page is not None and self.action == 'list':
+            self.model.prime_ancestors(page)  # every row names its parent and full name: one query for the page instead of two per row
+        return page
+
     def get_queryset(self):
         root = self.request.query_params.get('root', None)
         tree = self.request.query_params.get('tree', None)
@@ -1038,7 +1044,7 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
             'food__properties_food_unit', 'food__preferred_unit', 'food__preferred_shopping_unit',
         ).prefetch_related(
             'food__shopping_lists', 'food__inherit_fields', 'food__child_inherit_fields',
-            'food__substitute', 'food__properties',
+            'food__substitute', Prefetch('food__properties', queryset=Property.objects.select_related('property_type')),
         )
 
         # the pantry is household-scoped (FR-B4) — never leak another household's lots in a shared space
@@ -1168,6 +1174,7 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
         entries = page if page is not None else list(queryset)
+        Food.prime_ancestors([entry.food for entry in entries if entry.food_id is not None])  # every row names its food's parent and full name
 
         serializer = self.get_serializer(entries, many=True)
 
@@ -1180,6 +1187,9 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
             sub_onhand, sub_inventory = compute_substitute_flags(list(foods_by_id.values()), household)
             serializer.context['_substitute_onhand'] = sub_onhand
             serializer.context['_substitute_inventory'] = sub_inventory
+            serializer.context['_food_onhand'] = set(
+                InventoryEntry.objects.filter(food_id__in=foods_by_id, amount__gt=0, inventory_location__household=household)
+                .values_list('food_id', flat=True)) if household is not None else set()
 
         if page is not None:
             return self.get_paginated_response(serializer.data)
@@ -1562,8 +1572,9 @@ class FoodViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixing):
         qs = annotate_food_inventory(qs, self._household, timezone.localdate())
 
         return qs \
-            .prefetch_related('inherit_fields', 'child_inherit_fields', 'substitute') \
-            .select_related('recipe', 'supermarket_category')
+            .prefetch_related('inherit_fields', 'child_inherit_fields', 'substitute', 'shopping_lists',
+                              Prefetch('properties', queryset=Property.objects.select_related('property_type'))) \
+            .select_related('recipe', 'supermarket_category', 'properties_food_unit', 'preferred_unit', 'preferred_shopping_unit')
 
     def _apply_list_filters(self, qs):
         onhand = self.request.query_params.get('onhand', None)
@@ -2282,7 +2293,7 @@ class MealPlanViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
         if recipe:
             queryset = queryset.filter(recipe__in=recipe)
 
-        return queryset
+        return queryset.select_related('recipe', 'recipe__created_by', 'meal_type', 'created_by').prefetch_related('recipe__keywords', 'recipe__images', 'shoppinglistrecipe_set')
 
     def get_serializer_class(self):
         if self.action == 'ical':
@@ -2447,7 +2458,31 @@ class IngredientViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet)
         if unit and re.match(r'^(\d)+$', unit):
             queryset = queryset.filter(unit_id=unit)
 
-        return queryset.select_related('food', 'unit')
+        return queryset.select_related('food', 'unit', 'food__recipe', 'food__supermarket_category', 'food__properties_food_unit', 'food__preferred_unit',
+                                       'food__preferred_shopping_unit').prefetch_related('food__shopping_lists')
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        ingredients = page if page is not None else list(queryset)
+        serializer = self.get_serializer(ingredients, many=True)
+
+        if not request.query_params.get('simple', False):
+            foods = [ingredient.food for ingredient in ingredients if ingredient.food_id is not None]
+            Food.prime_ancestors(foods)  # every food names its parent and full name: one query for the page instead of two per row
+            if foods:
+                household = getattr(request.user_space, 'household', None)
+                foods_by_id = {food.id: food for food in foods}
+                sub_onhand, sub_inventory = compute_substitute_flags(list(foods_by_id.values()), household)
+                serializer.context['_substitute_onhand'] = sub_onhand
+                serializer.context['_substitute_inventory'] = sub_inventory
+                serializer.context['_food_onhand'] = set(
+                    InventoryEntry.objects.filter(food_id__in=foods_by_id, amount__gt=0, inventory_location__household=household)
+                    .values_list('food_id', flat=True)) if household is not None else set()
+
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
 
 
 @extend_schema_view(list=extend_schema(parameters=[
@@ -2644,7 +2679,7 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
             self.request.user
         ).with_last_cooked(
             self.request.user, self.request.space
-        ).prefetch_related('keywords', 'cooklog_set', 'images')
+        ).select_related('created_by').prefetch_related('keywords', 'cooklog_set', 'images')
         return self.queryset
 
     def list(self, request, *args, **kwargs):

@@ -2388,3 +2388,81 @@ def test_reset_inheritance_for_one_food_leaves_unrelated_foods_untouched(space_1
 
     with scopes_disabled():
         assert set(unrelated.inherit_fields.values_list('id', flat=True)) == set(inheritable)
+
+
+# Regression coverage (not test-first): the food list is serialized for a whole page at once, and these lock in
+# what each row carries, so the list can be made cheaper without changing one value in it.
+def _list_rows(client, **params):
+    r = client.get(reverse(LIST_URL), {'page_size': 50, **params})
+    assert r.status_code == 200
+    return {row['id']: row for row in json.loads(r.content)['results']}
+
+
+def _three_level_tree(space):
+    with scopes_disabled():
+        root = Food.add_root(name='tree root', space=space)
+        child = root.add_child(name='tree child', space=space)
+        grandchild = Food.objects.get(pk=child.pk).add_child(name='tree grandchild', space=space)
+        return Food.objects.get(pk=root.pk), Food.objects.get(pk=child.pk), Food.objects.get(pk=grandchild.pk)
+
+
+def test_list_carries_parent_and_full_name_at_every_depth(u1_s1, space_1):
+    root, child, grandchild = _three_level_tree(space_1)
+
+    rows = _list_rows(u1_s1)
+
+    assert rows[root.id]['parent'] is None
+    assert rows[root.id]['full_name'] == 'tree root'
+    assert rows[child.id]['parent'] == root.id
+    assert rows[child.id]['full_name'] == 'tree root > tree child'
+    assert rows[grandchild.id]['parent'] == child.id
+    assert rows[grandchild.id]['full_name'] == 'tree root > tree child > tree grandchild'
+
+
+def test_list_carries_parent_and_full_name_when_the_tree_is_expanded_by_a_search(u1_s1, space_1):
+    root, child, grandchild = _three_level_tree(space_1)
+
+    rows = _list_rows(u1_s1, query='grandchild', tree_search='true')
+
+    assert rows[grandchild.id]['parent'] == child.id
+    assert rows[grandchild.id]['full_name'] == 'tree root > tree child > tree grandchild'
+    assert rows[child.id]['parent'] == root.id
+
+
+def test_list_food_onhand_follows_the_household_inventory(u1_s1, space_1):
+    with scopes_disabled():
+        stocked, other_household, empty = FoodFactory.create_batch(3, space=space_1)
+        _stock_food(stocked, auth.get_user(u1_s1), space_1)
+        _stock_food_other_household(other_household, space_1)
+
+    rows = _list_rows(u1_s1)
+
+    assert rows[stocked.id]['food_onhand'] is True
+    assert rows[other_household.id]['food_onhand'] is False
+    assert rows[empty.id]['food_onhand'] is False
+
+
+def test_list_food_onhand_is_false_for_a_user_without_a_household(u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+        UserSpace.objects.filter(user=auth.get_user(u1_s1), space=space_1).update(household=None)
+
+    assert _list_rows(u1_s1)[food.id]['food_onhand'] is False
+
+
+def test_list_carries_the_properties_and_shopping_lists_of_each_food(u1_s1, space_1):
+    from cookbook.models import Property, PropertyType, ShoppingList
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+        bare = FoodFactory(space=space_1)
+        kcal = PropertyType.objects.create(name='kcal for list test', space=space_1)
+        food.properties.add(Property.objects.create(property_type=kcal, property_amount=42, space=space_1))
+        food.shopping_lists.add(ShoppingList.objects.create(name='list for list test', space=space_1))
+
+    rows = _list_rows(u1_s1)
+
+    assert [p['property_type']['name'] for p in rows[food.id]['properties']] == ['kcal for list test']
+    assert rows[food.id]['properties'][0]['property_amount'] == 42
+    assert [s['name'] for s in rows[food.id]['shopping_lists']] == ['list for list test']
+    assert rows[bare.id]['properties'] == []
+    assert rows[bare.id]['shopping_lists'] == []

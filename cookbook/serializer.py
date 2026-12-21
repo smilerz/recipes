@@ -188,6 +188,13 @@ class CustomOnHandField(serializers.Field):
         try:
             if not self.context["request"].user.is_authenticated:
                 return False
+            # the list annotates every food with the same household-scoped test: no query per row
+            if hasattr(obj, 'has_inventory_status'):
+                return bool(obj.has_inventory_status)
+            # a list of other objects that carry a food (the pantry) works the page's foods out in one query
+            on_hand_ids = self.context.get('_food_onhand')
+            if on_hand_ids is not None:
+                return obj.pk in on_hand_ids
             try:
                 user_space = self.context["request"].user_space
                 household = user_space.household if hasattr(user_space, 'household') else None
@@ -1702,7 +1709,7 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
 
     @extend_schema_field(bool)
     def in_shopping(self, obj):
-        return obj.shoppinglistrecipe_set.count() > 0
+        return len(obj.shoppinglistrecipe_set.all()) > 0  # all() so a prefetch on the list is used; count() asks the database for every row
 
     @staticmethod
     def _apply_default_time(dt, meal_type_obj):
