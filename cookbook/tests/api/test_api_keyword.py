@@ -467,3 +467,22 @@ def test_filter_has_children_false(obj_1, obj_1_1, obj_2, u1_s1):
     assert obj_1.id not in ids
     assert obj_1_1.id in ids
     assert obj_2.id in ids
+
+
+# Regression coverage (not test-first): the keyword list is serialized for a whole page at once; this locks in what each row says
+# about its place in the tree, so the page can be made cheaper without changing a value in it.
+def test_list_carries_parent_and_full_name_at_every_depth(u1_s1, space_1):
+    with scopes_disabled():
+        root = Keyword.add_root(name='kw tree root', space=space_1)
+        child = Keyword.objects.get(pk=root.pk).add_child(name='kw tree child', space=space_1)
+        grandchild = Keyword.objects.get(pk=child.pk).add_child(name='kw tree grandchild', space=space_1)
+
+    r = u1_s1.get(reverse(LIST_URL), {'page_size': 50})
+    rows = {row['id']: row for row in json.loads(r.content)['results']}
+
+    assert rows[root.id]['parent'] is None
+    assert rows[root.id]['full_name'] == 'kw tree root'
+    assert rows[child.id]['parent'] == root.id
+    assert rows[child.id]['full_name'] == 'kw tree root > kw tree child'
+    assert rows[grandchild.id]['parent'] == child.id
+    assert rows[grandchild.id]['full_name'] == 'kw tree root > kw tree child > kw tree grandchild'

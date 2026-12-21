@@ -511,6 +511,12 @@ class MergeMixin(ViewSetMixin):
 class TreeMixin(MergeMixin, FuzzyFilterMixin):
     model = None
 
+    def paginate_queryset(self, queryset):
+        page = super().paginate_queryset(queryset)
+        if page is not None and self.action == 'list':
+            self.model.prime_ancestors(page)  # every row names its parent and full name: one query for the page instead of two per row
+        return page
+
     def get_queryset(self):
         root = self.request.query_params.get('root', None)
         tree = self.request.query_params.get('tree', None)
@@ -1710,7 +1716,6 @@ class FoodViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixing):
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
         foods = page if page is not None else list(queryset)
-        Food.prime_ancestors(foods)
 
         serializer = self.get_serializer(foods, many=True)
 
@@ -2650,7 +2655,7 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
             self.request.user
         ).with_last_cooked(
             self.request.user, self.request.space
-        ).prefetch_related('keywords', 'cooklog_set', 'images')
+        ).select_related('created_by').prefetch_related('keywords', 'cooklog_set', 'images')
         return self.queryset
 
     def list(self, request, *args, **kwargs):
