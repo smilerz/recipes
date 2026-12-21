@@ -2458,7 +2458,31 @@ class IngredientViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet)
         if unit and re.match(r'^(\d)+$', unit):
             queryset = queryset.filter(unit_id=unit)
 
-        return queryset.select_related('food', 'unit')
+        return queryset.select_related('food', 'unit', 'food__recipe', 'food__supermarket_category', 'food__properties_food_unit', 'food__preferred_unit',
+                                       'food__preferred_shopping_unit').prefetch_related('food__shopping_lists')
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        ingredients = page if page is not None else list(queryset)
+        serializer = self.get_serializer(ingredients, many=True)
+
+        if not request.query_params.get('simple', False):
+            foods = [ingredient.food for ingredient in ingredients if ingredient.food_id is not None]
+            Food.prime_ancestors(foods)  # every food names its parent and full name: one query for the page instead of two per row
+            if foods:
+                household = getattr(request.user_space, 'household', None)
+                foods_by_id = {food.id: food for food in foods}
+                sub_onhand, sub_inventory = compute_substitute_flags(list(foods_by_id.values()), household)
+                serializer.context['_substitute_onhand'] = sub_onhand
+                serializer.context['_substitute_inventory'] = sub_inventory
+                serializer.context['_food_onhand'] = set(
+                    InventoryEntry.objects.filter(food_id__in=foods_by_id, amount__gt=0, inventory_location__household=household)
+                    .values_list('food_id', flat=True)) if household is not None else set()
+
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
 
 
 @extend_schema_view(list=extend_schema(parameters=[
