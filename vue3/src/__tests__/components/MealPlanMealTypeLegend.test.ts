@@ -62,4 +62,16 @@ describe('MealPlanMealTypeLegend', () => {
         await flushPromises()
         expect(apiMock.apiMealTypeList).toHaveBeenCalledTimes(1)
     })
+
+    it('lists every meal type when they fill more than one page', async () => {
+        const row = (id: number) => makeMealType({id, name: `Type ${id}`, order: id})
+        apiMock.apiMealTypeList
+            .mockResolvedValueOnce({count: 201, results: Array.from({length: 200}, (_, i) => row(i + 1))})
+            .mockResolvedValueOnce({count: 201, results: [row(201)]})
+        const w = mountLegend()
+        await flushPromises()
+
+        expect(w.findAll('[data-test="legend-item"]')).toHaveLength(201)
+        expect(apiMock.apiMealTypeList.mock.calls.map(c => c[0])).toEqual([{page: 1, pageSize: 200}, {page: 2, pageSize: 200}])
+    })
 })

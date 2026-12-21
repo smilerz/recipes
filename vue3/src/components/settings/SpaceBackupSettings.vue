@@ -90,6 +90,7 @@ import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {onMounted, onUnmounted, ref} from "vue"
 import {ApiApi, SpaceBackup} from "@/openapi"
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts"
+import {fetchAllPages} from "@/utils/paging_utils"
 
 interface RestorePreview {
     model_counts: Record<string, number>
@@ -116,8 +117,8 @@ const restoring = ref(false)
 
 function loadBackups() {
     const api = new ApiApi()
-    api.apiSpaceBackupList({}).then(r => {
-        backups.value = (r as any).results ?? r
+    fetchAllPages((page, pageSize) => api.apiSpaceBackupList({page, pageSize})).then(rows => {
+        backups.value = rows
         if (pollTimer) {
             clearTimeout(pollTimer)
             pollTimer = null

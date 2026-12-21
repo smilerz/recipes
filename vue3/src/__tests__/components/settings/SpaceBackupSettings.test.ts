@@ -49,6 +49,18 @@ describe('SpaceBackupSettings', () => {
         expect(wrapper.find('.stub-help-alert').text()).toBe('SpaceBackupHelp')
     })
 
+    it('lists every backup when they fill more than one page', async () => {
+        const backup = (id: number) => ({...DONE_BACKUP, id})
+        apiMock.apiSpaceBackupList
+            .mockResolvedValueOnce({ count: 201, results: Array.from({ length: 200 }, (_, i) => backup(i + 1)) })
+            .mockResolvedValueOnce({ count: 201, results: [backup(201)] })
+        const wrapper = mountSettings()
+        await flushPromises()
+
+        expect((wrapper.vm as any).backups).toHaveLength(201)
+        expect(apiMock.apiSpaceBackupList.mock.calls.map(c => c[0])).toEqual([{ page: 1, pageSize: 200 }, { page: 2, pageSize: 200 }])
+    })
+
     it('loads and displays past backups on mount', async () => {
         apiMock.apiSpaceBackupList.mockResolvedValue({ results: [DONE_BACKUP] })
 
