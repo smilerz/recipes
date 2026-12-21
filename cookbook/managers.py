@@ -412,17 +412,10 @@ class RecipeQuerySet(models.QuerySet):
         """Recipes of this queryset missing at most `missing` foods. `within` (recipe ids) makes the
         availability check look at those recipes only, so asking about one page does not count the
         ingredients of every recipe in the space."""
-        from cookbook.helper.food_availability_helper import (
-            _is_available, _substitute_available,
-            children_substitute_filter, sibling_substitute_filter,
-        )
-        from cookbook.models import Food, Recipe
+        from cookbook.helper.food_availability_helper import resolved_food_filters
+        from cookbook.models import Recipe
 
-        available = _is_available(household)
-        ignorable = Q(ignore_shopping=True, recipe__isnull=True)
-        resolved = Food.objects.filter(available | _substitute_available(household) | ignorable)
-        children_resolved = children_substitute_filter(household)
-        siblings_resolved = sibling_substitute_filter(household)
+        resolved, children_resolved, siblings_resolved = resolved_food_filters(household)
 
         # Count foods that are needed but not resolved through any path
         candidates = Recipe.objects.all() if within is None else Recipe.objects.filter(id__in=within)

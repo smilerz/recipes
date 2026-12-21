@@ -62,6 +62,8 @@ models/KeywordModeEnum.ts
 models/KeywordStats.ts
 models/Localization.ts
 models/MealPlan.ts
+models/MealPlanReadiness.ts
+models/MealPlanReadinessEntry.ts
 models/MealType.ts
 models/MethodEnum.ts
 models/NutritionInformation.ts

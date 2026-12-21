@@ -1842,6 +1842,16 @@ class RecipeBookEntrySerializer(serializers.ModelSerializer):
         fields = ('id', 'book', 'book_content', 'recipe', 'recipe_content',)
 
 
+class MealPlanReadinessEntrySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    missing_foods = serializers.ListField(child=serializers.CharField())
+
+
+class MealPlanReadinessSerializer(serializers.Serializer):
+    plans = MealPlanReadinessEntrySerializer(many=True)
+    prepared_recipe_ids = serializers.ListField(child=serializers.IntegerField())
+
+
 class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
     recipe = RecipeOverviewSerializer(required=False, allow_null=True)
     recipe_name = serializers.CharField(source='recipe.name', read_only=True)

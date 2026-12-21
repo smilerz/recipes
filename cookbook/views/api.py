@@ -109,7 +109,7 @@ from cookbook.serializer import (AccessTokenRotateSerializer, AccessTokenSeriali
                                  FoodSimpleSerializer, FoodStatsSerializer, InventoryEntryGroupSerializer, UnitStatsSerializer,
                                  KeywordStatsSerializer, AutomationStatsSerializer, RecipeStatsSerializer, GroupSerializer,
                                  ImportLogSerializer, IngredientSerializer, IngredientSimpleSerializer,
-                                 InviteLinkSerializer, KeywordSerializer, MealPlanSerializer, MealTypeSerializer,
+                                 InviteLinkSerializer, KeywordSerializer, MealPlanReadinessSerializer, MealPlanSerializer, MealTypeSerializer,
                                  PropertySerializer, PropertyTypeSerializer,
                                  RecipeBookEntrySerializer, RecipeBookSerializer, RecipeExportSerializer,
                                  RecipeFlatSerializer, RecipeFromSourceSerializer, RecipeImageSerializer,
@@ -2289,6 +2289,21 @@ class MealPlanViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
             # When using classes, DRF instantiates them.
             return [permission() for permission in permission_classes]
         return super().get_permissions()
+
+    @extend_schema(parameters=MealPlanViewQueryParameters, responses=MealPlanReadinessSerializer)
+    @decorators.action(detail=False, methods=['get'])
+    def readiness(self, request):
+        """For the planned dishes in the range: the foods each is missing, and the sub-recipes whose food is on hand
+        (so there is nothing to prepare). Never cached: it follows the pantry as it is now."""
+        from cookbook.helper.food_availability_helper import missing_foods_by_recipe, prepared_recipe_ids
+        plans = [plan for plan in self.get_queryset() if plan.recipe_id]
+        recipe_ids = {plan.recipe_id for plan in plans}
+        household = request_household(request)
+        missing = missing_foods_by_recipe(recipe_ids, household)
+        return Response({
+            'plans': [{'id': plan.id, 'missing_foods': missing[plan.recipe_id]} for plan in plans],
+            'prepared_recipe_ids': sorted(prepared_recipe_ids(recipe_ids, household)),
+        })
 
     @extend_schema(parameters=MealPlanViewQueryParameters,
                    responses={(200, 'text/calendar'): OpenApiTypes.STR})

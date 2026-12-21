@@ -780,3 +780,108 @@ def test_list_rows_carry_their_recipe_keywords_meal_type_creator_and_shopping_st
         assert row['meal_type_name'] == 'test'
         assert row['created_by'] == auth.get_user(u1_s1).id
     assert [k['label'] for k in rows[obj_1.id]['recipe']['keywords'] if 'mealplan list keyword' in k['label']] == ['mealplan list keyword']
+
+
+READINESS_URL = 'api:mealplan-readiness'
+
+
+def _household_of(user_client, space):
+    from cookbook.tests.factories import HouseholdFactory
+    with scopes_disabled():
+        user_space = UserSpace.objects.get(user=auth.get_user(user_client), space=space)
+        if user_space.household_id is None:
+            user_space.household = HouseholdFactory(space=space)
+            user_space.save()
+        return user_space
+
+
+def _stock(space, user_space, food):
+    from cookbook.tests.factories import InventoryEntryFactory, InventoryLocationFactory
+    with scopes_disabled():
+        InventoryEntryFactory(space=space, food=food, inventory_location=InventoryLocationFactory(space=space, household=user_space.household), amount=1)
+        invalidate_household_cache(user_space)
+
+
+def _dish(space, user, name, foods, step_recipe=None):
+    """A recipe whose one step uses these foods, planned for tomorrow."""
+    from cookbook.models import Ingredient, Step
+    with scopes_disabled():
+        recipe = Recipe.objects.create(name=name, space=space, created_by=user)
+        step = Step.objects.create(space=space, instruction='x', step_recipe=step_recipe)
+        for food in foods:
+            step.ingredients.add(Ingredient.objects.create(food=food, amount=1, space=space))
+        recipe.steps.add(step)
+        meal_type = MealType.objects.get_or_create(name='readiness', space=space, created_by=user)[0]
+        plan = MealPlan.objects.create(recipe=recipe, space=space, meal_type=meal_type, from_date=timezone.now() + timedelta(days=1),
+                                       to_date=timezone.now() + timedelta(days=1), created_by=user)
+    return recipe, plan
+
+
+def _readiness(client):
+    r = client.get(reverse(READINESS_URL))
+    assert r.status_code == 200
+    body = json.loads(r.content)
+    return {p['id']: p['missing_foods'] for p in body['plans']}, set(body['prepared_recipe_ids'])
+
+
+def test_readiness_names_the_foods_a_dish_is_missing(u1_s1, space_1):
+    from cookbook.tests.factories import FoodFactory
+    user_space = _household_of(u1_s1, space_1)
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        stocked, absent_b, absent_a = (FoodFactory(name=n, space=space_1) for n in ('rd stocked', 'rd zucchini', 'rd anchovy'))
+    _stock(space_1, user_space, stocked)
+    _, plan = _dish(space_1, user, 'readiness dish', [stocked, absent_b, absent_a])
+
+    missing, prepared = _readiness(u1_s1)
+
+    assert missing[plan.id] == ['rd anchovy', 'rd zucchini']
+    assert prepared == set()
+
+
+def test_readiness_follows_the_rules_of_the_can_make_now_badge(u1_s1, space_1):
+    from cookbook.tests.factories import FoodFactory
+    user_space = _household_of(u1_s1, space_1)
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        food = FoodFactory(name='rd shallot', space=space_1)
+        stocked_substitute = FoodFactory(name='rd onion', space=space_1)
+        food.substitute.add(stocked_substitute)
+        ignored = FoodFactory(name='rd water', space=space_1, ignore_shopping=True)
+    _stock(space_1, user_space, stocked_substitute)
+    _, plan = _dish(space_1, user, 'readiness rules dish', [food, ignored])
+
+    missing, _ = _readiness(u1_s1)
+
+    assert missing[plan.id] == []
+
+
+def test_readiness_leaves_out_a_food_a_recipe_makes_and_marks_the_recipe_prepared_when_that_food_is_on_hand(u1_s1, space_1):
+    from cookbook.tests.factories import FoodFactory
+    user_space = _household_of(u1_s1, space_1)
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        sub_recipe = Recipe.objects.create(name='rd stock recipe', space=space_1, created_by=user)
+        made = FoodFactory(name='rd stock', space=space_1, recipe=sub_recipe)
+    _, plan = _dish(space_1, user, 'readiness prep dish', [made], step_recipe=sub_recipe)
+
+    missing, prepared = _readiness(u1_s1)
+    assert missing[plan.id] == []
+    assert sub_recipe.id not in prepared
+
+    _stock(space_1, user_space, made)
+    missing, prepared = _readiness(u1_s1)
+    assert missing[plan.id] == []
+    assert sub_recipe.id in prepared
+
+
+def test_readiness_is_limited_to_the_users_own_space_and_needs_a_login(u1_s1, u1_s2, a_u, space_1):
+    from cookbook.tests.factories import FoodFactory
+    _household_of(u1_s1, space_1)
+    with scopes_disabled():
+        food = FoodFactory(name='rd lonely', space=space_1)
+    _, plan = _dish(space_1, auth.get_user(u1_s1), 'readiness private dish', [food])
+
+    assert plan.id in _readiness(u1_s1)[0]
+    assert plan.id not in _readiness(u1_s2)[0]
+    assert a_u.get(reverse(READINESS_URL)).status_code == 403

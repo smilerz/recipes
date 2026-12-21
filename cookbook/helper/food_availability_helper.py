@@ -190,6 +190,47 @@ def compute_available_substitutes(foods, household):
     return {f.id: [a for a in available if a.id in ids_by_food[f.id]] for f in foods}
 
 
+def resolved_food_filters(household):
+    """The three sets of foods a household need not buy: stocked, ignorable or covered by a stocked substitute;
+    ones whose stocked child covers them; ones whose stocked sibling covers them. Shared by Recipe.objects.cookable
+    and the readiness lists, so what counts as "missing" is the same everywhere."""
+    ignorable = Q(ignore_shopping=True, recipe__isnull=True)
+    resolved = Food.objects.filter(_is_available(household) | _substitute_available(household) | ignorable)
+    return resolved, children_substitute_filter(household), sibling_substitute_filter(household)
+
+
+def resolved_food_ids(food_ids, household):
+    """Of these foods, the ones the household does not need to buy (see resolved_food_filters)."""
+    resolved, children, siblings = resolved_food_filters(household)
+    covered = Q(id__in=resolved.values('id')) | Q(id__in=children.values('id')) | Q(id__in=siblings.values('id'))
+    return set(Food.objects.filter(id__in=food_ids).filter(covered).values_list('id', flat=True))
+
+
+def missing_foods_by_recipe(recipe_ids, household):
+    """Per recipe id, the names of the foods in its own steps the household would have to buy, in alphabetical order.
+    A food a recipe makes is left out: not having it is a preparation to plan, not something to shop for."""
+    from cookbook.models import Recipe
+    needed = set(Recipe.objects.filter(
+        id__in=recipe_ids, steps__ingredients__food__isnull=False, steps__ingredients__food__recipe__isnull=True,
+    ).values_list('id', 'steps__ingredients__food_id', 'steps__ingredients__food__name'))
+    covered = resolved_food_ids({food_id for _, food_id, _ in needed}, household)
+    missing = {recipe_id: set() for recipe_id in recipe_ids}
+    for recipe_id, food_id, name in needed:
+        if food_id not in covered:
+            missing[recipe_id].add(name)
+    return {recipe_id: sorted(names) for recipe_id, names in missing.items()}
+
+
+def prepared_recipe_ids(recipe_ids, household):
+    """The sub-recipes of these recipes (a step's sub-recipe, or the recipe of a food used) whose food is on hand,
+    so there is nothing to prepare."""
+    from cookbook.models import Step
+    step_subs = Step.objects.filter(recipe__in=recipe_ids).exclude(step_recipe=None).values('step_recipe')
+    food_subs = Food.objects.filter(ingredient__step__recipe__in=recipe_ids).exclude(recipe=None).values('recipe')
+    made = dict(Food.objects.filter(Q(recipe__in=step_subs) | Q(recipe__in=food_subs)).values_list('id', 'recipe_id'))
+    return {made[food_id] for food_id in resolved_food_ids(made.keys(), household)}
+
+
 def annotate_food_substitute_availability(qs, household):
     """Annotate a Food queryset with ``has_substitute_available``: True when a direct substitute,
     or an available one via substitute_children/substitute_siblings, has household stock - the

@@ -5792,6 +5792,59 @@ paths:
               schema:
                 type: string
           description: ''
+  /api/meal-plan/readiness/:
+    get:
+      operationId: apiMealPlanReadinessRetrieve
+      description: |-
+        For the planned dishes in the range: the foods each is missing, and the sub-recipes whose food is on hand
+        (so there is nothing to prepare). Never cached: it follows the pantry as it is now.
+      parameters:
+      - in: query
+        name: from_date
+        schema:
+          type: string
+        description: Filter meal plans from date (inclusive). If nothing is given
+          its today - 90 days.
+        examples:
+          DateFormat:
+            value: '1972-12-05'
+            summary: Date Format
+      - in: query
+        name: meal_type
+        schema:
+          type: array
+          items:
+            type: string
+        description: Filter meal plans with MealType ID. For multiple repeat parameter.
+      - in: query
+        name: recipe
+        schema:
+          type: array
+          items:
+            type: string
+        description: Filter meal plans of a recipe by its ID. For multiple repeat
+          parameter.
+      - in: query
+        name: to_date
+        schema:
+          type: string
+        description: Filter meal plans to date (inclusive). If nothing is given its
+          today + 360 days.
+        examples:
+          DateFormat:
+            value: '1972-12-05'
+            summary: Date Format
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealPlanReadiness'
+          description: ''
   /api/meal-type/:
     get:
       operationId: apiMealTypeList
@@ -14991,6 +15044,32 @@ components:
       - recipe_name
       - servings
       - shopping
+    MealPlanReadiness:
+      type: object
+      properties:
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/MealPlanReadinessEntry'
+        prepared_recipe_ids:
+          type: array
+          items:
+            type: integer
+      required:
+      - plans
+      - prepared_recipe_ids
+    MealPlanReadinessEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: false
+        missing_foods:
+          type: array
+          items:
+            type: string
+      required:
+      - missing_foods
     MealType:
       type: object
       description: Adds nested create feature

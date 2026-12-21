@@ -55,6 +55,7 @@ import type {
   KeywordStats,
   Localization,
   MealPlan,
+  MealPlanReadiness,
   MealType,
   PaginatedAiLogList,
   PaginatedAiProviderList,
@@ -269,6 +270,8 @@ import {
     LocalizationToJSON,
     MealPlanFromJSON,
     MealPlanToJSON,
+    MealPlanReadinessFromJSON,
+    MealPlanReadinessToJSON,
     MealTypeFromJSON,
     MealTypeToJSON,
     PaginatedAiLogListFromJSON,
@@ -1389,6 +1392,13 @@ export interface ApiMealPlanListRequest {
 export interface ApiMealPlanPartialUpdateRequest {
     id: number;
     patchedMealPlan?: Omit<PatchedMealPlan, 'noteMarkdown'|'createdBy'|'recipeName'|'mealTypeName'|'shopping'>;
+}
+
+export interface ApiMealPlanReadinessRetrieveRequest {
+    fromDate?: string;
+    mealType?: Array<string>;
+    recipe?: Array<string>;
+    toDate?: string;
 }
 
 export interface ApiMealPlanRetrieveRequest {
@@ -10425,6 +10435,55 @@ export class ApiApi extends runtime.BaseAPI {
      */
     async apiMealPlanPartialUpdate(requestParameters: ApiMealPlanPartialUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MealPlan> {
         const response = await this.apiMealPlanPartialUpdateRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * For the planned dishes in the range: the foods each is missing, and the sub-recipes whose food is on hand (so there is nothing to prepare). Never cached: it follows the pantry as it is now.
+     */
+    async apiMealPlanReadinessRetrieveRaw(requestParameters: ApiMealPlanReadinessRetrieveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<MealPlanReadiness>> {
+        const queryParameters: any = {};
+
+        if (requestParameters['fromDate'] != null) {
+            queryParameters['from_date'] = requestParameters['fromDate'];
+        }
+
+        if (requestParameters['mealType'] != null) {
+            queryParameters['meal_type'] = requestParameters['mealType'];
+        }
+
+        if (requestParameters['recipe'] != null) {
+            queryParameters['recipe'] = requestParameters['recipe'];
+        }
+
+        if (requestParameters['toDate'] != null) {
+            queryParameters['to_date'] = requestParameters['toDate'];
+        }
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        if (this.configuration && this.configuration.apiKey) {
+            headerParameters["Authorization"] = await this.configuration.apiKey("Authorization"); // ApiKeyAuth authentication
+        }
+
+
+        let urlPath = `/api/meal-plan/readiness/`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => MealPlanReadinessFromJSON(jsonValue));
+    }
+
+    /**
+     * For the planned dishes in the range: the foods each is missing, and the sub-recipes whose food is on hand (so there is nothing to prepare). Never cached: it follows the pantry as it is now.
+     */
+    async apiMealPlanReadinessRetrieve(requestParameters: ApiMealPlanReadinessRetrieveRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MealPlanReadiness> {
+        const response = await this.apiMealPlanReadinessRetrieveRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
