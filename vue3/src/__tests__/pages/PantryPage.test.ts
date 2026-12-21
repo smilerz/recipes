@@ -84,15 +84,15 @@ describe('PantryPage page size', () => {
         await flushPromises()
         const bar = () => w.findComponent({name: 'PaginationBar'})
         const table = () => w.findComponent({name: 'InventoryEntryTable'})
-        expect(bar().props('pageSize')).toBe(10)
-        expect(table().props('pageSize')).toBe(10)
+        expect(bar().props('pageSize')).toBe(50)
+        expect(table().props('pageSize')).toBe(50)
 
-        bar().vm.$emit('update:pageSize', 50)
+        bar().vm.$emit('update:pageSize', 25)
         await flushPromises()
 
-        expect(table().props('pageSize')).toBe(50)
-        expect(bar().props('itemsPerPage')).toBe(50)
-        expect(useUserPreferenceStore().deviceSettings.general_pageSizes).toEqual({Pantry: 50})
+        expect(table().props('pageSize')).toBe(25)
+        expect(bar().props('itemsPerPage')).toBe(25)
+        expect(useUserPreferenceStore().deviceSettings.general_pageSizes).toEqual({Pantry: 25})
         w.unmount()
     })
 })
@@ -604,6 +604,7 @@ describe('PantryPage paging', () => {
     it('pages the entries from the footer of the page', async () => {
         setActivePinia(createPinia())
         const w = mountPage()
+        useUserPreferenceStore().deviceSettings.general_pageSizes = {Pantry: 10}
         await flushPromises()
         const table = w.findComponent({name: 'InventoryEntryTable'})
         table.vm.$emit('update:itemCount', 25)

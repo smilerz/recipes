@@ -1,5 +1,6 @@
 import json
 from datetime import date, timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
@@ -14,6 +15,7 @@ from cookbook.tests.factories import FoodFactory, InventoryEntryFactory, Invento
 LIST_URL = 'api:inventoryentry-list'
 STOCK_UP_URL = 'api:inventoryentry-stock-up'
 DRAW_DOWN_URL = 'api:inventoryentry-draw-down'
+GROUPED_URL = 'api:inventoryentry-grouped'
 
 
 def get_result_ids(response):
@@ -938,3 +940,165 @@ def test_list_rows_say_whether_their_food_is_on_hand_in_the_household(u1_s1, spa
     assert rows[has_lot.id] is True
     assert rows[empty_lot_of_stocked.id] is True  # another lot of the same food is on hand
     assert rows[also_used_up.id] is False
+
+
+def household_location(client, space):
+    """Put the client's user in a household of its own and return a location of it."""
+    user = auth.get_user(client)
+    household = Household.objects.create(name='grouped', space=space)
+    UserSpace.objects.filter(user=user, space=space).update(household=household)
+    return InventoryLocationFactory(space=space, household=household)
+
+
+def grouped(client, **params):
+    r = client.get(reverse(GROUPED_URL), params)
+    assert r.status_code == 200, r.content
+    return json.loads(r.content)
+
+
+def group_key(row):
+    return (row['food']['id'], row['unit']['id'] if row['unit'] else None)
+
+
+@pytest.mark.django_db
+def test_grouped_sums_lots_per_food_and_unit(u1_s1, space_1):
+    """One row per (food, unit): lots in different places or with different dates are one row, and the same food in two units, or with no unit, is a row each."""
+    with scopes_disabled():
+        loc = household_location(u1_s1, space_1)
+        other_loc = InventoryLocationFactory(space=space_1, household=loc.household)
+        food = FoodFactory(space=space_1)
+        cup, gallon = UnitFactory(space=space_1), UnitFactory(space=space_1)
+        InventoryEntryFactory(space=space_1, food=food, unit=cup, inventory_location=loc, amount=Decimal('1.5'), expires=date(2026, 9, 1))
+        InventoryEntryFactory(space=space_1, food=food, unit=cup, inventory_location=other_loc, amount=Decimal('2.25'), expires=date(2026, 8, 1))
+        InventoryEntryFactory(space=space_1, food=food, unit=gallon, inventory_location=loc, amount=4)
+        InventoryEntryFactory(space=space_1, food=food, unit=None, inventory_location=loc, amount=7)
+
+    rows = {group_key(r): r for r in grouped(u1_s1)['results']}
+    assert set(rows) == {(food.id, cup.id), (food.id, gallon.id), (food.id, None)}
+    assert Decimal(str(rows[(food.id, cup.id)]['amount'])) == Decimal('3.75')
+    assert Decimal(str(rows[(food.id, gallon.id)]['amount'])) == 4
+    assert Decimal(str(rows[(food.id, None)]['amount'])) == 7
+
+
+@pytest.mark.django_db
+def test_grouped_reports_lot_count_and_earliest_expiry(u1_s1, space_1):
+    with scopes_disabled():
+        loc = household_location(u1_s1, space_1)
+        food = FoodFactory(space=space_1)
+        InventoryEntryFactory(space=space_1, food=food, inventory_location=loc, amount=1, expires=date(2026, 9, 1))
+        InventoryEntryFactory(space=space_1, food=food, inventory_location=loc, amount=1, expires=date(2026, 8, 1))
+        InventoryEntryFactory(space=space_1, food=food, inventory_location=loc, amount=1, expires=None)
+
+    row = grouped(u1_s1)['results'][0]
+    assert row['lot_count'] == 3
+    assert row['earliest_expires'] == '2026-08-01'
+
+
+@pytest.mark.django_db
+def test_grouped_leaves_out_empty_lots_and_other_households(u1_s1, space_1):
+    with scopes_disabled():
+        loc = household_location(u1_s1, space_1)
+        theirs = InventoryLocationFactory(space=space_1, household=Household.objects.create(name='other', space=space_1))
+        food, gone, foreign = (FoodFactory(space=space_1) for _ in range(3))
+        InventoryEntryFactory(space=space_1, food=food, inventory_location=loc, amount=2)
+        InventoryEntryFactory(space=space_1, food=food, inventory_location=loc, amount=0)
+        InventoryEntryFactory(space=space_1, food=gone, inventory_location=loc, amount=0)
+        InventoryEntryFactory(space=space_1, food=foreign, inventory_location=theirs, amount=5)
+
+    rows = grouped(u1_s1)['results']
+    assert [group_key(r) for r in rows] == [(food.id, None)]
+    assert Decimal(str(rows[0]['amount'])) == 2
+    assert rows[0]['lot_count'] == 1
+
+
+@pytest.mark.django_db
+def test_grouped_a_group_of_many_lots_is_one_row_with_the_whole_sum(u1_s1, space_1):
+    """More lots than a page of the plain list holds (200) still make one row with the full total."""
+    with scopes_disabled():
+        loc = household_location(u1_s1, space_1)
+        food = FoodFactory(space=space_1)
+        InventoryEntry.objects.bulk_create([
+            InventoryEntry(space=space_1, food=food, inventory_location=loc, amount=1, created_by=auth.get_user(u1_s1)) for _ in range(250)])
+
+    body = grouped(u1_s1)
+    assert body['count'] == 1
+    assert Decimal(str(body['results'][0]['amount'])) == 250
+    assert body['results'][0]['lot_count'] == 250
+
+
+@pytest.mark.django_db
+def test_grouped_a_page_boundary_never_splits_a_group(u1_s1, space_1):
+    with scopes_disabled():
+        loc = household_location(u1_s1, space_1)
+        foods = [FoodFactory(space=space_1, name=f'food {i}') for i in range(5)]
+        for food in foods:
+            for _ in range(3):
+                InventoryEntryFactory(space=space_1, food=food, inventory_location=loc, amount=2)
+
+    seen = []
+    for page in (1, 2, 3):
+        body = grouped(u1_s1, page_size=2, page=page)
+        assert body['count'] == 5
+        for row in body['results']:
+            assert Decimal(str(row['amount'])) == 6 and row['lot_count'] == 3
+            seen.append(row['food']['id'])
+    assert sorted(seen) == sorted(f.id for f in foods)  # every food once, none repeated across pages
+
+
+@pytest.mark.django_db
+def test_grouped_order_is_by_food_name_then_unit_and_does_not_change_between_calls(u1_s1, space_1):
+    with scopes_disabled():
+        loc = household_location(u1_s1, space_1)
+        pear, apple = FoodFactory(space=space_1, name='pear'), FoodFactory(space=space_1, name='Apple')
+        cup = UnitFactory(space=space_1, name='cup')
+        for food in (pear, apple):
+            InventoryEntryFactory(space=space_1, food=food, unit=cup, inventory_location=loc, amount=1)
+        InventoryEntryFactory(space=space_1, food=apple, unit=None, inventory_location=loc, amount=1)
+
+    first = [group_key(r) for r in grouped(u1_s1)['results']]
+    assert first == [(apple.id, None), (apple.id, cup.id), (pear.id, cup.id)]
+    assert [group_key(r) for r in grouped(u1_s1)['results']] == first
+
+
+@pytest.mark.django_db
+def test_grouped_food_ids_and_exclude_food_ids(u1_s1, space_1):
+    with scopes_disabled():
+        loc = household_location(u1_s1, space_1)
+        a, b, c = (FoodFactory(space=space_1) for _ in range(3))
+        for food in (a, b, c):
+            InventoryEntryFactory(space=space_1, food=food, inventory_location=loc, amount=1)
+
+    assert {r['food']['id'] for r in grouped(u1_s1, food_ids=[a.id, b.id])['results']} == {a.id, b.id}
+    assert {r['food']['id'] for r in grouped(u1_s1, exclude_food_ids=[a.id, b.id])['results']} == {c.id}
+    assert {r['food']['id'] for r in grouped(u1_s1, food_ids=[a.id, b.id], exclude_food_ids=[b.id])['results']} == {a.id}
+
+
+@pytest.mark.django_db
+def test_grouped_without_a_household_is_empty(u1_s1):
+    assert grouped(u1_s1)['results'] == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('arg', [['a_u', 403], ['u1_s1', 200]])
+def test_grouped_permission(arg, request):
+    c = request.getfixturevalue(arg[0])
+    assert c.get(reverse(GROUPED_URL)).status_code == arg[1]
+
+
+@pytest.mark.django_db
+def test_grouped_does_not_show_another_spaces_lots(u1_s1, u1_s2, space_1, space_2):
+    with scopes_disabled():
+        loc = household_location(u1_s1, space_1)
+        household_location(u1_s2, space_2)
+        InventoryEntryFactory(space=space_1, food=FoodFactory(space=space_1), inventory_location=loc, amount=1)
+
+    assert grouped(u1_s1)['count'] == 1
+    assert grouped(u1_s2)['count'] == 0
+
+
+@pytest.mark.django_db
+def test_grouped_rejects_exclude_food_ids_that_are_not_numbers(u1_s1, space_1):
+    with scopes_disabled():
+        household_location(u1_s1, space_1)
+
+    assert u1_s1.get(reverse(GROUPED_URL), {'exclude_food_ids': ['x']}).status_code == 400

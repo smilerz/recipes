@@ -315,3 +315,25 @@ describe('StockUpDialog lookback period', () => {
         expect((wrapper.vm as any).rows[0].checked).toBe(true)
     })
 })
+
+describe('StockUpDialog reads every inventory location', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        addErrorMock.mockClear()
+        confirmMock.mockReset()
+        document.body.innerHTML = ''
+    })
+
+    it('SU-ALL: more locations than one page holds are all offered', async () => {
+        const all = Array.from({length: 250}, (_, i) => ({id: i + 1, name: `Place ${i + 1}`, isFreezer: false}))
+        apiMock.apiInventoryLocationList.mockImplementation(async (p: any) => ({count: 250, results: all.slice((p.page - 1) * p.pageSize, p.page * p.pageSize)}))
+        apiMock.apiShoppingListEntryList.mockResolvedValue({count: 0, results: []})
+
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+
+        expect((wrapper.vm as any).locations).toHaveLength(250)
+    })
+})

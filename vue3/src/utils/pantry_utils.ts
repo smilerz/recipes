@@ -296,32 +296,6 @@ export function useUpItemsFromRows(rows: UseUpRow[]) {
         }))
 }
 
-/**
- * Group inventory lots into one use-up row per (food, unit) — amounts in different units must
- * never be summed (the "1 gallon + 2 cup = 3 gallon" bug). Zeroed and food-less lots are skipped;
- * `original` mirrors `amount` so an untouched stepper means "no change" (FR-G5).
- */
-export function groupInventoryByFoodUnit<F extends {id?: number | null}, U extends {id?: number | null}>(
-    entries: Array<{food?: F | null, unit?: U | null, amount?: number | string | null}>,
-): Array<{food: F, unit: U | null, amount: number, original: number}> {
-    const byKey = new Map<string, {food: F, unit: U | null, amount: number, original: number}>()
-    for (const e of entries) {
-        const foodId = e.food?.id
-        if (foodId == null) continue
-        const amount = Number(e.amount ?? 0)
-        if (!(amount > 0)) continue  // also rejects NaN, which slips past `<= 0`
-        const key = `${foodId}:${e.unit?.id ?? 'none'}`
-        const existing = byKey.get(key)
-        if (existing) {
-            existing.amount += amount
-            existing.original += amount
-        } else {
-            byKey.set(key, {food: e.food!, unit: e.unit ?? null, amount, original: amount})
-        }
-    }
-    return [...byKey.values()]
-}
-
 export interface FoodUnitGroup<F = unknown, U = unknown> {
     food: F
     unit: U | null

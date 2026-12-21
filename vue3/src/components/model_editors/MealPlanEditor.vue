@@ -135,6 +135,7 @@ import RecipeCard from "@/components/display/RecipeCard.vue";
 import DateInput from '@/components/inputs/DateInput.vue'
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore";
+import {fetchAllPages} from "@/utils/paging_utils";
 import ShoppingLineItem from "@/components/display/ShoppingLineItem.vue";
 import ShoppingListEntryInput from "@/components/inputs/ShoppingListEntryInput.vue";
 import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
@@ -310,8 +311,9 @@ const shoppingEntries = ref<ShoppingListEntry[] | undefined>(undefined)
 async function loadShoppingEntries() {
     if (!editingObj.value.id) return
     try {
-        const r = await new ApiApi().apiShoppingListEntryList({mealplan: editingObj.value.id, pageSize: 100})
-        shoppingEntries.value = r.results
+        const api = new ApiApi()
+        const mealplan = editingObj.value.id
+        shoppingEntries.value = await fetchAllPages((page, pageSize) => api.apiShoppingListEntryList({mealplan, page, pageSize}))
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }

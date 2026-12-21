@@ -51,6 +51,7 @@ models/IngredientParserRequest.ts
 models/IngredientParserResponse.ts
 models/IngredientSimple.ts
 models/InventoryEntry.ts
+models/InventoryEntryGroup.ts
 models/InventoryLocation.ts
 models/InventoryLog.ts
 models/InviteLink.ts
@@ -77,6 +78,7 @@ models/PaginatedGenericModelReferenceList.ts
 models/PaginatedHouseholdList.ts
 models/PaginatedImportLogList.ts
 models/PaginatedIngredientList.ts
+models/PaginatedInventoryEntryGroupList.ts
 models/PaginatedInventoryEntryList.ts
 models/PaginatedInventoryLocationList.ts
 models/PaginatedInventoryLogList.ts
@@ -204,6 +206,7 @@ models/SyncLog.ts
 models/ThemeEnum.ts
 models/Unit.ts
 models/UnitConversion.ts
+models/UnitSimple.ts
 models/UnitStats.ts
 models/User.ts
 models/UserFile.ts

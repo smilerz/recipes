@@ -2323,6 +2323,21 @@ class DrawDownSerializer(serializers.Serializer):
     items = DrawDownItemSerializer(many=True)
 
 
+class UnitSimpleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Unit
+        fields = ('id', 'name', 'plural_name')
+
+
+class InventoryEntryGroupSerializer(serializers.Serializer):
+    """A household's lots of one food in one unit (no unit is a group of its own), as the one row Use up works on."""
+    food = FoodSimpleSerializer()
+    unit = UnitSimpleSerializer(allow_null=True)
+    amount = CustomDecimalField()
+    lot_count = serializers.IntegerField()
+    earliest_expires = serializers.DateField(allow_null=True)
+
+
 class InventoryEntrySerializer(SpacedModelSerializer, WritableNestedModelSerializer):
     inventory_location = InventoryLocationSerializer()
     food = FoodSerializer()

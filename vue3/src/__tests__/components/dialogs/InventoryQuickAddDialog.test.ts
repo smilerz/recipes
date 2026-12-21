@@ -300,3 +300,22 @@ describe('InventoryQuickAddDialog open() API', () => {
         w.unmount()
     })
 })
+
+describe('InventoryQuickAddDialog reads every lot of the food', () => {
+    beforeEach(() => { setActivePinia(createPinia()); resetApiMock() })
+
+    it('QA-ALL: a food with more lots than one page holds shows all of them', async () => {
+        const lots = Array.from({length: 250}, (_, i) => ({id: i + 1, amount: 1, food: {id: 42, name: 'celery'}}))
+        apiMock.apiInventoryEntryList.mockImplementation(async (p: any) => ({count: 250, results: lots.slice((p.page - 1) * p.pageSize, p.page * p.pageSize)}))
+        const wrapper = mountDialog()
+
+        void (wrapper.vm as any).openManage({
+            title: 'Pantry: celery', foodId: 42, foodName: 'celery',
+            locations: [{value: 2, label: 'Bar Cart', household: {id: 1, name: 'Default'}}], defaultLocationId: 2, amount: 4, unit: null,
+        })
+        await flushPromises()
+
+        expect((wrapper.vm as any).existingEntries).toHaveLength(250)
+        wrapper.unmount()
+    })
+})

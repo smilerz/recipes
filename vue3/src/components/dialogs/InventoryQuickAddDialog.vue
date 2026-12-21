@@ -114,6 +114,7 @@ import ModelSelect from '@/components/inputs/ModelSelect.vue'
 import {useI18n} from 'vue-i18n'
 import {ApiApi, type InventoryEntry, type Unit} from '@/openapi'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
+import {fetchAllPages} from '@/utils/paging_utils'
 import {announcePantryAdd} from '@/composables/useInventoryActions'
 import {isoDateToApiDate, suggestedExpiryForNewLot} from '@/utils/pantry_utils'
 
@@ -268,8 +269,8 @@ async function openManage(opts: {
 
     loadingEntries.value = true
     try {
-        const result = await new ApiApi().apiInventoryEntryList({foodId: opts.foodId, pageSize: 100})
-        existingEntries.value = result.results ?? []
+        const api = new ApiApi()
+        existingEntries.value = await fetchAllPages((page, pageSize) => api.apiInventoryEntryList({foodId: opts.foodId, page, pageSize}))
     } catch (err) {
         // Fall back to an empty list so the dialog still opens, but signal the
         // failure — a silent empty list is indistinguishable from a genuinely

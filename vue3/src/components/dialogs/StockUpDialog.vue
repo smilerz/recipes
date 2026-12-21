@@ -72,6 +72,7 @@ import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {DateTime} from "luxon";
 import {ApiApi, FoodShopping, InventoryLocation, Unit} from "@/openapi";
+import {fetchAllPages} from "@/utils/paging_utils";
 import {parseBooleanAnnotation} from "@/utils/model_utils";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
@@ -199,13 +200,13 @@ async function load() {
     try {
         // unbounded checked=true history reads years-old purchases (FR-F1 regression); bound it to the chosen
         // period, newest first so the page holds the latest purchases when the period has more than fit.
-        const [checked, locationList] = await Promise.all([
+        const [checked, locationRows] = await Promise.all([
             api.apiShoppingListEntryList({checked: true, pageSize: PAGE_SIZE, updatedAfter: since(), ordering: '-completed_at'}),
             // locations are optional (null -> backend default); their failure must not kill seeding
-            api.apiInventoryLocationList({pageSize: 100}).catch(() => ({results: []})),
+            fetchAllPages((page, pageSize) => api.apiInventoryLocationList({page, pageSize})).catch((): InventoryLocation[] => []),
         ])
         // lowest id first — mirrors the server's default-location pick (FR-B5)
-        locations.value = (locationList.results ?? []).sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
+        locations.value = locationRows.sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
         const defaultLocation = locations.value[0] ?? null
         const entries = (checked.results ?? []).filter(e => e.food?.id != null)
         // the nested food now carries pack + shelf life + in_inventory, so seed straight from the

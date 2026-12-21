@@ -57,6 +57,9 @@
                                @click="addRowToShopping(row)"></v-btn>
                     </v-card-text>
                 </v-card>
+                <!-- the rest of the pantry is read a page at a time -->
+                <pagination-bar v-if="(section.key === 'all' || (section.key === 'rest' && showAll)) && restCount > restPageSize" :pinned="false" :page="restPage"
+                                :items-length="restCount" :items-per-page="restPageSize" @update:page="loadRestPage"></pagination-bar>
             </template>
         </template>
         <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
@@ -75,7 +78,10 @@ import StateBlock from "@/components/common/StateBlock.vue";
 import {computed, ref} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
-import {ApiApi, Food, Unit} from "@/openapi";
+import {ApiApi, type FoodSimple, type InventoryEntryGroup, type Unit, type UnitSimple} from "@/openapi";
+import PaginationBar from "@/components/common/PaginationBar.vue";
+import {usePageSize} from "@/composables/usePageSize";
+import {fetchAllPages} from "@/utils/paging_utils";
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import LookbackPeriodSelect from "@/components/inputs/LookbackPeriodSelect.vue";
@@ -83,7 +89,6 @@ import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {
     distinctRecentRecipes,
-    groupInventoryByFoodUnit,
     groupUseUpBySubstituteSlot,
     groupUseUpRowsByRecipe,
     recipeFoodIds,
@@ -95,20 +100,21 @@ import {useShoppingActions} from "@/composables/useShoppingActions.ts";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore.ts";
 
 interface SubstituteOption {
-    food: Food
-    unit: Unit | null
+    food: FoodSimple
+    unit: UnitSimple | null
     amount: number
     original: number
 }
 
 interface Row {
     key?: string  // stable identity for v-for when the picked food can change (substituteOptions)
-    food: Food
-    unit: Unit | null
+    food: FoodSimple
+    unit: UnitSimple | null
     newUnit: Unit | null
     amount: number
     original: number
     recipe?: string  // the recently-cooked recipe this row is grouped under
+    page?: number  // the page of the rest of the pantry this row was read on (rows of the recent recipes have none)
     substituteFor?: string  // the recipe food this row is standing in for, when it isn't itself wanted
     substituteOptions?: SubstituteOption[]  // present when >1 on-hand food could fill this slot - render a picker
 }
@@ -130,6 +136,12 @@ const rows = ref<Row[]>([])
 const title = ref('')
 const showAll = ref(false)
 const scoped = ref(false)  // recipe-scoped open — changes the empty-state message
+// the rest of the pantry (what the recently cooked recipes do not use) is read a page at a time; these are the foods left out of it, the page
+// shown, how many groups it has in all, and how many it shows per page
+const restExcludedFoodIds = ref<number[]>([])
+const restPage = ref(1)
+const restCount = ref(0)
+const restPageSize = usePageSize('useUp')
 const {days, options, since} = useLookbackPeriod('useUp')
 const confirmDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
 
@@ -181,7 +193,7 @@ const sections = computed(() => {
         const groupRows = rows.value.filter(r => r.recipe === recipe)
         if (groupRows.length) out.push({key: `recipe:${recipe}`, header: recipe, rows: groupRows, expandable: 0})
     }
-    const other = rows.value.filter(r => !r.recipe)
+    const other = rows.value.filter(r => !r.recipe && (r.page == null || r.page === restPage.value))
     if (other.length) {
         if (!recipeOrder.value.length) {
             out.push({key: 'all', header: '', rows: other, expandable: 0})
@@ -190,7 +202,7 @@ const sections = computed(() => {
                 key: 'rest',
                 header: '',
                 rows: showAll.value ? other : [],
-                expandable: showAll.value ? 0 : other.length,
+                expandable: showAll.value ? 0 : restCount.value,
             })
         }
     }
@@ -212,6 +224,7 @@ async function open(opts?: {foodIds?: number[], title?: string}) {
     showDialog.value = true
     loading.value = true
     rows.value = []
+    resetRest()
     showAll.value = false
     skipShopping.value.clear()
     scoped.value = opts?.foodIds != null
@@ -222,9 +235,8 @@ async function open(opts?: {foodIds?: number[], title?: string}) {
             const substituteInfo = await resolveSubstituteInfo(api, opts.foodIds)
             const acceptableFoodIds = new Set(opts.foodIds)
             for (const info of substituteInfo.values()) for (const id of info.subIds) acceptableFoodIds.add(id)
-            const inventory = await api.apiInventoryEntryList({foodIds: [...acceptableFoodIds]})
-            const grouped = groupInventoryByFoodUnit<Food, Unit>(inventory.results ?? [])
-            rows.value = groupUseUpBySubstituteSlot(grouped, opts.foodIds, substituteInfo).map(g => ({...g, newUnit: null}))
+            const grouped = await loadAllGroups(api, {foodIds: [...acceptableFoodIds]})
+            rows.value = groupUseUpBySubstituteSlot(grouped.map(toUseUpGroup), opts.foodIds, substituteInfo).map(g => ({...g, newUnit: null}))
             return
         }
 
@@ -236,17 +248,59 @@ async function open(opts?: {foodIds?: number[], title?: string}) {
     }
 }
 
-async function loadPantry(api: ApiApi) {
-    const inventory = await api.apiInventoryEntryList({pageSize: 500})
-    let grouped = groupInventoryByFoodUnit<Food, Unit>(inventory.results ?? [])
+/** A group the server returns, as the row Use up works on: the food's whole amount in that unit, which an untouched row leaves as it is. */
+function toUseUpGroup(g: InventoryEntryGroup) {
+    return {food: g.food, unit: g.unit ?? null, amount: Number(g.amount), original: Number(g.amount)}
+}
 
+/** Every group of the given foods, however many pages that takes: a recipe's rows must not stop at the first page. */
+function loadAllGroups(api: ApiApi, params: {foodIds: number[]}): Promise<InventoryEntryGroup[]> {
+    return fetchAllPages((page, pageSize) => api.apiInventoryEntryGroupedList({...params, page, pageSize}))
+}
+
+function resetRest() {
+    restExcludedFoodIds.value = []
+    restPage.value = 1
+    restCount.value = 0
+}
+
+/**
+ * The recently cooked recipes' foods come in one read, with their groups under the recipe; the rest of the pantry (every other food) is read a
+ * page at a time, the first page now.
+ */
+async function loadPantry(api: ApiApi) {
     const orderedRecipes = await recentRecipes(api)
-    const {groups, other} = groupUseUpRowsByRecipe(grouped, orderedRecipes)
+    const recentFoodIds = [...new Set(orderedRecipes.flatMap(r => r.foodIds))]
+    const recentGroups = recentFoodIds.length ? await loadAllGroups(api, {foodIds: recentFoodIds}) : []
+    const {groups} = groupUseUpRowsByRecipe(recentGroups.map(toUseUpGroup), orderedRecipes)
     recipeOrder.value = groups.map(g => g.recipe)
-    rows.value = [
-        ...groups.flatMap(g => g.rows.map(gr => ({...gr, newUnit: null, recipe: g.recipe}))),
-        ...other.map(gr => ({...gr, newUnit: null, recipe: undefined})),
-    ]
+    restExcludedFoodIds.value = recentFoodIds
+    rows.value = groups.flatMap(g => g.rows.map(gr => ({...gr, newUnit: null, recipe: g.recipe})))
+    await readRestPage(api, 1)
+}
+
+async function readRestPage(api: ApiApi, page: number) {
+    const response = await api.apiInventoryEntryGroupedList({
+        excludeFoodIds: restExcludedFoodIds.value.length ? restExcludedFoodIds.value : undefined,
+        page,
+        pageSize: restPageSize.value,
+    })
+    restCount.value = response.count ?? 0
+    restPage.value = page
+    rows.value.push(...(response.results ?? []).map(g => ({...toUseUpGroup(g), newUnit: null, page})))
+}
+
+/** Show another page of the rest of the pantry. A page seen before is not read again, so what was typed on it is still there. */
+async function loadRestPage(page: number) {
+    if (rows.value.some(r => !r.recipe && r.page === page)) {
+        restPage.value = page
+        return
+    }
+    try {
+        await readRestPage(new ApiApi(), page)
+    } catch (err) {
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+    }
 }
 
 async function onPeriodChange(newDays: number) {
@@ -258,6 +312,7 @@ async function onPeriodChange(newDays: number) {
     days.value = newDays
     loading.value = true
     rows.value = []
+    resetRest()
     showAll.value = false
     skipShopping.value.clear()
     try {

@@ -4262,6 +4262,57 @@ paths:
       responses:
         '200':
           description: No response body
+  /api/inventory-entry/grouped/:
+    get:
+      operationId: apiInventoryEntryGroupedList
+      description: |-
+        The household's lots as one row per food and unit (a lot with no unit is a unit of its own), the sum of the amounts, the number of
+        lots and the earliest expiry. A page holds whole groups, so a group is never cut in two; the order is by food name then unit.
+      parameters:
+      - in: query
+        name: exclude_food_ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: all but these foods (repeatable)
+        explode: true
+      - in: query
+        name: food_ids
+        schema:
+          type: array
+          items:
+            type: integer
+        description: only these foods (repeatable)
+        explode: true
+      - in: query
+        name: include_children
+        schema:
+          type: boolean
+        description: food_ids also takes in every descendant of those foods
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - api
+      security:
+      - ApiKeyAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInventoryEntryGroupList'
+          description: ''
   /api/inventory-entry/stock_up/:
     post:
       operationId: apiInventoryEntryStockUpCreate
@@ -14569,6 +14620,32 @@ components:
       - label
       - opened_at
       - unit
+    InventoryEntryGroup:
+      type: object
+      description: A household's lots of one food in one unit (no unit is a group
+        of its own), as the one row Use up works on.
+      properties:
+        food:
+          $ref: '#/components/schemas/FoodSimple'
+        unit:
+          allOf:
+          - $ref: '#/components/schemas/UnitSimple'
+          nullable: true
+        amount:
+          type: number
+          format: double
+        lot_count:
+          type: integer
+        earliest_expires:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - amount
+      - earliest_expires
+      - food
+      - lot_count
+      - unit
     InventoryLocation:
       type: object
       description: |-
@@ -15297,6 +15374,32 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Ingredient'
+        timestamp:
+          type: string
+          format: date-time
+    PaginatedInventoryEntryGroupList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryEntryGroup'
         timestamp:
           type: string
           format: date-time
@@ -19849,6 +19952,22 @@ components:
       - base_unit
       - converted_amount
       - converted_unit
+      - name
+    UnitSimple:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: false
+        name:
+          type: string
+          maxLength: 128
+          minLength: 1
+        plural_name:
+          type: string
+          nullable: true
+          maxLength: 128
+      required:
       - name
     UnitStats:
       type: object

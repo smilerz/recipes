@@ -61,6 +61,7 @@ const API_METHODS = [
     'apiFoodPartialUpdate',
     'apiInventoryLocationList',
     'apiInventoryEntryList',
+    'apiInventoryEntryGroupedList',
     'apiInventoryEntryCreate',
     'apiInventoryEntryRetrieve',
     'apiInventoryEntryUpdate',

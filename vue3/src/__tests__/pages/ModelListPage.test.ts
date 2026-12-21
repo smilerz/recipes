@@ -291,12 +291,12 @@ describe('ModelListPage', () => {
         const wrapper = mountPage(ModelListPage, {props: {model: 'Food'}})
         await flushPromises()
 
-        ;(wrapper.vm as any).loadItems({page: 1, itemsPerPage: 50})
+        ;(wrapper.vm as any).loadItems({page: 1, itemsPerPage: 25})
         await flushPromises()
 
         const settings = useUserPreferenceStore().deviceSettings
-        expect(settings.general_pageSizes).toEqual({Food: 50})
-        expect(settings.general_tableItemsPerPage).toBe(10)
+        expect(settings.general_pageSizes).toEqual({Food: 25})
+        expect(settings.general_tableItemsPerPage).toBe(50)
     })
 
     // the page number lives in the URL, so a reload, a bookmark or emptying the last page can ask for a page the list no longer has
