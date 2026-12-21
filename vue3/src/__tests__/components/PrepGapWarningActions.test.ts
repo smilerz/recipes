@@ -1,31 +1,42 @@
 /**
- * The "Missing: ..." line of the meal plan warning can be fixed where it is read: a cart adds those foods to the
- * shopping list, a jar says they are on hand. One pair of buttons acts on the whole line.
+ * The "Missing: ..." line of the meal plan warning is fixed through the dialogs the app already has: the cart opens the
+ * dish's shopping dialog, the jar opens the pantry quick-add dialog for each food on the line, one after the other.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import {createPinia, setActivePinia} from 'pinia'
+import {defineComponent} from 'vue'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
+import {makeMealPlan, makeRecipeOverview} from '@/__tests__/factories'
 import PrepGapWarning from '@/components/display/PrepGapWarning.vue'
 import {useMealPlanStore} from '@/stores/MealPlanStore'
 
+const quickAdd = vi.fn()
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
+vi.mock('@/composables/useInventoryActions', async (imp) => ({...(await imp<any>()), useInventoryActions: () => ({quickAddToInventory: quickAdd})}))
+
+const ShoppingStub = defineComponent({
+    name: 'AddToShoppingDialog',
+    props: ['modelValue', 'recipe', 'mealPlan'],
+    emits: ['update:modelValue', 'created'],
+    template: '<div class="shop-stub" :data-open="modelValue"></div>',
+})
+const InventoryStub = defineComponent({name: 'InventoryQuickAddDialog', template: '<div class="inventory-stub"></div>'})
 
 describe('PrepGapWarning actions on the Missing line', () => {
     let wrapper: ReturnType<typeof mount> | undefined
     let refresh: ReturnType<typeof vi.fn>
     let pinia: ReturnType<typeof createPinia>
+    const dish = makeMealPlan({id: 10, servings: 2, recipe: makeRecipeOverview({id: 1, name: 'Mojito night', servings: 4})} as any)
 
     beforeEach(() => {
         resetApiMock()
+        quickAdd.mockReset().mockResolvedValue(true)
         pinia = createPinia()
         setActivePinia(pinia)
         refresh = vi.fn().mockResolvedValue(undefined)
         useMealPlanStore().refreshPrepGaps = refresh as any
-        apiMock.apiShoppingListEntryList = vi.fn().mockResolvedValue({count: 0, results: []})
-        apiMock.apiShoppingListEntryCreate = vi.fn().mockResolvedValue({})
-        apiMock.apiInventoryEntryStockUpCreate = vi.fn().mockResolvedValue({created: 2})
     })
     afterEach(() => wrapper?.unmount())
 
@@ -36,12 +47,12 @@ describe('PrepGapWarning actions on the Missing line', () => {
         })
         wrapper = mount(PrepGapWarning, {
             props,
-            global: {plugins: [i18n, pinia], stubs: {VMenu: {template: '<div class="menu-stub"><slot /></div>'}}},
+            global: {plugins: [i18n, pinia], stubs: {VMenu: {template: '<div class="menu-stub"><slot /></div>'}, AddToShoppingDialog: ShoppingStub, InventoryQuickAddDialog: InventoryStub}},
         })
         return wrapper
     }
 
-    const missing = {missing: ['Anchovy', 'Zucchini'], missingIds: [11, 12]}
+    const missing = {missing: ['Anchovy', 'Zucchini'], missingIds: [11, 12], plan: dish}
 
     it('offers a cart and a jar on the Missing line', () => {
         const w = mountWarning(missing)
@@ -51,7 +62,7 @@ describe('PrepGapWarning actions on the Missing line', () => {
     })
 
     it('offers nothing to press when the foods are only named (no ids)', () => {
-        const w = mountWarning({missing: ['Anchovy']})
+        const w = mountWarning({missing: ['Anchovy'], plan: dish})
 
         expect(w.find('[data-test="missing-shop"]').exists()).toBe(false)
         expect(w.find('[data-test="missing-have"]').exists()).toBe(false)
@@ -63,45 +74,60 @@ describe('PrepGapWarning actions on the Missing line', () => {
         expect(w.find('[data-test="missing-shop"]').exists()).toBe(false)
     })
 
-    it('adds every food on the line to the shopping list with the cart', async () => {
+    it('opens the dish\'s shopping dialog with the cart, and writes nothing itself', async () => {
         const w = mountWarning(missing)
+        const dialog = w.findComponent(ShoppingStub)
+        expect(dialog.props('modelValue')).toBe(false)
 
         await w.find('[data-test="missing-shop"]').trigger('click')
-        await flushPromises()
 
-        const added = (apiMock.apiShoppingListEntryCreate as any).mock.calls.map((c: any[]) => c[0].shoppingListEntry.food.id)
-        expect(added).toEqual([11, 12])
+        expect(dialog.props('modelValue')).toBe(true)
+        expect(dialog.props('recipe')).toMatchObject({id: 1})
+        expect(dialog.props('mealPlan')).toMatchObject({id: 10})
+        expect(apiMock.apiShoppingListEntryCreate).not.toHaveBeenCalled()
     })
 
-    it('leaves a food that is already on the list alone', async () => {
-        apiMock.apiShoppingListEntryList = vi.fn().mockImplementation(async ({food}: {food: number}) => ({count: food === 11 ? 1 : 0, results: []}))
+    it('shows the line is on the list once the dialog has added the foods, in place of the cart', async () => {
         const w = mountWarning(missing)
-
         await w.find('[data-test="missing-shop"]').trigger('click')
-        await flushPromises()
 
-        const added = (apiMock.apiShoppingListEntryCreate as any).mock.calls.map((c: any[]) => c[0].shoppingListEntry.food.id)
-        expect(added).toEqual([12])
-    })
-
-    it('shows the line is on the list afterwards, in place of the cart', async () => {
-        const w = mountWarning(missing)
-
-        await w.find('[data-test="missing-shop"]').trigger('click')
+        w.findComponent(ShoppingStub).vm.$emit('created')
         await flushPromises()
 
         expect(w.find('[data-test="missing-shop"]').exists()).toBe(false)
         expect(w.find('[data-test="missing-on-list"]').exists()).toBe(true)
     })
 
-    it('says the foods are on hand with the jar: one pantry entry each, then asks what is missing again', async () => {
+    it('opens the pantry dialog for each food on the line, one after the other', async () => {
         const w = mountWarning(missing)
 
         await w.find('[data-test="missing-have"]').trigger('click')
         await flushPromises()
 
-        expect(apiMock.apiInventoryEntryStockUpCreate).toHaveBeenCalledWith({stockUp: {items: [{food: 11, amount: 1}, {food: 12, amount: 1}]}})
+        expect(quickAdd.mock.calls.map(c => c[0])).toEqual([{id: 11, name: 'Anchovy'}, {id: 12, name: 'Zucchini'}])
         expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('stops at a food whose dialog was cancelled, and asks again only for what was added', async () => {
+        quickAdd.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+        const w = mountWarning({missing: ['Anchovy', 'Zucchini', 'Lime'], missingIds: [11, 12, 13], plan: dish})
+
+        await w.find('[data-test="missing-have"]').trigger('click')
+        await flushPromises()
+
+        expect(quickAdd).toHaveBeenCalledTimes(2)
+        expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not ask again when the first dialog was cancelled', async () => {
+        quickAdd.mockResolvedValue(false)
+        const w = mountWarning(missing)
+
+        await w.find('[data-test="missing-have"]').trigger('click')
+        await flushPromises()
+
+        expect(quickAdd).toHaveBeenCalledTimes(1)
+        expect(refresh).not.toHaveBeenCalled()
     })
 
     it('does not reach the row around it when a button is pressed', async () => {
@@ -110,7 +136,6 @@ describe('PrepGapWarning actions on the Missing line', () => {
         w.element.parentElement?.addEventListener('click', onRowClick)
 
         await w.find('[data-test="missing-shop"]').trigger('click')
-        await flushPromises()
 
         expect(onRowClick).not.toHaveBeenCalled()
     })

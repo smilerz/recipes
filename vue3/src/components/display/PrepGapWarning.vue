@@ -3,38 +3,45 @@
          it sits in rows and cards that open something when tapped, so pressing it must not reach them -->
     <v-btn icon variant="text" size="x-small" density="comfortable" :aria-label="lines.map(line => line.text).join('. ')" @click.stop @keydown.enter.stop>
         <v-icon icon="fa-solid fa-triangle-exclamation" color="warning" size="small"></v-icon>
-        <v-menu activator="parent">
+        <v-menu activator="parent" v-model="menuOpen">
             <v-card class="pa-2 text-body-medium" data-test="prep-gap-text">
                 <div v-for="line in lines" :key="line.kind" class="d-flex align-center" data-test="prep-gap-line">
                     <span class="flex-grow-1 me-3">{{ line.text }}</span>
-                    <!-- one plus plans every sub-recipe on the line -->
-                    <v-btn v-if="line.kind === 'names' && canPlan" icon="$create" color="success" variant="text" size="small" :loading="busy === 'plan'" :disabled="busy !== ''"
+                    <!-- one plus walks through every sub-recipe on the line, each in the meal plan editor -->
+                    <v-btn v-if="line.kind === 'names' && canPlan" icon="$create" color="success" variant="text" size="small" :loading="planning" :disabled="planning"
                            :aria-label="$t('PlanPrep')" :title="$t('PlanPrep')" data-test="prep-plan" @click.stop="planPrep">
                     </v-btn>
-                    <!-- one pair of buttons acts on every food on the line -->
+                    <!-- the cart and the jar open the app's own dialogs; the jar goes through every food on the line -->
                     <template v-if="line.kind === 'missing' && canAct">
                         <v-icon v-if="onList" icon="fa-solid fa-check" color="success" size="small" class="mx-2" :aria-label="$t('OnShoppingList')" data-test="missing-on-list"></v-icon>
-                        <v-btn v-else icon="$shopping" color="success" variant="text" size="small" :loading="busy === 'shop'" :disabled="busy !== ''"
-                               :aria-label="$t('Add_to_Shopping')" :title="$t('Add_to_Shopping')" data-test="missing-shop" @click.stop="addToShopping">
+                        <v-btn v-else-if="plan?.recipe" icon="$shopping" color="success" variant="text" size="small"
+                               :aria-label="$t('Add_to_Shopping')" :title="$t('Add_to_Shopping')" data-test="missing-shop" @click.stop="openShopping">
                         </v-btn>
-                        <v-btn icon="$pantry" color="success" variant="text" size="small" :loading="busy === 'have'" :disabled="busy !== ''"
+                        <v-btn icon="$pantry" color="success" variant="text" size="small" :loading="stocking" :disabled="stocking"
                                :aria-label="$t('MarkOnHand')" :title="$t('MarkOnHand')" data-test="missing-have" @click.stop="markOnHand">
                         </v-btn>
                     </template>
                 </div>
             </v-card>
         </v-menu>
+        <!-- the dialogs belong to the warning, not to the menu, so closing the menu does not close them -->
+        <add-to-shopping-dialog v-if="plan?.recipe" v-model="shopDialog" :recipe="plan.recipe" :meal-plan="plan" @created="onList = true"></add-to-shopping-dialog>
+        <inventory-quick-add-dialog ref="inventoryDialog"></inventory-quick-add-dialog>
+        <model-edit-dialog v-if="planDefaults" :key="planDefaults.recipe.id" model="MealPlan" v-model="planDialog" :item-defaults="planDefaults" @create="onPlanCreated"></model-edit-dialog>
     </v-btn>
 </template>
 
 <script setup lang="ts">
-import {computed, PropType, ref} from "vue";
+import {computed, PropType, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
-import {ApiApi, type MealPlan, type RecipeOverview} from "@/openapi";
-import {useShoppingActions} from "@/composables/useShoppingActions";
+import {ApiApi, type MealPlan} from "@/openapi";
+import AddToShoppingDialog from "@/components/dialogs/AddToShoppingDialog.vue";
+import InventoryQuickAddDialog from "@/components/dialogs/InventoryQuickAddDialog.vue";
+import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
+import {type InventoryQuickAddDialogInstance, useInventoryActions} from "@/composables/useInventoryActions";
 import {useMealPlanStore} from "@/stores/MealPlanStore";
-import {type PrepSub, prepNote, prepServings} from "@/utils/mealplan_prep";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
+import {type PrepSub, prepNote, prepServings} from "@/utils/mealplan_prep";
 
 const props = defineProps({
     // the sub-recipes that are not planned, by name
@@ -42,7 +49,7 @@ const props = defineProps({
     // the foods the dish is missing, by name, and the same foods by id in the same order (the buttons need them)
     missing: {type: Array as PropType<string[]>, default: () => []},
     missingIds: {type: Array as PropType<number[]>, default: () => []},
-    // the sub-recipes that are not planned, and the dish they are for: the plus plans them on the dish's day
+    // the sub-recipes that are not planned, and the dish they and the foods are for
     subs: {type: Array as PropType<PrepSub[]>, default: () => []},
     plan: {type: Object as PropType<MealPlan | undefined>, default: undefined},
 })
@@ -54,72 +61,104 @@ const lines = computed(() => [
     ...(props.missing.length ? [{kind: 'missing', text: t('MissingFoods', {names: props.missing.join(', ')})}] : []),
 ])
 
-const canAct = computed(() => props.missingIds.length > 0 && props.missingIds.length === props.missing.length)
+const menuOpen = ref(false)
 const canPlan = computed(() => props.subs.length > 0 && props.plan != undefined)
-const busy = ref<'' | 'shop' | 'have' | 'plan'>('')
+const canAct = computed(() => props.missingIds.length > 0 && props.missingIds.length === props.missing.length)
+
+// ---- the cart: the dish's own shopping dialog. The line stays: the foods are still missing until they are bought.
+const shopDialog = ref(false)
 const onList = ref(false)
 
-/** the cart: every food on the line goes on the shopping list, unless it is already there. The line stays: it is still missing until it is bought. */
-async function addToShopping() {
-    busy.value = 'shop'
-    try {
-        const {addToShoppingIfNotListed} = useShoppingActions()
-        for (const [index, id] of props.missingIds.entries()) await addToShoppingIfNotListed({id, name: props.missing[index]})
-        onList.value = true
-    } catch (err) {
-        useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-    } finally {
-        busy.value = ''
-    }
+function openShopping() {
+    menuOpen.value = false
+    shopDialog.value = true
 }
 
-/** the jar: the foods are in the pantry, one lot each, and the dish is asked about again so the line goes */
+// ---- the jar: the pantry dialog for each food on the line, one after the other; cancelling one stops there
+const inventoryDialog = ref<InstanceType<typeof InventoryQuickAddDialog> | null>(null)
+const stocking = ref(false)
+
 async function markOnHand() {
-    busy.value = 'have'
+    menuOpen.value = false
+    stocking.value = true
+    let added = 0
     try {
-        await new ApiApi().apiInventoryEntryStockUpCreate({stockUp: {items: props.missingIds.map(food => ({food, amount: 1}))}})
-        await useMealPlanStore().refreshPrepGaps()
+        const {quickAddToInventory} = useInventoryActions()
+        for (const [index, id] of props.missingIds.entries()) {
+            if (!await quickAddToInventory({id, name: props.missing[index]}, inventoryDialog.value as unknown as InventoryQuickAddDialogInstance, t)) break
+            added++
+        }
+        if (added) await useMealPlanStore().refreshPrepGaps()  // so the line goes
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
     } finally {
-        busy.value = ''
+        stocking.value = false
     }
 }
 
-/**
- * the plus: each sub-recipe is planned on the dish's day and meal type, for the servings the prep section would use, with a
- * note that says which dish it is for. The dish is asked about again so the line goes.
- */
+// ---- the plus: the meal plan editor for each sub-recipe, prefilled as the prep section would plan it (the dish's day and
+// meal type, the sub-recipe's servings scaled by the dish, a note naming the dish). Saving one opens the next; dismissing stops.
+const planDialog = ref(false)
+const planDefaults = ref<Record<string, any> | null>(null)
+const planning = ref(false)
+let queue: PrepSub[] = []
+let savedHere = false      // the editor just saved an entry (it closes right after)
+let savedAny = false       // something was planned in this walk, so the dish needs asking about again
+
 async function planPrep() {
+    menuOpen.value = false
+    queue = [...props.subs]
+    savedAny = false
+    savedHere = false
+    await planNext()
+}
+
+async function planNext() {
     const dish = props.plan!
-    busy.value = 'plan'
+    const sub = queue.shift()
+    if (!sub) return finishPlanning()
+    planning.value = true
     try {
-        const api = new ApiApi()
-        const made: MealPlan[] = []
-        for (const sub of props.subs) {
-            // the related list does not carry servings, so ask for the sub-recipe as the prep section does
-            const servings = (await api.apiRecipeRetrieve({id: sub.id})).servings
-            made.push(await api.apiMealPlanCreate({
-                mealPlan: {
-                    recipe: {id: sub.id, name: sub.name} as unknown as RecipeOverview,
-                    servings: prepServings({subServings: servings, dishServings: dish.servings, dishRecipeServings: dish.recipe?.servings}),
-                    fromDate: dish.fromDate,
-                    toDate: dish.fromDate,
-                    mealType: dish.mealType,
-                    note: prepNote(dish.recipe?.name ?? dish.title ?? "", dish.fromDate),
-                    // never the server's silent add
-                    addshopping: false,
-                },
-            }))
+        // the related list does not carry servings, so ask for the sub-recipe as the prep section does
+        const recipe = await new ApiApi().apiRecipeRetrieve({id: sub.id})
+        planDefaults.value = {
+            recipe,
+            servings: prepServings({subServings: recipe.servings, dishServings: dish.servings, dishRecipeServings: dish.recipe?.servings}),
+            fromDate: dish.fromDate,
+            toDate: dish.fromDate,
+            mealType: dish.mealType,
+            note: prepNote(dish.recipe?.name ?? dish.title ?? "", dish.fromDate),
         }
-        const store = useMealPlanStore()
-        store.upsertRecipePlans(made)
-        store.invalidateCache()
-        await store.refreshPrepGaps()
+        planDialog.value = true
     } catch (err) {
-        useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-    } finally {
-        busy.value = ''
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        await finishPlanning()
     }
+}
+
+function onPlanCreated(created: MealPlan) {
+    savedHere = true
+    savedAny = true
+    const store = useMealPlanStore()
+    store.upsertRecipePlans([created])
+    if (created.id != undefined) store.plans.set(created.id, created)
+}
+
+watch(planDialog, async open => {
+    if (open) return
+    if (savedHere) {
+        savedHere = false
+        await planNext()
+    } else {
+        queue = []
+        await finishPlanning()
+    }
+})
+
+async function finishPlanning() {
+    planning.value = false
+    planDefaults.value = null
+    if (savedAny) await useMealPlanStore().refreshPrepGaps()  // so the line goes
+    savedAny = false
 }
 </script>
