@@ -47,8 +47,8 @@
                     <v-btn size="x-small" variant="text" class="text-none" data-test="prep-change" @click="toggleEditing(row.recipe.id!)">{{ $t('Change') }}</v-btn>
                 </div>
                 <div v-if="editing[row.recipe.id!]" class="d-flex align-center mt-1" data-test="prep-edit-fields">
-                    <v-date-input v-model="entry.date" :label="$t('Date')" prepend-icon="" prepend-inner-icon="$calendar" density="compact" hide-details class="me-2"
-                                  @update:model-value="entry.dateAuto = false"></v-date-input>
+                    <date-input v-model="entry.date" :label="$t('Date')" prepend-icon="" prepend-inner-icon="$calendar" density="compact" hide-details class="me-2"
+                                  @update:model-value="entry.dateAuto = false"></date-input>
                     <v-number-input v-model="entry.servings" :label="$t('Servings')" :min="0" :precision="2" control-variant="split" density="compact" hide-details
                                     class="prep-servings" @update:model-value="entry.auto = false"></v-number-input>
                 </div>
@@ -63,7 +63,7 @@
 import {computed, onMounted, PropType, ref, watch} from "vue";
 import {DateTime} from "luxon";
 import {useI18n} from "vue-i18n";
-import {VDateInput} from "vuetify/components";
+import DateInput from '@/components/inputs/DateInput.vue'
 import {ApiApi, MealPlan, MealType, Recipe, RecipeOverview} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";

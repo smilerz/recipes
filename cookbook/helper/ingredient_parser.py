@@ -182,6 +182,9 @@ class IngredientParser:
         # remove leading commas, dots and other symbols that typically do not occur at the start of an ingredient string
         ingredient = re.sub(r"^[,.\-_=+#*|\\/]+", "", ingredient)
 
+        # "1 cup/240 ml flour" gives the same measurement twice, read it as "1 cup (240 ml) flour" so the second one lands in the note
+        ingredient = re.sub(r'^(\s*[\d.,/]+)\s*([^\W\d_]+)/(\d+(?:[.,]\d+)?)\s*([^\W\d_]+)(?=\s|$)', r'\1 \2 (\3 \4)', ingredient)
+
         # some people/languages put amount and unit at the end of the ingredient string
         # if something like this is detected move it to the beginning so the parser can handle it
         # atomic groups (?>...) prevent backtracking into the quantifiers, avoiding CWE-1333

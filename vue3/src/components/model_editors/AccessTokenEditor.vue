@@ -20,13 +20,13 @@
         </v-row>
 
         <access-token-scope-select v-model="editingObj.scope"></access-token-scope-select>
-        <v-date-input :label="$t('Valid Until')" v-model="editingObj.expires"></v-date-input>
+        <date-input :label="$t('Valid Until')" v-model="editingObj.expires"></date-input>
     </model-editor-base>
 </template>
 
 <script setup lang="ts">
 
-import {VDateInput} from 'vuetify/components'
+import DateInput from '@/components/inputs/DateInput.vue'
 import {PropType} from "vue";
 import {AccessToken, ApiApi} from "@/openapi";
 

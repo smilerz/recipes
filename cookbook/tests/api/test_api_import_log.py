@@ -37,6 +37,7 @@ def test_list_space(obj_1, obj_2, u1_s1, u1_s2, space_2):
     assert json.loads(u1_s2.get(reverse(LIST_URL)).content)['count'] == 0
 
     obj_1.space = space_2
+    obj_1.created_by = auth.get_user(u1_s2)
     obj_1.save()
 
     assert json.loads(u1_s1.get(reverse(LIST_URL)).content)['count'] == 1
@@ -84,3 +85,29 @@ def test_delete(u1_s1, u1_s2, obj_1):
     assert r.status_code == 204
     with scopes_disabled():
         assert ImportLog.objects.count() == 0
+
+
+def test_a_user_does_not_see_the_import_log_of_another_user(obj_1, u2_s1):
+    ids = [x['id'] for x in json.loads(u2_s1.get(reverse(LIST_URL)).content)['results']]
+
+    assert obj_1.id not in ids
+
+
+def test_a_user_cannot_read_change_or_delete_the_import_log_of_another_user(obj_1, u2_s1):
+    assert u2_s1.get(reverse(DETAIL_URL, args=[obj_1.id])).status_code == 404
+    assert u2_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'msg': 'new'}, content_type='application/json').status_code == 404
+    assert u2_s1.delete(reverse(DETAIL_URL, args=[obj_1.id])).status_code == 404
+    with scopes_disabled():
+        assert ImportLog.objects.filter(pk=obj_1.pk).exists()
+
+
+def test_a_user_sees_their_own_import_log(obj_1, u1_s1):
+    ids = [x['id'] for x in json.loads(u1_s1.get(reverse(LIST_URL)).content)['results']]
+
+    assert obj_1.id in ids
+
+
+def test_a_space_admin_sees_the_import_logs_of_every_user_of_the_space(obj_1, a1_s1):
+    ids = [x['id'] for x in json.loads(a1_s1.get(reverse(LIST_URL)).content)['results']]
+
+    assert obj_1.id in ids

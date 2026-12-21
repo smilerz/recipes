@@ -83,6 +83,8 @@ class ScopeMiddleware:
             if request.path.startswith(prefix + '/api/'):
                 try:
                     if auth := OAuth2Authentication().authenticate(request):
+                        if not auth[0].is_active:  # a deactivated user's token stops working
+                            raise AuthenticationFailed()
                         user_space = auth[0].userspace_set.filter(active=True).first()
                         if user_space:
                             request.space = user_space.space

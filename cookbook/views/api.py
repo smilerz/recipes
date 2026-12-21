@@ -72,7 +72,7 @@ from cookbook.connectors.connector_manager import ConnectorManager, ActionType
 from cookbook.forms import ImportForm, ImportExportBase
 from cookbook.helper import recipe_url_import as helper
 from cookbook.helper.HelperFunctions import str2bool, safe_request
-from cookbook.helper.ai_helper import can_perform_ai_request, AiCallbackHandler
+from cookbook.helper.ai_helper import can_perform_ai_request, apply_api_base, parse_ai_json, AiCallbackHandler
 from cookbook.helper.batch_edit_helper import add_to_relation, invalid_id_response, remove_from_relation, remove_all_from_relation, set_relation, users_in_space
 from cookbook.helper.food_availability_helper import (
     _is_available, annotate_food_inventory, annotate_food_substitute_availability, compute_substitute_flags, request_household,
@@ -88,7 +88,7 @@ from cookbook.helper.permission_helper import (CustomIsAdmin, CustomIsOwner, Cus
                                                above_space_limit,
                                                group_required, has_group_permission, is_space_owner,
                                                switch_user_active_space, CustomAiProviderPermission, IsCreateDRF, CustomIsOwnerDestroyOnly, CustomIsHousehold,
-                                               get_household_user_ids, visible_recipes_q, can_view_meal_plan)
+                                               get_household_user_ids, visible_recipes_q, can_view_meal_plan, can_view_recipe)
 from cookbook.helper.recipe_search import RecipeSearch
 from cookbook.helper.recipe_url_import import clean_dict, get_from_youtube_scraper, get_images_from_soup
 from cookbook.helper.shopping_helper import RecipeShoppingEditor
@@ -133,7 +133,7 @@ from cookbook.serializer import (AccessTokenRotateSerializer, AccessTokenSeriali
 from cookbook.version_info import TANDOOR_VERSION
 from cookbook.views.import_export import get_integration
 from recipes import settings
-from recipes.settings import DRF_THROTTLE_RECIPE_URL_IMPORT, FDC_API_KEY, AI_RATELIMIT, AI_ALLOWED_URLS
+from recipes.settings import DRF_THROTTLE_RECIPE_URL_IMPORT, FDC_API_KEY, AI_RATELIMIT
 
 DateExample = OpenApiExample('Date Format', value='1972-12-05', request_only=True)
 BeforeDateExample = OpenApiExample('Before Date Format', value='-1972-12-05', request_only=True)
@@ -294,9 +294,10 @@ class ExtendedRecipeMixin():
         recipe_filter = getattr(serializer, 'recipe_filter', None)
         if recipe_filter:
             space = request.space
+            visible = visible_recipes_q(request.user)  # a private recipe is counted, and its image used, only for those who may see it
 
             # recipe_count is always annotated — used by _apply_list_filters regardless of extended
-            recipe_count = Recipe.objects.filter(**{recipe_filter: OuterRef('id')}, space=space).values(
+            recipe_count = Recipe.objects.filter(**{recipe_filter: OuterRef('id')}, space=space).filter(visible).values(
                 recipe_filter).annotate(count=Count('pk', distinct=True)).values('count')
             queryset = queryset.annotate(recipe_count=Coalesce(Subquery(recipe_count), 0))
 
@@ -312,12 +313,12 @@ class ExtendedRecipeMixin():
                 ).exclude(file__isnull=True).exclude(file__exact='').order_by('order', 'pk').values('file')[:1]
                 image_subquery = Recipe.objects.filter(**{
                     recipe_filter: OuterRef('id')
-                }, space=space).annotate(primary_image=Subquery(primary_image)).exclude(
+                }, space=space).filter(visible).annotate(primary_image=Subquery(primary_image)).exclude(
                     primary_image__isnull=True).order_by('pk').values('primary_image')[:1]
                 if tree:
                     image_children_subquery = Recipe.objects.filter(**{
                         f"{recipe_filter}__path__startswith": OuterRef('path')
-                    }, space=space).annotate(primary_image=Subquery(primary_image)).exclude(
+                    }, space=space).filter(visible).annotate(primary_image=Subquery(primary_image)).exclude(
                         primary_image__isnull=True).order_by('pk').values('primary_image')[:1]
                 else:
                     image_children_subquery = None
@@ -814,7 +815,7 @@ class GroupViewSet(LoggingMixin, viewsets.ModelViewSet):
 class SpaceViewSet(LoggingMixin, viewsets.ModelViewSet):
     queryset = Space.objects
     serializer_class = SpaceSerializer
-    permission_classes = [((IsReadOnlyDRF | IsCreateDRF) & CustomIsGuest) | CustomIsOwner & CustomIsAdmin & CustomTokenHasReadWriteScope]
+    permission_classes = [((IsReadOnlyDRF | IsCreateDRF) & CustomIsGuest & CustomTokenHasReadWriteScope) | CustomIsOwner & CustomIsAdmin & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
     http_method_names = ['get', 'post', 'put', 'patch']
 
@@ -1010,6 +1011,12 @@ class InventoryLocationViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMix
     serializer_class = InventoryLocationSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
+
+    def get_queryset(self):
+        # as the pantry itself: a household's locations belong to that household, so another one's never show in a shared space
+        queryset = super().get_queryset()
+        household = getattr(self.request.user_space, 'household', None)
+        return queryset.filter(household=household) if household is not None else queryset.none()
 
 
 @extend_schema_view(list=extend_schema(parameters=[
@@ -1988,15 +1995,12 @@ class FoodViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixing):
                     'response_format': {"type": "json_object"},
                     'messages': messages,
                 }
-                if ai_provider.url:
-                    if ai_provider.url not in AI_ALLOWED_URLS:
-                        raise Exception(f'AI provider URL not allowed: {ai_provider.url}')
-                    ai_request['api_base'] = ai_provider.url
+                apply_api_base(ai_request, ai_provider)
                 ai_response = completion(**ai_request)
 
                 response_text = ai_response.choices[0].message.content
 
-                return Response(json.loads(response_text), status=status.HTTP_200_OK)
+                return Response(parse_ai_json(response_text), status=status.HTTP_200_OK)
             except LitellmTimeout:
                 response = {
                     'error': True,
@@ -2321,6 +2325,8 @@ class MealPlanViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
 
 class AutoPlanViewSet(LoggingMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
     serializer_class = AutoMealPlanSerializer
+    # guests plan their own meals like on the meal plan endpoint; what is missing is the token scope check
+    permission_classes = [CustomIsGuest & CustomTokenHasReadWriteScope]
     http_method_names = ['post', 'options']
 
     def create(self, request):
@@ -2337,7 +2343,8 @@ class AutoPlanViewSet(LoggingMixin, mixins.CreateModelMixin, viewsets.GenericVie
                     shared_pks.append(shared[i]['id'])
                 shared_pks = users_in_space(request.space, shared_pks)
 
-            if not MealType.objects.filter(id=serializer.validated_data['meal_type_id'], space=request.space).exists():
+            meal_type = MealType.objects.filter(id=serializer.validated_data['meal_type_id'], space=request.space).first()
+            if meal_type is None:
                 return invalid_id_response('meal_type_id', serializer.validated_data['meal_type_id'])
 
             # count days in UTC: both dates arrive in the local timezone, and subtracting two datetimes with the
@@ -2366,7 +2373,8 @@ class AutoPlanViewSet(LoggingMixin, mixins.CreateModelMixin, viewsets.GenericVie
             recipes = list(recipes.order_by('?')[:days])
 
             for i in range(0, days):
-                day = start_date + datetime.timedelta(i)
+                # a day planned without a time gets the time of its meal type, as a meal plan saved on its own does
+                day = MealPlanSerializer._apply_default_time(start_date + datetime.timedelta(i), meal_type)
                 recipe = recipes[i % len(recipes)]
                 args = {
                     'recipe_id': recipe['id'],
@@ -2794,7 +2802,7 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
         except (ValueError, TypeError):
             levels = 1
         qs = obj.get_related_recipes(
-            levels=levels)  # TODO: make levels a user setting, included in request data?, keep solely in the backend?
+            levels=levels, user=request.user)  # TODO: make levels a user setting, included in request data?, keep solely in the backend?
         return Response(self.serializer_class(qs, many=True).data)
 
     @extend_schema(responses=RecipeFlatSerializer(many=True))
@@ -2813,6 +2821,10 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
         if serializer.is_valid():
             recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).filter(Q(private=False) | (Q(private=True) & (Q(created_by=self.request.user) | Q(shared=self.request.user))))
             safe_recipe_ids = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).filter(Q(private=False) | (Q(private=True) & (Q(created_by=self.request.user) | Q(shared=self.request.user)))).values_list('id', flat=True)
+
+            # who a recipe is shared with, and whether it is private, is the author's to change, not that of the people it is shared with
+            owned_recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space, created_by=self.request.user)
+            owned_recipe_ids = owned_recipes.values_list('id', flat=True)
 
             if 'keywords_add' in serializer.validated_data:
                 add_to_relation(Recipe.keywords.through, 'recipe_id', safe_recipe_ids, 'keyword_id', serializer.validated_data['keywords_add'])
@@ -2853,30 +2865,30 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
                 recipes.update(servings_text=serializer.validated_data['servings_text'])
 
             if 'private' in serializer.validated_data and serializer.validated_data['private'] is not None:
-                recipes.update(private=serializer.validated_data['private'])
+                owned_recipes.update(private=serializer.validated_data['private'])
 
             if 'shared_add' in serializer.validated_data:
                 shared_relation = []
                 safe_user_ids = users_in_space(request.space, serializer.validated_data['shared_add'])
-                for r in recipes:
+                for r in owned_recipes:
                     for u in safe_user_ids:
                         shared_relation.append(Recipe.shared.through(recipe_id=r.pk, user_id=u))
                 Recipe.shared.through.objects.bulk_create(shared_relation, ignore_conflicts=True, unique_fields=('recipe_id', 'user_id',))
 
             if 'shared_remove' in serializer.validated_data:
-                remove_from_relation(Recipe.shared.through, 'recipe_id', safe_recipe_ids, 'user_id', serializer.validated_data['shared_remove'])
+                remove_from_relation(Recipe.shared.through, 'recipe_id', owned_recipe_ids, 'user_id', serializer.validated_data['shared_remove'])
 
             if 'shared_set' in serializer.validated_data and len(serializer.validated_data['shared_set']) > 0:
                 shared_relation = []
-                Recipe.shared.through.objects.filter(recipe_id__in=safe_recipe_ids).delete()
+                Recipe.shared.through.objects.filter(recipe_id__in=owned_recipe_ids).delete()
                 safe_user_ids = users_in_space(request.space, serializer.validated_data['shared_set'])
-                for r in recipes:
+                for r in owned_recipes:
                     for u in safe_user_ids:
                         shared_relation.append(Recipe.shared.through(recipe_id=r.pk, user_id=u))
                 Recipe.shared.through.objects.bulk_create(shared_relation, ignore_conflicts=True, unique_fields=('recipe_id', 'user_id',))
 
             if 'shared_remove_all' in serializer.validated_data and serializer.validated_data['shared_remove_all']:
-                Recipe.shared.through.objects.filter(recipe_id__in=safe_recipe_ids).delete()
+                Recipe.shared.through.objects.filter(recipe_id__in=owned_recipe_ids).delete()
 
             if 'clear_description' in serializer.validated_data and serializer.validated_data['clear_description']:
                 recipes.update(description='')
@@ -2949,15 +2961,12 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
                     'response_format': {"type": "json_object"},
                     'messages': messages,
                 }
-                if ai_provider.url:
-                    if ai_provider.url not in AI_ALLOWED_URLS:
-                        raise Exception(f'AI provider URL not allowed: {ai_provider.url}')
-                    ai_request['api_base'] = ai_provider.url
+                apply_api_base(ai_request, ai_provider)
                 ai_response = completion(**ai_request)
 
                 response_text = ai_response.choices[0].message.content
 
-                return Response(json.loads(response_text), status=status.HTTP_200_OK)
+                return Response(parse_ai_json(response_text), status=status.HTTP_200_OK)
             except LitellmTimeout:
                 response = {
                     'error': True,
@@ -3079,7 +3088,7 @@ class ShoppingListRecipeViewSet(LoggingMixin, viewsets.ModelViewSet):
                                     | Q(entries__created_by=self.request.user)
                                     | Q(entries__created_by__in=get_household_user_ids(self.request.user_space))).distinct().all()
 
-    @decorators.action(detail=True, methods=['POST'], serializer_class=ShoppingListEntryBulkCreateSerializer, permission_classes=[CustomIsUser])
+    @decorators.action(detail=True, methods=['POST'], serializer_class=ShoppingListEntryBulkCreateSerializer, permission_classes=[CustomIsUser & CustomTokenHasReadWriteScope])
     def bulk_create_entries(self, request, pk):
         obj = self.get_object()
         if obj.get_space() != request.space:
@@ -3228,7 +3237,7 @@ class ShoppingListEntryViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSe
             return self._apply_ordering(self.queryset)[:1000]
 
     @decorators.action(detail=False, methods=['POST'], serializer_class=ShoppingListEntryBulkSerializer,
-                       permission_classes=[CustomIsUser])
+                       permission_classes=[CustomIsUser & CustomTokenHasReadWriteScope])
     def bulk(self, request):
         serializer = self.serializer_class(data=request.data)
 
@@ -3307,6 +3316,7 @@ class ViewLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         # working backwards from the test - this is supposed to be limited to user view logs only??
         qs = self.queryset.select_related('recipe').filter(created_by=self.request.user).filter(space=self.request.space)
+        qs = qs.filter(Q(recipe__private=False) | Q(recipe__created_by=self.request.user) | Q(recipe__shared=self.request.user)).distinct()
         query = self.request.query_params.get('query', None)
         if query:
             qs = qs.filter(recipe__name__icontains=query)
@@ -3326,7 +3336,8 @@ class ViewLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
 class CookLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
     queryset = CookLog.objects
     serializer_class = CookLogSerializer
-    permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
+    # everyone in the space can read the log, only its author or a space admin can change or delete an entry
+    permission_classes = [CustomIsUser & (IsReadOnlyDRF | IsCreateDRF | CustomIsOwner | CustomIsAdmin) & CustomTokenHasReadWriteScope]
     pagination_class = DefaultPagination
 
     ordering_lower_fields = {
@@ -3353,6 +3364,8 @@ class CookLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
             if timezone.is_naive(moment):
                 moment = timezone.make_aware(moment, datetime.timezone.utc)
             self.queryset = self.queryset.filter(created_at__gte=moment)
+        user = self.request.user
+        self.queryset = self.queryset.filter(Q(recipe__private=False) | Q(recipe__created_by=user) | Q(recipe__shared=user)).distinct()
         return self._apply_ordering(self.queryset.filter(space=self.request.space))
 
 
@@ -3363,7 +3376,11 @@ class ImportLogViewSet(LoggingMixin, viewsets.ModelViewSet):
     pagination_class = DefaultPagination
 
     def get_queryset(self):
-        return self.queryset.filter(space=self.request.space)
+        # an import log names what a user imported: it is theirs, and a space admin who manages the space sees all of them
+        queryset = self.queryset.filter(space=self.request.space)
+        if has_group_permission(self.request.user, ['admin']):
+            return queryset
+        return queryset.filter(created_by=self.request.user)
 
 
 class ExportLogViewSet(LoggingMixin, viewsets.ModelViewSet):
@@ -3610,7 +3627,7 @@ class AutomationViewSet(OrderingMixin, LoggingMixin, FuzzyFilterMixin):
     OpenApiParameter(name='internal_note', description=_('Text field to store data that gets carried over to the UserSpace created from the InviteLink'), type=str),
     OpenApiParameter(name='unused', description=_('Only return InviteLinks that have not been used yet.'), type=bool),
 ]))
-class InviteLinkViewSet(LoggingMixin, StandardFilterModelViewSet):
+class InviteLinkViewSet(ProtectedDestroyMixin, LoggingMixin, StandardFilterModelViewSet):
     queryset = InviteLink.objects
     serializer_class = InviteLinkSerializer
     permission_classes = [CustomIsSpaceOwner & CustomIsAdmin & CustomTokenHasReadWriteScope]
@@ -3917,9 +3934,9 @@ class AiImportView(APIView):
             litellm.callbacks = [AiCallbackHandler(request.space, request.user, ai_provider, AiLog.F_FILE_IMPORT)]
 
             messages = []
-            uploaded_file = serializer.validated_data['file']
+            uploaded_file = serializer.validated_data.get('file')
 
-            if serializer.validated_data['recipe_id']:
+            if serializer.validated_data.get('recipe_id'):
                 if recipe := Recipe.objects.filter(id=serializer.validated_data['recipe_id']).first():
                     # check permissions
                     if not CustomRecipePermission().has_object_permission(request, self, recipe):
@@ -3934,7 +3951,7 @@ class AiImportView(APIView):
                     img = PIL.Image.open(uploaded_file)
                     buffer = io.BytesIO()
                     img.save(buffer, format=img.format)
-                    base64type = 'image/' + img.format
+                    base64type = 'image/' + img.format.lower()
                     file_bytes = buffer.getvalue()
                 except PIL.UnidentifiedImageError:
                     uploaded_file.seek(0)
@@ -3961,7 +3978,7 @@ class AiImportView(APIView):
                         ]
                     },
                 ]
-            elif serializer.validated_data['text']:
+            elif serializer.validated_data.get('text'):
                 messages = [
                     {
                         "role": "user",
@@ -3994,10 +4011,7 @@ class AiImportView(APIView):
                     'response_format': {"type": "json_object"},
                     'messages': messages,
                 }
-                if ai_provider.url:
-                    if ai_provider.url not in AI_ALLOWED_URLS:
-                        raise Exception(f'AI provider URL not allowed: {ai_provider.url}')
-                    ai_request['api_base'] = ai_provider.url
+                apply_api_base(ai_request, ai_provider)
                 ai_response = completion(**ai_request)
             except LitellmTimeout:
                 response = {
@@ -4014,7 +4028,7 @@ class AiImportView(APIView):
             response_text = ai_response.choices[0].message.content
 
             try:
-                data_json = json.loads(response_text)
+                data_json = parse_ai_json(response_text)
                 data = "<script type='application/ld+json'>" + json.dumps(data_json) + "</script>"
 
                 scrape = scrape_html(html=data, org_url='https://urlnotfound.none', supported_only=False)
@@ -4108,16 +4122,13 @@ class AiStepSortView(APIView):
                     'response_format': {"type": "json_object"},
                     'messages': messages,
                 }
-                if ai_provider.url:
-                    if ai_provider.url not in AI_ALLOWED_URLS:
-                        raise Exception(f'AI provider URL not allowed: {ai_provider.url}')
-                    ai_request['api_base'] = ai_provider.url
+                apply_api_base(ai_request, ai_provider)
                 ai_response = completion(**ai_request)
 
                 response_text = ai_response.choices[0].message.content
                 # TODO validate by loading/dumping using serializer ?
 
-                return Response(json.loads(response_text), status=status.HTTP_200_OK)
+                return Response(parse_ai_json(response_text), status=status.HTTP_200_OK)
             except LitellmTimeout:
                 response = {
                     'error': True,
@@ -4188,13 +4199,17 @@ class AppExportView(APIView):
 
         serializer = ExportRequestSerializer(data=request.data, partial=True)
         if serializer.is_valid():
-            if serializer.validated_data['all']:
-                recipes = Recipe.objects.filter(space=request.space, internal=True).all()
-            elif serializer.validated_data['custom_filter']:
+            # a private recipe is exported only for those who may see it, whatever way the recipes were picked
+            exportable = Recipe.objects.filter(space=request.space, internal=True).filter(visible_recipes_q(request.user)).distinct()
+            if serializer.validated_data.get('all'):
+                recipes = exportable
+            elif serializer.validated_data.get('custom_filter'):
                 search = RecipeSearch(request, filter=serializer.initial_data['custom_filter']['id'])
-                recipes = search.get_queryset(Recipe.objects.filter(space=request.space, internal=True))
-            elif len(serializer.validated_data['recipes']) > 0:
-                recipes = Recipe.objects.filter(space=request.space, internal=True, id__in=[item['id'] for item in serializer.initial_data['recipes']]).all()
+                recipes = search.get_queryset(exportable)
+            elif len(serializer.validated_data.get('recipes') or []) > 0:
+                recipes = exportable.filter(id__in=[item['id'] for item in serializer.initial_data['recipes']])
+            else:
+                recipes = Recipe.objects.none()
 
             integration = get_integration(request, serializer.validated_data['type'])
 
@@ -4650,6 +4665,9 @@ def share_link(request, pk):
         for permission in [CustomRecipePermission()]:
             if not permission.has_object_permission(request, share_link, recipe):
                 raise PermissionDenied()
+        # holding a share link opens a recipe to read, it does not make the holder one who may hand out links to it
+        if not can_view_recipe(request.user, recipe):
+            raise PermissionDenied()
 
         link = ShareLink.objects.create(recipe=recipe, created_by=request.user, space=request.space)
         return JsonResponse({'pk': pk, 'share': link.uuid,
@@ -4661,7 +4679,7 @@ def share_link(request, pk):
 def meal_plans_to_ical(queryset, filename):
     cal = Calendar()
     cal.add('prodid', '-//Tandoor Recipes//')
-    cal.add('version', TANDOOR_VERSION)
+    cal.add('version', '2.0')  # the iCalendar format version, not the app's
 
     for p in queryset:
         event = Event()

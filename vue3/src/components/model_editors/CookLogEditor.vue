@@ -22,7 +22,7 @@
                 <v-number-input :label="$t('Servings')" v-model="editingObj.servings" :precision="2"></v-number-input>
             </v-col>
             <v-col cols="12" md="4">
-                <v-date-input :label="$t('Date')" v-model="editingObj.createdAt"></v-date-input>
+                <date-input :label="$t('Date')" v-model="editingObj.createdAt"></date-input>
 
             </v-col>
         </v-row>
@@ -37,7 +37,7 @@ import {computed, PropType} from "vue";
 import {CookLog} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
-import {VDateInput} from 'vuetify/components'
+import DateInput from '@/components/inputs/DateInput.vue'
 
 const props = defineProps({
     item: {type: {} as PropType<CookLog>, required: false, default: null},

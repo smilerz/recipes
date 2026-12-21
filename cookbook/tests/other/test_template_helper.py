@@ -442,6 +442,47 @@ class TestRenderInstructionsCustomTags:
         assert el is None or el.get('v-bind:number') is None
 
 
+class TestRenderInstructionsReadsMarkdownAsWritten:
+    """The source is read as markdown first and the finished HTML is sanitized once; text the author wrote is not altered before markdown sees it."""
+
+    def test_leading_greater_than_renders_a_blockquote(self):
+        quote = _dom(_render('> Quote')).find('blockquote')
+        assert quote is not None and quote.get_text().strip() == 'Quote'
+
+    def test_consecutive_quote_lines_form_one_blockquote(self):
+        out = _dom(_render('> first\n> second\n\nafter'))
+        assert len(out.find_all('blockquote')) == 1
+        assert 'first' in out.find('blockquote').get_text() and 'second' in out.find('blockquote').get_text()
+
+    def test_greater_than_inside_a_line_stays_text(self):
+        assert _dom(_render('a < b and c > d')).get_text().strip() == 'a < b and c > d'
+
+    def test_ampersand_is_not_escaped_twice_in_a_code_fence(self):
+        assert _dom(_render('```\nx & y\n```')).find('code').get_text().strip() == 'x & y'
+
+    def test_ampersand_in_text_and_link_survives_once(self):
+        out = _dom(_render('Tom & Jerry [x](https://example.org/?a=1&b=2)'))
+        assert out.get_text().strip() == 'Tom & Jerry x'
+        assert out.find('a')['href'] == 'https://example.org/?a=1&b=2'
+
+    def test_typed_scalable_number_is_removed_even_when_it_looks_valid(self):
+        out = _render('1 <scalable-number v-bind:number="1" v-bind:factor="ingredient_factor"></scalable-number> 2')
+        assert _dom(out).find('scalable-number') is None
+
+    def test_typed_plural_name_is_removed_even_when_it_looks_valid(self):
+        out = _render('<plural-name singular="a" plural="b" v-bind:amount="1" v-bind:factor="ingredient_factor" :no-amount="false"></plural-name>')
+        assert _dom(out).find('plural-name') is None
+
+    def test_typed_tags_do_not_add_to_the_real_ones(self):
+        out = _render('<scalable-number v-bind:number="9" v-bind:factor="ingredient_factor"></scalable-number> {{ scale(2) }}')
+        assert [el['v-bind:number'] for el in _dom(out).find_all('scalable-number')] == ['2.0']
+
+    def test_text_that_looks_like_a_placeholder_is_left_alone(self):
+        out = _render('zq0zq zq1zq {{ scale(2) }}')
+        assert _dom(out).get_text().startswith('zq0zq zq1zq')
+        assert len(_dom(out).find_all('scalable-number')) == 1
+
+
 class TestMarkdownFilterSanitizes:
     @pytest.mark.parametrize('payload', XSS_PAYLOADS)
     def test_payload_is_inert(self, payload):

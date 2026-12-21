@@ -43,7 +43,7 @@
                                     <v-text-field :label="$t('Title')" v-model="editingObj.title"></v-text-field>
                                     <v-row no-gutters class="datetime-joined-group">
                                         <v-col cols="12" sm="7">
-                                            <v-date-input
+                                            <date-input
                                                 v-model="dateRangeValue"
                                                 @update:modelValue="updateDate()"
                                                 :first-day-of-week="useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek"
@@ -53,7 +53,7 @@
                                                 prepend-icon=""
                                                 prepend-inner-icon="$calendar"
                                                 hide-details
-                                            ></v-date-input>
+                                            ></date-input>
                                         </v-col>
                                         <v-col cols="12" sm="5">
                                             <v-text-field v-model="mealPlanTime"
@@ -132,7 +132,7 @@ import {DateTime} from "luxon";
 import {adjustDateRangeLength, shiftDateRange} from "@/utils/date_utils";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import RecipeCard from "@/components/display/RecipeCard.vue";
-import {VDateInput} from "vuetify/components";
+import DateInput from '@/components/inputs/DateInput.vue'
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore";
 import ShoppingLineItem from "@/components/display/ShoppingLineItem.vue";

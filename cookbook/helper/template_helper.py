@@ -1,4 +1,6 @@
 import html
+import re
+import secrets
 from gettext import gettext as _
 
 import markdown as md
@@ -159,8 +161,16 @@ def render_instructions(step):  # TODO deduplicate markdown cleanup code
         "a": ["href", "alt", "title"],
     }
 
-    # do a first, strict round of cleaning
-    instructions = clean_html(instructions, allowed_tags, allowed_attributes)
+    # The quantity and plural tags the template produces must survive the cleaning below while the same tags typed by a user must not.
+    # Ours are therefore swapped for a placeholder (unguessable, it carries a random value made for this render) and put back after the clean.
+    nonce = secrets.token_hex(8)
+    trusted_tags = {}
+
+    def trust(tag):
+        placeholder = f'zq{nonce}n{len(trusted_tags)}q'
+        # every value in these tags is a float or already html.escape'd, so the only quotes left are the attribute delimiters
+        trusted_tags[placeholder] = tag.replace("'", '"')
+        return placeholder
 
     # parse markdown
     instructions = md.markdown(
@@ -175,14 +185,19 @@ def render_instructions(step):  # TODO deduplicate markdown cleanup code
     ingredients = []
 
     for i in step.ingredients.all():
-        ingredients.append(IngredientObject(i))
+        ingredient = IngredientObject(i)
+        if ingredient.amount:
+            ingredient.amount = trust(ingredient.amount)
+        if ingredient.food.startswith('<plural-name'):
+            ingredient.food = trust(ingredient.food)
+        ingredients.append(ingredient)
 
     def scale(number):
         try:
             number_val = float(number)
         except (ValueError, TypeError):
             number_val = 0.0
-        return f"<scalable-number v-bind:number='{number_val}' v-bind:factor='ingredient_factor'></scalable-number>"
+        return trust(f"<scalable-number v-bind:number='{number_val}' v-bind:factor='ingredient_factor'></scalable-number>")
 
     # compile template
     try:
@@ -199,35 +214,11 @@ def render_instructions(step):  # TODO deduplicate markdown cleanup code
     except Exception:
         return _('Could not parse template code.') + ' Error generating template.'
 
-    # do second cleaning that allows scalable-number and plural-name
-    def is_number(value):
-        try:
-            float(value)
-            return True
-        except (ValueError, TypeError):
-            return False
-
-    allowed_attributes["scalable-number"] = ['v-bind:number', 'v-bind:factor']
-    allowed_attributes["plural-name"] = ['v-bind:amount', 'v-bind:factor', ':no-amount', 'singular', 'plural']
-    attribute_validators = {
-        "scalable-number": {
-            'v-bind:number': is_number,
-            'v-bind:factor': lambda value: value == 'ingredient_factor',
-        },
-        "plural-name": {
-            'v-bind:amount': is_number,
-            'v-bind:factor': lambda value: value == 'ingredient_factor',
-            ':no-amount': lambda value: value in ('true', 'false'),
-        },
-    }
-
-    allowed_tags.append('scalable-number')
-    allowed_tags.append('plural-name')
-
-    instructions = clean_html(instructions, allowed_tags, allowed_attributes, attribute_validators)
+    # the one cleaning, of the finished HTML
+    instructions = clean_html(instructions, allowed_tags, allowed_attributes)
 
     # remove any left over { }
     instructions = instructions.replace('{', '')
     instructions = instructions.replace('}', '')
 
-    return instructions
+    return re.sub(rf'zq{nonce}n\d+q', lambda match: trusted_tags.get(match.group(0), ''), instructions)

@@ -12,14 +12,14 @@
 
             <v-number-input :label="$t('Servings')" v-model="autoMealPlan.servings"></v-number-input>
 
-            <v-date-input :label="$t('Date')"
+            <date-input :label="$t('Date')"
                           multiple="range"
                           v-model="dateRangeValue"
                           :first-day-of-week="useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek"
                           :show-week="useUserPreferenceStore().deviceSettings.mealplan_displayWeekNumbers"
                           prepend-icon=""
                           prepend-inner-icon="$calendar"
-            ></v-date-input>
+            ></date-input>
 
             <v-checkbox v-model="autoMealPlan.addshopping" :label="$t('AddToShopping')" hide-details></v-checkbox>
         </v-form>
@@ -38,7 +38,7 @@ import {ApiApi, AutoMealPlan, KeywordModeEnum} from "@/openapi";
 import {onMounted, ref} from "vue";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {useUnsavedInput} from '@/composables/useUnsavedInput'
-import {VDateInput} from 'vuetify/components'
+import DateInput from '@/components/inputs/DateInput.vue'
 import {DateTime} from "luxon";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore.ts";

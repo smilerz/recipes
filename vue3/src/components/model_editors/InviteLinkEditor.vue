@@ -13,7 +13,7 @@
         <v-text-field :label="$t('Email')" v-model="editingObj.email"></v-text-field>
         <model-select :label="$t('Role')" model="Group" :items="groups" v-model="editingObj.group"></model-select>
         <model-select model="Household" :label="$t('Household')" v-model="editingObj.household" allow-create></model-select>
-        <v-date-input :label="$t('Valid Until')" v-model="editingObj.validUntil"></v-date-input>
+        <date-input :label="$t('Valid Until')" v-model="editingObj.validUntil"></date-input>
         <v-textarea :label="$t('Note')" v-model="editingObj.internalNote"></v-textarea>
         <v-checkbox :label="$t('Reusable')" v-model="editingObj.reusable"></v-checkbox>
         <v-text-field :label="$t('Link')" readonly :model-value="inviteLinkUrl(editingObj)" v-if="isUpdate()">
@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 
-import {VDateInput} from 'vuetify/components'
+import DateInput from '@/components/inputs/DateInput.vue'
 import {onMounted, PropType, ref, watch} from "vue";
 import {ApiApi, Group, InviteLink} from "@/openapi";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore"

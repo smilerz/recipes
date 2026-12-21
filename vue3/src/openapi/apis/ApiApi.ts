@@ -628,7 +628,7 @@ export interface ApiAiProviderUpdateRequest {
 }
 
 export interface ApiAiStepSortCreateRequest {
-    recipe: Omit<Recipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'rating'|'lastCooked'>;
+    recipe: Omit<Recipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'filePath'|'rating'|'lastCooked'>;
     provider?: number;
 }
 
@@ -1523,7 +1523,7 @@ export interface ApiPropertyUpdateRequest {
 
 export interface ApiRecipeAipropertiesCreateRequest {
     id: number;
-    recipe: Omit<Recipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'rating'|'lastCooked'>;
+    recipe: Omit<Recipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'filePath'|'rating'|'lastCooked'>;
     provider?: number;
 }
 
@@ -1627,12 +1627,12 @@ export interface ApiRecipeCascadingListRequest {
 }
 
 export interface ApiRecipeCreateRequest {
-    recipe: Omit<Recipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'rating'|'lastCooked'>;
+    recipe: Omit<Recipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'filePath'|'rating'|'lastCooked'>;
 }
 
 export interface ApiRecipeDeleteExternalPartialUpdateRequest {
     id: number;
-    patchedRecipe?: Omit<PatchedRecipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'rating'|'lastCooked'>;
+    patchedRecipe?: Omit<PatchedRecipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'filePath'|'rating'|'lastCooked'>;
 }
 
 export interface ApiRecipeDeleteSummaryListRequest {
@@ -1811,7 +1811,7 @@ export interface ApiRecipeNullingListRequest {
 
 export interface ApiRecipePartialUpdateRequest {
     id: number;
-    patchedRecipe?: Omit<PatchedRecipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'rating'|'lastCooked'>;
+    patchedRecipe?: Omit<PatchedRecipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'filePath'|'rating'|'lastCooked'>;
 }
 
 export interface ApiRecipeProtectingListRequest {
@@ -1837,7 +1837,7 @@ export interface ApiRecipeShoppingUpdateRequest {
 
 export interface ApiRecipeUpdateRequest {
     id: number;
-    recipe: Omit<Recipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'rating'|'lastCooked'>;
+    recipe: Omit<Recipe, 'image'|'imageCropData'|'images'|'createdBy'|'createdAt'|'updatedAt'|'foodProperties'|'filePath'|'rating'|'lastCooked'>;
 }
 
 export interface ApiSearchFieldsRetrieveRequest {
@@ -9109,7 +9109,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkCreateRaw(requestParameters: ApiInviteLinkCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<InviteLink>> {
         if (requestParameters['inviteLink'] == null) {
@@ -9144,7 +9144,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkCreate(requestParameters: ApiInviteLinkCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<InviteLink> {
         const response = await this.apiInviteLinkCreateRaw(requestParameters, initOverrides);
@@ -9152,7 +9152,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkDestroyRaw(requestParameters: ApiInviteLinkDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         if (requestParameters['id'] == null) {
@@ -9185,14 +9185,14 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkDestroy(requestParameters: ApiInviteLinkDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.apiInviteLinkDestroyRaw(requestParameters, initOverrides);
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkListRaw(requestParameters: ApiInviteLinkListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PaginatedInviteLinkList>> {
         const queryParameters: any = {};
@@ -9249,7 +9249,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkList(requestParameters: ApiInviteLinkListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PaginatedInviteLinkList> {
         const response = await this.apiInviteLinkListRaw(requestParameters, initOverrides);
@@ -9257,7 +9257,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkPartialUpdateRaw(requestParameters: ApiInviteLinkPartialUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<InviteLink>> {
         if (requestParameters['id'] == null) {
@@ -9293,7 +9293,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkPartialUpdate(requestParameters: ApiInviteLinkPartialUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<InviteLink> {
         const response = await this.apiInviteLinkPartialUpdateRaw(requestParameters, initOverrides);
@@ -9301,7 +9301,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkRetrieveRaw(requestParameters: ApiInviteLinkRetrieveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<InviteLink>> {
         if (requestParameters['id'] == null) {
@@ -9334,7 +9334,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkRetrieve(requestParameters: ApiInviteLinkRetrieveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<InviteLink> {
         const response = await this.apiInviteLinkRetrieveRaw(requestParameters, initOverrides);
@@ -9342,7 +9342,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkUpdateRaw(requestParameters: ApiInviteLinkUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<InviteLink>> {
         if (requestParameters['id'] == null) {
@@ -9385,7 +9385,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiInviteLinkUpdate(requestParameters: ApiInviteLinkUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<InviteLink> {
         const response = await this.apiInviteLinkUpdateRaw(requestParameters, initOverrides);

@@ -69,11 +69,12 @@ const router = useRouter()
 // where the recipe is, scaled to the servings planned
 const recipeHref = computed(() => mealPlan.value.recipe != undefined ? router.resolve(recipeLocation(mealPlan.value)).href : undefined)
 
+// the title the user gave an entry wins, as it does when the entry has no recipe; the recipe's name is the fallback
 const itemTitle = computed(() => {
-    if (mealPlan.value.recipe != undefined) {
-        return mealPlan.value.recipe.name
-    } else if (mealPlan.value.title != null && mealPlan.value.title !== "") {
+    if (mealPlan.value.title != null && mealPlan.value.title !== "") {
         return mealPlan.value.title
+    } else if (mealPlan.value.recipe != undefined) {
+        return mealPlan.value.recipe.name
     } else {
         return 'ERROR'
     }

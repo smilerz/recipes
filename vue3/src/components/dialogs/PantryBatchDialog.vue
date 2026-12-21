@@ -5,7 +5,7 @@
                   :title="mode === 'location' ? $t('Move') : $t('Expires')"
 >
         <model-select v-if="mode === 'location'" model="InventoryLocation" v-model="location" hide-details></model-select>
-        <v-date-input v-else :label="$t('Expires')" v-model="date" hide-details></v-date-input>
+        <date-input v-else :label="$t('Expires')" v-model="date" hide-details></date-input>
 
         <v-virtual-scroll :items="lots" item-key="id" max-height="40vh" class="mt-2">
             <template #default="{item}">
@@ -29,7 +29,7 @@
 <script setup lang="ts">
 
 import {computed, ref, watch} from "vue";
-import {VDateInput} from "vuetify/components";
+import DateInput from '@/components/inputs/DateInput.vue'
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {useUnsavedInput} from '@/composables/useUnsavedInput'

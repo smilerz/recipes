@@ -13,7 +13,7 @@
                     <v-number-input :label="$t('Servings')" v-model="newCookLog.servings" :precision="2"></v-number-input>
                 </v-col>
                 <v-col cols="12" md="4">
-                    <v-date-input :label="$t('Date')" v-model="newCookLog.createdAt"></v-date-input>
+                    <date-input :label="$t('Date')" v-model="newCookLog.createdAt"></date-input>
 
                 </v-col>
             </v-row>
@@ -73,7 +73,7 @@ import {computed, onMounted, PropType, ref, watch} from "vue";
 import {ApiApi, CookLog, Recipe} from "@/openapi";
 import {DateTime} from "luxon";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
-import {VDateInput} from 'vuetify/components'
+import DateInput from '@/components/inputs/DateInput.vue'
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";

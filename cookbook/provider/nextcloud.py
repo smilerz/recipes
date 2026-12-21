@@ -111,17 +111,17 @@ class Nextcloud(Provider):
     def get_file(recipe):
         client = Nextcloud.get_client(recipe.storage)
 
-        tmp_file_path = tempfile.gettempdir() + '/' + recipe.name + '.pdf'
+        # the recipe name is user input: it never becomes part of a path, and every download gets a folder of its own
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_file_path = os.path.join(tmp_dir, 'recipe.pdf')
 
-        client.download_file(
-            remote_path=recipe.file_path,
-            local_path=tmp_file_path
-        )
+            client.download_file(
+                remote_path=recipe.file_path,
+                local_path=tmp_file_path
+            )
 
-        file = io.BytesIO(open(tmp_file_path, 'rb').read())
-        os.remove(tmp_file_path)
-
-        return file
+            with open(tmp_file_path, 'rb') as downloaded:
+                return io.BytesIO(downloaded.read())
 
     @staticmethod
     def rename_file(recipe, new_name):

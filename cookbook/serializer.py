@@ -1,6 +1,7 @@
 import traceback
 import uuid
 from datetime import timedelta
+from urllib.parse import urlparse
 from decimal import Decimal
 from gettext import gettext as _
 from html import escape
@@ -27,7 +28,7 @@ from cookbook.helper.ai_helper import get_monthly_token_usage
 from cookbook.helper.drf_writable_nested import UniqueFieldsMixin
 from cookbook.helper.drf_writable_nested import WritableNestedModelSerializer as WNMS
 from cookbook.helper.image_processing import get_primary_recipe_image, is_file_type_allowed
-from cookbook.helper.permission_helper import above_space_limit, can_view_meal_plan, can_view_recipe, create_space_for_user, get_household_user_ids
+from cookbook.helper.permission_helper import above_space_limit, can_view_meal_plan, can_view_recipe, create_space_for_user, get_household_user_ids, visible_recipes_q
 from cookbook.helper.property_helper import FoodPropertyHelper
 from cookbook.helper.shopping_helper import RecipeShoppingEditor
 from cookbook.helper.unit_conversion_helper import UnitConversionHelper
@@ -46,6 +47,52 @@ from recipes.settings import EMAIL_HOST
 
 class WritableNestedModelSerializer(WNMS):
 
+    def _objects_the_requester_may_point_at(self, model_class):
+        """Every nested object is looked up here, so a request can only reach objects of its own space.
+        Models that belong to a space are narrowed to it whatever their manager does; models without one are shared."""
+        queryset = model_class._default_manager.all()
+        request = self.context.get('request')
+        if request is not None and any(field.name == 'space' for field in model_class._meta.concrete_fields):
+            queryset = queryset.filter(space_id__in=self._spaces_the_requester_may_point_at(request))
+        if request is not None and model_class is Recipe:
+            # a private recipe can be pointed at only by those who may see it
+            user = getattr(request, 'user', None)
+            if user is not None and user.is_authenticated:
+                queryset = queryset.filter(visible_recipes_q(user)).distinct()
+            else:
+                queryset = queryset.filter(private=False)
+        return queryset
+
+    @staticmethod
+    def _spaces_the_requester_may_point_at(request):
+        """The space of the request; the user's preferences are written outside any one space, so there it is every space the user belongs to."""
+        space = getattr(request, 'space', None)
+        if space is not None:
+            return [space.pk]
+        user = getattr(request, 'user', None)
+        if user is not None and user.is_authenticated:
+            return list(UserSpace.objects.filter(user=user).values_list('space_id', flat=True))
+        return []
+
+    # every nested object that arrives with an id, as a dict or inside a list, comes through here before it is read or updated
+    def _get_related_pk(self, data, model_class):
+        pk = super()._get_related_pk(data, model_class)
+        # an id the lookup cannot see is read as a new object, as before (scoped models hide other spaces' rows);
+        # an id it can see that belongs to another space (models without a scoped manager) is refused
+        if pk and not self._already_points_at(model_class, pk) and self._belongs_to_another_space(model_class, pk):
+            raise ValidationError({model_class.__name__.lower(): _('This object does not exist in your space.')})
+        return pk
+
+    def _already_points_at(self, model_class, pk):
+        """Saving an object again with what it already points at is not a new reach, even if that has since become private."""
+        return self.instance is not None and any(
+            field.is_relation and field.related_model is model_class and str(getattr(self.instance, field.attname, None)) == str(pk)
+            for field in self.instance._meta.concrete_fields)
+
+    def _belongs_to_another_space(self, model_class, pk):
+        return (model_class._default_manager.filter(pk=pk).exists()
+                and not self._objects_the_requester_may_point_at(model_class).filter(pk=pk).exists())
+
     # overload to_internal_value to allow using PK only on nested object
     def to_internal_value(self, data):
         # iterate through every field on the posted object
@@ -57,7 +104,10 @@ class WritableNestedModelSerializer(WNMS):
                 if isinstance(data[f], int):
                     # only retrieve serializer required fields
                     required_fields = ['id'] + [field_name for field_name, field in self.fields[f].__class__().fields.items() if field.required]
-                    data[f] = model_to_dict(self.fields[f].Meta.model.objects.get(id=data[f]), fields=required_fields)
+                    related = self._objects_the_requester_may_point_at(self.fields[f].Meta.model).filter(id=data[f]).first()
+                    if related is None:
+                        raise ValidationError({f: _('This object does not exist in your space.')})
+                    data[f] = model_to_dict(related, fields=required_fields)
             elif issubclass(self.fields[f].__class__, serializers.ListSerializer):
                 # if the field is a ListSerializer get dict values of PKs provided
                 if any(isinstance(x, int) for x in data[f]):
@@ -67,7 +117,7 @@ class WritableNestedModelSerializer(WNMS):
                     pk_data = [x for x in data[f] if isinstance(x, int)]
                     # merge non-pk values with retrieved values
                     data[f] = [x for x in data[f] if not isinstance(x, int)] \
-                        + list(self.fields[f].child.Meta.model.objects.filter(id__in=pk_data).values(*required_fields))
+                        + list(self._objects_the_requester_may_point_at(self.fields[f].child.Meta.model).filter(id__in=pk_data).values(*required_fields))
         return super().to_internal_value(data)
 
 
@@ -414,6 +464,15 @@ class UserFileViewSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'file', 'file_download', 'file_size_kb', 'preview', 'crop_data', 'created_by', 'created_at')
 
 
+def clear_secrets_when_url_changes(instance, validated_data, secret_fields):
+    """A stored credential must not follow a changed address: unless a new one is sent along, the old one is cleared."""
+    if instance is not None and 'url' in validated_data and validated_data['url'] != instance.url:
+        for name in secret_fields:
+            if name not in validated_data:
+                validated_data[name] = '' if not instance._meta.get_field(name).null else None
+    return validated_data
+
+
 class AiProviderSerializer(serializers.ModelSerializer):
     api_key = serializers.CharField(required=False, write_only=True)
 
@@ -424,6 +483,7 @@ class AiProviderSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         validated_data = self.handle_global_space_logic(validated_data, instance=instance)
+        validated_data = clear_secrets_when_url_changes(instance, validated_data, ('api_key',))
         return super().update(instance, validated_data)
 
     def handle_global_space_logic(self, validated_data, instance=None):
@@ -743,6 +803,9 @@ class ConnectorConfigSerializer(SpacedModelSerializer):
         validated_data['created_by'] = self.context['request'].user
         return super().create(validated_data)
 
+    def update(self, instance, validated_data):
+        return super().update(instance, clear_secrets_when_url_changes(instance, validated_data, ('token',)))
+
     class Meta:
         model = ConnectorConfig
         fields = (
@@ -763,6 +826,9 @@ class StorageSerializer(WritableNestedModelSerializer, SpacedModelSerializer):
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
         return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        return super().update(instance, clear_secrets_when_url_changes(instance, validated_data, ('password', 'token')))
 
     class Meta:
         model = Storage
@@ -1018,6 +1084,15 @@ class FoodSerializer(UniqueFieldsMixin, WritableNestedModelSerializer, RecipeCou
 
     recipe_filter = 'steps__ingredients__food'
 
+    def validate_substitute(self, value):
+        """A substitute is a food that already exists in the space; nothing here creates one (it would have no space)."""
+        request = self.context.get('request')
+        sent = (self.initial_data.get('substitute') or []) if request is not None else []
+        ids = {item.get('id') if isinstance(item, dict) else item for item in sent} - {None}
+        if ids and Food.objects.filter(id__in=ids, space=request.space).count() != len(ids):
+            raise ValidationError(_('A substitute has to be an existing food of your space.'))
+        return value
+
     def _substitute_candidates_filter(self, obj):
         """Build the Q filter matching this food's substitute candidates:
         direct substitutes plus (when flagged) siblings and descendants.
@@ -1138,6 +1213,12 @@ class FoodSerializer(UniqueFieldsMixin, WritableNestedModelSerializer, RecipeCou
         user_space, household = self._onhand_household_or_raise()
         shared_users = User.objects.filter(id__in=get_household_user_ids(user_space))
         set_food_onhand(food, onhand, user=request.user, space=request.space, household=household, shared_users=shared_users)
+
+    def validate_recipe(self, value):
+        # a food is linked to a recipe the same way it is looked up on save, and only to one the user may see
+        if value and (recipe := Recipe.objects.filter(**value).first()) and not can_view_recipe(self.context['request'].user, recipe):
+            raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
+        return value
 
     def create(self, validated_data):
         name = validated_data['name'].strip()
@@ -1295,8 +1376,18 @@ class StepSerializer(WritableNestedModelSerializer):
     def get_step_recipe_data(self, obj):
         # check if root type is recipe to prevent infinite recursion
         # can be improved later to allow multi level embedding
-        if obj.step_recipe and isinstance(self.parent.root, RecipeSerializer):
+        if obj.step_recipe and isinstance(self.parent.root, RecipeSerializer) and self._may_see_step_recipe(obj.step_recipe):
             return StepRecipeSerializer(obj.step_recipe, context={'request': self.context['request']}).data
+
+    def _may_see_step_recipe(self, recipe):
+        # a share link or an anonymous reader sees a sub-recipe only when it is public, like any other recipe they open
+        user = self.context['request'].user
+        return can_view_recipe(user, recipe) if user.is_authenticated else not recipe.private
+
+    def validate_step_recipe(self, recipe):
+        if recipe is not None and not can_view_recipe(self.context['request'].user, recipe):
+            raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
+        return recipe
 
     class Meta:
         model = Step
@@ -1500,8 +1591,14 @@ class RecipeSerializer(PrimaryRecipeImageMixin, RecipeBaseSerializer):
             'internal', 'show_ingredient_overview', 'nutrition', 'properties', 'food_properties', 'servings', 'file_path', 'servings_text', 'diameter', 'diameter_text', 'rating',
             'last_cooked', 'private', 'shared'
         )
-        read_only_fields = ['image', 'images', 'created_by', 'created_at', 'food_properties']
+        read_only_fields = ['image', 'images', 'created_by', 'created_at', 'food_properties', 'file_path']
         extra_kwargs = {'servings': {'min_value': 1}}
+
+    def validate_source_url(self, value):
+        # the address is shown as a link, so only web addresses are kept (no javascript:, data: or file:)
+        if value and urlparse(value).scheme.lower() not in ('http', 'https'):
+            raise serializers.ValidationError(_('The source URL has to be a web address (http or https).'))
+        return value
 
     def validate(self, data):
         # the limit keeps a space from getting more recipes, it must not stop it from working on the ones it has
@@ -1509,7 +1606,28 @@ class RecipeSerializer(PrimaryRecipeImageMixin, RecipeBaseSerializer):
             above_limit, msg = above_space_limit(self.context['request'].space)
             if above_limit:
                 raise serializers.ValidationError(msg)
+        self._refuse_steps_and_ingredients_of_other_recipes()
         return super().validate(data)
+
+    def _refuse_steps_and_ingredients_of_other_recipes(self):
+        """A step or ingredient that is sent with an id and already exists has to belong to the recipe being saved
+        (a new recipe may only take from recipes its author may see); it can't be taken over from someone else's recipe."""
+        sent = self.initial_data.get('steps') if hasattr(self, 'initial_data') and isinstance(self.initial_data, dict) else None
+        steps = [step for step in (sent or []) if isinstance(step, dict)]
+        step_ids = {step['id'] for step in steps if step.get('id')}
+        ingredient_ids = {i['id'] for step in steps for i in (step.get('ingredients') or []) if isinstance(i, dict) and i.get('id')}
+        if not (step_ids or ingredient_ids):
+            return
+        existing_steps, existing_ingredients = Step.objects.filter(id__in=step_ids), Ingredient.objects.filter(id__in=ingredient_ids)
+        if self.instance is not None:
+            foreign_steps = existing_steps.exclude(recipe=self.instance)
+            foreign_ingredients = existing_ingredients.exclude(step__recipe=self.instance)
+        else:
+            visible = Recipe.objects.filter(visible_recipes_q(self.context['request'].user)).values('id')
+            foreign_steps = existing_steps.filter(recipe__isnull=False).exclude(recipe__in=visible)
+            foreign_ingredients = existing_ingredients.filter(step__recipe__isnull=False).exclude(step__recipe__in=visible)
+        if foreign_steps.exists() or foreign_ingredients.exists():
+            raise serializers.ValidationError({'steps': _('A step or ingredient of another recipe cannot be used here.')})
 
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
@@ -1814,6 +1932,14 @@ class ShoppingListRecipeSerializer(serializers.ModelSerializer):
             raise ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=mealplan.pk))
         return mealplan
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # a household shares its shopping list, not the private recipes behind it: the items stay, the recipe (and the meal plan that names it) does not
+        request = self.context.get('request')
+        if request is not None and instance.recipe_id is not None and not can_view_recipe(request.user, instance.recipe):
+            data.update({'name': '', 'recipe': None, 'recipe_data': None, 'mealplan': None, 'meal_plan_data': None})
+        return data
+
     def create(self, validated_data):
         validated_data['space'] = self.context['request'].space
         validated_data['created_by'] = self.context['request'].user
@@ -1948,12 +2074,14 @@ class ShoppingListEntrySerializer(WritableNestedModelSerializer):
         validated_data['created_by'] = self.context['request'].user
 
         if 'mealplan_id' in validated_data:
-            if existing_slr := ShoppingListRecipe.objects.filter(mealplan_id=validated_data['mealplan_id'], space=self.context['request'].space).first():
-                validated_data['list_recipe'] = existing_slr
-            else:
-                validated_data['list_recipe'] = ShoppingListRecipe.objects.create(mealplan_id=validated_data['mealplan_id'], space=self.context['request'].space,
-                                                                                  created_by=self.context['request'].user)
-            del validated_data['mealplan_id']
+            mealplan_id = validated_data.pop('mealplan_id')
+            # only a meal plan of this space is linked; any other id leaves the entry unlinked, as one that does not exist
+            if MealPlan.objects.filter(pk=mealplan_id, space=self.context['request'].space).exists():
+                if existing_slr := ShoppingListRecipe.objects.filter(mealplan_id=mealplan_id, space=self.context['request'].space).first():
+                    validated_data['list_recipe'] = existing_slr
+                else:
+                    validated_data['list_recipe'] = ShoppingListRecipe.objects.create(mealplan_id=mealplan_id, space=self.context['request'].space,
+                                                                                      created_by=self.context['request'].user)
 
         obj = super().create(validated_data)
 
@@ -2016,6 +2144,14 @@ class ShareLinkSerializer(SpacedModelSerializer):
         fields = '__all__'
 
 
+def validate_recipe_is_visible(serializer, recipe):
+    """A log entry can name only a recipe its author may see; the refusal does not say whether the recipe exists."""
+    user = serializer.context['request'].user
+    if recipe is not None and not can_view_recipe(user, recipe):
+        raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
+    return recipe
+
+
 class CookLogSerializer(serializers.ModelSerializer):
     created_by = UserSerializer(read_only=True)
     recipe_name = serializers.CharField(source='recipe.name', read_only=True)
@@ -2031,6 +2167,9 @@ class CookLogSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Rating must be between 1 and 5.')
         return value
 
+    def validate_recipe(self, recipe):
+        return validate_recipe_is_visible(self, recipe)
+
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
         validated_data['space'] = self.context['request'].space
@@ -2044,6 +2183,9 @@ class CookLogSerializer(serializers.ModelSerializer):
 
 class ViewLogSerializer(serializers.ModelSerializer):
     recipe_name = serializers.CharField(source='recipe.name', read_only=True)
+
+    def validate_recipe(self, recipe):
+        return validate_recipe_is_visible(self, recipe)
 
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
@@ -2123,6 +2265,16 @@ class AutomationSerializer(serializers.ModelSerializer):
 class InventoryLocationSerializer(UniqueFieldsMixin, SpacedModelSerializer, WritableNestedModelSerializer):
     household = HouseholdSerializer()
 
+    def validate(self, attrs):
+        """A household's locations belong to that household: a location is only created in, or moved to, the household of the user making the request
+        (a household given without an id would be created on the spot, and is no more the user's own)."""
+        data = self.initial_data.get('household') if hasattr(self, 'initial_data') else None
+        if data is not None:
+            own = getattr(self.context['request'].user_space, 'household_id', None)
+            if own is None or str(data.get('id')) != str(own):
+                raise serializers.ValidationError({'household': _('A location can only belong to your own household.')})
+        return super().validate(attrs)
+
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
         validated_data['space'] = self.context['request'].space
@@ -2176,6 +2328,17 @@ class InventoryEntrySerializer(SpacedModelSerializer, WritableNestedModelSeriali
     food = FoodSerializer()
     unit = UnitSerializer(allow_null=True)
     label = serializers.SerializerMethodField('get_label')
+
+    def validate_inventory_location(self, value):
+        """A pantry is the household's: stock goes into, and moves between, the locations of the user's own household."""
+        # the nested serializer's id is read-only, so what the client sent is read from the raw data
+        sent = self.initial_data.get('inventory_location')
+        location_id = sent.get('id') if isinstance(sent, dict) else sent
+        if location_id is not None:
+            household = getattr(self.context['request'].user_space, 'household', None)
+            if household is None or not InventoryLocation.objects.filter(pk=location_id, household=household).exists():
+                raise ValidationError(_('This location does not belong to your household.'))
+        return value
 
     def get_label(self, obj):
         text = f'#{obj.code} - ' if obj.code else ''
@@ -2339,6 +2502,17 @@ class BookmarkletImportSerializer(BookmarkletImportListSerializer):
 
 class AccessTokenSerializer(serializers.ModelSerializer):
     token = serializers.SerializerMethodField('get_token')
+
+    MAX_TOKEN_LIFETIME = timedelta(days=3650)
+
+    def validate_expires(self, value):
+        # a token is created to be used: not already expired, and not valid for longer than ten years
+        if self.instance is not None and value == self.instance.expires:
+            return value
+        now = timezone.now()
+        if value <= now or value > now + self.MAX_TOKEN_LIFETIME:
+            raise serializers.ValidationError(_('The expiry has to be in the future, and at most 10 years ahead.'))
+        return value
 
     def create(self, validated_data):
         validated_data['token'] = f'tda_{str(uuid.uuid4()).replace("-", "_")}'

@@ -1,12 +1,15 @@
 import os
 from io import BytesIO
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 
 def rescale_image_jpeg(image_object, base_width=1020):
     img = Image.open(image_object)
     icc_profile = img.info.get('icc_profile')  # remember color profile to not mess up colors
+    # a JPEG can be decoded at 1/2, 1/4 or 1/8 of its size, which is plenty when it is scaled down to base_width anyway (a 48 MP photo then never exists in memory)
+    img.draft(img.mode, (base_width, 1))
+    img = ImageOps.exif_transpose(img)  # the orientation tag is dropped on save, so the pixels have to be turned
     width_percent = (base_width / float(img.size[0]))
     height = int((float(img.size[1]) * float(width_percent)))
 
@@ -18,7 +21,7 @@ def rescale_image_jpeg(image_object, base_width=1020):
 
 
 def rescale_image_png(image_object, base_width=1020):
-    image_object = Image.open(image_object)
+    image_object = ImageOps.exif_transpose(Image.open(image_object))
     wpercent = (base_width / float(image_object.size[0]))
     hsize = int((float(image_object.size[1]) * float(wpercent)))
     img = image_object.resize((base_width, hsize), Image.LANCZOS)
@@ -29,7 +32,7 @@ def rescale_image_png(image_object, base_width=1020):
 
 
 def rescale_image_webp(image_object, base_width=1020):
-    image_object = Image.open(image_object)
+    image_object = ImageOps.exif_transpose(Image.open(image_object))
     wpercent = (base_width / float(image_object.size[0]))
     hsize = int((float(image_object.size[1]) * float(wpercent)))
     img = image_object.resize((base_width, hsize), Image.LANCZOS)
@@ -86,6 +89,7 @@ def strip_image_meta(image_object, file_format):
             image_object.save(im_io, file_format)
         return im_io
 
+    image_object = ImageOps.exif_transpose(image_object)
     data = list(image_object.getdata())
     image_without_exif = Image.new(image_object.mode, image_object.size)
     image_without_exif.putdata(data)
@@ -99,26 +103,36 @@ def strip_image_meta(image_object, file_format):
 # TODO also add env variable to define which images sizes should be compressed
 # filetype argument can not be optional, otherwise this function will treat all images as if they were a jpeg
 # Because it's no longer optional, no reason to return it
+# What an upload may hold before it is refused, so that a small file cannot ask for a huge amount of memory when it is decoded.
+# A JPEG is rescaled while it is decoded (see rescale_image_jpeg), so the phones' 24 MP default and 48/50 MP modes are all fine.
+# The other formats are decoded whole: 64 megapixels in RGB are about 190 MB.
+MAX_JPEG_PIXELS = 100_000_000
+MAX_IMAGE_PIXELS = 64_000_000
+
+
 def handle_image(request, image_object, filetype):
+    # the format is what the file really is, not what its name claims
     try:
+        with Image.open(image_object) as img:
+            actual = img.format
+            pixels = img.width * img.height
+        if pixels > (MAX_JPEG_PIXELS if actual == 'JPEG' else MAX_IMAGE_PIXELS):
+            return None
+        image_object.seek(0)
         Image.open(image_object).verify()
+        with Image.open(image_object):
+            pass
+        image_object.seek(0)
     except Exception:
         return None
 
-    file_format = None
-    if filetype == '.jpeg' or filetype == '.jpg':
-        file_format = 'JPEG'
-    elif filetype == '.png':
-        file_format = 'PNG'
-    elif filetype == '.webp':
-        file_format = 'WEBP'
-    elif filetype == '.gif':
-        file_format = 'GIF'
+    file_format = actual if actual in ('JPEG', 'PNG', 'WEBP', 'GIF') else None
 
     if not file_format:
         return image_object
 
-    if (image_object.size / 1000) > 500:  # if larger than 500 kb compress
+    # a JPEG too large for the unscaled path is rescaled however small its file is
+    if (image_object.size / 1000) > 500 or (file_format == 'JPEG' and pixels > MAX_IMAGE_PIXELS):  # if larger than 500 kb compress
         if file_format == 'JPEG':
             return rescale_image_jpeg(image_object)
         elif file_format == 'PNG':

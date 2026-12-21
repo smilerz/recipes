@@ -81,3 +81,51 @@ def test_a_view_for_users_only_sends_others_to_the_no_permission_page(fixture, r
     response = request.getfixturevalue(fixture).get(reverse('view_export_file', args=[1]))
     assert response.status_code == 302
     assert response['Location'].startswith(reverse('view_no_perm'))
+
+
+def _telegram_bot(space, owner_client):
+    from django.contrib import auth
+    from django_scopes import scopes_disabled
+
+    from cookbook.models import TelegramBot
+    with scopes_disabled():
+        return TelegramBot.objects.create(token='secret-bot-token', created_by=auth.get_user(owner_client), space=space)
+
+
+def _telegram_answer():
+    from unittest import mock
+    answer = mock.Mock()
+    answer.content = b'{"ok": true}'
+    return mock.patch('cookbook.views.telegram.safe_request', return_value=answer)
+
+
+@pytest.mark.parametrize("name", ['telegram_setup', 'telegram_remove'])
+def test_telegram_bot_is_not_set_up_or_removed_by_another_user(name, u1_s1, u2_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+
+    with _telegram_answer() as safe_request:
+        r = u2_s1.get(reverse(name, args=[bot.pk]))
+
+    assert r.status_code == 404
+    assert 'hook' not in r.content.decode()
+    safe_request.assert_not_called()
+
+
+@pytest.mark.parametrize("name", ['telegram_setup', 'telegram_remove'])
+def test_telegram_bot_is_set_up_and_removed_by_its_creator(name, u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+
+    with _telegram_answer():
+        r = u1_s1.get(reverse(name, args=[bot.pk]))
+
+    assert r.status_code == 200
+
+
+@pytest.mark.parametrize("name", ['telegram_setup', 'telegram_remove'])
+def test_telegram_bot_is_set_up_and_removed_by_a_space_admin(name, u1_s1, a1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+
+    with _telegram_answer():
+        r = a1_s1.get(reverse(name, args=[bot.pk]))
+
+    assert r.status_code == 200

@@ -1,3 +1,5 @@
+import json
+import re
 from decimal import Decimal
 
 from django.utils import timezone
@@ -83,3 +85,26 @@ class AiCallbackHandler(CustomLogger):
             credit_cost=credit_cost,
             credits_from_balance=credits_from_balance,
         )
+
+
+# models that talk to a server of the host's own (or of the host's network) when no URL is given
+SELF_HOSTED_MODEL_PREFIXES = ('ollama/', 'ollama_chat/', 'hosted_vllm/', 'vllm/', 'lm_studio/', 'llamafile/', 'xinference/', 'openai_like/', 'litellm_proxy/')
+
+
+def apply_api_base(ai_request, ai_provider):
+    """
+    Point an AI request at the provider's URL, which has to be one the host allows.
+    A provider without a URL may only use the vendors' own endpoints, never a model that reaches a local or internal server by default.
+    """
+    if ai_provider.url:
+        if ai_provider.url not in settings.AI_ALLOWED_URLS:
+            raise Exception(f'AI provider URL not allowed: {ai_provider.url}')
+        ai_request['api_base'] = ai_provider.url
+    elif (ai_provider.model_name or '').lower().startswith(SELF_HOSTED_MODEL_PREFIXES):
+        raise Exception(f'AI provider model {ai_provider.model_name} needs a URL')
+
+
+def parse_ai_json(text):
+    """The JSON of an AI reply; models often wrap it in a markdown fence, with or without a sentence before and after."""
+    fenced = re.search(r'```(?:json)?\s*(.*?)```', text, re.DOTALL | re.IGNORECASE)
+    return json.loads(fenced.group(1) if fenced else text)
