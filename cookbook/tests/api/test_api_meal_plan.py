@@ -904,3 +904,19 @@ def test_readiness_does_not_call_a_sub_recipe_prepared_when_its_food_can_only_be
 
     assert missing[plan.id] == []
     assert sub_recipe.id not in prepared
+
+
+def test_readiness_gives_the_ids_of_the_missing_foods_in_the_order_of_their_names(u1_s1, space_1):
+    """The warning acts on the foods (add them to the list, mark them on hand), so it needs their ids beside the names."""
+    from cookbook.tests.factories import FoodFactory
+    user = auth.get_user(u1_s1)
+    _household_of(u1_s1, space_1)
+    with scopes_disabled():
+        zucchini, anchovy = (FoodFactory(name=n, space=space_1) for n in ('rd zucchini ids', 'rd anchovy ids'))
+    _, plan = _dish(space_1, user, 'readiness ids dish', [zucchini, anchovy])
+
+    body = json.loads(u1_s1.get(reverse(READINESS_URL)).content)
+    entry = next(p for p in body['plans'] if p['id'] == plan.id)
+
+    assert entry['missing_foods'] == ['rd anchovy ids', 'rd zucchini ids']
+    assert entry['missing_food_ids'] == [anchovy.id, zucchini.id]

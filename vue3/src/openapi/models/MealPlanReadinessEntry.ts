@@ -31,6 +31,12 @@ export interface MealPlanReadinessEntry {
      * @memberof MealPlanReadinessEntry
      */
     missingFoods: Array<string>;
+    /**
+     * 
+     * @type {Array<number>}
+     * @memberof MealPlanReadinessEntry
+     */
+    missingFoodIds: Array<number>;
 }
 
 /**
@@ -38,6 +44,7 @@ export interface MealPlanReadinessEntry {
  */
 export function instanceOfMealPlanReadinessEntry(value: object): value is MealPlanReadinessEntry {
     if (!('missingFoods' in value) || value['missingFoods'] === undefined) return false;
+    if (!('missingFoodIds' in value) || value['missingFoodIds'] === undefined) return false;
     return true;
 }
 
@@ -53,6 +60,7 @@ export function MealPlanReadinessEntryFromJSONTyped(json: any, ignoreDiscriminat
         
         'id': json['id'] == null ? undefined : json['id'],
         'missingFoods': json['missing_foods'],
+        'missingFoodIds': json['missing_food_ids'],
     };
 }
 
@@ -69,6 +77,7 @@ export function MealPlanReadinessEntryToJSONTyped(value?: MealPlanReadinessEntry
         
         'id': value['id'],
         'missing_foods': value['missingFoods'],
+        'missing_food_ids': value['missingFoodIds'],
     };
 }
 
