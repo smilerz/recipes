@@ -33,7 +33,7 @@ function mountList() {
         legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false,
         messages: {en: {
             Today: 'Today', load_more: 'Load more', LoadPrevious: 'Load previous', JumpToDate: 'Jump to date',
-            AgendaAddEntryFor: 'Add entry for {date}', PrepNotPlanned: 'Not planned: {names}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
+            AgendaAddEntryFor: 'Add entry for {date}', PrepNotPlanned: 'Not planned: {names}', MissingFoods: 'Missing: {names}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
         }},
     })
     return mount(MealPlanAgendaList, {
@@ -280,6 +280,17 @@ describe('MealPlanAgendaList', () => {
             const entry = await addEntry(w, ['Simple syrup', 'Lime cordial'])
 
             expect(entry.find('[data-test="prep-gap-text"]').text()).toBe('Not planned: Simple syrup, Lime cordial')
+        })
+
+        it('shows a warning that names the food a dish is missing, though every sub-recipe is planned', async () => {
+            const w = mountList()
+            await flushPromises()
+            await addEntry(w, null)
+            useMealPlanStore().missingFoods = new Map([[1, ['Anchovy']]])
+            await flushPromises()
+
+            const warning = days(w)[1].find('[data-test="agenda-entry"]').find('[data-test="agenda-entry-prep-gap"]')
+            expect(warning.attributes('aria-label')).toBe('Missing: Anchovy')
         })
 
         it('shows nothing when everything is planned', async () => {

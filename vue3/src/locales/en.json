@@ -84,6 +84,7 @@
   "PrepHelp": "Food recipes and step recipes can be added as separate meal plan entries.",
   "PrepItName": "Prep {name}",
   "PrepNotPlanned": "Not planned: {names}",
+  "MissingFoods": "Missing: {names}",
   "PrepSection": "Prep",
   "ServingsCount": "{n} serving | {n} servings",
   "Shop": "Shop",
