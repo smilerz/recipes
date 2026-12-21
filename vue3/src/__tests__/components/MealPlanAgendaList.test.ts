@@ -511,12 +511,28 @@ describe('MealPlanAgendaList', () => {
         ;(w.vm as any).jumpTo(at('2026-12-10T08:00'))
         await flushPromises()
         apiMock.apiMealPlanList.mockClear()
+        vi.setSystemTime(new Date(2026, 10, 23, 9, 16)) // the days of today were fetched 16 minutes ago: kept, but no longer fresh
 
         await w.find('[data-test="agenda-picker-today"]').trigger('click')
         await flushPromises()
 
         expect(dayKeys(w)[0]).toBe('2026-11-23')
         expect(apiMock.apiMealPlanList.mock.calls[0][0]).toMatchObject({fromDate: '2026-11-23'})
+    })
+
+    it('does not ask again for the days of today when it returns to them within 15 minutes', async () => {
+        const w = mountList()
+        await flushPromises()
+        ;(w.vm as any).jumpTo(at('2026-12-10T08:00'))
+        await flushPromises()
+        apiMock.apiMealPlanList.mockClear()
+        vi.setSystemTime(new Date(2026, 10, 23, 9, 10))
+
+        await w.find('[data-test="agenda-picker-today"]').trigger('click')
+        await flushPromises()
+
+        expect(dayKeys(w)[0]).toBe('2026-11-23')
+        expect(apiMock.apiMealPlanList).not.toHaveBeenCalledWith(expect.objectContaining({fromDate: '2026-11-23'}))
     })
 
     it('goes back to today from a jump', async () => {

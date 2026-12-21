@@ -361,6 +361,7 @@ async function commit(): Promise<MealPlan[]> {
     }
     // what was made or changed is held by the store and listed as an existing plan; nothing is loaded again
     store.upsertRecipePlans(touched)
+    store.invalidateCache() // the days the store keeps do not hold these entries: the next visit asks again
     pending.value = {}
     followsDish.value = {}
     state.value.forEach(row => row.entries = [])
