@@ -763,3 +763,72 @@ def test_detail_ingredient_foods_carry_their_available_substitutes_and_shopping_
     assert [sl['name'] for sl in foods[food.id]['shopping_lists']] == ['detail list']
     assert foods[other.id]['available_substitutes'] == []
     assert foods[other.id]['shopping_lists'] == []
+
+
+def _recipe_with_step_and_ingredient(space, user, step_recipe=None):
+    from cookbook.models import Ingredient
+    recipe = Recipe.objects.create(name=f'del-{Recipe.objects.count()}', created_by=user, space=space, internal=True)
+    step = Step.objects.create(name='s', instruction='i', space=space, step_recipe=step_recipe)
+    ingredient = Ingredient.objects.create(food=Food.objects.get_or_create(name=f'food-{Ingredient.objects.count()}', space=space)[0], amount=1, space=space)
+    step.ingredients.add(ingredient)
+    recipe.steps.add(step)
+    return recipe, step, ingredient
+
+
+def test_deleting_a_recipe_deletes_its_steps_and_their_ingredients(u1_s1, space_1):
+    from cookbook.models import Ingredient
+    with scopes_disabled():
+        recipe, step, ingredient = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1))
+
+        assert u1_s1.delete(reverse(DETAIL_URL, args={recipe.id})).status_code == 204
+
+        assert not Step.objects.filter(pk=step.pk).exists()
+        assert not Ingredient.objects.filter(pk=ingredient.pk).exists()
+
+
+def test_a_recipe_used_as_a_step_can_be_deleted_once_the_recipe_using_it_is_gone(u1_s1, space_1):
+    """The parent's orphaned step kept pointing at the nested recipe, so it stayed 'Blocked by 1' for good."""
+    with scopes_disabled():
+        nested, _, _ = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1))
+        parent, _, _ = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1), step_recipe=nested)
+        assert u1_s1.get(reverse('api:recipe-protecting', args={nested.id})).json()['results']
+
+        assert u1_s1.delete(reverse(DETAIL_URL, args={parent.id})).status_code == 204
+
+        assert not u1_s1.get(reverse('api:recipe-protecting', args={nested.id}) + '?cache=false').json()['results']
+        assert u1_s1.delete(reverse(DETAIL_URL, args={nested.id})).status_code == 204
+
+
+def test_deleting_a_recipe_keeps_a_step_another_recipe_still_uses(u1_s1, space_1):
+    with scopes_disabled():
+        recipe, step, _ = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1))
+        other = Recipe.objects.create(name='other', created_by=auth.get_user(u1_s1), space=space_1, internal=True)
+        other.steps.add(step)
+
+        assert u1_s1.delete(reverse(DETAIL_URL, args={recipe.id})).status_code == 204
+
+        assert Step.objects.filter(pk=step.pk).exists()
+
+
+def test_deleting_a_recipe_keeps_an_ingredient_another_step_still_uses(u1_s1, space_1):
+    from cookbook.models import Ingredient
+    with scopes_disabled():
+        recipe, _, ingredient = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1))
+        other_step = Step.objects.create(name='o', instruction='i', space=space_1)
+        other_step.ingredients.add(ingredient)
+
+        assert u1_s1.delete(reverse(DETAIL_URL, args={recipe.id})).status_code == 204
+
+        assert Ingredient.objects.filter(pk=ingredient.pk).exists()
+
+
+def test_deleting_a_recipe_keeps_shopping_entries_made_from_its_ingredients(u1_s1, space_1):
+    from cookbook.models import ShoppingListEntry
+    with scopes_disabled():
+        recipe, _, ingredient = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1))
+        entry = ShoppingListEntry.objects.create(food=ingredient.food, ingredient=ingredient, amount=1, created_by=auth.get_user(u1_s1), space=space_1)
+
+        assert u1_s1.delete(reverse(DETAIL_URL, args={recipe.id})).status_code == 204
+
+        entry.refresh_from_db()
+        assert entry.ingredient is None
