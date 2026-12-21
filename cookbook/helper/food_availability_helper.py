@@ -190,18 +190,50 @@ def compute_available_substitutes(foods, household):
     return {f.id: [a for a in available if a.id in ids_by_food[f.id]] for f in foods}
 
 
-def resolved_food_filters(household):
-    """The three sets of foods a household need not buy: stocked, ignorable or covered by a stocked substitute;
-    ones whose stocked child covers them; ones whose stocked sibling covers them. Shared by Recipe.objects.cookable
-    and the readiness lists, so what counts as "missing" is the same everywhere."""
+def makeable_food_ids(household):
+    """Ids of foods that are not on hand themselves but can be made from what is: they have a recipe and every food in
+    that recipe's own steps is on hand (or ignorable, or covered by a stocked substitute) or itself makeable. Worked out to a
+    fixed point, so a food made from another makeable food counts and two foods that need each other never do. A recipe
+    with no ingredient foods makes nothing."""
+    from collections import defaultdict
+    from cookbook.models import Ingredient
+    made = list(Food.objects.filter(recipe__isnull=False).values_list('id', 'recipe_id'))
+    if not made:
+        return set()
+    needs = defaultdict(set)
+    for recipe_id, food_id in Ingredient.objects.filter(step__recipe__in={recipe_id for _, recipe_id in made}, food__isnull=False
+                                                        ).values_list('step__recipe', 'food_id').distinct():
+        needs[recipe_id].add(food_id)
+    candidates = {food_id for food_id, _ in made} | set().union(*needs.values())
+    covered = resolved_food_ids(candidates, household, include_makeable=False)
+    makeable = set()
+    changed = True
+    while changed:
+        changed = False
+        for food_id, recipe_id in made:
+            if food_id in covered or food_id in makeable:
+                continue
+            if needs[recipe_id] and needs[recipe_id] <= covered | makeable:
+                makeable.add(food_id)
+                changed = True
+    return makeable
+
+
+def resolved_food_filters(household, include_makeable=True):
+    """The three sets of foods a household need not buy: stocked, ignorable, covered by a stocked substitute or made from
+    what is on hand; ones whose stocked child covers them; ones whose stocked sibling covers them. Shared by
+    Recipe.objects.cookable, the shopping list and the readiness lists, so what counts as "missing" is the same everywhere.
+    include_makeable=False asks for stock alone, for the places that must tell a stocked food from one that can be made."""
     ignorable = Q(ignore_shopping=True, recipe__isnull=True)
-    resolved = Food.objects.filter(_is_available(household) | _substitute_available(household) | ignorable)
-    return resolved, children_substitute_filter(household), sibling_substitute_filter(household)
+    covered = _is_available(household) | _substitute_available(household) | ignorable
+    if include_makeable and (makeable := makeable_food_ids(household)):
+        covered |= Q(id__in=makeable)
+    return Food.objects.filter(covered), children_substitute_filter(household), sibling_substitute_filter(household)
 
 
-def resolved_food_ids(food_ids, household):
+def resolved_food_ids(food_ids, household, include_makeable=True):
     """Of these foods, the ones the household does not need to buy (see resolved_food_filters)."""
-    resolved, children, siblings = resolved_food_filters(household)
+    resolved, children, siblings = resolved_food_filters(household, include_makeable)
     covered = Q(id__in=resolved.values('id')) | Q(id__in=children.values('id')) | Q(id__in=siblings.values('id'))
     return set(Food.objects.filter(id__in=food_ids).filter(covered).values_list('id', flat=True))
 
@@ -228,7 +260,8 @@ def prepared_recipe_ids(recipe_ids, household):
     step_subs = Step.objects.filter(recipe__in=recipe_ids).exclude(step_recipe=None).values('step_recipe')
     food_subs = Food.objects.filter(ingredient__step__recipe__in=recipe_ids).exclude(recipe=None).values('recipe')
     made = dict(Food.objects.filter(Q(recipe__in=step_subs) | Q(recipe__in=food_subs)).values_list('id', 'recipe_id'))
-    return {made[food_id] for food_id in resolved_food_ids(made.keys(), household)}
+    # on hand, not makeable: a sub-recipe whose food can only be made still has to be planned
+    return {made[food_id] for food_id in resolved_food_ids(made.keys(), household, include_makeable=False)}
 
 
 def annotate_food_substitute_availability(qs, household):

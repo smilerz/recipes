@@ -885,3 +885,22 @@ def test_readiness_is_limited_to_the_users_own_space_and_needs_a_login(u1_s1, u1
     assert plan.id in _readiness(u1_s1)[0]
     assert plan.id not in _readiness(u1_s2)[0]
     assert a_u.get(reverse(READINESS_URL)).status_code == 403
+
+
+def test_readiness_does_not_call_a_sub_recipe_prepared_when_its_food_can_only_be_made(u1_s1, space_1):
+    """A food that can be made from what is on hand is not stock: its sub-recipe still has to be planned."""
+    from cookbook.tests.factories import FoodFactory
+    user_space = _household_of(u1_s1, space_1)
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        ingredient_food = FoodFactory(name='rd syrup sugar', space=space_1)
+    _stock(space_1, user_space, ingredient_food)
+    sub_recipe, _ = _dish(space_1, user, 'rd syrup recipe', [ingredient_food])
+    with scopes_disabled():
+        made = FoodFactory(name='rd syrup', space=space_1, recipe=sub_recipe)
+    _, plan = _dish(space_1, user, 'readiness makeable dish', [made], step_recipe=sub_recipe)
+
+    missing, prepared = _readiness(u1_s1)
+
+    assert missing[plan.id] == []
+    assert sub_recipe.id not in prepared

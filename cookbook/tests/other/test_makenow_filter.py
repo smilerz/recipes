@@ -4,7 +4,7 @@ from django.contrib import auth
 from django_scopes import scope
 
 from cookbook.helper.recipe_search import RecipeSearch
-from cookbook.models import Food, InventoryEntry, InventoryLocation, Recipe, UserSpace
+from cookbook.models import Food, Ingredient, InventoryEntry, InventoryLocation, Recipe, UserSpace
 from cookbook.tests.factories import (FoodFactory, HouseholdFactory, InventoryEntryFactory,
                                       InventoryLocationFactory, RecipeFactory)
 
@@ -213,3 +213,99 @@ def test_cookable_within_nothing_finds_nothing(space_1, household, u1_s1):
         for food in Food.objects.filter(ingredient__step__recipe=recipe.id):
             _stock(food, household, space_1, user)
         assert list(Recipe.objects.cookable(household, missing=0, within=[])) == []
+
+
+# a food that has a recipe counts as on hand when everything that recipe needs is on hand: it can be made
+def _own_foods(recipe):
+    return list(Food.objects.filter(ingredient__step__recipe=recipe.id).distinct())
+
+
+def _stock_all(foods, household, space, user):
+    for food in foods:
+        _stock(food, household, space, user)
+
+
+def _cookable(recipe, household):
+    return recipe.id in set(Recipe.objects.cookable(household, missing=0, within=[recipe.id]).values_list('id', flat=True))
+
+
+def test_cookable_counts_a_food_that_can_be_made_from_what_is_on_hand(space_1, household, user1):
+    with scope(space=space_1):
+        dish, prep = RecipeFactory.create_batch(2, space=space_1)
+        made, *others = _own_foods(dish)
+        made.recipe = prep
+        made.save()
+        _stock_all(others, household, space_1, user1)
+        _stock_all(_own_foods(prep), household, space_1, user1)
+
+        assert _cookable(dish, household)
+
+
+def test_cookable_does_not_count_a_food_whose_recipe_is_missing_an_ingredient(space_1, household, user1):
+    with scope(space=space_1):
+        dish, prep = RecipeFactory.create_batch(2, space=space_1)
+        made, *others = _own_foods(dish)
+        made.recipe = prep
+        made.save()
+        _stock_all(others, household, space_1, user1)
+        prep_foods = _own_foods(prep)
+        _stock_all(prep_foods[1:], household, space_1, user1)  # the first one is missing
+
+        assert not _cookable(dish, household)
+
+
+def test_cookable_counts_a_food_made_from_another_food_that_can_be_made(space_1, household, user1):
+    with scope(space=space_1):
+        dish, prep, inner_prep = RecipeFactory.create_batch(3, space=space_1)
+        made, *others = _own_foods(dish)
+        made.recipe = prep
+        made.save()
+        inner, *prep_others = _own_foods(prep)
+        inner.recipe = inner_prep
+        inner.save()
+        _stock_all(others + prep_others + _own_foods(inner_prep), household, space_1, user1)
+
+        assert _cookable(dish, household)
+
+
+def test_cookable_ends_when_two_foods_each_need_the_other(space_1, household, user1):
+    with scope(space=space_1):
+        dish, prep_a, prep_b = RecipeFactory.create_batch(3, space=space_1)
+        food_a, *others = _own_foods(dish)
+        food_a.recipe = prep_a
+        food_a.save()
+        food_b, *a_others = _own_foods(prep_a)
+        food_b.recipe = prep_b
+        food_b.save()
+        # prep_b needs food_a again: neither can be made before the other
+        ingredient = Ingredient.objects.filter(step__recipe=prep_b, space=space_1).first()
+        ingredient.food = food_a
+        ingredient.save()
+        _stock_all(others + a_others + [f for f in _own_foods(prep_b) if f.id != food_a.id], household, space_1, user1)
+
+        assert not _cookable(dish, household)
+
+
+def test_a_food_whose_recipe_has_no_ingredient_foods_cannot_be_made(space_1, household, user1):
+    with scope(space=space_1):
+        dish = RecipeFactory.create(space=space_1)
+        empty = Recipe.objects.create(name='an empty recipe', space=space_1, created_by=user1)
+        made, *others = _own_foods(dish)
+        made.recipe = empty
+        made.save()
+        _stock_all(others, household, space_1, user1)
+
+        assert not _cookable(dish, household)
+
+
+def test_what_can_be_made_is_not_counted_as_stocked(space_1, household, user1):
+    from cookbook.helper.food_availability_helper import resolved_food_ids
+    with scope(space=space_1):
+        dish, prep = RecipeFactory.create_batch(2, space=space_1)
+        made, *_ = _own_foods(dish)
+        made.recipe = prep
+        made.save()
+        _stock_all(_own_foods(prep), household, space_1, user1)
+
+        assert made.id in resolved_food_ids({made.id}, household)
+        assert made.id not in resolved_food_ids({made.id}, household, include_makeable=False)
