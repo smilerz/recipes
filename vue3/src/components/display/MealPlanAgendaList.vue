@@ -54,8 +54,8 @@
                         {{ shortDate(entry.range.from) }} – {{ shortDate(entry.range.to) }}
                     </div>
                 </div>
-                <!-- a sub-recipe of this dish is not planned: pressing the warning says which -->
-                <prep-gap-warning v-if="prepGaps(entry.plan).length" :names="prepGaps(entry.plan)" class="ms-1" data-test="agenda-entry-prep-gap"></prep-gap-warning>
+                <!-- a sub-recipe of this dish is not planned, or food is missing: pressing the warning says which -->
+                <prep-gap-warning v-if="prepGaps(entry.plan).length || missingFoods(entry.plan).length" :names="prepGaps(entry.plan)" :missing="missingFoods(entry.plan)" class="ms-1" data-test="agenda-entry-prep-gap"></prep-gap-warning>
                 <v-icon v-if="entry.plan.shopping" icon="$shopping" size="small" class="ms-2"></v-icon>
                 <!-- its own target: the row opens the entry, this opens the recipe in a new tab -->
                 <v-btn v-if="entry.plan.recipe" icon="$recipes" variant="text" class="ms-1" :href="recipeHref(entry.plan)" target="_blank" rel="noopener"
@@ -108,6 +108,11 @@ const jumpMenu = ref(false)
 /** the sub-recipes of this dish that nobody has planned, by name */
 function prepGaps(plan: MealPlan): string[] {
     return plan.id != undefined ? store.prepGaps.get(plan.id) ?? [] : []
+}
+
+/** the foods this dish is missing, by name */
+function missingFoods(plan: MealPlan): string[] {
+    return plan.id != undefined ? store.missingFoods.get(plan.id) ?? [] : []
 }
 
 const days = computed(() => buildAgendaDays(store.planList, windowStart.value.toJSDate(), dayCount.value))

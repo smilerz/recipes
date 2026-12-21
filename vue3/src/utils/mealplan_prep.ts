@@ -37,13 +37,15 @@ function dayOf(date: Date): number {
 /**
  * The dishes on the plan whose sub-recipes are not planned: the entries from today on, each judged against the days between
  * today and its own date. A sub-recipe counts as planned when one of its entries touches that window. Maps the entry's id to
- * the names of what is missing, in the recipe's own order; entries with nothing missing are not in it.
+ * the names of what is missing, in the recipe's own order; entries with nothing missing are not in it. A sub-recipe whose food
+ * is already on hand (`prepared`) needs nothing prepared, so it is never a gap.
  */
 export function findPrepGaps(args: {
     plans: MealPlan[],
     related: Map<number, {id: number, name: string}[]>,
     planned: MealPlan[],
     today: Date,
+    prepared?: Set<number>,
 }): Map<number, string[]> {
     const gaps = new Map<number, string[]>()
     const todayStart = dayOf(args.today)
@@ -51,7 +53,7 @@ export function findPrepGaps(args: {
         const recipeId = plan.recipe?.id
         const dishDay = dayOf(plan.toDate ?? plan.fromDate)
         if (recipeId == undefined || plan.id == undefined || dishDay < todayStart) continue
-        const missing = (args.related.get(recipeId) ?? []).filter(sub => !args.planned.some(entry =>
+        const missing = (args.related.get(recipeId) ?? []).filter(sub => !args.prepared?.has(sub.id) && !args.planned.some(entry =>
             entry.recipe?.id === sub.id && dayOf(entry.toDate ?? entry.fromDate) >= todayStart && dayOf(entry.fromDate) <= dishDay))
         if (missing.length) gaps.set(plan.id, missing.map(sub => sub.name))
     }

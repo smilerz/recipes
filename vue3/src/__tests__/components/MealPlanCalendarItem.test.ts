@@ -22,13 +22,22 @@ describe('MealPlanCalendarItem', () => {
         const pinia = createPinia()
         setActivePinia(pinia)
         if (gaps) useMealPlanStore().prepGaps = new Map([[plan.id!, gaps]])
-        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {PrepNotPlanned: 'Not planned: {names}', OpenRecipe: 'Open recipe {name}'}}, missingWarn: false, fallbackWarn: false})
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {PrepNotPlanned: 'Not planned: {names}', MissingFoods: 'Missing: {names}', OpenRecipe: 'Open recipe {name}'}}, missingWarn: false, fallbackWarn: false})
         wrapper = mount(MealPlanCalendarItem, {
             props: {value: {originalItem: {mealPlan: plan}, id: String(plan.id), classes: []} as any, itemHeight: '40px', itemTop: '0px', detailedItems},
             global: {plugins: [pinia, i18n], stubs: {ModelEditDialog: true, RecipeImage: true, VMenu: {template: '<div class="menu-stub"><slot /></div>'}}},
         })
         return wrapper
     }
+
+    it('shows a warning that names the food a dish is missing, though every sub-recipe is planned', async () => {
+        const plan = makeMealPlan({id: 4, recipe: makeRecipeOverview({id: 7, name: 'Daiquiri'})})
+        const w = mountItem(plan)
+        useMealPlanStore().missingFoods = new Map([[4, ['Anchovy', 'Zucchini']]])
+        await w.vm.$nextTick()
+
+        expect(w.find('[data-test="calendar-prep-gap"]').attributes('aria-label')).toBe('Missing: Anchovy, Zucchini')
+    })
 
     it('shows a warning that names what is not planned for the dish', () => {
         const w = mountItem(undefined, ['Simple syrup', 'Lime cordial'])

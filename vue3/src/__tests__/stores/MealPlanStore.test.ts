@@ -267,6 +267,41 @@ describe('MealPlanStore', () => {
             expect(store.prepGaps.size).toBe(0)
         })
 
+        it('names the food a dish is missing, asked for from today up to the last dish', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+            store.plans.set(11, dish(11, 4, 5))
+            apiMock.apiMealPlanReadinessRetrieve = vi.fn().mockResolvedValue({plans: [{id: 10, missingFoods: ['Anchovy']}, {id: 11, missingFoods: []}], preparedRecipeIds: []})
+
+            await store.refreshPrepGaps()
+
+            expect(apiMock.apiMealPlanReadinessRetrieve).toHaveBeenCalledTimes(1)
+            expect(apiMock.apiMealPlanReadinessRetrieve).toHaveBeenCalledWith({fromDate: DateTime.now().toISODate(), toDate: DateTime.now().plus({days: 4}).toISODate()})
+            expect(store.missingFoods.get(10)).toEqual(['Anchovy'])
+            expect(store.missingFoods.has(11)).toBe(false)
+        })
+
+        it('has no gap for a sub-recipe whose food is on hand', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+            apiMock.apiMealPlanReadinessRetrieve = vi.fn().mockResolvedValue({plans: [{id: 10, missingFoods: []}], preparedRecipeIds: [2]})
+
+            await store.refreshPrepGaps()
+
+            expect(store.prepGaps.has(10)).toBe(false)
+        })
+
+        it('keeps the not-planned gaps when the readiness lookup fails, and names no missing food', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+            apiMock.apiMealPlanReadinessRetrieve = vi.fn().mockRejectedValue(new Error('offline'))
+
+            await store.refreshPrepGaps()
+
+            expect(store.prepGaps.get(10)).toEqual(['Simple syrup'])
+            expect(store.missingFoods.size).toBe(0)
+        })
+
         it('stays quiet when the lookup fails: no gaps and no error message', async () => {
             const store = useMealPlanStore()
             store.plans.set(10, dish(10, 2))

@@ -77,6 +77,18 @@ describe('findPrepGaps', () => {
         expect(gaps.has(10)).toBe(false)
     })
 
+    it('leaves out a sub-recipe that is prepared: its food is on hand, so nothing needs preparing', () => {
+        const gaps = findPrepGaps({plans: [dish(10, 27)], related, planned: [], today, prepared: new Set([2])})
+
+        expect(gaps.get(10)).toEqual(['Lime cordial'])
+    })
+
+    it('has no gap when every sub-recipe is prepared', () => {
+        const gaps = findPrepGaps({plans: [dish(10, 27)], related, planned: [], today, prepared: new Set([2, 3])})
+
+        expect(gaps.has(10)).toBe(false)
+    })
+
     it('counts a sub-recipe planned today', () => {
         const gaps = findPrepGaps({plans: [dish(10, 27)], related, planned: [prep(2, 25), prep(3, 25)], today})
 
