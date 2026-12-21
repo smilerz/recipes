@@ -42,8 +42,9 @@ def test_the_links_of_a_recipe_to_its_own_steps_and_keywords_are_not_counted(u1_
         assert recipe.steps.exists()
 
     assert summary(u1_s1, 'recipe', recipe.id)[recipe.id] == NOTHING
+    # the delete page lists what goes with the recipe (its own steps and their ingredients), never the link rows or its keywords
     cascading = json.loads(u1_s1.get(reverse('api:recipe-cascading', args=[recipe.id]), {'cache': 'false'}).content)
-    assert cascading['results'] == []
+    assert {row['model'] for row in cascading['results']} == {'Step', 'Ingredient'}
 
 
 @pytest.mark.django_db

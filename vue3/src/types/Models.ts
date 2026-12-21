@@ -430,7 +430,8 @@ export const TStep = {
 
     isPaginated: true,
     toStringKeys: ['name'],
-
+    // a part of a recipe, deleted with it
+    disableDelete: true,
 
     tableHeaders: [
         {title: 'Name', key: 'name'},
@@ -448,7 +449,8 @@ export const TIngredient = {
 
     isPaginated: true,
     toStringKeys: ['id'],
-
+    // a part of a recipe, deleted with it
+    disableDelete: true,
 
     tableHeaders: [
         {title: 'Name', key: 'id'},
