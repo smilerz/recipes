@@ -2293,7 +2293,7 @@ class MealPlanViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
         if recipe:
             queryset = queryset.filter(recipe__in=recipe)
 
-        return queryset
+        return queryset.select_related('recipe', 'recipe__created_by', 'meal_type', 'created_by').prefetch_related('recipe__keywords', 'recipe__images', 'shoppinglistrecipe_set')
 
     def get_serializer_class(self):
         if self.action == 'ical':

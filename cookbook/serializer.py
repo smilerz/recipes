@@ -1709,7 +1709,7 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
 
     @extend_schema_field(bool)
     def in_shopping(self, obj):
-        return obj.shoppinglistrecipe_set.count() > 0
+        return len(obj.shoppinglistrecipe_set.all()) > 0  # all() so a prefetch on the list is used; count() asks the database for every row
 
     @staticmethod
     def _apply_default_time(dt, meal_type_obj):

@@ -15,7 +15,7 @@ from oauth2_provider.models import AccessToken
 from rest_framework.test import APIClient
 
 from cookbook.helper.permission_helper import invalidate_household_cache
-from cookbook.models import Household, Keyword, MealPlan, MealType, Recipe, UserSpace
+from cookbook.models import Household, Keyword, MealPlan, MealType, Recipe, ShoppingListRecipe, UserSpace
 from cookbook.tests.factories import RecipeFactory
 
 LIST_URL = 'api:mealplan-list'
@@ -758,3 +758,25 @@ def test_auto_plan_only_picks_recipes_the_user_can_see(u1_s1, u2_s1, space_1, me
     assert r.status_code == expected
     with scopes_disabled():
         assert MealPlan.objects.filter(recipe=recipe).exists() == (expected == 200)
+
+
+# Regression coverage (not test-first): the meal plan list serializes the recipe, meal type and creator of every entry; this locks in
+# what each row says about them and whether it is in the shopping list, so the page can be made cheaper without changing a value in it.
+def test_list_rows_carry_their_recipe_keywords_meal_type_creator_and_shopping_state(obj_1, obj_2, u1_s1, space_1):
+    with scopes_disabled():
+        keyword = Keyword.add_root(name='mealplan list keyword', space=space_1)
+        obj_1.recipe.keywords.add(keyword)
+        ShoppingListRecipe.objects.create(mealplan=obj_1, recipe=obj_1.recipe, space=space_1, created_by=auth.get_user(u1_s1))
+
+    r = u1_s1.get(reverse(LIST_URL), {'page_size': 50})
+    rows = {row['id']: row for row in json.loads(r.content)['results']}
+
+    assert rows[obj_1.id]['shopping'] is True
+    assert rows[obj_2.id]['shopping'] is False
+    for obj in (obj_1, obj_2):
+        row = rows[obj.id]
+        assert row['recipe']['id'] == obj.recipe_id
+        assert row['recipe_name'] == obj.recipe.name
+        assert row['meal_type_name'] == 'test'
+        assert row['created_by'] == auth.get_user(u1_s1).id
+    assert [k['label'] for k in rows[obj_1.id]['recipe']['keywords'] if 'mealplan list keyword' in k['label']] == ['mealplan list keyword']
