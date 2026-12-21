@@ -13,7 +13,7 @@ from django.contrib.auth.models import AnonymousUser, Group, User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
-from django.db.models import Q, QuerySet, Sum
+from django.db.models import Prefetch, Q, QuerySet, Sum, prefetch_related_objects
 from django.http import BadHeaderError
 from django.urls import reverse
 from django.utils import timezone
@@ -1062,17 +1062,24 @@ class FoodSimpleSerializer(serializers.ModelSerializer):
 
 class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelSerializer, RecipeCountMixin, OpenDataModelMixin):
     def prepare(self, foods):
-        """What every food of the page says about itself, worked out once for the page: its place in the tree, whether it and its substitutes are on hand."""
+        """What every food of the page says about itself, worked out once for the page: the relations it shows, its place in the tree, whether it and its substitutes are on hand."""
+        # what is already loaded (by a list's own prefetch) is skipped; the rest is one query per relation for the page
+        prefetch_related_objects(foods, 'substitute', 'shopping_lists', 'inherit_fields', 'child_inherit_fields', Prefetch('properties', queryset=Property.objects.select_related('property_type')),
+                                 'supermarket_category', 'recipe', 'properties_food_unit', 'preferred_unit', 'preferred_shopping_unit')
         Food.prime_ancestors(foods)
         request = self.context.get('request')
         if request is None or not request.user.is_authenticated:
             return
-        from cookbook.helper.food_availability_helper import compute_substitute_flags
-        household = getattr(getattr(request, 'user_space', None), 'household', None)
+        from cookbook.helper.food_availability_helper import compute_available_substitutes, compute_substitute_flags
+        user_space = getattr(request, 'user_space', None)
+        household = getattr(user_space, 'household', None)
         by_id = {food.id: food for food in foods}
         sub_onhand, sub_inventory = compute_substitute_flags(list(by_id.values()), household)
         self.context.setdefault('_substitute_onhand', {}).update(sub_onhand)
         self.context.setdefault('_substitute_inventory', {}).update(sub_inventory)
+        # a list shows no available substitutes (get_available_substitutes), so only a detail or a nested food needs them
+        if getattr(self.context.get('view'), 'action', None) != 'list' and user_space is not None and (household is not None or get_household_user_ids(user_space)):
+            self.context.setdefault('_available_substitutes', {}).update(compute_available_substitutes(list(by_id.values()), household))
         # a list that annotated its foods (has_inventory_status) already knows; the others are asked once
         unknown = [food_id for food_id, food in by_id.items() if not hasattr(food, 'has_inventory_status')]
         if unknown:
@@ -1175,6 +1182,9 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
                 return []
             if not shared_users and household is None:
                 return []
+            prepared = self.context.get('_available_substitutes')  # worked out for the whole page by prepare()
+            if prepared is not None and obj.id in prepared:
+                return FoodSimpleSerializer(prepared[obj.id], many=True, context=self.context).data
             from cookbook.helper.food_availability_helper import _is_available
             available = Food.objects.filter(self._substitute_candidates_filter(obj)).filter(_is_available(household)).distinct()
             return FoodSimpleSerializer(available, many=True, context=self.context).data

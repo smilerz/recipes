@@ -732,3 +732,34 @@ def test_protecting_lists_the_recipes_that_use_it_as_a_step(u1_s1, space_1):
 
     assert r.status_code == 200
     assert json.loads(r.content)['count'] >= 1
+
+
+# Regression coverage (not test-first): a recipe's ingredient foods say which substitutes are on hand and what shopping lists they are on;
+# this locks in those values so the detail can be made cheaper without changing one of them.
+def test_detail_ingredient_foods_carry_their_available_substitutes_and_shopping_lists(recipe_1_s1, u1_s1, space_1):
+    from cookbook.models import ShoppingList, UserSpace
+    from cookbook.tests.factories import FoodFactory, HouseholdFactory, InventoryEntryFactory, InventoryLocationFactory
+    from cookbook.helper.permission_helper import invalidate_household_cache
+
+    with scopes_disabled():
+        ingredients = [i for s in recipe_1_s1.steps.all() for i in s.ingredients.all() if i.food_id]
+        food, other = ingredients[0].food, ingredients[1].food
+        stocked_substitute = FoodFactory(name='detail stocked substitute', space=space_1)
+        missing_substitute = FoodFactory(name='detail missing substitute', space=space_1)
+        food.substitute.add(stocked_substitute, missing_substitute)
+        food.shopping_lists.add(ShoppingList.objects.create(name='detail list', space=space_1))
+        user_space = UserSpace.objects.get(user=auth.get_user(u1_s1), space=space_1)
+        if user_space.household_id is None:
+            user_space.household = HouseholdFactory(space=space_1)
+            user_space.save()
+        InventoryEntryFactory(space=space_1, food=stocked_substitute, inventory_location=InventoryLocationFactory(space=space_1, household=user_space.household), amount=1)
+        invalidate_household_cache(user_space)
+
+    r = u1_s1.get(reverse(DETAIL_URL, args=[recipe_1_s1.pk]))
+    foods = {i['food']['id']: i['food'] for s in json.loads(r.content)['steps'] for i in s['ingredients'] if i['food']}
+
+    assert [f['id'] for f in foods[food.id]['available_substitutes']] == [stocked_substitute.id]
+    assert foods[food.id]['substitute_onhand'] is True
+    assert [sl['name'] for sl in foods[food.id]['shopping_lists']] == ['detail list']
+    assert foods[other.id]['available_substitutes'] == []
+    assert foods[other.id]['shopping_lists'] == []

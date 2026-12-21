@@ -3300,7 +3300,7 @@ class CookLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
     ordering_plain_fields = {'created_at', '-created_at', 'rating', '-rating'}
 
     def get_queryset(self):
-        self.queryset = self.queryset.select_related('recipe')
+        self.queryset = self.queryset.select_related('recipe', 'created_by')
         if self.request.query_params.get('recipe', None):
             self.queryset = self.queryset.filter(recipe=self.request.query_params.get('recipe'))
         query = self.request.query_params.get('query', None)
