@@ -1038,7 +1038,7 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
             'food__properties_food_unit', 'food__preferred_unit', 'food__preferred_shopping_unit',
         ).prefetch_related(
             'food__shopping_lists', 'food__inherit_fields', 'food__child_inherit_fields',
-            'food__substitute', 'food__properties',
+            'food__substitute', Prefetch('food__properties', queryset=Property.objects.select_related('property_type')),
         )
 
         # the pantry is household-scoped (FR-B4) — never leak another household's lots in a shared space
@@ -1168,6 +1168,7 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
         entries = page if page is not None else list(queryset)
+        Food.prime_ancestors([entry.food for entry in entries if entry.food_id is not None])  # every row names its food's parent and full name
 
         serializer = self.get_serializer(entries, many=True)
 
@@ -1180,6 +1181,9 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
             sub_onhand, sub_inventory = compute_substitute_flags(list(foods_by_id.values()), household)
             serializer.context['_substitute_onhand'] = sub_onhand
             serializer.context['_substitute_inventory'] = sub_inventory
+            serializer.context['_food_onhand'] = set(
+                InventoryEntry.objects.filter(food_id__in=foods_by_id, amount__gt=0, inventory_location__household=household)
+                .values_list('food_id', flat=True)) if household is not None else set()
 
         if page is not None:
             return self.get_paginated_response(serializer.data)

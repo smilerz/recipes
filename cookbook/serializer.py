@@ -191,6 +191,10 @@ class CustomOnHandField(serializers.Field):
             # the list annotates every food with the same household-scoped test: no query per row
             if hasattr(obj, 'has_inventory_status'):
                 return bool(obj.has_inventory_status)
+            # a list of other objects that carry a food (the pantry) works the page's foods out in one query
+            on_hand_ids = self.context.get('_food_onhand')
+            if on_hand_ids is not None:
+                return obj.pk in on_hand_ids
             try:
                 user_space = self.context["request"].user_space
                 household = user_space.household if hasattr(user_space, 'household') else None
