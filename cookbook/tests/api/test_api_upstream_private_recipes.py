@@ -294,3 +294,66 @@ def test_a_share_link_still_lets_another_user_read_a_private_recipe(u1_s1, u2_s1
     link = _share_link(space_1, u1_s1, recipe)
 
     assert u2_s1.get(reverse('api:recipe-detail', args=[recipe.id]) + f'?share={link.uuid}').status_code == 200
+
+
+def _household_shopping_row_of_a_private_recipe(space, owner_client, mate_client):
+    """The owner of a private recipe has it on the shopping list; a household mate sees that list."""
+    from cookbook.helper.permission_helper import invalidate_household_cache
+    from cookbook.models import Household, UserSpace
+    from cookbook.tests.factories import FoodFactory
+    recipe = _private_recipe(space, owner_client, name=SECRET)
+    with scopes_disabled():
+        household = Household.objects.create(name='hh', space=space)
+        for client in (owner_client, mate_client):
+            UserSpace.objects.filter(user=auth.get_user(client), space=space).update(household=household)
+        for us in UserSpace.objects.filter(space=space, household=household):
+            invalidate_household_cache(us)
+        slr = ShoppingListRecipe.objects.create(recipe=recipe, name=SECRET, servings=1, created_by=auth.get_user(owner_client), space=space)
+        food = FoodFactory(space=space, name='household shared food')
+        entry = ShoppingListEntry.objects.create(food=food, amount=1, created_by=auth.get_user(owner_client), space=space, list_recipe=slr)
+    return recipe, slr, entry
+
+
+def test_a_household_mate_does_not_see_the_name_of_a_private_recipe_in_the_shopping_recipes(u1_s1, u2_s1, space_1):
+    _, slr, _ = _household_shopping_row_of_a_private_recipe(space_1, u1_s1, u2_s1)
+
+    r = u2_s1.get(reverse('api:shoppinglistrecipe-list'))
+
+    assert SECRET not in r.content.decode()
+
+
+def test_a_household_mate_does_not_see_the_name_of_a_private_recipe_in_the_shopping_entries(u1_s1, u2_s1, space_1):
+    _, _, entry = _household_shopping_row_of_a_private_recipe(space_1, u1_s1, u2_s1)
+
+    r = u2_s1.get(reverse('api:shoppinglistentry-list'))
+    body = r.content.decode()
+
+    assert 'household shared food' in body  # the item stays on the shared list
+    assert SECRET not in body
+
+
+def test_the_owner_of_a_private_recipe_still_sees_its_name_on_the_shopping_list(u1_s1, u2_s1, space_1):
+    _household_shopping_row_of_a_private_recipe(space_1, u1_s1, u2_s1)
+
+    assert SECRET in u1_s1.get(reverse('api:shoppinglistentry-list')).content.decode()
+
+
+def test_a_household_mate_a_private_recipe_is_shared_with_still_sees_its_name_on_the_shopping_list(u1_s1, u2_s1, space_1):
+    recipe, _, _ = _household_shopping_row_of_a_private_recipe(space_1, u1_s1, u2_s1)
+    with scopes_disabled():
+        recipe.shared.add(auth.get_user(u2_s1))
+
+    assert SECRET in u2_s1.get(reverse('api:shoppinglistentry-list')).content.decode()
+
+
+def test_a_hidden_private_recipe_row_leaves_nothing_the_shopping_page_would_dereference(u1_s1, u2_s1, space_1):
+    """The page reads recipe_data / meal_plan_data wherever recipe / mealplan is set, so a hidden row has none of the four."""
+    _, slr, _ = _household_shopping_row_of_a_private_recipe(space_1, u1_s1, u2_s1)
+    with scopes_disabled():
+        slr.mealplan = MealPlanFactory(space=space_1, created_by=auth.get_user(u1_s1))
+        slr.save()
+
+    row = json.loads(u2_s1.get(reverse('api:shoppinglistrecipe-list')).content)['results'][0]
+
+    assert row['recipe'] is None and row['recipe_data'] is None
+    assert row['mealplan'] is None and row['meal_plan_data'] is None

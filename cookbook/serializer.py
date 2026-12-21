@@ -1925,6 +1925,14 @@ class ShoppingListRecipeSerializer(serializers.ModelSerializer):
             raise ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=mealplan.pk))
         return mealplan
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # a household shares its shopping list, not the private recipes behind it: the items stay, the recipe (and the meal plan that names it) does not
+        request = self.context.get('request')
+        if request is not None and instance.recipe_id is not None and not can_view_recipe(request.user, instance.recipe):
+            data.update({'name': '', 'recipe': None, 'recipe_data': None, 'mealplan': None, 'meal_plan_data': None})
+        return data
+
     def create(self, validated_data):
         validated_data['space'] = self.context['request'].space
         validated_data['created_by'] = self.context['request'].user
