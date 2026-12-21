@@ -1,9 +1,8 @@
 <template>
-    <v-chip label size="small" class="ms-1" variant="outlined"
-            :color="(selectedListIds.length == 0 ? '' : 'secondary')" :prepend-icon="TShoppingList.icon"
-            append-icon="fa-solid fa-caret-down">
+    <!-- a menu row (icon, label, caret) where it sits among other rows, a chip everywhere else -->
+    <component :is="row ? VListItem : VChip" v-bind="shape">
         <template v-if="selectedListIds.length > 0">
-            {{ shoppingLists.filter(sl => selectedListIds.includes(sl.id!)).map(sl => sl.name).join(', ') }}
+            {{ chosenNames }}
         </template>
         <template v-else>{{ $t('List') }}</template>
 
@@ -23,11 +22,12 @@
                 </template>
             </template>
         </tab-switch-menu>
-    </v-chip>
+    </component>
 </template>
 
 <script setup lang="ts">
-import {PropType, watch} from "vue";
+import {computed, PropType, watch} from "vue";
+import {VChip, VListItem} from "vuetify/components";
 import {ShoppingList} from "@/openapi";
 import {TShoppingList} from "@/types/Models.ts";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
@@ -37,12 +37,21 @@ const props = defineProps({
     shoppingLists: {type: Array as PropType<ShoppingList[]>, required: true},
     showUpdate: {type: Boolean, default: false},
     hideCreate: {type: Boolean, default: false},
+    row: {type: Boolean, default: false},
 })
 
 const emit = defineEmits(['update', 'refresh'])
 
 const selectedLists = defineModel<ShoppingList[]>({default: () => [], required: false})
 const selectedListIds = defineModel<number[]>('ids', {default: () => [], required: false})
+
+const shape = computed(() => ({
+    prependIcon: TShoppingList.icon,
+    appendIcon: 'fa-solid fa-caret-down',
+    ...(props.row ? {} : {label: true, size: 'small' as const, class: 'ms-1', variant: 'outlined' as const, color: selectedListIds.value.length == 0 ? '' : 'secondary'}),
+}))
+
+const chosenNames = computed(() => props.shoppingLists.filter(sl => selectedListIds.value.includes(sl.id!)).map(sl => sl.name).join(', '))
 
 watch(selectedListIds, () => {
     selectedLists.value = props.shoppingLists.filter(sl => selectedListIds.value.includes(sl.id!))

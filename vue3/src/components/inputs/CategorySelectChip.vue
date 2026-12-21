@@ -1,6 +1,6 @@
 <template>
-    <v-chip label size="small" class="ms-1" variant="outlined"
-            append-icon="fa-solid fa-caret-down" :prepend-icon="TSupermarketCategory.icon">
+    <!-- a menu row (icon, label, caret) where it sits among other rows, a chip everywhere else -->
+    <component :is="row ? VListItem : VChip" v-bind="shape">
         {{ $t('Category') }}
 
         <v-menu activator="parent">
@@ -10,17 +10,25 @@
                 </v-list-item>
             </v-list>
         </v-menu>
-    </v-chip>
+    </component>
 </template>
 
 <script setup lang="ts">
-import {PropType} from "vue";
+import {computed, PropType} from "vue";
+import {VChip, VListItem} from "vuetify/components";
 import {SupermarketCategory} from "@/openapi";
 import {TSupermarketCategory} from "@/types/Models.ts";
 
 const props = defineProps({
     categories: {type: Array as PropType<SupermarketCategory[]>, required: true},
+    row: {type: Boolean, default: false},
 })
 
 const emit = defineEmits(['update'])
+
+const shape = computed(() => ({
+    prependIcon: TSupermarketCategory.icon,
+    appendIcon: 'fa-solid fa-caret-down',
+    ...(props.row ? {} : {label: true, size: 'small' as const, class: 'ms-1', variant: 'outlined' as const}),
+}))
 </script>
