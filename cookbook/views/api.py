@@ -75,7 +75,7 @@ from cookbook.helper.HelperFunctions import str2bool, safe_request
 from cookbook.helper.ai_helper import can_perform_ai_request, apply_api_base, parse_ai_json, AiCallbackHandler
 from cookbook.helper.batch_edit_helper import add_to_relation, invalid_id_response, remove_from_relation, remove_all_from_relation, set_relation, users_in_space
 from cookbook.helper.food_availability_helper import (
-    _is_available, annotate_food_inventory, annotate_food_substitute_availability, compute_substitute_flags, request_household,
+    _is_available, annotate_food_inventory, annotate_food_substitute_availability, request_household,
 )
 from cookbook.helper.image_processing import handle_image, set_primary_recipe_image
 from cookbook.helper.inventory_helper import add_food_to_pantry, get_or_create_default_inventory_location, reduce_food_to_amount, set_food_onhand
@@ -511,12 +511,6 @@ class MergeMixin(ViewSetMixin):
 )
 class TreeMixin(MergeMixin, FuzzyFilterMixin):
     model = None
-
-    def paginate_queryset(self, queryset):
-        page = super().paginate_queryset(queryset)
-        if page is not None and self.action == 'list':
-            self.model.prime_ancestors(page)  # every row names its parent and full name: one query for the page instead of two per row
-        return page
 
     def get_queryset(self):
         root = self.request.query_params.get('root', None)
@@ -1173,35 +1167,6 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
 
         return queryset
 
-    def list(self, request, *args, **kwargs):
-        """Batch-compute substitute_onhand/substitute_inventory for the page's nested foods
-        (same pattern as FoodViewSet.list()) instead of letting FoodSerializer fall back to a
-        per-food query for each — that fallback only skips when this context is pre-populated,
-        and nothing did that for this endpoint until now."""
-        queryset = self.filter_queryset(self.get_queryset())
-        page = self.paginate_queryset(queryset)
-        entries = page if page is not None else list(queryset)
-        Food.prime_ancestors([entry.food for entry in entries if entry.food_id is not None])  # every row names its food's parent and full name
-
-        serializer = self.get_serializer(entries, many=True)
-
-        foods_by_id = {}
-        for entry in entries:
-            if entry.food_id is not None and entry.food_id not in foods_by_id:
-                foods_by_id[entry.food_id] = entry.food
-        if foods_by_id:
-            household = getattr(self.request.user_space, 'household', None)
-            sub_onhand, sub_inventory = compute_substitute_flags(list(foods_by_id.values()), household)
-            serializer.context['_substitute_onhand'] = sub_onhand
-            serializer.context['_substitute_inventory'] = sub_inventory
-            serializer.context['_food_onhand'] = set(
-                InventoryEntry.objects.filter(food_id__in=foods_by_id, amount__gt=0, inventory_location__household=household)
-                .values_list('food_id', flat=True)) if household is not None else set()
-
-        if page is not None:
-            return self.get_paginated_response(serializer.data)
-        return Response(serializer.data)
-
     @extend_schema(request=StockUpSerializer, responses=None)
     @decorators.action(detail=False, methods=['POST'], serializer_class=StockUpSerializer)
     def stock_up(self, request):
@@ -1750,27 +1715,6 @@ class FoodViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixing):
         )
         params = self.request.query_params
         return any(params.get(k) not in (None, '') for k in keys)
-
-    def list(self, request, *args, **kwargs):
-        queryset = self.filter_queryset(self.get_queryset())
-        page = self.paginate_queryset(queryset)
-        foods = page if page is not None else list(queryset)
-
-        serializer = self.get_serializer(foods, many=True)
-
-        # Batch-compute substitute flags for the full serializer (skip for ?simple=true)
-        if not request.query_params.get('simple', False):
-            try:
-                household = self.request.user_space.household
-            except AttributeError:
-                household = None
-            sub_onhand, sub_inventory = compute_substitute_flags(foods, household)
-            serializer.context['_substitute_onhand'] = sub_onhand
-            serializer.context['_substitute_inventory'] = sub_inventory
-
-        if page is not None:
-            return self.get_paginated_response(serializer.data)
-        return Response(serializer.data)
 
     def get_serializer_class(self):
         if self.request and self.request.query_params.get('simple', False):
@@ -2500,29 +2444,6 @@ class IngredientViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet)
 
         return queryset.select_related('food', 'unit', 'food__recipe', 'food__supermarket_category', 'food__properties_food_unit', 'food__preferred_unit',
                                        'food__preferred_shopping_unit').prefetch_related('food__shopping_lists')
-
-    def list(self, request, *args, **kwargs):
-        queryset = self.filter_queryset(self.get_queryset())
-        page = self.paginate_queryset(queryset)
-        ingredients = page if page is not None else list(queryset)
-        serializer = self.get_serializer(ingredients, many=True)
-
-        if not request.query_params.get('simple', False):
-            foods = [ingredient.food for ingredient in ingredients if ingredient.food_id is not None]
-            Food.prime_ancestors(foods)  # every food names its parent and full name: one query for the page instead of two per row
-            if foods:
-                household = getattr(request.user_space, 'household', None)
-                foods_by_id = {food.id: food for food in foods}
-                sub_onhand, sub_inventory = compute_substitute_flags(list(foods_by_id.values()), household)
-                serializer.context['_substitute_onhand'] = sub_onhand
-                serializer.context['_substitute_inventory'] = sub_inventory
-                serializer.context['_food_onhand'] = set(
-                    InventoryEntry.objects.filter(food_id__in=foods_by_id, amount__gt=0, inventory_location__household=household)
-                    .values_list('food_id', flat=True)) if household is not None else set()
-
-        if page is not None:
-            return self.get_paginated_response(serializer.data)
-        return Response(serializer.data)
 
 
 @extend_schema_view(list=extend_schema(parameters=[
@@ -3379,7 +3300,7 @@ class CookLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
     ordering_plain_fields = {'created_at', '-created_at', 'rating', '-rating'}
 
     def get_queryset(self):
-        self.queryset = self.queryset.select_related('recipe')
+        self.queryset = self.queryset.select_related('recipe', 'created_by')
         if self.request.query_params.get('recipe', None):
             self.queryset = self.queryset.filter(recipe=self.request.query_params.get('recipe'))
         query = self.request.query_params.get('query', None)

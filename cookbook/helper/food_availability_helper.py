@@ -106,14 +106,8 @@ def sibling_substitute_filter(household):
     ).exclude(depth__lte=1)
 
 
-def compute_substitute_flags(foods, household):
-    """
-    Batch-compute substitute_onhand and substitute_inventory for a page of foods.
-    Replaces per-food N+1 queries in the serializer (FoodSerializer.get_substitute_onhand /
-    get_substitute_inventory) with 2-4 batch queries. Shared by every viewset whose serializer
-    nests FoodSerializer over a page of foods — populate serializer.context['_substitute_onhand']
-    / ['_substitute_inventory'] with the two dicts this returns.
-    """
+def _substitute_ids_by_food(foods):
+    """Each food's full set of substitute ids (direct, plus siblings and children when the food is flagged for them), in a few batch queries."""
     # Build each food's full substitute ID set (direct + siblings + children)
     food_sub_ids = {f.id: set(s.id for s in f.substitute.all()) for f in foods}
 
@@ -144,6 +138,18 @@ def compute_substitute_flags(foods, household):
             for cid, cpath, cdepth in candidates:
                 if cpath.startswith(f.path) and cdepth > f.depth:
                     food_sub_ids[f.id].add(cid)
+    return food_sub_ids
+
+
+def compute_substitute_flags(foods, household):
+    """
+    Batch-compute substitute_onhand and substitute_inventory for a page of foods.
+    Replaces per-food N+1 queries in the serializer (FoodSerializer.get_substitute_onhand /
+    get_substitute_inventory) with 2-4 batch queries. Shared by every viewset whose serializer
+    nests FoodSerializer over a page of foods — populate serializer.context['_substitute_onhand']
+    / ['_substitute_inventory'] with the two dicts this returns.
+    """
+    food_sub_ids = _substitute_ids_by_food(foods)
 
     all_sub_ids = set()
     for sids in food_sub_ids.values():
@@ -170,6 +176,18 @@ def compute_substitute_flags(foods, household):
     sub_onhand = {f.id: bool(food_sub_ids[f.id] & available_ids) for f in foods}
     sub_inventory = {f.id: bool(food_sub_ids[f.id] & inventory_ids) for f in foods}
     return sub_onhand, sub_inventory
+
+
+def compute_available_substitutes(foods, household):
+    """Per food id, the substitutes (direct, siblings, children as flagged) that are on hand for the household: one query for the page."""
+    ids_by_food = _substitute_ids_by_food(foods)
+    all_ids = set()
+    for ids in ids_by_food.values():
+        all_ids |= ids
+    if not all_ids:
+        return {f.id: [] for f in foods}
+    available = list(Food.objects.filter(id__in=all_ids).filter(_is_available(household)).distinct())
+    return {f.id: [a for a in available if a.id in ids_by_food[f.id]] for f in foods}
 
 
 def annotate_food_substitute_availability(qs, household):

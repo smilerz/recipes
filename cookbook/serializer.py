@@ -13,7 +13,7 @@ from django.contrib.auth.models import AnonymousUser, Group, User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
-from django.db.models import Q, QuerySet, Sum
+from django.db.models import Prefetch, Q, QuerySet, Sum, prefetch_related_objects
 from django.http import BadHeaderError
 from django.urls import reverse
 from django.utils import timezone
@@ -30,6 +30,7 @@ from cookbook.helper.drf_writable_nested import WritableNestedModelSerializer as
 from cookbook.helper.image_processing import get_primary_recipe_image, is_file_type_allowed
 from cookbook.helper.permission_helper import above_space_limit, can_view_meal_plan, can_view_recipe, create_space_for_user, get_household_user_ids, visible_recipes_q
 from cookbook.helper.property_helper import FoodPropertyHelper
+from cookbook.helper.serializer_batch import BatchPreparedMixin
 from cookbook.helper.shopping_helper import RecipeShoppingEditor
 from cookbook.helper.unit_conversion_helper import UnitConversionHelper
 from cookbook.models import (Automation, BookmarkletImport, Comment, CookLog, CustomFilter,
@@ -242,9 +243,9 @@ class CustomOnHandField(serializers.Field):
             if hasattr(obj, 'has_inventory_status'):
                 return bool(obj.has_inventory_status)
             # a list of other objects that carry a food (the pantry) works the page's foods out in one query
-            on_hand_ids = self.context.get('_food_onhand')
-            if on_hand_ids is not None:
-                return obj.pk in on_hand_ids
+            on_hand = self.context.get('_food_onhand')
+            if on_hand is not None and obj.pk in on_hand:
+                return on_hand[obj.pk]
             try:
                 user_space = self.context["request"].user_space
                 household = user_space.household if hasattr(user_space, 'household') else None
@@ -886,9 +887,12 @@ class KeywordLabelSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'label')
 
 
-class KeywordSerializer(UniqueFieldsMixin, RecipeCountMixin):
+class KeywordSerializer(BatchPreparedMixin, UniqueFieldsMixin, RecipeCountMixin):
     label = serializers.SerializerMethodField('get_label', allow_null=False)
     parent = IntegerField(read_only=True)
+
+    def prepare(self, keywords):
+        Keyword.prime_ancestors(keywords)  # every keyword names its parent and full name: one query for the page instead of two per keyword
 
     recipe_filter = 'keywords'
 
@@ -1056,7 +1060,35 @@ class FoodSimpleSerializer(serializers.ModelSerializer):
         fields = ('id', 'name', 'plural_name')
 
 
-class FoodSerializer(UniqueFieldsMixin, WritableNestedModelSerializer, RecipeCountMixin, OpenDataModelMixin):
+class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelSerializer, RecipeCountMixin, OpenDataModelMixin):
+    def prepare(self, foods):
+        """What every food of the page says about itself, worked out once for the page: the relations it shows, its place in the tree, whether it and its substitutes are on hand."""
+        # what is already loaded (by a list's own prefetch) is skipped; the rest is one query per relation for the page
+        prefetch_related_objects(foods, 'substitute', 'shopping_lists', 'inherit_fields', 'child_inherit_fields', Prefetch('properties', queryset=Property.objects.select_related('property_type')),
+                                 'supermarket_category', 'recipe', 'properties_food_unit', 'preferred_unit', 'preferred_shopping_unit')
+        Food.prime_ancestors(foods)
+        request = self.context.get('request')
+        if request is None or not request.user.is_authenticated:
+            return
+        from cookbook.helper.food_availability_helper import compute_available_substitutes, compute_substitute_flags
+        user_space = getattr(request, 'user_space', None)
+        household = getattr(user_space, 'household', None)
+        by_id = {food.id: food for food in foods}
+        sub_onhand, sub_inventory = compute_substitute_flags(list(by_id.values()), household)
+        self.context.setdefault('_substitute_onhand', {}).update(sub_onhand)
+        self.context.setdefault('_substitute_inventory', {}).update(sub_inventory)
+        # a list shows no available substitutes (get_available_substitutes), so only a detail or a nested food needs them
+        if getattr(self.context.get('view'), 'action', None) != 'list' and user_space is not None and (household is not None or get_household_user_ids(user_space)):
+            self.context.setdefault('_available_substitutes', {}).update(compute_available_substitutes(list(by_id.values()), household))
+        # a list that annotated its foods (has_inventory_status) already knows; the others are asked once
+        unknown = [food_id for food_id, food in by_id.items() if not hasattr(food, 'has_inventory_status')]
+        if unknown:
+            on_hand = self.context.setdefault('_food_onhand', {})
+            on_hand.update(dict.fromkeys(unknown, False))
+            if household is not None:
+                stocked = InventoryEntry.objects.filter(food_id__in=unknown, amount__gt=0, inventory_location__household=household).values_list('food_id', flat=True)
+                on_hand.update(dict.fromkeys(stocked, True))
+
     supermarket_category = SupermarketCategorySerializer(allow_null=True, required=False)
     recipe = RecipeSimpleSerializer(allow_null=True, required=False)
     shopping = serializers.CharField(source='shopping_status', read_only=True)
@@ -1112,8 +1144,8 @@ class FoodSerializer(UniqueFieldsMixin, WritableNestedModelSerializer, RecipeCou
     def get_substitute_onhand(self, obj):
         # Use batch-computed cache from FoodViewSet.list() when available
         cached = self.context.get('_substitute_onhand')
-        if cached is not None:
-            return cached.get(obj.id, False)
+        if cached is not None and obj.id in cached:
+            return cached[obj.id]
         # Fallback for single-object serialization (retrieve, create, etc.)
         try:
             if not self.context["request"].user.is_authenticated:
@@ -1150,6 +1182,9 @@ class FoodSerializer(UniqueFieldsMixin, WritableNestedModelSerializer, RecipeCou
                 return []
             if not shared_users and household is None:
                 return []
+            prepared = self.context.get('_available_substitutes')  # worked out for the whole page by prepare()
+            if prepared is not None and obj.id in prepared:
+                return FoodSimpleSerializer(prepared[obj.id], many=True, context=self.context).data
             from cookbook.helper.food_availability_helper import _is_available
             available = Food.objects.filter(self._substitute_candidates_filter(obj)).filter(_is_available(household)).distinct()
             return FoodSimpleSerializer(available, many=True, context=self.context).data
@@ -1160,8 +1195,8 @@ class FoodSerializer(UniqueFieldsMixin, WritableNestedModelSerializer, RecipeCou
     def get_substitute_inventory(self, obj):
         # Use batch-computed cache from FoodViewSet.list() when available
         cached = self.context.get('_substitute_inventory')
-        if cached is not None:
-            return cached.get(obj.id, False)
+        if cached is not None and obj.id in cached:
+            return cached[obj.id]
         # Fallback for single-object serialization (retrieve, create, etc.).
         # Must scope inventory to the caller's household to match the batch/list
         # path (FoodViewSet._compute_substitute_flags), otherwise retrieve would
@@ -1319,7 +1354,7 @@ class IngredientSimpleSerializer(WritableNestedModelSerializer):
         )
 
 
-class IngredientSerializer(IngredientSimpleSerializer):
+class IngredientSerializer(BatchPreparedMixin, IngredientSimpleSerializer):
     food = FoodSerializer(allow_null=True)
     used_in_recipes = serializers.SerializerMethodField('get_used_in_recipes')
     conversions = serializers.SerializerMethodField('get_conversions')
@@ -2338,7 +2373,7 @@ class InventoryEntryGroupSerializer(serializers.Serializer):
     earliest_expires = serializers.DateField(allow_null=True)
 
 
-class InventoryEntrySerializer(SpacedModelSerializer, WritableNestedModelSerializer):
+class InventoryEntrySerializer(BatchPreparedMixin, SpacedModelSerializer, WritableNestedModelSerializer):
     inventory_location = InventoryLocationSerializer()
     food = FoodSerializer()
     unit = UnitSerializer(allow_null=True)

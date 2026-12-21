@@ -12,6 +12,7 @@ from pytest_factoryboy import LazyFixture, register
 
 from cookbook.helper.permission_helper import invalidate_household_cache
 from cookbook.models import Food, Ingredient, InventoryEntry, InventoryLocation, Recipe, ShoppingListEntry, Step, Household, Unit, UserSpace, UserFile
+from cookbook.serializer import FoodSerializer
 from cookbook.tests.factories import (FoodFactory, HouseholdFactory, IngredientFactory, InventoryEntryFactory,
                                       InventoryLocationFactory, RecipeFactory,
                                       ShoppingListEntryFactory, StepFactory,
@@ -2466,3 +2467,13 @@ def test_list_carries_the_properties_and_shopping_lists_of_each_food(u1_s1, spac
     assert [s['name'] for s in rows[food.id]['shopping_lists']] == ['list for list test']
     assert rows[bare.id]['properties'] == []
     assert rows[bare.id]['shopping_lists'] == []
+
+
+def test_the_food_serializer_loads_the_ancestors_of_a_page_by_itself(space_1):
+    root, child, grandchild = _three_level_tree(space_1)
+    with scopes_disabled():
+        page = list(Food.objects.filter(id__in=[child.id, grandchild.id]))
+
+        FoodSerializer().prepare_batch(page)  # no view, no request: the serializer prepares its own page
+
+        assert all(hasattr(food, '_primed_ancestors') for food in page)

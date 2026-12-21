@@ -290,3 +290,15 @@ def test_create_keeps_decimal_servings(u1_s1, recipe_1_s1):
     assert float(json.loads(r.content)['servings']) == 2.5
     with scopes_disabled():
         assert float(CookLog.objects.get(recipe=recipe_1_s1).servings) == 2.5
+
+
+# Regression coverage (not test-first): each row of the cook log names the user who cooked it and the recipe; this locks that in
+# so the list can load them with the page instead of one row at a time.
+def test_list_rows_carry_their_creator_and_recipe_name(obj_1, obj_2, u1_s1):
+    r = u1_s1.get(reverse(LIST_URL), {'page_size': 50})
+    rows = {row['id']: row for row in json.loads(r.content)['results']}
+
+    for obj in (obj_1, obj_2):
+        assert rows[obj.id]['created_by']['id'] == obj.created_by_id
+        assert rows[obj.id]['created_by']['username'] == obj.created_by.username
+        assert rows[obj.id]['recipe_name'] == obj.recipe.name
