@@ -1,17 +1,27 @@
 /**
- * The "Not planned: ..." line of the meal plan warning can be fixed where it is read: a green plus plans the sub-recipes
- * on the dish's own day and meal type, as the prep section does. One plus acts on the whole line.
+ * The "Not planned: ..." line of the meal plan warning is fixed through the meal plan editor, prefilled for each sub-recipe
+ * (the dish's day and meal type, the servings the prep section would use, a note for the dish). One plus walks through the
+ * sub-recipes on the line, one editor after the other.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import {createPinia, setActivePinia} from 'pinia'
+import {defineComponent} from 'vue'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeMealPlan, makeRecipeOverview} from '@/__tests__/factories'
 import PrepGapWarning from '@/components/display/PrepGapWarning.vue'
 import {useMealPlanStore} from '@/stores/MealPlanStore'
 
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
+
+// stands in for the editor dialog: open through v-model, says what it was opened with, and can be saved or dismissed
+const EditorStub = defineComponent({
+    name: 'ModelEditDialog',
+    props: ['modelValue', 'model', 'itemDefaults', 'closeAfterCreate'],
+    emits: ['update:modelValue', 'create'],
+    template: '<div class="editor-stub" :data-open="modelValue"></div>',
+})
 
 describe('PrepGapWarning plus on the Not planned line', () => {
     let wrapper: ReturnType<typeof mount> | undefined
@@ -31,8 +41,7 @@ describe('PrepGapWarning plus on the Not planned line', () => {
         refresh = vi.fn().mockResolvedValue(undefined)
         useMealPlanStore().refreshPrepGaps = refresh as any
         // the sub-recipes make 4 and 2 servings; the related list does not say, so the plus asks for each
-        apiMock.apiRecipeRetrieve = vi.fn().mockImplementation(async ({id}: {id: number}) => ({id, servings: id === 2 ? 4 : 2}))
-        apiMock.apiMealPlanCreate = vi.fn().mockImplementation(async ({mealPlan}: any) => ({...mealPlan, id: 500}))
+        apiMock.apiRecipeRetrieve = vi.fn().mockImplementation(async ({id}: {id: number}) => ({id, name: id === 2 ? 'Simple syrup' : 'Lime cordial', servings: id === 2 ? 4 : 2}))
     })
     afterEach(() => wrapper?.unmount())
 
@@ -43,12 +52,19 @@ describe('PrepGapWarning plus on the Not planned line', () => {
         })
         wrapper = mount(PrepGapWarning, {
             props,
-            global: {plugins: [i18n, pinia], stubs: {VMenu: {template: '<div class="menu-stub"><slot /></div>'}}},
+            global: {plugins: [i18n, pinia], stubs: {VMenu: {template: '<div class="menu-stub"><slot /></div>'}, ModelEditDialog: EditorStub}},
         })
         return wrapper
     }
 
     const unplanned = {names: ['Simple syrup', 'Lime cordial'], subs: [syrup, cordial], plan: dish}
+    const editor = (w: ReturnType<typeof mount>) => w.findComponent(EditorStub)
+    // what the editor does when the user saves: announces the new entry, then closes
+    async function save(w: ReturnType<typeof mount>, id: number) {
+        editor(w).vm.$emit('create', {id, recipe: {id}})
+        editor(w).vm.$emit('update:modelValue', false)
+        await flushPromises()
+    }
 
     it('offers a plus on the Not planned line', () => {
         const w = mountWarning(unplanned)
@@ -68,26 +84,64 @@ describe('PrepGapWarning plus on the Not planned line', () => {
         expect(w.find('[data-test="prep-plan"]').exists()).toBe(false)
     })
 
-    it('plans each sub-recipe on the dish\'s day and meal type, with the servings the prep section would use and a note for the dish', async () => {
+    it('opens the meal plan editor for the first sub-recipe with the dish\'s day and meal type, the scaled servings and a note for the dish, and writes nothing itself', async () => {
         const w = mountWarning(unplanned)
 
         await w.find('[data-test="prep-plan"]').trigger('click')
         await flushPromises()
 
-        const made = (apiMock.apiMealPlanCreate as any).mock.calls.map((c: any[]) => c[0].mealPlan)
-        expect(made.map((m: any) => m.recipe.id)).toEqual([2, 3])
-        // the dish is planned for 2 of a recipe that makes 4: half of each sub-recipe
-        expect(made.map((m: any) => m.servings)).toEqual([2, 1])
-        expect(made[0]).toMatchObject({fromDate: dish.fromDate, toDate: dish.fromDate, mealType, note: 'for Mojito night 12/27', addshopping: false})
+        expect(editor(w).props('modelValue')).toBe(true)
+        expect(editor(w).props('model')).toBe('MealPlan')
+        // the dish is planned for 2 of a recipe that makes 4: half of the syrup, which makes 4
+        expect(editor(w).props('itemDefaults')).toMatchObject({recipe: {id: 2, name: 'Simple syrup'}, servings: 2, fromDate: dish.fromDate, toDate: dish.fromDate, mealType, note: 'for Mojito night 12/27'})
+        expect(apiMock.apiMealPlanCreate).not.toHaveBeenCalled()
     })
 
-    it('asks what is not planned again afterwards, so the line goes', async () => {
+    it('opens the editor for the next sub-recipe once the first is saved', async () => {
         const w = mountWarning(unplanned)
-
         await w.find('[data-test="prep-plan"]').trigger('click')
         await flushPromises()
 
+        await save(w, 500)
+
+        expect(editor(w).props('modelValue')).toBe(true)
+        expect(editor(w).props('itemDefaults')).toMatchObject({recipe: {id: 3}, servings: 1})
+    })
+
+    it('asks what is not planned again after the last one is saved, so the line goes', async () => {
+        const w = mountWarning(unplanned)
+        await w.find('[data-test="prep-plan"]').trigger('click')
+        await flushPromises()
+
+        await save(w, 500)
+        await save(w, 501)
+
+        expect(editor(w).exists()).toBe(false)
         expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('stops when an editor is dismissed, and asks again only if something was saved', async () => {
+        const w = mountWarning(unplanned)
+        await w.find('[data-test="prep-plan"]').trigger('click')
+        await flushPromises()
+        await save(w, 500)
+
+        editor(w).vm.$emit('update:modelValue', false)
+        await flushPromises()
+
+        expect(editor(w).exists()).toBe(false)
+        expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not ask again when the first editor is dismissed without saving', async () => {
+        const w = mountWarning(unplanned)
+        await w.find('[data-test="prep-plan"]').trigger('click')
+        await flushPromises()
+
+        editor(w).vm.$emit('update:modelValue', false)
+        await flushPromises()
+
+        expect(refresh).not.toHaveBeenCalled()
     })
 
     it('does not reach the row around it when pressed', async () => {
