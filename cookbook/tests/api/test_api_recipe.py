@@ -832,3 +832,73 @@ def test_deleting_a_recipe_keeps_shopping_entries_made_from_its_ingredients(u1_s
 
         entry.refresh_from_db()
         assert entry.ingredient is None
+
+
+def _names(response):
+    return [(row['model'], row['name']) for row in response.json()['results']]
+
+
+def test_delete_page_lists_the_steps_and_ingredients_that_go_with_a_recipe(u1_s1, space_1):
+    with scopes_disabled():
+        recipe, step, ingredient = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1))
+        step.name = 'Simmer'
+        step.save()
+        shared = Step.objects.create(name='Shared', instruction='i', space=space_1)
+        recipe.steps.add(shared)
+        Recipe.objects.create(name='other', created_by=auth.get_user(u1_s1), space=space_1, internal=True).steps.add(shared)
+
+        rows = _names(u1_s1.get(reverse('api:recipe-cascading', args={recipe.id}) + '?cache=false'))
+
+        assert ('Step', 'Simmer') in rows
+        assert any(model == 'Ingredient' and ingredient.food.name in name for model, name in rows)
+        assert ('Step', 'Shared') not in rows
+
+
+def test_the_summary_does_not_count_a_recipes_own_steps_so_a_plain_recipe_keeps_the_quick_confirmation(u1_s1, space_1):
+    with scopes_disabled():
+        recipe, _, _ = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1))
+
+        row = u1_s1.get(reverse('api:recipe-delete-summary') + f'?ids={recipe.id}').json()[0]
+
+        assert (row['protecting'], row['cascading'], row['nulling']) == (0, 0, 0)
+
+
+def test_a_recipe_used_as_a_step_reports_the_recipe_it_is_part_of(u1_s1, space_1):
+    with scopes_disabled():
+        nested, _, _ = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1))
+        parent, _, _ = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1), step_recipe=nested)
+
+        rows = _names(u1_s1.get(reverse('api:recipe-protecting', args={nested.id}) + '?cache=false'))
+
+        assert rows == [('Recipe', parent.name)]
+
+
+def test_a_recipe_linked_to_a_food_reports_the_food_it_is_part_of(u1_s1, space_1):
+    with scopes_disabled():
+        recipe, _, _ = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1))
+        food = Food.objects.create(name='Simple syrup', space=space_1, recipe=recipe)
+
+        protecting = _names(u1_s1.get(reverse('api:recipe-protecting', args={recipe.id}) + '?cache=false'))
+        nulling = _names(u1_s1.get(reverse('api:recipe-nulling', args={recipe.id}) + '?cache=false'))
+        row = u1_s1.get(reverse('api:recipe-delete-summary') + f'?ids={recipe.id}').json()[0]
+
+        assert protecting == [('Food', food.name)]
+        assert nulling == []
+        assert (row['protecting'], row['nulling']) == (1, 0)
+
+
+def test_deleting_a_sub_recipe_is_refused_with_an_error_that_names_what_it_is_part_of(u1_s1, space_1):
+    with scopes_disabled():
+        nested, _, _ = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1))
+        parent, _, _ = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1), step_recipe=nested)
+        linked, _, _ = _recipe_with_step_and_ingredient(space_1, auth.get_user(u1_s1))
+        food = Food.objects.create(name='Lime cordial', space=space_1, recipe=linked)
+
+        in_recipe = u1_s1.delete(reverse(DETAIL_URL, args={nested.id}))
+        in_food = u1_s1.delete(reverse(DETAIL_URL, args={linked.id}))
+
+        assert in_recipe.status_code == 403 and parent.name in in_recipe.json()['msg']
+        assert in_food.status_code == 403 and food.name in in_food.json()['msg']
+        assert Recipe.objects.filter(pk__in=[nested.id, linked.id]).count() == 2
+        food.refresh_from_db()
+        assert food.recipe_id == linked.id

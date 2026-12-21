@@ -8,6 +8,15 @@ import en from '@/locales/en.json'
 
 const t = (k: string) => k
 
+describe('steps and ingredients are parts of a recipe', () => {
+    // they are listed on a recipe's delete page as what goes with it; a row there must not offer to delete one on its own
+    it.each(['Step', 'Ingredient'] as const)('%s offers no delete of its own', (name) => {
+        const gm = getGenericModelFromString(name, t) as GenericModel
+
+        expect(gm.model.disableDelete).toBe(true)
+    })
+})
+
 describe('GenericModel delete-relationship dispatch', () => {
     it('returns an empty result (no throw) when the generated client lacks the endpoint', async () => {
         // Space has no apiSpaceProtectingList on the generated client; the old

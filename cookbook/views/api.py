@@ -649,6 +649,20 @@ class DeleteSummaryMixin:
         """what would lose its reference to the deleted object"""
         return [o for value in collector.field_updates.values() for qs in value for o in qs]
 
+    @staticmethod
+    def protected_of(collector, obj):
+        """what keeps obj from being deleted"""
+        return list(collector.protected)
+
+    @staticmethod
+    def own_parts_of(obj):
+        """what is deleted with obj because it exists only as a part of it (listed on the delete page, not counted as a side effect)"""
+        return []
+
+    @staticmethod
+    def reference_of(o):
+        return {'id': o.pk, 'model': o.__class__.__name__, 'name': str(o)}
+
     def delete_summary_queryset(self):
         return self.queryset.filter(space=self.request.space)
 
@@ -667,7 +681,7 @@ class DeleteSummaryMixin:
             cascading = self.cascading_of(collector, obj)
             rows.append({
                 'id': obj.pk,
-                'protecting': len(collector.protected),
+                'protecting': len(self.protected_of(collector, obj)),
                 'cascading': len(cascading),
                 'nulling': len(self.nulling_of(collector)),
                 'shopping': sum(isinstance(o, ShoppingListEntry) for o in cascading),
@@ -697,13 +711,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
                 return caches['default'].get(CACHE_KEY)
 
             collector = self.collect(obj)
-            protected_objects = []
-            for o in collector.protected:
-                protected_objects.append({
-                    'id': o.pk,
-                    'model': o.__class__.__name__,
-                    'name': str(o),
-                })
+            protected_objects = [self.reference_of(o) for o in self.protected_of(collector, obj)]
 
             caches['default'].set(CACHE_KEY, protected_objects, 60)
             return protected_objects
@@ -728,7 +736,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
 
             collector = self.collect(obj)
 
-            cascading_objects = [{'id': o.pk, 'model': o.__class__.__name__, 'name': str(o)} for o in self.cascading_of(collector, obj)]
+            cascading_objects = [self.reference_of(o) for o in self.own_parts_of(obj) + self.cascading_of(collector, obj)]
             caches['default'].set(CACHE_KEY, cascading_objects, 60)
             return cascading_objects
         else:
@@ -752,7 +760,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
 
             collector = self.collect(obj)
 
-            nulling_objects = [{'id': o.pk, 'model': o.__class__.__name__, 'name': str(o)} for o in self.nulling_of(collector)]
+            nulling_objects = [self.reference_of(o) for o in self.nulling_of(collector)]
             caches['default'].set(CACHE_KEY, nulling_objects, 60)
             return nulling_objects
         else:
@@ -2587,6 +2595,55 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
     # TODO split read and write permission for meal plan guest
     permission_classes = [CustomRecipePermission & CustomTokenHasReadWriteScope]
     pagination_class = RecipePagination
+
+    # A recipe used as a step of another recipe, or linked to a food (a quick prep), is a part of that and is not deleted from under it.
+    @staticmethod
+    def protected_of(collector, obj):
+        using_steps = [o for o in collector.protected if isinstance(o, Step)]
+        parents = list(Recipe.objects.filter(steps__in=using_steps).distinct().order_by('name'))
+        orphaned = [step for step in using_steps if not step.recipe_set.exists()]
+        others = [o for o in collector.protected if not isinstance(o, Step)]
+        return parents + orphaned + others + list(Food.objects.filter(recipe=obj, space=obj.space).order_by('name'))
+
+    @staticmethod
+    def nulling_of(collector):
+        # a food linked to the recipe blocks its deletion (protected_of) instead of losing its link
+        return [o for value in collector.field_updates.values() for qs in value for o in qs if not isinstance(o, Food)]
+
+    @staticmethod
+    def own_parts_of(obj):
+        elsewhere = Recipe.steps.through.objects.exclude(recipe_id=obj.pk).values('step_id')
+        steps = list(obj.steps.exclude(pk__in=elsewhere).order_by('order', 'pk'))
+        other_steps = Step.objects.exclude(pk__in=[step.pk for step in steps])
+        ingredients = Ingredient.objects.filter(step__in=steps).exclude(step__in=other_steps).select_related('food', 'unit').distinct().order_by('pk')
+        return steps + list(ingredients)
+
+    @staticmethod
+    def reference_of(o):
+        if isinstance(o, Step):
+            position = list(o.recipe_set.first().steps.values_list('pk', flat=True)).index(o.pk) + 1 if o.recipe_set.exists() else o.pk
+            name = o.name or _('Step %(number)s') % {'number': position}
+            return {'id': o.pk, 'model': 'Step', 'name': name}
+        if isinstance(o, Ingredient):
+            text = ' '.join(str(part) for part in (None if o.no_amount or not o.amount else f'{o.amount.normalize():f}', o.unit.name if o.unit else None, o.food.name if o.food else None) if part)
+            return {'id': o.pk, 'model': 'Ingredient', 'name': text or o.note or _('Ingredient')}
+        return {'id': o.pk, 'model': o.__class__.__name__, 'name': str(o)}
+
+    class PartOfSomething(Exception):
+        pass
+
+    def perform_destroy(self, instance):
+        blockers = self.protected_of(self.collect(instance), instance)
+        if blockers:
+            parts = ', '.join(f"{ref['name']} ({_(ref['model'])})" for ref in map(self.reference_of, blockers))
+            raise self.PartOfSomething(_('"%(name)s" cannot be deleted because it is part of: %(parts)s') % {'name': instance.name, 'parts': parts})
+        super().perform_destroy(instance)
+
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except (self.PartOfSomething, ProtectedError) as e:
+            return Response({'error': True, 'msg': e.args[0]}, status=status.HTTP_403_FORBIDDEN)
 
     def _annotated_food_prefetch(self):
         """Build a Prefetch for ingredient foods with inventory/shopping annotations,
