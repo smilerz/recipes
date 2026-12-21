@@ -2273,6 +2273,11 @@ paths:
         description: Filter foods with on-hand inventory at this inventory location
           id.
       - in: query
+        name: limit
+        schema:
+          type: string
+        description: limit number of entries to return
+      - in: query
         name: onhand
         schema:
           type: boolean
@@ -2302,6 +2307,11 @@ paths:
           type: string
         description: Search foods whose name contains this string (case insensitive).
       - in: query
+        name: random
+        schema:
+          type: string
+        description: randomly orders entries (only works together with limit)
+      - in: query
         name: recipe
         schema:
           type: integer
@@ -2311,6 +2321,11 @@ paths:
         schema:
           type: integer
         description: Return only children of the food with this id (tree navigation).
+      - in: query
+        name: root_tree
+        schema:
+          type: integer
+        description: Return all items belonging to the tree of the given {obj} id
       - in: query
         name: supermarket_category
         schema:
@@ -2328,6 +2343,12 @@ paths:
           type: boolean
         description: When true and a filter is active, expand the result to include
           ancestors of matches for tree context.
+      - in: query
+        name: updated_at
+        schema:
+          type: string
+        description: if model has an updated_at timestamp, filter only models updated
+          at or after datetime
       - in: query
         name: used_in_recipes
         schema:
@@ -3793,11 +3814,7 @@ paths:
   /api/inventory-entry/:
     get:
       operationId: apiInventoryEntryList
-      description: |-
-        Batch-compute substitute_onhand/substitute_inventory for the page's nested foods
-        (same pattern as FoodViewSet.list()) instead of letting FoodSerializer fall back to a
-        per-food query for each — that fallback only skips when this context is pre-populated,
-        and nothing did that for this endpoint until now.
+      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: code

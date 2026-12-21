@@ -34,8 +34,8 @@ def _related(instances, field):
     return values
 
 
+# prepares the whole page once, before the first item is serialized (no docstring: see BatchPreparedMixin)
 class BatchPreparedListSerializer(serializers.ListSerializer):
-    """prepares the whole page once, before the first item is serialized"""
 
     def to_representation(self, data):
         items = list(data.all() if hasattr(data, 'all') and callable(data.all) else data)
@@ -44,8 +44,9 @@ class BatchPreparedListSerializer(serializers.ListSerializer):
         return super().to_representation(items)
 
 
+# No class docstring on purpose: the API schema takes a serializer's description from the first docstring in its bases, so one here would
+# become the description of every serializer that uses the mixin. See the module docstring.
 class BatchPreparedMixin:
-    """see the module docstring"""
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)

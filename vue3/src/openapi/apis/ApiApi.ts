@@ -911,16 +911,20 @@ export interface ApiFoodListRequest {
     ignoreShopping?: boolean;
     inShoppingList?: boolean;
     inventoryLocation?: number;
+    limit?: string;
     onhand?: boolean;
     ordering?: string;
     page?: number;
     pageSize?: number;
     query?: string;
+    random?: string;
     recipe?: number;
     root?: number;
+    rootTree?: number;
     supermarketCategory?: number;
     tree?: number;
     treeSearch?: boolean;
+    updatedAt?: string;
     usedInRecipes?: boolean;
 }
 
@@ -6113,6 +6117,10 @@ export class ApiApi extends runtime.BaseAPI {
             queryParameters['inventory_location'] = requestParameters['inventoryLocation'];
         }
 
+        if (requestParameters['limit'] != null) {
+            queryParameters['limit'] = requestParameters['limit'];
+        }
+
         if (requestParameters['onhand'] != null) {
             queryParameters['onhand'] = requestParameters['onhand'];
         }
@@ -6133,12 +6141,20 @@ export class ApiApi extends runtime.BaseAPI {
             queryParameters['query'] = requestParameters['query'];
         }
 
+        if (requestParameters['random'] != null) {
+            queryParameters['random'] = requestParameters['random'];
+        }
+
         if (requestParameters['recipe'] != null) {
             queryParameters['recipe'] = requestParameters['recipe'];
         }
 
         if (requestParameters['root'] != null) {
             queryParameters['root'] = requestParameters['root'];
+        }
+
+        if (requestParameters['rootTree'] != null) {
+            queryParameters['root_tree'] = requestParameters['rootTree'];
         }
 
         if (requestParameters['supermarketCategory'] != null) {
@@ -6151,6 +6167,10 @@ export class ApiApi extends runtime.BaseAPI {
 
         if (requestParameters['treeSearch'] != null) {
             queryParameters['tree_search'] = requestParameters['treeSearch'];
+        }
+
+        if (requestParameters['updatedAt'] != null) {
+            queryParameters['updated_at'] = requestParameters['updatedAt'];
         }
 
         if (requestParameters['usedInRecipes'] != null) {
@@ -8152,7 +8172,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Batch-compute substitute_onhand/substitute_inventory for the page\'s nested foods (same pattern as FoodViewSet.list()) instead of letting FoodSerializer fall back to a per-food query for each — that fallback only skips when this context is pre-populated, and nothing did that for this endpoint until now.
+     * logs request counts to redis cache total/per user/
      */
     async apiInventoryEntryListRaw(requestParameters: ApiInventoryEntryListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PaginatedInventoryEntryList>> {
         const queryParameters: any = {};
@@ -8237,7 +8257,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Batch-compute substitute_onhand/substitute_inventory for the page\'s nested foods (same pattern as FoodViewSet.list()) instead of letting FoodSerializer fall back to a per-food query for each — that fallback only skips when this context is pre-populated, and nothing did that for this endpoint until now.
+     * logs request counts to redis cache total/per user/
      */
     async apiInventoryEntryList(requestParameters: ApiInventoryEntryListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PaginatedInventoryEntryList> {
         const response = await this.apiInventoryEntryListRaw(requestParameters, initOverrides);
