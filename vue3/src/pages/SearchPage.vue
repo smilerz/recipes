@@ -257,6 +257,12 @@
                     </div>
                     <v-divider class="mt-2" />
                 </div>
+                <div v-if="!editMode && (moreFiltersAvailable || showAllFilters)" class="d-flex justify-end px-4 pt-2">
+                    <v-btn variant="text" density="compact" size="small" class="text-none" data-test="show-all-filters"
+                           @click="showAllFilters = !showAllFilters">
+                        {{ showAllFilters ? $t('ShowSelectedFilters') : $t('ShowAllFilters') }}
+                    </v-btn>
+                </div>
                 <FilterPanel
                     :grouped-filter-defs="drawerFilterDefs"
                     :get-filter="getFilter"
@@ -544,13 +550,23 @@ const confirmDialogRef = ref<InstanceType<typeof ActionConfirmDialog> | null>(nu
 // renders always matches the Panel toggles — including an explicitly emptied
 // list. Ungrouped filters (no group) are not placement-configurable and always
 // show. In edit mode, placement is overridden to show all non-hidden defs.
+// "Show all filters" reveals the rest in the drawer for the moment only: a view state that
+// is never saved, so it never changes the placement and a reload starts from the saved one.
+const showAllFilters = ref(false)
 const drawerFilterDefs = computed(() => {
     const filtered = new Map<string, FilterDef[]>()
     for (const [group, defs] of groupedFilterDefs.value) {
-        const visible = defs.filter(d => !d.hidden && (editMode.value || !group || isDrawerSelected(d.key)))
+        const visible = defs.filter(d => !d.hidden && (editMode.value || showAllFilters.value || !group || isDrawerSelected(d.key)))
         if (visible.length > 0) filtered.set(group, visible)
     }
     return filtered
+})
+/** some filter is not placed in the drawer: the switch has something to reveal */
+const moreFiltersAvailable = computed(() => {
+    for (const [group, defs] of groupedFilterDefs.value) {
+        if (group && defs.some(d => !d.hidden && !isDrawerSelected(d.key))) return true
+    }
+    return false
 })
 
 // ─── Inline filter visibility (per-filter granularity) ──────────────────
@@ -645,7 +661,7 @@ function openSettingsPanel(tab: 'settings' | 'filters') {
 }
 
 // Exposed for component tests — script setup doesn't auto-expose bindings.
-defineExpose({openSettingsPanel, settingsActiveTab, settingsPanelOpen, onTableUpdate, filterParams, pageSize, applyStatFilter, inlineGroups, drawerFilterDefs, editMode, selectedCustomFilter, saveCustomFilter, cancelEdit, deleteCustomFilter, confirmDialogRef, unknownStash, loadSelectedCustomFilter, resetAll, createCustomFilter, filtersToJson})
+defineExpose({openSettingsPanel, settingsActiveTab, settingsPanelOpen, onTableUpdate, filterParams, pageSize, applyStatFilter, inlineGroups, drawerFilterDefs, showAllFilters, moreFiltersAvailable, editMode, selectedCustomFilter, saveCustomFilter, cancelEdit, deleteCustomFilter, confirmDialogRef, unknownStash, loadSelectedCustomFilter, resetAll, createCustomFilter, filtersToJson})
 
 async function resetAll() {
     urlFilters.forgetExtras()
