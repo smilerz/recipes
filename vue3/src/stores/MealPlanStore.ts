@@ -1,13 +1,17 @@
 import {acceptHMRUpdate, defineStore} from "pinia"
 import {ApiApi, MealPlan} from "@/openapi";
-import {computed, ref} from "vue";
+import {computed, ref, watch} from "vue";
+import {useStorage} from "@vueuse/core";
 import {DateTime} from "luxon";
 import {findPrepGaps} from "@/utils/mealplan_prep";
 import {ErrorMessageType, MessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
+import {ACTIVE_SPACE_KEY, USER_PREFERENCE_KEY} from "@/utils/signedInStorage";
+import {CacheSpan, FRESH_MS, addSpan, covers, invalidateSpans, isoDay, overlaps, parseCache, pruneToSpans, serializeCache} from "@/utils/meal_plan_cache";
 
 
 const _STORE_ID = "meal_plan_store"
 const _LOCAL_STORAGE_KEY = "MEAL_PLAN_CLIENT_SETTINGS"
+const _CACHE_KEY = "TANDOOR_MEAL_PLAN_CACHE"
 
 
 export const useMealPlanStore = defineStore(_STORE_ID, () => {
@@ -19,6 +23,36 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
 
     const lastStartDate = ref(new Date())
     const lastEndDate = ref(new Date())
+
+    // ---- what was loaded is kept in local storage (per user and space) so a visit shows it at once; days fetched less than FRESH_MS ago are not asked for again
+    const cache = useStorage(_CACHE_KEY, '')
+    const spans = ref<CacheSpan[]>([])
+    const signedInUser = useStorage(USER_PREFERENCE_KEY, {} as {user?: {id?: number}}) // the same entries UserPreferenceStore keeps; read here so this store does not depend on it
+    const activeSpace = useStorage(ACTIVE_SPACE_KEY, {} as {id?: number})
+    const owner = computed(() => (signedInUser.value?.user?.id !== undefined && activeSpace.value?.id !== undefined ? `${signedInUser.value.user.id}:${activeSpace.value.id}` : null))
+
+    watch(owner, (now, before) => {
+        if (before !== undefined && now !== before) { // another space or a sign-out: nothing of the old one stays
+            plans.value = new Map()
+            spans.value = []
+            if (now === null) cache.value = ''
+        }
+        const kept = now !== null && cache.value ? parseCache(cache.value) : null
+        if (kept && kept.owner === now) {
+            kept.plans.forEach(p => plans.value.set(p.id!, p))
+            spans.value = kept.spans
+        }
+    }, {immediate: true})
+
+    watch([plans, spans], () => {
+        if (owner.value === null) return
+        cache.value = serializeCache({owner: owner.value, plans: pruneToSpans([...plans.value.values()], spans.value), spans: spans.value})
+    }, {deep: true})
+
+    /** the next ask for any day goes to the server (something changed that the store did not see); what is kept stays shown */
+    function invalidateCache() {
+        spans.value = invalidateSpans(spans.value)
+    }
 
     const planList = computed(() => {
         let plan_list = [] as MealPlan[]
@@ -57,18 +91,34 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
      * based on the last API refresh period, refresh the meal plan list
      */
     function refreshLastUpdatedPeriod() {
-        refreshFromAPI(lastStartDate.value, lastEndDate.value)
+        refreshFromAPI(lastStartDate.value, lastEndDate.value, true)
     }
 
-    function refreshFromAPI(from_date: Date, to_date: Date) {
+    /** every day was fetched less than FRESH_MS ago: no need to ask again */
+    function isFresh(from_date: Date, to_date: Date) {
+        return covers(spans.value, isoDay(from_date), isoDay(to_date), Date.now(), FRESH_MS)
+    }
+
+    /** every day is kept (however long ago it was fetched) */
+    function isKept(from_date: Date, to_date: Date) {
+        return covers(spans.value, isoDay(from_date), isoDay(to_date), Date.now())
+    }
+
+    function refreshFromAPI(from_date: Date, to_date: Date, force: boolean = false) {
         if (currently_updating.value[0] !== from_date || currently_updating.value[1] !== to_date) {
             lastStartDate.value = from_date
             lastEndDate.value = to_date
 
+            if (!force && isFresh(from_date, to_date)) return Promise.resolve()
+
             currently_updating.value = [from_date, to_date] // certainly no perfect check but better than nothing
             loading.value = true
-            plans.value = new Map<number, MealPlan>()
-            return recLoadMealPlans(from_date, to_date)
+            const kept = isKept(from_date, to_date)
+            if (!kept) { // nothing of these days is known: start empty
+                plans.value = new Map<number, MealPlan>()
+                spans.value = []
+            }
+            return recLoadMealPlans(from_date, to_date, 1, kept ? [] : null)
         }
         return new Promise(() => {
         })
@@ -79,11 +129,16 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
      * used by the phone's day list, which grows in both directions without blanking what is on screen
      */
     function loadRange(from_date: Date, to_date: Date) {
+        if (isFresh(from_date, to_date)) return Promise.resolve()
         loading.value = true
-        return recLoadMealPlans(from_date, to_date)
+        return recLoadMealPlans(from_date, to_date, 1, isKept(from_date, to_date) ? [] : null)
     }
 
-    function recLoadMealPlans(from_date: Date, to_date: Date, page: number = 1): Promise<any> {
+    /**
+     * @param collected set when the days were kept: the answer replaces what was kept for them once it is complete, so the screen is never blanked
+     *  and an entry deleted elsewhere goes; null adds each page to the entries as it arrives
+     */
+    function recLoadMealPlans(from_date: Date, to_date: Date, page: number = 1, collected: MealPlan[] | null = null): Promise<any> {
         const api = new ApiApi()
         return api.apiMealPlanList({
             fromDate: DateTime.fromJSDate(from_date).toISODate() as string,
@@ -92,12 +147,21 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
             page: page
         }).then(r => {
             r.results.forEach((p) => {
-                plans.value.set(p.id!, p)
+                if (collected) collected.push(p)
+                else plans.value.set(p.id!, p)
             })
 
             if (r.next) {
-                return recLoadMealPlans(from_date, to_date, page + 1)
+                return recLoadMealPlans(from_date, to_date, page + 1, collected)
             } else {
+                if (collected) {
+                    const from = isoDay(from_date)
+                    const to = isoDay(to_date)
+                    const answered = new Set(collected.map(p => p.id!))
+                    ;[...plans.value.values()].filter(p => overlaps(p, from, to) && !answered.has(p.id!)).forEach(p => plans.value.delete(p.id!))
+                    collected.forEach(p => plans.value.set(p.id!, p))
+                }
+                spans.value = addSpan(spans.value, isoDay(from_date), isoDay(to_date), Date.now())
                 loading.value = false
                 currently_updating.value = [new Date(0), new Date(0)]
             }
@@ -303,7 +367,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     //         return JSON.parse(s)
     //     }
     // }
-    return {plans, currently_updating, planList, loading, prepGaps, refreshPrepGaps, relatedOf, plannedFor, invalidateRecipePlans, upsertRecipePlans, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
+    return {plans, invalidateCache, currently_updating, planList, loading, prepGaps, refreshPrepGaps, relatedOf, plannedFor, invalidateRecipePlans, upsertRecipePlans, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
 })
 
 // enable hot reload for store

@@ -12,6 +12,7 @@ import {PropType, ref, watch} from 'vue'
 import {VDateInput} from 'vuetify/components'
 import {ApiApi, MealPlan, MealType, RecipeOverview} from '@/openapi'
 import {ErrorMessageType, PreparedMessage} from '@/stores/MessageStore'
+import {useMealPlanStore} from '@/stores/MealPlanStore'
 import BatchActionDialog from '@/components/dialogs/BatchActionDialog.vue'
 import {useUnsavedInput} from '@/composables/useUnsavedInput'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
@@ -62,6 +63,6 @@ function addToMealPlan() {
             toDate: fromDate,
             servings: recipe.servings ?? 1,
         } as unknown as MealPlan,
-    })))
+    }))).finally(() => useMealPlanStore().invalidateCache()) // the days the store keeps do not hold these entries: the next visit asks again
 }
 </script>

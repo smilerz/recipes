@@ -9,10 +9,9 @@ import {useRouter} from "vue-router";
 import vuetify from '@/vuetify'
 import {useRouteQuery} from "@vueuse/router";
 import {DEVICE_SETTINGS_KEY} from "@/utils/deviceSettingsStorage";
+import {ACTIVE_SPACE_KEY, USER_PREFERENCE_KEY} from "@/utils/signedInStorage";
 
-const USER_PREFERENCE_KEY = 'TANDOOR_USER_PREFERENCE'
 const SERVER_SETTINGS_KEY = 'TANDOOR_SERVER_SETTINGS'
-const ACTIVE_SPACE_KEY = 'TANDOOR_ACTIVE_SPACE'
 const USER_SPACES_KEY = 'TANDOOR_USER_SPACES'
 const SPACES_KEY = 'TANDOOR_SPACES'
 
