@@ -1562,8 +1562,9 @@ class FoodViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixing):
         qs = annotate_food_inventory(qs, self._household, timezone.localdate())
 
         return qs \
-            .prefetch_related('inherit_fields', 'child_inherit_fields', 'substitute') \
-            .select_related('recipe', 'supermarket_category')
+            .prefetch_related('inherit_fields', 'child_inherit_fields', 'substitute', 'shopping_lists',
+                              Prefetch('properties', queryset=Property.objects.select_related('property_type'))) \
+            .select_related('recipe', 'supermarket_category', 'properties_food_unit', 'preferred_unit', 'preferred_shopping_unit')
 
     def _apply_list_filters(self, qs):
         onhand = self.request.query_params.get('onhand', None)
@@ -1705,6 +1706,7 @@ class FoodViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixing):
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
         foods = page if page is not None else list(queryset)
+        Food.prime_ancestors(foods)
 
         serializer = self.get_serializer(foods, many=True)
 

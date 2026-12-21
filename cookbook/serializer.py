@@ -188,6 +188,9 @@ class CustomOnHandField(serializers.Field):
         try:
             if not self.context["request"].user.is_authenticated:
                 return False
+            # the list annotates every food with the same household-scoped test: no query per row
+            if hasattr(obj, 'has_inventory_status'):
+                return bool(obj.has_inventory_status)
             try:
                 user_space = self.context["request"].user_space
                 household = user_space.household if hasattr(user_space, 'household') else None
