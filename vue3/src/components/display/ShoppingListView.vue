@@ -57,21 +57,19 @@
                 <shopping-undo-button></shopping-undo-button>
             </template>
             <template #actions-menu>
-                <div class="px-3 py-1">
-                    <shopping-list-select-chip
-                        v-model="selectedShoppingLists"
-                        :shopping-lists="useShoppingStore().shoppingLists"
-                        show-update
-                        @refresh="useShoppingStore().loadShoppingLists()"
-                        @update="batchUpdateShoppingLists"
-                    ></shopping-list-select-chip>
-                </div>
-                <div class="px-3 py-1">
-                    <category-select-chip
-                        :categories="useShoppingStore().supermarketCategories"
-                        @update="batchUpdateCategories"
-                    ></category-select-chip>
-                </div>
+                <shopping-list-select-chip
+                    row
+                    v-model="selectedShoppingLists"
+                    :shopping-lists="useShoppingStore().shoppingLists"
+                    show-update
+                    @refresh="useShoppingStore().loadShoppingLists()"
+                    @update="batchUpdateShoppingLists"
+                ></shopping-list-select-chip>
+                <category-select-chip
+                    row
+                    :categories="useShoppingStore().supermarketCategories"
+                    @update="batchUpdateCategories"
+                ></category-select-chip>
                 <div class="px-3 py-1">
                     <shopping-undo-button></shopping-undo-button>
                 </div>

@@ -10,14 +10,11 @@
         :page="page"
         :items-per-page="pageSize"
         disable-sort
+        :hide-default-header="mobile"
     >
 
         <!-- mobile: the 4-5 column table doesn't fit narrow viewports without clipping
-             (#39) - collapse header + each row into a single stacked cell instead -->
-        <template v-if="mobile" #headers>
-            <tr><th class="pa-0" :colspan="tableHeaders.length"></th></tr>
-        </template>
-
+             (#39) - collapse each row into a single stacked cell and drop the header instead -->
         <template v-if="mobile" #item="{item}">
             <tr>
                 <td :colspan="tableHeaders.length" class="py-2">
