@@ -55,7 +55,7 @@
                     </div>
                 </div>
                 <!-- a sub-recipe of this dish is not planned, or food is missing: pressing the warning says which -->
-                <prep-gap-warning v-if="prepGaps(entry.plan).length || missingFoods(entry.plan).length" :names="prepGaps(entry.plan)" :missing="missingFoods(entry.plan)" :missing-ids="missingFoodIds(entry.plan)" class="ms-1" data-test="agenda-entry-prep-gap"></prep-gap-warning>
+                <prep-gap-warning v-if="prepGaps(entry.plan).length || missingFoods(entry.plan).length" :names="prepGaps(entry.plan)" :missing="missingFoods(entry.plan)" :missing-ids="missingFoodIds(entry.plan)" :subs="prepGapSubs(entry.plan)" :plan="entry.plan" class="ms-1" data-test="agenda-entry-prep-gap"></prep-gap-warning>
                 <v-icon v-if="entry.plan.shopping" icon="$shopping" size="small" class="ms-2"></v-icon>
                 <!-- its own target: the row opens the entry, this opens the recipe in a new tab -->
                 <v-btn v-if="entry.plan.recipe" icon="$recipes" variant="text" class="ms-1" :href="recipeHref(entry.plan)" target="_blank" rel="noopener"
@@ -113,6 +113,10 @@ function prepGaps(plan: MealPlan): string[] {
 /** the foods this dish is missing, by name */
 function missingFoods(plan: MealPlan): string[] {
     return plan.id != undefined ? store.missingFoods.get(plan.id) ?? [] : []
+}
+
+function prepGapSubs(plan: MealPlan) {
+    return plan.id != undefined ? store.prepGapSubs.get(plan.id) ?? [] : []
 }
 
 function missingFoodIds(plan: MealPlan): number[] {
