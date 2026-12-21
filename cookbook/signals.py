@@ -12,7 +12,7 @@ from django_scopes import scopes_disabled
 from cookbook.helper.cache_helper import CacheHelper
 from cookbook.helper.unit_conversion_helper import UnitConversionHelper
 from cookbook.managers import DICTIONARY
-from cookbook.models import Food, FoodProperty, Property, PropertyType, Recipe, SearchFields, SearchPreference, Step, Unit, UserPreference, UserSpace
+from cookbook.models import Food, FoodProperty, Ingredient, ShoppingListEntry, Property, PropertyType, Recipe, SearchFields, SearchPreference, Step, Unit, UserPreference, UserSpace
 
 SQLITE = True
 if settings.DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql':
@@ -156,6 +156,32 @@ def note_properties_of_deleted_recipe(sender, instance=None, **kwargs):
 def delete_orphaned_properties_of_recipe(sender, instance=None, **kwargs):
     for property_id in getattr(instance, '_property_ids_to_check', []):
         delete_property_if_orphaned(property_id)
+
+
+# a recipe's steps and their ingredients are linked through many-to-many tables, so deleting the recipe leaves them behind: an orphaned step that
+# points at a nested recipe keeps that recipe from ever being deleted, and orphaned ingredients make their foods look in use
+@receiver(pre_delete, sender=Recipe)
+def note_steps_of_deleted_recipe(sender, instance=None, **kwargs):
+    if instance:
+        with scopes_disabled():
+            instance._step_ids_to_check = list(instance.steps.values_list('pk', flat=True))
+
+
+@receiver(post_delete, sender=Recipe)
+def delete_orphaned_steps_of_recipe(sender, instance=None, **kwargs):
+    step_ids = getattr(instance, '_step_ids_to_check', [])
+    if not step_ids:
+        return
+    with scopes_disabled():
+        used = set(Recipe.steps.through.objects.filter(step_id__in=step_ids).values_list('step_id', flat=True))
+        orphaned = [pk for pk in step_ids if pk not in used]
+        ingredient_ids = list(Step.ingredients.through.objects.filter(step_id__in=orphaned).values_list('ingredient_id', flat=True).distinct())
+        Step.objects.filter(pk__in=orphaned).delete()
+        still_used = set(Step.ingredients.through.objects.filter(ingredient_id__in=ingredient_ids).values_list('ingredient_id', flat=True))
+        gone = [pk for pk in ingredient_ids if pk not in still_used]
+        # a shopping entry made from an ingredient outlives it (it carries its own food and amount)
+        ShoppingListEntry.objects.filter(ingredient_id__in=gone).update(ingredient=None)
+        Ingredient.objects.filter(pk__in=gone).delete()
 
 
 @receiver(m2m_changed, sender=Recipe.properties.through)
