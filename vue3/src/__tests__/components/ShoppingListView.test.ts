@@ -229,6 +229,23 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
+        it('on a phone the List and Category choices are rows of the Actions menu, not chips', async () => {
+            window.innerWidth = 500
+            const w = mountView({})
+            await flushPromises()
+            ;(w.vm as any).selectEnabled = true
+            await flushPromises()
+
+            const actions = w.findComponent(SelectionBar).findAll('button').find(b => b.text().includes('Actions'))
+            await actions!.trigger('click')
+            await flushPromises()
+
+            const rows = document.body.querySelectorAll('.stub-shopping-list-select-chip[row], .stub-category-select-chip[row]')
+            expect(rows.length).toBe(2)
+
+            w.unmount()
+        })
+
         it('closing the bar leaves select mode and clears the selection', async () => {
             const w = mountView({})
             await flushPromises()
