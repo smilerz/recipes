@@ -105,6 +105,7 @@ import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import {VueDraggable} from "vue-draggable-plus";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
+import {fetchAllPages} from "@/utils/paging_utils";
 
 const props = defineProps({
     item: {type: {} as PropType<Supermarket>, required: false, default: null},
@@ -157,8 +158,8 @@ onMounted(() => {
 function initializeEditor(){
     const api = new ApiApi()
 
-    api.apiSupermarketCategoryList({pageSize: 100}).then(r => {
-        supermarketCategories.value = r.results
+    fetchAllPages((page, pageSize) => api.apiSupermarketCategoryList({page, pageSize})).then(rows => {
+        supermarketCategories.value = rows
 
         setupState(props.item, props.itemId, {
             existingItemFunction: () => {
