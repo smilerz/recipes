@@ -78,8 +78,8 @@ def test_list_batches_substitute_flags_instead_of_per_food_fallback(u1_s1, space
     fallback query when serializer.context['_substitute_onhand'/'_substitute_inventory'] is
     pre-populated - the fallback computes the same correct answer either way, so a pure
     correctness assertion wouldn't catch a regression back to the N+1 path. Assert
-    compute_substitute_flags is actually called by this endpoint's list(), the same way
-    FoodViewSet.list() already does it."""
+    compute_substitute_flags is actually called when this endpoint serializes a page (by the food serializer), the same way
+    the food list does it."""
     user = auth.get_user(u1_s1)
     with scopes_disabled():
         household = Household.objects.create(name='hh', space=space_1)
@@ -87,7 +87,7 @@ def test_list_batches_substitute_flags_instead_of_per_food_fallback(u1_s1, space
         loc = InventoryLocationFactory(space=space_1, household=household)
         InventoryEntryFactory(space=space_1, food=FoodFactory(space=space_1), inventory_location=loc, amount=1)
 
-    with patch('cookbook.views.api.compute_substitute_flags', return_value=({}, {})) as mock_compute:
+    with patch('cookbook.helper.food_availability_helper.compute_substitute_flags', return_value=({}, {})) as mock_compute:
         u1_s1.get(reverse(LIST_URL))
 
     assert mock_compute.called

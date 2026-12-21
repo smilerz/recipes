@@ -7,6 +7,7 @@ from django.urls import reverse
 from django_scopes import scopes_disabled
 
 from cookbook.models import Keyword, Recipe
+from cookbook.serializer import KeywordSerializer
 from cookbook.tests.conftest import get_random_recipe
 from cookbook.tests.factories import KeywordFactory
 
@@ -486,3 +487,14 @@ def test_list_carries_parent_and_full_name_at_every_depth(u1_s1, space_1):
     assert rows[child.id]['full_name'] == 'kw tree root > kw tree child'
     assert rows[grandchild.id]['parent'] == child.id
     assert rows[grandchild.id]['full_name'] == 'kw tree root > kw tree child > kw tree grandchild'
+
+
+def test_the_keyword_serializer_loads_the_ancestors_of_a_page_by_itself(space_1):
+    with scopes_disabled():
+        root = Keyword.add_root(name='prepare root', space=space_1)
+        child = Keyword.objects.get(pk=root.pk).add_child(name='prepare child', space=space_1)
+        page = list(Keyword.objects.filter(pk__in=[root.pk, child.pk]))
+
+        KeywordSerializer().prepare_batch(page)  # no view: the serializer prepares its own page
+
+        assert all(hasattr(keyword, '_primed_ancestors') for keyword in page)
