@@ -43,6 +43,10 @@ function mountView(view?: 'auto' | 'list' | 'calendar') {
             plugins: [pinia, i18n],
             stubs: {
                 MealPlanCalendarHeader: {template: '<div class="stub-calendar-header"><div class="slot-start"><slot name="actions" /></div><div class="slot-end"><slot name="end-actions" /></div></div>'},
+                MealPlanShoppingDialog: {
+                    props: ['modelValue', 'startDate'],
+                    template: '<div class="stub-shopping" :data-open="String(modelValue)" :data-start="startDate?.getDate()" />',
+                },
                 MealPlanSettingsDrawer: {
                     props: ['modelValue', 'showingCalendar'],
                     template: '<div class="stub-settings-drawer" :data-open="String(modelValue)" :data-calendar="String(showingCalendar)" />',
@@ -170,6 +174,23 @@ describe('MealPlanView', () => {
         expect(w.find('.slot-start [data-test="mealplan-view-list"]').exists()).toBe(true)
         expect(w.find('.slot-start [data-test="mealplan-settings"]').exists()).toBe(false)
         expect(w.find('.slot-end [data-test="mealplan-settings"]').exists()).toBe(true)
+    })
+
+    it.each([
+        ['the day list', true],
+        ['the calendar', false],
+    ])('has a shopping button beside the gear in %s that opens the meal plan shopping dialog on the day shown', async (_name, mobile) => {
+        display.mobile = mobile
+        const w = mountView()
+        await flushPromises()
+        expect(w.find('.stub-shopping').attributes('data-open')).toBe('false')
+        expect(w.find('.slot-end [data-test="mealplan-shopping"]').exists()).toBe(true)
+
+        await w.find('[data-test="mealplan-shopping"]').trigger('click')
+        await flushPromises()
+
+        expect(w.find('.stub-shopping').attributes('data-open')).toBe('true')
+        expect(w.find('.stub-shopping').attributes('data-start')).toBe(String(new Date().getDate()))
     })
 
     it('opens the new entry dialog for the day whose add button was tapped', async () => {

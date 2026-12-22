@@ -18,13 +18,13 @@ vi.mock('vue-router', () => ({useRouter: () => ({push: vi.fn(), replace: vi.fn()
 import MealPlanSettingsDrawer from '@/components/display/MealPlanSettingsDrawer.vue'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 
-function mountDrawer(showingCalendar: boolean, visibleDate?: Date) {
+function mountDrawer(showingCalendar: boolean) {
     const pinia = createPinia()
     setActivePinia(pinia)
-    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Auto_Planner: 'Auto planner', CalendarFeed: 'Calendar feed', MealPlanShoppingTitle: 'Add meal plan to shopping'}}, missingWarn: false, fallbackWarn: false})
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Auto_Planner: 'Auto planner', CalendarFeed: 'Calendar feed'}}, missingWarn: false, fallbackWarn: false})
     return mount(MealPlanSettingsDrawer, {
         attachTo: document.body,
-        props: {modelValue: true, showingCalendar, visibleDate},
+        props: {modelValue: true, showingCalendar},
         global: {
             plugins: [pinia, i18n],
             stubs: {
@@ -38,7 +38,6 @@ function mountDrawer(showingCalendar: boolean, visibleDate?: Date) {
                 MealPlanDeviceSettings: {template: '<div class="stub-device-settings" />'},
                 MealPlanMealTypeLegend: {template: '<div class="stub-legend" />'},
                 AutoPlanDialog: {template: '<div class="stub-auto-plan" />'},
-                MealPlanShoppingDialog: {props: ['modelValue', 'startDate'], template: '<div class="stub-shopping" :data-open="String(!!modelValue)" :data-start="startDate ? startDate.getDate() : 0" />'},
                 MealPlanIcalDialog: {props: ['modelValue'], template: '<div class="stub-ical" :data-open="String(!!modelValue)" />'},
             },
         },
@@ -78,17 +77,6 @@ describe('MealPlanSettingsDrawer', () => {
         expect(row).toBeDefined()
         await row!.trigger('click')
         expect(w.get('.stub-ical').attributes('data-open')).toBe('true')
-    })
-
-    it('has an "Add meal plan to shopping" row that opens the bulk shopping dialog on the day the calendar shows', async () => {
-        const w = mountDrawer(true, new Date(2026, 11, 22))
-        await flushPromises()
-        expect(w.get('.stub-shopping').attributes('data-open')).toBe('false')
-        const row = w.findAll('.v-list-item').find(item => item.text().includes('Add meal plan to shopping'))
-        expect(row).toBeDefined()
-        await row!.trigger('click')
-        expect(w.get('.stub-shopping').attributes('data-open')).toBe('true')
-        expect(w.get('.stub-shopping').attributes('data-start')).toBe('22')
     })
 
     it('is a single tab, so no tab bar is drawn', async () => {
