@@ -3,6 +3,7 @@ import pathlib
 import re
 import uuid
 from datetime import date, timedelta
+from decimal import Decimal
 
 import oauth2_provider.models
 from cookbook.fields import AutoOneToOneField
@@ -481,6 +482,9 @@ class ConnectorConfig(models.Model, PermissionModelMixin):
     class Meta:
         ordering = ('pk',)
 
+    def __str__(self):
+        return self.name
+
 
 class UserPreference(models.Model, PermissionModelMixin):
     # Themes
@@ -593,6 +597,9 @@ class Household(models.Model, PermissionModelMixin):
     class Meta:
         ordering = ('pk',)
 
+    def __str__(self):
+        return self.name
+
 
 class UserSpace(models.Model, PermissionModelMixin):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
@@ -612,6 +619,9 @@ class UserSpace(models.Model, PermissionModelMixin):
 
     class Meta:
         ordering = ('pk',)
+
+    def __str__(self):
+        return f'{self.user} in {self.space}'
 
 
 class Storage(models.Model, PermissionModelMixin):
@@ -724,6 +734,9 @@ class SupermarketCategoryRelation(models.Model, PermissionModelMixin):
         ]
         ordering = ('order',)
 
+    def __str__(self):
+        return f'{self.supermarket}: {self.category}'
+
 
 class SyncLog(models.Model, PermissionModelMixin):
     sync = models.ForeignKey(Sync, on_delete=models.CASCADE)
@@ -757,6 +770,9 @@ class Keyword(ExportModelOperationsMixin('keyword'), TreeModel, PermissionModelM
         ]
         indexes = (Index(fields=['id', 'name']),)
         ordering = ('name',)
+
+    def __str__(self):
+        return self.name
 
 
 class Unit(ExportModelOperationsMixin('unit'), models.Model, PermissionModelMixin, MergeModelMixin):
@@ -1032,6 +1048,10 @@ class Ingredient(ExportModelOperationsMixin('ingredient'), models.Model, Permiss
             Index(fields=['id']),
         )
 
+    def __str__(self):
+        text = ' '.join(str(part) for part in (None if self.no_amount or not self.amount else f'{Decimal(str(self.amount)).normalize():f}', self.unit.name if self.unit else None, self.food.name if self.food else None) if part)
+        return text or self.note or 'Ingredient'
+
 
 class Step(ExportModelOperationsMixin('step'), models.Model, PermissionModelMixin):
     name = models.CharField(max_length=128, default='', blank=True)
@@ -1137,6 +1157,9 @@ class FoodProperty(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['food', 'property'], name='property_unique_food'),
         ]
+
+    def __str__(self):
+        return f'{self.food}: {self.property}'
 
 
 class NutritionInformation(models.Model, PermissionModelMixin):
@@ -1415,6 +1438,9 @@ class ShoppingListRecipe(ExportModelOperationsMixin('shopping_list_recipe'), mod
     class Meta:
         ordering = ('pk',)
 
+    def __str__(self):
+        return self.name or str(self.recipe)
+
 
 class ShoppingList(ExportModelOperationsMixin('shopping_list'), models.Model, PermissionModelMixin):
     name = models.CharField(max_length=32, blank=True, default='')
@@ -1429,6 +1455,9 @@ class ShoppingList(ExportModelOperationsMixin('shopping_list'), models.Model, Pe
 
     class Meta:
         ordering = ('pk',)
+
+    def __str__(self):
+        return self.name
 
 
 class ShoppingListEntry(ExportModelOperationsMixin('shopping_list_entry'), models.Model, PermissionModelMixin):
@@ -1475,6 +1504,9 @@ class InventoryLocation(models.Model, PermissionModelMixin):
     space = models.ForeignKey(Space, on_delete=models.CASCADE)
     objects = ScopedManager(space='space')
 
+    def __str__(self):
+        return self.name
+
 
 class InventoryEntry(models.Model, PermissionModelMixin):
     inventory_location = models.ForeignKey(InventoryLocation, on_delete=models.CASCADE)
@@ -1505,6 +1537,10 @@ class InventoryEntry(models.Model, PermissionModelMixin):
         ]
         ordering = ('id',)
 
+    def __str__(self):
+        amount = f'{Decimal(str(self.amount)).normalize():f}' if self.amount is not None else ''
+        return ' '.join(part for part in (amount, self.unit.name if self.unit else '', str(self.food)) if part) + f' in {self.inventory_location}'
+
 
 class InventoryLog(models.Model, PermissionModelMixin):
     B_ADD = 'add'
@@ -1534,6 +1570,9 @@ class InventoryLog(models.Model, PermissionModelMixin):
 
     class Meta:
         ordering = ('created_at',)
+
+    def __str__(self):
+        return f'{self.entry}: {self.booking_type}'
 
 
 class ShareLink(ExportModelOperationsMixin('share_link'), models.Model, PermissionModelMixin):
@@ -1727,9 +1766,13 @@ class BookmarkletImport(ExportModelOperationsMixin('bookmarklet_import'), models
     class Meta:
         ordering = ('pk',)
 
+    def __str__(self):
+        return self.url
+
 
 # field names used to configure search behavior - all data populated during data migration
 # other option is to use a MultiSelectField from https://github.com/goinnn/django-multiselectfield
+
 class SearchFields(models.Model, PermissionModelMixin):
     name = models.CharField(max_length=32, unique=True)
     field = models.CharField(max_length=64, unique=True)
@@ -1768,6 +1811,9 @@ class SearchPreference(models.Model, PermissionModelMixin):
     trigram = models.ManyToManyField(SearchFields, related_name="trigram_fields", blank=True)
     fulltext = models.ManyToManyField(SearchFields, related_name="fulltext_fields", blank=True)
     trigram_threshold = models.DecimalField(default=0.2, decimal_places=2, max_digits=3)
+
+    def __str__(self):
+        return f'Search preferences of {self.user}'
 
 
 class UserFile(ExportModelOperationsMixin('user_files'), models.Model, PermissionModelMixin):
@@ -1848,6 +1894,9 @@ class Automation(ExportModelOperationsMixin('automations'), models.Model, Permis
 
     class Meta:
         ordering = ('pk',)
+
+    def __str__(self):
+        return self.name or self.type
 
 
 class CustomFilter(models.Model, PermissionModelMixin):
