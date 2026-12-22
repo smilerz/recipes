@@ -26,7 +26,7 @@
         <slot></slot>
     </v-navigation-drawer>
 
-    <dialog-shell v-else v-model="open" sheet flush dismiss="none" max-height="75vh" :title="props.title" :icon="props.icon">
+    <dialog-shell v-else v-model="open" :dirty="false" sheet flush dismiss="none" max-height="75vh" :title="props.title" :icon="props.icon">
         <template #title v-if="$slots['header-actions'] || tabsAreTheHeader">
             <slot v-if="tabsAreTheHeader" name="toolbar"></slot>
             <div v-else class="d-flex align-center flex-grow-1">

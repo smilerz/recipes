@@ -268,7 +268,7 @@
                                         <v-btn :aria-label="$t('Add')" :title="$t('Add')" icon="$create" color="success" @click="addStep()"></v-btn>
                                     </v-col>
                                 </v-row>
-                                <dialog-shell v-model="dialog" max-width="450px" :title="$t('Ingredient Editor')">
+                                <dialog-shell v-model="dialog" :dirty="false" max-width="450px" :title="$t('Ingredient Editor')">
                                     <v-text-field :label="$t('Original_Text')" v-model="editingIngredient.originalText" readonly></v-text-field>
                                     <v-text-field :label="$t('Amount')" v-model="editingIngredient.amount"></v-text-field>
 

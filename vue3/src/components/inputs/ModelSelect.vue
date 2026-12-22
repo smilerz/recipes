@@ -79,6 +79,7 @@ import {computed, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, 
 import {useI18n} from "vue-i18n"
 import {EditorSupportedModels, GenericModel, getGenericModelFromString} from "@/types/Models"
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore"
+import {useDialogEdits} from "@/composables/useDialogEdits"
 
 const CREATE_VALUE = '__create__'
 const SEARCH_DEBOUNCE_MS = 300
@@ -338,7 +339,12 @@ function uniqueByValue(values: any[]): any[] {
     })
 }
 
+// the field only emits when the user picks, clears or removes something, never for a value the parent put there; a pick fires no event the page
+// can see, so the dialog around it is told
+const {markEdited} = useDialogEdits()
+
 async function onSelect(value: any) {
+    markEdited()
     if (isMulti.value) {
         await onSelectMany(value)
         return

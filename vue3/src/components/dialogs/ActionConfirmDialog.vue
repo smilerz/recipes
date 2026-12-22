@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="450" persistent hide-close :title="title" :icon="icon" :loading="loading">
+    <dialog-shell v-model="dialog" :dirty="false" max-width="450" persistent hide-close :title="title" :icon="icon" :loading="loading">
         <p v-if="message">{{ message }}</p>
 
         <v-select

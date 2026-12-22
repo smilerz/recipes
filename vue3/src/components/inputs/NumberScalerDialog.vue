@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" width="500" activator="parent" :title="props.title || $t('Scale')">
+    <dialog-shell v-model="dialog" :dirty="false" width="500" activator="parent" :title="props.title || $t('Scale')">
         <p v-if="props.text">{{ props.text}}</p>
         <scalable-number-input v-model="mutableNumber" @update:model-value="notifyChange"></scalable-number-input>
         <!-- more controls that work on the number, given what it is now and a way to set it -->

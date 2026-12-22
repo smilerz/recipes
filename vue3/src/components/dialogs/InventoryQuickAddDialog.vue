@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" dismiss="none" max-width="400" persistent :title="title" icon="$pantry">
+    <dialog-shell ref="shell" v-model="dialog" :dismiss="isManageMode ? 'close' : 'cancel'" max-width="400" persistent :title="title" icon="$pantry">
         <!-- Manage mode: existing entries list -->
         <template v-if="isManageMode">
             <state-block v-if="loadingEntries" state="loading" inline></state-block>
@@ -43,8 +43,10 @@
             class="mb-3"
         />
 
+        <!-- the steps of the field fire no event the shell can see -->
         <v-number-input
             v-model="amount"
+            @update:model-value="shell?.markEdited()"
             :label="$t('Amount')"
             control-variant="split"
             :precision="2"
@@ -87,9 +89,6 @@
         <expiry-preset-dialog v-model="freezerDialog" v-model:date="freezerDate" />
 
         <template #actions>
-            <v-btn variant="tonal" @click="isManageMode ? closeManage() : cancel()">
-                {{ $t(isManageMode ? 'Close' : 'Cancel') }}
-            </v-btn>
             <v-btn
                 color="success"
                 prepend-icon="$pantry"
@@ -130,6 +129,7 @@ type LocationItem = {value: number, label: string, household?: {id: number, name
 const {t} = useI18n()
 
 const dialog = ref(false)
+const shell = ref<InstanceType<typeof DialogShell> | null>(null)
 const title = ref('')
 const locationItems = ref<LocationItem[]>([])
 const selectedLocationId = ref<number | null>(null)

@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialogOpen" max-width="600px" :activator="activator === 'model' ? undefined : 'parent'" :title="$t('Import')">
+    <dialog-shell v-model="dialogOpen" :dirty="false" max-width="600px" :activator="activator === 'model' ? undefined : 'parent'" :title="$t('Import')">
         <state-block v-if="loading" state="loading"></state-block>
         <template v-if="syncLog">
 

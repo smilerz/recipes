@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="400px" :title="$t('Edit_Books')" :loading="loading">
+    <dialog-shell ref="shell" v-model="dialog" max-width="400px" :title="$t('Edit_Books')" :loading="loading">
         <model-select model="RecipeBook" v-model="selectedBook">
             <template #append>
                 <v-btn icon color="success" data-testid="add-book" :aria-label="$t('Add')" :disabled="!selectedBook || loading" @click="addToBook()">
@@ -71,6 +71,8 @@ function loadEntries() {
 /**
  * add the recipe to the selected book, unless it is in it already
  */
+const shell = ref<InstanceType<typeof DialogShell> | null>(null)
+
 function addToBook() {
     if (!selectedBook.value) return
     const book = selectedBook.value.id!
@@ -82,6 +84,7 @@ function addToBook() {
     new ApiApi().apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe: props.recipe.id!}}).then(r => {
         entries.value.push(r)
         selectedBook.value = null
+        shell.value?.markClean() // the picked book is added, nothing is left to lose
         useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)

@@ -1,7 +1,7 @@
 <template>
     <!-- the listeners sit on a wrapper that takes no space, in the capture phase, so they see the keystroke before the field's own date mask does -->
     <div class="date-input" @beforeinput.capture="onBeforeInput" @input.capture="onInput" @paste.capture="onPaste" @focusout.capture="onFocusOut">
-        <v-date-input :key="remount" v-bind="$attrs" v-model="model">
+        <v-date-input :key="remount" v-bind="$attrs" v-model="model" @update:model-value="markEdited()">
             <template v-for="(_, name) in $slots" #[name]="slotProps">
                 <slot :name="name" v-bind="slotProps ?? {}"></slot>
             </template>
@@ -19,10 +19,13 @@
 import {ref} from 'vue'
 import {VDateInput} from 'vuetify/components'
 import {acceptIsoChar, parseIsoDate} from '@/utils/iso_date_typing'
+import {useDialogEdits} from '@/composables/useDialogEdits'
 
 defineOptions({inheritAttrs: false})
 
 const model = defineModel<any>()
+// a day chosen in the calendar fires no event the page can see; the dialog around the field is told (a prefill never reaches this, only the user does)
+const {markEdited} = useDialogEdits()
 
 const isoText = ref<string | null>(null) // the ISO date being typed, null while the Vuetify field is the one taking the keystrokes
 let digitsTyped = '' // the digits typed in a row into the Vuetify field, to know when four of them are a year

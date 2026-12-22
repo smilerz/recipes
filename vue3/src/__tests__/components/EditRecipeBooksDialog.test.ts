@@ -24,6 +24,8 @@ vi.mock('@/stores/MessageStore', async (importOriginal) => ({
 }))
 
 import EditRecipeBooksDialog from '@/components/dialogs/EditRecipeBooksDialog.vue'
+import {useDialogEdits} from '@/composables/useDialogEdits'
+import {defineComponent, h} from 'vue'
 
 const entry = (id: number, book: number, name: string) => ({ id, book, recipe: 7, bookContent: { id: book, name } })
 
@@ -195,5 +197,64 @@ describe('EditRecipeBooksDialog reads every book entry of the recipe', () => {
         const w = mountDialog()
         await flushPromises()
         expect(w.text()).toContain('Book 250')
+    })
+})
+
+
+// a picked book is not in the book until it is added with the plus: closing before that loses the pick, closing after it loses nothing
+describe('EditRecipeBooksDialog and unsaved input', () => {
+    function mountReal() {
+        setActivePinia(createPinia())
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Edit_Books: 'Edit Books', Close: 'Close', Add: 'Add'}}, missingWarn: false, fallbackWarn: false})
+        // stands in for the real picker, which tells the dialog around it when the user picks
+        const Picker = defineComponent({
+            name: 'ModelSelect', props: ['modelValue', 'model'], emits: ['update:modelValue'],
+            setup(_, {emit, slots}) {
+                const {markEdited} = useDialogEdits()
+                return () => h('div', [h('button', {class: 'stub-select', onClick: () => { markEdited(); emit('update:modelValue', {id: 3, name: 'Dinners'}) }}), slots.append?.()])
+            },
+        })
+        return mount(EditRecipeBooksDialog, {
+            props: {recipe: {id: 7, name: 'Soup'} as any, modelValue: true},
+            attachTo: document.body,
+            global: {plugins: [createPinia(), i18n], stubs: {VDialog: {template: '<div class="stub-dialog"><slot/></div>'}, ModelSelect: Picker}},
+        })
+    }
+    const asked = (w: ReturnType<typeof mountReal>) => w.findComponent({name: 'ActionConfirmDialog'}).exists()
+
+    it('asks before closing with a book picked and not yet added', async () => {
+        const w = mountReal()
+        await flushPromises()
+        await w.find('.stub-select').trigger('click')
+        await w.get('.chrome-bar--top button').trigger('click')
+        await flushPromises()
+
+        expect(asked(w)).toBe(true)
+        w.unmount()
+    })
+
+    it('closes without asking once the picked book is added', async () => {
+        createMock.mockResolvedValue(entry(3, 3, 'Dinners'))
+        const w = mountReal()
+        await flushPromises()
+        await w.find('.stub-select').trigger('click')
+        await w.find('[data-testid="add-book"]').trigger('click')
+        await flushPromises()
+        await w.get('.chrome-bar--top button').trigger('click')
+        await flushPromises()
+
+        expect(asked(w)).toBe(false)
+        expect(w.emitted('update:modelValue')?.at(-1)).toEqual([false])
+        w.unmount()
+    })
+
+    it('closes without asking when nothing was picked', async () => {
+        const w = mountReal()
+        await flushPromises()
+        await w.get('.chrome-bar--top button').trigger('click')
+        await flushPromises()
+
+        expect(asked(w)).toBe(false)
+        w.unmount()
     })
 })

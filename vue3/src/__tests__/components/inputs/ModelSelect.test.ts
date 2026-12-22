@@ -12,6 +12,7 @@ import * as components from 'vuetify/components'
 import {VAutocomplete} from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
 import {ErrorMessageType, PreparedMessage} from '@/stores/MessageStore'
+import {DIALOG_EDITS_KEY} from '@/composables/useDialogEdits'
 
 const modelState = vi.hoisted(() => ({isPaginated: true, listIgnoresQuery: false, disableCreate: false}))
 const listSpy = vi.fn()
@@ -1146,5 +1147,44 @@ describe('ModelSelect — creating (U6, B10–B12)', () => {
         expect(wrapper.emitted('update:modelValue')).toBeUndefined()
         expect(wrapper.emitted('create')).toBeUndefined()
         expect(field(wrapper).props('search')).toBe('Cherry')
+    })
+})
+
+
+describe('ModelSelect tells the dialog around it about the user\'s edits', () => {
+    // a pick fires no event the page can see, so the dialog would not know without being told
+    function mountInDialog(props: Record<string, any> = {}) {
+        const markEdited = vi.fn()
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Food: 'Food', Create: 'Create'}}, missingWarn: false, fallbackWarn: false})
+        const wrapper = mount(ModelSelect, {
+            props: {model: 'Food' as any, items: FOODS, ...props},
+            global: {plugins: [i18n], provide: {[DIALOG_EDITS_KEY as symbol]: {markEdited, markClean: vi.fn()}}},
+            attachTo: document.body,
+        })
+        return {wrapper, markEdited}
+    }
+
+    it('reports a pick', async () => {
+        const {wrapper, markEdited} = mountInDialog()
+        wrapper.findComponent(VAutocomplete).vm.$emit('update:modelValue', 2)
+        await flushPromises()
+
+        expect(markEdited).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports clearing the field', async () => {
+        const {wrapper, markEdited} = mountInDialog({modelValue: 1})
+        wrapper.findComponent(VAutocomplete).vm.$emit('update:modelValue', null)
+        await flushPromises()
+
+        expect(markEdited).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not report a value the dialog put there (a prefill or a default)', async () => {
+        const {wrapper, markEdited} = mountInDialog({modelValue: 1})
+        await wrapper.setProps({modelValue: 2})
+        await flushPromises()
+
+        expect(markEdited).not.toHaveBeenCalled()
     })
 })

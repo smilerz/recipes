@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="dialog" max-width="900" :title="$t('Search')" icon="$search">
+    <dialog-shell v-model="dialog" :dirty="false" max-width="900" :title="$t('Search')" icon="$search">
         <v-text-field v-model="query" :loading="loading" :label="$t('Search')" @keydown.enter="fdcSearch()">
             <template #append>
                 <v-btn :aria-label="$t('Search')" :title="$t('Search')" icon="$search" color="primary" @click="fdcSearch()"></v-btn>
