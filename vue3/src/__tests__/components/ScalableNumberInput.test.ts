@@ -2,10 +2,12 @@
  * The number field for things that are scaled (servings): − / + in the field and, by default, ÷ at its left and × at its right.
  * Each part can be turned off; with nothing turned off it is the common case, so that is what the defaults give.
  */
-import {afterEach, describe, expect, it} from 'vitest'
-import {mount} from '@vue/test-utils'
+import {afterEach, describe, expect, it, vi} from 'vitest'
+import {flushPromises, mount} from '@vue/test-utils'
+import {VNumberInput} from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
 import ScalableNumberInput from '@/components/inputs/ScalableNumberInput.vue'
+import {DIALOG_EDITS_KEY} from '@/composables/useDialogEdits'
 
 describe('ScalableNumberInput', () => {
     let wrapper: ReturnType<typeof mount> | undefined
@@ -94,5 +96,36 @@ describe('ScalableNumberInput', () => {
         expect(halve(w).attributes('disabled')).toBeDefined()
         expect(double(w).attributes('disabled')).toBeDefined()
         expect(w.find('input').attributes('disabled')).toBeDefined()
+    })
+
+    describe('tells the dialog around it about the user\'s edits', () => {
+        function mountInDialog(props: Record<string, any> = {}) {
+            const markEdited = vi.fn()
+            const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Halve: 'Halve', Double: 'Double'}}, missingWarn: false, fallbackWarn: false})
+            wrapper = mount(ScalableNumberInput, {attachTo: document.body, props: {modelValue: 4, label: 'Servings', ...props}, global: {plugins: [i18n], provide: {[DIALOG_EDITS_KEY as symbol]: {markEdited, markClean: vi.fn()}}}})
+            return {w: wrapper, markEdited}
+        }
+
+        it('reports a halving', async () => {
+            const {w, markEdited} = mountInDialog()
+            await halve(w).trigger('click')
+
+            expect(markEdited).toHaveBeenCalledTimes(1)
+        })
+
+        it('reports a step or a typed number in the field', async () => {
+            const {w, markEdited} = mountInDialog()
+            w.findComponent(VNumberInput).vm.$emit('update:modelValue', 5)
+            await flushPromises()
+
+            expect(markEdited).toHaveBeenCalled()
+        })
+
+        it('does not report a value the dialog put there', async () => {
+            const {w, markEdited} = mountInDialog()
+            await w.setProps({modelValue: 8})
+
+            expect(markEdited).not.toHaveBeenCalled()
+        })
     })
 })

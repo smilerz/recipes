@@ -1,5 +1,5 @@
 <template>
-    <dialog-shell v-model="showDialog" :fullscreen="mobile" max-width="500px" :title="shoppingListFood.food.name">
+    <dialog-shell v-model="showDialog" :dirty="false" :fullscreen="mobile" max-width="500px" :title="shoppingListFood.food.name">
         <v-label>{{ $t('Choose_Category') }}</v-label>
         <model-select model="SupermarketCategory" @update:modelValue="category => useShoppingStore().updateCategories([shoppingListFood], category, true)" allow-create></model-select>
 

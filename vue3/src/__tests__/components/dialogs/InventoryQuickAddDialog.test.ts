@@ -319,3 +319,36 @@ describe('InventoryQuickAddDialog reads every lot of the food', () => {
         wrapper.unmount()
     })
 })
+
+describe('InventoryQuickAddDialog and unsaved input', () => {
+    beforeEach(() => { setActivePinia(createPinia()); resetApiMock() })
+    const asked = () => document.querySelector('.v-overlay-container')?.textContent?.includes('Discard') ?? false
+    const openAdd = async () => {
+        const w = mountDialog()
+        void (w.vm as any).open({title: 'Add', locations: [{value: 3, label: 'Pantry'}], defaultLocationId: 3})
+        await flushPromises()
+        return w
+    }
+    const cancelButton = () => [...document.querySelectorAll('.v-btn')].find(b => b.textContent?.trim() === 'Cancel') as HTMLElement | undefined
+
+    it('draws the Cancel button itself and closes it untouched without asking', async () => {
+        const w = await openAdd()
+        cancelButton()?.click()
+        await flushPromises()
+
+        expect(w.findComponent({name: 'ActionConfirmDialog'}).exists()).toBe(false)
+        w.unmount()
+    })
+
+    it('asks before closing once the amount was changed', async () => {
+        const w = await openAdd()
+        const field = w.findComponent({name: 'VNumberInput'})
+        field.vm.$emit('update:modelValue', 7)
+        await flushPromises()
+        cancelButton()?.click()
+        await flushPromises()
+
+        expect(w.findComponent({name: 'ActionConfirmDialog'}).exists()).toBe(true)
+        w.unmount()
+    })
+})

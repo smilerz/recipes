@@ -1,6 +1,7 @@
 <template>
     <component :is="props.sheet ? VBottomSheet : VDialog" v-model="open" v-bind="$attrs">
-        <v-card ref="card" :loading="props.loading" :style="[dragStyle, bottomInsetStyle]" :class="{'dialog-shell__card--no-footer': reachesScreenBottom && !hasFooter}">
+        <v-card ref="card" :loading="props.loading" :style="[dragStyle, bottomInsetStyle]" :class="{'dialog-shell__card--no-footer': reachesScreenBottom && !hasFooter}"
+                @input.capture="onFieldEdited" @change.capture="onFieldEdited">
             <!-- a sheet can be swiped away by this handle; tapping it closes the sheet too -->
             <div v-if="props.sheet" data-test="sheet-handle" class="sheet-handle" role="button" :aria-label="$t('Close')" @click="open = false"
                  @touchstart.passive="onDragStart" @touchmove="onDragMove" @touchend.passive="onDragEnd">
@@ -28,7 +29,7 @@
             </dialog-actions>
         </v-card>
     </component>
-    <action-confirm-dialog v-if="props.dirty" ref="discardDialog"></action-confirm-dialog>
+    <action-confirm-dialog v-if="isDirty" ref="discardDialog"></action-confirm-dialog>
 </template>
 
 <script setup lang="ts">
@@ -42,11 +43,12 @@ import {VBottomSheet, VDialog} from 'vuetify/components'
  * The card is what scrolls, and the shell hands it to the header and footer bars, which pin to it and, on mobile, step aside while the
  * content scrolls (see ScrollChromeBar). Everything else a v-dialog takes (activator, max-width, persistent, ...) is passed through.
  */
-import {nextTick, computed, PropType, provide, ref, useAttrs, useSlots} from 'vue'
+import {nextTick, computed, PropType, provide, ref, useAttrs, useSlots, watch} from 'vue'
 import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
 import DialogActions from '@/components/dialogs/DialogActions.vue'
 import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
 import {useI18n} from 'vue-i18n'
+import {DIALOG_EDITS_KEY} from '@/composables/useDialogEdits'
 import {SCROLL_CHROME_PEEK_KEY, SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
 
 // the options of the v-dialog go on the dialog, not on the shell's root
@@ -73,14 +75,34 @@ const props = defineProps({
     dismiss: {type: String as PropType<'cancel' | 'close' | 'none'>, default: undefined},
     /** the dismiss button is not usable (while an action that must not be walked away from runs) */
     dismissDisabled: {type: Boolean, default: false},
-    /** the dialog holds input that is not saved: every way out (Cancel, the close button, a click outside, Escape) asks first, as an editor does */
-    dirty: {type: Boolean, default: false},
+    /**
+     * The dialog holds input that is not saved: every way out (Cancel, the close button, a click outside, Escape) asks first, as an editor does.
+     * Unset, the shell notices the user's edits itself (typed text, and what the shared inputs report through useDialogEdits), except in a Close
+     * dialog, where nothing is pending. Set, it decides:
+     * true always asks, false never does (a search box, or a dialog that applies each change at once).
+     */
+    dirty: {type: Boolean, default: undefined},
 })
 
 const dialog = defineModel<boolean>({default: false})
 const {t} = useI18n()
 
 const discardDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
+
+// what the user entered since the dialog was opened, when the dialog does not say (see the dirty prop)
+const edited = ref(false)
+// a dialog whose way out is Close has nothing pending (a search, a share link, the options of an export), so there is nothing to give up
+const isDirty = computed(() => props.dirty ?? (dismissMode.value !== 'close' && edited.value))
+// for the dialog around the shell, which the shell does not provide to: it knows of a change the shell cannot see, or saved what was entered and stays open
+defineExpose({markEdited: () => { edited.value = true }, markClean: () => { edited.value = false }})
+provide(DIALOG_EDITS_KEY, {markEdited: () => { edited.value = true }, markClean: () => { edited.value = false }})
+watch(dialog, opened => { if (opened) edited.value = false })
+
+// typed text and ticked boxes reach the card as events; what is typed into a dropdown's search box only narrows its choices, it is not an edit
+function onFieldEdited(event: Event) {
+    if ((event.target as HTMLElement | null)?.closest('.v-autocomplete, .v-select, .v-combobox')) return
+    edited.value = true
+}
 // what the header, the dismiss button, the handle and the dialog itself write to, so all of them ask when there is something to lose
 const open = computed({
     get: () => dialog.value,
@@ -102,7 +124,7 @@ function requestClose() {
 }
 
 async function closeOrAsk() {
-    if (!props.dirty) {
+    if (!isDirty.value) {
         dialog.value = false
         return
     }

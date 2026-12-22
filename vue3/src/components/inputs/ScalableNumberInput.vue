@@ -2,7 +2,7 @@
     <!-- a number that gets scaled (servings): − / + in the field, ÷ at its left and × at its right. The defaults are the common case; each part can be turned off.
          Everything else (label, density, hide-details, class, ...) goes to the field itself. -->
     <v-number-input v-bind="$attrs" :model-value="modelValue" :control-variant="stepper ? 'split' : 'hidden'" :precision="precision" :min="min" :disabled="disabled"
-                    @update:model-value="emit('update:modelValue', $event)">
+                    @update:model-value="onInput">
         <template v-if="halveDouble" #prepend>
             <v-btn icon variant="text" :disabled="disabled" :aria-label="$t('Halve')" :title="$t('Halve')" data-test="scale-halve" @click="scale(0.5)">
                 <v-icon icon="fa-solid fa-divide"></v-icon>
@@ -17,6 +17,8 @@
 </template>
 
 <script setup lang="ts">
+import {useDialogEdits} from '@/composables/useDialogEdits'
+
 import {PropType} from "vue";
 
 defineOptions({inheritAttrs: false})
@@ -33,10 +35,18 @@ const props = defineProps({
 })
 
 const emit = defineEmits<{ 'update:modelValue': [value: number | null] }>()
+const {markEdited} = useDialogEdits()
+
+// both ways the user changes the number tell the dialog around it: the steps of the field fire no event the page can see
+function onInput(value: number | null) {
+    markEdited()
+    emit('update:modelValue', value)
+}
 
 /** the number times the factor, to the precision of the field so no stray digits are left */
 function scale(factor: number) {
     if (props.modelValue == null) return
+    markEdited()
     emit('update:modelValue', Number((props.modelValue * factor).toFixed(props.precision)))
 }
 </script>
