@@ -116,6 +116,13 @@ def test_an_ingredient_reads_like_the_line_in_the_recipe():
     named(Ingredient(amount=Decimal('0'), unit=None, food=Food(name='salt'), no_amount=True), 'salt')
 
 
+def test_an_amount_that_is_a_plain_number_is_named_too():
+    # not every object has been reloaded from the database: a factory or a form leaves an int or a float in the field
+    named(Ingredient(amount=2, unit=Unit(name='cup'), food=Food(name='flour')), '2 cup flour')
+    named(InventoryEntry(amount=1, unit=None, food=Food(name='milk'), inventory_location=InventoryLocation(name='Fridge')), '1 milk in Fridge')
+    named(InventoryEntry(amount=0.5, unit=None, food=Food(name='milk'), inventory_location=InventoryLocation(name='Fridge')), '0.5 milk in Fridge')
+
+
 def test_a_pantry_lot_says_what_where_and_how_much():
     entry = InventoryEntry(amount=Decimal('3'), unit=Unit(name='can'), food=Food(name='tomatoes'), inventory_location=InventoryLocation(name='Pantry'))
     named(entry, '3 can tomatoes in Pantry')

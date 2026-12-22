@@ -3,6 +3,7 @@ import pathlib
 import re
 import uuid
 from datetime import date, timedelta
+from decimal import Decimal
 
 import oauth2_provider.models
 from cookbook.fields import AutoOneToOneField
@@ -1048,7 +1049,7 @@ class Ingredient(ExportModelOperationsMixin('ingredient'), models.Model, Permiss
         )
 
     def __str__(self):
-        text = ' '.join(str(part) for part in (None if self.no_amount or not self.amount else f'{self.amount.normalize():f}', self.unit.name if self.unit else None, self.food.name if self.food else None) if part)
+        text = ' '.join(str(part) for part in (None if self.no_amount or not self.amount else f'{Decimal(str(self.amount)).normalize():f}', self.unit.name if self.unit else None, self.food.name if self.food else None) if part)
         return text or self.note or 'Ingredient'
 
 
@@ -1537,7 +1538,7 @@ class InventoryEntry(models.Model, PermissionModelMixin):
         ordering = ('id',)
 
     def __str__(self):
-        amount = f'{self.amount.normalize():f}' if self.amount is not None else ''
+        amount = f'{Decimal(str(self.amount)).normalize():f}' if self.amount is not None else ''
         return ' '.join(part for part in (amount, self.unit.name if self.unit else '', str(self.food)) if part) + f' in {self.inventory_location}'
 
 
