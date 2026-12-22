@@ -51,7 +51,7 @@
                 </calendar-view>
             </v-card>
 
-            <meal-plan-settings-drawer v-model="settingsDrawer" :showing-calendar="!showList"></meal-plan-settings-drawer>
+            <meal-plan-settings-drawer v-model="settingsDrawer" :showing-calendar="!showList" :visible-date="calendarDate"></meal-plan-settings-drawer>
 
             <model-edit-dialog model="MealPlan" v-model="newPlanDialog" :itemDefaults="newPlanDialogDefaultItem" :close-after-create="false"
                                @create="(arg: any) => useMealPlanStore().plans.set(arg.id, arg)"></model-edit-dialog>

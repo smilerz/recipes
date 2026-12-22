@@ -21,6 +21,10 @@
                     {{ $t('Auto_Planner') }}
                     <auto-plan-dialog></auto-plan-dialog>
                 </v-list-item>
+                <v-list-item prepend-icon="$shopping" link @click="shoppingOpen = true">
+                    {{ $t('MealPlanShoppingTitle') }}
+                </v-list-item>
+                <meal-plan-shopping-dialog v-model="shoppingOpen" :start-date="props.visibleDate"></meal-plan-shopping-dialog>
                 <v-list-item prepend-icon="fa-solid fa-calendar-days" link @click="icalOpen = true">
                     {{ $t('CalendarFeed') }}
                 </v-list-item>
@@ -38,19 +42,23 @@ import MealPlanDeviceSettings from "@/components/settings/MealPlanDeviceSettings
 import MealPlanMealTypeLegend from "@/components/display/MealPlanMealTypeLegend.vue";
 import AutoPlanDialog from "@/components/dialogs/AutoPlanDialog.vue";
 import MealPlanIcalDialog from "@/components/dialogs/MealPlanIcalDialog.vue";
+import MealPlanShoppingDialog from "@/components/dialogs/MealPlanShoppingDialog.vue";
 import {useModelListSettings} from "@/composables/modellist/useModelListSettings";
 
 const {t} = useI18n()
 
-defineProps({
+const props = defineProps({
     // the calendar settings only affect the calendar, so they are offered only while it is showing
     showingCalendar: {type: Boolean, required: true},
+    // the day the calendar is on: the meal plan shopping dialog opens on the week from it
+    visibleDate: {type: Date, required: false},
 })
 
 const open = defineModel<boolean>({default: false})
 
 // the calendar feed dialog is opened by its row in this list, so the drawer holds whether it is open
 const icalOpen = ref(false)
+const shoppingOpen = ref(false)
 
 const settings = useModelListSettings(computed(() => 'mealplan'))
 

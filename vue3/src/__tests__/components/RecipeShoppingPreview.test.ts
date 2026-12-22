@@ -298,6 +298,36 @@ describe('RecipeShoppingPreview', () => {
             expect(apiMock.apiShoppingListRecipeCreate).not.toHaveBeenCalled()
             expect(wrapper.emitted('created')).toBeFalsy()
         })
+
+        // a host that reviews several recipes at once (the meal plan's bulk shopping) picks the lists once for all of them
+        it('takes the shopping lists from the host: no picker of its own, and the entries go to those lists', async () => {
+            const wrapper = setupCommittablePreview({hostLists: [{id: 7, name: 'Party'}]})
+            await flushPromises()
+
+            expect(wrapper.find('.stub-model-select').exists()).toBe(false)
+            await (wrapper.vm as any).createShoppingListRecipe()
+            await flushPromises()
+
+            expect((apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate).toHaveBeenCalledWith(
+                expect.objectContaining({shoppingListEntryBulkCreate: expect.objectContaining({shoppingListsIds: [7]})})
+            )
+        })
+
+        it('keeps its own picker when the host gives no lists', async () => {
+            const wrapper = setupCommittablePreview()
+            await flushPromises()
+
+            expect(wrapper.find('.stub-model-select').exists()).toBe(true)
+        })
+
+        it('says whether the commit worked, so a host adding several can tell what was added', async () => {
+            const wrapper = setupCommittablePreview()
+            await flushPromises()
+            expect(await (wrapper.vm as any).createShoppingListRecipe()).toBe(true)
+
+            apiMock.apiShoppingListRecipeCreate.mockRejectedValue(new Error('boom'))
+            expect(await (wrapper.vm as any).createShoppingListRecipe()).toBe(false)
+        })
     })
 
     // it is an add beside the editor's own Save, so it is not a second main button: tonal, with the cart

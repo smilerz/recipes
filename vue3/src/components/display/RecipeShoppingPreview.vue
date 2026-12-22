@@ -1,5 +1,5 @@
 <template>
-    <model-select v-if="!liveMode" model="ShoppingList" mode="tags" :hint="$t('LeaveEmptyForDefaultList')" v-model="selectedShoppingLists"></model-select>
+    <model-select v-if="!liveMode && !props.hostLists" model="ShoppingList" mode="tags" :hint="$t('LeaveEmptyForDefaultList')" v-model="selectedShoppingLists"></model-select>
     <!-- every related recipe has a Prep button: on the food's own line, or on a row of its own for a recipe a step embeds. Pressing it turns the
          row into the recipe's ingredients, in place; the button then says Shop (back to the shopping line) or Skip (nothing is added). -->
     <prep-help v-if="relatedRecipes.length && !liveMode && madeRecipeIds === undefined" class="d-flex flex-wrap justify-end mt-1"></prep-help>
@@ -93,6 +93,10 @@ const emit = defineEmits(['created', 'make'])
 const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeFlat | RecipeOverview>, required: true},
     mealPlan: {type: Object as PropType<MealPlan>, required: false},
+    /** a host that reviews several recipes at once picks the shopping lists once for all of them: no picker of its own, these are used */
+    hostLists: {type: Array as PropType<ShoppingList[]>, required: false, default: undefined},
+    /** the host says one thing when it has added everything, so the preview does not */
+    quiet: {type: Boolean, default: false},
     /** the host draws the Add button (in its footer) and calls `createShoppingListRecipe` */
     externalCommit: {type: Boolean, default: false},
     // Called on commit when mealPlan has no id yet - lets the opener persist an unsaved plan
@@ -354,7 +358,7 @@ function bulkEntry(entry: ShoppingDialogRecipeEntry) {
  * creates a shopping list recipe from all selected ingredients; opened from the meal plan, what is ticked under a sub-recipe that is
  * being made becomes the shopping list of its prep entry instead
  */
-async function createShoppingListRecipe() {
+async function createShoppingListRecipe(): Promise<boolean> {
     let api = new ApiApi()
     loading.value = true
 
@@ -369,7 +373,7 @@ async function createShoppingListRecipe() {
         if (!savedPlan?.id) {
             // save failed (e.g. a required field) - the opener already surfaced the error
             loading.value = false
-            return
+            return false
         }
         mealPlanId = mealPlanId ?? savedPlan.id
     }
@@ -383,7 +387,7 @@ async function createShoppingListRecipe() {
         shoppingListRecipe.mealplan = mealPlanId
     }
 
-    const shoppingListsIds = selectedShoppingLists.value.map(sl => sl.id!)
+    const shoppingListsIds = (props.hostLists ?? selectedShoppingLists.value).map(sl => sl.id!)
     let shoppingListEntries = {
         entries: [],
         shoppingListsIds,
@@ -406,10 +410,12 @@ async function createShoppingListRecipe() {
             const prepSlr = await api.apiShoppingListRecipeCreate({shoppingListRecipe: {recipe: list.recipeId, servings: list.servings, mealplan: prepEntry.id} as ShoppingListRecipe})
             await api.apiShoppingListRecipeBulkCreateEntriesCreate({id: prepSlr.id!, shoppingListEntryBulkCreate: {entries: list.entries, shoppingListsIds} as ShoppingListEntryBulkCreate})
         }
-        useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
+        if (!props.quiet) useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
         emit('created')
+        return true
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
+        return false
     } finally {
         loading.value = false
     }

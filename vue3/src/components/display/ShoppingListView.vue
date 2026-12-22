@@ -98,6 +98,7 @@
 
     <shopping-export-dialog v-model="exportDialog" activator="model"></shopping-export-dialog>
     <stock-up-dialog ref="stockUpDialog"></stock-up-dialog>
+    <meal-plan-shopping-dialog v-model="mealPlanShoppingOpen" @created="useShoppingStore().refreshFromAPI()"></meal-plan-shopping-dialog>
     <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 
     <v-window v-model="currentTab">
@@ -400,6 +401,7 @@ import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import {onBeforeRouteLeave} from "vue-router";
 import ShoppingExportDialog from "@/components/dialogs/ShoppingExportDialog.vue";
 import StockUpDialog from "@/components/dialogs/StockUpDialog.vue";
+import MealPlanShoppingDialog from "@/components/dialogs/MealPlanShoppingDialog.vue";
 import AddToShoppingDialog from "@/components/dialogs/AddToShoppingDialog.vue";
 import ShoppingListSelectChip from "@/components/inputs/ShoppingListSelectChip.vue";
 import ShoppingAccountSettings from "@/components/display/ShoppingAccountSettings.vue";
@@ -428,6 +430,7 @@ const props = defineProps({
 
 const exportDialog = ref(false)
 const stockUpDialog = ref<InstanceType<typeof StockUpDialog> | null>(null)
+const mealPlanShoppingOpen = ref(false)
 const currentTab = ref("shopping")
 useTabScroll(currentTab)
 const manualAddRecipe = ref<undefined | Recipe>(undefined)
@@ -660,6 +663,7 @@ const descriptionOpen = computed(() => !selectEnabled.value && showDescription.v
 // everything that is not in the head or the list itself: tasks, then the supermarkets and the export
 const headerMenu = computed<PageMenuItem[]>(() => [
     {key: 'stockup', label: 'StockUp', icon: 'fa-solid fa-boxes-stacked fa-fw', action: () => stockUpDialog.value?.open()},
+    {key: 'mealplan', label: 'MealPlanShoppingTitle', icon: 'fa-solid fa-calendar-plus fa-fw', action: () => { mealPlanShoppingOpen.value = true }},
     {key: 'select', label: 'Select', icon: 'fa-regular fa-square-check fa-fw', action: toggleSelectMode},
     {divider: true},
     {key: 'supermarkets', label: 'Supermarket', icon: 'fa-solid fa-store fa-fw', to: {name: 'ModelListPage', params: {model: 'Supermarket'}}},
