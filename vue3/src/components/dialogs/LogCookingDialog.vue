@@ -1,8 +1,9 @@
 <template>
-    <dialog-shell v-model="dialog" :dirty="dirty" max-width="400px" :title="$t('Log_Cooking')" :loading="loading">
-        <v-number-input v-model="servings" :label="$t('Servings')" :precision="2"
+    <dialog-shell ref="shell" v-model="dialog" max-width="400px" :title="$t('Log_Cooking')" :loading="loading">
+        <!-- the steps of the number and the stars fire no event the shell can see -->
+        <v-number-input v-model="servings" :label="$t('Servings')" :precision="2" @update:model-value="shell?.markEdited()"
                         control-variant="split" :disabled="loading"></v-number-input>
-        <v-rating v-model="rating" hover clearable density="compact" class="mb-3"
+        <v-rating v-model="rating" @update:model-value="shell?.markEdited()" hover clearable density="compact" class="mb-3"
                   :aria-label="$t('Rating')"></v-rating>
         <v-textarea v-model="comment" :label="$t('Comment')" rows="2" auto-grow
                     :disabled="loading"></v-textarea>
@@ -20,7 +21,6 @@ import {PropType, ref, computed} from "vue";
 import {ApiApi, Recipe, RecipeOverview} from "@/openapi";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
-import {useUnsavedInput} from '@/composables/useUnsavedInput'
 
 const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeOverview>, required: true},
@@ -39,7 +39,7 @@ const rating = ref<number>(0)
 const comment = ref('')
 const loading = ref(false)
 
-const {dirty} = useUnsavedInput(dialog, () => ({servings: servings.value, rating: rating.value, comment: comment.value}))
+const shell = ref<InstanceType<typeof DialogShell> | null>(null)
 
 function logCooking() {
     loading.value = true

@@ -30,8 +30,8 @@ const props = defineProps({
     submitColor: {type: String, default: 'info'},
     submitIcon: {type: String, default: ''},
     submitDisabled: {type: Boolean, default: false},
-    /** the fields hold input that is not applied: closing asks first (see useUnsavedInput) */
-    dirty: {type: Boolean, default: false},
+    /** unset, the shell notices the user's edits itself; a dialog that knows better says true or false (see useUnsavedInput) */
+    dirty: {type: Boolean, default: undefined},
     successMessage: {type: String as PropType<PreparedMessage>, default: PreparedMessage.UPDATE_SUCCESS},
     errorType: {type: String as PropType<ErrorMessageType>, default: ErrorMessageType.UPDATE_ERROR},
 })
