@@ -2,11 +2,16 @@
 import json
 
 import pytest
+from decimal import Decimal
+
 from django.contrib import auth
+from django.contrib.auth.models import User
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import ShoppingListRecipe
+from cookbook.models import (Automation, BookmarkletImport, ConnectorConfig, Food, FoodProperty, Household, Ingredient, InventoryEntry, InventoryLocation, InventoryLog,
+                             Keyword, Property, PropertyType, Recipe, SearchPreference, ShoppingList, ShoppingListRecipe, Space, Supermarket,
+                             SupermarketCategory, SupermarketCategoryRelation, Unit, UserSpace)
 from cookbook.tests.factories import FoodFactory, IngredientFactory, KeywordFactory, MealPlanFactory, RecipeFactory, ShoppingListEntryFactory
 
 
@@ -83,3 +88,55 @@ def test_says_nothing_about_another_households_meal_plan(u1_s1, u2_s1, space_1):
         plan = MealPlanFactory(space=space_1, created_by=auth.get_user(u2_s1))
 
     assert summary(u1_s1, 'mealplan', plan.id) == {}
+
+
+# a row of the delete check is named by what it is, never "Model object (12)"
+def named(obj, expected):
+    assert str(obj) == expected
+    assert 'object (' not in str(obj)
+
+
+def test_simple_names():
+    named(Household(name='Home'), 'Home')
+    named(InventoryLocation(name='Pantry'), 'Pantry')
+    named(ShoppingList(name='Weekend'), 'Weekend')
+    named(ConnectorConfig(name='Home Assistant'), 'Home Assistant')
+    named(Keyword(name='dinner'), 'dinner')
+    named(BookmarkletImport(url='https://example.com/soup'), 'https://example.com/soup')
+
+
+def test_an_automation_is_its_name_or_else_its_kind():
+    named(Automation(name='Plurals', type='UNIT_ALIAS'), 'Plurals')
+    named(Automation(name='', type='UNIT_ALIAS'), 'UNIT_ALIAS')
+
+
+def test_an_ingredient_reads_like_the_line_in_the_recipe():
+    named(Ingredient(amount=Decimal('1.50'), unit=Unit(name='cup'), food=Food(name='flour')), '1.5 cup flour')
+    named(Ingredient(amount=Decimal('2'), unit=None, food=Food(name='egg')), '2 egg')
+    named(Ingredient(amount=Decimal('0'), unit=None, food=Food(name='salt'), no_amount=True), 'salt')
+
+
+def test_a_pantry_lot_says_what_where_and_how_much():
+    entry = InventoryEntry(amount=Decimal('3'), unit=Unit(name='can'), food=Food(name='tomatoes'), inventory_location=InventoryLocation(name='Pantry'))
+    named(entry, '3 can tomatoes in Pantry')
+    named(InventoryEntry(amount=Decimal('1.5'), unit=None, food=Food(name='milk'), inventory_location=InventoryLocation(name='Fridge')), '1.5 milk in Fridge')
+
+
+def test_a_pantry_log_line_says_which_lot_and_what_happened():
+    entry = InventoryEntry(amount=Decimal('1'), unit=None, food=Food(name='milk'), inventory_location=InventoryLocation(name='Fridge'))
+    named(InventoryLog(entry=entry, booking_type='ADD'), '1 milk in Fridge: ADD')
+
+
+def test_links_say_both_ends():
+    named(FoodProperty(food=Food(name='milk'), property=Property(property_amount=Decimal('1'), property_type=PropertyType(name='Fat'))), 'milk: ' + str(Property(property_amount=Decimal('1'), property_type=PropertyType(name='Fat'))))
+    named(SupermarketCategoryRelation(supermarket=Supermarket(name='Aldi'), category=SupermarketCategory(name='Dairy')), 'Aldi: Dairy')
+
+
+def test_a_recipe_added_to_a_list_is_its_name_or_the_recipe():
+    named(ShoppingListRecipe(name='Soup night', recipe=Recipe(name='Soup')), 'Soup night')
+    named(ShoppingListRecipe(name='', recipe=Recipe(name='Soup')), 'Soup')
+
+
+def test_people_are_named_by_user():
+    named(UserSpace(user=User(username='sam'), space=Space(name='Home')), 'sam in Home')
+    named(SearchPreference(user=User(username='sam')), 'Search preferences of sam')
