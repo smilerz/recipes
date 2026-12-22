@@ -3,7 +3,7 @@
  * ordinary per-recipe review), and add it all to the shopping list, optionally to named lists.
  */
 import {beforeEach, describe, expect, it, vi} from 'vitest'
-import {defineComponent, h} from 'vue'
+import {computed, defineComponent, h, reactive} from 'vue'
 import {flushPromises} from '@vue/test-utils'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {mountPage} from '@/__tests__/pages/page-mount-helper'
@@ -18,13 +18,15 @@ import MealPlanShoppingDialog from '@/components/dialogs/MealPlanShoppingDialog.
 const commits: number[] = []
 const given: Record<number, any> = {}
 const failing = new Set<number>()
+// what each review would add, by meal plan entry: reactive, like the real review's rows, so a tick written through one shows in the other view
+const rowsById = reactive<Record<number, any[]>>({})
 const PreviewStub = defineComponent({
     name: 'RecipeShoppingPreview',
     props: {recipe: Object, mealPlan: Object, hostLists: Array, quiet: Boolean, externalCommit: Boolean},
     setup(props, {expose}) {
         const id = (props.mealPlan as any).id as number
         given[id] = props
-        expose({loading: false, createShoppingListRecipe: async () => { commits.push(id); return !failing.has(id) }})
+        expose({loading: false, rows: computed(() => rowsById[id] ?? []), createShoppingListRecipe: async () => { commits.push(id); return !failing.has(id) }})
         return () => h('div', {class: 'stub-preview'})
     },
 })
@@ -54,6 +56,7 @@ beforeEach(() => {
     commits.length = 0
     failing.clear()
     for (const k of Object.keys(given)) delete given[Number(k)]
+    for (const k of Object.keys(rowsById)) delete rowsById[Number(k)]
     addPreparedMessage.mockClear(); addError.mockClear()
     apiMock.apiMealPlanList = vi.fn().mockResolvedValue({count: 3, results: [entry(1, 'Lasagna'), entry(2, 'Soup', {shopping: true}), entry(3, null, {title: 'Leftovers'})]})
 })
@@ -159,5 +162,78 @@ describe('MealPlanShoppingDialog: adding', () => {
         failing.clear()
         await add(w)
         expect(commits).toEqual([1, 2, 2])
+    })
+})
+
+describe('MealPlanShoppingDialog: the merged view', () => {
+    const flour = {id: 1, name: 'flour'}
+    const sugar = {id: 2, name: 'sugar'}
+    const cup = {id: 10, name: 'cup'}
+    const row = (food: any, unit: any, amount: number, source: string, checked = true) => ({entry: {food, unit, checked}, amount, source})
+
+    beforeEach(() => {
+        rowsById[1] = [row(flour, cup, 1, 'Lasagna'), row(sugar, cup, 2, 'Lasagna')]
+        rowsById[2] = [row(flour, cup, 2, 'Soup')]
+    })
+    const lines = (w: ReturnType<typeof mountIt>) => w.findAll('[data-test="merged-line"]')
+    const withSoup = () => {
+        apiMock.apiMealPlanList = vi.fn().mockResolvedValue({count: 2, results: [entry(1, 'Lasagna'), entry(2, 'Soup')]})
+    }
+
+    it('opens on the merged list: one line per food and unit across the entries, with how much and which recipes', async () => {
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+
+        expect(lines(w)).toHaveLength(2)
+        expect(lines(w)[0].text()).toContain('flour')
+        expect(lines(w)[0].text()).toContain('3')
+        expect(lines(w)[0].text()).toContain('Lasagna')
+        expect(lines(w)[0].text()).toContain('Soup')
+        expect(lines(w)[1].text()).toContain('sugar')
+    })
+
+    it('leaves out the rows of an entry that is not going on the list', async () => {
+        const w = mountIt() // Soup already has shopping, so it starts out left off
+        await flushPromises()
+
+        expect(lines(w)[0].text()).toContain('1')
+        expect(lines(w)[0].text()).not.toContain('Soup')
+    })
+
+    it('ticks and clears every row behind a line, which the by-recipe view shows too', async () => {
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+
+        await lines(w)[0].get('[data-test="merged-include"] input').setValue(false)
+
+        expect(rowsById[1][0].entry.checked).toBe(false)
+        expect(rowsById[2][0].entry.checked).toBe(false)
+        expect(rowsById[1][1].entry.checked).toBe(true)
+    })
+
+    it('shows the by-recipe panels instead when asked, and the merged list again after', async () => {
+        const w = mountIt()
+        await flushPromises()
+        expect(w.get('[data-test="by-recipe"]').attributes('style') ?? '').toContain('display: none')
+
+        await w.get('[data-test="view-recipes"]').trigger('click')
+        expect(w.get('[data-test="by-recipe"]').attributes('style') ?? '').not.toContain('display: none')
+        expect(lines(w)).toHaveLength(0)
+
+        await w.get('[data-test="view-merged"]').trigger('click')
+        expect(w.get('[data-test="by-recipe"]').attributes('style') ?? '').toContain('display: none')
+        expect(lines(w).length).toBeGreaterThan(0)
+    })
+
+    it('adds from the merged view as well, committing each included entry', async () => {
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+
+        await add(w)
+
+        expect(commits).toEqual([1, 2])
     })
 })

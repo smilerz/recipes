@@ -16,7 +16,27 @@
             {{ $t('MealPlanShoppingNothing') }}
         </v-alert>
 
-        <v-expansion-panels v-else multiple variant="accordion" class="mt-3">
+        <template v-else>
+        <v-btn-toggle v-model="view" mandatory divided border density="comfortable" class="mt-3">
+            <v-btn value="merged" data-test="view-merged">{{ $t('MealPlanShoppingMerged') }}</v-btn>
+            <v-btn value="recipes" data-test="view-recipes">{{ $t('MealPlanShoppingByRecipe') }}</v-btn>
+        </v-btn-toggle>
+
+        <!-- one line per food and unit across the entries; a tick here is a tick on every row behind it, which the by-recipe view shows too -->
+        <v-list v-if="view === 'merged'" density="compact" class="mt-1">
+            <v-list-item v-for="line in mergedLines" :key="line['key']" data-test="merged-line">
+                <template #prepend>
+                    <v-checkbox-btn data-test="merged-include" color="success" :model-value="line.checked" :indeterminate="line.indeterminate"
+                                    :aria-label="line.food?.name" @update:model-value="setMergedLineChecked(line, !line.checked)"></v-checkbox-btn>
+                </template>
+                <v-list-item-title>
+                    {{ amountText(line) }}<template v-if="line.unit"> {{ line.unit.name }}</template> {{ line.food?.name }}
+                </v-list-item-title>
+                <v-list-item-subtitle>{{ line.sources.join(', ') }}</v-list-item-subtitle>
+            </v-list-item>
+        </v-list>
+
+        <v-expansion-panels v-show="view === 'recipes'" data-test="by-recipe" multiple variant="accordion" class="mt-3">
             <v-expansion-panel v-for="e in entries" :key="e.id!" eager data-test="mealplan-entry">
                 <v-expansion-panel-title>
                     <div class="d-flex align-center flex-grow-1 text-start">
@@ -28,10 +48,11 @@
                     </div>
                 </v-expansion-panel-title>
                 <v-expansion-panel-text eager>
-                    <recipe-shopping-preview :ref="(el: any) => rememberPreview(e.id!, el)" external-commit quiet :recipe="e.recipe!" :meal-plan="e" :host-lists="lists"></recipe-shopping-preview>
+                    <recipe-shopping-preview :ref="(el: any) => rememberPreview(e.id!, el)" external-commit quiet :recipe="e.recipe!" :meal-plan="e" :host-lists="lists" @vue:mounted="previewsMounted++"></recipe-shopping-preview>
                 </v-expansion-panel-text>
             </v-expansion-panel>
         </v-expansion-panels>
+        </template>
 
         <template #actions>
             <v-btn color="success" prepend-icon="$shopping" data-test="add-to-shopping" :disabled="!canAdd" :loading="adding" @click="addToShopping()">
@@ -53,6 +74,7 @@ import RecipeShoppingPreview from '@/components/display/RecipeShoppingPreview.vu
 import {ErrorMessageType, PreparedMessage, useMessageStore} from '@/stores/MessageStore'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {fetchAllPages} from '@/utils/paging_utils'
+import {mergeShoppingRows, setMergedLineChecked, type MergedLine} from '@/utils/mealplan_shopping'
 
 const props = defineProps({
     /** the first day of the week the dialog opens on */
@@ -72,10 +94,18 @@ const adding = ref(false)
 const included = reactive<Record<number, boolean>>({})
 const added = reactive(new Set<number>())
 const previews = new Map<number, InstanceType<typeof RecipeShoppingPreview> | null>()
+// the merged list reads the reviews' rows, so it is worked out again once they have mounted
+const previewsMounted = ref(0)
+const view = ref<'merged' | 'recipes'>('merged')
 
 const rememberPreview = (id: number, el: InstanceType<typeof RecipeShoppingPreview> | null) => { previews.set(id, el) }
 const toAdd = computed(() => entries.value.filter(e => included[e.id!] && !added.has(e.id!)))
 const canAdd = computed(() => toAdd.value.length > 0 && !loading.value && !adding.value)
+const mergedLines = computed(() => {
+    void previewsMounted.value
+    return mergeShoppingRows(toAdd.value.flatMap(e => previews.get(e.id!)?.rows ?? []))
+})
+const amountText = (line: MergedLine) => String(Number(line.amount.toFixed(2)))
 
 function week(start: Date): Date[] {
     return Array.from({length: 7}, (_, i) => DateTime.fromJSDate(start).plus({days: i}).toJSDate())

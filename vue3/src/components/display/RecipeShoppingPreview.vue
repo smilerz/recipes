@@ -465,7 +465,14 @@ function toggleEntry(entry: ShoppingDialogRecipeEntry) {
 }
 
 
-defineExpose({createShoppingListRecipe, loading})
+/**
+ * the lines it would add, as a host that reviews several recipes at once reads them: each with the amount scaled to the servings and the recipe
+ * it is for. The entry is the very row ticked here, so a tick written through it shows in this review and is what is committed.
+ */
+const rows = computed(() => visibleRecipes.value.flatMap(r => r.entries.filter(e => e.prepFor == undefined)
+    .map(entry => ({entry, amount: entry.amount * entryFactor(entry), source: r.recipe.name!}))))
+
+defineExpose({createShoppingListRecipe, loading, rows})
 </script>
 
 <style scoped>
