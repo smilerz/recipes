@@ -1,12 +1,9 @@
 <template>
     <!-- the head of the page: the tabs (or the selection bar in select mode), and under them the search and filter toolbar and the chips of the
          shopping tab, in one bar that follows the scroll. The embedded list (a meal plan's) has no tabs: only its selection bar is a head. -->
-    <page-header v-if="selectEnabled || props.mealPlanId == undefined" :title="$t('Shopping_list')" icon="$shopping" :expanded="descriptionOpen">
-        <template #description v-if="!selectEnabled && props.mealPlanId == undefined">
-            <div data-test="shopping-description">{{ $t('ShoppingHelp') }}</div>
-        </template>
+    <page-header v-if="selectEnabled || props.mealPlanId == undefined" :title="$t('Shopping_list')" icon="$shopping">
         <template #actions v-if="!selectEnabled && props.mealPlanId == undefined">
-            <page-header-actions info v-model:info-open="showDescription" :menu="headerMenu">
+            <page-header-actions :menu="headerMenu">
                 <shopping-undo-button></shopping-undo-button>
             </page-header-actions>
         </template>
@@ -649,13 +646,6 @@ function chooseSupermarket(ids: number[]) {
 function chooseLists(ids: number[]) {
     shoppingFilters.setFilter('lists', ids)
 }
-
-// the help is the info panel, open or closed as on every list (not while the select bar has the head)
-const showDescription = computed({
-    get: () => deviceSettings.general_showModelListDescription,
-    set: (val: boolean) => { deviceSettings.general_showModelListDescription = val },
-})
-const descriptionOpen = computed(() => !selectEnabled.value && showDescription.value)
 
 // everything that is not in the head or the list itself: tasks, then the supermarkets and the export
 const headerMenu = computed<PageMenuItem[]>(() => [

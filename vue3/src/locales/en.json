@@ -1398,7 +1398,6 @@
   "ApiAuthHelp": "Send a token as an Authorization header: the word Bearer, then the token.",
   "ApiChangesHelp": "The API can change between versions. Read the changelog to spot changes early.",
   "ApiWarning": "The API is made for developers. It can break things, so create a backup first.",
-  "ShoppingHelp": "Tap an item to check it off. The supermarket sets the order of the categories, the list limits what is shown.",
   "MarkOnHand": "I have these",
   "PrepNoFoodToStock": "{name} has no food to stock: link a food to the recipe first.",
   "OnShoppingList": "On the shopping list"
