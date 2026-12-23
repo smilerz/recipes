@@ -2,7 +2,7 @@
     <model-select v-if="!liveMode && !props.hostLists" model="ShoppingList" mode="tags" :hint="$t('LeaveEmptyForDefaultList')" v-model="selectedShoppingLists"></model-select>
     <!-- every related recipe has a Prep button: on the food's own line, or on a row of its own for a recipe a step embeds. Pressing it turns the
          row into the recipe's ingredients, in place; the button then says Shop (back to the shopping line) or Skip (nothing is added). -->
-    <prep-help v-if="relatedRecipes.length && !liveMode && madeRecipeIds === undefined" class="d-flex flex-wrap justify-end mt-1"></prep-help>
+    <prep-help v-if="relatedRecipes.length && !liveMode && madeRecipeIds === undefined && !props.hideHelp" class="d-flex flex-wrap justify-end mt-1"></prep-help>
     <v-expansion-panels variant="accordion" v-model="panel" class="mt-2">
         <v-expansion-panel v-for="r in panels" :key="r.recipe.id!" :value="r.recipe.id!">
             <v-expansion-panel-title>{{ r.recipe.name }}</v-expansion-panel-title>
@@ -82,6 +82,8 @@ const props = defineProps({
     mealPlan: {type: Object as PropType<MealPlan>, required: false},
     /** a host that reviews several recipes at once picks the shopping lists once for all of them: no picker of its own, these are used */
     hostLists: {type: Array as PropType<ShoppingList[]>, required: false, default: undefined},
+    /** the host explains the review once, so the preview leaves its help box out */
+    hideHelp: {type: Boolean, default: false},
     /** the host says one thing when it has added everything, so the preview does not */
     quiet: {type: Boolean, default: false},
     /** the host draws the Add button (in its footer) and calls `createShoppingListRecipe` */

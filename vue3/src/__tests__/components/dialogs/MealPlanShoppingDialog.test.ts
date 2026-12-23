@@ -22,7 +22,7 @@ const failing = new Set<number>()
 const rowsById = reactive<Record<number, any[]>>({})
 const PreviewStub = defineComponent({
     name: 'RecipeShoppingPreview',
-    props: {recipe: Object, mealPlan: Object, hostLists: Array, quiet: Boolean, externalCommit: Boolean},
+    props: {recipe: Object, mealPlan: Object, hostLists: Array, quiet: Boolean, externalCommit: Boolean, hideHelp: Boolean},
     setup(props, {expose}) {
         const id = (props.mealPlan as any).id as number
         given[id] = props
@@ -185,6 +185,36 @@ describe('MealPlanShoppingDialog: the merged view', () => {
     const withSoup = () => {
         apiMock.apiMealPlanList = vi.fn().mockResolvedValue({count: 2, results: [entry(1, 'Lasagna'), entry(2, 'Soup')]})
     }
+
+    it('writes the amount, the unit and the food apart on a merged line', async () => {
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+
+        expect(lines(w)[0].find('.v-list-item-title').text()).toMatch(/^3 cup flour/)
+    })
+
+    it('titles an entry by its recipe and puts the day, meal and servings in the subtitle', async () => {
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+
+        const title = w.find('[data-test="mealplan-entry"] [data-test="entry-title"]')
+        expect(title.text()).toBe('Lasagna')
+        const meta = w.find('[data-test="mealplan-entry"] [data-test="entry-meta"]').text()
+        expect(meta).toContain('Dinner')
+        expect(meta).toContain('4')
+        expect(meta).not.toContain('Lasagna')
+    })
+
+    it('keeps the help boxes out of the by-recipe reviews', async () => {
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+
+        expect(given[1].hideHelp).toBe(true)
+        expect(given[2].hideHelp).toBe(true)
+    })
 
     it('marks a merged food that is in the pantry or already on the shopping list', async () => {
         rowsById[1] = [row({...flour, inInventory: 'True', shopping: 'False'}, cup, 1, 'Lasagna'), row({...sugar, inInventory: 'False', shopping: 'True'}, cup, 2, 'Lasagna')]

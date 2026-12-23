@@ -30,7 +30,7 @@
                                     :aria-label="line.food?.name" @update:model-value="setMergedLineChecked(line, !line.checked)"></v-checkbox-btn>
                 </template>
                 <v-list-item-title>
-                    {{ amountText(line) }}<template v-if="line.unit"> {{ line.unit.name }}</template> {{ line.food?.name }}<food-status-cues :food="line.food as Food"></food-status-cues>
+                    {{ [amountText(line), line.unit?.name, line.food?.name].filter(Boolean).join(' ') }}<food-status-cues :food="line.food as Food"></food-status-cues>
                 </v-list-item-title>
                 <v-list-item-subtitle>{{ line.sources.join(', ') }}</v-list-item-subtitle>
             </v-list-item>
@@ -42,13 +42,16 @@
                     <div class="d-flex align-center flex-grow-1 text-start">
                         <v-checkbox-btn data-test="entry-include" class="flex-grow-0 flex-shrink-0" color="success" :model-value="included[e.id!]" :disabled="added.has(e.id!)"
                                         :aria-label="e.recipe!.name" @update:model-value="included[e.id!] = !!$event" @click.stop></v-checkbox-btn>
-                        <span class="flex-grow-1 me-2 text-start">{{ label(e) }}</span>
+                        <div class="flex-grow-1 me-2 text-start">
+                            <div data-test="entry-title">{{ e.recipe!.name }}</div>
+                            <div class="text-body-small text-medium-emphasis" data-test="entry-meta">{{ meta(e) }}</div>
+                        </div>
                         <v-chip v-if="added.has(e.id!)" size="small" color="success" variant="tonal" data-test="just-added">{{ $t('Added') }}</v-chip>
                         <v-chip v-else-if="e.shopping" size="small" variant="tonal" data-test="already-listed">{{ $t('OnShoppingList') }}</v-chip>
                     </div>
                 </v-expansion-panel-title>
                 <v-expansion-panel-text eager>
-                    <recipe-shopping-preview :ref="(el: any) => rememberPreview(e.id!, el)" external-commit quiet :recipe="e.recipe!" :meal-plan="e" :host-lists="lists" @vue:mounted="previewsMounted++"></recipe-shopping-preview>
+                    <recipe-shopping-preview :ref="(el: any) => rememberPreview(e.id!, el)" external-commit quiet :recipe="e.recipe!" :meal-plan="e" :host-lists="lists" hide-help @vue:mounted="previewsMounted++"></recipe-shopping-preview>
                 </v-expansion-panel-text>
             </v-expansion-panel>
         </v-expansion-panels>
@@ -140,10 +143,10 @@ watch(range, async days => {
     }
 }, {immediate: true})
 
-function label(e: MealPlan): string {
+function meta(e: MealPlan): string {
     const from = e.fromDate as unknown
     const day = from instanceof Date ? DateTime.fromJSDate(from) : DateTime.fromISO(String(from))
-    return [day.toLocaleString({weekday: 'short', month: 'numeric', day: 'numeric'}), e.mealType?.name, e.recipe!.name, `${t('Servings')}: ${e.servings}`].filter(Boolean).join(' · ')
+    return [day.toLocaleString({weekday: 'short', month: 'numeric', day: 'numeric'}), e.mealType?.name, `${t('Servings')}: ${e.servings}`].filter(Boolean).join(' · ')
 }
 
 /** each included entry is committed on its own, in turn; one that fails keeps the dialog open and the ones before it stay added */
