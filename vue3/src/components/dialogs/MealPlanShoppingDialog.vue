@@ -3,7 +3,7 @@
         <date-input :label="$t('Date')"
                     multiple="range"
                     v-model="range"
-                    :first-day-of-week="useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek"
+                    :first-day-of-week="resolveStartingDay(useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek)"
                     :show-week="useUserPreferenceStore().deviceSettings.mealplan_displayWeekNumbers"
                     prepend-icon=""
                     prepend-inner-icon="$calendar"
@@ -18,7 +18,7 @@
 
         <template v-else>
         <v-btn-toggle v-model="view" mandatory divided border density="comfortable" class="mt-3">
-            <v-btn value="merged" data-test="view-merged">{{ $t('MealPlanShoppingMerged') }}</v-btn>
+            <v-btn value="merged" data-test="view-food">{{ $t('MealPlanShoppingByFood') }}</v-btn>
             <v-btn value="recipes" data-test="view-recipes">{{ $t('MealPlanShoppingByRecipe') }}</v-btn>
         </v-btn-toggle>
 
@@ -63,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import {resolveStartingDay} from '@/utils/mealplan_agenda'
 import {computed, reactive, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {DateTime} from 'luxon'
@@ -76,10 +77,6 @@ import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {fetchAllPages} from '@/utils/paging_utils'
 import {mergeShoppingRows, setMergedLineChecked, type MergedLine} from '@/utils/mealplan_shopping'
 
-const props = defineProps({
-    /** the first day of the week the dialog opens on */
-    startDate: {type: Date, required: false},
-})
 const {t} = useI18n()
 const emit = defineEmits(['created'])
 const dialog = defineModel<boolean>({default: false})
@@ -114,7 +111,7 @@ function week(start: Date): Date[] {
 watch(dialog, opened => {
     if (!opened) return
     added.clear()
-    range.value = week(props.startDate ?? new Date())
+    range.value = week(DateTime.now().minus({days: 1}).startOf('day').toJSDate())
 }, {immediate: true})
 
 let request = 0

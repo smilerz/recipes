@@ -22,7 +22,7 @@ vi.mock('@vueuse/core', async (imp) => {
 vi.mock('@vueuse/router', () => ({useRouteQuery: () => ({value: false})}))
 vi.mock('vue-router', () => ({useRouter: () => ({push: vi.fn(), replace: vi.fn()}), useRoute: () => ({query: {}})}))
 vi.mock('vue-simple-calendar', () => ({
-    CalendarView: {template: '<div class="stub-calendar"><slot name="header" :headerProps="{}" /></div>'},
+    CalendarView: {props: ['startingDayOfWeek'], template: '<div class="stub-calendar" :data-first-day="startingDayOfWeek"><slot name="header" :headerProps="{}" /></div>'},
     CalendarViewHeader: {template: '<div />'},
 }))
 
@@ -30,10 +30,11 @@ import MealPlanView from '@/components/display/MealPlanView.vue'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {useMealPlanStore} from '@/stores/MealPlanStore'
 
-function mountView(view?: 'auto' | 'list' | 'calendar') {
+function mountView(view?: 'auto' | 'list' | 'calendar', settings: Record<string, unknown> = {}) {
     const pinia = createPinia()
     setActivePinia(pinia)
     if (view) (useUserPreferenceStore().deviceSettings as any).mealplan_view = view
+    Object.assign(useUserPreferenceStore().deviceSettings, settings)
     // Vuetify reads the window width when it is created: 500 is a phone (md breakpoint), 1400 a desktop
     window.innerWidth = display.mobile ? 500 : 1400
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {List: 'List', Calendar: 'Calendar', Settings: 'Settings'}}, missingWarn: false, fallbackWarn: false})
@@ -44,8 +45,8 @@ function mountView(view?: 'auto' | 'list' | 'calendar') {
             stubs: {
                 MealPlanCalendarHeader: {template: '<div class="stub-calendar-header"><div class="slot-start"><slot name="actions" /></div><div class="slot-end"><slot name="end-actions" /></div></div>'},
                 MealPlanShoppingDialog: {
-                    props: ['modelValue', 'startDate'],
-                    template: '<div class="stub-shopping" :data-open="String(modelValue)" :data-start="startDate?.getDate()" />',
+                    props: ['modelValue'],
+                    template: '<div class="stub-shopping" :data-open="String(modelValue)" />',
                 },
                 MealPlanSettingsDrawer: {
                     props: ['modelValue', 'showingCalendar'],
@@ -179,7 +180,7 @@ describe('MealPlanView', () => {
     it.each([
         ['the day list', true],
         ['the calendar', false],
-    ])('has a shopping button beside the gear in %s that opens the meal plan shopping dialog on the day shown', async (_name, mobile) => {
+    ])('has a shopping button beside the gear in %s that opens the meal plan shopping dialog', async (_name, mobile) => {
         display.mobile = mobile
         const w = mountView()
         await flushPromises()
@@ -190,7 +191,22 @@ describe('MealPlanView', () => {
         await flushPromises()
 
         expect(w.find('.stub-shopping').attributes('data-open')).toBe('true')
-        expect(w.find('.stub-shopping').attributes('data-start')).toBe(String(new Date().getDate()))
+    })
+
+    it.each([
+        [-1, new Date(2026, 11, 23, 9, 0), '2'],  // yesterday: today is a Wednesday, so the week starts on Tuesday (2)
+        [0, new Date(2026, 11, 23, 9, 0), '0'],   // a weekday chosen stays
+    ])('hands the calendar the weekday its week starts on (setting %s)', async (setting, now, expected) => {
+        vi.useFakeTimers({toFake: ['Date']})
+        vi.setSystemTime(now)
+        try {
+            display.mobile = false
+            const w = mountView(undefined, {mealplan_startingDayOfWeek: setting})
+            await flushPromises()
+            expect(w.find('.stub-calendar').attributes('data-first-day')).toBe(expected)
+        } finally {
+            vi.useRealTimers()
+        }
     })
 
     it('opens the new entry dialog for the day whose add button was tapped', async () => {

@@ -43,7 +43,7 @@ const entry = (id: number, name: string | null, extra: Record<string, any> = {})
 })
 
 function mountIt(extra: Record<string, any> = {}) {
-    return mountPage(MealPlanShoppingDialog, {props: {modelValue: true, startDate: new Date(2026, 11, 22), ...extra}, global: {stubs: STUBS}})
+    return mountPage(MealPlanShoppingDialog, {props: {modelValue: true, ...extra}, global: {stubs: STUBS}})
 }
 const text = (w: ReturnType<typeof mountIt>) => w.text()
 const add = async (w: ReturnType<typeof mountIt>) => {
@@ -62,11 +62,17 @@ beforeEach(() => {
 })
 
 describe('MealPlanShoppingDialog: what it lists', () => {
-    it('asks for the week from the start date, as dates (a range of seven days)', async () => {
-        mountIt()
-        await flushPromises()
+    it('asks for one week starting yesterday, as dates', async () => {
+        vi.useFakeTimers({toFake: ['Date']})
+        vi.setSystemTime(new Date(2026, 11, 30, 15, 0))
+        try {
+            mountIt()
+            await flushPromises()
 
-        expect(apiMock.apiMealPlanList).toHaveBeenCalledWith(expect.objectContaining({fromDate: '2026-12-22', toDate: '2026-12-28'}))
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledWith(expect.objectContaining({fromDate: '2026-12-29', toDate: '2027-01-04'}))
+        } finally {
+            vi.useRealTimers()
+        }
     })
 
     it('shows a panel for each entry with a recipe, and none for a note', async () => {
@@ -213,7 +219,7 @@ describe('MealPlanShoppingDialog: the merged view', () => {
         expect(rowsById[1][1].entry.checked).toBe(true)
     })
 
-    it('shows the by-recipe panels instead when asked, and the merged list again after', async () => {
+    it('shows the by-recipe panels instead when asked, and the by-food list again after', async () => {
         const w = mountIt()
         await flushPromises()
         expect(w.get('[data-test="by-recipe"]').attributes('style') ?? '').toContain('display: none')
@@ -222,7 +228,7 @@ describe('MealPlanShoppingDialog: the merged view', () => {
         expect(w.get('[data-test="by-recipe"]').attributes('style') ?? '').not.toContain('display: none')
         expect(lines(w)).toHaveLength(0)
 
-        await w.get('[data-test="view-merged"]').trigger('click')
+        await w.get('[data-test="view-food"]').trigger('click')
         expect(w.get('[data-test="by-recipe"]').attributes('style') ?? '').toContain('display: none')
         expect(lines(w).length).toBeGreaterThan(0)
     })

@@ -24,7 +24,7 @@
                     @dropOnDate="dropCalendarItemOnDate"
                     :display-period-uom="useUserPreferenceStore().deviceSettings.mealplan_displayPeriod"
                     :display-period-count="useUserPreferenceStore().deviceSettings.mealplan_displayPeriodCount"
-                    :starting-day-of-week="useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek"
+                    :starting-day-of-week="resolveStartingDay(useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek)"
                     :display-week-numbers="useUserPreferenceStore().deviceSettings.mealplan_displayWeekNumbers"
                     :current-period-label="$t('Today')"
                     @click-date="(date : Date, calendarItems: any[], windowEvent: any) => { newPlanDialogDefaultItem.fromDate = date; newPlanDialogDefaultItem.toDate = date; newPlanDialog = true }">
@@ -54,7 +54,7 @@
             </v-card>
 
             <meal-plan-settings-drawer v-model="settingsDrawer" :showing-calendar="!showList"></meal-plan-settings-drawer>
-            <meal-plan-shopping-dialog v-model="shoppingDialog" :start-date="calendarDate"></meal-plan-shopping-dialog>
+            <meal-plan-shopping-dialog v-model="shoppingDialog"></meal-plan-shopping-dialog>
 
             <model-edit-dialog model="MealPlan" v-model="newPlanDialog" :itemDefaults="newPlanDialogDefaultItem" :close-after-create="false"
                                @create="(arg: any) => useMealPlanStore().plans.set(arg.id, arg)"></model-edit-dialog>
@@ -67,6 +67,7 @@
 
 
 <script setup lang="ts">
+import {resolveStartingDay} from '@/utils/mealplan_agenda'
 import {CalendarView, CalendarViewHeader, type ICalendarItem} from "vue-simple-calendar"
 import "vue-simple-calendar/dist/vue-simple-calendar.css"
 import "vue-simple-calendar/dist/css/default.css"
