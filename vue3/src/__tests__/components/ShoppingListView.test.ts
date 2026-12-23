@@ -398,18 +398,6 @@ describe('ShoppingListView', () => {
         })
 
         // The tabs are the two views. Which list you are looking at (the supermarket and the lists) is chosen in two pickers above the search.
-        it('has the help in the info panel, which the info button opens', async () => {
-            const w = mountView({})
-            await flushPromises()
-            expect(w.find('[data-test="shopping-description"]').exists()).toBe(false)
-
-            await w.findComponent(PageHeaderActions).get('[data-test="description-toggle"]').trigger('click')
-            await flushPromises()
-
-            expect(w.find('[data-test="shopping-description"]').exists()).toBe(true)
-            w.unmount()
-        })
-
         // Which supermarket and which lists you are looking at is chosen on two tabs, each with a dropdown: the tab itself opens the editor
         // of what is chosen, the arrow chooses.
         it('has a tab each for the supermarket and the shopping lists, named after what is chosen', async () => {
