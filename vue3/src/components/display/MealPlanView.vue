@@ -10,6 +10,7 @@
                         <meal-plan-view-toggle :showing-list="true" @select="(view: string) => setView(view === 'list')"></meal-plan-view-toggle>
                     </template>
                     <template #toolbar-end>
+                        <v-btn icon="$shopping" variant="text" :aria-label="$t('MealPlanShoppingTitle')" :title="$t('MealPlanShoppingTitle')" data-test="mealplan-shopping" @click="shoppingDialog = true"></v-btn>
                         <v-btn icon="$settings" variant="text" :aria-label="$t('Settings')" :title="$t('Settings')" data-test="mealplan-settings" @click="settingsDrawer = true"></v-btn>
                     </template>
                 </meal-plan-agenda-list>
@@ -23,7 +24,7 @@
                     @dropOnDate="dropCalendarItemOnDate"
                     :display-period-uom="useUserPreferenceStore().deviceSettings.mealplan_displayPeriod"
                     :display-period-count="useUserPreferenceStore().deviceSettings.mealplan_displayPeriodCount"
-                    :starting-day-of-week="useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek"
+                    :starting-day-of-week="resolveStartingDay(useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek)"
                     :display-week-numbers="useUserPreferenceStore().deviceSettings.mealplan_displayWeekNumbers"
                     :current-period-label="$t('Today')"
                     @click-date="(date : Date, calendarItems: any[], windowEvent: any) => { newPlanDialogDefaultItem.fromDate = date; newPlanDialogDefaultItem.toDate = date; newPlanDialog = true }">
@@ -34,6 +35,7 @@
                                 <meal-plan-view-toggle :showing-list="false" @select="(view: string) => setView(view === 'list')"></meal-plan-view-toggle>
                             </template>
                             <template #end-actions>
+                                <v-btn icon="$shopping" variant="text" :aria-label="$t('MealPlanShoppingTitle')" :title="$t('MealPlanShoppingTitle')" data-test="mealplan-shopping" @click="shoppingDialog = true"></v-btn>
                                 <v-btn icon="$settings" variant="text" :aria-label="$t('Settings')" :title="$t('Settings')" data-test="mealplan-settings" @click="settingsDrawer = true"></v-btn>
                             </template>
                         </meal-plan-calendar-header>
@@ -52,6 +54,7 @@
             </v-card>
 
             <meal-plan-settings-drawer v-model="settingsDrawer" :showing-calendar="!showList"></meal-plan-settings-drawer>
+            <meal-plan-shopping-dialog v-model="shoppingDialog"></meal-plan-shopping-dialog>
 
             <model-edit-dialog model="MealPlan" v-model="newPlanDialog" :itemDefaults="newPlanDialogDefaultItem" :close-after-create="false"
                                @create="(arg: any) => useMealPlanStore().plans.set(arg.id, arg)"></model-edit-dialog>
@@ -64,6 +67,7 @@
 
 
 <script setup lang="ts">
+import {resolveStartingDay} from '@/utils/mealplan_agenda'
 import {CalendarView, CalendarViewHeader, type ICalendarItem} from "vue-simple-calendar"
 import "vue-simple-calendar/dist/vue-simple-calendar.css"
 import "vue-simple-calendar/dist/css/default.css"
@@ -81,6 +85,7 @@ import MealPlanCalendarHeader from "@/components/display/MealPlanCalendarHeader.
 import MealPlanAgendaList from "@/components/display/MealPlanAgendaList.vue";
 import MealPlanViewToggle from "@/components/display/MealPlanViewToggle.vue";
 import MealPlanSettingsDrawer from "@/components/display/MealPlanSettingsDrawer.vue";
+import MealPlanShoppingDialog from "@/components/dialogs/MealPlanShoppingDialog.vue";
 import {useI18n} from "vue-i18n";
 
 const {lgAndUp, mobile} = useDisplay()
@@ -94,6 +99,7 @@ const newPlanDialog = ref(false)
 const newPlanDialogDefaultItem = ref({} as MealPlan)
 
 const settingsDrawer = ref(false)
+const shoppingDialog = ref(false)
 
 const editPlanDialog = ref(false)
 const editingPlan = ref<MealPlan | null>(null)

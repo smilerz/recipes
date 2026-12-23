@@ -46,7 +46,7 @@
                                             <date-input
                                                 v-model="dateRangeValue"
                                                 @update:modelValue="updateDate()"
-                                                :first-day-of-week="useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek"
+                                                :first-day-of-week="resolveStartingDay(useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek)"
                                                 :show-week="useUserPreferenceStore().deviceSettings.mealplan_displayWeekNumbers"
                                                 :label="$t('Date')"
                                                 multiple="range"
@@ -121,6 +121,7 @@
 </template>
 
 <script setup lang="ts">
+import {resolveStartingDay} from '@/utils/mealplan_agenda'
 import StateBlock from "@/components/common/StateBlock.vue";
 
 import {nextTick, onMounted, PropType, ref, toRaw, watch} from "vue";

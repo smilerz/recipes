@@ -80,6 +80,7 @@ function mountView(props: Record<string, any> = {}) {
                 ModelEditDialog: {template: '<div class="stub-model-edit-dialog"/>'},
                 ShoppingExportDialog: {template: '<div class="stub-shopping-export-dialog"/>'},
                 StockUpDialog: {template: '<div class="stub-stock-up-dialog"/>'},
+                MealPlanShoppingDialog: {props: ['modelValue'], template: '<div class="stub-mealplan-shopping" :data-open="String(!!modelValue)"/>'},
                 AddToShoppingDialog: {template: '<div class="stub-add-to-shopping-dialog"/>'},
                 ShoppingListSelectChip: {template: '<div class="stub-shopping-list-select-chip"/>'},
                 CategorySelectChip: {template: '<div class="stub-category-select-chip"/>'},
@@ -355,6 +356,21 @@ describe('ShoppingListView', () => {
             expect(w.find('.v-tabs').text()).not.toContain('Stock')
             expect(w.findComponent(PageHeaderActions).props('create')).toBeFalsy()
 
+            w.unmount()
+        })
+
+        it('has a menu item that opens the meal plan shopping dialog', async () => {
+            const w = mountView({})
+            await flushPromises()
+            expect(w.get('.stub-mealplan-shopping').attributes('data-open')).toBe('false')
+
+            const menu = w.findComponent(PageHeaderActions).props('menu') as any[]
+            const entry = menu.find(m => m['key'] === 'mealplan')
+            expect(entry).toBeDefined()
+            entry.action()
+            await flushPromises()
+
+            expect(w.get('.stub-mealplan-shopping').attributes('data-open')).toBe('true')
             w.unmount()
         })
 

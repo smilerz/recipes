@@ -101,6 +101,9 @@ describe('UserPreferenceStore', () => {
             const store = useUserPreferenceStore()
             expect(store.deviceSettings.shopping_show_checked_entries).toBe(false)
             expect(store.deviceSettings.mealplan_displayPeriod).toBe('week')
+            // the meal plan opens on one week that starts yesterday
+            expect(store.deviceSettings.mealplan_displayPeriodCount).toBe(1)
+            expect(store.deviceSettings.mealplan_startingDayOfWeek).toBe(-1)
             expect(store.deviceSettings.search_itemsPerPage).toBe(50)
         })
 
