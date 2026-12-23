@@ -187,6 +187,10 @@ describe('MealPlanShoppingDialog: the merged view', () => {
         rowsById[2] = [row(flour, cup, 2, 'Soup')]
     })
     const lines = (w: ReturnType<typeof mountIt>) => w.findAll('[data-test="merged-line"]')
+    const openPrep = async (w: ReturnType<typeof mountIt>) => {
+        await w.get('[data-test="view-prep"]').trigger('click')
+        await flushPromises()
+    }
     const withSoup = () => {
         apiMock.apiMealPlanList = vi.fn().mockResolvedValue({count: 2, results: [entry(1, 'Lasagna'), entry(2, 'Soup')]})
     }
@@ -221,12 +225,13 @@ describe('MealPlanShoppingDialog: the merged view', () => {
         expect(given[2].hideHelp).toBe(true)
     })
 
-    it('lists each sub-recipe once under the merged foods, with the recipes it is for', async () => {
+    it('lists each sub-recipe once on the Prep tab, with the recipes it is for', async () => {
         prepById[1] = [{recipe: {id: 90, name: 'Simple syrup'}, kind: 'food', on: false, locked: false}]
         prepById[2] = [{recipe: {id: 90, name: 'Simple syrup'}, kind: 'food', on: false, locked: false}, {recipe: {id: 91, name: 'Pesto'}, kind: 'embedded', on: false, locked: false}]
         withSoup()
         const w = mountIt()
         await flushPromises()
+        await openPrep(w)
 
         const prep = w.findAll('[data-test="prep-line"]')
         expect(prep).toHaveLength(2)
@@ -246,6 +251,7 @@ describe('MealPlanShoppingDialog: the merged view', () => {
         withSoup()
         const w = mountIt()
         await flushPromises()
+        await openPrep(w)
 
         const prep = w.findAll('[data-test="prep-line"]')
         expect(prep[0].find('[data-test="cue-pantry"]').exists()).toBe(true)
@@ -254,23 +260,40 @@ describe('MealPlanShoppingDialog: the merged view', () => {
         expect(prep[2].find('[data-test="cue-pantry"]').exists()).toBe(false)
     })
 
+    it('keeps the sub-recipes on their own Prep tab, out of the food and recipe views', async () => {
+        prepById[1] = [{recipe: {id: 90, name: 'Simple syrup'}, kind: 'embedded', on: false, locked: false}]
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+        expect(w.find('[data-test="prep-line"]').exists()).toBe(false)
+
+        await w.get('[data-test="view-recipes"]').trigger('click')
+        await flushPromises()
+        expect(w.find('[data-test="prep-line"]').exists()).toBe(false)
+
+        await openPrep(w)
+        expect(w.find('[data-test="prep-line"]').exists()).toBe(true)
+        expect(w.find('[data-test="merged-line"]').exists()).toBe(false)
+    })
+
     it('answers the make question for every entry that offers the sub-recipe', async () => {
         prepById[1] = [{recipe: {id: 90, name: 'Simple syrup'}, kind: 'food', on: false, locked: false}]
         prepById[2] = [{recipe: {id: 90, name: 'Simple syrup'}, kind: 'food', on: false, locked: false}]
         withSoup()
         const w = mountIt()
         await flushPromises()
+        await openPrep(w)
 
         await w.get('[data-test="prep-line"] button').trigger('click')
         expect(makes).toEqual([[1, 90, true], [2, 90, true]])
     })
 
-    it('shows no prep section when no dish has a sub-recipe', async () => {
+    it('has the Prep tab disabled when no dish has a sub-recipe', async () => {
         withSoup()
         const w = mountIt()
         await flushPromises()
 
-        expect(w.find('[data-test="prep-line"]').exists()).toBe(false)
+        expect(w.get('[data-test="view-prep"]').attributes('disabled')).toBeDefined()
     })
 
     it('marks a merged food that is in the pantry or already on the shopping list', async () => {

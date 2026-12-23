@@ -20,6 +20,7 @@
         <v-btn-toggle v-model="view" mandatory divided border density="comfortable" class="mt-3">
             <v-btn value="merged" data-test="view-food">{{ $t('MealPlanShoppingByFood') }}</v-btn>
             <v-btn value="recipes" data-test="view-recipes">{{ $t('MealPlanShoppingByRecipe') }}</v-btn>
+            <v-btn value="prep" data-test="view-prep" :disabled="!prepLines.length">{{ $t('PrepSection') }}</v-btn>
         </v-btn-toggle>
 
         <!-- one line per food and unit across the entries; a tick here is a tick on every row behind it, which the by-recipe view shows too -->
@@ -35,21 +36,6 @@
                 <v-list-item-subtitle>{{ line.sources.join(', ') }}</v-list-item-subtitle>
             </v-list-item>
         </v-list>
-
-        <!-- the sub-recipes the planned dishes could be made with, once each, with the dishes they are for: one answer applies to every dish that offers it -->
-        <template v-if="view === 'merged' && prepLines.length">
-            <div class="text-title-small mt-4" data-test="prep-section">{{ $t('PrepSection') }}</div>
-            <v-list density="compact">
-                <v-list-item v-for="p in prepLines" :key="p.recipe.id!" data-test="prep-line">
-                    <v-list-item-title>{{ p.recipe.name }}<food-status-cues :food="p.food as Food"></food-status-cues></v-list-item-title>
-                    <v-list-item-subtitle>{{ $t('PrepFor') }} {{ p.forNames.join(', ') }}</v-list-item-subtitle>
-                    <template #append>
-                        <span v-if="p.locked" class="text-body-small text-medium-emphasis me-2">{{ $t('AlreadyPlanned') }}</span>
-                        <prep-toggle-button :model-value="p.on" :kind="p.kind" :name="p.recipe.name" :disabled="p.locked" @update:model-value="setPrep(p, $event)"></prep-toggle-button>
-                    </template>
-                </v-list-item>
-            </v-list>
-        </template>
 
         <v-expansion-panels v-show="view === 'recipes'" data-test="by-recipe" multiple variant="accordion" class="mt-3">
             <v-expansion-panel v-for="e in entries" :key="e.id!" eager data-test="mealplan-entry">
@@ -70,6 +56,20 @@
                 </v-expansion-panel-text>
             </v-expansion-panel>
         </v-expansion-panels>
+
+        <!-- the sub-recipes the planned dishes could be made with, once each, with the dishes they are for: one answer applies to every dish that offers it -->
+        <template v-if="view === 'prep'">
+            <v-list density="compact" class="mt-1" data-test="prep-section">
+                <v-list-item v-for="p in prepLines" :key="p.recipe.id!" data-test="prep-line">
+                    <v-list-item-title>{{ p.recipe.name }}<food-status-cues :food="p.food as Food"></food-status-cues></v-list-item-title>
+                    <v-list-item-subtitle>{{ $t('PrepFor') }} {{ p.forNames.join(', ') }}</v-list-item-subtitle>
+                    <template #append>
+                        <span v-if="p.locked" class="text-body-small text-medium-emphasis me-2">{{ $t('AlreadyPlanned') }}</span>
+                        <prep-toggle-button :model-value="p.on" :kind="p.kind" :name="p.recipe.name" :disabled="p.locked" @update:model-value="setPrep(p, $event)"></prep-toggle-button>
+                    </template>
+                </v-list-item>
+            </v-list>
+        </template>
         </template>
 
         <template #actions>
@@ -113,7 +113,7 @@ const added = reactive(new Set<number>())
 const previews = new Map<number, InstanceType<typeof RecipeShoppingPreview> | null>()
 // the merged list reads the reviews' rows, so it is worked out again once they have mounted
 const previewsMounted = ref(0)
-const view = ref<'merged' | 'recipes'>('merged')
+const view = ref<'merged' | 'recipes' | 'prep'>('merged')
 
 const rememberPreview = (id: number, el: InstanceType<typeof RecipeShoppingPreview> | null) => { previews.set(id, el) }
 const toAdd = computed(() => entries.value.filter(e => included[e.id!] && !added.has(e.id!)))
@@ -136,6 +136,8 @@ const prepLines = computed(() => {
     }))
     return [...lines.values()]
 })
+// the Prep tab goes when nothing offers a sub-recipe any more (the entries were unticked): the view falls back to the foods
+watch(prepLines, lines => { if (!lines.length && view.value === 'prep') view.value = 'merged' })
 const setPrep = (line: {recipe: Recipe, entryIds: number[]}, make: boolean) => line.entryIds.forEach(id => previews.get(id)?.setMake(line.recipe.id!, make))
 const amountText = (line: MergedLine) => String(Number(line.amount.toFixed(2)))
 
