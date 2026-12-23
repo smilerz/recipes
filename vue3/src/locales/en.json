@@ -91,6 +91,7 @@
   "PlanPrep": "Plan it",
   "MissingFoods": "Missing: {names}",
   "PrepSection": "Prep",
+  "PrepFor": "For",
   "ServingsCount": "{n} serving | {n} servings",
   "Shop": "Shop",
   "ShopForName": "Shop for {name} instead",

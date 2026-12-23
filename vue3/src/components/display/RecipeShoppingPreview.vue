@@ -461,7 +461,14 @@ function toggleEntry(entry: ShoppingDialogRecipeEntry) {
 const rows = computed(() => visibleRecipes.value.flatMap(r => r.entries.filter(e => e.prepFor == undefined)
     .map(entry => ({entry, amount: entry.amount * entryFactor(entry), source: r.recipe.name!}))))
 
-defineExpose({createShoppingListRecipe, loading, rows})
+/** the sub-recipes this dish could be made with, as the dish's panel offers them: on (made), locked (already planned), and what kind of line they have */
+const prepRows = computed(() => {
+    const seen = new Map<number, RecipeRow>()
+    panels.value.flatMap(p => p.items).forEach(item => { if (item.row && !seen.has(item.row.recipe.id!)) seen.set(item.row.recipe.id!, item.row) })
+    return [...seen.values()].map(({recipe, kind, on, locked}) => ({recipe, kind, on, locked}))
+})
+
+defineExpose({createShoppingListRecipe, loading, rows, prepRows, setMake})
 </script>
 
 <style scoped>

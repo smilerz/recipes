@@ -36,6 +36,21 @@
             </v-list-item>
         </v-list>
 
+        <!-- the sub-recipes the planned dishes could be made with, once each, with the dishes they are for: one answer applies to every dish that offers it -->
+        <template v-if="view === 'merged' && prepLines.length">
+            <div class="text-title-small mt-4" data-test="prep-section">{{ $t('PrepSection') }}</div>
+            <v-list density="compact">
+                <v-list-item v-for="p in prepLines" :key="p.recipe.id!" data-test="prep-line">
+                    <v-list-item-title>{{ p.recipe.name }}</v-list-item-title>
+                    <v-list-item-subtitle>{{ $t('PrepFor') }} {{ p.forNames.join(', ') }}</v-list-item-subtitle>
+                    <template #append>
+                        <span v-if="p.locked" class="text-body-small text-medium-emphasis me-2">{{ $t('AlreadyPlanned') }}</span>
+                        <prep-toggle-button :model-value="p.on" :kind="p.kind" :name="p.recipe.name" :disabled="p.locked" @update:model-value="setPrep(p, $event)"></prep-toggle-button>
+                    </template>
+                </v-list-item>
+            </v-list>
+        </template>
+
         <v-expansion-panels v-show="view === 'recipes'" data-test="by-recipe" multiple variant="accordion" class="mt-3">
             <v-expansion-panel v-for="e in entries" :key="e.id!" eager data-test="mealplan-entry">
                 <v-expansion-panel-title>
@@ -70,12 +85,13 @@ import {resolveStartingDay} from '@/utils/mealplan_agenda'
 import {computed, reactive, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {DateTime} from 'luxon'
-import {ApiApi, Food, MealPlan, ShoppingList} from '@/openapi'
+import {ApiApi, Food, MealPlan, Recipe, ShoppingList} from '@/openapi'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import DateInput from '@/components/inputs/DateInput.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 import RecipeShoppingPreview from '@/components/display/RecipeShoppingPreview.vue'
 import FoodStatusCues from '@/components/display/FoodStatusCues.vue'
+import PrepToggleButton from '@/components/display/PrepToggleButton.vue'
 import {ErrorMessageType, PreparedMessage, useMessageStore} from '@/stores/MessageStore'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {fetchAllPages} from '@/utils/paging_utils'
@@ -106,6 +122,21 @@ const mergedLines = computed(() => {
     void previewsMounted.value
     return mergeShoppingRows(toAdd.value.flatMap(e => previews.get(e.id!)?.rows ?? []))
 })
+/** each sub-recipe the planned dishes offer, once, with the dishes it is for (in plan order) and whether it is made or already planned for all of them */
+const prepLines = computed(() => {
+    void previewsMounted.value
+    const lines = new Map<number, {recipe: Recipe, kind: 'food' | 'embedded', forNames: string[], entryIds: number[], on: boolean, locked: boolean}>()
+    toAdd.value.forEach(e => (previews.get(e.id!)?.prepRows ?? []).forEach(row => {
+        const line = lines.get(row.recipe.id!) ?? {recipe: row.recipe, kind: row.kind, forNames: [], entryIds: [], on: true, locked: true}
+        if (!line.forNames.includes(e.recipe!.name!)) line.forNames.push(e.recipe!.name!)
+        line.entryIds.push(e.id!)
+        line.on = line.on && row.on
+        line.locked = line.locked && row.locked
+        lines.set(row.recipe.id!, line)
+    }))
+    return [...lines.values()]
+})
+const setPrep = (line: {recipe: Recipe, entryIds: number[]}, make: boolean) => line.entryIds.forEach(id => previews.get(id)?.setMake(line.recipe.id!, make))
 const amountText = (line: MergedLine) => String(Number(line.amount.toFixed(2)))
 
 function week(start: Date): Date[] {

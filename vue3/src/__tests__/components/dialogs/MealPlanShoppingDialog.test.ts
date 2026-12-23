@@ -20,13 +20,16 @@ const given: Record<number, any> = {}
 const failing = new Set<number>()
 // what each review would add, by meal plan entry: reactive, like the real review's rows, so a tick written through one shows in the other view
 const rowsById = reactive<Record<number, any[]>>({})
+// the sub-recipes each review offers to make, by meal plan entry, and the answers it was given
+const prepById = reactive<Record<number, any[]>>({})
+const makes: Array<[number, number, boolean]> = []
 const PreviewStub = defineComponent({
     name: 'RecipeShoppingPreview',
     props: {recipe: Object, mealPlan: Object, hostLists: Array, quiet: Boolean, externalCommit: Boolean, hideHelp: Boolean},
     setup(props, {expose}) {
         const id = (props.mealPlan as any).id as number
         given[id] = props
-        expose({loading: false, rows: computed(() => rowsById[id] ?? []), createShoppingListRecipe: async () => { commits.push(id); return !failing.has(id) }})
+        expose({loading: false, rows: computed(() => rowsById[id] ?? []), prepRows: computed(() => prepById[id] ?? []), setMake: (recipeId: number, make: boolean) => { makes.push([id, recipeId, make]) }, createShoppingListRecipe: async () => { commits.push(id); return !failing.has(id) }})
         return () => h('div', {class: 'stub-preview'})
     },
 })
@@ -57,6 +60,8 @@ beforeEach(() => {
     failing.clear()
     for (const k of Object.keys(given)) delete given[Number(k)]
     for (const k of Object.keys(rowsById)) delete rowsById[Number(k)]
+    for (const k of Object.keys(prepById)) delete prepById[Number(k)]
+    makes.length = 0
     addPreparedMessage.mockClear(); addError.mockClear()
     apiMock.apiMealPlanList = vi.fn().mockResolvedValue({count: 3, results: [entry(1, 'Lasagna'), entry(2, 'Soup', {shopping: true}), entry(3, null, {title: 'Leftovers'})]})
 })
@@ -214,6 +219,41 @@ describe('MealPlanShoppingDialog: the merged view', () => {
 
         expect(given[1].hideHelp).toBe(true)
         expect(given[2].hideHelp).toBe(true)
+    })
+
+    it('lists each sub-recipe once under the merged foods, with the recipes it is for', async () => {
+        prepById[1] = [{recipe: {id: 90, name: 'Simple syrup'}, kind: 'food', on: false, locked: false}]
+        prepById[2] = [{recipe: {id: 90, name: 'Simple syrup'}, kind: 'food', on: false, locked: false}, {recipe: {id: 91, name: 'Pesto'}, kind: 'embedded', on: false, locked: false}]
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+
+        const prep = w.findAll('[data-test="prep-line"]')
+        expect(prep).toHaveLength(2)
+        expect(prep[0].text()).toContain('Simple syrup')
+        expect(prep[0].text()).toContain('Lasagna')
+        expect(prep[0].text()).toContain('Soup')
+        expect(prep[1].text()).toContain('Pesto')
+        expect(prep[1].text()).not.toContain('Lasagna')
+    })
+
+    it('answers the make question for every entry that offers the sub-recipe', async () => {
+        prepById[1] = [{recipe: {id: 90, name: 'Simple syrup'}, kind: 'food', on: false, locked: false}]
+        prepById[2] = [{recipe: {id: 90, name: 'Simple syrup'}, kind: 'food', on: false, locked: false}]
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+
+        await w.get('[data-test="prep-line"] button').trigger('click')
+        expect(makes).toEqual([[1, 90, true], [2, 90, true]])
+    })
+
+    it('shows no prep section when no dish has a sub-recipe', async () => {
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+
+        expect(w.find('[data-test="prep-line"]').exists()).toBe(false)
     })
 
     it('marks a merged food that is in the pantry or already on the shopping list', async () => {
