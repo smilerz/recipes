@@ -10,10 +10,14 @@ import vuetify, {transformAssetUrls} from 'vite-plugin-vuetify'
 import {VitePWA} from "vite-plugin-pwa";
 import type {PluginModule} from "./src/types/Plugins.ts";
 import {readFileSync, existsSync} from "node:fs";
+import {basename, extname} from "node:path";
 
 // https://vitejs.dev/config/
 export default defineConfig(async ({command, mode, isSsrBuild, isPreview}) => {
     const buildInputs = await collectBuildInputs()
+    const entries = ['src/apps/tandoor/main.ts'].concat(buildInputs)
+    // `yarn dev:bundled`: the dev server bundles the app once and serves it in a handful of files instead of one request per module (about 700)
+    const bundledDev = command === 'serve' && process.env.VITE_BUNDLED_DEV === '1'
 
     return {
         base: mode == 'development' ? '/static/vue3/' : './',
@@ -30,7 +34,8 @@ export default defineConfig(async ({command, mode, isSsrBuild, isPreview}) => {
                 strategies: 'injectManifest',
                 srcDir: 'src',
                 filename: 'service-worker.ts',
-            })
+            }),
+            ...(bundledDev ? [bundledDevCompatPlugin(entries)] : []),
         ],
         resolve: {
             alias: {
@@ -47,9 +52,16 @@ export default defineConfig(async ({command, mode, isSsrBuild, isPreview}) => {
             manifest: 'manifest.json',
             rollupOptions: {
                 // overwrite default .html entry
-                input: [
-                    'src/apps/tandoor/main.ts',
-                ].concat(buildInputs),
+                input: entries,
+                output: {
+                    // the libraries are named chunks that only change when a library does, so a release does not make browsers fetch them again
+                    codeSplitting: {
+                        groups: [
+                            {name: 'vendor-vuetify', test: /node_modules[\\/]vuetify[\\/]/, priority: 30},
+                            {name: 'vendor-vue', test: /node_modules[\\/](vue|@vue|vue-router|pinia|vue-i18n|@intlify)[\\/]/, priority: 20},
+                        ],
+                    },
+                },
                 experimental: {
                     // Since rolldown 1.3 (vite 8.4) this folds the chunks shared by the entry and the pages into the entry file:
                     // more to parse on first load, one file that changes with every release, and too big for the service worker
@@ -61,12 +73,46 @@ export default defineConfig(async ({command, mode, isSsrBuild, isPreview}) => {
         optimizeDeps: {
             exclude: ['vue-simple-calendar'],
         },
+        ...(bundledDev ? {experimental: {bundledDev: true}} : {}),
         server: {
             host: '0.0.0.0', // only needed to expose dev server to network bound IPs
             origin: 'http://localhost:5173',
         }
     }
 })
+
+/**
+ * What the bundled dev server (experimental.bundledDev) does not do the way the module-per-request one does, for the pages Django serves:
+ * - Django asks for the source entry (`{% vite_asset 'src/apps/tandoor/main.ts' %}`); the bundle has it as `assets/main.js`. It is a redirect, not
+ *   a rewrite, because the entry imports its chunks relative to its own address.
+ * - a component that points at a file in src/assets (the brand logo) gets its source path, which is no longer served.
+ */
+function bundledDevCompatPlugin(entries: string[]): Plugin {
+    const prefix = '/static/vue3/'
+    const bundleOf = new Map(entries.map(entry => [prefix + entry, prefix + 'assets/' + basename(entry).replace(/\.[tj]sx?$/, '.js')]))
+    const mime: Record<string, string> = {'.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css'}
+    return {
+        name: 'bundled-dev-compat',
+        apply: 'serve',
+        configureServer(server) {
+            server.middlewares.use((req, res, next) => {
+                const path = (req.url ?? '').split('?')[0]
+                const bundle = bundleOf.get(path)
+                if (bundle) {
+                    res.statusCode = 302
+                    res.setHeader('Location', bundle)
+                    return res.end()
+                }
+                const asset = path.startsWith(prefix + 'src/assets/') ? resolve(import.meta.dirname, path.slice(prefix.length)) : undefined
+                if (asset && !asset.includes('..') && existsSync(asset) && mime[extname(asset)]) {
+                    res.setHeader('Content-Type', mime[extname(asset)])
+                    return res.end(readFileSync(asset))
+                }
+                next()
+            })
+        },
+    }
+}
 
 /**
  * Minimum translation coverage (%) for a locale to appear in the language picker.
