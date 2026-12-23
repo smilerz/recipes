@@ -11,6 +11,10 @@
                     <v-btn v-if="line.kind === 'names' && canPlan" icon="$create" color="success" variant="text" size="small" :loading="planning" :disabled="planning"
                            :aria-label="$t('PlanPrep')" :title="$t('PlanPrep')" data-test="prep-plan" @click.stop="planPrep">
                     </v-btn>
+                    <!-- a sub-recipe whose food is in the pantry needs no prep: the jar stocks the food of each, in the pantry dialog -->
+                    <v-btn v-if="line.kind === 'names' && canPlan" icon="$pantry" color="success" variant="text" size="small" :loading="stockingSubs" :disabled="stockingSubs"
+                           :aria-label="$t('MarkOnHand')" :title="$t('MarkOnHand')" data-test="prep-have" @click.stop="markSubsOnHand">
+                    </v-btn>
                     <!-- the cart and the jar open the app's own dialogs; the jar goes through every food on the line -->
                     <template v-if="line.kind === 'missing' && canAct">
                         <v-icon v-if="onList" icon="fa-solid fa-check" color="success" size="small" class="mx-2" :aria-label="$t('OnShoppingList')" data-test="missing-on-list"></v-icon>
@@ -93,6 +97,32 @@ async function markOnHand() {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
     } finally {
         stocking.value = false
+    }
+}
+
+// ---- the jar on the line about sub-recipes: the pantry dialog for the food of each sub-recipe, one after the other; cancelling one stops there
+const stockingSubs = ref(false)
+
+async function markSubsOnHand() {
+    menuOpen.value = false
+    stockingSubs.value = true
+    let added = 0
+    try {
+        const {quickAddToInventory} = useInventoryActions()
+        for (const sub of props.subs) {
+            const food = (await new ApiApi().apiFoodList({recipe: sub.id, pageSize: 1})).results[0]
+            if (!food) {
+                useMessageStore().addError(ErrorMessageType.FETCH_ERROR, new Error(t('PrepNoFoodToStock', {name: sub.name})))
+                continue
+            }
+            if (!await quickAddToInventory({id: food.id!, name: food.name}, inventoryDialog.value as unknown as InventoryQuickAddDialogInstance, t)) break
+            added++
+        }
+        if (added) await useMealPlanStore().refreshPrepGaps()  // so the line goes
+    } catch (err) {
+        useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
+    } finally {
+        stockingSubs.value = false
     }
 }
 
