@@ -12,6 +12,14 @@ server {
 
   client_max_body_size 512M;
 
+  # compress what Django generates (the JSON API and the pages). Static files arrive already compressed from WhiteNoise and are passed through
+  gzip on;
+  gzip_comp_level 5;
+  gzip_min_length 512;
+  gzip_proxied any;
+  gzip_vary on;
+  gzip_types application/json application/javascript application/manifest+json text/css text/plain text/xml image/svg+xml;
+
   # serve media files
   location /media {
     alias ${MEDIA_ROOT};
