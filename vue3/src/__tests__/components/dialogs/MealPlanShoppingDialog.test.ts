@@ -237,6 +237,23 @@ describe('MealPlanShoppingDialog: the merged view', () => {
         expect(prep[1].text()).not.toContain('Lasagna')
     })
 
+    it('marks a sub-recipe whose food is in the pantry or already on the shopping list', async () => {
+        prepById[1] = [
+            {recipe: {id: 90, name: 'Simple syrup'}, kind: 'food', on: false, locked: false, food: {id: 5, inInventory: 'True', shopping: 'False'}},
+            {recipe: {id: 91, name: 'Pesto'}, kind: 'food', on: false, locked: false, food: {id: 6, inInventory: 'False', shopping: 'True'}},
+            {recipe: {id: 92, name: 'Stock'}, kind: 'embedded', on: false, locked: false},
+        ]
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+
+        const prep = w.findAll('[data-test="prep-line"]')
+        expect(prep[0].find('[data-test="cue-pantry"]').exists()).toBe(true)
+        expect(prep[0].find('[data-test="cue-listed"]').exists()).toBe(false)
+        expect(prep[1].find('[data-test="cue-listed"]').exists()).toBe(true)
+        expect(prep[2].find('[data-test="cue-pantry"]').exists()).toBe(false)
+    })
+
     it('answers the make question for every entry that offers the sub-recipe', async () => {
         prepById[1] = [{recipe: {id: 90, name: 'Simple syrup'}, kind: 'food', on: false, locked: false}]
         prepById[2] = [{recipe: {id: 90, name: 'Simple syrup'}, kind: 'food', on: false, locked: false}]

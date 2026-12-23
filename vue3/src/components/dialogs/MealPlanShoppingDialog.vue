@@ -41,7 +41,7 @@
             <div class="text-title-small mt-4" data-test="prep-section">{{ $t('PrepSection') }}</div>
             <v-list density="compact">
                 <v-list-item v-for="p in prepLines" :key="p.recipe.id!" data-test="prep-line">
-                    <v-list-item-title>{{ p.recipe.name }}</v-list-item-title>
+                    <v-list-item-title>{{ p.recipe.name }}<food-status-cues :food="p.food as Food"></food-status-cues></v-list-item-title>
                     <v-list-item-subtitle>{{ $t('PrepFor') }} {{ p.forNames.join(', ') }}</v-list-item-subtitle>
                     <template #append>
                         <span v-if="p.locked" class="text-body-small text-medium-emphasis me-2">{{ $t('AlreadyPlanned') }}</span>
@@ -125,9 +125,9 @@ const mergedLines = computed(() => {
 /** each sub-recipe the planned dishes offer, once, with the dishes it is for (in plan order) and whether it is made or already planned for all of them */
 const prepLines = computed(() => {
     void previewsMounted.value
-    const lines = new Map<number, {recipe: Recipe, kind: 'food' | 'embedded', forNames: string[], entryIds: number[], on: boolean, locked: boolean}>()
+    const lines = new Map<number, {recipe: Recipe, kind: 'food' | 'embedded', forNames: string[], entryIds: number[], on: boolean, locked: boolean, food?: Food | null}>()
     toAdd.value.forEach(e => (previews.get(e.id!)?.prepRows ?? []).forEach(row => {
-        const line = lines.get(row.recipe.id!) ?? {recipe: row.recipe, kind: row.kind, forNames: [], entryIds: [], on: true, locked: true}
+        const line = lines.get(row.recipe.id!) ?? {recipe: row.recipe, kind: row.kind, forNames: [], entryIds: [], on: true, locked: true, food: row.food as Food | undefined}
         if (!line.forNames.includes(e.recipe!.name!)) line.forNames.push(e.recipe!.name!)
         line.entryIds.push(e.id!)
         line.on = line.on && row.on

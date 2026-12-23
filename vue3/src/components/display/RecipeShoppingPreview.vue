@@ -465,7 +465,9 @@ const rows = computed(() => visibleRecipes.value.flatMap(r => r.entries.filter(e
 const prepRows = computed(() => {
     const seen = new Map<number, RecipeRow>()
     panels.value.flatMap(p => p.items).forEach(item => { if (item.row && !seen.has(item.row.recipe.id!)) seen.set(item.row.recipe.id!, item.row) })
-    return [...seen.values()].map(({recipe, kind, on, locked}) => ({recipe, kind, on, locked}))
+    // the food a recipe is made into, when a line of the dish links to it: it carries the pantry and shopping list marks
+    const foodOf = (recipeId: number) => dialogRecipes.value[0]?.entries.find(entry => entry.food?.recipe?.id === recipeId)?.food
+    return [...seen.values()].map(({recipe, kind, on, locked}) => ({recipe, kind, on, locked, food: foodOf(recipe.id!)}))
 })
 
 defineExpose({createShoppingListRecipe, loading, rows, prepRows, setMake})
