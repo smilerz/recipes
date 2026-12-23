@@ -30,7 +30,7 @@
                                     :aria-label="line.food?.name" @update:model-value="setMergedLineChecked(line, !line.checked)"></v-checkbox-btn>
                 </template>
                 <v-list-item-title>
-                    {{ amountText(line) }}<template v-if="line.unit"> {{ line.unit.name }}</template> {{ line.food?.name }}
+                    {{ amountText(line) }}<template v-if="line.unit"> {{ line.unit.name }}</template> {{ line.food?.name }}<food-status-cues :food="line.food as Food"></food-status-cues>
                 </v-list-item-title>
                 <v-list-item-subtitle>{{ line.sources.join(', ') }}</v-list-item-subtitle>
             </v-list-item>
@@ -44,7 +44,7 @@
                                         :aria-label="e.recipe!.name" @update:model-value="included[e.id!] = !!$event" @click.stop></v-checkbox-btn>
                         <span class="flex-grow-1 me-2 text-start">{{ label(e) }}</span>
                         <v-chip v-if="added.has(e.id!)" size="small" color="success" variant="tonal" data-test="just-added">{{ $t('Added') }}</v-chip>
-                        <v-chip v-else-if="e.shopping" size="small" variant="tonal" data-test="already-listed">{{ $t('AlreadyOnShoppingList') }}</v-chip>
+                        <v-chip v-else-if="e.shopping" size="small" variant="tonal" data-test="already-listed">{{ $t('OnShoppingList') }}</v-chip>
                     </div>
                 </v-expansion-panel-title>
                 <v-expansion-panel-text eager>
@@ -67,11 +67,12 @@ import {resolveStartingDay} from '@/utils/mealplan_agenda'
 import {computed, reactive, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {DateTime} from 'luxon'
-import {ApiApi, MealPlan, ShoppingList} from '@/openapi'
+import {ApiApi, Food, MealPlan, ShoppingList} from '@/openapi'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import DateInput from '@/components/inputs/DateInput.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 import RecipeShoppingPreview from '@/components/display/RecipeShoppingPreview.vue'
+import FoodStatusCues from '@/components/display/FoodStatusCues.vue'
 import {ErrorMessageType, PreparedMessage, useMessageStore} from '@/stores/MessageStore'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {fetchAllPages} from '@/utils/paging_utils'

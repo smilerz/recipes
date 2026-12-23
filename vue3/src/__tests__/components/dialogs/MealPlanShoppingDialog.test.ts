@@ -186,6 +186,19 @@ describe('MealPlanShoppingDialog: the merged view', () => {
         apiMock.apiMealPlanList = vi.fn().mockResolvedValue({count: 2, results: [entry(1, 'Lasagna'), entry(2, 'Soup')]})
     }
 
+    it('marks a merged food that is in the pantry or already on the shopping list', async () => {
+        rowsById[1] = [row({...flour, inInventory: 'True', shopping: 'False'}, cup, 1, 'Lasagna'), row({...sugar, inInventory: 'False', shopping: 'True'}, cup, 2, 'Lasagna')]
+        rowsById[2] = []
+        withSoup()
+        const w = mountIt()
+        await flushPromises()
+
+        expect(lines(w)[0].find('[data-test="cue-pantry"]').exists()).toBe(true)
+        expect(lines(w)[0].find('[data-test="cue-listed"]').exists()).toBe(false)
+        expect(lines(w)[1].find('[data-test="cue-listed"]').exists()).toBe(true)
+        expect(lines(w)[1].find('[data-test="cue-pantry"]').exists()).toBe(false)
+    })
+
     it('opens on the merged list: one line per food and unit across the entries, with how much and which recipes', async () => {
         withSoup()
         const w = mountIt()

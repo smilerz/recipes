@@ -36,19 +36,7 @@
                               <div class="d-flex align-center flex-wrap">
                                 <span class="flex-grow-1">
                                 <template v-if="item.entry!.food"> {{ ingredientToFoodString(item.entry!.ingredient!, entryFactor(item.entry!)) }}</template>
-                                <!-- Surface why an on-hand row is pre-unchecked: the pantry jar signals it's
-                                     already stocked (with expiry tint); a distinct swap icon + the first
-                                     available substitute's name signals a substitute covers it instead -
-                                     not the same as having the food itself, so it gets its own icon/color
-                                     (mirrors IngredientsTable.vue's identical distinction). Both stay
-                                     overridable via the row checkbox (D11 P1). -->
-                                <pantry-jar-indicator v-if="parseBooleanAnnotation(item.entry!.food?.inInventory)" :in-inventory="true"
-                                                      :earliest-expiry="item.entry!.food?.earliestExpiry" size="x-small" class="ml-1"></pantry-jar-indicator>
-                                <v-icon v-else-if="item.entry!.food?.substituteOnhand" icon="fa-solid fa-right-left" color="warning" size="x-small" class="ml-1"
-                                        :aria-label="substituteAvailableLabel(item.entry!.food, $t)"></v-icon>
-                                <span v-if="!parseBooleanAnnotation(item.entry!.food?.inInventory) && item.entry!.food?.substituteOnhand" class="text-body-small text-medium-emphasis ml-1">
-                                    ({{ item.entry!.food?.availableSubstitutes?.[0]?.name }})
-                                </span>
+                                <food-status-cues :food="item.entry!.food"></food-status-cues>
                                 </span>
                                 <!-- the Prep button sits at the end of the food's own cell, so it adds no column to squeeze the names on a phone -->
                                 <span v-if="item.row" class="ms-2" @click.stop>
@@ -80,10 +68,9 @@ import {ShoppingDialogRecipe, ShoppingDialogRecipeEntry} from "@/types/Shopping"
 import {calculateFoodAmount} from "@/utils/number_utils";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {useShoppingStore} from "@/stores/ShoppingStore";
-import {ingredientToUnitString, ingredientToFoodString, parseBooleanAnnotation} from "@/utils/model_utils.ts";
-import {substituteAvailableLabel} from "@/utils/pantry_utils.ts";
+import {ingredientToUnitString, ingredientToFoodString} from "@/utils/model_utils.ts";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
-import PantryJarIndicator from "@/components/display/PantryJarIndicator.vue";
+import FoodStatusCues from "@/components/display/FoodStatusCues.vue";
 import PrepToggleButton from "@/components/display/PrepToggleButton.vue";
 import PrepHelp from "@/components/display/PrepHelp.vue";
 import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
