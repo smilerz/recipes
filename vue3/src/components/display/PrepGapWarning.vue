@@ -3,17 +3,23 @@
          it sits in rows and cards that open something when tapped, so pressing it must not reach them -->
     <v-btn icon variant="text" size="x-small" density="comfortable" :aria-label="lines.map(line => line.text).join('. ')" @click.stop @keydown.enter.stop>
         <v-icon icon="fa-solid fa-triangle-exclamation" color="warning" size="small"></v-icon>
-        <v-menu activator="parent" v-model="menuOpen">
+        <!-- the scrim is invisible: a click outside closes the warning and stops there, it does not also press what is under it -->
+        <v-menu activator="parent" v-model="menuOpen" scrim="transparent">
             <v-card class="pa-2 text-body-medium" data-test="prep-gap-text">
                 <div v-for="line in lines" :key="line.kind" class="d-flex align-center" data-test="prep-gap-line">
                     <span class="flex-grow-1 me-3">{{ line.text }}</span>
-                    <!-- one plus walks through every sub-recipe on the line, each in the meal plan editor -->
-                    <v-btn v-if="line.kind === 'names' && canPlan" icon="$create" color="success" variant="text" size="small" :loading="planning" :disabled="planning"
-                           :aria-label="$t('PlanPrep')" :title="$t('PlanPrep')" data-test="prep-plan" @click.stop="planPrep">
+                    <!-- a food that can be made has three actions: buy it instead (the cart: the dish's shopping dialog), say it is in the pantry (the jar),
+                         or make it (the calendar: every sub-recipe on the line, each in the meal plan editor) -->
+                    <v-btn v-if="line.kind === 'names' && canPlan && plan?.recipe" icon="$shopping" color="success" variant="text" size="small"
+                           :aria-label="$t('Add_to_Shopping')" :title="$t('Add_to_Shopping')" data-test="prep-shop" @click.stop="openShopping">
                     </v-btn>
+
                     <!-- a sub-recipe whose food is in the pantry needs no prep: the jar stocks the food of each, in the pantry dialog -->
                     <v-btn v-if="line.kind === 'names' && canPlan" icon="$pantry" color="success" variant="text" size="small" :loading="stockingSubs" :disabled="stockingSubs"
                            :aria-label="$t('MarkOnHand')" :title="$t('MarkOnHand')" data-test="prep-have" @click.stop="markSubsOnHand">
+                    </v-btn>
+                    <v-btn v-if="line.kind === 'names' && canPlan" icon="$mealplan" color="success" variant="text" size="small" :loading="planning" :disabled="planning"
+                           :aria-label="$t('PlanPrep')" :title="$t('PlanPrep')" data-test="prep-plan" @click.stop="planPrep">
                     </v-btn>
                     <!-- the cart and the jar open the app's own dialogs; the jar goes through every food on the line -->
                     <template v-if="line.kind === 'missing' && canAct">
