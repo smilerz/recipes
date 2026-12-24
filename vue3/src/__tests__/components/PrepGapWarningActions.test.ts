@@ -46,7 +46,7 @@ describe('PrepGapWarning actions on the Missing line', () => {
     function mountWarning(props: Record<string, unknown>) {
         const i18n = createI18n({
             legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false,
-            messages: {en: {PrepNotPlanned: 'Not planned: {names}', MissingFoods: 'Missing: {names}', Add_to_Shopping: 'Add to Shopping', MarkOnHand: 'I have these', OnShoppingList: 'On the shopping list'}},
+            messages: {en: {PrepNotPlanned: 'Not planned: {names}', MissingFoods: 'Missing: {names}', Add_to_Shopping: 'Add to Shopping', Add_to_Plan: 'Add to Plan', Add_to_Pantry: 'Add to Pantry', OnShoppingList: 'On the shopping list'}},
         })
         wrapper = mount(PrepGapWarning, {
             props,
@@ -215,6 +215,20 @@ describe('PrepGapWarning actions on the Missing line', () => {
 
             expect(dialog.props('modelValue')).toBe(true)
             expect(dialog.props('mealPlan')).toMatchObject({id: 10})
+        })
+
+        it('words its three actions alike: Add to Shopping, Add to Pantry, Add to Plan', () => {
+            const w = mountWarning(unplanned)
+
+            expect(w.find('[data-test="prep-shop"]').attributes('aria-label')).toBe('Add to Shopping')
+            expect(w.find('[data-test="prep-have"]').attributes('aria-label')).toBe('Add to Pantry')
+            expect(w.find('[data-test="prep-plan"]').attributes('aria-label')).toBe('Add to Plan')
+        })
+
+        it('words the jar on the Missing line the same way', () => {
+            const w = mountWarning({missing: ['Anchovy'], missingIds: [11], plan: dish})
+
+            expect(w.find('[data-test="missing-have"]').attributes('aria-label')).toBe('Add to Pantry')
         })
 
         it('plans with the meal plan icon, so the plus is not mistaken for adding something else', () => {
