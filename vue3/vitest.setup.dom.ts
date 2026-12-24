@@ -76,10 +76,19 @@ afterEach(() => {
 })
 
 
+// Vuetify asks matchMedia for its breakpoints ("(min-width: 960px)") once jsdom has a matchMedia of its own (31.3 and later), so the
+// stub answers the width queries from the window as a browser would; any other query does not match
+function matchesQuery(query: string): boolean {
+    const min = /\(min-width:\s*([\d.]+)px\)/.exec(query)
+    const max = /\(max-width:\s*([\d.]+)px\)/.exec(query)
+    if (!min && !max) return false
+    return (!min || window.innerWidth >= Number(min[1])) && (!max || window.innerWidth <= Number(max[1]))
+}
+
 Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: vi.fn().mockImplementation((query: string) => ({
-        matches: false,
+        matches: matchesQuery(query),
         media: query,
         onchange: null,
         addListener: vi.fn(),
