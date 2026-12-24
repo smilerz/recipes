@@ -1,7 +1,7 @@
 import {fileURLToPath, pathToFileURL, URL} from 'node:url'
 
 import {readdirSync} from "fs"
-import {resolve, join} from "path"
+import {resolve, join, sep} from "path"
 
 import {defineConfig} from 'vite'
 import type {Plugin} from 'vite'
@@ -103,8 +103,10 @@ function bundledDevCompatPlugin(entries: string[]): Plugin {
                     res.setHeader('Location', bundle)
                     return res.end()
                 }
+                const assetsDir = resolve(import.meta.dirname, 'src/assets') + sep
                 const asset = path.startsWith(prefix + 'src/assets/') ? resolve(import.meta.dirname, path.slice(prefix.length)) : undefined
-                if (asset && !asset.includes('..') && existsSync(asset) && mime[extname(asset)]) {
+                // resolve() has already folded any ".." away, so the test is where the file ended up: inside src/assets or not
+                if (asset && asset.startsWith(assetsDir) && existsSync(asset) && mime[extname(asset)]) {
                     res.setHeader('Content-Type', mime[extname(asset)])
                     return res.end(readFileSync(asset))
                 }
