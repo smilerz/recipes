@@ -198,6 +198,32 @@ describe('PrepGapWarning actions on the Missing line', () => {
             expect(addError).toHaveBeenCalledTimes(1)
         })
 
+        it('offers all three actions for a food that can be made: the cart, the jar and the meal plan', () => {
+            const w = mountWarning(unplanned)
+
+            expect(w.findComponent('[data-test="prep-shop"]').props('icon')).toBe('$shopping')
+            expect(w.find('[data-test="prep-have"]').exists()).toBe(true)
+            expect(w.find('[data-test="prep-plan"]').exists()).toBe(true)
+        })
+
+        it('opens the dish\'s shopping dialog with the cart, so the food can be bought instead of made', async () => {
+            const w = mountWarning(unplanned)
+            const dialog = w.findComponent(ShoppingStub)
+            expect(dialog.props('modelValue')).toBe(false)
+
+            await w.find('[data-test="prep-shop"]').trigger('click')
+
+            expect(dialog.props('modelValue')).toBe(true)
+            expect(dialog.props('mealPlan')).toMatchObject({id: 10})
+        })
+
+        it('plans with the meal plan icon, so the plus is not mistaken for adding something else', () => {
+            const w = mountWarning(unplanned)
+
+            expect(w.findComponent('[data-test="prep-plan"]').props('icon')).toBe('$mealplan')
+            expect(w.findComponent('[data-test="prep-have"]').props('icon')).toBe('$pantry')
+        })
+
         it('does not reach the row around it when pressed', async () => {
             apiMock.apiFoodList.mockResolvedValue(foodFor(21, 'Simple syrup'))
             const onRowClick = vi.fn()
@@ -208,5 +234,11 @@ describe('PrepGapWarning actions on the Missing line', () => {
 
             expect(onRowClick).not.toHaveBeenCalled()
         })
+    })
+
+    it('closes with a click outside without that click reaching what is under it (an invisible scrim)', () => {
+        const w = mountWarning({names: ['Simple syrup'], subs: [{id: 21, name: 'Simple syrup'}], plan: dish})
+
+        expect(w.find('.menu-stub').attributes('scrim')).toBe('transparent')
     })
 })
