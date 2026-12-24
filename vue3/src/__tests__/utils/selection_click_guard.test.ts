@@ -64,6 +64,13 @@ describe('selection click guard', () => {
         expect(onField).toHaveBeenCalledTimes(1)
     })
 
+    it('never guards a click that no press led to (Enter or Space on a button)', () => {
+        select('text')
+        press('go')
+
+        expect(pressed).toHaveBeenCalledTimes(1)
+    })
+
     it('stops guarding once uninstalled', () => {
         uninstall()
         down('text')

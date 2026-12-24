@@ -7,17 +7,20 @@ function selectedText(doc: Document): string {
 }
 
 function isTextField(target: EventTarget | null): boolean {
-    return target instanceof Element && target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') != null
+    return target instanceof Element && target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]') != null
 }
 
 export function installSelectionClickGuard(doc: Document = document): () => void {
-    let before = ''
+    // the selection at the last press; none after the click that press led to, so a click without a press (the keyboard's) is never guarded
+    let before: string | null = null
 
     const onPress = () => { before = selectedText(doc) }
     const onClick = (event: Event) => {
-        if (isTextField(event.target)) return
+        const atPress = before
+        before = null
+        if (atPress === null || isTextField(event.target)) return
         const after = selectedText(doc)
-        if (after !== '' && after !== before) {
+        if (after !== '' && after !== atPress) {
             event.stopPropagation()
             event.preventDefault()
         }
