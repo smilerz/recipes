@@ -226,6 +226,11 @@ router.afterEach((to, from) => {
 </script>
 
 <style>
+/* a double tap is two taps, not a zoom: the browser waits and zooms on the second, which also delays the first. Pinching still zooms */
+html {
+    touch-action: manipulation;
+}
+
 /* the fade of the clipped side of anything that scrolls sideways (the toolbar rows, the shopping tabs): used as a mask-image */
 :root {
     /* the width of a page's container (set once, in vuetify.ts) */

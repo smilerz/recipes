@@ -217,6 +217,12 @@ describe('ModelSelect — the dropdown (L9)', () => {
         expect((field(wrapper).props('menuProps') as any).maxWidth).toBe(420)
     })
 
+    it('L9: the dropdown has no scrim, so the field stays clickable while it is open', async () => {
+        const {wrapper} = mountAutocomplete()
+        await openMenu(wrapper)
+        expect((field(wrapper).props('menuProps') as any).scrim).toBe(false)
+    })
+
     it('L9: follows the field if it is resized between two openings', async () => {
         const {wrapper} = mountAutocomplete()
         const rect = vi.spyOn(wrapper.element as HTMLElement, 'getBoundingClientRect')

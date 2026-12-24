@@ -286,6 +286,18 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
     // Reported live: a real household can have dozens of mutually-substitutable foods on hand at
     // once (many different rums standing in for one recipe's "aged rum") - a row per on-hand
     // substitute doesn't scale. They collapse into one row with a picker instead.
+    it('the substitute picker keeps its dropdown free of a scrim, so the picker itself stays clickable while it is open', async () => {
+        const RUM1 = {id: 11, name: 'Bacardi'}
+        const RUM2 = {id: 12, name: 'Mount Gay'}
+        apiMock.apiFoodRetrieve.mockResolvedValue({id: 10, name: 'Aged Rum', availableSubstitutes: [RUM1, RUM2]})
+        serveGroups([{food: RUM1, unit: null, amount: 1}, {food: RUM2, unit: null, amount: 1}])
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open({foodIds: [10], title: 'Use up: Cocktail'})
+        await flushPromises()
+
+        expect((wrapper.findComponent({name: 'VAutocomplete'}).props('menuProps') as any).scrim).toBe(false)
+    })
+
     it('many on-hand substitutes for one recipe food collapse into a single row with a picker, not one row each', async () => {
         const RUM1 = {id: 11, name: 'Bacardi'}
         const RUM2 = {id: 12, name: 'Mount Gay'}

@@ -16,10 +16,10 @@
 
                     <!-- a sub-recipe whose food is in the pantry needs no prep: the jar stocks the food of each, in the pantry dialog -->
                     <v-btn v-if="line.kind === 'names' && canPlan" icon="$pantry" color="success" variant="text" size="small" :loading="stockingSubs" :disabled="stockingSubs"
-                           :aria-label="$t('MarkOnHand')" :title="$t('MarkOnHand')" data-test="prep-have" @click.stop="markSubsOnHand">
+                           :aria-label="$t('Add_to_Pantry')" :title="$t('Add_to_Pantry')" data-test="prep-have" @click.stop="markSubsOnHand">
                     </v-btn>
                     <v-btn v-if="line.kind === 'names' && canPlan" icon="$mealplan" color="success" variant="text" size="small" :loading="planning" :disabled="planning"
-                           :aria-label="$t('PlanPrep')" :title="$t('PlanPrep')" data-test="prep-plan" @click.stop="planPrep">
+                           :aria-label="$t('Add_to_Plan')" :title="$t('Add_to_Plan')" data-test="prep-plan" @click.stop="planPrep">
                     </v-btn>
                     <!-- the cart and the jar open the app's own dialogs; the jar goes through every food on the line -->
                     <template v-if="line.kind === 'missing' && canAct">
@@ -28,7 +28,7 @@
                                :aria-label="$t('Add_to_Shopping')" :title="$t('Add_to_Shopping')" data-test="missing-shop" @click.stop="openShopping">
                         </v-btn>
                         <v-btn icon="$pantry" color="success" variant="text" size="small" :loading="stocking" :disabled="stocking"
-                               :aria-label="$t('MarkOnHand')" :title="$t('MarkOnHand')" data-test="missing-have" @click.stop="markOnHand">
+                               :aria-label="$t('Add_to_Pantry')" :title="$t('Add_to_Pantry')" data-test="missing-have" @click.stop="markOnHand">
                         </v-btn>
                     </template>
                 </div>
