@@ -22,7 +22,6 @@ import DatabaseModelCol from "@/components/display/DatabaseModelCol.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
-import {tr} from "vuetify/locale";
 
 const props = defineProps(modelEditorProps<Household>())
 

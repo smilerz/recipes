@@ -16,7 +16,6 @@ import {SupermarketCategory} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
-import {useI18n} from "vue-i18n";
 
 const props = defineProps(modelEditorProps<SupermarketCategory>())
 

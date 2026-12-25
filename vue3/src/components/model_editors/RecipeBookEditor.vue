@@ -74,7 +74,6 @@ import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import UserFileField from "@/components/inputs/UserFileField.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore";
-import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {useI18n} from "vue-i18n";
 
 const props = defineProps(modelEditorProps<RecipeBook>())

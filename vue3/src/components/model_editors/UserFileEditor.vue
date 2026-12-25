@@ -35,7 +35,7 @@
 <script setup lang="ts">
 
 import {computed, shallowRef} from "vue";
-import {UserFile, UserSpace} from "@/openapi";
+import {UserFile} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
@@ -47,7 +47,7 @@ import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/Messa
 const props = defineProps(modelEditorProps<UserFile>())
 
 const emit = defineEmits(modelEditorEmits)
-const {initialize, saveObject, loading, editingObj, editorBase, isUpdate, editingObjChanged} = useModelEditorFunctions<UserFile>('UserFile', emit)
+const {initialize, loading, editingObj, editorBase, isUpdate, editingObjChanged} = useModelEditorFunctions<UserFile>('UserFile', emit)
 const fileBase = computed(() => ({...editorBase.value, loading: loading.value || fileApiLoading.value, onSave: saveFile}))
 initialize(props)
 
