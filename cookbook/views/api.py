@@ -2301,15 +2301,16 @@ class MealPlanViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
     @extend_schema(parameters=MealPlanViewQueryParameters, responses=MealPlanReadinessSerializer)
     @decorators.action(detail=False, methods=['get'])
     def readiness(self, request):
-        """For the planned dishes in the range: the foods each is missing, and the sub-recipes whose food is on hand
+        """For the planned dishes in the range: the foods each is missing, the sub-recipes each dish has, and the sub-recipes whose food is on hand
         (so there is nothing to prepare). Never cached: it follows the pantry as it is now."""
         from cookbook.helper.food_availability_helper import missing_food_rows, prepared_recipe_ids
         plans = [plan for plan in self.get_queryset() if plan.recipe_id]
         recipe_ids = {plan.recipe_id for plan in plans}
         household = request_household(request)
         missing = missing_food_rows(recipe_ids, household)
+        related = Recipe.related_recipes_of(recipe_ids, request.user)
         return Response({
-            'plans': [{'id': plan.id, 'missing_foods': [name for name, _ in missing[plan.recipe_id]], 'missing_food_ids': [food_id for _, food_id in missing[plan.recipe_id]]} for plan in plans],
+            'plans': [{'id': plan.id, 'related_recipes': [{'id': sub_id, 'name': name} for sub_id, name in related[plan.recipe_id]], 'missing_foods': [name for name, _ in missing[plan.recipe_id]], 'missing_food_ids': [food_id for _, food_id in missing[plan.recipe_id]]} for plan in plans],
             'prepared_recipe_ids': sorted(prepared_recipe_ids(recipe_ids, household)),
         })
 

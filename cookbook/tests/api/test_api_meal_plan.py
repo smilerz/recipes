@@ -920,3 +920,72 @@ def test_readiness_gives_the_ids_of_the_missing_foods_in_the_order_of_their_name
 
     assert entry['missing_foods'] == ['rd anchovy ids', 'rd zucchini ids']
     assert entry['missing_food_ids'] == [anchovy.id, zucchini.id]
+
+
+def _related(client):
+    r = client.get(reverse(READINESS_URL))
+    assert r.status_code == 200
+    return {p['id']: {sub['id']: sub['name'] for sub in p['related_recipes']} for p in json.loads(r.content)['plans']}
+
+
+def test_readiness_lists_the_sub_recipes_of_each_dish(u1_s1, space_1):
+    """The warning needs each dish's sub-recipes (a step's recipe, a food's recipe); they come with the readiness, not one request per dish."""
+    from cookbook.tests.factories import FoodFactory
+    user = auth.get_user(u1_s1)
+    _household_of(u1_s1, space_1)
+    with scopes_disabled():
+        step_sub = Recipe.objects.create(name='rd related step sub', space=space_1, created_by=user)
+        food_sub = Recipe.objects.create(name='rd related food sub', space=space_1, created_by=user)
+        made = FoodFactory(name='rd related made', space=space_1, recipe=food_sub)
+    _, with_subs = _dish(space_1, user, 'rd related dish', [made], step_recipe=step_sub)
+    _, plain = _dish(space_1, user, 'rd related plain dish', [])
+
+    related = _related(u1_s1)
+
+    assert related[with_subs.id] == {step_sub.id: 'rd related step sub', food_sub.id: 'rd related food sub'}
+    assert related[plain.id] == {}
+
+
+def test_readiness_does_not_list_a_private_sub_recipe_the_user_cannot_see(u1_s1, u2_s1, space_1):
+    user = auth.get_user(u1_s1)
+    _household_of(u1_s1, space_1)
+    with scopes_disabled():
+        hidden = Recipe.objects.create(name='rd related hidden', space=space_1, created_by=auth.get_user(u2_s1), private=True)
+        mine = Recipe.objects.create(name='rd related mine', space=space_1, created_by=user, private=True)
+        shown = Recipe.objects.create(name='rd related shown', space=space_1, created_by=auth.get_user(u2_s1))
+    _, plan = _dish(space_1, user, 'rd related private dish', [], step_recipe=hidden)
+    with scopes_disabled():
+        from cookbook.models import Step
+        for sub in (mine, shown):
+            plan.recipe.steps.add(Step.objects.create(space=space_1, instruction='x', step_recipe=sub))
+
+    assert set(_related(u1_s1)[plan.id].values()) == {'rd related mine', 'rd related shown'}
+
+
+def test_readiness_lists_the_same_sub_recipes_as_the_related_endpoint(u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    _household_of(u1_s1, space_1)
+    with scopes_disabled():
+        sub = Recipe.objects.create(name='rd related parity sub', space=space_1, created_by=user)
+    recipe, plan = _dish(space_1, user, 'rd related parity dish', [], step_recipe=sub)
+
+    from_endpoint = json.loads(u1_s1.get(reverse('api:recipe-related', args=[recipe.id])).content)
+
+    assert _related(u1_s1)[plan.id] == {r['id']: r['name'] for r in from_endpoint}
+
+
+def test_readiness_lists_the_sub_recipes_in_the_order_of_the_related_endpoint(u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    _household_of(u1_s1, space_1)
+    with scopes_disabled():
+        subs = [Recipe.objects.create(name=name, space=space_1, created_by=user) for name in ('rd order Banana', 'rd order apple', 'rd order Cherry')]
+    recipe, plan = _dish(space_1, user, 'rd order dish', [])
+    with scopes_disabled():
+        from cookbook.models import Step
+        for sub in subs:
+            recipe.steps.add(Step.objects.create(space=space_1, instruction='x', step_recipe=sub))
+
+    from_endpoint = [r['id'] for r in json.loads(u1_s1.get(reverse('api:recipe-related', args=[recipe.id])).content)]
+    body = json.loads(u1_s1.get(reverse(READINESS_URL)).content)
+
+    assert [r['id'] for r in next(p for p in body['plans'] if p['id'] == plan.id)['related_recipes']] == from_endpoint

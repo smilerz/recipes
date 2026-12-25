@@ -177,6 +177,11 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     const relatedCache = new Map<number, PrepSub[]>()
     const relatedLookups = new Map<number, Promise<{id: number, name: string}[]>>()
 
+    function rememberRelated(recipeId: number, related: PrepSub[]) {
+        relatedCache.set(recipeId, related)
+        relatedLookups.set(recipeId, Promise.resolve(related))
+    }
+
     function relatedOf(recipeId: number): Promise<PrepSub[]> {
         let lookup = relatedLookups.get(recipeId)
         if (!lookup) {
@@ -304,7 +309,18 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
         try {
             const recipeIds = [...new Set(upcoming.map(p => p.recipe!.id!))]
             const lastDayOfDishes = DateTime.max(...upcoming.map(p => DateTime.fromJSDate(p.toDate ?? p.fromDate))) ?? today
-            const [, readiness] = await Promise.all([Promise.all(recipeIds.map(relatedOf)), upcoming.length ? readinessOf(today, lastDayOfDishes) : null])
+            const readiness = upcoming.length ? await readinessOf(today, lastDayOfDishes) : null
+            if (run !== prepGapsRun) return  // a newer look has started: what this one found is already out of date
+            // the sub-recipes come with the readiness; a recipe it does not cover (or all of them, when it failed) is asked for on its own
+            const recipeOfPlan = new Map(upcoming.map(p => [p.id, p.recipe!.id!]))
+            const covered = new Set<number>()
+            for (const entry of readiness?.plans ?? []) {
+                const recipeId = recipeOfPlan.get(entry.id)
+                if (recipeId == undefined || !entry.relatedRecipes) continue
+                rememberRelated(recipeId, entry.relatedRecipes.map(r => ({id: r.id!, name: r.name})))
+                covered.add(recipeId)
+            }
+            await Promise.all(recipeIds.filter(id => !covered.has(id)).map(relatedOf))
             const prepared = new Set(readiness?.preparedRecipeIds ?? [])
             const subRecipeIds = [...new Set(recipeIds.flatMap(id => relatedCache.get(id) ?? []).map(r => r.id))]
             let planned: MealPlan[] = []

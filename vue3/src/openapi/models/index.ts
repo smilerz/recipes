@@ -62,6 +62,7 @@ export * from './Localization';
 export * from './MealPlan';
 export * from './MealPlanReadiness';
 export * from './MealPlanReadinessEntry';
+export * from './MealPlanReadinessRelated';
 export * from './MealType';
 export * from './MethodEnum';
 export * from './NutritionInformation';

@@ -13,6 +13,14 @@
  */
 
 import { mapValues } from '../runtime';
+import type { MealPlanReadinessRelated } from './MealPlanReadinessRelated';
+import {
+    MealPlanReadinessRelatedFromJSON,
+    MealPlanReadinessRelatedFromJSONTyped,
+    MealPlanReadinessRelatedToJSON,
+    MealPlanReadinessRelatedToJSONTyped,
+} from './MealPlanReadinessRelated';
+
 /**
  * 
  * @export
@@ -25,6 +33,12 @@ export interface MealPlanReadinessEntry {
      * @memberof MealPlanReadinessEntry
      */
     id?: number;
+    /**
+     * 
+     * @type {Array<MealPlanReadinessRelated>}
+     * @memberof MealPlanReadinessEntry
+     */
+    relatedRecipes: Array<MealPlanReadinessRelated>;
     /**
      * 
      * @type {Array<string>}
@@ -43,6 +57,7 @@ export interface MealPlanReadinessEntry {
  * Check if a given object implements the MealPlanReadinessEntry interface.
  */
 export function instanceOfMealPlanReadinessEntry(value: object): value is MealPlanReadinessEntry {
+    if (!('relatedRecipes' in value) || value['relatedRecipes'] === undefined) return false;
     if (!('missingFoods' in value) || value['missingFoods'] === undefined) return false;
     if (!('missingFoodIds' in value) || value['missingFoodIds'] === undefined) return false;
     return true;
@@ -59,6 +74,7 @@ export function MealPlanReadinessEntryFromJSONTyped(json: any, ignoreDiscriminat
     return {
         
         'id': json['id'] == null ? undefined : json['id'],
+        'relatedRecipes': ((json['related_recipes'] as Array<any>).map(MealPlanReadinessRelatedFromJSON)),
         'missingFoods': json['missing_foods'],
         'missingFoodIds': json['missing_food_ids'],
     };
@@ -76,6 +92,7 @@ export function MealPlanReadinessEntryToJSONTyped(value?: MealPlanReadinessEntry
     return {
         
         'id': value['id'],
+        'related_recipes': ((value['relatedRecipes'] as Array<any>).map(MealPlanReadinessRelatedToJSON)),
         'missing_foods': value['missingFoods'],
         'missing_food_ids': value['missingFoodIds'],
     };
