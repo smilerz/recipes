@@ -6,6 +6,8 @@ import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 
+const addError = vi.fn()
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({ ...(await importOriginal<any>()), useMessageStore: () => ({ addError, addMessage: vi.fn(), addPreparedMessage: vi.fn() }) }))
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<any>()),
     ApiApi: class { constructor() { return apiMock } },
@@ -21,6 +23,7 @@ describe('GlobalSearchDialog', () => {
         resetApiMock()
         apiMock.apiRecipeList = vi.fn().mockResolvedValue({ results: [], count: 0 })
         apiMock.apiRecipeFlatList = vi.fn().mockResolvedValue([])
+        addError.mockReset()
     })
     afterEach(() => vi.useRealTimers())
 
@@ -67,6 +70,25 @@ describe('GlobalSearchDialog', () => {
             await flushPromises()
 
             expect(apiMock.apiRecipeFlatList).toHaveBeenCalledTimes(1)
+        })
+
+        it('tries again at the next open when the first fetch failed, and does not fetch again once it has succeeded', async () => {
+            apiMock.apiRecipeFlatList = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([])
+            const wrapper = mountClosed()
+            const reopen = async () => {
+                ;(wrapper.vm as any).dialog = true
+                await flushPromises()
+                ;(wrapper.vm as any).dialog = false
+                await flushPromises()
+            }
+
+            await reopen()
+            expect(apiMock.apiRecipeFlatList).toHaveBeenCalledTimes(1)
+            expect(addError).toHaveBeenCalledTimes(1)
+            await reopen()
+            expect(apiMock.apiRecipeFlatList).toHaveBeenCalledTimes(2)
+            await reopen()
+            expect(apiMock.apiRecipeFlatList).toHaveBeenCalledTimes(2)
         })
     })
 
