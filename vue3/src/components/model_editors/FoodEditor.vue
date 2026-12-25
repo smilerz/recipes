@@ -250,7 +250,7 @@ const {t} = useI18n()
 const props = defineProps(modelEditorProps<Food>())
 
 const emit = defineEmits(modelEditorEmits)
-const {initialize, deleteObject, saveObject, loading, editingObj, editorBase, isUpdate, editingObjChanged, modelClass} = useModelEditorFunctions<Food>('Food', emit)
+const {initialize, saveObject, loading, editingObj, editorBase, isUpdate, editingObjChanged, modelClass} = useModelEditorFunctions<Food>('Food', emit)
 // saving a food also saves its unit conversions
 const foodBase = computed(() => ({...editorBase.value, onSave: () => { saveObject(); saveObjectConversions() }}))
 

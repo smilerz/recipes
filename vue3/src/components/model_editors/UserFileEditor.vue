@@ -47,7 +47,7 @@ import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/Messa
 const props = defineProps(modelEditorProps<UserFile>())
 
 const emit = defineEmits(modelEditorEmits)
-const {initialize, deleteObject, saveObject, loading, editingObj, editorBase, isUpdate, editingObjChanged} = useModelEditorFunctions<UserFile>('UserFile', emit)
+const {initialize, saveObject, loading, editingObj, editorBase, isUpdate, editingObjChanged} = useModelEditorFunctions<UserFile>('UserFile', emit)
 const fileBase = computed(() => ({...editorBase.value, loading: loading.value || fileApiLoading.value, onSave: saveFile}))
 initialize(props)
 

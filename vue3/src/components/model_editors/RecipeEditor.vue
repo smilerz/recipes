@@ -204,7 +204,7 @@ const props = defineProps(modelEditorProps<Recipe>())
 const emit = defineEmits(modelEditorEmits)
 const modelEditorFunctions = useModelEditorFunctions<Recipe>('Recipe', emit)
 
-const {setupState, deleteObject, saveObject, loading, editingObj, editingObjChanged, modelClass, editorBase, isUpdate} = modelEditorFunctions
+const {setupState, loading, editingObj, modelClass, editorBase, isUpdate} = modelEditorFunctions
 
 const model = defineModel<typeof modelEditorFunctions>()
 model.value = modelEditorFunctions
