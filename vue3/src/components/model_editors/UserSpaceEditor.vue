@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="editorBase" :dialog="dialog">
         <model-select :label="$t('Role')" model="Group" :items="groups" mode="tags" v-model="editingObj.groups"></model-select>
         <model-select model="Household" :label="$t('Household')" v-model="editingObj.household" allow-create></model-select>
 
@@ -21,25 +11,21 @@
 
 <script setup lang="ts">
 
-import {onMounted, PropType, ref, watch} from "vue";
+import {onMounted, ref, watch} from "vue";
 import {ApiApi, Group, UserSpace} from "@/openapi";
 
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 
-const props = defineProps({
-    item: {type: {} as PropType<UserSpace>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<UserSpace>, required: false, default: {} as UserSpace},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<UserSpace>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<UserSpace>('UserSpace', emit)
+const emit = defineEmits(modelEditorEmits)
+const {setupState, editingObj, editorBase} = useModelEditorFunctions<UserSpace>('UserSpace', emit)
 
 /**
  * watch prop changes and re-initialize editor

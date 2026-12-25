@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading || fileApiLoading"
-        :dialog="dialog"
-        @save="saveFile"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="fileBase" :dialog="dialog">
 
         <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
         <!--                <v-file-input :label="$t('File')" v-model="editingObj.file" @change="uploadFile()"></v-file-input>-->
@@ -44,24 +34,21 @@
 
 <script setup lang="ts">
 
-import {computed, PropType, shallowRef} from "vue";
+import {computed, shallowRef} from "vue";
 import {UserFile, UserSpace} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import {DateTime} from "luxon";
 import {VFileUpload} from 'vuetify/components'
 import {useFileApi} from "@/composables/useFileApi";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 
-const props = defineProps({
-    item: {type: {} as PropType<UserFile>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<UserFile>, required: false, default: {} as UserFile},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<UserFile>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<UserFile>('UserFile', emit)
+const emit = defineEmits(modelEditorEmits)
+const {initialize, saveObject, loading, editingObj, editorBase, isUpdate, editingObjChanged} = useModelEditorFunctions<UserFile>('UserFile', emit)
+const fileBase = computed(() => ({...editorBase.value, loading: loading.value || fileApiLoading.value, onSave: saveFile}))
 initialize(props)
 
 // object specific data (for selects/display)

@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="editorBase" :dialog="dialog">
         <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
         <v-textarea :label="$t('Description')" v-model="editingObj.description" :rows="2" auto-grow></v-textarea>
         <v-color-picker :label="$t('Color')" v-model="editingObj.color" mode="hex" :modes="['hex']" show-swatches
@@ -20,21 +10,17 @@
 
 <script setup lang="ts">
 
-import {PropType} from "vue";
+
 import {ShoppingList, ShoppingListEntry} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 
-const props = defineProps({
-    item: {type: {} as PropType<ShoppingList>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<ShoppingList>, required: false, default: {} as ShoppingList},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<ShoppingList>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<ShoppingList>('ShoppingList', emit)
+const emit = defineEmits(modelEditorEmits)
+const {initialize, editingObj, editorBase} = useModelEditorFunctions<ShoppingList>('ShoppingList', emit)
 initialize(props)
 
 // object specific data (for selects/display)

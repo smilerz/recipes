@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="editorBase" :dialog="dialog">
         <v-row>
             <v-col>
                 <model-select model="Food" v-model="editingObj.food" :label="$t('Food')"></model-select>
@@ -49,22 +39,18 @@
 
 <script setup lang="ts">
 
-import {PropType} from "vue";
+
 import {UnitConversion} from "@/openapi";
 
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 
-const props = defineProps({
-    item: {type: {} as PropType<UnitConversion>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<UnitConversion>, required: false, default: {} as UnitConversion},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<UnitConversion>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<UnitConversion>('UnitConversion', emit)
+const emit = defineEmits(modelEditorEmits)
+const {initialize, editingObj, editorBase} = useModelEditorFunctions<UnitConversion>('UnitConversion', emit)
 initialize(props)
 
 // object specific data (for selects/display)

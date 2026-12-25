@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="editorBase" :dialog="dialog">
         <v-row>
             <v-col cols="10">
                 <v-text-field label="Token" v-model="editingObj.token" :title="editingObj.token" class="token-field" disabled></v-text-field>
@@ -27,7 +17,7 @@
 <script setup lang="ts">
 
 import DateInput from '@/components/inputs/DateInput.vue'
-import {PropType} from "vue";
+
 import {AccessToken, ApiApi} from "@/openapi";
 
 import {DateTime} from "luxon";
@@ -35,17 +25,13 @@ import BtnCopy from "@/components/buttons/BtnCopy.vue";
 import AccessTokenScopeSelect from "@/components/inputs/AccessTokenScopeSelect.vue";
 
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 
-const props = defineProps({
-    item: {type: {} as PropType<AccessToken>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<AccessToken>, required: false, default: {} as AccessToken},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<AccessToken>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<AccessToken>('AccessToken', emit)
+const emit = defineEmits(modelEditorEmits)
+const {initialize, editingObj, editorBase} = useModelEditorFunctions<AccessToken>('AccessToken', emit)
 
 initialize(props, {
         newItemFunction: () => {

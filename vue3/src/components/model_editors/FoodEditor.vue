@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject(); saveObjectConversions()"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="foodBase" :dialog="dialog">
 
         <template #toolbar>
             <tab-strip v-model="tab" :loading="loading">
@@ -233,7 +223,7 @@
 
 <script setup lang="ts">
 
-import {computed, nextTick, PropType, ref, watch} from "vue";
+import {computed, nextTick, ref, watch} from "vue";
 import {ApiApi, Food, Unit, UnitConversion} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -242,6 +232,7 @@ import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import PropertiesEditor from "@/components/inputs/PropertiesEditor.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import FdcSearchDialog from "@/components/dialogs/FdcSearchDialog.vue";
@@ -256,15 +247,12 @@ import {useI18n} from "vue-i18n";
 
 const {t} = useI18n()
 
-const props = defineProps({
-    item: {type: {} as PropType<Food>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<Food>, required: false, default: {} as Food},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<Food>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<Food>('Food', emit)
+const emit = defineEmits(modelEditorEmits)
+const {initialize, saveObject, loading, editingObj, editorBase, isUpdate, editingObjChanged, modelClass} = useModelEditorFunctions<Food>('Food', emit)
+// saving a food also saves its unit conversions
+const foodBase = computed(() => ({...editorBase.value, onSave: () => { saveObject(); saveObjectConversions() }}))
 
 // object specific data (for selects/display)
 

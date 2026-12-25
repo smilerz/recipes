@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="editorBase" :dialog="dialog">
 
         <template #toolbar>
             <tab-strip v-model="tab" :loading="loading">
@@ -41,22 +31,18 @@
 
 <script setup lang="ts">
 
-import {PropType, ref} from "vue";
+import {ref} from "vue";
 import {Keyword} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import HierarchyEditor from "@/components/inputs/HierarchyEditor.vue";
 
-const props = defineProps({
-    item: {type: {} as PropType<Keyword>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<Keyword>, required: false, default: {} as Keyword},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<Keyword>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<Keyword>('Keyword', emit)
+const emit = defineEmits(modelEditorEmits)
+const {initialize, loading, editingObj, modelClass, editorBase} = useModelEditorFunctions<Keyword>('Keyword', emit)
 initialize(props)
 
 const tab = ref("keyword")
