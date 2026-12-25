@@ -37,8 +37,8 @@ Every list has the same paging bar (first, previous, the range and total, next, 
 in view while the content scrolls; on a phone they collapse while you scroll down and come back as you scroll up. A dialog with unsaved
 input asks before it closes.
 
-Other changes: API tokens have a name and can be rotated, a calendar-feed link can be replaced while the old one keeps working for a
-number of days you choose (up to 30), and a space admin can create a user with a username and password.
+Other changes: API tokens have a name and can be rotated, a calendar-feed or bookmarklet link can be replaced while the old one keeps
+working for a number of days you choose (up to 30), and a space admin can create a user with a username and password.
 
 ## Install
 
