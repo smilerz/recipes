@@ -259,14 +259,14 @@ describe('InventoryQuickAddDialog expiry preview (#5: pre-populate/highlight ins
         await flushPromises()
 
         const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement
-        dateInput.value = '2027-01-01'
+        dateInput.value = '2031-06-15'
         dateInput.dispatchEvent(new Event('input'))
         await flushPromises()
 
         ;(w.vm as any).selectedLocationId = 9
         await flushPromises()
 
-        expect((w.vm as any).expires).toBe('2027-01-01')
+        expect((w.vm as any).expires).toBe('2031-06-15')
         w.unmount()
     })
 })
