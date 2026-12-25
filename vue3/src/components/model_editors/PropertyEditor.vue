@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-    :editing-object="editingObj">
+    <model-editor-base v-bind="editorBase" :dialog="dialog">
         <v-number-input :label="$t('Amount')" :step="10" v-model="editingObj.propertyAmount" control-variant="stacked" :precision="2">
             <template #append-inner v-if="editingObj.propertyType">
                 <v-chip class="me-4">{{ editingObj.propertyType.unit }}</v-chip>
@@ -38,7 +28,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<Property>('Property', emit)
+const {initialize, editingObj, editorBase} = useModelEditorFunctions<Property>('Property', emit)
 initialize(props)
 
 // object specific data (for selects/display)

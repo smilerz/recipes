@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="editorBase" :dialog="dialog">
         <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
         <v-textarea :label="$t('Description')" v-model="editingObj.description" :rows="2" auto-grow></v-textarea>
         <v-color-picker :label="$t('Color')" v-model="editingObj.color" mode="hex" :modes="['hex']" show-swatches
@@ -34,7 +24,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<ShoppingList>('ShoppingList', emit)
+const {initialize, editingObj, editorBase} = useModelEditorFunctions<ShoppingList>('ShoppingList', emit)
 initialize(props)
 
 // object specific data (for selects/display)

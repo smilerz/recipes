@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="onSave()"
-        @delete="useMealPlanStore().plans.delete(editingObj.id!); deleteObject()"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged || shoppingChoices"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="mealPlanBase" :dialog="dialog">
 
         <template #toolbar>
             <tab-strip v-model="tab" :loading="loading">
@@ -124,7 +114,7 @@
 import {resolveStartingDay} from '@/utils/mealplan_agenda'
 import StateBlock from "@/components/common/StateBlock.vue";
 
-import {nextTick, onMounted, PropType, ref, toRaw, watch} from "vue";
+import {computed, nextTick, onMounted, PropType, ref, toRaw, watch} from "vue";
 import {ApiApi, MealPlan, MealType, ShoppingListRecipe} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
@@ -154,18 +144,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {
-    setupState,
-    deleteObject,
-    saveObject,
-    isUpdate,
-    editingObjName,
-    applyItemDefaults,
-    loading,
-    editingObj,
-    editingObjChanged,
-    modelClass
-} = useModelEditorFunctions<MealPlan>('MealPlan', emit)
+const {setupState, deleteObject, saveObject, applyItemDefaults, loading, editingObj, editingObjChanged, editorBase, isUpdate} = useModelEditorFunctions<MealPlan>('MealPlan', emit)
 
 /**
  * watch prop changes and re-initialize editor
@@ -333,6 +312,16 @@ watch(() => tab.value, (newVal) => {
 // ticks in the shopping list that have not been added yet: not part of the plan, but lost on closing all the same, so the editor asks
 // first and its dialog does not close on a tap outside
 const shoppingChoices = ref(false)
+
+const mealPlanBase = computed(() => ({
+    ...editorBase.value,
+    'is-changed': editingObjChanged.value || shoppingChoices.value,
+    onSave,
+    onDelete: () => {
+        useMealPlanStore().plans.delete(editingObj.value.id!)
+        deleteObject()
+    },
+}))
 watch(() => [editingObjChanged.value, shoppingChoices.value], ([planChanged, choices]) => emit('changedState', !!(planChanged || choices)))
 
 /**

@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="editorBase" :dialog="dialog">
 
         <v-text-field :label="$t('Path')" v-model="editingObj.path"></v-text-field>
         <model-select :label="$t('Storage')" model="Storage" v-model="editingObj.storage"></model-select>
@@ -37,7 +27,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<Sync>('Sync', emit)
+const {initialize, editingObj, editorBase} = useModelEditorFunctions<Sync>('Sync', emit)
 initialize(props)
 
 // object specific data (for selects/display)

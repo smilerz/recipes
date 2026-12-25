@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="inviteBase" :dialog="dialog">
         <v-text-field :label="$t('Email')" v-model="editingObj.email"></v-text-field>
         <model-select :label="$t('Role')" model="Group" :items="groups" v-model="editingObj.group"></model-select>
         <model-select model="Household" :label="$t('Household')" v-model="editingObj.household" allow-create></model-select>
@@ -28,7 +18,7 @@
 <script setup lang="ts">
 
 import DateInput from '@/components/inputs/DateInput.vue'
-import {onMounted, PropType, ref, watch} from "vue";
+import {computed, onMounted, PropType, ref, watch} from "vue";
 import {ApiApi, Group, InviteLink} from "@/openapi";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore"
 import {DateTime} from "luxon";
@@ -49,7 +39,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject: baseSaveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<InviteLink>('InviteLink', emit)
+const {setupState, saveObject: baseSaveObject, isUpdate, editingObj, editorBase} = useModelEditorFunctions<InviteLink>('InviteLink', emit)
+const inviteBase = computed(() => ({...editorBase.value, onSave: saveObject}))
 
 /**
  * watch prop changes and re-initialize editor

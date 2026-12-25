@@ -1,5 +1,5 @@
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
-import {nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref, shallowRef, watch} from "vue";
+import {computed, nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref, shallowRef, watch} from "vue";
 import {EditorSupportedModels, GenericModel, getGenericModelFromString} from "@/types/Models";
 import {useI18n} from "vue-i18n";
 import {ResponseError} from "@/openapi";
@@ -295,5 +295,24 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
         onMounted(run)
     }
 
-    return {initialize, setupState, saveObject, deleteObject, isUpdate, editingObjName, applyItemDefaults, loading, editingObj, editingObjChanged, modelClass}
+    /** closing: tell the parent, and forget the changes so an editor that is opened again does not warn about them */
+    function closeEditor() {
+        emit('close')
+        editingObjChanged.value = false
+    }
+
+    /** what ModelEditorBase is given, for `<model-editor-base v-bind="editorBase">`, under the names its template attributes had; an editor that does something more on one of them overrides that key */
+    const editorBase = computed(() => ({
+        loading: loading.value,
+        'is-update': isUpdate(),
+        'is-changed': editingObjChanged.value,
+        'model-class': modelClass.value,
+        'object-name': editingObjName(),
+        'editing-object': editingObj.value as any,
+        onSave: saveObject,
+        onDelete: deleteObject,
+        onClose: closeEditor,
+    }))
+
+    return {initialize, setupState, saveObject, deleteObject, isUpdate, editingObjName, applyItemDefaults, loading, editingObj, editingObjChanged, modelClass, editorBase}
 }

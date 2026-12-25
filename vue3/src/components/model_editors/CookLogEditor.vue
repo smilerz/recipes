@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="editorBase" :dialog="dialog">
 
         <v-textarea :label="$t('Comment')" rows="2" v-model="editingObj.comment"></v-textarea>
         <v-row density="compact">
@@ -47,7 +37,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<CookLog>('CookLog', emit)
+const {initialize, editingObj, editorBase} = useModelEditorFunctions<CookLog>('CookLog', emit)
 initialize(props)
 
 // v-rating's v-model wants number|string|undefined; CookLog.rating is number|null|undefined

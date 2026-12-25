@@ -319,4 +319,62 @@ describe('useModelEditorFunctions', () => {
             expect(newItemFunction).toHaveBeenCalledTimes(1)
         })
     })
+
+    // what every editor hands to ModelEditorBase: one object to bind instead of seven props and three handlers each time
+    describe('editorBase', () => {
+        it('follows the editor: loading, whether it is an update, whether it changed, its name and its object', async () => {
+            const { composable } = mountWithComposable()
+            const base = composable.editorBase
+            expect(base.value.loading).toBe(true)
+
+            await composable.setupState(makeFood({ id: 1, name: 'Butter' }), undefined)
+            await nextTick()
+            await nextTick()
+            expect(base.value).toMatchObject({ loading: false, 'is-update': true, 'is-changed': false, 'object-name': composable.editingObjName() })
+            expect(base.value['object-name']).toContain('Butter')
+            expect(base.value['editing-object']).toBe(composable.editingObj.value)
+            expect(base.value['model-class']).toBe(composable.modelClass.value)
+
+            composable.editingObj.value.name = 'Cream'
+            await nextTick()
+            expect(base.value).toMatchObject({ 'is-changed': true, 'object-name': composable.editingObjName() })
+            expect(base.value['object-name']).toContain('Cream')
+        })
+
+        it('is a new object with the model\'s New label until it has an id', async () => {
+            const { composable } = mountWithComposable()
+
+            await composable.setupState(null, undefined)
+
+            expect(composable.editorBase.value['is-update']).toBe(false)
+            expect(composable.editorBase.value['object-name']).toContain('New')
+        })
+
+        it('saves and deletes through the handlers it carries', async () => {
+            apiMock.apiFoodUpdate.mockResolvedValue(makeFood({ id: 1 }))
+            apiMock.apiFoodDestroy.mockResolvedValue(undefined)
+            const { composable, emit } = mountWithComposable()
+            await composable.setupState(makeFood({ id: 1 }), undefined)
+
+            await composable.editorBase.value.onSave()
+            expect(emit).toHaveBeenCalledWith('save', expect.any(Object))
+            await composable.editorBase.value.onDelete()
+            expect(emit).toHaveBeenCalledWith('delete', expect.any(Object))
+        })
+
+        it('closing tells the parent and clears the changed flag, so a reopened editor does not warn', async () => {
+            const { composable, emit } = mountWithComposable()
+            await composable.setupState(makeFood({ id: 1, name: 'Butter' }), undefined)
+            await nextTick()
+            await nextTick()
+            composable.editingObj.value.name = 'Cream'
+            await nextTick()
+            expect(composable.editorBase.value['is-changed']).toBe(true)
+
+            composable.editorBase.value.onClose()
+
+            expect(emit).toHaveBeenCalledWith('close')
+            expect(composable.editingObjChanged.value).toBe(false)
+        })
+    })
 })

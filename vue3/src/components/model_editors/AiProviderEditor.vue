@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="editorBase" :dialog="dialog">
         <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
         <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
 
@@ -52,7 +42,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {setupState, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<AiProvider>('AiProvider', emit)
+const {setupState, editingObj, editorBase} = useModelEditorFunctions<AiProvider>('AiProvider', emit)
 
 /**
  * watch prop changes and re-initialize editor

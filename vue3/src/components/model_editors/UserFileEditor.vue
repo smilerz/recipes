@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading || fileApiLoading"
-        :dialog="dialog"
-        @save="saveFile"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="fileBase" :dialog="dialog">
 
         <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
         <!--                <v-file-input :label="$t('File')" v-model="editingObj.file" @change="uploadFile()"></v-file-input>-->
@@ -61,7 +51,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<UserFile>('UserFile', emit)
+const {initialize, deleteObject, saveObject, loading, editingObj, editorBase, isUpdate, editingObjChanged} = useModelEditorFunctions<UserFile>('UserFile', emit)
+const fileBase = computed(() => ({...editorBase.value, loading: loading.value || fileApiLoading.value, onSave: saveFile}))
 initialize(props)
 
 // object specific data (for selects/display)

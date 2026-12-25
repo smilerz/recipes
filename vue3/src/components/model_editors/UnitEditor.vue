@@ -1,15 +1,5 @@
 <template>
-    <model-editor-base
-        :loading="loading"
-        :dialog="dialog"
-        @save="saveObject"
-        @delete="deleteObject"
-        @close="emit('close'); editingObjChanged = false"
-        :is-update="isUpdate()"
-        :is-changed="editingObjChanged"
-        :model-class="modelClass"
-        :object-name="editingObjName()"
-        :editing-object="editingObj">
+    <model-editor-base v-bind="editorBase" :dialog="dialog">
         <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
         <v-text-field :label="$t('Plural')" v-model="editingObj.pluralName"></v-text-field>
         <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
@@ -38,7 +28,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
-const {initialize, deleteObject, saveObject, isUpdate, editingObjName, loading, editingObj, editingObjChanged, modelClass} = useModelEditorFunctions<Unit>('Unit', emit)
+const {initialize, editingObj, editorBase} = useModelEditorFunctions<Unit>('Unit', emit)
 initialize(props)
 
 // object specific data (for selects/display)
