@@ -313,6 +313,68 @@ describe('MealPlanStore', () => {
             expect(store.prepGaps.has(10)).toBe(false)
         })
 
+        const entry = (id: number, relatedRecipes: {id: number, name: string}[]) => ({id, missingFoods: [], missingFoodIds: [], relatedRecipes})
+
+        it('takes the sub-recipes of the dishes from the readiness, without asking for each recipe', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2, 1))
+            store.plans.set(11, dish(11, 3, 5))
+            apiMock.apiRecipeRelatedList = vi.fn().mockResolvedValue([{id: 99, name: 'Not asked for'}])
+            apiMock.apiMealPlanReadinessRetrieve = vi.fn().mockResolvedValue({plans: [entry(10, [syrup]), entry(11, [{id: 3, name: 'Lime cordial'}])], preparedRecipeIds: []})
+
+            await store.refreshPrepGaps()
+
+            expect(apiMock.apiRecipeRelatedList).not.toHaveBeenCalled()
+            expect(store.prepGaps.get(10)).toEqual(['Simple syrup'])
+            expect(store.prepGaps.get(11)).toEqual(['Lime cordial'])
+        })
+
+        it('asks for the sub-recipes of a recipe the readiness did not cover, and only of that one', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2, 1))
+            store.plans.set(11, dish(11, 3, 5))
+            apiMock.apiRecipeRelatedList = vi.fn().mockResolvedValue([{id: 3, name: 'Lime cordial'}])
+            apiMock.apiMealPlanReadinessRetrieve = vi.fn().mockResolvedValue({plans: [entry(10, [syrup])], preparedRecipeIds: []})
+
+            await store.refreshPrepGaps()
+
+            expect(apiMock.apiRecipeRelatedList).toHaveBeenCalledTimes(1)
+            expect(apiMock.apiRecipeRelatedList).toHaveBeenCalledWith({id: 5})
+            expect(store.prepGaps.get(10)).toEqual(['Simple syrup'])
+            expect(store.prepGaps.get(11)).toEqual(['Lime cordial'])
+        })
+
+        it('follows the readiness each time: a sub-recipe taken out of a recipe stops being a gap', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+            apiMock.apiMealPlanReadinessRetrieve = vi.fn()
+                .mockResolvedValueOnce({plans: [entry(10, [syrup])], preparedRecipeIds: []})
+                .mockResolvedValueOnce({plans: [entry(10, [])], preparedRecipeIds: []})
+
+            await store.refreshPrepGaps()
+            expect(store.prepGaps.get(10)).toEqual(['Simple syrup'])
+            await store.refreshPrepGaps()
+
+            expect(store.prepGaps.has(10)).toBe(false)
+        })
+
+        it('does not let a slower, older look overwrite what a newer one has found', async () => {
+            const store = useMealPlanStore()
+            store.plans.set(10, dish(10, 2))
+            let finishOlder!: (value: any) => void
+            apiMock.apiMealPlanReadinessRetrieve = vi.fn()
+                .mockReturnValueOnce(new Promise(resolve => { finishOlder = resolve }))
+                .mockResolvedValueOnce({plans: [entry(10, [])], preparedRecipeIds: []})
+
+            const older = store.refreshPrepGaps()
+            await store.refreshPrepGaps()
+            finishOlder({plans: [entry(10, [syrup])], preparedRecipeIds: []})
+            await older
+
+            expect(store.prepGaps.has(10)).toBe(false)
+            expect(await store.relatedOf(1)).toEqual([])
+        })
+
         it('keeps the not-planned gaps when the readiness lookup fails, and names no missing food', async () => {
             const store = useMealPlanStore()
             store.plans.set(10, dish(10, 2))

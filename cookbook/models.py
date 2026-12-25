@@ -1236,6 +1236,21 @@ class Recipe(ExportModelOperationsMixin('recipe'), models.Model, PermissionModel
         # two levels at most, which is enough for any real cookbook
         return Recipe.objects.filter(Q(id__in=related_recipes.values('id')) | Q(id__in=pointed_at(related_recipes).values('id')))
 
+    @staticmethod
+    def related_recipes_of(recipe_ids, user):
+        """get_related_recipes(levels=1, user=user) for several recipes at once, in three queries:
+        {recipe id: [(id, name), ...]} for every id asked, the sub-recipes ordered by name."""
+        recipe_ids = set(recipe_ids)
+        pairs = set(Step.objects.filter(recipe__in=recipe_ids).exclude(step_recipe=None).values_list('recipe', 'step_recipe'))
+        pairs |= set(Food.objects.filter(ingredient__step__recipe__in=recipe_ids).exclude(recipe=None).values_list('ingredient__step__recipe', 'recipe'))
+        # ordered by the database, as get_related_recipes is, so the two agree on collation
+        ordered = list(Recipe.objects.filter(id__in={sub for _, sub in pairs}).filter(Q(private=False) | Q(created_by=user) | Q(shared=user)).distinct().order_by('name', 'id').values_list('id', 'name'))
+        related = {recipe_id: [] for recipe_id in recipe_ids}
+        for sub_id, name in ordered:
+            for recipe_id in sorted(r for r, sub in pairs if sub == sub_id and r in related):
+                related[recipe_id].append((sub_id, name))
+        return related
+
     class Meta:
         indexes = (
             GinIndex(fields=["name_search_vector"]),

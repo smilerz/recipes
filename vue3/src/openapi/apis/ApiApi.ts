@@ -10439,7 +10439,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * For the planned dishes in the range: the foods each is missing, and the sub-recipes whose food is on hand (so there is nothing to prepare). Never cached: it follows the pantry as it is now.
+     * For the planned dishes in the range: the foods each is missing, the sub-recipes each dish has, and the sub-recipes whose food is on hand (so there is nothing to prepare). Never cached: it follows the pantry as it is now.
      */
     async apiMealPlanReadinessRetrieveRaw(requestParameters: ApiMealPlanReadinessRetrieveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<MealPlanReadiness>> {
         const queryParameters: any = {};
@@ -10480,7 +10480,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * For the planned dishes in the range: the foods each is missing, and the sub-recipes whose food is on hand (so there is nothing to prepare). Never cached: it follows the pantry as it is now.
+     * For the planned dishes in the range: the foods each is missing, the sub-recipes each dish has, and the sub-recipes whose food is on hand (so there is nothing to prepare). Never cached: it follows the pantry as it is now.
      */
     async apiMealPlanReadinessRetrieve(requestParameters: ApiMealPlanReadinessRetrieveRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MealPlanReadiness> {
         const response = await this.apiMealPlanReadinessRetrieveRaw(requestParameters, initOverrides);

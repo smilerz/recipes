@@ -1842,8 +1842,14 @@ class RecipeBookEntrySerializer(serializers.ModelSerializer):
         fields = ('id', 'book', 'book_content', 'recipe', 'recipe_content',)
 
 
+class MealPlanReadinessRelatedSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+
+
 class MealPlanReadinessEntrySerializer(serializers.Serializer):
     id = serializers.IntegerField()
+    related_recipes = MealPlanReadinessRelatedSerializer(many=True)
     missing_foods = serializers.ListField(child=serializers.CharField())
     missing_food_ids = serializers.ListField(child=serializers.IntegerField())
 
