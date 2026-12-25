@@ -18,6 +18,7 @@
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {useI18n} from "vue-i18n";
 import {ref} from "vue";
+import {STARTING_DAY_YESTERDAY} from "@/utils/mealplan_agenda";
 
 const {t} = useI18n()
 
@@ -27,6 +28,7 @@ const MEALPLAN_PERIODS = ref([
     {title: t("Year"), value: "year"},
 ])
 const MEALPLAN_STARTING_DAYS = ref([
+    {title: t("Yesterday"), value: STARTING_DAY_YESTERDAY},
     {title: t("Sunday"), value: 0},
     {title: t("Monday"), value: 1},
     {title: t("Tuesday"), value: 2},

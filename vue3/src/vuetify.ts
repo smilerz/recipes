@@ -35,6 +35,14 @@ export const vuetifyOptions = {
         VSwitch: {
             color: 'primary'
         },
+        // a menu closes on an outside click and that click stops there; without a scrim Vuetify lets it through to what is under it.
+        // The dropdown of a field keeps none: its own field is outside the menu and must stay clickable while it is open
+        VMenu: {
+            scrim: 'transparent'
+        },
+        VSelect: {menuProps: {scrim: false}},
+        VAutocomplete: {menuProps: {scrim: false}},
+        VCombobox: {menuProps: {scrim: false}},
         // without this every tab bar's active indicator/text falls back to Vuetify's default
         // near-black instead of the space's configured theme color
         VTabs: {

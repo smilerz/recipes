@@ -128,6 +128,7 @@ watch(dialog, (newValue) => {
      */
     resetSearch()
     asyncSearchResults.value = []
+    if (newValue) loadFlatRecipes()
     setTimeout(() => {
         if (newValue) {
             let search = document.getElementById('id_global_search_input')
@@ -168,17 +169,25 @@ function handleKeydown(e: KeyboardEvent) {
 
 onMounted(() => {
     window.addEventListener('keydown', handleKeydown)
+})
 
+// the dialog is on every page and the whole recipe list is the biggest request a page makes: it is fetched the first time the search opens
+let flatListRequested = false
+
+function loadFlatRecipes() {
+    if (flatListRequested) return
+    flatListRequested = true
     flatListLoading.value = true
     const api = new ApiApi()
     api.apiRecipeFlatList().then(r => {
         flatRecipes.value = r
     }).catch(err => {
+        flatListRequested = false
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }).finally(() => {
         flatListLoading.value = false
     })
-})
+}
 
 /**
  * search for query on server after debounce

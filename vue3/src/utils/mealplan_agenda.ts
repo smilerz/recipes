@@ -80,3 +80,12 @@ export function recipeLocation(plan: MealPlan) {
         query: plan.servings != undefined ? {servings: String(plan.servings)} : undefined,
     }
 }
+
+/** the "starting day of the week" setting's rolling choice: the week starts on yesterday, whatever day that is */
+export const STARTING_DAY_YESTERDAY = -1
+
+/** the weekday (0 is Sunday) a week starts on, from the setting: a weekday as chosen, or yesterday's for the rolling choice */
+export function resolveStartingDay(setting: number, today: Date = new Date()): number {
+    if (setting !== STARTING_DAY_YESTERDAY) return setting
+    return (today.getDay() + 6) % 7
+}

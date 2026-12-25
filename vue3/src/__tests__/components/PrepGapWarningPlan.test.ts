@@ -48,7 +48,7 @@ describe('PrepGapWarning plus on the Not planned line', () => {
     function mountWarning(props: Record<string, unknown>) {
         const i18n = createI18n({
             legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false,
-            messages: {en: {PrepNotPlanned: 'Not planned: {names}', MissingFoods: 'Missing: {names}', PlanPrep: 'Plan it'}},
+            messages: {en: {PrepNotPlanned: 'Not planned: {names}', MissingFoods: 'Missing: {names}'}},
         })
         wrapper = mount(PrepGapWarning, {
             props,

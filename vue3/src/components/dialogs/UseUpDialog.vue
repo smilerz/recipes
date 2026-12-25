@@ -24,7 +24,7 @@
                                              :items="row.substituteOptions.map(o => ({title: o.food.name, value: o.food.id}))"
                                              @update:model-value="(id: number) => selectSubstitute(row, id)"
                                              density="compact" hide-details variant="plain" class="font-weight-medium substitute-picker"
-                                             :menu-props="{maxHeight: 300}"></v-autocomplete>
+                                             :menu-props="{maxHeight: 300, scrim: false}"></v-autocomplete>
                             <div v-else class="font-weight-medium text-truncate">{{ row.food.name }}</div>
                             <div class="text-body-small text-medium-emphasis">
                                 {{ $t('InStock') }}: {{ row.original }} {{ row.unit?.name || '' }}

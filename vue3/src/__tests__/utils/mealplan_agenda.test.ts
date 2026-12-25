@@ -6,7 +6,7 @@
 import {describe, it, expect} from 'vitest'
 import {DateTime} from 'luxon'
 import {makeMealPlan, makeMealType, makeRecipeOverview} from '@/__tests__/factories'
-import {buildAgendaDays, recipeLocation} from '@/utils/mealplan_agenda'
+import {buildAgendaDays, recipeLocation, resolveStartingDay, STARTING_DAY_YESTERDAY} from '@/utils/mealplan_agenda'
 
 const at = (iso: string) => DateTime.fromISO(iso).toJSDate()
 const TODAY = at('2026-11-23T09:00')
@@ -131,5 +131,20 @@ describe('recipeLocation', () => {
         const plan = makeMealPlan({recipe: makeRecipeOverview({id: 7}), servings: 4})
 
         expect(recipeLocation(plan)).toEqual({name: 'RecipeViewPage', params: {id: 7}, query: {servings: '4'}})
+    })
+})
+
+// the starting day of the week setting: a weekday, or "yesterday", which follows the date
+describe('resolveStartingDay', () => {
+    it('keeps a weekday as it is', () => {
+        expect(resolveStartingDay(1, at('2026-12-23T09:00'))).toBe(1)
+        expect(resolveStartingDay(0, at('2026-12-23T09:00'))).toBe(0)
+    })
+
+    it("turns yesterday into yesterday's weekday (0 is Sunday)", () => {
+        expect(STARTING_DAY_YESTERDAY).toBe(-1)
+        expect(resolveStartingDay(STARTING_DAY_YESTERDAY, at('2026-12-23T09:00'))).toBe(2) // today Wednesday, yesterday Tuesday
+        expect(resolveStartingDay(STARTING_DAY_YESTERDAY, at('2026-12-21T09:00'))).toBe(0) // today Monday, yesterday Sunday
+        expect(resolveStartingDay(STARTING_DAY_YESTERDAY, at('2026-12-20T09:00'))).toBe(6) // today Sunday, yesterday Saturday
     })
 })

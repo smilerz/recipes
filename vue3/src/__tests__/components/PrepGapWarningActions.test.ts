@@ -8,11 +8,13 @@ import {createI18n} from 'vue-i18n'
 import {createPinia, setActivePinia} from 'pinia'
 import {defineComponent} from 'vue'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
-import {makeMealPlan, makeRecipeOverview} from '@/__tests__/factories'
+import {makeFood, makeMealPlan, makeRecipeOverview} from '@/__tests__/factories'
 import PrepGapWarning from '@/components/display/PrepGapWarning.vue'
 import {useMealPlanStore} from '@/stores/MealPlanStore'
 
 const quickAdd = vi.fn()
+const addError = vi.fn()
+vi.mock('@/stores/MessageStore', async (imp) => ({...(await imp<any>()), useMessageStore: () => ({addError, addPreparedMessage: vi.fn(), addMessage: vi.fn()})}))
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
 vi.mock('@/composables/useInventoryActions', async (imp) => ({...(await imp<any>()), useInventoryActions: () => ({quickAddToInventory: quickAdd})}))
 
@@ -33,6 +35,7 @@ describe('PrepGapWarning actions on the Missing line', () => {
     beforeEach(() => {
         resetApiMock()
         quickAdd.mockReset().mockResolvedValue(true)
+        addError.mockReset()
         pinia = createPinia()
         setActivePinia(pinia)
         refresh = vi.fn().mockResolvedValue(undefined)
@@ -43,7 +46,7 @@ describe('PrepGapWarning actions on the Missing line', () => {
     function mountWarning(props: Record<string, unknown>) {
         const i18n = createI18n({
             legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false,
-            messages: {en: {PrepNotPlanned: 'Not planned: {names}', MissingFoods: 'Missing: {names}', Add_to_Shopping: 'Add to Shopping', MarkOnHand: 'I have these', OnShoppingList: 'On the shopping list'}},
+            messages: {en: {PrepNotPlanned: 'Not planned: {names}', MissingFoods: 'Missing: {names}', Add_to_Shopping: 'Add to Shopping', Add_to_Plan: 'Add to Plan', Add_to_Pantry: 'Add to Pantry', OnShoppingList: 'On the shopping list'}},
         })
         wrapper = mount(PrepGapWarning, {
             props,
@@ -138,5 +141,118 @@ describe('PrepGapWarning actions on the Missing line', () => {
         await w.find('[data-test="missing-shop"]').trigger('click')
 
         expect(onRowClick).not.toHaveBeenCalled()
+    })
+
+    // ---- the "isn't planned" line: a sub-recipe whose food is already in the pantry needs no prep, so it can be stocked from here
+    describe('the jar on the line about unplanned sub-recipes', () => {
+        const syrup = {id: 21, name: 'Simple syrup'}
+        const ice = {id: 22, name: 'Cranberry ice'}
+        const unplanned = {names: ['Simple syrup', 'Cranberry ice'], subs: [syrup, ice], plan: dish}
+        const foodFor = (id: number, name: string) => ({results: [makeFood({id: id + 100, name})]})
+
+        it('offers a jar beside the plus when there are sub-recipes to act on', () => {
+            const w = mountWarning(unplanned)
+
+            expect(w.find('[data-test="prep-have"]').exists()).toBe(true)
+            expect(w.find('[data-test="prep-plan"]').exists()).toBe(true)
+        })
+
+        it('offers no jar when the line is only names', () => {
+            const w = mountWarning({names: ['Simple syrup']})
+
+            expect(w.find('[data-test="prep-have"]').exists()).toBe(false)
+        })
+
+        it('finds the food of each sub-recipe and opens the pantry dialog for them one after the other', async () => {
+            apiMock.apiFoodList.mockImplementation(async ({recipe}: any) => recipe === 21 ? foodFor(21, 'Simple syrup') : foodFor(22, 'Cranberry ice'))
+            const w = mountWarning(unplanned)
+
+            await w.find('[data-test="prep-have"]').trigger('click')
+            await flushPromises()
+
+            expect(apiMock.apiFoodList.mock.calls.map(c => c[0].recipe)).toEqual([21, 22])
+            expect(quickAdd.mock.calls.map(c => c[0])).toEqual([{id: 121, name: 'Simple syrup'}, {id: 122, name: 'Cranberry ice'}])
+            expect(refresh).toHaveBeenCalledTimes(1)
+        })
+
+        it('stops at a dialog that was cancelled and asks again only for what was stocked', async () => {
+            apiMock.apiFoodList.mockImplementation(async ({recipe}: any) => foodFor(recipe, `Food ${recipe}`))
+            quickAdd.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+            const w = mountWarning({...unplanned, subs: [syrup, ice, {id: 23, name: 'Lime cordial'}]})
+
+            await w.find('[data-test="prep-have"]').trigger('click')
+            await flushPromises()
+
+            expect(quickAdd).toHaveBeenCalledTimes(2)
+            expect(refresh).toHaveBeenCalledTimes(1)
+        })
+
+        it('says so, and opens nothing for it, when a sub-recipe has no food to stock', async () => {
+            apiMock.apiFoodList.mockImplementation(async ({recipe}: any) => recipe === 21 ? {results: []} : foodFor(22, 'Cranberry ice'))
+            const w = mountWarning(unplanned)
+
+            await w.find('[data-test="prep-have"]').trigger('click')
+            await flushPromises()
+
+            expect(quickAdd.mock.calls.map(c => c[0])).toEqual([{id: 122, name: 'Cranberry ice'}])
+            expect(addError).toHaveBeenCalledTimes(1)
+        })
+
+        it('offers all three actions for a food that can be made: the cart, the jar and the meal plan', () => {
+            const w = mountWarning(unplanned)
+
+            expect(w.findComponent('[data-test="prep-shop"]').props('icon')).toBe('$shopping')
+            expect(w.find('[data-test="prep-have"]').exists()).toBe(true)
+            expect(w.find('[data-test="prep-plan"]').exists()).toBe(true)
+        })
+
+        it('opens the dish\'s shopping dialog with the cart, so the food can be bought instead of made', async () => {
+            const w = mountWarning(unplanned)
+            const dialog = w.findComponent(ShoppingStub)
+            expect(dialog.props('modelValue')).toBe(false)
+
+            await w.find('[data-test="prep-shop"]').trigger('click')
+
+            expect(dialog.props('modelValue')).toBe(true)
+            expect(dialog.props('mealPlan')).toMatchObject({id: 10})
+        })
+
+        it('words its three actions alike: Add to Shopping, Add to Pantry, Add to Plan', () => {
+            const w = mountWarning(unplanned)
+
+            expect(w.find('[data-test="prep-shop"]').attributes('aria-label')).toBe('Add to Shopping')
+            expect(w.find('[data-test="prep-have"]').attributes('aria-label')).toBe('Add to Pantry')
+            expect(w.find('[data-test="prep-plan"]').attributes('aria-label')).toBe('Add to Plan')
+        })
+
+        it('words the jar on the Missing line the same way', () => {
+            const w = mountWarning({missing: ['Anchovy'], missingIds: [11], plan: dish})
+
+            expect(w.find('[data-test="missing-have"]').attributes('aria-label')).toBe('Add to Pantry')
+        })
+
+        it('plans with the meal plan icon, so the plus is not mistaken for adding something else', () => {
+            const w = mountWarning(unplanned)
+
+            expect(w.findComponent('[data-test="prep-plan"]').props('icon')).toBe('$mealplan')
+            expect(w.findComponent('[data-test="prep-have"]').props('icon')).toBe('$pantry')
+        })
+
+        it('does not reach the row around it when pressed', async () => {
+            apiMock.apiFoodList.mockResolvedValue(foodFor(21, 'Simple syrup'))
+            const onRowClick = vi.fn()
+            const w = mountWarning(unplanned)
+            w.element.parentElement?.addEventListener('click', onRowClick)
+
+            await w.find('[data-test="prep-have"]').trigger('click')
+
+            expect(onRowClick).not.toHaveBeenCalled()
+        })
+    })
+
+    it('closes with a click outside without that click reaching what is under it (an invisible scrim)', () => {
+        const w = mountWarning({names: ['Simple syrup'], subs: [{id: 21, name: 'Simple syrup'}], plan: dish})
+
+        expect(w.find('.menu-stub').attributes('scrim')).toBe('transparent')
     })
 })

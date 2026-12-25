@@ -1,12 +1,9 @@
 <template>
     <!-- the head of the page: the tabs (or the selection bar in select mode), and under them the search and filter toolbar and the chips of the
          shopping tab, in one bar that follows the scroll. The embedded list (a meal plan's) has no tabs: only its selection bar is a head. -->
-    <page-header v-if="selectEnabled || props.mealPlanId == undefined" :title="$t('Shopping_list')" icon="$shopping" :expanded="descriptionOpen">
-        <template #description v-if="!selectEnabled && props.mealPlanId == undefined">
-            <div data-test="shopping-description">{{ $t('ShoppingHelp') }}</div>
-        </template>
+    <page-header v-if="selectEnabled || props.mealPlanId == undefined" :title="$t('Shopping_list')" icon="$shopping">
         <template #actions v-if="!selectEnabled && props.mealPlanId == undefined">
-            <page-header-actions info v-model:info-open="showDescription" :menu="headerMenu">
+            <page-header-actions :menu="headerMenu">
                 <shopping-undo-button></shopping-undo-button>
             </page-header-actions>
         </template>
@@ -98,6 +95,7 @@
 
     <shopping-export-dialog v-model="exportDialog" activator="model"></shopping-export-dialog>
     <stock-up-dialog ref="stockUpDialog"></stock-up-dialog>
+    <meal-plan-shopping-dialog v-model="mealPlanShoppingOpen" @created="useShoppingStore().refreshFromAPI()"></meal-plan-shopping-dialog>
     <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 
     <v-window v-model="currentTab">
@@ -400,6 +398,7 @@ import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import {onBeforeRouteLeave} from "vue-router";
 import ShoppingExportDialog from "@/components/dialogs/ShoppingExportDialog.vue";
 import StockUpDialog from "@/components/dialogs/StockUpDialog.vue";
+import MealPlanShoppingDialog from "@/components/dialogs/MealPlanShoppingDialog.vue";
 import AddToShoppingDialog from "@/components/dialogs/AddToShoppingDialog.vue";
 import ShoppingListSelectChip from "@/components/inputs/ShoppingListSelectChip.vue";
 import ShoppingAccountSettings from "@/components/display/ShoppingAccountSettings.vue";
@@ -428,6 +427,7 @@ const props = defineProps({
 
 const exportDialog = ref(false)
 const stockUpDialog = ref<InstanceType<typeof StockUpDialog> | null>(null)
+const mealPlanShoppingOpen = ref(false)
 const currentTab = ref("shopping")
 useTabScroll(currentTab)
 const manualAddRecipe = ref<undefined | Recipe>(undefined)
@@ -650,16 +650,10 @@ function chooseLists(ids: number[]) {
     shoppingFilters.setFilter('lists', ids)
 }
 
-// the help is the info panel, open or closed as on every list (not while the select bar has the head)
-const showDescription = computed({
-    get: () => deviceSettings.general_showModelListDescription,
-    set: (val: boolean) => { deviceSettings.general_showModelListDescription = val },
-})
-const descriptionOpen = computed(() => !selectEnabled.value && showDescription.value)
-
 // everything that is not in the head or the list itself: tasks, then the supermarkets and the export
 const headerMenu = computed<PageMenuItem[]>(() => [
     {key: 'stockup', label: 'StockUp', icon: 'fa-solid fa-boxes-stacked fa-fw', action: () => stockUpDialog.value?.open()},
+    {key: 'mealplan', label: 'MealPlanShoppingTitle', icon: 'fa-solid fa-calendar-plus fa-fw', action: () => { mealPlanShoppingOpen.value = true }},
     {key: 'select', label: 'Select', icon: 'fa-regular fa-square-check fa-fw', action: toggleSelectMode},
     {divider: true},
     {key: 'supermarkets', label: 'Supermarket', icon: 'fa-solid fa-store fa-fw', to: {name: 'ModelListPage', params: {model: 'Supermarket'}}},

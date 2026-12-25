@@ -17,6 +17,7 @@ import {TANDOOR_PLUGINS} from "@/plugin_registry.ts";
 import type {TandoorPlugin} from "@/types/Plugins.ts";
 import {canRouteToModel, ModelRouteOperation} from "@/types/Models.ts";
 import {setupChunkReloadRecovery} from "@/utils/chunk_reload_utils.ts";
+import {installSelectionClickGuard} from "@/utils/selection_click_guard.ts";
 
 let routes: RouteRecordRaw[] = [
     {path: '/', component: () => import("@/pages/StartPage.vue"), name: 'StartPage'},
@@ -86,6 +87,7 @@ const router = createRouter({
 })
 
 setupChunkReloadRecovery(router)
+installSelectionClickGuard()
 
 // Map the generic model routes to the operation they perform. The router accepts any
 // model string for these, so a typed URL for an unwired/non-editable model would render

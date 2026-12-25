@@ -2,7 +2,7 @@
     <v-autocomplete
         ref="field"
         :menu="menu"
-        :menu-props="{maxWidth: menuMaxWidth, ...menuPlace}"
+        :menu-props="{maxWidth: menuMaxWidth, scrim: false, ...menuPlace}"
         :model-value="fieldValue"
         :search="visibleSearch"
         :items="displayedItems"

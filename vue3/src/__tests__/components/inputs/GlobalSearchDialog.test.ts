@@ -38,6 +38,38 @@ describe('GlobalSearchDialog', () => {
         expect(apiMock.apiRecipeList).toHaveBeenCalledWith(expect.objectContaining({ query: 'soup', makenowBadge: false }), expect.anything())
     })
 
+    // the dialog is mounted on every page, so the whole recipe list (the biggest request a page makes) is fetched for a search nobody opens
+    describe('loading the recipe list', () => {
+        function mountClosed() {
+            const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/advanced-search', name: 'SearchPage', component: { template: '<div/>' } }] })
+            return mount(GlobalSearchDialog, {
+                global: {
+                    plugins: [createPinia(), createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false }), router],
+                    stubs: { VDialog: { template: '<div><slot/></div>' }, VClosableCardTitle: true },
+                },
+            })
+        }
+
+        it('does not fetch the recipe list while the search is closed', async () => {
+            mountClosed()
+            await flushPromises()
+
+            expect(apiMock.apiRecipeFlatList).not.toHaveBeenCalled()
+        })
+
+        it('fetches it the first time the search opens, and not again when it is reopened', async () => {
+            const wrapper = mountClosed()
+            ;(wrapper.vm as any).dialog = true
+            await flushPromises()
+            ;(wrapper.vm as any).dialog = false
+            await flushPromises()
+            ;(wrapper.vm as any).dialog = true
+            await flushPromises()
+
+            expect(apiMock.apiRecipeFlatList).toHaveBeenCalledTimes(1)
+        })
+    })
+
     // regression coverage (written after the dialog moved onto DialogShell, not test-first): the search box is part of the header, the results
     // are the body, and the way to the advanced search and Close are the footer
     describe('as a dialog', () => {

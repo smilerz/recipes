@@ -19,8 +19,9 @@ export function mockReducedMotion(initial: boolean) {
         onchange: null,
         addListener: vi.fn(),
         removeListener: vi.fn(),
-        addEventListener: (_type: string, listener: Listener) => listeners.add(listener),
-        removeEventListener: (_type: string, listener: Listener) => listeners.delete(listener),
+        // only the reduce-motion query is the composable's: Vuetify listens to others (its dark/light theme) once jsdom has a matchMedia
+        addEventListener: (_type: string, listener: Listener) => { if (query.includes('prefers-reduced-motion')) listeners.add(listener) },
+        removeEventListener: (_type: string, listener: Listener) => { if (query.includes('prefers-reduced-motion')) listeners.delete(listener) },
         dispatchEvent: vi.fn(),
     }))
 

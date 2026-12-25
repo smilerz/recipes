@@ -15,7 +15,7 @@
             <date-input :label="$t('Date')"
                           multiple="range"
                           v-model="dateRangeValue"
-                          :first-day-of-week="useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek"
+                          :first-day-of-week="resolveStartingDay(useUserPreferenceStore().deviceSettings.mealplan_startingDayOfWeek)"
                           :show-week="useUserPreferenceStore().deviceSettings.mealplan_displayWeekNumbers"
                           prepend-icon=""
                           prepend-inner-icon="$calendar"
@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+import {resolveStartingDay} from '@/utils/mealplan_agenda'
 
 import {useI18n} from "vue-i18n";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";

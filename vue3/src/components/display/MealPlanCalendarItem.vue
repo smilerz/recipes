@@ -11,15 +11,15 @@
                     <recipe-image :height="itemHeight" :width="itemHeight" :recipe="mealPlan.recipe ?? undefined"></recipe-image>
                 </div>
                 <div class="flex-column flex-grow-0 pa-1 title-wrap"
-                     :class="{'title-wrap-compact': !detailedItems && mealPlan.recipe && !mealPlan.shopping, 'title-wrap-compact-both': !detailedItems && mealPlan.recipe && mealPlan.shopping}">
+                     :class="titleWrapClass">
                     <span class="font-light" :class="{'two-line-text': detailedItems,'one-line-text': !detailedItems,}">
-                        <prep-gap-warning v-if="prepGaps.length || missingFoods.length" :names="prepGaps" :missing="missingFoods" :missing-ids="missingFoodIds" :subs="prepGapSubs" :plan="mealPlan" class="float-left me-1 calendar-gap" data-test="calendar-prep-gap"></prep-gap-warning>
                         {{ itemTitle }}
                     </span>
                 </div>
             </div>
-            <!-- the card's bottom right: the shopping cart, then the book that opens the recipe in a new tab (the card itself opens the entry) -->
+            <!-- the card's bottom right: the warning, then the shopping cart, then the book that opens the recipe in a new tab (the card itself opens the entry) -->
             <div class="calendar-corner calendar-corner-right d-flex align-center">
+                <prep-gap-warning v-if="prepGaps.length || missingFoods.length" :names="prepGaps" :missing="missingFoods" :missing-ids="missingFoodIds" :subs="prepGapSubs" :plan="mealPlan" class="calendar-gap" data-test="calendar-prep-gap"></prep-gap-warning>
                 <i class="fas fa-shopping-cart text-medium-emphasis me-1" v-if="mealPlan.shopping" data-test="calendar-cart"/>
                 <v-btn v-if="mealPlan.recipe" icon="$recipes" variant="text" size="x-small" density="comfortable" :href="recipeHref" target="_blank" rel="noopener"
                        :aria-label="$t('OpenRecipe', {name: itemTitle})" :title="$t('OpenRecipe', {name: itemTitle})" data-test="calendar-entry-recipe" @click.stop @mousedown.stop></v-btn>
@@ -68,6 +68,13 @@ const missingFoods = computed(() => mealPlan.value.id != undefined ? useMealPlan
 const prepGapSubs = computed(() => mealPlan.value.id != undefined ? useMealPlanStore().prepGapSubs.get(mealPlan.value.id) ?? [] : [])
 const missingFoodIds = computed(() => mealPlan.value.id != undefined ? useMealPlanStore().missingFoodIds.get(mealPlan.value.id) ?? [] : [])
 
+// a one-row card has no bottom row, so its title leaves room at the right for what sits in the corner: the book, the cart, the warning
+const titleWrapClass = computed(() => {
+    if (props.detailedItems || !mealPlan.value.recipe) return {}
+    const corner = 1 + (mealPlan.value.shopping ? 1 : 0) + (prepGaps.value.length || missingFoods.value.length ? 1 : 0)
+    return {'title-wrap-compact': corner === 1, 'title-wrap-compact-both': corner === 2, 'title-wrap-compact-all': corner === 3}
+})
+
 const router = useRouter()
 
 // where the recipe is, scaled to the servings planned
@@ -100,13 +107,17 @@ const itemTitle = computed(() => {
     right: 2px;
 }
 
-/* a one-row card has no bottom row, so its title leaves room at the right for the book, and for the cart as well when there is one */
+/* a one-row card has no bottom row, so its title leaves room at the right for the book, and for the cart and the warning as well when there are some */
 .title-wrap-compact {
     padding-right: 24px !important;
 }
 
 .title-wrap-compact-both {
     padding-right: 44px !important;
+}
+
+.title-wrap-compact-all {
+    padding-right: 64px !important;
 }
 
 /* the warning's button is as tall as the text, so it does not stretch the card's one row */

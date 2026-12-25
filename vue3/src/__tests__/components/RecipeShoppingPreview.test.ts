@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, ref } from 'vue'
 import { createPinia, setActivePinia, type PiniaPlugin } from 'pinia'
 import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
 import { useShoppingStore } from '@/stores/ShoppingStore'
@@ -297,6 +298,90 @@ describe('RecipeShoppingPreview', () => {
             expect(onBeforeCommit).toHaveBeenCalled()
             expect(apiMock.apiShoppingListRecipeCreate).not.toHaveBeenCalled()
             expect(wrapper.emitted('created')).toBeFalsy()
+        })
+
+        // a host that reviews several recipes at once (the meal plan's bulk shopping) picks the lists once for all of them
+        it('takes the shopping lists from the host: no picker of its own, and the entries go to those lists', async () => {
+            const wrapper = setupCommittablePreview({hostLists: [{id: 7, name: 'Party'}]})
+            await flushPromises()
+
+            expect(wrapper.find('.stub-model-select').exists()).toBe(false)
+            await (wrapper.vm as any).createShoppingListRecipe()
+            await flushPromises()
+
+            expect((apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate).toHaveBeenCalledWith(
+                expect.objectContaining({shoppingListEntryBulkCreate: expect.objectContaining({shoppingListsIds: [7]})})
+            )
+        })
+
+        // the bulk review merges the rows of several previews into one list and writes ticks back into them
+        function mountWith(ingredients: any[], extraProps: Record<string, any>) {
+            apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({id: 1, servings: 4, steps: [makeStep({ingredients})]}))
+            apiMock.apiRecipeRelatedList.mockResolvedValue([])
+            apiMock.apiShoppingListRecipeCreate.mockResolvedValue({id: 99})
+            ;(apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mockResolvedValue({})
+            return mountPreview(undefined, extraProps)
+        }
+
+        it('exposes the rows it would add, scaled to the meal plan servings', async () => {
+            const w = mountWith([makeIngredient({amount: 2, food: makeFood({name: 'Flour'})})], {mealPlan: {id: 5, servings: 8}})
+            await flushPromises()
+
+            const rows = (w.vm as any).rows
+            expect(rows).toHaveLength(1)
+            expect(rows[0].amount).toBe(4)
+            expect(rows[0].entry.food.name).toBe('Flour')
+        })
+
+        // wrapper.vm can read what <script setup> does not expose; a host only gets what is exposed, through its ref
+        it('shows a host that holds it by a ref the rows, and a host can tick through them', async () => {
+            apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({id: 1, servings: 4, steps: [makeStep({ingredients: [makeIngredient({amount: 1, food: makeFood({name: 'Flour'})})]})]}))
+            apiMock.apiRecipeRelatedList.mockResolvedValue([])
+            const Host = defineComponent({
+                components: {RecipeShoppingPreview},
+                setup() { return {recipe: makeRecipe({id: 1, servings: 4}), preview: ref<any>(null)} },
+                template: '<recipe-shopping-preview ref="preview" :recipe="recipe" external-commit />',
+            })
+            const pinia = createPinia(); setActivePinia(pinia)
+            const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+            const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
+            const host = mount(Host, {attachTo: document.body, global: {plugins: [pinia, i18n, router], stubs: {ModelSelect: true, PantryJarIndicator: true}}})
+            mountedWrappers.push(host)
+            await flushPromises()
+
+            const rows = (host.vm as any).preview.rows
+            expect(rows).toHaveLength(1)
+            rows[0].entry.checked = !rows[0].entry.checked
+            await flushPromises()
+            expect((host.vm as any).preview.rows[0].entry.checked).toBe(rows[0].entry.checked)
+        })
+
+        it('adds only what is still ticked after a tick was written through an exposed row', async () => {
+            const w = mountWith([makeIngredient({amount: 1, food: makeFood({name: 'Flour'})}), makeIngredient({amount: 1, food: makeFood({name: 'Sugar'})})], {mealPlan: {id: 5, servings: 4}})
+            await flushPromises()
+
+            ;(w.vm as any).rows[0].entry.checked = false
+            await (w.vm as any).createShoppingListRecipe()
+            await flushPromises()
+
+            const sent = (apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mock.calls.at(-1)[0].shoppingListEntryBulkCreate.entries
+            expect(sent).toHaveLength(1)
+        })
+
+        it('keeps its own picker when the host gives no lists', async () => {
+            const wrapper = setupCommittablePreview()
+            await flushPromises()
+
+            expect(wrapper.find('.stub-model-select').exists()).toBe(true)
+        })
+
+        it('says whether the commit worked, so a host adding several can tell what was added', async () => {
+            const wrapper = setupCommittablePreview()
+            await flushPromises()
+            expect(await (wrapper.vm as any).createShoppingListRecipe()).toBe(true)
+
+            apiMock.apiShoppingListRecipeCreate.mockRejectedValue(new Error('boom'))
+            expect(await (wrapper.vm as any).createShoppingListRecipe()).toBe(false)
         })
     })
 

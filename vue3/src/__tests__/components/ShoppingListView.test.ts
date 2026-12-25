@@ -80,6 +80,7 @@ function mountView(props: Record<string, any> = {}) {
                 ModelEditDialog: {template: '<div class="stub-model-edit-dialog"/>'},
                 ShoppingExportDialog: {template: '<div class="stub-shopping-export-dialog"/>'},
                 StockUpDialog: {template: '<div class="stub-stock-up-dialog"/>'},
+                MealPlanShoppingDialog: {props: ['modelValue'], template: '<div class="stub-mealplan-shopping" :data-open="String(!!modelValue)"/>'},
                 AddToShoppingDialog: {template: '<div class="stub-add-to-shopping-dialog"/>'},
                 ShoppingListSelectChip: {template: '<div class="stub-shopping-list-select-chip"/>'},
                 CategorySelectChip: {template: '<div class="stub-category-select-chip"/>'},
@@ -358,6 +359,21 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
+        it('has a menu item that opens the meal plan shopping dialog', async () => {
+            const w = mountView({})
+            await flushPromises()
+            expect(w.get('.stub-mealplan-shopping').attributes('data-open')).toBe('false')
+
+            const menu = w.findComponent(PageHeaderActions).props('menu') as any[]
+            const entry = menu.find(m => m['key'] === 'mealplan')
+            expect(entry).toBeDefined()
+            entry.action()
+            await flushPromises()
+
+            expect(w.get('.stub-mealplan-shopping').attributes('data-open')).toBe('true')
+            w.unmount()
+        })
+
         it('keeps Undo reachable in select mode, in the select bar', async () => {
             const w = mountView({})
             await flushPromises()
@@ -382,18 +398,6 @@ describe('ShoppingListView', () => {
         })
 
         // The tabs are the two views. Which list you are looking at (the supermarket and the lists) is chosen in two pickers above the search.
-        it('has the help in the info panel, which the info button opens', async () => {
-            const w = mountView({})
-            await flushPromises()
-            expect(w.find('[data-test="shopping-description"]').exists()).toBe(false)
-
-            await w.findComponent(PageHeaderActions).get('[data-test="description-toggle"]').trigger('click')
-            await flushPromises()
-
-            expect(w.find('[data-test="shopping-description"]').exists()).toBe(true)
-            w.unmount()
-        })
-
         // Which supermarket and which lists you are looking at is chosen on two tabs, each with a dropdown: the tab itself opens the editor
         // of what is chosen, the arrow chooses.
         it('has a tab each for the supermarket and the shopping lists, named after what is chosen', async () => {

@@ -49,6 +49,23 @@ describe('MealPlanCalendarItem', () => {
         expect(w.find('[data-test="prep-gap-text"]').text()).toBe('Not planned: Simple syrup, Lime cordial')
     })
 
+    it('puts the warning in the card\'s bottom right corner, before the cart and the book', () => {
+        const w = mountItem(makeMealPlan({id: 4, shopping: true, recipe: makeRecipeOverview({id: 7, name: 'Daiquiri'})}), ['Simple syrup'])
+
+        const corner = w.find('.calendar-corner-right')
+        expect(corner.find('[data-test="calendar-prep-gap"]').exists()).toBe(true)
+        const html = corner.html()
+        expect(html.indexOf('calendar-prep-gap')).toBeLessThan(html.indexOf('calendar-cart'))
+        expect(html.indexOf('calendar-cart')).toBeLessThan(html.indexOf('calendar-entry-recipe'))
+        expect(w.find('.title-wrap [data-test="calendar-prep-gap"]').exists()).toBe(false)
+    })
+
+    it('leaves room in a one-row title for the warning as well as the cart and the book', () => {
+        const w = mountItem(makeMealPlan({id: 4, shopping: true, recipe: makeRecipeOverview({id: 7, name: 'Daiquiri'})}), ['Simple syrup'], false)
+
+        expect(w.find('.title-wrap').classes()).toContain('title-wrap-compact-all')
+    })
+
     it('shows no warning when everything is planned', () => {
         const w = mountItem()
 
