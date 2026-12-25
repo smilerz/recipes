@@ -18,7 +18,7 @@
 
 import DateInput from '@/components/inputs/DateInput.vue'
 
-import {AccessToken, ApiApi} from "@/openapi";
+import {AccessToken} from "@/openapi";
 
 import {DateTime} from "luxon";
 import BtnCopy from "@/components/buttons/BtnCopy.vue";

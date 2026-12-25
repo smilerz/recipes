@@ -76,7 +76,7 @@
 <script setup lang="ts">
 
 import {ref} from "vue";
-import {ApiApi, ConnectorConfig, Space} from "@/openapi";
+import {Space} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";

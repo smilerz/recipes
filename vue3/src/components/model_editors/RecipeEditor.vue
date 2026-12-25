@@ -193,7 +193,7 @@ import {mergeAllSteps, mergeStep, splitAllSteps} from "@/utils/step_utils.ts";
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
-import {ErrorMessageType, MessageType, StructuredMessage, useMessageStore} from "@/stores/MessageStore.ts";
+import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import AiActionButton from "@/components/buttons/AiActionButton.vue";
 import NumberScalerDialog from "@/components/inputs/NumberScalerDialog.vue";
 import {useI18n} from "vue-i18n";
@@ -204,7 +204,7 @@ const props = defineProps(modelEditorProps<Recipe>())
 const emit = defineEmits(modelEditorEmits)
 const modelEditorFunctions = useModelEditorFunctions<Recipe>('Recipe', emit)
 
-const {setupState, loading, editingObj, modelClass, editorBase, isUpdate} = modelEditorFunctions
+const {setupState, loading, editingObj, editorBase, isUpdate} = modelEditorFunctions
 
 const model = defineModel<typeof modelEditorFunctions>()
 model.value = modelEditorFunctions

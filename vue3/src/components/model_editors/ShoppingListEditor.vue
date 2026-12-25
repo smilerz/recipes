@@ -11,7 +11,7 @@
 <script setup lang="ts">
 
 
-import {ShoppingList, ShoppingListEntry} from "@/openapi";
+import {ShoppingList} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
