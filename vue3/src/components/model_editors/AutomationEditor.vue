@@ -18,22 +18,18 @@
 
 <script setup lang="ts">
 
-import {PropType} from "vue";
+
 import {Automation} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import {useI18n} from "vue-i18n";
 
 const {t} = useI18n()
 
-const props = defineProps({
-    item: {type: {} as PropType<Automation>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<Automation>, required: false, default: {} as Automation},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<Automation>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, applyItemDefaults, editorBase} = useModelEditorFunctions<Automation>('Automation', emit)
 
 // object specific data (for selects/display)

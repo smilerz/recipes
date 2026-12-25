@@ -174,11 +174,12 @@
 
 <script setup lang="ts">
 
-import {onMounted, PropType, ref, watch} from "vue";
+import {onMounted, ref, watch} from "vue";
 import {ApiApi, Food, Ingredient, Recipe, Step} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import StepEditor from "@/components/inputs/StepEditor.vue";
 import RecipeImageEditor from "@/components/inputs/RecipeImageEditor.vue";
@@ -198,14 +199,9 @@ import NumberScalerDialog from "@/components/inputs/NumberScalerDialog.vue";
 import {useI18n} from "vue-i18n";
 
 
-const props = defineProps({
-    item: {type: {} as PropType<Recipe>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<Recipe>, required: false, default: {} as Recipe},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<Recipe>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const modelEditorFunctions = useModelEditorFunctions<Recipe>('Recipe', emit)
 
 const {setupState, deleteObject, saveObject, loading, editingObj, editingObjChanged, modelClass, editorBase, isUpdate} = modelEditorFunctions

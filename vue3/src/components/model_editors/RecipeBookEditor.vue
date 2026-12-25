@@ -62,11 +62,12 @@
 
 import {usePageSize} from "@/composables/usePageSize"
 import PaginationBar from '@/components/common/PaginationBar.vue'
-import {PropType, ref} from "vue";
+import {ref} from "vue";
 import {ApiApi, Recipe, RecipeBook, RecipeBookEntry, User} from "@/openapi";
 import {VDataTableUpdateOptions} from "@/vuetify";
 
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -76,14 +77,9 @@ import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageSt
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {useI18n} from "vue-i18n";
 
-const props = defineProps({
-    item: {type: {} as PropType<RecipeBook>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<RecipeBook>, required: false, default: {} as RecipeBook},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<RecipeBook>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, isUpdate, loading, editingObj, editorBase} = useModelEditorFunctions<RecipeBook>('RecipeBook', emit)
 
 const {t} = useI18n()

@@ -33,10 +33,11 @@
 </template>
 
 <script setup lang="ts">
-import {computed, PropType} from "vue"
+import {computed} from "vue"
 import {CustomFilter} from "@/openapi"
 import {useI18n} from "vue-i18n"
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions"
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps"
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue"
 import ModelSelect from "@/components/inputs/ModelSelect.vue"
 import {RECIPE_SORT_DEFS, RECIPE_FILTER_DEFS} from "@/composables/modellist/RecipeList"
@@ -44,14 +45,9 @@ import {recognizedSearchKeys} from "@/utils/savedSearchBlob"
 
 const {t} = useI18n()
 
-const props = defineProps({
-    item: {type: {} as PropType<CustomFilter>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<CustomFilter>, required: false, default: {} as CustomFilter},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<CustomFilter>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, editingObjChanged, editorBase} = useModelEditorFunctions<CustomFilter>('CustomFilter', emit)
 initialize(props)
 

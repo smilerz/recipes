@@ -25,23 +25,19 @@
 
 <script setup lang="ts">
 
-import {onMounted, PropType, ref, watch} from "vue";
+import {onMounted, ref, watch} from "vue";
 import {AiProvider} from "@/openapi";
 
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import editor from "mavon-editor";
 
 
-const props = defineProps({
-    item: {type: {} as PropType<AiProvider>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<AiProvider>, required: false, default: {} as AiProvider},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<AiProvider>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {setupState, editingObj, editorBase} = useModelEditorFunctions<AiProvider>('AiProvider', emit)
 
 /**

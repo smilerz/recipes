@@ -11,24 +11,20 @@
 
 <script setup lang="ts">
 
-import {onMounted, PropType, ref, watch} from "vue";
+import {onMounted, ref, watch} from "vue";
 import {ApiApi, Group, UserSpace} from "@/openapi";
 
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 
-const props = defineProps({
-    item: {type: {} as PropType<UserSpace>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<UserSpace>, required: false, default: {} as UserSpace},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<UserSpace>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {setupState, editingObj, editorBase} = useModelEditorFunctions<UserSpace>('UserSpace', emit)
 
 /**

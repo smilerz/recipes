@@ -21,19 +21,15 @@
 
 <script setup lang="ts">
 
-import {PropType} from "vue";
+
 import {Storage} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 
-const props = defineProps({
-    item: {type: {} as PropType<Storage>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<Storage>, required: false, default: {} as Storage},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<Storage>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, editorBase} = useModelEditorFunctions<Storage>('Storage', emit)
 initialize(props)
 

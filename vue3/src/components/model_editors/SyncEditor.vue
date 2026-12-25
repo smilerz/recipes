@@ -13,20 +13,16 @@
 
 <script setup lang="ts">
 
-import {PropType} from "vue";
+
 import { Sync} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 
-const props = defineProps({
-    item: {type: {} as PropType<Sync>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<Sync>, required: false, default: {} as Sync},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<Sync>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, editorBase} = useModelEditorFunctions<Sync>('Sync', emit)
 initialize(props)
 

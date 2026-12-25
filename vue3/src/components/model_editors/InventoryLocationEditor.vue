@@ -9,20 +9,16 @@
 
 <script setup lang="ts">
 
-import {PropType, watchEffect} from "vue";
+import {watchEffect} from "vue";
 import {InventoryLocation} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 
-const props = defineProps({
-    item: {type: {} as PropType<InventoryLocation>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<InventoryLocation>, required: false, default: {} as InventoryLocation},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<InventoryLocation>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, editorBase} = useModelEditorFunctions<InventoryLocation>('InventoryLocation', emit)
 initialize(props)
 

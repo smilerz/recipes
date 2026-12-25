@@ -11,23 +11,19 @@
 
 <script setup lang="ts">
 
-import {PropType} from "vue";
+
 import {Unit} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import {useI18n} from "vue-i18n";
 import BaseUnitSelect from "@/components/inputs/BaseUnitSelect.vue";
 
 const {t} = useI18n()
 
-const props = defineProps({
-    item: {type: {} as PropType<Unit>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<Unit>, required: false, default: {} as Unit},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<Unit>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, editorBase} = useModelEditorFunctions<Unit>('Unit', emit)
 initialize(props)
 

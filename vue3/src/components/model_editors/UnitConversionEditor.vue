@@ -39,21 +39,17 @@
 
 <script setup lang="ts">
 
-import {PropType} from "vue";
+
 import {UnitConversion} from "@/openapi";
 
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 
-const props = defineProps({
-    item: {type: {} as PropType<UnitConversion>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<UnitConversion>, required: false, default: {} as UnitConversion},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<UnitConversion>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, editorBase} = useModelEditorFunctions<UnitConversion>('UnitConversion', emit)
 initialize(props)
 

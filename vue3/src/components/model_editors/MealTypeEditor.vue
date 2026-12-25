@@ -31,19 +31,15 @@
 
 <script setup lang="ts">
 
-import {PropType, ref} from "vue";
+import {ref} from "vue";
 import {MealType} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 
-const props = defineProps({
-    item: {type: {} as PropType<MealType>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<MealType>, required: false, default: {} as MealType},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<MealType>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, editorBase} = useModelEditorFunctions<MealType>('MealType', emit)
 initialize(props)
 

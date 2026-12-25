@@ -114,11 +114,12 @@
 import {resolveStartingDay} from '@/utils/mealplan_agenda'
 import StateBlock from "@/components/common/StateBlock.vue";
 
-import {computed, nextTick, onMounted, PropType, ref, toRaw, watch} from "vue";
+import {computed, nextTick, onMounted, ref, toRaw, watch} from "vue";
 import {ApiApi, MealPlan, MealType, ShoppingListRecipe} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import {DateTime} from "luxon";
 import {adjustDateRangeLength, shiftDateRange} from "@/utils/date_utils";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -136,14 +137,9 @@ import MealPlanPrepSection from "@/components/display/MealPlanPrepSection.vue";
 import {resolveMealplanShoppingAction} from "@/utils/mealplan_shopping";
 import type {ShoppingListEntry} from "@/openapi";
 
-const props = defineProps({
-    item: {type: {} as PropType<MealPlan>, required: false, default: null},
-    itemDefaults: {type: {} as PropType<MealPlan>, required: false, default: {} as MealPlan},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<MealPlan>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {setupState, deleteObject, saveObject, applyItemDefaults, loading, editingObj, editingObjChanged, editorBase, isUpdate} = useModelEditorFunctions<MealPlan>('MealPlan', emit)
 
 /**

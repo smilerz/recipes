@@ -34,23 +34,19 @@
 
 <script setup lang="ts">
 
-import {computed, PropType, shallowRef} from "vue";
+import {computed, shallowRef} from "vue";
 import {UserFile, UserSpace} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import {DateTime} from "luxon";
 import {VFileUpload} from 'vuetify/components'
 import {useFileApi} from "@/composables/useFileApi";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 
-const props = defineProps({
-    item: {type: {} as PropType<UserFile>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<UserFile>, required: false, default: {} as UserFile},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<UserFile>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, deleteObject, saveObject, loading, editingObj, editorBase, isUpdate, editingObjChanged} = useModelEditorFunctions<UserFile>('UserFile', emit)
 const fileBase = computed(() => ({...editorBase.value, loading: loading.value || fileApiLoading.value, onSave: saveFile}))
 initialize(props)

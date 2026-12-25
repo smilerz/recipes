@@ -9,21 +9,17 @@
 
 <script setup lang="ts">
 
-import {PropType} from "vue";
+
 import {ShoppingListEntry} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 
-const props = defineProps({
-    item: {type: {} as PropType<ShoppingListEntry>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<ShoppingListEntry>, required: false, default: {} as ShoppingListEntry},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<ShoppingListEntry>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, editorBase} = useModelEditorFunctions<ShoppingListEntry>('ShoppingListEntry', emit)
 initialize(props)
 

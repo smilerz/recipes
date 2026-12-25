@@ -11,20 +11,16 @@
 
 <script setup lang="ts">
 
-import {PropType} from "vue";
+
 import {SupermarketCategory} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import {useI18n} from "vue-i18n";
 
-const props = defineProps({
-    item: {type: {} as PropType<SupermarketCategory>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<SupermarketCategory>, required: false, default: {} as SupermarketCategory},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<SupermarketCategory>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, editorBase} = useModelEditorFunctions<SupermarketCategory>('SupermarketCategory', emit)
 initialize(props)
 

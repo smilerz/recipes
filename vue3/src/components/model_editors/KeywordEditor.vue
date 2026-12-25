@@ -31,21 +31,17 @@
 
 <script setup lang="ts">
 
-import {PropType, ref} from "vue";
+import {ref} from "vue";
 import {Keyword} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import HierarchyEditor from "@/components/inputs/HierarchyEditor.vue";
 
-const props = defineProps({
-    item: {type: {} as PropType<Keyword>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<Keyword>, required: false, default: {} as Keyword},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<Keyword>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, loading, editingObj, modelClass, editorBase} = useModelEditorFunctions<Keyword>('Keyword', emit)
 initialize(props)
 

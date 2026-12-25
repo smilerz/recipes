@@ -18,12 +18,13 @@
 <script setup lang="ts">
 
 import DateInput from '@/components/inputs/DateInput.vue'
-import {computed, onMounted, PropType, ref, watch} from "vue";
+import {computed, onMounted, ref, watch} from "vue";
 import {ApiApi, Group, InviteLink} from "@/openapi";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore"
 import {DateTime} from "luxon";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import BtnCopy from "@/components/buttons/BtnCopy.vue";
 import {useDjangoUrls} from "@/composables/useDjangoUrls.ts";
 import {useI18n} from "vue-i18n";
@@ -31,14 +32,9 @@ import ModelSelect from "@/components/inputs/ModelSelect.vue";
 
 const {t} = useI18n()
 
-const props = defineProps({
-    item: {type: {} as PropType<InviteLink>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<InviteLink>, required: false, default: {} as InviteLink},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<InviteLink>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {setupState, saveObject: baseSaveObject, isUpdate, editingObj, editorBase} = useModelEditorFunctions<InviteLink>('InviteLink', emit)
 const inviteBase = computed(() => ({...editorBase.value, onSave: saveObject}))
 

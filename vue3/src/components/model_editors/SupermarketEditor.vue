@@ -87,24 +87,20 @@
 
 <script setup lang="ts">
 
-import {computed, onMounted, PropType, ref, watch} from "vue";
+import {computed, onMounted, ref, watch} from "vue";
 import {ApiApi, Supermarket, SupermarketCategory, SupermarketCategoryRelation} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import {VueDraggable} from "vue-draggable-plus";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import {fetchAllPages} from "@/utils/paging_utils";
 
-const props = defineProps({
-    item: {type: {} as PropType<Supermarket>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<Supermarket>, required: false, default: {} as Supermarket},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<Supermarket>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {setupState, isUpdate, loading, editingObj, editorBase} = useModelEditorFunctions<Supermarket>('Supermarket', emit)
 
 /**

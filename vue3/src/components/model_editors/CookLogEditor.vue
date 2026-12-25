@@ -23,20 +23,16 @@
 
 <script setup lang="ts">
 
-import {computed, PropType} from "vue";
+import {computed} from "vue";
 import {CookLog} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import DateInput from '@/components/inputs/DateInput.vue'
 
-const props = defineProps({
-    item: {type: {} as PropType<CookLog>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<CookLog>, required: false, default: {} as CookLog},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<CookLog>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, editorBase} = useModelEditorFunctions<CookLog>('CookLog', emit)
 initialize(props)
 

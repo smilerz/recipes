@@ -75,25 +75,21 @@
 
 <script setup lang="ts">
 
-import {PropType, ref} from "vue";
+import {ref} from "vue";
 import {ApiApi, ConnectorConfig, Space} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
+import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import UserFileField from "@/components/inputs/UserFileField.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import editor from "mavon-editor";
 import SpaceLimitsInfo from "@/components/display/SpaceLimitsInfo.vue";
 
-const props = defineProps({
-    item: {type: {} as PropType<Space>, required: false, default: null},
-    itemId: {type: [Number, String], required: false, default: undefined},
-    itemDefaults: {type: {} as PropType<Space>, required: false, default: {} as Space},
-    dialog: {type: Boolean, default: false}
-})
+const props = defineProps(modelEditorProps<Space>())
 
-const emit = defineEmits(['create', 'save', 'delete', 'close', 'changedState'])
+const emit = defineEmits(modelEditorEmits)
 const {initialize, isUpdate, loading, editingObj, editorBase} = useModelEditorFunctions<Space>('Space', emit)
 initialize(props)
 
