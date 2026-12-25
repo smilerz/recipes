@@ -32,14 +32,14 @@
     "pinia": "^3.0.4",
     "vue": "^3.5.48",
     "vue-draggable-plus": "^0.6.1",
-    "vue-i18n": "^11.4.29",
-    "vue-router": "^5.6.1",
+    "vue-i18n": "^11.5.0",
+    "vue-router": "^5.7.1",
     "vue-simple-calendar": "7.3.1",
-    "vuetify": "^4.3.7"
+    "vuetify": "^4.4.0"
   },
   "devDependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@tsconfig/node22": "^22.0.8",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^24.19.5",
@@ -47,7 +47,7 @@
     "@vitest/coverage-v8": "^4.1.12",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "typescript": "^6.0.3",
     "vite": "8.4.4",
     "vite-plugin-pwa": "^2.0.0",
