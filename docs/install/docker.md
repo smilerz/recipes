@@ -10,12 +10,12 @@ There are different versions (tags) released on [Docker Hub](https://hub.docker.
 
 -   **latest** Default image. The one you should use if you don't know that you need anything else.
 -   **preview** The same build as `latest`.
--   **YYYY.MM.DD** (for example `2026.12.25`, with `.1`, `.2` for later builds the same day) each build has its own image. If you need to revert or want to stay on one specific build use these tags.
--   **latest-<commit>** the build of one commit.
+-   **YYYY.MM.DD** one image per build, for example `2026.12.25` (later builds the same day get `.1`, `.2`). Use one to stay on a build or to roll back.
+-   **`latest-<commit>`** the image built from one commit, named by the commit's short hash.
 
 !!! danger "No Downgrading"
     There is currently no way to migrate back to an older version as there is no mechanism to downgrade the database.
-    You could probably do it but I cannot help you with that. Choose wisely if you want to use the unstable images.
+    Back up the database before every update, because that is the only way back.
 
 ## **Docker**
 
@@ -129,9 +129,6 @@ The main goal of [DockSTARTer](https://dockstarter.com/) is to make it quick and
 You may choose to rely on DockSTARTer for various changes to your Docker system or use DockSTARTer as a stepping stone and learn to do more advanced configurations.
 DockSTARTer installs the original project's image, `vabene1111/recipes`, not this fork's.
 
-
-!!!note
-    DockSTARTer might not be updated for Tandoor 2 configurations
 
 ## **Additional Information**
 
