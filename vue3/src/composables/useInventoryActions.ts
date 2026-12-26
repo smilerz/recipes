@@ -191,73 +191,6 @@ export function useInventoryActions() {
     }
 
     /**
-     * Ensure a default inventory location is saved in device settings.
-     * Returns true if a location is available, false otherwise.
-     */
-    async function ensureDefaultLocation(confirmDialog: ActionConfirmDialogInstance, t: TranslateFunc): Promise<boolean> {
-        const store = useUserPreferenceStore()
-        let saved = store.deviceSettings.food_defaultInventoryLocation as InventoryLocationRef | null
-
-        // Clear stale refs saved before household was included
-        if (saved && !saved.household) {
-            store.deviceSettings.food_defaultInventoryLocation = null
-            saved = null
-        }
-        if (saved) return true
-
-        try {
-            const result = await api.apiInventoryLocationList({pageSize: 100})
-            const locations = result.results ?? []
-
-            if (locations.length === 0) {
-                await confirmDialog.open({
-                    title: t('Pantry'),
-                    message: t('NoInventoryLocations'),
-                    confirmLabel: t('OK'),
-                })
-                return false
-            }
-
-            if (locations.length === 1) {
-                setDefaultLocation({
-                    id: locations[0].id!,
-                    name: locations[0].name,
-                    household: {id: locations[0].household.id!, name: locations[0].household.name},
-                })
-                return true
-            }
-
-            // Multiple locations — prompt user to select
-            const confirmPromise = confirmDialog.open({
-                title: t('SelectDefaultLocation'),
-                message: t('SelectDefaultLocationMessage'),
-                loading: true,
-                confirmLabel: t('Confirm'),
-                confirmColor: 'primary',
-                confirmIcon: 'fa-solid fa-location-dot',
-            })
-            confirmDialog.setSelectOptions(locations.map(l => ({value: l.id!, label: l.name})))
-            const confirmed = (await confirmPromise) ?? false
-            const selectedVal = unref(confirmDialog.selectedValue)
-            if (confirmed && selectedVal != null) {
-                const selected = locations.find(l => l.id === selectedVal)
-                if (selected) {
-                    setDefaultLocation({
-                        id: selected.id!,
-                        name: selected.name,
-                        household: {id: selected.household.id!, name: selected.household.name},
-                    })
-                    return true
-                }
-            }
-            return false
-        } catch (err) {
-            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-            return false
-        }
-    }
-
-    /**
      * Open a unified manage dialog that shows existing inventory entries for a food
      * and allows adding new ones or deleting existing ones.
      * Returns true if at least one entry exists when the dialog closes.
@@ -393,5 +326,5 @@ export function useInventoryActions() {
         }
     }
 
-    return {addToInventory, quickAddToInventory, manageInventory, removeFromInventory, markOutToList, ensureDefaultLocation, getDefaultLocation, setDefaultLocation, checkInventoryStatus}
+    return {addToInventory, quickAddToInventory, manageInventory, removeFromInventory, markOutToList, getDefaultLocation, setDefaultLocation, checkInventoryStatus}
 }

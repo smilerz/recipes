@@ -823,8 +823,6 @@
   "Select": "Select",
   "SelectAction": "Select Action",
   "SelectAll": "Select all",
-  "SelectDefaultLocation": "Select Default Location",
-  "SelectDefaultLocationMessage": "Choose the inventory location to use when adding items to inventory.",
   "SelectNone": "Select none",
   "Select_All": "Select all items",
   "Select_App_To_Import": "Please select an App to Import from",
