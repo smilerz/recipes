@@ -1402,10 +1402,6 @@ class StepSerializer(WritableNestedModelSerializer):
     def get_instructions_markdown(self, obj):
         return obj.get_instruction_render()
 
-    @extend_schema_field(serializers.ListField)
-    def get_step_recipes(self, obj):
-        return list(obj.recipe_set.values_list('id', flat=True).all())
-
     # couldn't set proper serializer StepRecipeSerializer because of circular reference
     @extend_schema_field(serializers.JSONField)
     def get_step_recipe_data(self, obj):
@@ -2595,9 +2591,6 @@ class LocalizationSerializer(serializers.Serializer):
     code = serializers.CharField(max_length=8, read_only=True)
     language = serializers.CharField(read_only=True)
 
-    class Meta:
-        fields = '__ALL__'
-
 
 class ServerSettingsSerializer(serializers.Serializer):
     # TODO add all other relevant settings including path/url related ones?
@@ -2624,10 +2617,6 @@ class ServerSettingsSerializer(serializers.Serializer):
     custom_space_theme = serializers.CharField(default=None)
     nav_logo = serializers.CharField(default=None)
     nav_bg_color = serializers.CharField(default=None)
-
-    class Meta:
-        fields = '__ALL__'
-        read_only_fields = '__ALL__'
 
 
 class FdcQueryFoodsSerializer(serializers.Serializer):

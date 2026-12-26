@@ -229,9 +229,6 @@ class MergeModelMixin:
         if getattr(self, 'space', 0) != getattr(target, 'space', 0):
             raise RuntimeError('Cannot merge objects from different spaces')
 
-        if hasattr(self, 'get_descendants_and_self') and target in callable(getattr(self, 'get_descendants_and_self')):
-            raise RuntimeError('Cannot merge parent (source) with child (target) object')
-
         # TODO copy field values
 
 
