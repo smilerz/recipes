@@ -4273,6 +4273,7 @@ class PortableDataExportView(APIView):
             include_foods=request.data.get('include_foods', True),
             include_keywords=request.data.get('include_keywords', True),
             include_books=request.data.get('include_books', True),
+            user=request.user,
         )
         return Response(export, status=status.HTTP_200_OK)
 
