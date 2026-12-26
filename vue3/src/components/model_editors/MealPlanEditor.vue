@@ -128,8 +128,6 @@ import DateInput from '@/components/inputs/DateInput.vue'
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore";
 import {fetchAllPages} from "@/utils/paging_utils";
-import ShoppingLineItem from "@/components/display/ShoppingLineItem.vue";
-import ShoppingListEntryInput from "@/components/inputs/ShoppingListEntryInput.vue";
 import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 import {useMealPlanStore} from "@/stores/MealPlanStore";
 import RecipeShoppingPreview from "@/components/display/RecipeShoppingPreview.vue";

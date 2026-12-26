@@ -10,7 +10,6 @@ import {CacheSpan, FRESH_MS, addSpan, covers, invalidateSpans, isoDay, overlaps,
 
 
 const _STORE_ID = "meal_plan_store"
-const _LOCAL_STORAGE_KEY = "MEAL_PLAN_CLIENT_SETTINGS"
 const _CACHE_KEY = "TANDOOR_MEAL_PLAN_CACHE"
 
 
@@ -19,7 +18,6 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     let plans = ref(new Map<number, MealPlan>)
     let currently_updating = ref([new Date(0), new Date(0)])
     const loading = ref(false)
-    let settings = ref({})
 
     const lastStartDate = ref(new Date())
     const lastEndDate = ref(new Date())
@@ -63,29 +61,6 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
 
         return plan_list
     })
-
-    const empty_meal_plan = computed(() => {
-        return {
-            from_date: null,
-            to_date: null,
-            id: -1,
-            meal_type: null,
-            note: "",
-            note_markdown: "",
-            recipe: null,
-            servings: 1,
-            shared: [],
-            title: "",
-            title_placeholder: "Title", // meal plan edit modal should be improved to not need this
-        }
-    })
-
-    // const client_settings = computed(() => {
-    //     if (this.settings === null) {
-    //         this.settings = this.loadClientSettings()
-    //     }
-    //     return this.settings
-    // })
 
     /**
      * based on the last API refresh period, refresh the meal plan list
@@ -392,24 +367,6 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
         })
     }
 
-    // function updateClientSettings(settings) {
-    //     this.settings = settings
-    //     localStorage.setItem(_LOCAL_STORAGE_KEY, JSON.stringify(this.settings))
-    // }
-    //
-    // function loadClientSettings() {
-    //     let s = localStorage.getItem(_LOCAL_STORAGE_KEY)
-    //     if (s === null) {
-    //         return {
-    //             displayPeriodUom: "week",
-    //             displayPeriodCount: 3,
-    //             startingDayOfWeek: 1,
-    //             displayWeekNumbers: true,
-    //         }
-    //     } else {
-    //         return JSON.parse(s)
-    //     }
-    // }
     return {plans, invalidateCache, currently_updating, planList, loading, prepGaps, prepGapSubs, missingFoods, missingFoodIds, refreshPrepGaps, relatedOf, plannedFor, invalidateRecipePlans, upsertRecipePlans, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
 })
 
