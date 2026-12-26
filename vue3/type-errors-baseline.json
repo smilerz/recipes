@@ -1,0 +1,5 @@
+{
+  "src/components/display/MealPlanView.vue TS2322": 1,
+  "src/__tests__/components/PrepGapWarningActions.test.ts TS2339": 3,
+  "src/__tests__/utils/selection_click_guard.test.ts TS2769": 1
+}

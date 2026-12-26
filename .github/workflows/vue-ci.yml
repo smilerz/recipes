@@ -68,6 +68,13 @@ jobs:
         working-directory: ./vue3
         run: yarn install
 
+      # vue-tsc may report only the errors in vue3/type-errors-baseline.json (counted per file and error code); a new one
+      # fails, and so does a fixed one until it is removed from the baseline. One Node version is enough: the result does not vary.
+      - name: Type check (vue-tsc, against the baseline)
+        if: steps.relevant.outputs.vue == 'true' && matrix.node-version == '24'
+        working-directory: ./vue3
+        run: yarn typecheck
+
       - name: Run Vue tests
         if: steps.relevant.outputs.vue == 'true'
         working-directory: ./vue3
