@@ -17,6 +17,7 @@ always win), 'fill_gaps' (default — only fills fields that are currently blank
 """
 from django.db import transaction
 
+from cookbook.helper.HelperFunctions import is_web_address_or_empty
 from cookbook.models import (Food, FoodInheritField, FoodProperty, Keyword, Property, PropertyType,
                              Recipe, RecipeBook, RecipeBookEntry, SupermarketCategory)
 
@@ -34,6 +35,16 @@ def _leaf_name(natural_key):
     if natural_key is None:
         return None
     return natural_key.rsplit(' > ', 1)[-1]
+
+
+def _refused_website(entry, field):
+    """A website that is not a web address is not imported, as the API would refuse it."""
+    return field == 'url' and not is_web_address_or_empty(entry.get(field))
+
+
+def _entry_value(entry, field):
+    """What an imported entry says for a field when it creates a node."""
+    return None if _refused_website(entry, field) else entry.get(field)
 
 
 def _apply_field(instance, field, new_value, merge_policy):
@@ -117,7 +128,7 @@ def _import_tree_model(entries, model, space, merge_policy, scalar_fields, extra
             need_extra = instance is None or merge_policy != 'skip'
             extra = extra_fields_fn(entry, space) if extra_fields_fn and need_extra else {}
             if instance is None:
-                fields = {f: entry.get(f) for f in scalar_fields}
+                fields = {f: _entry_value(entry, f) for f in scalar_fields}
                 fields.update(extra)
                 if parent is not None:
                     instance = parent.add_child(name=entry['name'], space=space, **fields)
@@ -127,6 +138,8 @@ def _import_tree_model(entries, model, space, merge_policy, scalar_fields, extra
             else:
                 changed = False
                 for field in scalar_fields:
+                    if _refused_website(entry, field):
+                        continue
                     if _apply_field(instance, field, entry.get(field), merge_policy):
                         changed = True
                 for field, value in extra.items():
