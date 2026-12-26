@@ -139,23 +139,6 @@ class InviteLinkForm(forms.ModelForm):
         }
 
 
-class SpaceCreateForm(forms.Form):
-    prefix = 'create'
-    name = forms.CharField()
-
-    def clean_name(self):
-        name = self.cleaned_data['name']
-        with scopes_disabled():
-            if Space.objects.filter(name=name).exists():
-                raise ValidationError(_('Name already taken.'))
-        return name
-
-
-class SpaceJoinForm(forms.Form):
-    prefix = 'join'
-    token = forms.CharField()
-
-
 class AllAuthSignupForm(SignupForm):
     captcha = hCaptchaField()
     terms = forms.BooleanField(label=_('Accept Terms and Privacy'))
