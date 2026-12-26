@@ -1,6 +1,4 @@
 export interface MealplanShoppingAction {
-    /** send addshopping=true so the backend silently adds all non-pantry ingredients on create */
-    addshopping: boolean
     /** open the editable AddToShoppingDialog preview after the plan is created */
     openPreview: boolean
 }
@@ -8,12 +6,10 @@ export interface MealplanShoppingAction {
 /**
  * Decide how a new meal plan's "add to shopping" intent is fulfilled (D11 P2a).
  *
- * It is always the editable preview, so the user chooses what actually lands on the list. The browser-remembered
- * "skip preview" fast path (the one-click silent backend auto-add) is deprecated and no longer used here.
+ * It is always the editable preview, so the user chooses what actually lands on the list.
  */
 export function resolveMealplanShoppingAction(wantsShopping: boolean): MealplanShoppingAction {
-    if (!wantsShopping) return { addshopping: false, openPreview: false }
-    return { addshopping: false, openPreview: true }
+    return { openPreview: wantsShopping }
 }
 
 /** one row of the bulk shopping review: the entry as its review holds it (its tick is written through), the amount scaled to the meal plan servings, and the recipe it is for */

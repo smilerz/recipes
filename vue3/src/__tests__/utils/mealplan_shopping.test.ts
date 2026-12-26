@@ -5,11 +5,11 @@ import { resolveMealplanShoppingAction, mergeShoppingRows, setMergedLineChecked 
 // a new meal plan's "add to shopping" intent always resolves to the editable preview
 describe('resolveMealplanShoppingAction', () => {
     it('does nothing when the user does not want shopping', () => {
-        expect(resolveMealplanShoppingAction(false)).toEqual({ addshopping: false, openPreview: false })
+        expect(resolveMealplanShoppingAction(false)).toEqual({ openPreview: false })
     })
 
     it('opens the editable preview when the user wants shopping', () => {
-        expect(resolveMealplanShoppingAction(true)).toEqual({ addshopping: false, openPreview: true })
+        expect(resolveMealplanShoppingAction(true)).toEqual({ openPreview: true })
     })
 })
 

@@ -76,12 +76,6 @@ export interface AutoMealPlan {
      * @memberof AutoMealPlan
      */
     shared?: Array<User> | null;
-    /**
-     * 
-     * @type {boolean}
-     * @memberof AutoMealPlan
-     */
-    addshopping: boolean;
 }
 
 
@@ -94,7 +88,6 @@ export function instanceOfAutoMealPlan(value: object): value is AutoMealPlan {
     if (!('endDate' in value) || value['endDate'] === undefined) return false;
     if (!('mealTypeId' in value) || value['mealTypeId'] === undefined) return false;
     if (!('servings' in value) || value['servings'] === undefined) return false;
-    if (!('addshopping' in value) || value['addshopping'] === undefined) return false;
     return true;
 }
 
@@ -115,7 +108,6 @@ export function AutoMealPlanFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'keywordMode': json['keyword_mode'] == null ? undefined : KeywordModeEnumFromJSON(json['keyword_mode']),
         'servings': json['servings'],
         'shared': json['shared'] == null ? undefined : ((json['shared'] as Array<any>).map(UserFromJSON)),
-        'addshopping': json['addshopping'],
     };
 }
 
@@ -137,7 +129,6 @@ export function AutoMealPlanToJSONTyped(value?: AutoMealPlan | null, ignoreDiscr
         'keyword_mode': KeywordModeEnumToJSON(value['keywordMode']),
         'servings': value['servings'],
         'shared': value['shared'] == null ? undefined : ((value['shared'] as Array<any>).map(UserToJSON)),
-        'addshopping': value['addshopping'],
     };
 }
 

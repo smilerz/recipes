@@ -766,8 +766,6 @@
   "mark_complete": "標記完成",
   "mealplan_autoadd_shopping": "餐飲計劃自動添加購物",
   "mealplan_autoadd_shopping_desc": "自動將餐飲計劃食材添加到購物清單中。",
-  "mealplan_autoexclude_onhand": "餐飲計劃自動排除手頭有的",
-  "mealplan_autoexclude_onhand_desc": "將餐飲計劃添加到購物清單時（手動或自動），排除當前手頭上的食材。",
   "mealplan_autoinclude_related": "增加相關食譜",
   "mealplan_autoinclude_related_desc": "將餐飲計劃（手動或自動）添加到購物清單時，包括所有相關食譜。",
   "merge_confirmation": "將 <i>{source}</i> 替換為 <i>{target}</i>",

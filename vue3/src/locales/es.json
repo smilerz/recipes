@@ -975,8 +975,6 @@
   "mark_complete": "Marcar como Completado",
   "mealplan_autoadd_shopping": "Añadir plan de comidas automáticamente",
   "mealplan_autoadd_shopping_desc": "Añadir todos los ingredientes del régimen a la lista de la compra.",
-  "mealplan_autoexclude_onhand": "Excluir ingrediente en posesion",
-  "mealplan_autoexclude_onhand_desc": "Al añadir algo a la lista de la compra (manual o automáticamente), excluir aquellos ingredientes ya en posesión.",
   "mealplan_autoinclude_related": "Añadir recetas relacionadas",
   "mealplan_autoinclude_related_desc": "Al añadir algo a la lista de la compra (manual o automáticamente), incluir todas las recetas relacionadas.",
   "merge_confirmation": "Reemplazar <i>{source}</i> con <i>{target}</i>",

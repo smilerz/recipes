@@ -353,8 +353,6 @@ async function commit(): Promise<MealPlan[]> {
                     toDate: entry.date,
                     mealType: props.mealType!,
                     note: prepNote(props.dishName, props.fromDate),
-                    // never the server's silent add: the lines come from what is ticked on the Shopping tab
-                    addshopping: false,
                 },
             }))
         }

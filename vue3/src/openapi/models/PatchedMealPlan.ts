@@ -112,12 +112,6 @@ export interface PatchedMealPlan {
      * @memberof PatchedMealPlan
      */
     readonly shopping?: boolean;
-    /**
-     * 
-     * @type {boolean}
-     * @memberof PatchedMealPlan
-     */
-    addshopping?: boolean;
 }
 
 /**
@@ -150,7 +144,6 @@ export function PatchedMealPlanFromJSONTyped(json: any, ignoreDiscriminator: boo
         'recipeName': json['recipe_name'] == null ? undefined : json['recipe_name'],
         'mealTypeName': json['meal_type_name'] == null ? undefined : json['meal_type_name'],
         'shopping': json['shopping'] == null ? undefined : json['shopping'],
-        'addshopping': json['addshopping'] == null ? undefined : json['addshopping'],
     };
 }
 
@@ -173,7 +166,6 @@ export function PatchedMealPlanToJSONTyped(value?: Omit<PatchedMealPlan, 'note_m
         'from_date': value['fromDate'] == null ? value['fromDate'] : value['fromDate'].toISOString(),
         'to_date': value['toDate'] == null ? value['toDate'] : value['toDate'].toISOString(),
         'meal_type': MealTypeToJSON(value['mealType']),
-        'addshopping': value['addshopping'],
     };
 }
 

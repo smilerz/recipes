@@ -576,8 +576,6 @@
   "mark_complete": "סמן כהסתיים",
   "mealplan_autoadd_shopping": "הוסף תוכנית אוכל אוטומטית",
   "mealplan_autoadd_shopping_desc": "הוסף אוטומטית רכיבים מתוכנית האוכל לרשימת הקניות.",
-  "mealplan_autoexclude_onhand": "אל תכלול מאכל נגיש",
-  "mealplan_autoexclude_onhand_desc": "כאשר מוסיפים רשימת אוכל לרשימת הקניות (ידנית או אוטומטית), אל תכלול מרכיבים נגישים.",
   "mealplan_autoinclude_related": "הוסף מתכון קשור",
   "mealplan_autoinclude_related_desc": "כאשר מוסיפים רשימת אוכל לרשימת הקניות (ידנית או אוטומטית), כלול את כל הרכיבים.",
   "merge_confirmation": "החלף <i>{source}</i> עם <i>{target}</i>",

@@ -975,8 +975,6 @@
   "mark_complete": "Позначити як завершене",
   "mealplan_autoadd_shopping": "Автоматично Додати Меню",
   "mealplan_autoadd_shopping_desc": "Автоматично додавати інгредієнти з меню до списку покупок.",
-  "mealplan_autoexclude_onhand": "Виключити наявні продукти",
-  "mealplan_autoexclude_onhand_desc": "Додаючи меню до списку покупок (вручну або автоматично), виключіть інгредієнти, які вже є в наявності.",
   "mealplan_autoinclude_related": "Додати Пов'язані Рецепти",
   "mealplan_autoinclude_related_desc": "Додаючи меню до списку покупок (вручну або автоматично), додати всі повʼязані рецепти.",
   "merge_confirmation": "Замінити <i>{source}</i> на <i>{target}</i>",

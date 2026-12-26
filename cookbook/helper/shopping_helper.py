@@ -96,17 +96,12 @@ class RecipeShoppingEditor():
     def _include_related(self):
         return self.created_by.userpreference.mealplan_autoinclude_related
 
-    @property
-    def _exclude_onhand(self):
-        return self.created_by.userpreference.mealplan_autoexclude_onhand
-
     def create(self, **kwargs):
         # Without explicit ingredients this is the silent "auto add": the recipe's own lines plus every related recipe's, so a food that
         # is itself a recipe is both bought and made. DEPRECATED - the web app no longer calls it this way (its preview asks
-        # make or buy per food and commits the chosen ingredients). Kept for API clients and bulk Auto-plan.
-        # Remove on or after 2026-12-28 (30 days after this note first ships).
+        # make or buy per food and commits the chosen ingredients). Kept for API clients that call it.
         ingredients = kwargs.get('ingredients', None)
-        exclude_onhand = not ingredients and self._exclude_onhand
+        exclude_onhand = not ingredients
         if servings := kwargs.get('servings', None):
             self.servings = float(servings)
 

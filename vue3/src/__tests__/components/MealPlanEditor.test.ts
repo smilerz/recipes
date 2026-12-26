@@ -162,7 +162,7 @@ describe('MealPlanEditor', () => {
 
         expect(w.findAll('.v-tab').some(t => t.text().includes('Shopping'))).toBe(false)
 
-        ;(w.vm as any).editingObj.addshopping = true
+        ;(w.vm as any).addToShopping = true
         await flushPromises()
 
         expect((w.vm as any).tab).toBe('plan')
@@ -176,7 +176,7 @@ describe('MealPlanEditor', () => {
         const w = mountEditor(item)
         await flushPromises()
 
-        ;(w.vm as any).editingObj.addshopping = true
+        ;(w.vm as any).addToShopping = true
         await flushPromises()
 
         expect((w.vm as any).tab).toBe('plan')
@@ -352,21 +352,19 @@ describe('MealPlanEditor', () => {
         w.unmount()
     })
 
-    it('keeps the Shopping tab visible after Save even though addshopping is not echoed back', async () => {
+    it('keeps the Shopping tab visible after Save', async () => {
         const created = makeMealPlan({id: 22, shopping: false})
-        delete (created as any).addshopping
         ;(apiMock as any).apiMealPlanCreate = vi.fn().mockResolvedValue(created)
         const w = mountEditor(null)
         await flushPromises()
         ;(w.vm as any).editingObj.recipe = created.recipe
         ;(w.vm as any).editingObj.mealType = created.mealType
-        ;(w.vm as any).editingObj.addshopping = true
+        ;(w.vm as any).addToShopping = true
         await flushPromises()
 
         await w.find('.save-btn').trigger('click')
         await flushPromises()
 
-        expect((w.vm as any).editingObj.addshopping).toBeUndefined()
         expect(w.findAll('.v-tab').some(t => t.text().includes('Shopping'))).toBe(true)
 
         w.unmount()
@@ -573,7 +571,7 @@ describe('MealPlanEditor', () => {
 
             expect(w.findAll('.v-tab').some(t => t.text().includes('Shopping'))).toBe(false)
 
-            ;(w.vm as any).editingObj.addshopping = true
+            ;(w.vm as any).addToShopping = true
             await flushPromises()
 
             expect(w.findAll('.v-tab').some(t => t.text().includes('Shopping'))).toBe(true)
@@ -625,14 +623,14 @@ describe('MealPlanEditor', () => {
             await flushPromises()
             ;(w.vm as any).editingObj.recipe = created.recipe
             ;(w.vm as any).editingObj.mealType = created.mealType
-            ;(w.vm as any).editingObj.addshopping = true
+            ;(w.vm as any).addToShopping = true
             useUserPreferenceStore().deviceSettings.mealplan_shopping_skipPreview = true
             await flushPromises()
 
             await w.find('.save-btn').trigger('click')
             await flushPromises()
 
-            expect((apiMock as any).apiMealPlanCreate.mock.calls[0][0].mealPlan.addshopping).toBe(false)
+            expect((apiMock as any).apiMealPlanCreate.mock.calls[0][0].mealPlan.addshopping).toBeUndefined()
             expect(w.findAll('.v-tab').some(t => t.text().includes('Shopping'))).toBe(true)
 
             w.unmount()
@@ -673,19 +671,19 @@ describe('MealPlanEditor', () => {
         // (RecipeShoppingEditor, server-side), producing a second, duplicate ShoppingListRecipe
         // for the same plan+recipe. onSave() already resolves this for the Save-button path
         // (resolveMealplanShoppingAction) - ensurePlanSaved() needs the same protection.
-        it('clears addshopping before saving, so the backend does not also silently auto-add', async () => {
+        it('never sends addshopping, so the backend cannot also silently auto-add', async () => {
             const created = makeMealPlan({id: 19})
             ;(apiMock as any).apiMealPlanCreate = vi.fn().mockResolvedValue(created)
             const w = mountEditor(null)
             await flushPromises()
             ;(w.vm as any).editingObj.recipe = created.recipe
             ;(w.vm as any).editingObj.mealType = created.mealType
-            ;(w.vm as any).editingObj.addshopping = true
+            ;(w.vm as any).addToShopping = true
 
             await (w.vm as any).ensurePlanSaved()
 
             const sentPayload = ((apiMock as any).apiMealPlanCreate.mock.calls[0][0] as any).mealPlan
-            expect(sentPayload.addshopping).toBe(false)
+            expect(sentPayload.addshopping).toBeUndefined()
         })
     })
 })

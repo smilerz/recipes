@@ -1162,8 +1162,6 @@
   "mark_complete": "Mark Complete",
   "mealplan_autoadd_shopping": "Auto Add Meal Plan",
   "mealplan_autoadd_shopping_desc": "Tick \"Add to shopping list\" by default when planning a meal. You review the ingredients before they are added.",
-  "mealplan_autoexclude_onhand": "Exclude Food On Hand",
-  "mealplan_autoexclude_onhand_desc": "Deprecated: only used by the silent server-side add, which the app no longer uses. The shopping preview always starts with food on hand unticked.",
   "mealplan_autoinclude_related": "Add Related Recipes",
   "mealplan_autoinclude_related_desc": "Deprecated: only used by the silent server-side add, which the app no longer uses. The shopping preview always lists related recipes and asks whether to make them.",
   "merge_confirmation": "Replace <i>{source}</i> with <i>{target}</i>",

@@ -307,7 +307,6 @@ export function makeAutoMealPlan(overrides: Partial<AutoMealPlan> = {}): AutoMea
         keywordMode: undefined as any,
         servings: 0,
         shared: [],
-        addshopping: false,
         ...overrides,
     } as AutoMealPlan
 }
@@ -318,7 +317,6 @@ export function makeMinimalAutoMealPlan(overrides: Partial<AutoMealPlan> = {}): 
         endDate: new Date('2026-01-01T00:00:00Z'),
         mealTypeId: 1,
         servings: 0,
-        addshopping: false,
         ...overrides,
     } as AutoMealPlan
 }
@@ -332,7 +330,6 @@ export function makeEdgeCaseAutoMealPlan(overrides: Partial<AutoMealPlan> = {}):
         keywordMode: undefined as any,
         servings: 0,
         shared: null,
-        addshopping: false,
         ...overrides,
     } as AutoMealPlan
 }
@@ -1932,7 +1929,6 @@ export function makeMealPlan(overrides: Partial<MealPlan> = {}): MealPlan {
         recipeName: 'Test recipe_name',
         mealTypeName: 'Test meal_type_name',
         shopping: false,
-        addshopping: false,
         ...overrides,
     } as MealPlan
 }
@@ -1967,7 +1963,6 @@ export function makeEdgeCaseMealPlan(overrides: Partial<MealPlan> = {}): MealPla
         recipeName: '',
         mealTypeName: '',
         shopping: false,
-        addshopping: false,
         ...overrides,
     } as MealPlan
 }
@@ -3985,7 +3980,6 @@ export function makeUserPreference(overrides: Partial<UserPreference> = {}): Use
         foodInheritDefault: undefined as any,
         defaultDelay: 0,
         mealplanAutoincludeRelated: false,
-        mealplanAutoexcludeOnhand: false,
         shoppingRecentDays: 0,
         csvDelim: '',
         csvPrefix: '',
@@ -4028,7 +4022,6 @@ export function makeEdgeCaseUserPreference(overrides: Partial<UserPreference> = 
         foodInheritDefault: undefined as any,
         defaultDelay: 0,
         mealplanAutoincludeRelated: false,
-        mealplanAutoexcludeOnhand: false,
         shoppingRecentDays: 0,
         csvDelim: '',
         csvPrefix: '',

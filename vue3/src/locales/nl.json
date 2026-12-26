@@ -975,8 +975,6 @@
   "mark_complete": "Voltooid",
   "mealplan_autoadd_shopping": "Voeg Maaltijdplan automatisch toe",
   "mealplan_autoadd_shopping_desc": "Voeg automatisch ingrediënten uit maaltijdplannen toe aan boodschappenlijst.",
-  "mealplan_autoexclude_onhand": "Sluit voedingsmiddel op voorraad uit",
-  "mealplan_autoexclude_onhand_desc": "Voeg ingrediënten die op voorraad zijn niet toe als een maaltijdplan (handmatig of automatisch) aan de boodschappenlijst toegevoegd wordt.",
   "mealplan_autoinclude_related": "Voeg gerelateerde recepten toe",
   "mealplan_autoinclude_related_desc": "Voeg alle gerelateerde recepten van een maaltijdplan toe als een maaltijdplan aan de boodschappenlijst toegevoegd wordt (handmatig of automatisch).",
   "merge_confirmation": "Vervang <i>{source}</i> with <i>{target}</i>",

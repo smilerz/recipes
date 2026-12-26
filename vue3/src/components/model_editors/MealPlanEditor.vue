@@ -4,7 +4,7 @@
         <template #toolbar>
             <tab-strip v-model="tab" :loading="loading">
                 <v-tab prepend-icon="$mealplan" value="plan" class="meal-plan-tab">{{ $t('Meal_Plan') }}</v-tab>
-                <v-tab prepend-icon="$shopping" value="shopping" v-if="editingObj.shopping || editingObj.addshopping || shoppingTabAvailable" class="meal-plan-tab">{{ $t('Shopping_list') }}</v-tab>
+                <v-tab prepend-icon="$shopping" value="shopping" v-if="editingObj.shopping || addToShopping || shoppingTabAvailable" class="meal-plan-tab">{{ $t('Shopping_list') }}</v-tab>
             </tab-strip>
         </template>
 
@@ -22,7 +22,7 @@
                                     <!--TODO create days input with +/- synced to date -->
                                     <recipe-card :recipe="editingObj.recipe" :servings="editingObj.servings" v-if="editingObj && editingObj.recipe" link-target="_blank"></recipe-card>
 
-                                    <v-checkbox :label="$t('AddToShopping')" :model-value="editingObj.addshopping" @update:model-value="onAddShoppingToggle" hide-details
+                                    <v-checkbox :label="$t('AddToShopping')" :model-value="addToShopping" @update:model-value="onAddShoppingToggle" hide-details
                                                 data-test="addshopping-checkbox" v-if="editingObj.recipe && !editingObj.shopping"></v-checkbox>
 
                                     <meal-plan-prep-section v-if="editingObj.recipe && editingObj.fromDate" ref="prepSection" class="mt-3"
@@ -153,10 +153,9 @@ watch([() => props.item, () => props.itemId], () => {
 // object specific data (for selects/display)
 const tab = ref('plan')
 
-// `addshopping` is a write-only backend field - never echoed back in a save response - so
-// editingObj.addshopping reverts to undefined right after Save even when the user's intent to
-// review/add shopping items is still current. This tracks that intent independently so the
-// Shopping tab stays reachable once Save resolves it (see onSave()'s openPreview branch).
+// The "Add to Shopping" tick is only a wish to review the shopping preview, never sent to the server.
+const addToShopping = ref(false)
+// Keeps the Shopping tab reachable once Save has resolved the tick (see onSave()'s openPreview branch).
 const shoppingTabAvailable = ref(false)
 
 // the sub-recipes section: its Make / add-servings choices are applied once the dish is saved
@@ -184,10 +183,8 @@ async function applyPrepChoices(prep: InstanceType<typeof MealPlanPrepSection> |
 }
 
 function onSave() {
-    const wantsShopping = !isUpdate() && !!editingObj.value.recipe && !!editingObj.value.addshopping
+    const wantsShopping = !isUpdate() && !!editingObj.value.recipe && addToShopping.value
     const action = resolveMealplanShoppingAction(wantsShopping)
-    // the server never adds the lines on create: the preview commits the entries the user chose
-    editingObj.value.addshopping = action.addshopping
     // held now: saving may close the dialog, and the prep choices still have to be made real afterwards
     const prep = prepSection.value
     return saveObject().then(async (obj: MealPlan | undefined) => {
@@ -215,24 +212,13 @@ watch(() => editingObj.value.mealType, (newType, oldType) => {
 // Checking the box just reveals the Shopping tab (which already shows the same staging preview
 // inline, item 17) as reachable - it does not navigate there itself, the user clicks it when
 // ready.
-watch(() => editingObj.value.addshopping, (val) => {
+watch(addToShopping, (val) => {
     if (!val || editingObj.value.shopping) return
     shoppingTabAvailable.value = true
 })
 
-/**
- * MealPlanSerializer.update() ignores addshopping (only create() reads it), so on an existing plan
- * the checkbox only reveals the Shopping tab - it is not an unsaved edit. Same restore-after-flush
- * pattern as onShoppingCreated(): the deep change watcher runs on the next flush, so the previous
- * state is put back after it.
- */
 function onAddShoppingToggle(val: boolean | null) {
-    const changed = editingObjChanged.value
-    editingObj.value.addshopping = !!val
-    if (!isUpdate()) return
-    nextTick(() => {
-        editingObjChanged.value = changed
-    })
+    addToShopping.value = !!val
 }
 
 /**
@@ -246,11 +232,6 @@ async function ensurePlanSaved(): Promise<MealPlan | undefined> {
         await applyPrepChoices(prepSection.value)
         return editingObj.value
     }
-    // the caller (the shopping preview) is about to commit its own entries right after this -
-    // the backend's create() serializer ALSO silently auto-adds when addshopping is true
-    // (RecipeShoppingEditor, server-side), which would otherwise produce a second, duplicate
-    // ShoppingListRecipe for the same plan+recipe.
-    editingObj.value.addshopping = false
     const prep = prepSection.value
     const obj = await saveObject()
     if (obj?.id) {
@@ -369,7 +350,7 @@ function initializeEditor() {
                 editingObj.value.mealType = defaultMealType
             }
 
-            editingObj.value.addshopping = useUserPreferenceStore().userSettings.mealplanAutoaddShopping
+            addToShopping.value = !!useUserPreferenceStore().userSettings.mealplanAutoaddShopping
 
             applyItemDefaults(props.itemDefaults)
 

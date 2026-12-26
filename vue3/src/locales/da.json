@@ -573,8 +573,6 @@
     "mark_complete": "Marker som færdig",
     "mealplan_autoadd_shopping": "Tilføj madplan automatisk",
     "mealplan_autoadd_shopping_desc": "Tilføj madplansingredienser til indkøbsliste automatisk.",
-    "mealplan_autoexclude_onhand": "Ekskluder tilgængeligt mad",
-    "mealplan_autoexclude_onhand_desc": "Når en madplan tilføjes til indkøbslisten (manuelt eller automatisk), ekskluder tilgængelige ingredienser.",
     "mealplan_autoinclude_related": "Tilføj relaterede opskrifter",
     "mealplan_autoinclude_related_desc": "Når en madplan tilføjes til indkøbslisten (manuelt eller automatisk), inkluder alle relaterede opskrifter.",
     "merge_confirmation": "Erstat <i>{source}</i> med <i>{target}</i>",

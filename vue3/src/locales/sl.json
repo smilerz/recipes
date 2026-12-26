@@ -975,8 +975,6 @@
   "mark_complete": "Označi končano",
   "mealplan_autoadd_shopping": "Samodejno dodaj obrok v načrt",
   "mealplan_autoadd_shopping_desc": "Avtomatsko dodaj sestavine načrtovanega obroka v nakupovalni listek.",
-  "mealplan_autoexclude_onhand": "Izključi hrano v roki",
-  "mealplan_autoexclude_onhand_desc": "Pri dodajanju načrta obrokov na nakupovalni seznam (ročno ali samodejno) izključite sestavine, ki so trenutno v roki.",
   "mealplan_autoinclude_related": "Dodaj povezane recepte",
   "mealplan_autoinclude_related_desc": "Pri dodajanju načrta obrokov na nakupovalni seznam (ročno ali samodejno) vključi sestavine, ki so povezane z receptom.",
   "merge_confirmation": "Zamenjaj <i>{source}</i> z/s <i>{target}</i>",

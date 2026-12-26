@@ -866,8 +866,6 @@
   "mark_complete": "Vollständig markieren",
   "mealplan_autoadd_shopping": "Automatisches Hinzufügen zum Essensplan",
   "mealplan_autoadd_shopping_desc": "Zutaten aus dem Essensplan automatisch zur Einkaufsliste hinzufügen.",
-  "mealplan_autoexclude_onhand": "Ignoriere vorrätige Zutaten",
-  "mealplan_autoexclude_onhand_desc": "Schließe vorrätige Zutaten aus, wenn ein Speiseplan zur Einkaufsliste hinzugefügt wird (manuell, oder automatisch).",
   "mealplan_autoinclude_related": "Verwandte Rezepte hinzufügen",
   "mealplan_autoinclude_related_desc": "Wenn Sie einen Essensplan zur Einkaufsliste hinzufügen (manuell oder automatisch), fügen Sie alle zugehörigen Rezepte hinzu.",
   "merge_confirmation": "<i>{source}</i> durch <i>{target}</i> ersetzen",

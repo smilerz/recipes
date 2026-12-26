@@ -89,6 +89,20 @@ describe('MealPlanView', () => {
         expect(useMealPlanStore().prepGaps.get(1)).toEqual(['Simple syrup'])
     })
 
+    it('a Ctrl-drag copy of an entry never asks the server to add its shopping lines', async () => {
+        const wrapper = mountView('calendar')
+        await flushPromises()
+        const entry = makeMealPlan({id: 31, shopping: true, recipe: makeRecipeOverview({id: 7})})
+        useMealPlanStore().plans.set(31, entry)
+        const createObject = vi.spyOn(useMealPlanStore(), 'createObject').mockResolvedValue(undefined as any)
+        ;(wrapper.vm as any).currentlyDraggedMealplan = {originalItem: {mealPlan: entry}}
+
+        ;(wrapper.vm as any).dropCalendarItemOnDate(undefined, DateTime.now().plus({days: 3}).toJSDate(), {ctrlKey: true})
+
+        expect(createObject).toHaveBeenCalledTimes(1)
+        expect((createObject.mock.calls[0][0] as any).addshopping).toBeUndefined()
+    })
+
     it('shows the day list on a phone by default', async () => {
         const w = mountView()
         await flushPromises()

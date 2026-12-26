@@ -975,8 +975,6 @@
   "mark_complete": "Oznacz jako ukończone",
   "mealplan_autoadd_shopping": "Automatyczne dodawanie planów posiłków",
   "mealplan_autoadd_shopping_desc": "Automatycznie dodawaj składniki z planu posiłków do listy zakupów.",
-  "mealplan_autoexclude_onhand": "Wyklucz posiadane jedzenie",
-  "mealplan_autoexclude_onhand_desc": "Dodając plan posiłków do listy zakupów (ręcznie lub automatycznie), wyklucz składniki, które aktualnie posiadasz.",
   "mealplan_autoinclude_related": "Dodaj powiązane przepisy",
   "mealplan_autoinclude_related_desc": "Dodając plan posiłków do listy zakupów (ręcznie lub automatycznie), uwzględnij wszystkie powiązane przepisy.",
   "merge_confirmation": "Zamień <i>{source}</i> z <i>{target}</i>",

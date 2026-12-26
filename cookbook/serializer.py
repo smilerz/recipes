@@ -756,7 +756,7 @@ class UserPreferenceSerializer(WritableNestedModelSerializer):
             'nav_sticky',
             'ingredient_decimals', 'comments', 'shopping_auto_sync', 'mealplan_autoadd_shopping',
             'food_inherit_default', 'default_delay',
-            'mealplan_autoinclude_related', 'mealplan_autoexclude_onhand', 'shopping_recent_days',
+            'mealplan_autoinclude_related', 'shopping_recent_days',
             'csv_delim', 'csv_prefix', 'shopping_update_food_lists', 'default_meal_type',
             'filter_to_supermarket', 'shopping_add_onhand', 'left_handed', 'show_step_ingredients',
             'food_children_exist', 'start_page_sections'
@@ -1867,9 +1867,6 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
     note_markdown = serializers.SerializerMethodField('get_note_markdown')
     servings = CustomDecimalField()
     shopping = serializers.SerializerMethodField('in_shopping')
-    # DEPRECATED: the silent server-side add to shopping on create. The web app no longer sends it (its preview commits the
-    # chosen entries instead). Remove on or after 2026-12-28 (30 days after this note first ships).
-    addshopping = serializers.BooleanField(write_only=True, required=False)
 
     to_date = serializers.DateTimeField(required=False)
 
@@ -1926,17 +1923,7 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
         else:
             validated_data['to_date'] = self._apply_default_time(validated_data['to_date'], meal_type_obj)
 
-        add_to_shopping = False
-        try:
-            add_to_shopping = validated_data.pop('addshopping', False)
-        except KeyError:
-            pass
-
-        mealplan = super().create(validated_data)
-        if add_to_shopping and self.context['request'].data.get('recipe', None):
-            SLR = RecipeShoppingEditor(user=validated_data['created_by'], space=validated_data['space'])
-            SLR.create(mealplan=mealplan, servings=validated_data['servings'])
-        return mealplan
+        return super().create(validated_data)
 
     def update(self, obj, validated_data):
         if 'servings' in validated_data and (sr := ShoppingListRecipe.objects.filter(mealplan=obj.id).first()):
@@ -1950,7 +1937,7 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
         fields = (
             'id', 'title', 'recipe', 'servings', 'note', 'note_markdown',
             'from_date', 'to_date', 'meal_type', 'created_by', 'recipe_name',
-            'meal_type_name', 'shopping', 'addshopping'
+            'meal_type_name', 'shopping'
         )
         read_only_fields = ('created_by',)
 
@@ -1963,8 +1950,6 @@ class AutoMealPlanSerializer(serializers.Serializer):
     keyword_mode = serializers.ChoiceField(choices=['or', 'and'], default='and')
     servings = CustomDecimalField()
     shared = UserSerializer(many=True, required=False, allow_null=True)
-    # DEPRECATED, as MealPlanSerializer.addshopping: the silent add to shopping for each planned entry (bulk Auto-plan)
-    addshopping = serializers.BooleanField()
 
 
 class ShoppingListRecipeSerializer(serializers.ModelSerializer):

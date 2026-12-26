@@ -415,8 +415,6 @@
   "mark_complete": "",
   "mealplan_autoadd_shopping": "Adicionar automaticamente plano de refeições",
   "mealplan_autoadd_shopping_desc": "Adicionar automaticamente ingredientes do plano de refeições á lista de compras.",
-  "mealplan_autoexclude_onhand": "Excluir comida disponível",
-  "mealplan_autoexclude_onhand_desc": "",
   "mealplan_autoinclude_related": "Adicionar receitas relacionadas",
   "mealplan_autoinclude_related_desc": "",
   "merge_confirmation": "Substituir <i>{source}</i> por <i>{target}</i>",

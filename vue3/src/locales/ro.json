@@ -499,8 +499,6 @@
   "mark_complete": "Marcare completată",
   "mealplan_autoadd_shopping": "Adăugare automată a planului de alimentare",
   "mealplan_autoadd_shopping_desc": "Adăugați automat ingredientele planului de alimentare în lista de cumpărături.",
-  "mealplan_autoexclude_onhand": "Excludeți alimentele la îndemână",
-  "mealplan_autoexclude_onhand_desc": "Atunci când adăugați un plan de alimentare în lista de cumpărături (manual sau automat), excludeți ingredientele care sunt în prezent la îndemână.",
   "mealplan_autoinclude_related": "Adăugați rețete asociate",
   "mealplan_autoinclude_related_desc": "Atunci când adăugați un plan de alimentare în lista de cumpărături (manual sau automat), includeți toate rețetele asociate.",
   "merge_confirmation": "Înlocuiți <i>{source}</i> cu <i>{target}</i>",
