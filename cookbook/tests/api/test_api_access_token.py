@@ -1,7 +1,10 @@
 import json
 
 import pytest
+from allauth.mfa.models import Authenticator
 from django.contrib import auth
+from django.core.cache import cache
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django_scopes import scopes_disabled
@@ -253,3 +256,52 @@ def test_both_links_work_during_the_grace_period(u1_s1, a_u):
 
     assert a_u.get(reverse(ICAL_URL), {'access_token': old.token}).status_code == 200
     assert a_u.get(reverse(ICAL_URL), {'access_token': new['token']}).status_code == 200
+
+
+PASSWORD_TOKEN_URL = '/api-token-auth/'
+
+
+@pytest.fixture()
+def password_user(u1_s1):
+    """A user whose password is known, with the token throttle (a cache counter) reset."""
+    cache.clear()
+    user = auth.get_user(u1_s1)
+    user.set_password('a-known-password')
+    user.save()
+    yield user
+    cache.clear()
+
+
+def _ask_for_a_token(client, user):
+    return client.post(PASSWORD_TOKEN_URL, {'username': user.username, 'password': 'a-known-password'})
+
+
+def test_the_password_token_endpoint_gives_a_token_to_a_user_without_a_second_factor(a_u, password_user):
+    r = _ask_for_a_token(a_u, password_user)
+
+    assert r.status_code == 200
+    assert r.json()['token'].startswith('tda_')
+
+
+@pytest.mark.parametrize('type_', [Authenticator.Type.TOTP, Authenticator.Type.WEBAUTHN])
+def test_the_password_token_endpoint_refuses_a_user_who_has_a_second_factor(a_u, password_user, type_):
+    Authenticator.objects.create(user=password_user, type=type_, data={})
+
+    r = _ask_for_a_token(a_u, password_user)
+
+    assert r.status_code == 403
+    assert not AccessToken.objects.filter(user=password_user).exists()
+
+
+def test_the_password_token_endpoint_ignores_recovery_codes_alone(a_u, password_user):
+    Authenticator.objects.create(user=password_user, type=Authenticator.Type.RECOVERY_CODES, data={})
+
+    assert _ask_for_a_token(a_u, password_user).status_code == 200
+
+
+@override_settings(SOCIALACCOUNT_ONLY=True)
+def test_the_password_token_endpoint_is_closed_when_only_social_login_is_allowed(a_u, password_user):
+    r = _ask_for_a_token(a_u, password_user)
+
+    assert r.status_code == 403
+    assert not AccessToken.objects.filter(user=password_user).exists()
