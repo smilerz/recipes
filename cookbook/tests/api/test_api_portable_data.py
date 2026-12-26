@@ -11,8 +11,8 @@ from django.urls import reverse
 from django_scopes import scopes_disabled
 
 from cookbook.helper.portable_data import FORMAT_VERSION
-from cookbook.models import Food, Keyword
-from cookbook.tests.factories import FoodFactory, KeywordFactory
+from cookbook.models import Food, Keyword, RecipeBookEntry
+from cookbook.tests.factories import FoodFactory, KeywordFactory, RecipeBookFactory, RecipeFactory
 
 EXPORT_URL = 'api_export_portable_data'
 IMPORT_URL = 'api_import_portable_data'
@@ -149,3 +149,34 @@ def test_import_rejects_invalid_mode(u1_s1, space_1):
 def test_import_anonymous_forbidden(a_u):
     r = a_u.post(reverse(IMPORT_URL), {'mode': 'analyze', 'export': {}}, content_type='application/json')
     assert r.status_code == 403
+
+
+def _exported_books(client):
+    r = client.post(reverse(EXPORT_URL), {}, content_type='application/json')
+    assert r.status_code == 200
+    return {b['name']: b for b in json.loads(r.content)['content']['books']}
+
+
+@pytest.mark.django_db
+def test_export_lists_only_the_books_the_user_owns_or_is_shared(u1_s1, u2_s1, g1_s1, space_1):
+    with scopes_disabled():
+        RecipeBookFactory(space=space_1, name='Mine', created_by=auth.get_user(u1_s1))
+        RecipeBookFactory(space=space_1, name='Private of another', created_by=auth.get_user(u2_s1))
+        shared = RecipeBookFactory(space=space_1, name='Shared with me', created_by=auth.get_user(u2_s1))
+        shared.shared.add(auth.get_user(u1_s1))
+        RecipeBookFactory(space=space_1, name='Shared with someone else', created_by=auth.get_user(u2_s1)).shared.add(auth.get_user(g1_s1))
+
+    assert set(_exported_books(u1_s1)) == {'Mine', 'Shared with me'}
+
+
+@pytest.mark.django_db
+def test_export_leaves_out_the_recipes_the_user_may_not_see_from_a_shared_book(u1_s1, u2_s1, space_1):
+    with scopes_disabled():
+        book = RecipeBookFactory(space=space_1, name='Shared with me', created_by=auth.get_user(u2_s1))
+        book.shared.add(auth.get_user(u1_s1))
+        public = RecipeFactory(space=space_1, name='Public dish', created_by=auth.get_user(u2_s1), private=False)
+        hidden = RecipeFactory(space=space_1, name='Hidden dish', created_by=auth.get_user(u2_s1), private=True)
+        RecipeBookEntry.objects.create(book=book, recipe=public)
+        RecipeBookEntry.objects.create(book=book, recipe=hidden)
+
+    assert _exported_books(u1_s1)['Shared with me']['entries'] == ['Public dish']
