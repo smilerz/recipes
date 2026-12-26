@@ -1101,8 +1101,8 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
     earliest_expiry = serializers.SerializerMethodField('get_earliest_expiry')
     substitute_inventory = serializers.SerializerMethodField('get_substitute_inventory')
     substitute = FoodSimpleSerializer(many=True, allow_null=True, required=False)
-    # Only set when tree_search=true + filters expand the queryset via
-    # include_ancestors (E-8). True = matched the filter; False = ancestor
+    # Only set when tree_search=true + filters expand the food list with the
+    # ancestors of the matches (E-8). True = matched the filter; False = ancestor
     # context; None = not in a filter-expanded response.
     matched_filter = serializers.SerializerMethodField('get_matched_filter')
     parent = IntegerField(read_only=True)

@@ -16,7 +16,6 @@ from django.core.validators import MinLengthValidator
 from django.db import IntegrityError, models
 from django.db.models import Index, Q
 from django.db.models.fields.related import ManyToManyField
-from django.db.models.functions import Substr
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django_prometheus.models import ExportModelOperationsMixin
@@ -195,20 +194,6 @@ class TreeModel(MP_Node):
             descendants |= Q(path__startswith=node['path'], depth__gt=node['depth'])
 
         return queryset.model.objects.filter(id__in=queryset.values_list('id')).exclude(descendants)
-
-    def include_ancestors(queryset=None):
-        """
-        :param queryset: Model Queryset to add ancestors
-        :param filter: Filter (include) the ancestors nodes with the provided Q filter
-        """
-
-        queryset = queryset.annotate(root=Substr('path', 1, queryset.model.steplen))
-        nodes = list(set(queryset.values_list('root', 'depth')))
-
-        ancestors = Q()
-        for node in nodes:
-            ancestors |= Q(path__startswith=node[0], depth__lt=node[1])
-        return queryset.model.objects.filter(Q(id__in=queryset.values_list('id')) | ancestors)
 
     class Meta:
         abstract = True
