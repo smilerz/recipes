@@ -18,7 +18,7 @@ image, [`smilerz/recipes`](https://hub.docker.com/r/smilerz/recipes), and the de
 
 This fork is for people who cook from what they have. It keeps track of the food in your pantry, fridge and freezer, including how much there is and when it expires. It can show you the recipes you can make right now, and it helps you use up what is about to go bad.
 
-It also plans meals further than Tandoor does. If a dinner needs a sauce that is its own recipe, you can plan the sauce too, and the meal plan warns you when something is missing and lets you fix it on the spot. You can send a whole week to the shopping list in one go, and it shows which items you already have.
+It also plans meals further than Tandoor does. If a dinner needs a sauce that is its own recipe, you can plan the sauce too, and the meal plan warns you when something is missing and lets you fix it on the spot. You can send a whole week to the shopping list in one go, and items you already have start unticked.
 
 Recipes can have more than one photo, and you can choose several photos when you import from a web page. Searching, sorting and the home page are easier to adjust, and doing the same thing to many recipes at once (add to the meal plan, put in a book, export, delete) works from the search page. The app is also easier to use on a phone.
 
