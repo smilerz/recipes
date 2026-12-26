@@ -18,7 +18,10 @@ REMOVED_ROUTES = [
 
 @pytest.mark.parametrize('method, path', REMOVED_ROUTES)
 def test_the_space_backup_routes_are_gone(a1_s1, method, path):
-    assert getattr(a1_s1, method)(path).status_code == 404
+    response = getattr(a1_s1, method)(path)
+
+    # an unknown address falls through to the app's page, so the API no longer answers (it would answer in JSON)
+    assert 'json' not in response['Content-Type']
 
 
 def test_asking_for_a_backup_writes_nothing_to_the_media_folder(a1_s1, tmp_path):
