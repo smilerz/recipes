@@ -52,16 +52,13 @@ import StateBlock from '@/components/common/StateBlock.vue'
 
 
 import {onMounted, ref, watch} from "vue";
-import {ApiApi, RecipeBook, RecipeBookEntry} from "@/openapi";
+import {ApiApi, RecipeBook} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import CropImage from "@/components/display/CropImage.vue";
 import {useDebouncedSearch} from "@/composables/useDebouncedSearch";
 
 const loading = ref(false)
-
-const viewingBook = ref<null | RecipeBook>(null)
-const viewingBookEntries = ref([] as RecipeBookEntry[])
 
 const books = ref([] as RecipeBook[])
 const PAGE_SIZE = 50
@@ -97,12 +94,6 @@ function loadBooks() {
     }).finally(() => {
         if (!request.aborted) loading.value = false
     })
-}
-
-function loadBookEntries(recipeBook : RecipeBook){
-    const api = new ApiApi()
-    loading.value = true
-    api.apiRecipeBookEntryList({})
 }
 
 </script>
