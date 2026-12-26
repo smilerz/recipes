@@ -274,3 +274,39 @@ def test_filter_by_type(u1_s1, space_1):
     data = json.loads(r.content)
     assert data['count'] == 1
     assert data['results'][0]['name'] == 'Recipe Filter'
+
+
+def _listed_ids(client):
+    return [row['id'] for row in json.loads(client.get(reverse(LIST_URL)).content)['results']]
+
+
+def test_list_includes_the_filters_shared_with_the_user(obj_1, u1_s1, u2_s1):
+    assert obj_1.id not in _listed_ids(u2_s1)
+
+    with scopes_disabled():
+        obj_1.shared.add(auth.get_user(u2_s1))
+
+    assert obj_1.id in _listed_ids(u2_s1)
+    assert obj_1.id in _listed_ids(u1_s1)
+
+
+def test_list_leaves_out_the_filters_shared_only_with_someone_else(obj_1, u2_s1, g1_s1):
+    with scopes_disabled():
+        obj_1.shared.add(auth.get_user(g1_s1))
+
+    assert obj_1.id in _listed_ids(g1_s1)
+    assert obj_1.id not in _listed_ids(u2_s1)
+
+
+def test_a_filter_shared_with_two_users_is_listed_once_for_its_owner(obj_1, u1_s1, u2_s1, g1_s1):
+    with scopes_disabled():
+        obj_1.shared.add(auth.get_user(u2_s1), auth.get_user(g1_s1))
+
+    assert _listed_ids(u1_s1).count(obj_1.id) == 1
+
+
+def test_a_filter_shared_with_a_user_of_another_space_is_not_listed_there(obj_1, u1_s2):
+    with scopes_disabled():
+        obj_1.shared.add(auth.get_user(u1_s2))
+
+    assert _listed_ids(u1_s2) == []
