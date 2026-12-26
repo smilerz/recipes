@@ -4,11 +4,13 @@
 // A new error fails it. An old error that has been fixed fails it too until it is removed from the baseline, so the
 // baseline can only shrink. Run it with `yarn typecheck`.
 import {spawnSync} from 'node:child_process'
-import {readFileSync, writeFileSync} from 'node:fs'
+import {readFileSync, realpathSync, writeFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
-const ERROR_LINE = /^(\S+?)\((\d+),(\d+)\): error (TS\d+):/
+const ERROR_LINE = /^(.+?)\((\d+),(\d+)\): error (TS\d+):/
+// an error about a project rather than a position, such as a reference that was not built (TS6305) or a file that cannot be read (TS5083)
+const PROJECT_ERROR_LINE = /^(?:[^\s(]+: )?error (TS\d+):/
 
 /** vue-tsc output -> {"file TScode": number of distinct positions}. A position printed twice (the app and test projects both
  * check some files) counts once; detail lines under an error are ignored. */
@@ -17,7 +19,11 @@ export function countErrors(output) {
     const counts = {}
     for (const line of output.split('\n')) {
         const match = ERROR_LINE.exec(line)
-        if (!match) continue
+        if (!match) {
+            const project = PROJECT_ERROR_LINE.exec(line)
+            if (project) counts[`(project) ${project[1]}`] = (counts[`(project) ${project[1]}`] ?? 0) + 1
+            continue
+        }
         const [, file, row, column, code] = match
         const position = `${file}(${row},${column}) ${code}`
         if (positions.has(position)) continue
@@ -46,7 +52,11 @@ export function compareToBaseline(found, baseline) {
 function main() {
     const root = join(dirname(fileURLToPath(import.meta.url)), '..')
     const baselineFile = join(root, 'type-errors-baseline.json')
-    const run = spawnSync('yarn', ['vue-tsc', '-b', '--noEmit'], {cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024})
+    const run = spawnSync('yarn', ['vue-tsc', '-b', '--noEmit', '--pretty', 'false'], {cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024})
+    if (run.error) {
+        console.error(`could not run vue-tsc: ${run.error.message}`)
+        process.exit(1)
+    }
     const output = (run.stdout ?? '') + (run.stderr ?? '')
     const found = countErrors(output)
     if (Object.keys(found).length === 0 && run.status !== 0) {
@@ -65,4 +75,5 @@ function main() {
     console.log(`type check: ${Object.values(found).reduce((a, b) => a + b, 0)} known errors, none new`)
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main()
+// realpath on both sides, so reaching vue3 through a symlink does not skip the gate and pass
+if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) main()

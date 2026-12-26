@@ -23,6 +23,15 @@ describe('countErrors', () => {
         })
     })
 
+    it('counts an error that has no position, such as a project reference that was not built', () => {
+        const output = "tsconfig.app.json: error TS6305: Output file '/x/a.d.ts' has not been built from source file '/x/a.ts'.\nerror TS5083: Cannot read file '/x/tsconfig.json'."
+        expect(countErrors(output)).toEqual({'(project) TS6305': 1, '(project) TS5083': 1})
+    })
+
+    it('reads a file name with spaces', () => {
+        expect(countErrors("src/my file.vue(3,4): error TS2304: Cannot find name 'x'.")).toEqual({'src/my file.vue TS2304': 1})
+    })
+
     it('counts nothing for output without errors', () => {
         expect(countErrors('')).toEqual({})
     })
