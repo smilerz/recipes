@@ -2,25 +2,24 @@
     Setting up this application using Docker is recommended. This does not mean that other options are bad, but its the only method 
     that is officially maintained and gets regularly tested. 
 
-This guide shows you some basic setups using Docker and docker compose. For configuration options see the [configuration page](https://docs.tandoor.dev/system/configuration/).
+This guide shows you some basic setups using Docker and docker compose. For configuration options see the original project's [configuration page](https://docs.tandoor.dev/system/configuration/).
 
 ## **Versions**
 
-There are different versions (tags) released on [Docker Hub](https://hub.docker.com/r/vabene1111/recipes/tags).
+There are different versions (tags) released on [Docker Hub](https://hub.docker.com/r/smilerz/recipes/tags).
 
 -   **latest** Default image. The one you should use if you don't know that you need anything else.
--   **beta** Partially stable version that gets updated every now and then. Expect to have some problems.
--   **develop** If you want the most bleeding-edge version with potentially many breaking changes, feel free to use this version (not recommended!).
--   **X.Y.Z** each released version has its own image. If you need to revert to an old version or want to make sure you stay on one specific use these tags.
+-   **preview** The same build as `latest`.
+-   **YYYY.MM.DD** (for example `2026.12.25`, with `.1`, `.2` for later builds the same day) each build has its own image. If you need to revert or want to stay on one specific build use these tags.
+-   **latest-<commit>** the build of one commit.
 
 !!! danger "No Downgrading"
     There is currently no way to migrate back to an older version as there is no mechanism to downgrade the database.
     You could probably do it but I cannot help you with that. Choose wisely if you want to use the unstable images.
-    That said **beta** should usually be working if you like frequent updates and new stuff.
 
 ## **Docker**
 
-The docker image (`vabene1111/recipes`) simply exposes the application on the container's port `80` through the integrated nginx webserver.
+The docker image (`smilerz/recipes`) simply exposes the application on the container's port `80` through the integrated nginx webserver.
 
 ```shell
 docker run -d \
@@ -35,7 +34,7 @@ docker run -d \
     -e POSTGRES_PASSWORD=YOUR_POSTGRES_SECRET_KEY \
     -e POSTGRES_DB=djangodb \
     --name recipes_1 \
-    vabene1111/recipes
+    smilerz/recipes
 ```
 
 Please make sure to replace the ```SECRET_KEY``` and ```POSTGRES_PASSWORD``` placeholders!
@@ -47,9 +46,9 @@ The main, and also recommended, installation option for this application is Dock
 1. Choose your `docker-compose.yml` from the examples below.
 2. Download the `.env` configuration file with `wget`
     ```shell
-    wget https://raw.githubusercontent.com/vabene1111/recipes/develop/.env.template -O .env
+    wget https://raw.githubusercontent.com/smilerz/recipes/preview/.env.template -O .env
     ```
-3. **Edit it accordingly** (you NEED to set `SECRET_KEY`, `ALLOWED_HOSTS` and `POSTGRES_PASSWORD`), see [configuration page](https://docs.tandoor.dev/system/configuration/).
+3. **Edit it accordingly** (you NEED to set `SECRET_KEY`, `ALLOWED_HOSTS` and `POSTGRES_PASSWORD`), see the original project's [configuration page](https://docs.tandoor.dev/system/configuration/).
 4. Start your container using `docker-compose up -d`.
 
 ### **Plain**
@@ -58,7 +57,7 @@ This configuration exposes the application through a containerized nginx web ser
 Be aware that having some other web server or container running on your host machine on port 80 will block this from working.
 
 ```shell
-wget https://raw.githubusercontent.com/vabene1111/recipes/develop/docs/install/docker/plain/docker-compose.yml
+wget https://raw.githubusercontent.com/smilerz/recipes/preview/docs/install/docker/plain/docker-compose.yml
 ```
 
 ~~~yaml
@@ -79,7 +78,7 @@ If you use Traefik, this configuration is the one for you.
     [this little example](traefik.md) might be for you.
 
 ```shell
-wget https://raw.githubusercontent.com/vabene1111/recipes/develop/docs/install/docker/traefik-nginx/docker-compose.yml
+wget https://raw.githubusercontent.com/smilerz/recipes/preview/docs/install/docker/traefik-nginx/docker-compose.yml
 ```
 
 ~~~yaml
@@ -106,7 +105,7 @@ LETSENCRYPT_EMAIL=
 ```
 
 ```shell
-wget https://raw.githubusercontent.com/vabene1111/recipes/develop/docs/install/docker/nginx-proxy/docker-compose.yml
+wget https://raw.githubusercontent.com/smilerz/recipes/preview/docs/install/docker/nginx-proxy/docker-compose.yml
 ```
 
 ~~~yaml
@@ -128,7 +127,7 @@ Keep in mind, that the port configured for the service `web_recipes` should be t
 
 The main goal of [DockSTARTer](https://dockstarter.com/) is to make it quick and easy to get up and running with Docker.
 You may choose to rely on DockSTARTer for various changes to your Docker system or use DockSTARTer as a stepping stone and learn to do more advanced configurations.
-Follow the guide for installing DockSTARTer and then run `ds` then select 'Configuration' and 'Select Apps' to get Tandoor up and running quickly and easily.
+DockSTARTer installs the original project's image, `vabene1111/recipes`, not this fork's.
 
 
 !!!note
@@ -137,7 +136,7 @@ Follow the guide for installing DockSTARTer and then run `ds` then select 'Confi
 ## **Additional Information**
 
 ### **Nginx Config**
-Starting with Tandoor 2 the Docker container includes a nginx service. Its default configuration is pulled from the [http.d](https://github.com/TandoorRecipes/recipes/tree/develop/http.d) folder
+Starting with Tandoor 2 the Docker container includes a nginx service. Its default configuration is pulled from the [http.d](https://github.com/smilerz/recipes/tree/preview/http.d) folder
 in the repository. 
 
 You can setup a volume to link to the ```/opt/recipes/http.d``` folder inside your container to change the configuration. Keep in mind that you will not receive any updates on the configuration 
@@ -225,4 +224,3 @@ Tandoor 1 includes gunicorn, a python WSGI server that handles python code well 
 
 Tandoor 2 now bundles nginx inside the container and exposes port 80 where mediafiles are handled by nginx and all the other requests are (mostly) passed to gunicorn.
 
-A [GitHub Issue](https://github.com/TandoorRecipes/recipes/issues/3851) has been created to allow for discussions and FAQ's on this issue while this change is fresh. It will later be updated in the docs here if necessary. 
