@@ -94,6 +94,15 @@ jobs:
                   python -m pip install --upgrade pip
                   pip install -r requirements.txt
 
+            # Checks that cost seconds and need no build. One Python version is enough: their result does not vary with it.
+            - name: Lint (flake8)
+              if: steps.relevant.outputs.build == 'true' && matrix.python-version == '3.13'
+              run: flake8 cookbook/
+
+            - name: Models and migrations are in step (makemigrations --check)
+              if: steps.relevant.outputs.build == 'true' && matrix.python-version == '3.13'
+              run: python manage.py makemigrations --check --dry-run
+
             - name: Cache StaticFiles
               if: steps.relevant.outputs.build == 'true'
               uses: actions/cache@v6
@@ -182,6 +191,25 @@ jobs:
                   sudo systemctl start postgresql.service
                   sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres'"
                   pytest -m postgres --junitxml=junit/test-results-postgres.xml
+
+            # The committed schema (vue3/src/openapi/openapi.json, which the generated client and test factories are built
+            # from) must be the one the code produces. It is written for PostgreSQL (integer ranges differ on SQLite); the
+            # schema is built from the models and needs no database connection.
+            - name: OpenAPI schema is in step with the code
+              if: steps.relevant.outputs.build == 'true' && matrix.python-version == '3.13'
+              env:
+                  DB_ENGINE: django.db.backends.postgresql
+                  POSTGRES_HOST: 127.0.0.1
+                  POSTGRES_PORT: "5432"
+                  POSTGRES_USER: postgres
+                  POSTGRES_PASSWORD: postgres
+                  POSTGRES_DB: tandoor
+              run: |
+                  python manage.py spectacular --file "$RUNNER_TEMP/openapi.yml"
+                  diff -u vue3/src/openapi/openapi.json "$RUNNER_TEMP/openapi.yml" || {
+                      echo "::error::vue3/src/openapi/openapi.json is out of step with the serializers and views. Regenerate it (scripts/generate_api_client.py) and commit the client with it."
+                      exit 1
+                  }
 
             # One upload per push/PR is enough - coverage doesn't vary by matrix leg.
             - name: Upload backend coverage to Codecov
