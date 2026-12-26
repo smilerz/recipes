@@ -4,7 +4,7 @@ import {precacheAndRoute, cleanupOutdatedCaches} from 'workbox-precaching';
 import {registerRoute, setCatchHandler} from 'workbox-routing';
 import {CacheFirst, NetworkFirst, NetworkOnly, StaleWhileRevalidate} from 'workbox-strategies';
 import {ExpirationPlugin} from 'workbox-expiration';
-import {BackgroundSyncPlugin, Queue} from "workbox-background-sync";
+import {Queue} from "workbox-background-sync";
 import { clientsClaim } from 'workbox-core'
 
 

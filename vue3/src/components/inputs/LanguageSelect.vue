@@ -36,7 +36,7 @@ import {onMounted, ref, computed} from "vue";
 import {ApiApi, Localization} from "@/openapi";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useI18n} from "vue-i18n";
-import {SUPPORT_LOCALES, resolveLocale, localeCoverage, LOCALE_MIN_COVERAGE} from "@/i18n.ts";
+import {SUPPORT_LOCALES, resolveLocale, localeCoverage} from "@/i18n.ts";
 import HelpDialog from "@/components/dialogs/HelpDialog.vue";
 
 interface LocalizationWithCoverage {
