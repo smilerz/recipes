@@ -14,31 +14,15 @@ A self-hosted recipe manager with a meal plan, shopping lists and a pantry. This
 [Tandoor Recipes](https://github.com/TandoorRecipes/recipes), maintained separately from the original project. It publishes its own
 image, [`smilerz/recipes`](https://hub.docker.com/r/smilerz/recipes), and the default branch is `preview`.
 
-The recipe features are Tandoor's: a collection you can search, scale, print and share, import from websites and from other recipe
-managers, and group into cookbooks.
+## What's different
 
-## What the fork adds
+This fork is for people who cook from what they have. It keeps track of the food in your pantry, fridge and freezer, including how much there is and when it expires. It can show you the recipes you can make right now, and it helps you use up what is about to go bad.
 
-### Pantry
+It also plans meals further than Tandoor does. If a dinner needs a sauce that is its own recipe, you can plan the sauce too, and the meal plan warns you when something is missing and lets you fix it on the spot. You can send a whole week to the shopping list in one go, and it shows which items you already have.
 
-Stock is kept per location you name (a shelf, the fridge, the freezer) in lots with an amount and an expiry date. A lot shows red once it
-has expired and amber when it expires within 5 days. Lots can be added, used and moved, and the recipe list can show only what you can
-make right now.
+Recipes can have more than one photo, and you can choose several photos when you import from a web page. Searching, sorting and the home page are easier to adjust, and doing the same thing to many recipes at once (add to the meal plan, put in a book, export, delete) works from the search page. The app is also easier to use on a phone.
 
-### Meal plan
-
-A recipe that uses another recipe can plan the sub-recipe as its own entry. A dish with an unplanned sub-recipe, or a food you are out of,
-gets a warning, and you plan or buy the missing piece from the warning itself. A range of days goes to the shopping list in one review. On
-a phone the plan is a day list instead of a calendar grid.
-
-### Interface
-
-Every list has the same paging bar (first, previous, the range and total, next, last). Dialogs and editors keep their title and buttons
-in view while the content scrolls; on a phone they collapse while you scroll down and come back as you scroll up. A dialog with unsaved
-input asks before it closes.
-
-Other changes: API tokens have a name and can be rotated, a calendar-feed or bookmarklet link can be replaced while the old one keeps
-working for a number of days you choose (up to 30), and a space admin can create a user with a username and password.
+Everything else, such as saving, scaling and sharing recipes, importing from websites and other apps, and cookbooks, works as it does in Tandoor.
 
 ## Install
 
@@ -46,15 +30,12 @@ working for a number of days you choose (up to 30), and a space admin can create
 docker pull smilerz/recipes:latest
 ```
 
-`latest` and `preview` are the same build, from the newest commit on `preview`. Every build also gets a date tag (`2026.12.25`, with a
-`.1` for a second one that day) and a `latest-<commit>` tag, which are what to pin or roll back to.
+Pin a dated tag (for example `2026.12.25`) to be able to roll back. Set it up with Docker and PostgreSQL as described in
+[docs/install/docker.md](docs/install/docker.md), but use `smilerz/recipes` where that page and its compose files say `vabene1111/recipes`. The
+other guides in [docs/install](docs/install) are the original project's and have not been checked against this fork.
 
-Set it up with Docker and PostgreSQL as described in [docs/install/docker.md](docs/install/docker.md). That page and the compose files next
-to it still name the original image, `vabene1111/recipes`; use `smilerz/recipes` instead. The other guides in
-[docs/install](docs/install) (Kubernetes, Home Assistant, manual) are the original project's and have not been checked against this fork.
-
-The fork adds database migrations of its own. Back up your database before pointing an existing installation at it, and an upstream
-image may not work against the migrated database afterwards.
+The fork adds database migrations of its own. Back up your database before pointing an existing installation at it. An upstream image may not
+work against the migrated database afterwards.
 
 ## Documentation
 
