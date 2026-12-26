@@ -19,7 +19,8 @@
     "test:changed": "vitest run --changed origin/preview",
     "test:coverage": "vitest run --coverage",
     "test:smoke": "playwright test",
-    "healthcheck": "node scripts/dev-server-healthcheck.mjs"
+    "healthcheck": "node scripts/dev-server-healthcheck.mjs",
+    "typecheck": "node scripts/type-error-baseline.mjs"
   },
   "dependencies": {
     "@types/luxon": "^3.7.6",
