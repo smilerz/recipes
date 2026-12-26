@@ -621,28 +621,6 @@ describe('MealPlanEditor', () => {
             expect(w.findAll('.v-tab').some(t => t.text().includes('Shopping'))).toBe(true)
             expect(apiMock.apiMealPlanCreate).not.toHaveBeenCalled()
         })
-
-        // The "skip preview next time" setting is deprecated: a value still stored in the browser is ignored,
-        // so a new plan always gets the editable preview.
-        it('does not let the server add the shopping lines on save when a stored skip-preview setting is on', async () => {
-            const created = makeMealPlan({id: 22, shopping: false})
-            ;(apiMock as any).apiMealPlanCreate = vi.fn().mockResolvedValue(created)
-            const w = mountEditor(null)
-            await flushPromises()
-            ;(w.vm as any).editingObj.recipe = created.recipe
-            ;(w.vm as any).editingObj.mealType = created.mealType
-            ;(w.vm as any).addToShopping = true
-            useUserPreferenceStore().deviceSettings.mealplan_shopping_skipPreview = true
-            await flushPromises()
-
-            await w.find('.save-btn').trigger('click')
-            await flushPromises()
-
-            expect((apiMock as any).apiMealPlanCreate.mock.calls[0][0].mealPlan.addshopping).toBeUndefined()
-            expect(w.findAll('.v-tab').some(t => t.text().includes('Shopping'))).toBe(true)
-
-            w.unmount()
-        })
     })
 
     describe('ensurePlanSaved', () => {

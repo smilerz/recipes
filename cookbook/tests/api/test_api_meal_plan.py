@@ -498,7 +498,6 @@ def _auto_plan_payload(meal_type, **overrides):
         'meal_type_id': meal_type.id,
         'keywords': [],
         'servings': 1,
-        'addshopping': False,
     }
     payload.update(overrides)
     return payload
@@ -1007,9 +1006,7 @@ def test_auto_plan_never_adds_to_the_shopping_list(u1_s1, meal_type, recipe_1_s1
 
 
 def test_auto_plan_does_not_require_addshopping(u1_s1, meal_type, recipe_1_s1):
-    payload = _auto_plan_payload(meal_type)
-    payload.pop('addshopping')
-    r = u1_s1.post(reverse(AUTO_PLAN_URL), payload, content_type='application/json')
+    r = u1_s1.post(reverse(AUTO_PLAN_URL), _auto_plan_payload(meal_type), content_type='application/json')
     assert r.status_code == 200
     with scopes_disabled():
         assert MealPlan.objects.count() == 3

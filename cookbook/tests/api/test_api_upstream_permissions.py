@@ -37,7 +37,7 @@ def auto_plan_payload(client, space_1):
     with scopes_disabled():
         meal_type = MealType.objects.create(name='autoplan_perm', space=space_1, created_by=auth.get_user(client))
     return {'start_date': '2030-01-01T12:00:00Z', 'end_date': '2030-01-02T12:00:00Z', 'meal_type_id': meal_type.id,
-            'servings': 2, 'addshopping': False}
+            'servings': 2}
 
 
 def test_auto_plan_refuses_a_read_only_token(u1_s1, space_1, recipe_1_s1):
