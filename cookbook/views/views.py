@@ -10,8 +10,6 @@ from allauth.utils import build_absolute_uri
 from django.apps import apps
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import caches
 from django.core.exceptions import ValidationError, PermissionDenied, BadRequest
@@ -26,9 +24,9 @@ from django.utils.translation import gettext as _
 from django_scopes import scopes_disabled
 from drf_spectacular.views import SpectacularRedocView, SpectacularSwaggerView
 
-from cookbook.forms import Recipe, SpaceCreateForm, SpaceJoinForm, User, UserCreateForm
+from cookbook.forms import Recipe, User, UserCreateForm
 from cookbook.helper.HelperFunctions import str2bool
-from cookbook.helper.permission_helper import CustomIsGuest, GroupRequiredMixin, has_group_permission, share_link_valid, switch_user_active_space
+from cookbook.helper.permission_helper import CustomIsGuest, GroupRequiredMixin, has_group_permission, share_link_valid
 from cookbook.models import InviteLink, ShareLink, Space, UserPreference, UserSpace
 from cookbook.templatetags.theming_tags import get_theming_values
 from cookbook.version_info import VERSION_INFO
@@ -79,82 +77,8 @@ def redirect_recipe_share_view(request, pk, share):
     return HttpResponseRedirect(reverse('index'))
 
 
-def search(request):
-    if settings.V3_BETA:
-        return HttpResponseRedirect(reverse('vue3'))
-
-    if has_group_permission(request.user, ('guest',)):
-        return render(request, 'search.html', {})
-    else:
-        if request.user.is_authenticated:
-            return HttpResponseRedirect(reverse('view_no_group'))
-        else:
-            return HttpResponseRedirect(reverse('account_login') + '?next=' + request.path)
-
-
 def no_groups(request):
     return render(request, 'no_groups_info.html')
-
-
-@login_required
-def space_overview(request):
-    if request.POST:
-        create_form = SpaceCreateForm(request.POST, prefix='create')
-        join_form = SpaceJoinForm(request.POST, prefix='join')
-        if settings.HOSTED and request.user.username == 'demo':
-            messages.add_message(request, messages.WARNING, _('This feature is not available in the demo version!'))
-        else:
-            if create_form.is_valid():
-                if Space.objects.filter(created_by=request.user).count() >= request.user.userpreference.max_owned_spaces:
-                    messages.add_message(request, messages.ERROR,
-                                         _('You have the reached the maximum amount of spaces that can be owned by you.') + f' ({request.user.userpreference.max_owned_spaces})')
-                    return HttpResponseRedirect(reverse('view_space_overview'))
-
-                created_space = Space.objects.create(name=create_form.cleaned_data['name'],
-                                                     created_by=request.user,
-                                                     max_file_storage_mb=settings.SPACE_DEFAULT_MAX_FILES,
-                                                     max_recipes=settings.SPACE_DEFAULT_MAX_RECIPES,
-                                                     max_users=settings.SPACE_DEFAULT_MAX_USERS,
-                                                     allow_sharing=settings.SPACE_DEFAULT_ALLOW_SHARING,
-                                                     ai_enabled=settings.SPACE_AI_ENABLED,
-                                                     ai_credits_monthly=settings.SPACE_AI_CREDITS_MONTHLY, )
-
-                user_space = UserSpace.objects.create(space=created_space, user=request.user, active=False)
-                user_space.groups.add(Group.objects.filter(name='admin').get())
-
-                messages.add_message(request, messages.SUCCESS,
-                                     _('You have successfully created your own recipe space. Start by adding some recipes or invite other people to join you.'))
-                return HttpResponseRedirect(reverse('view_switch_space', args=[user_space.space.pk]))
-
-            if join_form.is_valid():
-                return HttpResponseRedirect(reverse('view_invite', args=[join_form.cleaned_data['token']]))
-    else:
-        if settings.SOCIAL_DEFAULT_ACCESS and len(request.user.userspace_set.all()) == 0:
-            space = Space.objects.first()
-            group = Group.objects.filter(name=settings.SOCIAL_DEFAULT_GROUP).first()
-            if space and group:
-                user_space = UserSpace.objects.create(space=space, user=request.user, active=False)
-                user_space.groups.add(group)
-                return HttpResponseRedirect(reverse('index'))
-            else:
-                if not space:
-                    print(f'WARNING: SOCIAL_DEFAULT_ACCESS is enabled but no Space exists. Cannot auto-assign user {request.user}.')
-                if not group:
-                    print(f'WARNING: SOCIAL_DEFAULT_GROUP={settings.SOCIAL_DEFAULT_GROUP!r} does not match any Group. Cannot auto-assign user {request.user}.')
-        if 'signup_token' in request.session:
-            return HttpResponseRedirect(reverse('view_invite', args=[request.session.pop('signup_token', '')]))
-
-        create_form = SpaceCreateForm(initial={'name': f'{request.user.get_user_display_name()}\'s Space'})
-        join_form = SpaceJoinForm()
-
-    return render(request, 'space_overview.html', {'create_form': create_form, 'join_form': join_form})
-
-
-@login_required
-def switch_space(request, space_id):
-    space = get_object_or_404(Space, id=space_id)
-    switch_user_active_space(request.user, space)
-    return HttpResponseRedirect(reverse('index'))
 
 
 def no_perm(request):
@@ -548,28 +472,6 @@ def service_worker(request):
         response = HttpResponse(content=service_worker_file)
         response['Content-Type'] = 'text/javascript'
         return response
-
-
-def test(request):
-    if not settings.DEBUG:
-        return HttpResponseRedirect(reverse('index'))
-
-    from cookbook.helper.ingredient_parser import IngredientParser
-    parser = IngredientParser(request, False)
-
-    data = {'original': '90g golden syrup'}
-    data['parsed'] = parser.parse(data['original'])
-
-    return render(request, 'test.html', {'data': data})
-
-
-def test2(request):
-    if not settings.DEBUG:
-        return HttpResponseRedirect(reverse('index'))
-
-
-def tandoor_frontend(request):
-    return render(request, 'frontend/tandoor.html', {})
 
 
 def get_orphan_files(delete_orphans=False):
