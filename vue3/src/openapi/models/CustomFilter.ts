@@ -27,6 +27,13 @@ import {
     CustomFilterTypeEnumToJSON,
     CustomFilterTypeEnumToJSONTyped,
 } from './CustomFilterTypeEnum';
+import type { SharedUser } from './SharedUser';
+import {
+    SharedUserFromJSON,
+    SharedUserFromJSONTyped,
+    SharedUserToJSON,
+    SharedUserToJSONTyped,
+} from './SharedUser';
 
 /**
  * Adds nested create feature
@@ -60,10 +67,10 @@ export interface CustomFilter {
     search?: any | null;
     /**
      * 
-     * @type {Array<User>}
+     * @type {Array<SharedUser>}
      * @memberof CustomFilter
      */
-    shared?: Array<User>;
+    shared?: Array<SharedUser>;
     /**
      * 
      * @type {User}
@@ -97,7 +104,7 @@ export function CustomFilterFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'name': json['name'],
         'type': json['type'] == null ? undefined : CustomFilterTypeEnumFromJSON(json['type']),
         'search': json['search'] == null ? undefined : json['search'],
-        'shared': json['shared'] == null ? undefined : ((json['shared'] as Array<any>).map(UserFromJSON)),
+        'shared': json['shared'] == null ? undefined : ((json['shared'] as Array<any>).map(SharedUserFromJSON)),
         'createdBy': UserFromJSON(json['created_by']),
     };
 }
@@ -117,7 +124,7 @@ export function CustomFilterToJSONTyped(value?: Omit<CustomFilter, 'created_by'>
         'name': value['name'],
         'type': CustomFilterTypeEnumToJSON(value['type']),
         'search': value['search'],
-        'shared': value['shared'] == null ? undefined : ((value['shared'] as Array<any>).map(UserToJSON)),
+        'shared': value['shared'] == null ? undefined : ((value['shared'] as Array<any>).map(SharedUserToJSON)),
     };
 }
 

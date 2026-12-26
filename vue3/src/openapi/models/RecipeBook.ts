@@ -34,6 +34,13 @@ import {
     UserFileViewToJSON,
     UserFileViewToJSONTyped,
 } from './UserFileView';
+import type { SharedUser } from './SharedUser';
+import {
+    SharedUserFromJSON,
+    SharedUserFromJSONTyped,
+    SharedUserToJSON,
+    SharedUserToJSONTyped,
+} from './SharedUser';
 
 /**
  * Adds nested create feature
@@ -67,10 +74,10 @@ export interface RecipeBook {
     image?: UserFileView | null;
     /**
      * 
-     * @type {Array<User>}
+     * @type {Array<SharedUser>}
      * @memberof RecipeBook
      */
-    shared: Array<User>;
+    shared: Array<SharedUser>;
     /**
      * 
      * @type {User}
@@ -115,7 +122,7 @@ export function RecipeBookFromJSONTyped(json: any, ignoreDiscriminator: boolean)
         'name': json['name'],
         'description': json['description'] == null ? undefined : json['description'],
         'image': json['image'] == null ? undefined : UserFileViewFromJSON(json['image']),
-        'shared': ((json['shared'] as Array<any>).map(UserFromJSON)),
+        'shared': ((json['shared'] as Array<any>).map(SharedUserFromJSON)),
         'createdBy': UserFromJSON(json['created_by']),
         'filter': json['filter'] == null ? undefined : CustomFilterFromJSON(json['filter']),
         'order': json['order'] == null ? undefined : json['order'],
@@ -137,7 +144,7 @@ export function RecipeBookToJSONTyped(value?: Omit<RecipeBook, 'created_by'> | n
         'name': value['name'],
         'description': value['description'],
         'image': UserFileViewToJSON(value['image']),
-        'shared': ((value['shared'] as Array<any>).map(UserToJSON)),
+        'shared': ((value['shared'] as Array<any>).map(SharedUserToJSON)),
         'filter': CustomFilterToJSON(value['filter']),
         'order': value['order'],
     };

@@ -63,7 +63,7 @@
 import {usePageSize} from "@/composables/usePageSize"
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import {ref} from "vue";
-import {ApiApi, Recipe, RecipeBook, RecipeBookEntry, User} from "@/openapi";
+import {ApiApi, Recipe, RecipeBook, RecipeBookEntry, SharedUser} from "@/openapi";
 import {VDataTableUpdateOptions} from "@/vuetify";
 
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -103,7 +103,7 @@ const tableHeaders = [
 
 initialize(props, {
         newItemFunction: () => {
-            editingObj.value.shared = [] as User[]
+            editingObj.value.shared = [] as SharedUser[]
             recipeBookEntries.value = []
         },
         existingItemFunction: () => {

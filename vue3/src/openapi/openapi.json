@@ -13599,7 +13599,7 @@ components:
         shared:
           type: array
           items:
-            $ref: '#/components/schemas/User'
+            $ref: '#/components/schemas/SharedUser'
         created_by:
           allOf:
           - $ref: '#/components/schemas/User'
@@ -16506,7 +16506,7 @@ components:
         shared:
           type: array
           items:
-            $ref: '#/components/schemas/User'
+            $ref: '#/components/schemas/SharedUser'
         created_by:
           allOf:
           - $ref: '#/components/schemas/User'
@@ -17309,7 +17309,7 @@ components:
         shared:
           type: array
           items:
-            $ref: '#/components/schemas/User'
+            $ref: '#/components/schemas/SharedUser'
     PatchedRecipeBook:
       type: object
       description: Adds nested create feature
@@ -17329,7 +17329,7 @@ components:
         shared:
           type: array
           items:
-            $ref: '#/components/schemas/User'
+            $ref: '#/components/schemas/SharedUser'
         created_by:
           allOf:
           - $ref: '#/components/schemas/User'
@@ -18452,7 +18452,7 @@ components:
         shared:
           type: array
           items:
-            $ref: '#/components/schemas/User'
+            $ref: '#/components/schemas/SharedUser'
       required:
       - created_at
       - created_by
@@ -18555,7 +18555,7 @@ components:
         shared:
           type: array
           items:
-            $ref: '#/components/schemas/User'
+            $ref: '#/components/schemas/SharedUser'
         created_by:
           allOf:
           - $ref: '#/components/schemas/User'
@@ -19079,6 +19079,53 @@ components:
       - link
       - pk
       - share
+    SharedUser:
+      type: object
+      description: 'A user named in a `shared` list: it picks who something is shared
+        with, it never edits that user.'
+      properties:
+        id:
+          type: integer
+          readOnly: false
+        username:
+          type: string
+          readOnly: true
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+        is_staff:
+          type: boolean
+          readOnly: true
+          title: Staff status
+          description: Designates whether the user can log into this admin site.
+        is_superuser:
+          type: boolean
+          readOnly: true
+          title: Superuser status
+          description: Designates that this user has all permissions without explicitly
+            assigning them.
+        is_active:
+          type: boolean
+          readOnly: true
+          title: Active
+          description: Designates whether this user should be treated as active. Unselect
+            this instead of deleting accounts.
+      required:
+      - display_name
+      - first_name
+      - is_active
+      - is_staff
+      - is_superuser
+      - last_name
+      - username
     ShoppingList:
       type: object
       description: Adds nested create feature
