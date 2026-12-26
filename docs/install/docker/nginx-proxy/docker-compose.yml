@@ -11,7 +11,7 @@ services:
 
   web_recipes:
     restart: always
-    image: vabene1111/recipes
+    image: smilerz/recipes
     env_file:
       - ./.env
     volumes:

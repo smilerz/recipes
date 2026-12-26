@@ -31,8 +31,8 @@ docker pull smilerz/recipes:latest
 ```
 
 Pin a dated tag (for example `2026.12.25`) to be able to roll back. Set it up with Docker and PostgreSQL as described in
-[docs/install/docker.md](docs/install/docker.md), but use `smilerz/recipes` where that page and its compose files say `vabene1111/recipes`. The
-other guides in [docs/install](docs/install) are the original project's and have not been checked against this fork.
+[docs/install/docker.md](docs/install/docker.md). The other guides in [docs/install](docs/install) are the original project's and still name
+its image, `vabene1111/recipes`; use `smilerz/recipes` in them.
 
 The fork adds database migrations of its own. Back up your database before pointing an existing installation at it. An upstream image may not
 work against the migrated database afterwards.

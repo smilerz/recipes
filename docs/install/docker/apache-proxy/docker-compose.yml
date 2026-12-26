@@ -9,7 +9,7 @@ services:
 
   web_recipes:
     restart: always
-    image: vabene1111/recipes
+    image: smilerz/recipes
     ports:
       - 127.0.0.1:8080:80 # replace port
     env_file:
