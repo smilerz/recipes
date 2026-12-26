@@ -601,6 +601,210 @@ def test_batch_update_sets_servings(u1_s1, recipe_1_s1):
     assert recipe_1_s1.servings == 6
 
 
+def _batch_recipe(space, user, **kwargs):
+    with scopes_disabled():
+        return RecipeFactory(space=space, created_by=auth.get_user(user), steps__count=0, keywords__count=0, **kwargs)
+
+
+def _batch(client, recipes, **payload):
+    return client.put(reverse(BATCH_URL), {'recipes': [r.id for r in recipes], **payload}, content_type='application/json')
+
+
+def _fresh_recipe(recipe):
+    with scopes_disabled():
+        return Recipe.objects.get(id=recipe.id)
+
+
+def _keyword_ids(recipe):
+    with scopes_disabled():
+        return set(recipe.keywords.values_list('id', flat=True))
+
+
+def _shared_ids(recipe):
+    with scopes_disabled():
+        return set(recipe.shared.values_list('id', flat=True))
+
+
+def test_batch_update_sets_the_times_and_servings_text_of_the_given_recipes_only(u1_s1, space_1):
+    first, second, untouched = (_batch_recipe(space_1, u1_s1, working_time=5, waiting_time=5, servings_text='old') for _ in range(3))
+
+    assert _batch(u1_s1, [first, second], working_time=20, waiting_time=30, servings_text='portions').status_code == 200
+
+    for recipe in (first, second):
+        recipe = _fresh_recipe(recipe)
+        assert (recipe.working_time, recipe.waiting_time, recipe.servings_text) == (20, 30, 'portions')
+    untouched = _fresh_recipe(untouched)
+    assert (untouched.working_time, untouched.waiting_time, untouched.servings_text) == (5, 5, 'old')
+
+
+def test_batch_update_clear_description_blanks_the_given_recipes_only(u1_s1, space_1):
+    cleared, kept = (_batch_recipe(space_1, u1_s1, description='some text') for _ in range(2))
+
+    assert _batch(u1_s1, [cleared], clear_description=True).status_code == 200
+
+    assert _fresh_recipe(cleared).description == ''
+    assert _fresh_recipe(kept).description == 'some text'
+
+
+def test_batch_update_clear_description_false_keeps_the_description(u1_s1, space_1):
+    recipe = _batch_recipe(space_1, u1_s1, description='some text')
+
+    assert _batch(u1_s1, [recipe], clear_description=False).status_code == 200
+
+    assert _fresh_recipe(recipe).description == 'some text'
+
+
+def test_batch_update_sets_show_ingredient_overview_and_ignores_null(u1_s1, space_1):
+    recipe = _batch_recipe(space_1, u1_s1, show_ingredient_overview=True)
+
+    assert _batch(u1_s1, [recipe], show_ingredient_overview=False).status_code == 200
+    assert _fresh_recipe(recipe).show_ingredient_overview is False
+
+    assert _batch(u1_s1, [recipe], show_ingredient_overview=None).status_code == 200
+    assert _fresh_recipe(recipe).show_ingredient_overview is False
+
+
+def test_batch_update_leaves_the_recipes_of_another_space_alone(u1_s1, u1_s2, space_2):
+    foreign = _batch_recipe(space_2, u1_s2, working_time=5)
+
+    assert _batch(u1_s1, [foreign], working_time=99).status_code == 200
+
+    assert _fresh_recipe(foreign).working_time == 5
+
+
+def test_batch_update_leaves_a_private_recipe_of_someone_else_alone(u1_s1, u2_s1, space_1):
+    hidden = _batch_recipe(space_1, u2_s1, private=True, working_time=5)
+
+    assert _batch(u1_s1, [hidden], working_time=99).status_code == 200
+
+    assert _fresh_recipe(hidden).working_time == 5
+
+
+@pytest.fixture
+def keywords(space_1):
+    from cookbook.tests.factories import KeywordFactory
+    with scopes_disabled():
+        return {'a': KeywordFactory(space=space_1), 'b': KeywordFactory(space=space_1)}
+
+
+def test_batch_update_keywords_remove_removes_only_the_named_keywords(u1_s1, space_1, keywords):
+    recipe = _batch_recipe(space_1, u1_s1)
+    with scopes_disabled():
+        recipe.keywords.set([keywords['a'], keywords['b']])
+
+    assert _batch(u1_s1, [recipe], keywords_remove=[keywords['a'].id]).status_code == 200
+
+    assert _keyword_ids(recipe) == {keywords['b'].id}
+
+
+def test_batch_update_keywords_set_replaces_the_keywords(u1_s1, space_1, keywords):
+    recipe = _batch_recipe(space_1, u1_s1)
+    with scopes_disabled():
+        recipe.keywords.set([keywords['a']])
+
+    assert _batch(u1_s1, [recipe], keywords_set=[keywords['b'].id]).status_code == 200
+
+    assert _keyword_ids(recipe) == {keywords['b'].id}
+
+
+def test_batch_update_keywords_remove_all_clears_the_given_recipes_only(u1_s1, space_1, keywords):
+    cleared, kept = _batch_recipe(space_1, u1_s1), _batch_recipe(space_1, u1_s1)
+    with scopes_disabled():
+        cleared.keywords.set([keywords['a'], keywords['b']])
+        kept.keywords.set([keywords['a']])
+
+    assert _batch(u1_s1, [cleared], keywords_remove_all=True).status_code == 200
+
+    assert _keyword_ids(cleared) == set()
+    assert _keyword_ids(kept) == {keywords['a'].id}
+
+
+def test_batch_update_keywords_remove_all_set_to_false_keeps_the_keywords(u1_s1, space_1, keywords):
+    recipe = _batch_recipe(space_1, u1_s1)
+    with scopes_disabled():
+        recipe.keywords.set([keywords['a']])
+
+    assert _batch(u1_s1, [recipe], keywords_remove_all=False).status_code == 200
+
+    assert _keyword_ids(recipe) == {keywords['a'].id}
+
+
+def test_batch_update_private_is_set_by_the_author(u1_s1, space_1):
+    recipe = _batch_recipe(space_1, u1_s1, private=False)
+
+    assert _batch(u1_s1, [recipe], private=True).status_code == 200
+
+    assert _fresh_recipe(recipe).private is True
+
+
+def test_batch_update_private_is_not_changed_by_someone_the_recipe_is_shared_with(u1_s1, u2_s1, space_1):
+    shared = _batch_recipe(space_1, u2_s1, private=True)
+    with scopes_disabled():
+        shared.shared.add(auth.get_user(u1_s1))
+
+    assert _batch(u1_s1, [shared], private=False).status_code == 200
+
+    assert _fresh_recipe(shared).private is True
+
+
+def test_batch_update_shared_remove_removes_only_the_named_users(u1_s1, u2_s1, g1_s1, space_1):
+    recipe = _batch_recipe(space_1, u1_s1)
+    second, third = auth.get_user(u2_s1), auth.get_user(g1_s1)
+    with scopes_disabled():
+        recipe.shared.add(second, third)
+
+    assert _batch(u1_s1, [recipe], shared_remove=[second.id]).status_code == 200
+
+    assert _shared_ids(recipe) == {third.id}
+
+
+def test_batch_update_shared_set_replaces_the_users(u1_s1, u2_s1, g1_s1, space_1):
+    recipe = _batch_recipe(space_1, u1_s1)
+    second, third = auth.get_user(u2_s1), auth.get_user(g1_s1)
+    with scopes_disabled():
+        recipe.shared.add(second)
+
+    assert _batch(u1_s1, [recipe], shared_set=[third.id]).status_code == 200
+
+    assert _shared_ids(recipe) == {third.id}
+
+
+def test_batch_update_shared_remove_all_clears_the_given_recipes_only(u1_s1, u2_s1, space_1):
+    cleared, kept = _batch_recipe(space_1, u1_s1), _batch_recipe(space_1, u1_s1)
+    member = auth.get_user(u2_s1)
+    with scopes_disabled():
+        cleared.shared.add(member)
+        kept.shared.add(member)
+
+    assert _batch(u1_s1, [cleared], shared_remove_all=True).status_code == 200
+
+    assert _shared_ids(cleared) == set()
+    assert _shared_ids(kept) == {member.id}
+
+
+@pytest.mark.parametrize('field, names_member', [('shared_add', False), ('shared_set', False), ('shared_remove', True)])
+def test_batch_update_does_not_change_who_a_recipe_is_shared_with_for_someone_it_is_shared_with(field, names_member, u1_s1, u2_s1, g1_s1, space_1):
+    recipe = _batch_recipe(space_1, u2_s1, private=True)
+    member, other = auth.get_user(u1_s1), auth.get_user(g1_s1)
+    with scopes_disabled():
+        recipe.shared.add(member)
+
+    assert _batch(u1_s1, [recipe], **{field: [member.id if names_member else other.id]}).status_code == 200
+
+    assert _shared_ids(recipe) == {member.id}
+
+
+def test_batch_update_shared_remove_all_does_not_clear_a_recipe_of_someone_else(u1_s1, u2_s1, space_1):
+    recipe = _batch_recipe(space_1, u2_s1, private=True)
+    member = auth.get_user(u1_s1)
+    with scopes_disabled():
+        recipe.shared.add(member)
+
+    assert _batch(u1_s1, [recipe], shared_remove_all=True).status_code == 200
+
+    assert _shared_ids(recipe) == {member.id}
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # make now badge: which recipes of the page can be made with what the household has, only when asked for
 # ---------------------------------------------------------------------------------------------------------------------
