@@ -8,7 +8,7 @@ from django.utils import timezone
 from django_scopes import scopes_disabled
 
 from cookbook.helper.permission_helper import invalidate_household_cache
-from cookbook.models import InventoryEntry, ShoppingListEntry, Household, UserSpace, UserFile
+from cookbook.models import InventoryEntry, ShoppingList, ShoppingListEntry, Household, UserSpace, UserFile
 from cookbook.tests.factories import FoodFactory, MealPlanFactory, ShoppingListEntryFactory
 
 LIST_URL = 'api:shoppinglistentry-list'
@@ -443,3 +443,154 @@ def test_create_refuses_a_meal_plan_of_another_user(u1_s1, u2_s1, space_1):
     assert 'U2-PRIVATE-NOTE' not in r.content.decode()
     with scopes_disabled():
         assert not ShoppingListEntry.objects.filter(list_recipe__mealplan=other).exists()
+
+
+BULK_URL = 'api:shoppinglistentry-bulk'
+
+
+def _entry(space, user, **kwargs):
+    with scopes_disabled():
+        return ShoppingListEntryFactory(space=space, created_by=auth.get_user(user), **kwargs)
+
+
+def _bulk(client, ids, **payload):
+    return client.post(reverse(BULK_URL), {'ids': ids, **payload}, content_type='application/json')
+
+
+def _fresh(entry):
+    with scopes_disabled():
+        entry.refresh_from_db()
+    return entry
+
+
+def _list_ids(entry):
+    with scopes_disabled():
+        return set(entry.shopping_lists.values_list('id', flat=True))
+
+
+@pytest.fixture
+def lists(space_1, space_2):
+    with scopes_disabled():
+        return {
+            'a': ShoppingList.objects.create(name='A', space=space_1),
+            'b': ShoppingList.objects.create(name='B', space=space_1),
+            'foreign': ShoppingList.objects.create(name='Foreign', space=space_2),
+        }
+
+
+def test_bulk_check_marks_the_entries_checked_and_completed_now(u1_s1, space_1):
+    first, second, untouched = (_entry(space_1, u1_s1, checked=False, completed_at=None) for _ in range(3))
+    before = timezone.now()
+
+    assert _bulk(u1_s1, [first.id, second.id], checked=True).status_code == 200
+
+    for entry in (first, second):
+        entry = _fresh(entry)
+        assert entry.checked is True
+        assert entry.completed_at is not None and entry.completed_at >= before
+    untouched = _fresh(untouched)
+    assert untouched.checked is False and untouched.completed_at is None
+
+
+def test_bulk_uncheck_clears_the_completion_time(u1_s1, space_1):
+    entry = _entry(space_1, u1_s1, checked=True, completed_at=timezone.now())
+
+    assert _bulk(u1_s1, [entry.id], checked=False).status_code == 200
+
+    entry = _fresh(entry)
+    assert entry.checked is False and entry.completed_at is None
+
+
+def test_bulk_without_a_checked_value_leaves_the_checked_state_alone(u1_s1, space_1):
+    done = timezone.now() - timedelta(days=1)
+    entry = _entry(space_1, u1_s1, checked=True, completed_at=done)
+
+    assert _bulk(u1_s1, [entry.id], checked=None).status_code == 200
+
+    entry = _fresh(entry)
+    assert entry.checked is True and entry.completed_at == done
+
+
+def test_bulk_check_ignores_entries_of_another_space(u1_s1, space_2):
+    foreign = _entry(space_2, u1_s1, checked=False, completed_at=None)
+
+    assert _bulk(u1_s1, [foreign.id], checked=True).status_code == 200
+
+    foreign = _fresh(foreign)
+    assert foreign.checked is False and foreign.completed_at is None
+
+
+def test_bulk_check_ignores_entries_of_a_user_outside_the_household(u1_s1, u2_s1, space_1):
+    theirs = _entry(space_1, u2_s1, checked=False, completed_at=None)
+
+    assert _bulk(u1_s1, [theirs.id], checked=True).status_code == 200
+
+    assert _fresh(theirs).checked is False
+
+
+def test_bulk_lists_add_links_the_lists_and_keeps_the_ones_already_there(u1_s1, space_1, lists):
+    entry = _entry(space_1, u1_s1)
+    with scopes_disabled():
+        entry.shopping_lists.add(lists['a'])
+
+    assert _bulk(u1_s1, [entry.id], shopping_lists_add=[lists['b'].id]).status_code == 200
+
+    assert _list_ids(entry) == {lists['a'].id, lists['b'].id}
+
+
+def test_bulk_lists_add_skips_a_list_of_another_space(u1_s1, space_1, lists):
+    entry = _entry(space_1, u1_s1)
+
+    assert _bulk(u1_s1, [entry.id], shopping_lists_add=[lists['a'].id, lists['foreign'].id]).status_code == 200
+
+    assert _list_ids(entry) == {lists['a'].id}
+
+
+def test_bulk_lists_add_leaves_an_entry_outside_the_household_alone(u1_s1, u2_s1, space_1, lists):
+    theirs = _entry(space_1, u2_s1)
+
+    assert _bulk(u1_s1, [theirs.id], shopping_lists_add=[lists['a'].id]).status_code == 200
+
+    assert _list_ids(theirs) == set()
+
+
+def test_bulk_lists_remove_removes_only_the_named_lists(u1_s1, space_1, lists):
+    entry = _entry(space_1, u1_s1)
+    with scopes_disabled():
+        entry.shopping_lists.add(lists['a'], lists['b'])
+
+    assert _bulk(u1_s1, [entry.id], shopping_lists_remove=[lists['a'].id]).status_code == 200
+
+    assert _list_ids(entry) == {lists['b'].id}
+
+
+def test_bulk_lists_set_replaces_the_lists(u1_s1, space_1, lists):
+    entry = _entry(space_1, u1_s1)
+    with scopes_disabled():
+        entry.shopping_lists.add(lists['a'])
+
+    assert _bulk(u1_s1, [entry.id], shopping_lists_set=[lists['b'].id]).status_code == 200
+
+    assert _list_ids(entry) == {lists['b'].id}
+
+
+def test_bulk_lists_set_with_an_empty_list_is_ignored(u1_s1, space_1, lists):
+    entry = _entry(space_1, u1_s1)
+    with scopes_disabled():
+        entry.shopping_lists.add(lists['a'])
+
+    assert _bulk(u1_s1, [entry.id], shopping_lists_set=[]).status_code == 200
+
+    assert _list_ids(entry) == {lists['a'].id}
+
+
+def test_bulk_lists_remove_all_empties_the_lists_of_the_given_entries_only(u1_s1, space_1, lists):
+    cleared, kept = _entry(space_1, u1_s1), _entry(space_1, u1_s1)
+    with scopes_disabled():
+        cleared.shopping_lists.add(lists['a'], lists['b'])
+        kept.shopping_lists.add(lists['a'])
+
+    assert _bulk(u1_s1, [cleared.id], shopping_lists_remove_all=True).status_code == 200
+
+    assert _list_ids(cleared) == set()
+    assert _list_ids(kept) == {lists['a'].id}
