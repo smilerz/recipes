@@ -10,7 +10,7 @@ def delete_the_backup_files(apps, schema_editor):
         try:
             backup.file.storage.delete(backup.file.name)
             deleted += 1
-        except OSError as e:
+        except Exception as e:  # a name that cannot be deleted must not stop the table from being dropped
             print(f'could not delete the space backup file {backup.file.name}: {e}')
     if deleted:
         print(f'deleted {deleted} space backup file(s)')

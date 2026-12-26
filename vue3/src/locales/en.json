@@ -750,8 +750,6 @@
   "Recipes_In_Import": "Recipes in your import file",
   "Recipes_per_page": "Recipes per Page",
   "Refresh": "Refresh",
-  "RestoreComplete": "Restored into new space \"{name}\"",
-  "RestoreUnresolvedUsers": "Some data referencing these accounts was skipped (no matching account found): {users}",
   "MakeNow": "Make now",
   "Maximum": "Maximum",
   "Minimum": "Minimum",
