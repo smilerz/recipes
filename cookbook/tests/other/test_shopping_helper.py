@@ -252,18 +252,16 @@ def test_create_tells_the_connectors_about_every_entry(u1_s1, space_1, recipe_1_
     assert sorted(e.ingredient_id for e in entries) == _ingredient_ids(recipe_1_s1)
 
 
-def test_on_hand_foods_are_left_out_only_for_users_who_ask_and_when_no_ingredients_are_given(u1_s1, space_1, recipe_1_s1):
+def test_on_hand_foods_are_left_out_when_no_ingredients_are_given_whatever_the_old_preference_says(u1_s1, space_1, recipe_1_s1):
     household = _household(space_1, u1_s1)
     ids = _ingredient_ids(recipe_1_s1)
     InventoryEntryFactory(space=space_1, food=Ingredient.objects.get(id=ids[0]).food,
                           inventory_location=InventoryLocationFactory(space=space_1, household=household), amount=1)
 
-    _preferences(u1_s1, mealplan_autoexclude_onhand=True)
-    assert sorted(e.ingredient_id for e in _entries(_created(u1_s1, space_1, recipe_1_s1))) == ids[1:]
-    assert sorted(e.ingredient_id for e in _entries(_created(u1_s1, space_1, recipe_1_s1, {'ingredients': ids}))) == ids  # asked for by name
-
-    _preferences(u1_s1, mealplan_autoexclude_onhand=False)
-    assert sorted(e.ingredient_id for e in _entries(_created(u1_s1, space_1, recipe_1_s1))) == ids
+    for old_preference in (True, False):  # mealplan_autoexclude_onhand is deprecated and no longer read
+        _preferences(u1_s1, mealplan_autoexclude_onhand=old_preference)
+        assert sorted(e.ingredient_id for e in _entries(_created(u1_s1, space_1, recipe_1_s1))) == ids[1:]
+        assert sorted(e.ingredient_id for e in _entries(_created(u1_s1, space_1, recipe_1_s1, {'ingredients': ids}))) == ids  # asked for by name
 
 
 @pytest.mark.parametrize("include_related,entries", [(True, 20), (False, 10)])

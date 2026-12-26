@@ -543,8 +543,6 @@
   "mark_complete": "Merkitse Valmiiksi",
   "mealplan_autoadd_shopping": "Lisää Ateriasuunnitelma automaattisesti",
   "mealplan_autoadd_shopping_desc": "Lisää ateriasuunnitelman ainesosat automaattisesti ostoslistalle.",
-  "mealplan_autoexclude_onhand": "Sulje pois saatavilla oleva Ruoka",
-  "mealplan_autoexclude_onhand_desc": "Kun lisäät ateriasuunnitelman ostoslistalle (manuaalisesti tai automaattisesti), sulje pois tällä hetkellä saatavilla olevat ainesosat .",
   "mealplan_autoinclude_related": "Lisää Samankaltaisia Reseptejä",
   "mealplan_autoinclude_related_desc": "Kun lisäät ateriasuunnitelman ostoslistalle (manuaalisesti tai automaattisesti), sisällytä kaikki siihen liittyvät reseptit.",
   "merge_confirmation": "Korvaa <i>{source}</i> esiintymiset <i>{target}:lla</i>",

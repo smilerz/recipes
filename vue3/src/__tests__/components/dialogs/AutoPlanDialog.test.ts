@@ -51,7 +51,7 @@ describe('AutoPlanDialog', () => {
         vi.spyOn(console, 'log').mockImplementation(() => {})
     })
 
-    it('plans the coming week for one serving, adding to shopping as the user prefers, matching all keywords', async () => {
+    it('plans the coming week for one serving, matching all keywords, and never asks the server to add to shopping', async () => {
         apiMock.apiAutoPlanCreate.mockResolvedValue({})
         const wrapper = mountDialog()
 
@@ -59,7 +59,8 @@ describe('AutoPlanDialog', () => {
         await flushPromises()
 
         const request = apiMock.apiAutoPlanCreate.mock.calls[0][0].autoMealPlan
-        expect(request).toMatchObject({servings: 1, addshopping: true, keywords: [], keywordMode: 'and'})
+        expect(request).toMatchObject({servings: 1, keywords: [], keywordMode: 'and'})
+        expect(request.addshopping).toBeUndefined()
         expect(DateTime.fromJSDate(request.endDate).diff(DateTime.fromJSDate(request.startDate), 'days').days).toBeCloseTo(6, 0)
     })
 

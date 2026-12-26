@@ -13326,10 +13326,7 @@ components:
           items:
             $ref: '#/components/schemas/User'
           nullable: true
-        addshopping:
-          type: boolean
       required:
-      - addshopping
       - end_date
       - meal_type_id
       - servings
@@ -15032,8 +15029,6 @@ components:
         shopping:
           type: boolean
           readOnly: true
-        addshopping:
-          type: boolean
           writeOnly: true
       required:
       - created_by
@@ -17101,8 +17096,6 @@ components:
         shopping:
           type: boolean
           readOnly: true
-        addshopping:
-          type: boolean
           writeOnly: true
     PatchedMealType:
       type: object
@@ -18157,8 +18150,6 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
         mealplan_autoinclude_related:
-          type: boolean
-        mealplan_autoexclude_onhand:
           type: boolean
         shopping_recent_days:
           type: integer
@@ -20257,8 +20248,6 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
         mealplan_autoinclude_related:
-          type: boolean
-        mealplan_autoexclude_onhand:
           type: boolean
         shopping_recent_days:
           type: integer

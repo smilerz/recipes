@@ -222,11 +222,11 @@ def test_delete(u1_s1, u1_s2, obj_1):
         assert MealPlan.objects.count() == 0
 
 
-def test_add_with_shopping(u1_s1, meal_type):
+def test_addshopping_on_a_new_plan_adds_nothing_to_the_shopping_list(u1_s1, meal_type):
     space = meal_type.space
     with scope(space=space):
         recipe = RecipeFactory.create(space=space)
-    u1_s1.post(reverse(LIST_URL), {
+    r = u1_s1.post(reverse(LIST_URL), {
         'recipe': {
             'id': recipe.id,
             'name': recipe.name,
@@ -245,9 +245,10 @@ def test_add_with_shopping(u1_s1, meal_type):
     },
                content_type='application/json')
 
-    assert len(
-        json.loads(u1_s1.get(
-            reverse('api:shoppinglistentry-list')).content)['results']) == 10
+    assert r.status_code == 201
+    with scopes_disabled():
+        assert MealPlan.objects.count() == 1
+    assert json.loads(u1_s1.get(reverse('api:shoppinglistentry-list')).content)['results'] == []
 
 
 @pytest.mark.parametrize("arg", [
@@ -989,3 +990,26 @@ def test_readiness_lists_the_sub_recipes_in_the_order_of_the_related_endpoint(u1
     body = json.loads(u1_s1.get(reverse(READINESS_URL)).content)
 
     assert [r['id'] for r in next(p for p in body['plans'] if p['id'] == plan.id)['related_recipes']] == from_endpoint
+
+
+@pytest.mark.parametrize('value', [True, 'true', 'false', None], ids=['true', 'string-true', 'string-false', 'null'])
+def test_auto_plan_never_adds_to_the_shopping_list(u1_s1, meal_type, recipe_1_s1, value):
+    """The silent add to shopping is gone: whatever an old client sends for addshopping, the plans are made and nothing is added."""
+    r = u1_s1.post(
+        reverse(AUTO_PLAN_URL),
+        _auto_plan_payload(meal_type, addshopping=value),
+        content_type='application/json',
+    )
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert MealPlan.objects.count() == 3
+    assert json.loads(u1_s1.get(reverse('api:shoppinglistentry-list')).content)['results'] == []
+
+
+def test_auto_plan_does_not_require_addshopping(u1_s1, meal_type, recipe_1_s1):
+    payload = _auto_plan_payload(meal_type)
+    payload.pop('addshopping')
+    r = u1_s1.post(reverse(AUTO_PLAN_URL), payload, content_type='application/json')
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert MealPlan.objects.count() == 3

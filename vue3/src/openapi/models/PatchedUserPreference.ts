@@ -160,12 +160,6 @@ export interface PatchedUserPreference {
     mealplanAutoincludeRelated?: boolean;
     /**
      * 
-     * @type {boolean}
-     * @memberof PatchedUserPreference
-     */
-    mealplanAutoexcludeOnhand?: boolean;
-    /**
-     * 
      * @type {number}
      * @memberof PatchedUserPreference
      */
@@ -267,7 +261,6 @@ export function PatchedUserPreferenceFromJSONTyped(json: any, ignoreDiscriminato
         'foodInheritDefault': json['food_inherit_default'] == null ? undefined : FoodInheritFieldFromJSON(json['food_inherit_default']),
         'defaultDelay': json['default_delay'] == null ? undefined : json['default_delay'],
         'mealplanAutoincludeRelated': json['mealplan_autoinclude_related'] == null ? undefined : json['mealplan_autoinclude_related'],
-        'mealplanAutoexcludeOnhand': json['mealplan_autoexclude_onhand'] == null ? undefined : json['mealplan_autoexclude_onhand'],
         'shoppingRecentDays': json['shopping_recent_days'] == null ? undefined : json['shopping_recent_days'],
         'csvDelim': json['csv_delim'] == null ? undefined : json['csv_delim'],
         'csvPrefix': json['csv_prefix'] == null ? undefined : json['csv_prefix'],
@@ -307,7 +300,6 @@ export function PatchedUserPreferenceToJSONTyped(value?: Omit<PatchedUserPrefere
         'mealplan_autoadd_shopping': value['mealplanAutoaddShopping'],
         'default_delay': value['defaultDelay'],
         'mealplan_autoinclude_related': value['mealplanAutoincludeRelated'],
-        'mealplan_autoexclude_onhand': value['mealplanAutoexcludeOnhand'],
         'shopping_recent_days': value['shoppingRecentDays'],
         'csv_delim': value['csvDelim'],
         'csv_prefix': value['csvPrefix'],

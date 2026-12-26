@@ -488,7 +488,6 @@ export function makeAutoMealPlan(overrides: Partial<AutoMealPlan> = {}): AutoMea
         keywords: [],
         servings: 4,
         shared: [],
-        addshopping: false,
         ...overrides,
     }
 }
@@ -655,7 +654,6 @@ export function makeUserPreference(overrides: Partial<UserPreference> = {}): Use
         foodChildrenExist: false,
         defaultDelay: 4,
         mealplanAutoincludeRelated: true,
-        mealplanAutoexcludeOnhand: true,
         shoppingRecentDays: 7,
         csvDelim: ',',
         csvPrefix: '',

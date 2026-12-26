@@ -2395,12 +2395,7 @@ class AutoPlanViewSet(LoggingMixin, mixins.CreateModelMixin, viewsets.GenericVie
             for m in meal_plans:
                 m.shared.set(shared_pks)
 
-                if request.data.get('addshopping', False):
-                    SLR = RecipeShoppingEditor(user=request.user, space=request.space)
-                    SLR.create(mealplan=m, servings=servings)
-
-                else:
-                    post_save.send(sender=m.__class__, instance=m, created=True, update_fields=None, )
+                post_save.send(sender=m.__class__, instance=m, created=True, update_fields=None, )
 
             return Response(serializer.data)
 

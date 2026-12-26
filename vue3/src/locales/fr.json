@@ -975,8 +975,6 @@
   "mark_complete": "Marque comme terminé",
   "mealplan_autoadd_shopping": "Ajout automatique d'un plan de repas",
   "mealplan_autoadd_shopping_desc": "Ajouter automatiquement les ingrédients du plan de repas à la liste de courses.",
-  "mealplan_autoexclude_onhand": "Exclure les aliments disponibles",
-  "mealplan_autoexclude_onhand_desc": "Lorsque vous ajoutez un plan de repas à la liste de courses (manuellement ou automatiquement), excluez les ingrédients que vous avez déjà.",
   "mealplan_autoinclude_related": "Ajouter les recettes connexes",
   "mealplan_autoinclude_related_desc": "Lorsque vous ajoutez un plan de repas à la liste de courses (manuellement ou automatiquement), incluez toutes les recettes associées.",
   "merge_confirmation": "Remplacer <i>{source}</i> par <i>{target}</i>",

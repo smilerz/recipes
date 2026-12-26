@@ -573,8 +573,6 @@
     "mark_complete": "标记完成",
     "mealplan_autoadd_shopping": "自动添加用餐计划",
     "mealplan_autoadd_shopping_desc": "自动将膳食计划食材添加到购物清单中。",
-    "mealplan_autoexclude_onhand": "排除入手的食物",
-    "mealplan_autoexclude_onhand_desc": "将膳食计划添加到购物清单时（手动或自动），排除当前手头上的食材。",
     "mealplan_autoinclude_related": "添加相关的食谱",
     "mealplan_autoinclude_related_desc": "将膳食计划（手动或自动）添加到购物清单时，包括所有相关食谱。",
     "merge_confirmation": "将 <i>{source}</i> 替换为 <i>{target}</i>",

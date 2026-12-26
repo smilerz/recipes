@@ -108,7 +108,6 @@ def test_adding_a_recipe_to_the_shopping_list_skips_ingredients_of_private_sub_r
     with scopes_disabled():
         up = auth.get_user(u1_s1).userpreference
         up.mealplan_autoinclude_related = True
-        up.mealplan_autoexclude_onhand = False
         up.save()
         secret_food_ids = set(Ingredient.objects.filter(step__recipe=sub).values_list('food_id', flat=True))
     assert secret_food_ids

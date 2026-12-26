@@ -550,8 +550,6 @@
     "mark_complete": "Késznek jelölés",
     "mealplan_autoadd_shopping": "Menüterv automatikus hozzáadása",
     "mealplan_autoadd_shopping_desc": "Automatikusan hozzáadja a menüterv hozzávalóit a bevásárlólistához.",
-    "mealplan_autoexclude_onhand": "",
-    "mealplan_autoexclude_onhand_desc": "Amikor menütervet ad hozzá a bevásárlólistához (manuálisan vagy automatikusan), hagyja ki azokat a hozzávalókat, amelyek éppen rendelkezésre állnak.",
     "mealplan_autoinclude_related": "Kapcsolódó receptek hozzáadása",
     "mealplan_autoinclude_related_desc": "Amikor menütervet ad hozzá a bevásárlólistához (kézzel vagy automatikusan), vegye fel az összes kapcsolódó receptet.",
     "merge_confirmation": "",

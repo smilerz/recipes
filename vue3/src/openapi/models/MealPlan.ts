@@ -112,12 +112,6 @@ export interface MealPlan {
      * @memberof MealPlan
      */
     readonly shopping: boolean;
-    /**
-     * 
-     * @type {boolean}
-     * @memberof MealPlan
-     */
-    addshopping?: boolean;
 }
 
 /**
@@ -158,7 +152,6 @@ export function MealPlanFromJSONTyped(json: any, ignoreDiscriminator: boolean): 
         'recipeName': json['recipe_name'],
         'mealTypeName': json['meal_type_name'],
         'shopping': json['shopping'],
-        'addshopping': json['addshopping'] == null ? undefined : json['addshopping'],
     };
 }
 
@@ -181,7 +174,6 @@ export function MealPlanToJSONTyped(value?: Omit<MealPlan, 'note_markdown'|'crea
         'from_date': value['fromDate'].toISOString(),
         'to_date': value['toDate'] == null ? value['toDate'] : value['toDate'].toISOString(),
         'meal_type': MealTypeToJSON(value['mealType']),
-        'addshopping': value['addshopping'],
     };
 }
 

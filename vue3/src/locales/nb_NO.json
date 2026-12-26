@@ -617,8 +617,6 @@
     "mark_complete": "Marker som fullført",
     "mealplan_autoadd_shopping": "Automatisk legg til måltidsplan",
     "mealplan_autoadd_shopping_desc": "Automatisk legg til ingredienser for måltidsplan i handlelisten.",
-    "mealplan_autoexclude_onhand": "Eksluder matvare som er tilgjengelig",
-    "mealplan_autoexclude_onhand_desc": "Når måltidsplan legges til i handlelisten (manuellt eller automatisk), ekskluder ingredienser som finnes fra før.",
     "mealplan_autoinclude_related": "Legg til relaterte oppskrifter",
     "mealplan_autoinclude_related_desc": "Når du legger en måltidsplan til handlelisten (manuelt eller automatisk), inkluder alle tilhørende oppskrifter.",
     "merge_confirmation": "Erstatt <i>{source}</i> med <i>{target}</i>",

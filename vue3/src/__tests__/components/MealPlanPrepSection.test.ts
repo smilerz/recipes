@@ -202,7 +202,7 @@ describe('MealPlanPrepSection', () => {
         expect(sent.mealType).toEqual(mealType)
         expect(sent.note).toBe('for Daiquiri 11/26')
         // its shopping lines come from what is ticked on the Shopping tab, never from the server adding them
-        expect(sent.addshopping).toBe(false)
+        expect(sent.addshopping).toBeUndefined()
     })
 
     it('never asks the server to add shopping lines for a prep entry, whatever the dish does', async () => {
@@ -211,7 +211,7 @@ describe('MealPlanPrepSection', () => {
         ;(wrapper.vm as any).setMake(2, true)
         await (wrapper.vm as any).commit()
 
-        expect(apiMock.apiMealPlanCreate.mock.calls[0][0].mealPlan.addshopping).toBe(false)
+        expect(apiMock.apiMealPlanCreate.mock.calls[0][0].mealPlan.addshopping).toBeUndefined()
     })
 
     it('scales a step-embedded recipe by the fraction the step uses', async () => {

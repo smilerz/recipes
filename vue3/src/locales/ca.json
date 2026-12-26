@@ -601,8 +601,6 @@
   "mark_complete": "Marcar com a Completat",
   "mealplan_autoadd_shopping": "Afegir pla d'àpats automàticament",
   "mealplan_autoadd_shopping_desc": "Afegir automàticament tots els ingredients del Pla d'Àpats a la llista de compres.",
-  "mealplan_autoexclude_onhand": "Excloure els ingredients que ja tinc",
-  "mealplan_autoexclude_onhand_desc": "En afegir alguna cosa a la llista de la compra (manualment o automàticament), excloure aquells ingredients que ja estan en possessió.",
   "mealplan_autoinclude_related": "Afegir receptes relacionades",
   "mealplan_autoinclude_related_desc": "Si afegiu a un pla d'àpats a la llista de compres (de forma manual o automàticament), incloureu totes les receptes relacionades.",
   "merge_confirmation": "Reemplaça <i>{source}</i> amb <i>{target}</i>",

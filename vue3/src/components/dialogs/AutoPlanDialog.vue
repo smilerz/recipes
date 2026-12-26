@@ -21,7 +21,6 @@
                           prepend-inner-icon="$calendar"
             ></date-input>
 
-            <v-checkbox v-model="autoMealPlan.addshopping" :label="$t('AddToShopping')" hide-details></v-checkbox>
         </v-form>
 
         <template #actions>
@@ -75,7 +74,6 @@ function initializeRequest() {
         servings: 1,
         startDate: DateTime.now().toJSDate(),
         endDate: DateTime.now().plus({day: 7}).toJSDate(),
-        addshopping: useUserPreferenceStore().userSettings.mealplanAutoaddShopping,
     }
 
     keywordIds.value = []
@@ -105,8 +103,8 @@ function doAutoPlan() {
 
 
     // autoMealPlan is built up incrementally (Partial<AutoMealPlan>) via initializeRequest() +
-    // this function's own field assignments above; startDate/endDate/keywords/keywordMode/servings/
-    // addshopping are all set by the time this fires. mealTypeId stays genuinely optional here
+    // this function's own field assignments above; startDate/endDate/keywords/keywordMode/servings
+    // are all set by the time this fires. mealTypeId stays genuinely optional here
     // (no required marker on its model-select) - matches the existing, already-shipping payload.
     api.apiAutoPlanCreate({autoMealPlan: autoMealPlan.value as AutoMealPlan}).then(r => {
         dialog.value = false

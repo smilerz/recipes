@@ -975,8 +975,6 @@
   "mark_complete": "Contrassegna come completato",
   "mealplan_autoadd_shopping": "Aggiungi automaticamente al piano alimentare",
   "mealplan_autoadd_shopping_desc": "Aggiungi automaticamente gli ingredienti del piano alimentare alla lista della spesa.",
-  "mealplan_autoexclude_onhand": "Escludi alimenti disponibili",
-  "mealplan_autoexclude_onhand_desc": "Quando aggiungi un piano alimentare alla lista della spesa (manualmente o automaticamente), escludi gli ingredienti che sono già disponibili.",
   "mealplan_autoinclude_related": "Aggiungi ricette correlate",
   "mealplan_autoinclude_related_desc": "Quando aggiungi un piano alimentare alla lista della spesa (manualmente o automaticamente), includi tutte le ricette correlate.",
   "merge_confirmation": "Sostituisci <i>{source}</i> con <i>{target}</i>",

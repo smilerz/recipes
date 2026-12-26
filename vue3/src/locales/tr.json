@@ -612,8 +612,6 @@
   "mark_complete": "Tamamlandı Olarak İşaretle",
   "mealplan_autoadd_shopping": "Otomatik Yemek Planı Ekle",
   "mealplan_autoadd_shopping_desc": "Yemek planı malzemelerini otomatik olarak alışveriş listesine ekleyin.",
-  "mealplan_autoexclude_onhand": "Eldeki Yiyecekleri Hariç Tut",
-  "mealplan_autoexclude_onhand_desc": "Alışveriş listesine bir yemek planı eklerken (manuel veya otomatik olarak), elinizde bulunan malzemeleri hariç tutun.",
   "mealplan_autoinclude_related": "İlgili Tarifleri Ekle",
   "mealplan_autoinclude_related_desc": "Alışveriş listesine bir yemek planı eklerken (manuel veya otomatik olarak), ilgili tüm tarifleri dahil edin.",
   "merge_confirmation": "<i>{source}</i> kaynağını <i>{target}</i> hedefiyle değiştir",

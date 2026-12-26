@@ -563,8 +563,6 @@
     "mark_complete": "Označit jako hotové",
     "mealplan_autoadd_shopping": "Automaticky přidat jídelníček",
     "mealplan_autoadd_shopping_desc": "Automaticky podle jídelníčku přidat ingredience na nákupní seznam.",
-    "mealplan_autoexclude_onhand": "Nezahrnovat potraviny k dispozici",
-    "mealplan_autoexclude_onhand_desc": "Nepřidávat ingredience, které jsou k dispozici, na nákupní seznam, když je vytvořen podle jídelníčku (manuálně nebo automaticky).",
     "mealplan_autoinclude_related": "Přidat podobné recepty",
     "mealplan_autoinclude_related_desc": "Když je nákupní seznam vytvořen podle jídelníčku, přidat i položky z přidružených receptů.",
     "merge_confirmation": "Nahradit <i>{source}</i> za <i>{target}</i>",

@@ -226,7 +226,6 @@ function dropCalendarItemOnDate(undefinedItem: IMealPlanNormalizedCalendarItem, 
                 let new_entry = Object.assign({}, mealPlan)
                 new_entry.fromDate = newFrom
                 new_entry.toDate = newTo
-                new_entry.addshopping = mealPlan.shopping
                 useMealPlanStore().createObject(new_entry)
             } else {
                 mealPlan.fromDate = newFrom
