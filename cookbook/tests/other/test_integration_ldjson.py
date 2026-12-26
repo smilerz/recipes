@@ -2,7 +2,7 @@
 
 Per direct user correction: this is a manual, one-way bulk export format for external
 tools (schema.org Recipe JSON-LD), NOT automatic SEO/page markup, and NOT usable to
-restore or migrate data (see Part 3's Backup feature for that).
+restore or migrate data (the portable data export is for that).
 """
 import json
 from decimal import Decimal

@@ -37,7 +37,7 @@ from cookbook.models import (Automation, BookmarkletImport, Comment, CookLog, Cu
                              ExportLog, Food, FoodInheritField, ImportLog, Ingredient, InviteLink,
                              Keyword, MealPlan, MealType, NutritionInformation, Property,
                              PropertyType, Recipe, RecipeBook, RecipeBookEntry, RecipeImage, RecipeImport,
-                             ShareLink, ShoppingListEntry, ShoppingListRecipe, Space, SpaceBackup,
+                             ShareLink, ShoppingListEntry, ShoppingListRecipe, Space,
                              Step, Storage, Supermarket, SupermarketCategory,
                              SupermarketCategoryRelation, Sync, SyncLog, Unit, UnitConversion,
                              UserFile, UserPreference, UserSpace, ViewLog, ConnectorConfig, SearchPreference, SearchFields, AiLog, AiProvider, ShoppingList,
@@ -2291,15 +2291,6 @@ class ExportLogSerializer(serializers.ModelSerializer):
             'possibly_not_expired',
             'created_by', 'created_at')
         read_only_fields = ('created_by',)
-
-
-class SpaceBackupSerializer(serializers.ModelSerializer):
-
-    class Meta:
-        model = SpaceBackup
-        fields = ('id', 'running', 'msg', 'total_items', 'processed_items', 'file', 'file_size_kb',
-                  'created_by', 'created_at')
-        read_only_fields = ('running', 'msg', 'total_items', 'processed_items', 'file', 'file_size_kb', 'created_by')
 
 
 class AutomationSerializer(serializers.ModelSerializer):

@@ -3,8 +3,8 @@
 A manual, one-way bulk export format mapping recipes to schema.org Recipe JSON-LD, for
 external tools (structured-data validators, other recipe apps that read schema.org). NOT
 automatic SEO/page markup (no live-page insertion point exists for that, and it's a
-separate, out-of-scope feature), and NOT usable to restore or migrate Tandoor data — see
-Part 3's Backup feature for that. source_url is deliberately never mapped (it points
+separate, out-of-scope feature), and NOT usable to restore or migrate Tandoor data (the portable
+data export is for that). source_url is deliberately never mapped (it points
 elsewhere, not this exported file); no aggregateRating (only meaningful for the live-page
 SEO use case this explicitly isn't).
 """

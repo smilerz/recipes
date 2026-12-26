@@ -261,8 +261,7 @@ def test_apply_rolls_back_on_mid_import_failure(space_1, monkeypatch):
     """apply_portable_import runs several sequential DB-writing phases (foods, substitutes,
     inherit_fields, properties, keywords, books). Without a transaction wrapper, an
     exception in a later phase leaves earlier phases' writes (e.g. the Food created below)
-    committed — a silently half-imported space. Mirrors test_restore_rolls_back_on_failure
-    for restore_space_backup."""
+    committed — a silently half-imported space."""
     export = _envelope(foods=[_food_export('Carrot')])
 
     def boom(*args, **kwargs):
