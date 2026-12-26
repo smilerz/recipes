@@ -76,11 +76,6 @@ const API_METHODS = [
     'apiExportCreate',
     'apiExportLogRetrieve',
     'apiImportPortableDataCreate',
-    'apiSpaceBackupList',
-    'apiSpaceBackupCreate',
-    'apiSpaceBackupDestroy',
-    'apiSpaceBackupRestoreCreate',
-    'apiSpaceBackupRestorePreviewCreate',
 ] as const
 
 function buildApiMock(): Record<string, ReturnType<typeof vi.fn>> {

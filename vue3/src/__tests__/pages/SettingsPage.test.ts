@@ -16,7 +16,7 @@ import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 const PAGE_NAMES = [
     ['account', 'AccountSettings'], ['cosmetic', 'CosmeticSettings'], ['shopping', 'ShoppingSettings'], ['meal-plan', 'MealPlanSettings'],
     ['search', 'SearchSettings'], ['start-page', 'StartPageSettingsPage'], ['space', 'SpaceSettings'], ['open-data-import', 'OpenDataImportSettings'],
-    ['export', 'ExportDataSettings'], ['portable-data-import', 'PortableDataImportSettings'], ['space-backup', 'SpaceBackupSettings'], ['api', 'ApiSettings'],
+    ['export', 'ExportDataSettings'], ['portable-data-import', 'PortableDataImportSettings'], ['api', 'ApiSettings'],
 ]
 
 async function mountAt(path: string, phone: boolean) {

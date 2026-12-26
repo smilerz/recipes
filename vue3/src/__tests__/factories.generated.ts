@@ -99,7 +99,6 @@ import type {
     SourceImportStep,
     SourceImportUnit,
     Space,
-    SpaceBackup,
     Step,
     StockUp,
     StockUpItem,
@@ -3396,51 +3395,6 @@ export function makeEdgeCaseSpace(overrides: Partial<Space> = {}): Space {
         householdSetupCompleted: false,
         ...overrides,
     } as Space
-}
-
-export function makeSpaceBackup(overrides: Partial<SpaceBackup> = {}): SpaceBackup {
-    return {
-        id: 1,
-        running: false,
-        msg: '',
-        totalItems: 0,
-        processedItems: 0,
-        file: '',
-        fileSizeKb: 0,
-        createdBy: 0,
-        createdAt: new Date('2026-01-01T00:00:00Z'),
-        ...overrides,
-    } as SpaceBackup
-}
-
-export function makeMinimalSpaceBackup(overrides: Partial<SpaceBackup> = {}): SpaceBackup {
-    return {
-        id: 1,
-        running: false,
-        msg: '',
-        totalItems: 0,
-        processedItems: 0,
-        file: '',
-        fileSizeKb: 0,
-        createdBy: 0,
-        createdAt: new Date('2026-01-01T00:00:00Z'),
-        ...overrides,
-    } as SpaceBackup
-}
-
-export function makeEdgeCaseSpaceBackup(overrides: Partial<SpaceBackup> = {}): SpaceBackup {
-    return {
-        id: 0,
-        running: false,
-        msg: '',
-        totalItems: 0,
-        processedItems: 0,
-        file: null,
-        fileSizeKb: 0,
-        createdBy: 0,
-        createdAt: new Date(0),
-        ...overrides,
-    } as SpaceBackup
 }
 
 export function makeStep(overrides: Partial<Step> = {}): Step {
