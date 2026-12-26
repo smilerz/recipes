@@ -7,6 +7,17 @@ downloaded and restored through the web interface.
 !!! warning
     When developing a new backup strategy, make sure to also test the restore process!
 
+## Removed: the backup page in the settings
+Earlier versions had a Backup page in the space settings that wrote one JSON file per backup to `mediafiles/backups/`.
+It is removed. The files held the names and email addresses of the users and the secrets stored in the space, and the
+web server setup shipped with this project serves the media folder by address. The update deletes the files that the backup page itself
+had recorded, but not other files in that folder, so after updating:
+
+- Delete what is left in `mediafiles/backups/`.
+- If a backup was made while the media folder was reachable from outside, treat the secrets stored in a space
+  (storage connections, API tokens, connector settings) as exposed and replace them.
+- If you wrote your own web server setup, make sure `/media/backups` is not served.
+
 ## Database
 Please use any standard way of backing up your database. For most systems this can be achieved by using a dump
 command that will create an SQL file with all the required data.
