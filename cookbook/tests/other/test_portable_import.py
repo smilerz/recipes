@@ -368,3 +368,24 @@ def test_reimporting_the_same_export_is_idempotent_fill_gaps(space_1, space_2, u
 
         assert Food.objects.filter(space=space_2, name='Carrot').count() == 1
         assert Keyword.objects.filter(space=space_2, name='Vegetable').count() == 1
+
+
+@pytest.mark.django_db
+def test_apply_does_not_store_a_food_website_that_is_not_a_web_address(space_1):
+    export = _envelope(foods=[_food_export('Carrot', url='javascript:alert(1)'), _food_export('Parsnip', url='https://example.com/parsnip')])
+
+    with scopes_disabled():
+        apply_portable_import(export, space_1)
+
+        assert not Food.objects.get(space=space_1, name='Carrot').url
+        assert Food.objects.get(space=space_1, name='Parsnip').url == 'https://example.com/parsnip'
+
+
+@pytest.mark.django_db
+def test_apply_overwrite_does_not_replace_a_food_website_with_one_that_is_not_a_web_address(space_1):
+    with scopes_disabled():
+        FoodFactory(space=space_1, name='Carrot', url='https://example.com/carrot')
+
+        apply_portable_import(_envelope(foods=[_food_export('Carrot', url='javascript:alert(1)')]), space_1, merge_policy='overwrite')
+
+        assert Food.objects.get(space=space_1, name='Carrot').url == 'https://example.com/carrot'

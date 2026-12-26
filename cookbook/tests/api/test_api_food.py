@@ -2579,7 +2579,8 @@ def test_batch_update_null_switch_leaves_it_as_it_was(u1_s1, space_1, field):
         assert getattr(Food.objects.get(pk=food.pk), field) is True
 
 
-@pytest.mark.parametrize('url', ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'ftp://example.com/x'])
+@pytest.mark.parametrize('url', ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'ftp://example.com/x',
+                                 'java\tscript:alert(1)', 'java\nscript:alert(1)', '\x01javascript:alert(1)', 'example.com/carrot', '//example.com/carrot'])
 def test_a_food_website_that_is_not_a_web_address_is_refused(u1_s1, url):
     r = u1_s1.post(reverse(LIST_URL), {'name': 'linked food', 'url': url}, content_type='application/json')
 
