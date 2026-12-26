@@ -2477,3 +2477,103 @@ def test_the_food_serializer_loads_the_ancestors_of_a_page_by_itself(space_1):
         FoodSerializer().prepare_batch(page)  # no view, no request: the serializer prepares its own page
 
         assert all(hasattr(food, '_primed_ancestors') for food in page)
+
+
+# Regression coverage written after the code, not test-first: the parent and switch actions of the batch update.
+BATCH_UPDATE_URL = 'api:food-batch-update'
+
+
+def _parent_id(food):
+    with scopes_disabled():
+        parent = Food.objects.get(pk=food.pk).get_parent()
+        return parent.id if parent else None
+
+
+def _batch_put(client, **data):
+    return client.put(reverse(BATCH_UPDATE_URL), data, content_type='application/json')
+
+
+def test_batch_update_parent_set_moves_every_listed_food_under_the_parent(u1_s1, space_1):
+    with scopes_disabled():
+        parent = FoodFactory(space=space_1)
+        first = FoodFactory(space=space_1)
+        second = FoodFactory(space=space_1)
+        bystander = FoodFactory(space=space_1)
+
+    r = _batch_put(u1_s1, foods=[first.id, second.id], parent_set=parent.id)
+
+    assert r.status_code == 200
+    assert _parent_id(first) == parent.id
+    assert _parent_id(second) == parent.id
+    assert _parent_id(bystander) is None
+
+
+def test_batch_update_parent_set_leaves_foods_of_another_space_alone(u1_s1, space_1, space_2):
+    with scopes_disabled():
+        parent = FoodFactory(space=space_1)
+        mine = FoodFactory(space=space_1)
+        theirs = FoodFactory(space=space_2)
+
+    _batch_put(u1_s1, foods=[mine.id, theirs.id], parent_set=parent.id)
+
+    assert _parent_id(mine) == parent.id
+    assert _parent_id(theirs) is None
+
+
+def test_batch_update_parent_set_never_moves_a_food_under_a_parent_of_another_space(u1_s1, space_1, space_2):
+    with scopes_disabled():
+        foreign_parent = FoodFactory(space=space_2)
+        food = FoodFactory(space=space_1)
+
+    _batch_put(u1_s1, foods=[food.id], parent_set=foreign_parent.id)
+
+    assert _parent_id(food) is None
+    with scopes_disabled():
+        assert Food.objects.get(pk=foreign_parent.pk).numchild == 0
+        assert Food.objects.get(pk=food.pk).space_id == space_1.id
+
+
+def test_batch_update_parent_remove_moves_a_food_to_the_top_level(u1_s1, space_1):
+    root, child, grandchild = _three_level_tree(space_1)
+
+    r = _batch_put(u1_s1, foods=[child.id], parent_remove=True)
+
+    assert r.status_code == 200
+    assert _parent_id(child) is None
+    assert _parent_id(grandchild) == child.id  # its own children travel with it
+
+
+def test_batch_update_parent_remove_false_keeps_the_parent(u1_s1, space_1):
+    root, child, grandchild = _three_level_tree(space_1)
+
+    r = _batch_put(u1_s1, foods=[child.id], parent_remove=False)
+
+    assert r.status_code == 200
+    assert _parent_id(child) == root.id
+
+
+@pytest.mark.parametrize('field', ['ignore_shopping', 'substitute_children', 'substitute_siblings'])
+@pytest.mark.parametrize('value', [True, False])
+def test_batch_update_sets_a_switch_on_the_listed_foods_only(u1_s1, space_1, field, value):
+    with scopes_disabled():
+        listed = FoodFactory(space=space_1, **{field: not value})
+        other = FoodFactory(space=space_1, **{field: not value})
+
+    r = _batch_put(u1_s1, foods=[listed.id], **{field: value})
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert getattr(Food.objects.get(pk=listed.pk), field) is value
+        assert getattr(Food.objects.get(pk=other.pk), field) is (not value)
+
+
+@pytest.mark.parametrize('field', ['ignore_shopping', 'substitute_children', 'substitute_siblings'])
+def test_batch_update_null_switch_leaves_it_as_it_was(u1_s1, space_1, field):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1, **{field: True})
+
+    r = _batch_put(u1_s1, foods=[food.id], **{field: None})
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert getattr(Food.objects.get(pk=food.pk), field) is True
