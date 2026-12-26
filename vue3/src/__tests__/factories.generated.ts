@@ -52,6 +52,7 @@ import type {
     IngredientParserResponse,
     IngredientSimple,
     InventoryEntry,
+    InventoryEntryGroup,
     InventoryLocation,
     InventoryLog,
     InviteLink,
@@ -60,6 +61,9 @@ import type {
     KeywordStats,
     Localization,
     MealPlan,
+    MealPlanReadiness,
+    MealPlanReadinessEntry,
+    MealPlanReadinessRelated,
     MealType,
     NutritionInformation,
     PortableDataExportRequest,
@@ -83,6 +87,7 @@ import type {
     SearchPreference,
     ServerSettings,
     ShareLink,
+    SharedUser,
     ShoppingList,
     ShoppingListEntry,
     ShoppingListEntryBulk,
@@ -110,6 +115,7 @@ import type {
     SyncLog,
     Unit,
     UnitConversion,
+    UnitSimple,
     UnitStats,
     User,
     UserFile,
@@ -1672,6 +1678,39 @@ export function makeEdgeCaseInventoryEntry(overrides: Partial<InventoryEntry> = 
     } as InventoryEntry
 }
 
+export function makeInventoryEntryGroup(overrides: Partial<InventoryEntryGroup> = {}): InventoryEntryGroup {
+    return {
+        food: makeFoodSimple(),
+        unit: undefined as any,
+        amount: 1,
+        lotCount: 0,
+        earliestExpires: new Date('2026-01-01T00:00:00Z'),
+        ...overrides,
+    } as InventoryEntryGroup
+}
+
+export function makeMinimalInventoryEntryGroup(overrides: Partial<InventoryEntryGroup> = {}): InventoryEntryGroup {
+    return {
+        food: undefined as any,
+        unit: undefined as any,
+        amount: 1,
+        lotCount: 0,
+        earliestExpires: new Date('2026-01-01T00:00:00Z'),
+        ...overrides,
+    } as InventoryEntryGroup
+}
+
+export function makeEdgeCaseInventoryEntryGroup(overrides: Partial<InventoryEntryGroup> = {}): InventoryEntryGroup {
+    return {
+        food: makeMinimalFoodSimple(),
+        unit: null,
+        amount: 0,
+        lotCount: 0,
+        earliestExpires: null,
+        ...overrides,
+    } as InventoryEntryGroup
+}
+
 export function makeInventoryLocation(overrides: Partial<InventoryLocation> = {}): InventoryLocation {
     return {
         id: 1,
@@ -1966,6 +2005,84 @@ export function makeEdgeCaseMealPlan(overrides: Partial<MealPlan> = {}): MealPla
     } as MealPlan
 }
 
+export function makeMealPlanReadiness(overrides: Partial<MealPlanReadiness> = {}): MealPlanReadiness {
+    return {
+        plans: [],
+        preparedRecipeIds: [],
+        ...overrides,
+    } as MealPlanReadiness
+}
+
+export function makeMinimalMealPlanReadiness(overrides: Partial<MealPlanReadiness> = {}): MealPlanReadiness {
+    return {
+        plans: [],
+        preparedRecipeIds: [],
+        ...overrides,
+    } as MealPlanReadiness
+}
+
+export function makeEdgeCaseMealPlanReadiness(overrides: Partial<MealPlanReadiness> = {}): MealPlanReadiness {
+    return {
+        plans: [],
+        preparedRecipeIds: [],
+        ...overrides,
+    } as MealPlanReadiness
+}
+
+export function makeMealPlanReadinessEntry(overrides: Partial<MealPlanReadinessEntry> = {}): MealPlanReadinessEntry {
+    return {
+        id: 1,
+        relatedRecipes: [],
+        missingFoods: [],
+        missingFoodIds: [],
+        ...overrides,
+    } as MealPlanReadinessEntry
+}
+
+export function makeMinimalMealPlanReadinessEntry(overrides: Partial<MealPlanReadinessEntry> = {}): MealPlanReadinessEntry {
+    return {
+        id: 1,
+        relatedRecipes: [],
+        missingFoods: [],
+        missingFoodIds: [],
+        ...overrides,
+    } as MealPlanReadinessEntry
+}
+
+export function makeEdgeCaseMealPlanReadinessEntry(overrides: Partial<MealPlanReadinessEntry> = {}): MealPlanReadinessEntry {
+    return {
+        id: 0,
+        relatedRecipes: [],
+        missingFoods: [],
+        missingFoodIds: [],
+        ...overrides,
+    } as MealPlanReadinessEntry
+}
+
+export function makeMealPlanReadinessRelated(overrides: Partial<MealPlanReadinessRelated> = {}): MealPlanReadinessRelated {
+    return {
+        id: 1,
+        name: 'Test name',
+        ...overrides,
+    } as MealPlanReadinessRelated
+}
+
+export function makeMinimalMealPlanReadinessRelated(overrides: Partial<MealPlanReadinessRelated> = {}): MealPlanReadinessRelated {
+    return {
+        id: 1,
+        name: 'Test name',
+        ...overrides,
+    } as MealPlanReadinessRelated
+}
+
+export function makeEdgeCaseMealPlanReadinessRelated(overrides: Partial<MealPlanReadinessRelated> = {}): MealPlanReadinessRelated {
+    return {
+        id: 0,
+        name: '',
+        ...overrides,
+    } as MealPlanReadinessRelated
+}
+
 export function makeMealType(overrides: Partial<MealType> = {}): MealType {
     return {
         id: 1,
@@ -2191,6 +2308,7 @@ export function makeMinimalRecipe(overrides: Partial<Recipe> = {}): Recipe {
         createdAt: new Date('2026-01-01T00:00:00Z'),
         updatedAt: new Date('2026-01-01T00:00:00Z'),
         foodProperties: undefined as any,
+        filePath: '',
         rating: 0,
         lastCooked: new Date('2026-01-01T00:00:00Z'),
         ...overrides,
@@ -2839,6 +2957,48 @@ export function makeEdgeCaseShareLink(overrides: Partial<ShareLink> = {}): Share
         link: '',
         ...overrides,
     } as ShareLink
+}
+
+export function makeSharedUser(overrides: Partial<SharedUser> = {}): SharedUser {
+    return {
+        id: 1,
+        username: 'Test username',
+        firstName: 'Test first_name',
+        lastName: 'Test last_name',
+        displayName: 'Test display_name',
+        isStaff: false,
+        isSuperuser: false,
+        isActive: false,
+        ...overrides,
+    } as SharedUser
+}
+
+export function makeMinimalSharedUser(overrides: Partial<SharedUser> = {}): SharedUser {
+    return {
+        id: 1,
+        username: 'Test username',
+        firstName: 'Test first_name',
+        lastName: 'Test last_name',
+        displayName: 'Test display_name',
+        isStaff: false,
+        isSuperuser: false,
+        isActive: false,
+        ...overrides,
+    } as SharedUser
+}
+
+export function makeEdgeCaseSharedUser(overrides: Partial<SharedUser> = {}): SharedUser {
+    return {
+        id: 0,
+        username: '',
+        firstName: '',
+        lastName: '',
+        displayName: '',
+        isStaff: false,
+        isSuperuser: false,
+        isActive: false,
+        ...overrides,
+    } as SharedUser
 }
 
 export function makeShoppingList(overrides: Partial<ShoppingList> = {}): ShoppingList {
@@ -3765,6 +3925,32 @@ export function makeEdgeCaseUnitConversion(overrides: Partial<UnitConversion> = 
         openDataSlug: null,
         ...overrides,
     } as UnitConversion
+}
+
+export function makeUnitSimple(overrides: Partial<UnitSimple> = {}): UnitSimple {
+    return {
+        id: 1,
+        name: 'Test name',
+        pluralName: 'Test plural_name',
+        ...overrides,
+    } as UnitSimple
+}
+
+export function makeMinimalUnitSimple(overrides: Partial<UnitSimple> = {}): UnitSimple {
+    return {
+        id: 1,
+        name: 'Test name',
+        ...overrides,
+    } as UnitSimple
+}
+
+export function makeEdgeCaseUnitSimple(overrides: Partial<UnitSimple> = {}): UnitSimple {
+    return {
+        id: 0,
+        name: '',
+        pluralName: null,
+        ...overrides,
+    } as UnitSimple
 }
 
 export function makeUnitStats(overrides: Partial<UnitStats> = {}): UnitStats {

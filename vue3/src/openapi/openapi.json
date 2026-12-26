@@ -5796,7 +5796,7 @@ paths:
     get:
       operationId: apiMealPlanReadinessRetrieve
       description: |-
-        For the planned dishes in the range: the foods each is missing, and the sub-recipes whose food is on hand
+        For the planned dishes in the range: the foods each is missing, the sub-recipes each dish has, and the sub-recipes whose food is on hand
         (so there is nothing to prepare). Never cached: it follows the pantry as it is now.
       parameters:
       - in: query
@@ -14847,7 +14847,6 @@ components:
         shopping:
           type: boolean
           readOnly: true
-          writeOnly: true
       required:
       - created_by
       - from_date
@@ -14877,6 +14876,10 @@ components:
         id:
           type: integer
           readOnly: false
+        related_recipes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MealPlanReadinessRelated'
         missing_foods:
           type: array
           items:
@@ -14888,6 +14891,17 @@ components:
       required:
       - missing_food_ids
       - missing_foods
+      - related_recipes
+    MealPlanReadinessRelated:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: false
+        name:
+          type: string
+      required:
+      - name
     MealType:
       type: object
       description: Adds nested create feature
@@ -16888,7 +16902,6 @@ components:
         shopping:
           type: boolean
           readOnly: true
-          writeOnly: true
     PatchedMealType:
       type: object
       description: Adds nested create feature
