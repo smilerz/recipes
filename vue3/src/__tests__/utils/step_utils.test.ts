@@ -1,0 +1,135 @@
+/**
+ * Splitting a recipe's steps at a delimiter and merging them back into one, used by the recipe editor and the recipe import page.
+ * Regression coverage written after the code, not test-first.
+ */
+import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {createPinia, setActivePinia} from 'pinia'
+import {MessageType, useMessageStore} from '@/stores/MessageStore'
+import {mergeAllSteps, mergeStep, splitAllSteps, splitStep} from '@/utils/step_utils'
+
+vi.mock('vue-i18n', async () => {
+    const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
+    return {...actual, useI18n: () => ({t: (key: string) => key})}
+})
+
+const settings: {showStepIngredients?: boolean} = {}
+vi.mock('@/stores/UserPreferenceStore', () => ({useUserPreferenceStore: () => ({userSettings: settings})}))
+
+type TestStep = { instruction?: string; ingredients?: any[]; showIngredientsTable?: boolean; time?: number }
+
+describe('step_utils', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        useMessageStore().deleteAllMessages()
+        settings.showStepIngredients = true
+    })
+
+    describe('splitAllSteps', () => {
+        it('splits every step at the delimiter and replaces the steps in place', () => {
+            const steps: TestStep[] = [{instruction: 'one\ntwo', ingredients: []}, {instruction: 'three', ingredients: []}]
+            splitAllSteps(steps, '\n')
+            expect(steps.map(s => s.instruction)).toEqual(['one', 'two', 'three'])
+        })
+
+        it('keeps all ingredients of a step on the first of the steps it splits into', () => {
+            const flour = {food: 'flour'}
+            const steps: TestStep[] = [{instruction: 'mix\nbake', ingredients: [flour]}]
+            splitAllSteps(steps, '\n')
+            expect(steps[0].ingredients).toEqual([flour])
+            expect(steps[1].ingredients).toEqual([])
+        })
+
+        it('drops parts that are only whitespace', () => {
+            const steps: TestStep[] = [{instruction: 'one\n\n  \ntwo', ingredients: []}]
+            splitAllSteps(steps, '\n')
+            expect(steps.map(s => s.instruction)).toEqual(['one', 'two'])
+        })
+
+        it('splits at a longer delimiter such as a blank line', () => {
+            const steps: TestStep[] = [{instruction: 'one\ntwo\n\nthree', ingredients: []}]
+            splitAllSteps(steps, '\n\n')
+            expect(steps.map(s => s.instruction)).toEqual(['one\ntwo', 'three'])
+        })
+
+        it('gives the new steps no time and the ingredients table setting of the user', () => {
+            const steps: TestStep[] = [{instruction: 'one\ntwo', ingredients: []}]
+            splitAllSteps(steps, '\n')
+            expect(steps[1].time).toBe(0)
+            expect(steps[1].showIngredientsTable).toBe(true)
+
+            settings.showStepIngredients = false
+            const other: TestStep[] = [{instruction: 'one\ntwo', ingredients: []}]
+            splitAllSteps(other, '\n')
+            expect(other[1].showIngredientsTable).toBe(false)
+        })
+
+        it('reports an error and changes nothing when there are no steps', () => {
+            splitAllSteps(undefined as any, '\n')
+            const messages = useMessageStore().messages
+            expect(messages).toHaveLength(1)
+            expect(messages[0].type).toBe(MessageType.ERROR)
+        })
+    })
+
+    describe('splitStep', () => {
+        it('splits only the given step and leaves the others where they are', () => {
+            const first: TestStep = {instruction: 'a', ingredients: []}
+            const middle: TestStep = {instruction: 'b\nc', ingredients: []}
+            const last: TestStep = {instruction: 'd', ingredients: []}
+            const steps = [first, middle, last]
+            splitStep(steps, middle, '\n')
+            expect(steps.map(s => s.instruction)).toEqual(['a', 'b', 'c', 'd'])
+            expect(steps[0]).toBe(first)
+            expect(steps[3]).toBe(last)
+        })
+
+        it('keeps the ingredients of the split step on its first part', () => {
+            const egg = {food: 'egg'}
+            const target: TestStep = {instruction: 'beat\nfry', ingredients: [egg]}
+            const steps = [target]
+            splitStep(steps, target, '\n')
+            expect(steps[0].ingredients).toEqual([egg])
+            expect(steps[1].ingredients).toEqual([])
+        })
+
+        it('reports an error when there are no steps', () => {
+            splitStep(undefined as any, {instruction: 'a\nb'}, '\n')
+            const messages = useMessageStore().messages
+            expect(messages).toHaveLength(1)
+            expect(messages[0].type).toBe(MessageType.ERROR)
+        })
+    })
+
+    describe('mergeStep', () => {
+        it('appends the second instruction on a new line and collects the ingredients of both', () => {
+            const merged = mergeStep({instruction: 'one', ingredients: [{id: 1}]} as any, {instruction: 'two', ingredients: [{id: 2}]} as any)
+            expect(merged.instruction).toBe('one\ntwo')
+            expect(merged.ingredients).toEqual([{id: 1}, {id: 2}])
+        })
+
+        it('changes the instruction of the first step only when the second has one', () => {
+            const merged = mergeStep({instruction: 'one', ingredients: []} as any, {instruction: '', ingredients: [{id: 2}]} as any)
+            expect(merged.instruction).toBe('one')
+            expect(merged.ingredients).toEqual([{id: 2}])
+        })
+
+        it('returns the first step itself', () => {
+            const first = {instruction: 'one', ingredients: []} as any
+            expect(mergeStep(first, {instruction: 'two', ingredients: []} as any)).toBe(first)
+        })
+    })
+
+    describe('mergeAllSteps', () => {
+        it('merges all steps into the first one, one instruction per line, with every ingredient', () => {
+            const steps: TestStep[] = [
+                {instruction: 'one', ingredients: [{id: 1}]},
+                {instruction: 'two', ingredients: [{id: 2}]},
+                {instruction: 'three'},
+            ]
+            const merged = mergeAllSteps(steps)
+            expect(merged).toHaveLength(1)
+            expect(merged[0].instruction).toBe('one\ntwo\nthree')
+            expect(merged[0].ingredients).toEqual([{id: 1}, {id: 2}])
+        })
+    })
+})
