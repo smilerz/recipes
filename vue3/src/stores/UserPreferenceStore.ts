@@ -290,7 +290,6 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
             mealplan_view: 'auto',
             mealplan_displayPeriod: 'week',
             mealplan_displayPeriodCount: 1,
-            mealplan_shopping_skipPreview: false,
             mealplan_startingDayOfWeek: -1, // -1: the week starts yesterday (see resolveStartingDay)
             mealplan_displayWeekNumbers: true,
 

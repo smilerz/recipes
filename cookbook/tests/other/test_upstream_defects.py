@@ -60,7 +60,7 @@ def test_auto_plan_sets_meal_type_time_on_each_meal_plan(space_1, u1_s1):
         reverse('api:auto-plan-list'),
         json.dumps({
             'start_date': start.isoformat(), 'end_date': end.isoformat(), 'meal_type_id': meal_type.id,
-            'servings': 1, 'addshopping': False, 'keywords': [], 'keyword_mode': 'and',
+            'servings': 1, 'keywords': [], 'keyword_mode': 'and',
         }),
         content_type='application/json',
     )
