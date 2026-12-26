@@ -177,6 +177,7 @@ export * from './SearchFields';
 export * from './SearchPreference';
 export * from './ServerSettings';
 export * from './ShareLink';
+export * from './SharedUser';
 export * from './ShoppingList';
 export * from './ShoppingListEntry';
 export * from './ShoppingListEntryBulk';

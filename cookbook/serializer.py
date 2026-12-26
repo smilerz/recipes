@@ -322,6 +322,13 @@ class UserSerializer(WritableNestedModelSerializer):
         read_only_fields = ('id', 'username', 'display_name', 'is_staff', 'is_superuser', 'is_active')
 
 
+class SharedUserSerializer(UserSerializer):
+    """A user named in a `shared` list: it picks who something is shared with, it never edits that user."""
+
+    class Meta(UserSerializer.Meta):
+        read_only_fields = UserSerializer.Meta.read_only_fields + ('first_name', 'last_name')
+
+
 class GroupSerializer(UniqueFieldsMixin, WritableNestedModelSerializer):
     def create(self, validated_data):
         raise ValidationError('Cannot create using this endpoint')
@@ -1597,7 +1604,7 @@ class RecipeSerializer(PrimaryRecipeImageMixin, RecipeBaseSerializer):
     images = RecipeImageSerializer(many=True, read_only=True)
     steps = StepSerializer(many=True)
     keywords = KeywordSerializer(many=True, required=False)
-    shared = UserSerializer(many=True, required=False)
+    shared = SharedUserSerializer(many=True, required=False)
     rating = CustomDecimalField(required=False, allow_null=True, read_only=True)
     last_cooked = serializers.DateTimeField(source='lastcooked', required=False, allow_null=True, read_only=True)
     food_properties = serializers.SerializerMethodField('get_food_properties')
@@ -1772,7 +1779,7 @@ class UserSpaceBatchUpdateSerializer(serializers.Serializer):
 
 
 class CustomFilterSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
-    shared = UserSerializer(many=True, required=False)
+    shared = SharedUserSerializer(many=True, required=False)
     created_by = UserSerializer(read_only=True)
 
     def create(self, validated_data):
@@ -1787,7 +1794,7 @@ class CustomFilterSerializer(SpacedModelSerializer, WritableNestedModelSerialize
 
 class RecipeBookSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
     created_by = UserSerializer(read_only=True)
-    shared = UserSerializer(many=True)
+    shared = SharedUserSerializer(many=True)
     filter = CustomFilterSerializer(allow_null=True, required=False)
     image = UserFileViewSerializer(required=False, allow_null=True)
 

@@ -310,3 +310,39 @@ def test_a_filter_shared_with_a_user_of_another_space_is_not_listed_there(obj_1,
         obj_1.shared.add(auth.get_user(u1_s2))
 
     assert _listed_ids(u1_s2) == []
+
+
+def _user_names(user):
+    with scopes_disabled():
+        user.refresh_from_db()
+        return user.first_name, user.last_name
+
+
+@pytest.mark.parametrize('victim_fixture', ['u2_s1', 'u1_s2'])
+def test_sharing_a_filter_does_not_rewrite_the_name_of_the_user_it_names(u1_s1, victim_fixture, request):
+    victim = auth.get_user(request.getfixturevalue(victim_fixture))
+    with scopes_disabled():
+        victim.first_name, victim.last_name = 'Real', 'Person'
+        victim.save()
+
+    r = u1_s1.post(reverse(LIST_URL), {
+        'name': 'f', 'type': 'RECIPE', 'search': {'query': 'a'},
+        'shared': [{'id': victim.id, 'first_name': 'Hacked', 'last_name': 'Name'}],
+    }, content_type='application/json')
+
+    assert r.status_code == 201
+    assert _user_names(victim) == ('Real', 'Person')
+
+
+def test_updating_who_a_filter_is_shared_with_does_not_rewrite_their_name(obj_1, u1_s1, u2_s1):
+    victim = auth.get_user(u2_s1)
+    with scopes_disabled():
+        victim.first_name, victim.last_name = 'Real', 'Person'
+        victim.save()
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'shared': [{'id': victim.id, 'first_name': 'Hacked', 'last_name': 'Name'}]}, content_type='application/json')
+
+    assert r.status_code == 200
+    assert _user_names(victim) == ('Real', 'Person')
+    with scopes_disabled():
+        assert list(obj_1.shared.values_list('id', flat=True)) == [victim.id]

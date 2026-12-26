@@ -1106,3 +1106,18 @@ def test_deleting_a_sub_recipe_is_refused_with_an_error_that_names_what_it_is_pa
         assert Recipe.objects.filter(pk__in=[nested.id, linked.id]).count() == 2
         food.refresh_from_db()
         assert food.recipe_id == linked.id
+
+
+@pytest.mark.parametrize('victim_fixture', ['u2_s1', 'u1_s2'])
+def test_sharing_a_recipe_does_not_rewrite_the_name_of_the_user_it_names(u1_s1, recipe_1_s1, victim_fixture, request):
+    victim = auth.get_user(request.getfixturevalue(victim_fixture))
+    with scopes_disabled():
+        victim.first_name, victim.last_name = 'Real', 'Person'
+        victim.save()
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[recipe_1_s1.id]), {'shared': [{'id': victim.id, 'first_name': 'Hacked', 'last_name': 'Name'}]}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        victim.refresh_from_db()
+        assert (victim.first_name, victim.last_name) == ('Real', 'Person')

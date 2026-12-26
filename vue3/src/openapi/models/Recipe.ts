@@ -41,6 +41,13 @@ import {
     RecipeImageToJSON,
     RecipeImageToJSONTyped,
 } from './RecipeImage';
+import type { SharedUser } from './SharedUser';
+import {
+    SharedUserFromJSON,
+    SharedUserFromJSONTyped,
+    SharedUserToJSON,
+    SharedUserToJSONTyped,
+} from './SharedUser';
 import type { Step } from './Step';
 import {
     StepFromJSON,
@@ -235,10 +242,10 @@ export interface Recipe {
     _private?: boolean;
     /**
      * 
-     * @type {Array<User>}
+     * @type {Array<SharedUser>}
      * @memberof Recipe
      */
-    shared?: Array<User>;
+    shared?: Array<SharedUser>;
 }
 
 /**
@@ -297,7 +304,7 @@ export function RecipeFromJSONTyped(json: any, ignoreDiscriminator: boolean): Re
         'rating': json['rating'],
         'lastCooked': (json['last_cooked'] == null ? null : new Date(json['last_cooked'])),
         '_private': json['private'] == null ? undefined : json['private'],
-        'shared': json['shared'] == null ? undefined : ((json['shared'] as Array<any>).map(UserFromJSON)),
+        'shared': json['shared'] == null ? undefined : ((json['shared'] as Array<any>).map(SharedUserFromJSON)),
     };
 }
 
@@ -329,7 +336,7 @@ export function RecipeToJSONTyped(value?: Omit<Recipe, 'image'|'image_crop_data'
         'diameter': value['diameter'],
         'diameter_text': value['diameterText'],
         'private': value['_private'],
-        'shared': value['shared'] == null ? undefined : ((value['shared'] as Array<any>).map(UserToJSON)),
+        'shared': value['shared'] == null ? undefined : ((value['shared'] as Array<any>).map(SharedUserToJSON)),
     };
 }
 

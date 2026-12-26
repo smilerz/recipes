@@ -172,3 +172,18 @@ def test_household_visibility(obj_1, u1_s1, u2_s1, space_1):
     # user2 still should NOT see user1's book (books are private)
     assert json.loads(u2_s1.get(reverse(LIST_URL)).content)['count'] == 0
     assert u2_s1.get(reverse(DETAIL_URL, args={obj_1.id})).status_code == 404
+
+
+@pytest.mark.parametrize('victim_fixture', ['u2_s1', 'u1_s2'])
+def test_sharing_a_book_does_not_rewrite_the_name_of_the_user_it_names(obj_1, u1_s1, victim_fixture, request):
+    victim = auth.get_user(request.getfixturevalue(victim_fixture))
+    with scopes_disabled():
+        victim.first_name, victim.last_name = 'Real', 'Person'
+        victim.save()
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'shared': [{'id': victim.id, 'first_name': 'Hacked', 'last_name': 'Name'}]}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        victim.refresh_from_db()
+        assert (victim.first_name, victim.last_name) == ('Real', 'Person')
