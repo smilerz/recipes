@@ -13,9 +13,11 @@ plain name is already enough to identify a node within a space — the natural k
 to let an importer reconstruct hierarchy structure (which parent a new node attaches under),
 not to disambiguate otherwise-ambiguous names.
 """
+from django.db.models import Q
 from django.utils import timezone
 
-from cookbook.models import Food, Keyword, RecipeBookEntry
+from cookbook.helper.permission_helper import visible_recipes_q
+from cookbook.models import Food, Keyword, Recipe, RecipeBookEntry
 
 FORMAT_VERSION = 'portable-data-v1'
 
@@ -66,14 +68,15 @@ def _export_keyword(keyword):
     }
 
 
-def _export_book(book, warnings):
+def _export_book(book, warnings, user=None):
     if book.shared.exists():
         warnings.append(f"Book '{book.name}': sharing settings are not exported.")
     if book.filter_id:
         warnings.append(f"Book '{book.name}': smart-filter criteria are not exported.")
-    entries = list(
-        RecipeBookEntry.objects.filter(book=book).select_related('recipe').values_list('recipe__name', flat=True)
-    )
+    entry_rows = RecipeBookEntry.objects.filter(book=book).select_related('recipe')
+    if user is not None:  # a book may hold recipes its reader may not see
+        entry_rows = entry_rows.filter(recipe__in=Recipe.objects.filter(visible_recipes_q(user)).values('id'))
+    entries = list(entry_rows.values_list('recipe__name', flat=True))
     return {
         'name': book.name,
         'description': book.description,
@@ -82,12 +85,15 @@ def _export_book(book, warnings):
     }
 
 
-def build_portable_export(space, *, include_foods=True, include_keywords=True, include_books=True):
+def build_portable_export(space, *, include_foods=True, include_keywords=True, include_books=True, user=None):
     """Build the portable-data export envelope for one space.
 
     Foods/keywords are returned depth-sorted (root-to-leaf) so a sequential importer can
     always resolve `parent_natural_key` against nodes already created earlier in the same
     pass, without needing a two-pass algorithm.
+
+    With a user, the books are only the ones that user owns or is shared, and their entries only the recipes
+    that user may see. Without one (the helper called from code) every book of the space is exported.
     """
     warnings = []
     content = {'foods': [], 'keywords': [], 'books': [], 'warnings': warnings}
@@ -102,8 +108,10 @@ def build_portable_export(space, *, include_foods=True, include_keywords=True, i
 
     if include_books:
         from cookbook.models import RecipeBook
-        books = RecipeBook.objects.filter(space=space).order_by('name')
-        content['books'] = [_export_book(b, warnings) for b in books]
+        books = RecipeBook.objects.filter(space=space)
+        if user is not None:
+            books = books.filter(Q(created_by=user) | Q(shared=user)).distinct()
+        content['books'] = [_export_book(b, warnings, user) for b in books.order_by('name')]
 
     return {
         'tandoor_export_format': FORMAT_VERSION,
