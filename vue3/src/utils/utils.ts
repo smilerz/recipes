@@ -1,7 +1,5 @@
-import {getCookie} from "@/utils/cookie";
-import {Recipe, RecipeFromJSON, RecipeImageFromJSON, UserFileFromJSON} from "@/openapi";
-import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
-import {DateTime} from "luxon";
+import {Recipe, RecipeFromJSON, UserFileFromJSON} from "@/openapi";
+import {PreparedMessage} from "@/stores/MessageStore";
 
 /** Standard debounce delay for search/filter inputs (milliseconds) */
 export const SEARCH_DEBOUNCE_MS = 300
@@ -58,34 +56,6 @@ export function getNestedProperty(object: any, path: string): any {
     }, object);
 }
 
-//TODO just some partial code
-/**
- * I currently don't know how to do this properly through the API client so this
- * helper function uploads files for now
- */
-export function uploadRecipeImage(recipeId: number, file: File) {
-    let formData = new FormData()
-    formData.append('image', file)
-
-    //TODO proper URL finding (sub path setups)
-    // TODO maybe better use existing URL clients response functions for parsing
-
-    fetch('/api/recipe/' + recipeId + '/image/', {
-        method: 'PUT',
-        headers: {'X-CSRFToken': getCookie('csrftoken') ?? ''},
-        body: formData
-    }).then(r => {
-        r.json().then(r => {
-            return RecipeImageFromJSON(r)
-        })
-
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-    }).finally(() => {
-
-    })
-}
-
 /**
  * convert a string or an array of strings into an array of numbers
  * useful for query parameter transformation
@@ -107,14 +77,6 @@ export function stringToBool(param: string): boolean | undefined {
     } else {
         return undefined
     }
-}
-
-/**
- * allows binding and transforming of dates to route query parameters
- */
-export const routeQueryDateTransformer = {
-    get: (value: string | null | Date) => ((value == null) ? null : (new Date(value))),
-    set: (value: string | null | Date) => ((value == null) ? null : (DateTime.fromJSDate(new Date(value)).toISODate()))
 }
 
 /**
