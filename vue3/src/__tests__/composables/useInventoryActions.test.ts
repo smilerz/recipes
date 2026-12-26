@@ -24,6 +24,7 @@ vi.mock('@/openapi', async (importOriginal) => ({
 
 import {announcePantryAdd, useInventoryActions} from '@/composables/useInventoryActions'
 import {useMessageStore} from '@/stores/MessageStore'
+import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 
 const LOCATIONS = [{id: 1, name: 'Kitchen', household: {id: 1, name: 'Home'}}]
 
@@ -259,5 +260,144 @@ describe('quickAddToInventory FR-D6 snackbar', () => {
         const msg = addSpy.mock.calls.find(c => JSON.stringify(c[1] ?? '').includes('AddedToPantry'))
         expect(msg).toBeTruthy()
         expect(JSON.stringify(msg![1])).not.toContain('ExpiresOn')
+    })
+})
+
+
+describe('getDefaultLocation', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+    })
+
+    it('returns the saved location', () => {
+        const saved = {id: 1, name: 'Kitchen', household: {id: 1, name: 'Home'}}
+        const {getDefaultLocation, setDefaultLocation} = useInventoryActions()
+        setDefaultLocation(saved)
+
+        expect(getDefaultLocation()).toEqual(saved)
+    })
+
+    it('returns null when nothing is saved', () => {
+        expect(useInventoryActions().getDefaultLocation()).toBeNull()
+    })
+
+    it('forgets a saved location that has no household, a stale reference from before locations had one', () => {
+        const store = useUserPreferenceStore()
+        store.deviceSettings.food_defaultInventoryLocation = {id: 1, name: 'Kitchen'} as any
+
+        expect(useInventoryActions().getDefaultLocation()).toBeNull()
+        expect(store.deviceSettings.food_defaultInventoryLocation).toBeNull()
+    })
+})
+
+
+describe('quickAddToInventory', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+    })
+
+    const t = (k: string) => k
+    const food = {id: 42, name: 'Milk', shelfLifeDays: 7, shelfLifeDaysFrozen: 90}
+
+    function dialogAnswering(answer: any) {
+        return {open: vi.fn().mockResolvedValue(answer), openManage: vi.fn()}
+    }
+
+    it('says so and does not open the dialog when the locations cannot be loaded', async () => {
+        apiMock.apiInventoryLocationList.mockRejectedValue(new Error('offline'))
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+        const dialog = dialogAnswering(null)
+
+        const ok = await useInventoryActions().quickAddToInventory(food, dialog as any, t)
+
+        expect(ok).toBe(false)
+        expect(addError).toHaveBeenCalled()
+        expect(dialog.open).not.toHaveBeenCalled()
+    })
+
+    it('says so and does not open the dialog when the household has no locations', async () => {
+        apiMock.apiInventoryLocationList.mockResolvedValue({results: []})
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+        const dialog = dialogAnswering(null)
+
+        const ok = await useInventoryActions().quickAddToInventory(food, dialog as any, t)
+
+        expect(ok).toBe(false)
+        expect(addError).toHaveBeenCalledWith(expect.anything(), 'NoInventoryLocations')
+        expect(dialog.open).not.toHaveBeenCalled()
+    })
+
+    it('offers the saved location, the caller amount and unit, and the shelf life of the food', async () => {
+        apiMock.apiInventoryLocationList.mockResolvedValue({results: LOCATIONS})
+        const dialog = dialogAnswering(null)
+        const actions = useInventoryActions()
+        actions.setDefaultLocation({id: 1, name: 'Kitchen', household: {id: 1, name: 'Home'}})
+        const unit = {id: 3, name: 'cup'}
+
+        await actions.quickAddToInventory(food, dialog as any, t, {amount: 2, unit: unit as any})
+
+        expect(dialog.open).toHaveBeenCalledWith(expect.objectContaining({
+            defaultLocationId: 1, amount: 2, unit, shelfLifeDays: 7, shelfLifeDaysFrozen: 90,
+            locations: [{value: 1, label: 'Kitchen', isFreezer: false}],
+        }))
+    })
+
+    it('adds nothing and keeps the saved location when the dialog is cancelled', async () => {
+        apiMock.apiInventoryLocationList.mockResolvedValue({results: LOCATIONS})
+        const actions = useInventoryActions()
+        const saved = {id: 9, name: 'Garage', household: {id: 1, name: 'Home'}}
+        actions.setDefaultLocation(saved)
+
+        const ok = await actions.quickAddToInventory(food, dialogAnswering(null) as any, t)
+
+        expect(ok).toBe(false)
+        expect(apiMock.apiInventoryEntryCreate).not.toHaveBeenCalled()
+        expect(actions.getDefaultLocation()).toEqual(saved)
+    })
+
+    it('adds the lot at the chosen location and saves that location as the default', async () => {
+        apiMock.apiInventoryLocationList.mockResolvedValue({results: LOCATIONS})
+        apiMock.apiInventoryEntryCreate.mockResolvedValue({id: 99, expires: null})
+        const actions = useInventoryActions()
+
+        const ok = await actions.quickAddToInventory(food, dialogAnswering({locationId: 1, amount: 3, unit: null, expires: null}) as any, t)
+
+        expect(ok).toBe(true)
+        expect(apiMock.apiInventoryEntryCreate).toHaveBeenCalledWith({
+            inventoryEntry: expect.objectContaining({
+                food: {id: 42, name: 'Milk'}, amount: 3, unit: null, expires: null,
+                inventoryLocation: expect.objectContaining({id: 1}),
+            }),
+        })
+        expect(actions.getDefaultLocation()).toEqual({id: 1, name: 'Kitchen', household: {id: 1, name: 'Home'}})
+    })
+
+    it.each([400, 404])('forgets the saved location and reports the error when the add answers %i', async (status) => {
+        apiMock.apiInventoryLocationList.mockResolvedValue({results: LOCATIONS})
+        apiMock.apiInventoryEntryCreate.mockRejectedValue({response: {status}})
+        const store = useMessageStore()
+        const addError = vi.spyOn(store, 'addError')
+        const addMessage = vi.spyOn(store, 'addMessage')
+        const actions = useInventoryActions()
+
+        const ok = await actions.quickAddToInventory(food, dialogAnswering({locationId: 1, amount: 1, unit: null}) as any, t)
+
+        expect(ok).toBe(false)
+        expect(addError).toHaveBeenCalled()
+        expect(addMessage).not.toHaveBeenCalled()
+        expect(actions.getDefaultLocation()).toBeNull()
+    })
+
+    it('keeps the saved location when the add fails for another reason', async () => {
+        apiMock.apiInventoryLocationList.mockResolvedValue({results: LOCATIONS})
+        apiMock.apiInventoryEntryCreate.mockRejectedValue({response: {status: 500}})
+        const actions = useInventoryActions()
+
+        const ok = await actions.quickAddToInventory(food, dialogAnswering({locationId: 1, amount: 1, unit: null}) as any, t)
+
+        expect(ok).toBe(false)
+        expect(actions.getDefaultLocation()).not.toBeNull()
     })
 })
