@@ -18,6 +18,8 @@ from zipfile import ZipFile
 
 import PIL.Image
 import litellm
+from allauth.mfa.models import Authenticator
+from django.conf import settings as django_settings
 import redis
 import requests
 from django.contrib import messages
@@ -3753,6 +3755,11 @@ class CustomAuthToken(ObtainAuthToken):
         serializer = self.serializer_class(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data['user']
+        # a password alone must not give what the login page only gives after the second factor, or at all when only social login is allowed
+        if django_settings.SOCIALACCOUNT_ONLY:
+            raise PermissionDenied(_('Signing in with a password is turned off on this instance.'))
+        if Authenticator.objects.filter(user=user).exclude(type=Authenticator.Type.RECOVERY_CODES).exists():
+            raise PermissionDenied(_('This account uses a second factor, create an API token in the account settings instead.'))
         if token := AccessToken.objects.filter(user=user, expires__gt=timezone.now(), scope__contains='read').filter(
                 scope__contains='write').first():
             access_token = token
