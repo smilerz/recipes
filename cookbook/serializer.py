@@ -1672,6 +1672,13 @@ class RecipeSerializer(PrimaryRecipeImageMixin, RecipeBaseSerializer):
         validated_data['space'] = self.context['request'].space
         return super().create(validated_data)
 
+    def update(self, instance, validated_data):
+        if instance.private and instance.created_by_id != self.context['request'].user.id:
+            # someone a private recipe is shared with can edit it, but whether it is private and who shares it stay with its owner
+            validated_data.pop('private', None)
+            validated_data.pop('shared', None)
+        return super().update(instance, validated_data)
+
 
 class RecipeBatchUpdateSerializer(serializers.Serializer):
     recipes = serializers.ListField(child=serializers.IntegerField())
