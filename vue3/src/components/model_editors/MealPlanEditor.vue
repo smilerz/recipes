@@ -369,6 +369,7 @@ function initializeEditor() {
                 editingObjChanged.value = false
             })
         }, existingItemFunction: () => {
+            addToShopping.value = false
             editingObj.value = structuredClone(toRaw(editingObj.value))
             if (editingObj.value.fromDate) {
                 mealPlanTime.value = DateTime.fromJSDate(editingObj.value.fromDate).toFormat('HH:mm')

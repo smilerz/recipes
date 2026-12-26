@@ -26,8 +26,6 @@ def user2(request, u1_s1):
         'mealplan_autoadd_shopping', True)
     user.userpreference.mealplan_autoinclude_related = params.get(
         'mealplan_autoinclude_related', True)
-    user.userpreference.mealplan_autoexclude_onhand = params.get(
-        'mealplan_autoexclude_onhand', True)
     user.userpreference.save()
     return u1_s1
 
@@ -100,10 +98,9 @@ def test_shopping_recipe_method(request, arg, recipe, sle_count, u1_s1, u2_s1, s
 
 
 def test_shopping_recipe_excludes_inventory_onhand(u1_s1, space_1):
-    """mealplan_autoexclude_onhand excludes a food on hand via a household inventory lot."""
+    """A recipe added without chosen ingredients leaves out a food on hand via a household inventory lot."""
     user = auth.get_user(u1_s1)
     user.userpreference.mealplan_autoadd_shopping = True
-    user.userpreference.mealplan_autoexclude_onhand = True
     user.userpreference.save()
 
     with scopes_disabled():
@@ -123,10 +120,9 @@ def test_shopping_recipe_excludes_inventory_onhand(u1_s1, space_1):
 
 
 def test_shopping_recipe_excludes_direct_substitute_onhand(u1_s1, space_1):
-    """mealplan_autoexclude_onhand also excludes a food whose direct substitute is on hand."""
+    """A food whose direct substitute is on hand is also left out."""
     user = auth.get_user(u1_s1)
     user.userpreference.mealplan_autoadd_shopping = True
-    user.userpreference.mealplan_autoexclude_onhand = True
     user.userpreference.save()
 
     with scopes_disabled():
@@ -148,10 +144,9 @@ def test_shopping_recipe_excludes_direct_substitute_onhand(u1_s1, space_1):
 
 
 def test_shopping_recipe_excludes_child_substitute_onhand(u1_s1, space_1):
-    """mealplan_autoexclude_onhand excludes a food with substitute_children=True when a child is on hand."""
+    """A food with substitute_children=True is left out when a child is on hand."""
     user = auth.get_user(u1_s1)
     user.userpreference.mealplan_autoadd_shopping = True
-    user.userpreference.mealplan_autoexclude_onhand = True
     user.userpreference.save()
 
     with scopes_disabled():

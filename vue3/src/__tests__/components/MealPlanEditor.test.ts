@@ -153,8 +153,7 @@ describe('MealPlanEditor', () => {
     // Shopping" opens a dialog instead - redundant once the tab shows the identical preview
     // content inline (item 17). That became auto-switching to the tab (item 18) - user feedback
     // again: checking the box should just reveal the tab as reachable, not navigate there for the
-    // user. The tab visibility can't rely solely on editingObj.addshopping past a save, though -
-    // it's a write-only backend field, never echoed back in the response.
+    // user. The tab visibility can't rely solely on the tick past a save, though.
     it('reveals the Shopping tab without switching to it when Add to Shopping is checked', async () => {
         const item = makeMealPlan({id: 8, shopping: false})
         const w = mountEditor(item)
@@ -167,6 +166,20 @@ describe('MealPlanEditor', () => {
 
         expect((w.vm as any).tab).toBe('plan')
         expect(w.findAll('.v-tab').some(t => t.text().includes('Shopping'))).toBe(true)
+
+        w.unmount()
+    })
+
+    it('forgets a ticked Add to Shopping when the editor switches to another plan', async () => {
+        const w = mountEditor(null)
+        await flushPromises()
+        ;(w.vm as any).addToShopping = true
+        await flushPromises()
+
+        await w.setProps({item: makeMealPlan({id: 41, shopping: false})})
+        await flushPromises()
+
+        expect((w.vm as any).addToShopping).toBe(false)
 
         w.unmount()
     })
@@ -184,10 +197,6 @@ describe('MealPlanEditor', () => {
         w.unmount()
     })
 
-    // The backend's `addshopping` field is write_only - a create/update response never echoes it
-    // back, so editingObj.addshopping reverts to undefined right after Save even though the user's
-    // intent (and onSave()'s own resolveMealplanShoppingAction result) was to review/add shopping
-    // items. Without a separate signal, the tab would vanish the instant Save completes.
     it('makes the sub-recipe choices real once the dish is saved, and shows what they created on the plan', async () => {
         prepCommit.mockResolvedValue([makeMealPlan({id: 901, note: 'for Test Recipe 11/26'})])
         const created = makeMealPlan({id: 22})
@@ -472,9 +481,8 @@ describe('MealPlanEditor', () => {
         w.unmount()
     })
 
-    // MealPlanSerializer.update() ignores addshopping (only create() reads it), so on an existing
-    // plan the checkbox just reveals the Shopping tab - it must not count as an unsaved edit and
-    // force the user to re-save a plan nothing changed on.
+    // On an existing plan the checkbox just reveals the Shopping tab - it must not count as an
+    // unsaved edit and force the user to re-save a plan nothing changed on.
     it('ticking Add to Shopping on an existing plan does not mark the plan as unsaved', async () => {
         const item = makeMealPlan({id: 19, shopping: false})
         const w = mountEditor(item)
@@ -665,12 +673,8 @@ describe('MealPlanEditor', () => {
             expect((w.vm as any).editingObj.id).toBe(18)
         })
 
-        // Bug found live: ensurePlanSaved() is only ever called right before the caller (the
-        // shopping preview) commits its own entries - if the save payload still carries
-        // addshopping: true, the backend's MealPlan serializer ALSO silently auto-adds
-        // (RecipeShoppingEditor, server-side), producing a second, duplicate ShoppingListRecipe
-        // for the same plan+recipe. onSave() already resolves this for the Save-button path
-        // (resolveMealplanShoppingAction) - ensurePlanSaved() needs the same protection.
+        // ensurePlanSaved() is only ever called right before the shopping preview commits its own entries, so
+        // the save payload must carry nothing that would make the backend add a second set of shopping lines.
         it('never sends addshopping, so the backend cannot also silently auto-add', async () => {
             const created = makeMealPlan({id: 19})
             ;(apiMock as any).apiMealPlanCreate = vi.fn().mockResolvedValue(created)
