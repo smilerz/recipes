@@ -121,6 +121,62 @@ def test_partial_update_of_an_entry_on_the_shopping_list_without_servings(obj_1,
     assert json.loads(r.content)['note'] == 'for Daiquiri 11/26'
 
 
+def _plan_on_the_shopping_list(obj_1, space_1):
+    """A shopping list recipe for the meal plan with one entry per recipe ingredient plus one typed-in entry."""
+    from cookbook.models import Ingredient, ShoppingListEntry
+    with scopes_disabled():
+        slr = ShoppingListRecipe.objects.create(mealplan=obj_1, recipe=obj_1.recipe, servings=obj_1.recipe.servings,
+                                                space=space_1, created_by=obj_1.created_by)
+        ingredient = Ingredient.objects.filter(step__recipe=obj_1.recipe, food__isnull=False, amount__gt=0).first()
+        scaled = ShoppingListEntry.objects.create(list_recipe=slr, ingredient=ingredient, food=ingredient.food, unit=ingredient.unit,
+                                                  amount=ingredient.amount, space=space_1, created_by=obj_1.created_by)
+        typed_in = ShoppingListEntry.objects.create(list_recipe=slr, food=ingredient.food, amount=3, space=space_1, created_by=obj_1.created_by)
+    return slr, ingredient, scaled, typed_in
+
+
+def _amount(entry):
+    with scopes_disabled():
+        entry.refresh_from_db()
+    return entry.amount
+
+
+def test_changing_the_servings_of_a_plan_on_the_shopping_list_rescales_its_entries(obj_1, u1_s1, space_1):
+    from decimal import Decimal
+    slr, ingredient, scaled, typed_in = _plan_on_the_shopping_list(obj_1, space_1)
+    servings = obj_1.recipe.servings * 2
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'servings': servings}, content_type='application/json')
+
+    assert r.status_code == 200
+    assert _amount(scaled) == ingredient.amount * 2
+    assert _amount(typed_in) == Decimal(3)
+    with scopes_disabled():
+        slr.refresh_from_db()
+        assert slr.servings == servings
+
+
+def test_changing_the_servings_of_a_plan_to_the_same_value_leaves_its_entries_alone(obj_1, u1_s1, space_1):
+    slr, ingredient, scaled, typed_in = _plan_on_the_shopping_list(obj_1, space_1)
+    with scopes_disabled():
+        scaled.amount = ingredient.amount + 1
+        scaled.save()
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'servings': obj_1.recipe.servings}, content_type='application/json')
+
+    assert r.status_code == 200
+    assert _amount(scaled) == ingredient.amount + 1
+
+
+def test_changing_the_servings_of_a_plan_not_on_the_shopping_list_adds_nothing(obj_1, u1_s1):
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'servings': obj_1.recipe.servings * 2}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert not ShoppingListRecipe.objects.filter(mealplan=obj_1).exists()
+        obj_1.refresh_from_db()
+        assert obj_1.servings == obj_1.recipe.servings * 2
+
+
 def test_list_filter(obj_1, u1_s1):
     r = u1_s1.get(reverse(LIST_URL))
     assert r.status_code == 200
