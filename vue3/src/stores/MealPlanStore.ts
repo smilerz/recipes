@@ -4,7 +4,7 @@ import {computed, ref, watch} from "vue";
 import {useStorage} from "@vueuse/core";
 import {DateTime} from "luxon";
 import {findPrepGapSubs, type PrepSub} from "@/utils/mealplan_prep";
-import {ErrorMessageType, MessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
+import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {ACTIVE_SPACE_KEY, USER_PREFERENCE_KEY} from "@/utils/signedInStorage";
 import {CacheSpan, FRESH_MS, addSpan, covers, invalidateSpans, isoDay, overlaps, parseCache, pruneToSpans, serializeCache} from "@/utils/meal_plan_cache";
 
