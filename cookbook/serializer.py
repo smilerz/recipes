@@ -308,6 +308,13 @@ class SpaceFilterSerializer(serializers.ListSerializer):
         return super().to_representation(data)
 
 
+def web_address_or_empty(value, message):
+    """A stored address is shown as a link, so only web addresses are kept (no javascript:, data: or file:)."""
+    if value and urlparse(value).scheme.lower() not in ('http', 'https'):
+        raise serializers.ValidationError(message)
+    return value
+
+
 class UserSerializer(WritableNestedModelSerializer):
     display_name = serializers.SerializerMethodField('get_user_label')
 
@@ -1256,6 +1263,9 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
         shared_users = User.objects.filter(id__in=get_household_user_ids(user_space))
         set_food_onhand(food, onhand, user=request.user, space=request.space, household=household, shared_users=shared_users)
 
+    def validate_url(self, value):
+        return web_address_or_empty(value, _('The website has to be a web address (http or https).'))
+
     def validate_recipe(self, value):
         # a food is linked to a recipe the same way it is looked up on save, and only to one the user may see
         if value and (recipe := Recipe.objects.filter(**value).first()) and not can_view_recipe(self.context['request'].user, recipe):
@@ -1633,10 +1643,7 @@ class RecipeSerializer(PrimaryRecipeImageMixin, RecipeBaseSerializer):
         extra_kwargs = {'servings': {'min_value': 1}}
 
     def validate_source_url(self, value):
-        # the address is shown as a link, so only web addresses are kept (no javascript:, data: or file:)
-        if value and urlparse(value).scheme.lower() not in ('http', 'https'):
-            raise serializers.ValidationError(_('The source URL has to be a web address (http or https).'))
-        return value
+        return web_address_or_empty(value, _('The source URL has to be a web address (http or https).'))
 
     def validate(self, data):
         # the limit keeps a space from getting more recipes, it must not stop it from working on the ones it has
