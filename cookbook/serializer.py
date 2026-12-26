@@ -1,7 +1,6 @@
 import traceback
 import uuid
 from datetime import timedelta
-from urllib.parse import urlparse
 from decimal import Decimal
 from gettext import gettext as _
 from html import escape
@@ -27,6 +26,7 @@ from rest_framework.fields import IntegerField
 from cookbook.helper.ai_helper import get_monthly_token_usage
 from cookbook.helper.drf_writable_nested import UniqueFieldsMixin
 from cookbook.helper.drf_writable_nested import WritableNestedModelSerializer as WNMS
+from cookbook.helper.HelperFunctions import is_web_address_or_empty
 from cookbook.helper.image_processing import get_primary_recipe_image, is_file_type_allowed
 from cookbook.helper.permission_helper import above_space_limit, can_view_meal_plan, can_view_recipe, create_space_for_user, get_household_user_ids, visible_recipes_q
 from cookbook.helper.property_helper import FoodPropertyHelper
@@ -306,6 +306,13 @@ class SpaceFilterSerializer(serializers.ListSerializer):
             else:
                 data = data.filter(**{'__'.join(self.child.Meta.model.get_space_key()): self.context['request'].space})
         return super().to_representation(data)
+
+
+def web_address_or_empty(value, message):
+    """A stored address is shown as a link, so only web addresses are kept."""
+    if not is_web_address_or_empty(value):
+        raise serializers.ValidationError(message)
+    return value
 
 
 class UserSerializer(WritableNestedModelSerializer):
@@ -1256,6 +1263,9 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
         shared_users = User.objects.filter(id__in=get_household_user_ids(user_space))
         set_food_onhand(food, onhand, user=request.user, space=request.space, household=household, shared_users=shared_users)
 
+    def validate_url(self, value):
+        return web_address_or_empty(value, _('The website has to be a web address (http or https).'))
+
     def validate_recipe(self, value):
         # a food is linked to a recipe the same way it is looked up on save, and only to one the user may see
         if value and (recipe := Recipe.objects.filter(**value).first()) and not can_view_recipe(self.context['request'].user, recipe):
@@ -1633,10 +1643,7 @@ class RecipeSerializer(PrimaryRecipeImageMixin, RecipeBaseSerializer):
         extra_kwargs = {'servings': {'min_value': 1}}
 
     def validate_source_url(self, value):
-        # the address is shown as a link, so only web addresses are kept (no javascript:, data: or file:)
-        if value and urlparse(value).scheme.lower() not in ('http', 'https'):
-            raise serializers.ValidationError(_('The source URL has to be a web address (http or https).'))
-        return value
+        return web_address_or_empty(value, _('The source URL has to be a web address (http or https).'))
 
     def validate(self, data):
         # the limit keeps a space from getting more recipes, it must not stop it from working on the ones it has

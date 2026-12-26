@@ -1,3 +1,5 @@
+from urllib.parse import urlparse
+
 from django.db.models import Func
 from rapidfuzz import fuzz, process as fuzz_process, utils as fuzz_utils
 from requests_hardened import Config, Manager
@@ -9,6 +11,11 @@ _NON_ASCII_LATIN1 = {i: None for i in range(128, 256)}
 class Round(Func):
     function = 'ROUND'
     template = '%(function)s(%(expressions)s, 0)'
+
+
+def is_web_address_or_empty(value):
+    """An address that is shown as a link has to be http or https (no javascript:, data: or file:), or empty."""
+    return not value or urlparse(value).scheme.lower() in ('http', 'https')
 
 
 def str2bool(v):

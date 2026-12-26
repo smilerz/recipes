@@ -7,7 +7,7 @@ import copy
 
 import pytest
 
-from cookbook.helper.HelperFunctions import match_or_fuzzymatch
+from cookbook.helper.HelperFunctions import is_web_address_or_empty, match_or_fuzzymatch
 
 META = {
     'title': ['name', 'recipe name'],
@@ -47,3 +47,12 @@ def test_scores_are_whole_numbers():
 def test_accented_characters_are_dropped_before_comparing(query, expected):
     """The original library deleted characters in the 128-255 range before scoring, so accents change the score."""
     assert match_or_fuzzymatch(query, copy.deepcopy(META)) == expected
+
+
+@pytest.mark.parametrize('value, expected', [
+    ('https://example.com/a', True), ('HTTP://example.com/a', True), ('', True), (None, True),
+    ('javascript:alert(1)', False), ('java\tscript:alert(1)', False), ('data:text/html,x', False), ('file:///etc/passwd', False),
+    ('ftp://example.com', False), ('example.com/a', False), ('//example.com/a', False),
+])
+def test_is_web_address_or_empty(value, expected):
+    assert is_web_address_or_empty(value) is expected
