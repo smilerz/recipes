@@ -18,8 +18,6 @@
                                 <v-col cols="12" md="6">
                                     <ModelSelect model="Recipe" :label="$t('Recipe')" v-model="editingObj.recipe"
                                                  @update:modelValue="editingObj.servings = editingObj.recipe ? editingObj.recipe.servings : 1"></ModelSelect>
-                                    <!--                                <v-number-input label="Days" control-variant="split" :min="1"></v-number-input>-->
-                                    <!--TODO create days input with +/- synced to date -->
                                     <recipe-card :recipe="editingObj.recipe" :servings="editingObj.servings" v-if="editingObj && editingObj.recipe" link-target="_blank"></recipe-card>
 
                                     <v-checkbox :label="$t('AddToShopping')" :model-value="addToShopping" @update:model-value="onAddShoppingToggle" hide-details
