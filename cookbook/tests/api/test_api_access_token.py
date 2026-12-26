@@ -259,17 +259,18 @@ def test_both_links_work_during_the_grace_period(u1_s1, a_u):
 
 
 PASSWORD_TOKEN_URL = '/api-token-auth/'
+THROTTLE_KEY = 'throttle_anon_127.0.0.1'
 
 
 @pytest.fixture()
 def password_user(u1_s1):
-    """A user whose password is known, with the token throttle (a cache counter) reset."""
-    cache.clear()
+    """A user whose password is known, with the token throttle (a cache counter of the test client's address) reset."""
+    cache.delete(THROTTLE_KEY)
     user = auth.get_user(u1_s1)
     user.set_password('a-known-password')
     user.save()
     yield user
-    cache.clear()
+    cache.delete(THROTTLE_KEY)
 
 
 def _ask_for_a_token(client, user):
