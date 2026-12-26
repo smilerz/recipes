@@ -1,4 +1,5 @@
 import json
+import uuid
 
 import pytest
 from django.contrib import auth
@@ -7,6 +8,7 @@ from django_scopes import scopes_disabled
 
 from cookbook.models import MealType, UnitConversion
 from cookbook.tests.conftest import get_random_food, get_random_unit
+from cookbook.tests.factories import FoodFactory, UnitFactory
 
 LIST_URL = 'api:unitconversion-list'
 DETAIL_URL = 'api:unitconversion-detail'
@@ -171,3 +173,80 @@ def test_delete(u1_s1, u1_s2, obj_1):
     assert r.status_code == 204
     with scopes_disabled():
         assert MealType.objects.count() == 0
+
+
+def _conversion(space, user, *, food_name=None, base_unit_name=None, converted_unit_name=None):
+    # a name left out is made up and unique, so two conversions never share a food or a unit
+    food_name = food_name or f'food {uuid.uuid4()}'
+    base_unit_name = base_unit_name or f'base {uuid.uuid4()}'
+    converted_unit_name = converted_unit_name or f'converted {uuid.uuid4()}'
+    with scopes_disabled():
+        return UnitConversion.objects.create(
+            food=FoodFactory(space=space, name=food_name),
+            base_amount=1,
+            base_unit=UnitFactory(space=space, name=base_unit_name),
+            converted_amount=2,
+            converted_unit=UnitFactory(space=space, name=converted_unit_name),
+            created_by=auth.get_user(user),
+            space=space)
+
+
+def _listed_ids(client, **params):
+    return [row['id'] for row in json.loads(client.get(reverse(LIST_URL), params).content)['results']]
+
+
+def test_food_id_narrows_the_list_to_the_conversions_of_one_food(u1_s1, space_1):
+    mine = _conversion(space_1, u1_s1)
+    other = _conversion(space_1, u1_s1)
+
+    assert _listed_ids(u1_s1, food_id=mine.food_id) == [mine.id]
+    assert other.id in _listed_ids(u1_s1)
+
+
+def test_query_matches_the_name_of_the_food(u1_s1, space_1):
+    match = _conversion(space_1, u1_s1, food_name='Basmati Rice')
+    other = _conversion(space_1, u1_s1)
+
+    ids = _listed_ids(u1_s1, query='basmati')
+
+    assert ids == [match.id]
+    assert other.id not in ids
+
+
+def test_query_matches_the_name_of_the_base_unit(u1_s1, space_1):
+    match = _conversion(space_1, u1_s1, base_unit_name='Heaped Scoop')
+    other = _conversion(space_1, u1_s1)
+
+    assert _listed_ids(u1_s1, query='heaped') == [match.id]
+    assert other.id in _listed_ids(u1_s1)
+
+
+def test_query_matches_the_name_of_the_converted_unit(u1_s1, space_1):
+    match = _conversion(space_1, u1_s1, converted_unit_name='Level Spoonful')
+    other = _conversion(space_1, u1_s1)
+
+    assert _listed_ids(u1_s1, query='spoonful') == [match.id]
+    assert other.id in _listed_ids(u1_s1)
+
+
+def test_query_without_a_match_lists_nothing(u1_s1, space_1):
+    _conversion(space_1, u1_s1)
+
+    assert _listed_ids(u1_s1, query='no such thing anywhere') == []
+
+
+def test_food_id_and_query_must_both_match(u1_s1, space_1):
+    match = _conversion(space_1, u1_s1, food_name='Rice Flour')
+    other = _conversion(space_1, u1_s1, food_name='Rice Noodles')
+
+    assert _listed_ids(u1_s1, food_id=match.food_id, query='rice') == [match.id]
+    assert _listed_ids(u1_s1, food_id=other.food_id, query='flour') == []
+
+
+def test_query_never_lists_a_conversion_of_another_space(u1_s1, u1_s2, space_1, space_2):
+    # two different foods, so each space really owns its own, whose names both match the search
+    mine = _conversion(space_1, u1_s1, food_name='Shared Soup')
+    theirs = _conversion(space_2, u1_s2, food_name='Shared Stew')
+
+    assert _listed_ids(u1_s1, query='shared') == [mine.id]
+    assert _listed_ids(u1_s2, query='shared') == [theirs.id]
