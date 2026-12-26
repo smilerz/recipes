@@ -2577,3 +2577,29 @@ def test_batch_update_null_switch_leaves_it_as_it_was(u1_s1, space_1, field):
     assert r.status_code == 200
     with scopes_disabled():
         assert getattr(Food.objects.get(pk=food.pk), field) is True
+
+
+@pytest.mark.parametrize('url', ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'ftp://example.com/x'])
+def test_a_food_website_that_is_not_a_web_address_is_refused(u1_s1, url):
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'linked food', 'url': url}, content_type='application/json')
+
+    assert r.status_code == 400
+    assert 'url' in r.json()
+    with scopes_disabled():
+        assert not Food.objects.filter(name='linked food').exists()
+
+
+@pytest.mark.parametrize('url', ['http://example.com/carrot', 'https://example.com/carrot', '', None])
+def test_a_food_website_that_is_a_web_address_or_empty_is_kept(u1_s1, url):
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'linked food', 'url': url}, content_type='application/json')
+
+    assert r.status_code == 201
+    assert r.json()['url'] == url
+
+
+def test_a_food_website_cannot_be_changed_to_a_script_link(u1_s1, obj_1):
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'url': 'javascript:alert(1)'}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not (Food.objects.get(id=obj_1.id).url or '').startswith('javascript')
