@@ -1121,3 +1121,52 @@ def test_sharing_a_recipe_does_not_rewrite_the_name_of_the_user_it_names(u1_s1, 
     with scopes_disabled():
         victim.refresh_from_db()
         assert (victim.first_name, victim.last_name) == ('Real', 'Person')
+
+
+def _private_recipe_shared_with(space, owner, sharee):
+    recipe = _batch_recipe(space, owner, private=True)
+    with scopes_disabled():
+        recipe.shared.add(auth.get_user(sharee))
+    return recipe
+
+
+def test_someone_a_private_recipe_is_shared_with_cannot_delete_it(u1_s1, u2_s1, space_1):
+    recipe = _private_recipe_shared_with(space_1, u1_s1, u2_s1)
+
+    assert u2_s1.delete(reverse(DETAIL_URL, args=[recipe.id])).status_code == 403
+
+    with scopes_disabled():
+        assert Recipe.objects.filter(id=recipe.id).exists()
+
+
+def test_someone_a_private_recipe_is_shared_with_cannot_make_it_public(u1_s1, u2_s1, space_1):
+    recipe = _private_recipe_shared_with(space_1, u1_s1, u2_s1)
+
+    assert u2_s1.patch(reverse(DETAIL_URL, args=[recipe.id]), {'private': False}, content_type='application/json').status_code == 200
+
+    assert _fresh_recipe(recipe).private is True
+
+
+def test_someone_a_private_recipe_is_shared_with_cannot_change_who_it_is_shared_with(u1_s1, u2_s1, g1_s1, space_1):
+    recipe = _private_recipe_shared_with(space_1, u1_s1, u2_s1)
+
+    assert u2_s1.patch(reverse(DETAIL_URL, args=[recipe.id]), {'shared': []}, content_type='application/json').status_code == 200
+
+    assert _shared_ids(recipe) == {auth.get_user(u2_s1).id}
+
+
+def test_the_owner_of_a_private_recipe_can_still_make_it_public_and_delete_it(u1_s1, u2_s1, space_1):
+    recipe = _private_recipe_shared_with(space_1, u1_s1, u2_s1)
+
+    assert u1_s1.patch(reverse(DETAIL_URL, args=[recipe.id]), {'private': False}, content_type='application/json').status_code == 200
+    assert _fresh_recipe(recipe).private is False
+    assert u1_s1.delete(reverse(DETAIL_URL, args=[recipe.id])).status_code == 204
+
+
+def test_someone_a_private_recipe_is_shared_with_can_still_edit_it(u1_s1, u2_s1, space_1):
+    recipe = _private_recipe_shared_with(space_1, u1_s1, u2_s1)
+
+    assert u2_s1.patch(reverse(DETAIL_URL, args=[recipe.id]), {'name': 'Renamed by sharee'}, content_type='application/json').status_code == 200
+
+    assert _fresh_recipe(recipe).name == 'Renamed by sharee'
+    assert u2_s1.get(reverse(DETAIL_URL, args=[recipe.id])).status_code == 200

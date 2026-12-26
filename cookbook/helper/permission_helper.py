@@ -414,7 +414,10 @@ class CustomRecipePermission(permissions.BasePermission):
                 raise Http404()
             # User is in same space, fall through to normal permission check
         if obj.private:
-            return ((obj.created_by == request.user) or (request.user in obj.shared.all())) and obj.space == request.space
+            if obj.created_by == request.user:
+                return obj.space == request.space
+            # someone it is shared with may read and edit it, deleting it is up to its owner
+            return request.user in obj.shared.all() and request.method != 'DELETE' and obj.space == request.space
         else:
             return ((has_group_permission(request.user, ['guest']) and request.method in SAFE_METHODS)
                     or has_group_permission(request.user, ['user'])) and obj.space == request.space
