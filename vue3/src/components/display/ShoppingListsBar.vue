@@ -13,9 +13,8 @@
 
 <script setup lang="ts">
 
-import {Keyword, KeywordLabel, ShoppingList} from "@/openapi";
-import {computed, PropType} from "vue";
-import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
+import {ShoppingList} from "@/openapi";
+import {PropType} from "vue";
 
 const props = defineProps({
     shoppingLists: Array as PropType<Array<ShoppingList> | undefined>,
