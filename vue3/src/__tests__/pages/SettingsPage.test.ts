@@ -77,6 +77,11 @@ describe('SettingsPage', () => {
         expect(wrapper.find('[data-test="settings-back"]').exists()).toBe(true)
     })
 
+    it('has no Backup entry in the menu (the space backup feature is removed)', async () => {
+        const {wrapper} = await mountAt('/settings', false)
+        expect(menu(wrapper).text()).not.toContain('Backup')
+    })
+
     it('shows only the menu on a phone at /settings', async () => {
         const {wrapper} = await mountAt('/settings', true)
         expect(menu(wrapper).exists()).toBe(true)
