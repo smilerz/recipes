@@ -211,6 +211,20 @@ jobs:
                       exit 1
                   }
 
+            # Report only (decision D3b): this never fails the build. vulture is installed for this step and is not a
+            # dependency of the app. Django calls many methods by name, so a line is a candidate to check, not proof.
+            - name: Possibly unused code (vulture, report only)
+              if: steps.relevant.outputs.build == 'true' && matrix.python-version == '3.13'
+              continue-on-error: true
+              run: |
+                  pip install vulture==2.16
+                  {
+                      echo "### Possibly unused code (vulture, 80% confidence or more)"
+                      echo '```'
+                      vulture cookbook recipes --min-confidence 80 --exclude cookbook/migrations,cookbook/tests,recipes/test_settings.py || true
+                      echo '```'
+                  } >> "$GITHUB_STEP_SUMMARY"
+
             # One upload per push/PR is enough - coverage doesn't vary by matrix leg.
             - name: Upload backend coverage to Codecov
               if: steps.relevant.outputs.build == 'true' && matrix.python-version == '3.13' && matrix.node-version == '24'
