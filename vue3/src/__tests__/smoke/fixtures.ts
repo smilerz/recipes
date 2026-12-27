@@ -1,12 +1,10 @@
 import { test as base, Page, expect } from '@playwright/test'
+import { logIn } from './login'
 
 // Shared auth state — logs in once per worker
 export const test = base.extend<{ authedPage: Page }>({
     authedPage: async ({ page }, use) => {
-        await page.goto('/accounts/login/')
-        await page.getByLabel('Username').fill('claude')
-        await page.getByLabel('Password').fill('Tand00r1')
-        await page.getByRole('button', { name: /sign in/i }).click()
+        await logIn(page)
         await expect(page).toHaveURL(/\/$/, { timeout: 10_000 })
         await use(page)
     },

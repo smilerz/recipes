@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { logIn } from './login'
 
 /**
  * Framework-regression smoke. The scenario: user logs in, opens search,
@@ -12,11 +13,7 @@ import { test, expect } from '@playwright/test'
  * reproduce.
  */
 test('user can log in, browse search, and click a recipe card to open it', async ({ page }) => {
-    await page.goto('/accounts/login/')
-
-    await page.getByLabel('Username').fill('claude')
-    await page.getByLabel('Password').fill('Tand00r1')
-    await page.getByRole('button', { name: /sign in/i }).click()
+    await logIn(page)
 
     await expect(page).toHaveURL(/\/$/, { timeout: 10_000 })
 

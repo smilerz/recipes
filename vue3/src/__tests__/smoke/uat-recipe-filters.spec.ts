@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { test, expect, api } from './fixtures'
+import { logIn } from './login'
 
 /**
  * UAT: Recipe filter functional tests (RF-series).
@@ -20,10 +21,7 @@ test.describe('Recipe filters — advanced-search', () => {
 
     test.beforeAll(async ({ browser }) => {
         const page = await browser.newPage()
-        await page.goto('/accounts/login/')
-        await page.getByLabel('Username').fill('claude')
-        await page.getByLabel('Password').fill('Tand00r1')
-        await page.getByRole('button', { name: /sign in/i }).click()
+        await logIn(page)
         await page.waitForURL(/\/$/)
         const resp = await api(page, '/api/recipe/?page_size=1')
         baseline = resp.body.count
