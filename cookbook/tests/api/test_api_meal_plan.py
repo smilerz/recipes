@@ -611,9 +611,11 @@ def test_auto_plan_permission(request, arg, meal_type, recipe_1_s1):
 
 @pytest.mark.parametrize('seed', [0.05, 0.5, 0.95])
 def test_auto_plan_or_mode(u1_s1, meal_type, auto_plan_recipes, auto_plan_keywords, seed):
-    # a recipe that matches both keywords must not be drawn twice; seeding the database's random() makes a repeat reproducible
-    with connection.cursor() as cursor:
-        cursor.execute('SELECT setseed(%s)', [seed])
+    # a recipe that matches both keywords must not be drawn twice; on Postgres, seeding random() makes a repeat reproducible
+    # (SQLite cannot be seeded, so there the same assertion runs unseeded)
+    if connection.vendor == 'postgresql':
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT setseed(%s)', [seed])
     kw_a, kw_b = auto_plan_keywords
     r = u1_s1.post(
         reverse(AUTO_PLAN_URL),
