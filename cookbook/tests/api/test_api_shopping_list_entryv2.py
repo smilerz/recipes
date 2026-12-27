@@ -226,7 +226,7 @@ def test_sharing(request, shared, count, sle_2, sle, u1_s1, space_1):
     assert [x['checked'] for x in r['results']].count(False) == count
 
 
-def test_recent(sle, u1_s1):
+def test_list_includes_entries_completed_within_the_users_recent_days(sle, u1_s1):
     user = auth.get_user(u1_s1)
     user.userpreference.shopping_recent_days = 7  # hardcoded API limit 14 days
     user.userpreference.save()
@@ -240,7 +240,7 @@ def test_recent(sle, u1_s1):
     sle[0].completed_at = past_date
     sle[0].save()
 
-    r = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?recent=1').content)
+    r = json.loads(u1_s1.get(f'{reverse(LIST_URL)}').content)
     assert r['count'] == 10
     assert [x['checked'] for x in r['results']].count(False) == 9
 
@@ -250,7 +250,7 @@ def test_recent(sle, u1_s1):
     sle[0].completed_at = past_date
     sle[0].save()
 
-    r = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?recent=1').content)
+    r = json.loads(u1_s1.get(f'{reverse(LIST_URL)}').content)
     assert r['count'] == 9
     assert [x['checked'] for x in r['results']].count(False) == 9
 
@@ -258,7 +258,7 @@ def test_recent(sle, u1_s1):
     user.userpreference.shopping_recent_days = user.userpreference.shopping_recent_days + 4
     user.userpreference.save()
 
-    r = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?recent=1').content)
+    r = json.loads(u1_s1.get(f'{reverse(LIST_URL)}').content)
     assert r['count'] == 10
     assert [x['checked'] for x in r['results']].count(False) == 9
 
