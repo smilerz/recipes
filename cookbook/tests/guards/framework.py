@@ -34,6 +34,9 @@ def count_by_scope(source: str, detect: Callable[[ast.AST], Optional[str]], file
     def visit(node, scope):
         for child in ast.iter_child_nodes(node):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                kind = detect(child)
+                if kind:  # a definition flagged by the detector is counted under its own name
+                    found[('.'.join(scope + [child.name]), kind)] += 1
                 visit(child, scope + [child.name])
                 continue
             kind = detect(child)
