@@ -25,6 +25,14 @@ class TestCountByScope:
     def test_module_level_code_is_in_module_scope(self):
         assert count_by_scope('x.go()\n', calls_named('go')) == {('<module>', 'go'): 1}
 
+    def test_a_detector_can_flag_a_function_itself_and_is_counted_under_its_own_name(self):
+        def long_functions(node):
+            if isinstance(node, ast.FunctionDef) and node.name.startswith('long_'):
+                return 'long'
+
+        source = 'class V:\n    def long_one(self):\n        pass\n    def short(self):\n        pass\n'
+        assert count_by_scope(source, long_functions) == {('V.long_one', 'long'): 1}
+
     def test_nested_functions_are_their_own_scope(self):
         source = 'def outer():\n    def inner():\n        x.go()\n'
         assert count_by_scope(source, calls_named('go')) == {('outer.inner', 'go'): 1}
