@@ -16,7 +16,6 @@ def _make_userspace(user, space, household=None):
     return us
 
 
-@pytest.mark.parametrize("cache_backend", ["default"])
 class TestHouseholdCacheInvalidation:
     """Tests that get_household_user_ids cache is properly invalidated on UserSpace changes."""
 
@@ -27,7 +26,7 @@ class TestHouseholdCacheInvalidation:
         return f'household_user_ids_{space_id}_user_{user_id}'
 
     @pytest.mark.django_db
-    def test_user_added_to_household_invalidates_cache(self, cache_backend):
+    def test_user_added_to_household_invalidates_cache(self):
         """When a user joins a household, the household's cache is invalidated."""
         with scopes_disabled():
             space = SpaceFactory()
@@ -38,14 +37,14 @@ class TestHouseholdCacheInvalidation:
             # Prime the cache
             result = get_household_user_ids(us1)
             assert user1.id in result
-            assert caches[cache_backend].get(self._cache_key_household(space.id, household.id, user1.id)) is not None
+            assert caches['default'].get(self._cache_key_household(space.id, household.id, user1.id)) is not None
 
             # Add a second user to the household
             user2 = UserFactory(space=space)
             _make_userspace(user2, space, household)
 
             # Cache should be invalidated for user1 (existing member)
-            assert caches[cache_backend].get(self._cache_key_household(space.id, household.id, user1.id)) is None
+            assert caches['default'].get(self._cache_key_household(space.id, household.id, user1.id)) is None
 
             # Fresh call should include both users
             result = get_household_user_ids(us1)
@@ -53,7 +52,7 @@ class TestHouseholdCacheInvalidation:
             assert user2.id in result
 
     @pytest.mark.django_db
-    def test_user_removed_from_household_invalidates_old_cache(self, cache_backend):
+    def test_user_removed_from_household_invalidates_old_cache(self):
         """When a user is removed from a household (set to None), the old household's cache is invalidated."""
         with scopes_disabled():
             space = SpaceFactory()
@@ -73,7 +72,7 @@ class TestHouseholdCacheInvalidation:
             us2.save()
 
             # Old household cache should be invalidated for the remaining member
-            assert caches[cache_backend].get(self._cache_key_household(space.id, household.id, user1.id)) is None
+            assert caches['default'].get(self._cache_key_household(space.id, household.id, user1.id)) is None
 
             # Fresh call should only include user1
             result = get_household_user_ids(us1)
@@ -81,7 +80,7 @@ class TestHouseholdCacheInvalidation:
             assert user2.id not in result
 
     @pytest.mark.django_db
-    def test_user_moved_between_households_invalidates_both(self, cache_backend):
+    def test_user_moved_between_households_invalidates_both(self):
         """When a user moves from household A to B, both caches are invalidated."""
         with scopes_disabled():
             space = SpaceFactory()
@@ -95,16 +94,16 @@ class TestHouseholdCacheInvalidation:
             # Prime both caches
             get_household_user_ids(us1)
             get_household_user_ids(us2)
-            assert caches[cache_backend].get(self._cache_key_household(space.id, household_a.id, user1.id)) is not None
-            assert caches[cache_backend].get(self._cache_key_household(space.id, household_b.id, user2.id)) is not None
+            assert caches['default'].get(self._cache_key_household(space.id, household_a.id, user1.id)) is not None
+            assert caches['default'].get(self._cache_key_household(space.id, household_b.id, user2.id)) is not None
 
             # Move user1 from household_a to household_b
             us1.household = household_b
             us1.save()
 
             # Both caches should be invalidated
-            assert caches[cache_backend].get(self._cache_key_household(space.id, household_a.id, user1.id)) is None
-            assert caches[cache_backend].get(self._cache_key_household(space.id, household_b.id, user2.id)) is None
+            assert caches['default'].get(self._cache_key_household(space.id, household_a.id, user1.id)) is None
+            assert caches['default'].get(self._cache_key_household(space.id, household_b.id, user2.id)) is None
 
             # Fresh call for household_b should include both users
             result_b = get_household_user_ids(us1)
@@ -115,7 +114,7 @@ class TestHouseholdCacheInvalidation:
             # so just verify the cache was cleared (asserted above)
 
     @pytest.mark.django_db
-    def test_user_deleted_from_household_invalidates_cache(self, cache_backend):
+    def test_user_deleted_from_household_invalidates_cache(self):
         """When a UserSpace is deleted, the household's cache is invalidated."""
         with scopes_disabled():
             space = SpaceFactory()
@@ -133,7 +132,7 @@ class TestHouseholdCacheInvalidation:
             us2.delete()
 
             # Cache should be invalidated for the remaining member
-            assert caches[cache_backend].get(self._cache_key_household(space.id, household.id, user1.id)) is None
+            assert caches['default'].get(self._cache_key_household(space.id, household.id, user1.id)) is None
 
             # Fresh call should only include user1
             result = get_household_user_ids(us1)
@@ -141,7 +140,7 @@ class TestHouseholdCacheInvalidation:
             assert user2.id not in result
 
     @pytest.mark.django_db
-    def test_no_household_uses_per_user_cache(self, cache_backend):
+    def test_no_household_uses_per_user_cache(self):
         """Users without a household get a per-user cache key."""
         with scopes_disabled():
             space = SpaceFactory()
@@ -150,10 +149,10 @@ class TestHouseholdCacheInvalidation:
 
             result = get_household_user_ids(us1)
             assert result == [user1.id]
-            assert caches[cache_backend].get(self._cache_key_user(space.id, user1.id)) is not None
+            assert caches['default'].get(self._cache_key_user(space.id, user1.id)) is not None
 
     @pytest.mark.django_db
-    def test_removed_from_household_invalidates_per_user_cache(self, cache_backend):
+    def test_removed_from_household_invalidates_per_user_cache(self):
         """When user is removed from household, the per-user fallback cache works correctly."""
         with scopes_disabled():
             space = SpaceFactory()
@@ -173,7 +172,7 @@ class TestHouseholdCacheInvalidation:
             assert result == [user1.id]
 
     @pytest.mark.django_db
-    def test_shopping_share_change_invalidates_cache(self, cache_backend):
+    def test_shopping_share_change_invalidates_cache(self):
         """A user's shopping_share is mixed into their cached household_user_ids,
         so changing it must invalidate that user's cache (previously it only
         invalidated on UserSpace changes, leaving stale reads for up to the TTL)."""
@@ -187,14 +186,14 @@ class TestHouseholdCacheInvalidation:
 
             # Prime the cache
             get_household_user_ids(us1)
-            assert caches[cache_backend].get(self._cache_key_household(space.id, household.id, user1.id)) is not None
+            assert caches['default'].get(self._cache_key_household(space.id, household.id, user1.id)) is not None
 
             # user1 shares with user2 (an m2m change on shopping_share)
             pref1, _ = UserPreference.objects.get_or_create(user=user1)
             pref1.shopping_share.add(user2)
 
             # user1's cache must be invalidated
-            assert caches[cache_backend].get(self._cache_key_household(space.id, household.id, user1.id)) is None
+            assert caches['default'].get(self._cache_key_household(space.id, household.id, user1.id)) is None
 
             # Fresh call includes user2 via the shopping_share bridge
             result = get_household_user_ids(us1)

@@ -108,7 +108,7 @@ def test_add_duplicate(u1_s1, u1_s2, obj_1):
     )
     response = json.loads(r.content)
     assert r.status_code == 201
-#     assert response['id'] != obj_1.id
+    assert response['id'] != obj_1.id
 
 
 def test_delete(u1_s1, u1_s2, obj_1):
