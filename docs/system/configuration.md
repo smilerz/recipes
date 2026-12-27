@@ -2,8 +2,8 @@ This page describes all configuration options for the application
 server. All settings must be configured in the environment of the
 application server, usually by adding them to the `.env` file.
 
-A setting that is on or off takes a number (`0` is off, any other number is on) or `true`/`false`, `yes`/`no`, `on`/`off`.
-A value that is none of these stops the server at start and names the setting.
+Most settings that are on or off take a number (`0` is off, any other number is on) or `true`/`false`, `yes`/`no`, `on`/`off`.
+For those, a value that is none of these stops the server at start and names the setting.
 
 ## Required Settings
 

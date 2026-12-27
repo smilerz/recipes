@@ -31,7 +31,7 @@ def parse_bool(name, value, default):
     """a yes/no value: a number (0 is off, any other is on) or true/false, yes/no, on/off; missing or empty is the default"""
     value = (value or '').strip().lower()
     if not value:
-        return bool(default)
+        return parse_bool(name, default, False) if isinstance(default, str) else bool(default)
     if value in YES_WORDS:
         return True
     if value in NO_WORDS:
@@ -51,8 +51,17 @@ LEGACY_TRUTHY = ('LDAP_AUTH',)
 
 
 def legacy_truthy_warnings(environment):
-    return [f'WARNING: {key}={environment[key]!r} used to switch this on (any value did) and now switches it off. Set {key}=1 if you rely on it.'
-            for key in LEGACY_TRUTHY if (environment.get(key) or '').strip() and not parse_bool(key, environment[key], False)]
+    messages = []
+    for key in LEGACY_TRUTHY:
+        if not environment.get(key):
+            continue
+        try:
+            reads_as_on = parse_bool(key, environment[key], False)
+        except ValueError as error:
+            raise ValueError(f'{error}. Earlier versions switched this on for any value; set {key}=1 to keep it on.') from None
+        if not reads_as_on:
+            messages.append(f'WARNING: {key}={environment[key]!r} used to switch this on (any value did) and now switches it off. Set {key}=1 if you rely on it.')
+    return messages
 
 
 def extract_comma_list(env_key, default=None):

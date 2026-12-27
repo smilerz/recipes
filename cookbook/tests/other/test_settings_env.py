@@ -43,6 +43,11 @@ def test_words_for_no_are_off_even_when_the_default_is_on(monkeypatch, value):
     assert read(monkeypatch, value, default=True) is False
 
 
+@pytest.mark.parametrize('default, expected', [('0', False), ('1', True), ('false', False), ('true', True)])
+def test_a_default_given_as_text_is_read_like_a_value(monkeypatch, default, expected):
+    assert read(monkeypatch, None, default) is expected
+
+
 def test_anything_else_fails_and_names_the_variable(monkeypatch):
     with pytest.raises(ValueError, match='SOME_FLAG'):
         read(monkeypatch, 'maybe')
@@ -57,3 +62,12 @@ def test_ldap_set_to_a_no_is_reported_because_it_used_to_switch_ldap_on():
 @pytest.mark.parametrize('environment', [{}, {'LDAP_AUTH': ''}, {'LDAP_AUTH': '1'}, {'LDAP_AUTH': 'true'}, {'OTHER': 'false'}])
 def test_nothing_is_reported_when_the_reading_did_not_change(environment):
     assert legacy_truthy_warnings(environment) == []
+
+
+def test_ldap_set_to_only_spaces_is_reported_because_it_used_to_switch_ldap_on():
+    assert legacy_truthy_warnings({'LDAP_AUTH': ' '}) != []
+
+
+def test_ldap_set_to_a_word_that_is_neither_yes_nor_no_fails_and_says_it_used_to_switch_it_on():
+    with pytest.raises(ValueError, match='LDAP_AUTH.*switched this on'):
+        legacy_truthy_warnings({'LDAP_AUTH': 'enabled'})
