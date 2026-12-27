@@ -30,13 +30,15 @@ def obj_2(space_1, u1_s1):
         ['u1_s1', 403],
         ['a1_s1', 200],
     ])
-def test_list_permission(arg, request):
+def test_list_permission(arg, request, obj_1):
     c = request.getfixturevalue(arg[0])
     r = c.get(reverse(LIST_URL))
     assert r.status_code == arg[1]
     if r.status_code == 200:
-        response = json.loads(r.content)
-        assert 'token' not in response
+        rows = json.loads(r.content)['results']
+        assert rows
+        for row in rows:
+            assert 'token' not in row
 
 
 def test_list_space(obj_1, obj_2, a1_s1, a1_s2, space_2):

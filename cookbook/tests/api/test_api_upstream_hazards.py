@@ -43,8 +43,7 @@ def test_an_image_is_processed_as_the_format_it_really_is_not_the_one_claimed():
     Image.new('RGB', (40, 40), 'red').save(buf, 'PNG')
     upload = SimpleUploadedFile('x.jpg', buf.getvalue(), content_type='image/jpeg')
     result = handle_image(None, upload, '.jpeg')
-    if result is None:
-        return
+    assert result is not None
     data = result.getvalue() if hasattr(result, 'getvalue') else result.read()
     assert Image.open(BytesIO(data)).format == 'PNG'
 

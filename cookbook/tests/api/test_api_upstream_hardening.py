@@ -110,11 +110,7 @@ def test_an_image_with_an_enormous_pixel_count_is_refused():
     buf = BytesIO()
     Image.new('1', (9000, 9000)).save(buf, 'PNG')
     upload = SimpleUploadedFile('big.png', buf.getvalue(), content_type='image/png')
-    try:
-        result = handle_image(None, upload, '.png')
-    except Exception:
-        return
-    assert result is None
+    assert handle_image(None, upload, '.png') is None
 
 
 def _upload(width, height, image_format, name, mode='L'):
