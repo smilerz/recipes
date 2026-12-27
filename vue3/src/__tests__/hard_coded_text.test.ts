@@ -15,7 +15,7 @@ const relative = (key: string) => key.replace(/^\.\.\//, '')
 
 const TAG = /<\/?[A-Za-z](?:"[^"]*"|'[^']*'|[^>"'])*>/g
 const TEXT_ATTRIBUTE = /(?<![\w:.@#-])(?:label|title|placeholder|aria-label|hint|text|subtitle|description|alt|tooltip)=(?:"[^"]*[A-Za-z]{2,}[^"]*"|'[^']*[A-Za-z]{2,}[^']*')/g
-const ICON_NAME = /^(?:\$\w+|(?:fa-[\w-]+\s*)+)$/
+const ICON_NAME = /^(?:\$\w+|fa-[\w-]+(?:\s+fa-[\w-]+)*\s*)$/
 
 const templateOf = (text: string): string => {
     const start = text.indexOf('<template>')
@@ -122,6 +122,12 @@ describe('the detector', () => {
     it('reads a very long unterminated tag in linear time', () => {
         const started = Date.now()
         textNodes('<template><a' + 'b'.repeat(20000) + '"</template>')
+        expect(Date.now() - started).toBeLessThan(500)
+    })
+
+    it('reads a long run of icon-like words in linear time', () => {
+        const started = Date.now()
+        textNodes('<template><div>' + 'fa-'.repeat(34) + '!</div></template>')
         expect(Date.now() - started).toBeLessThan(500)
     })
 
