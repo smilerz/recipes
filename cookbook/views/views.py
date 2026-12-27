@@ -24,10 +24,10 @@ from django.utils.translation import gettext as _
 from django_scopes import scopes_disabled
 from drf_spectacular.views import SpectacularRedocView, SpectacularSwaggerView
 
-from cookbook.forms import Recipe, User, UserCreateForm
+from cookbook.forms import UserCreateForm
 from cookbook.helper.HelperFunctions import str2bool
 from cookbook.helper.permission_helper import CustomIsGuest, GroupRequiredMixin, has_group_permission, share_link_valid
-from cookbook.models import InviteLink, ShareLink, Space, UserPreference, UserSpace
+from cookbook.models import InviteLink, Recipe, ShareLink, Space, User, UserPreference, UserSpace
 from cookbook.templatetags.theming_tags import get_theming_values
 from cookbook.version_info import VERSION_INFO
 from recipes.settings import PLUGINS, BASE_DIR

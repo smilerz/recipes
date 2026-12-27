@@ -37,7 +37,7 @@ from cookbook.models import (Automation, BookmarkletImport, Comment, CookLog, Cu
                              ExportLog, Food, FoodInheritField, ImportLog, Ingredient, InviteLink,
                              Keyword, MealPlan, MealType, NutritionInformation, Property,
                              PropertyType, Recipe, RecipeBook, RecipeBookEntry, RecipeImage, RecipeImport,
-                             ShareLink, ShoppingListEntry, ShoppingListRecipe, Space,
+                             ShoppingListEntry, ShoppingListRecipe, Space,
                              Step, Storage, Supermarket, SupermarketCategory,
                              SupermarketCategoryRelation, Sync, SyncLog, Unit, UnitConversion,
                              UserFile, UserPreference, UserSpace, ViewLog, ConnectorConfig, SearchPreference, SearchFields, AiLog, AiProvider, ShoppingList,
@@ -402,11 +402,8 @@ class UserFileSerializer(serializers.ModelSerializer):
                 raise ValidationError(_('You have reached your file upload limit.'))
 
     def check_file_type(self, validated_data):
-        print('checking file type')
         if 'file' in validated_data:
-            print('filke present in data')
             if not is_file_type_allowed(validated_data['file'].name, image_only=False):
-                print('is not allowed')
                 raise ValidationError(_('The given file type is not allowed.'))
 
     def check_crop_data(self, validated_data):
@@ -2183,19 +2180,6 @@ class ShoppingListEntryBulkSerializer(serializers.Serializer):
     shopping_lists_remove = serializers.ListField(child=serializers.IntegerField(), required=False)
     shopping_lists_set = serializers.ListField(child=serializers.IntegerField(), required=False)
     shopping_lists_remove_all = serializers.BooleanField(default=False)
-
-
-# TODO deprecate
-class ShoppingListEntryCheckedSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = ShoppingListEntry
-        fields = ('id', 'checked')
-
-
-class ShareLinkSerializer(SpacedModelSerializer):
-    class Meta:
-        model = ShareLink
-        fields = '__all__'
 
 
 def validate_recipe_is_visible(serializer, recipe):
