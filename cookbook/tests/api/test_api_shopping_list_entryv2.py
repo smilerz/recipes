@@ -64,7 +64,8 @@ def test_list_space(sle, u1_s1, u1_s2, space_2):
 
 def test_get_detail(u1_s1, sle):
     r = u1_s1.get(reverse(DETAIL_URL, args={sle[0].id}))
-    assert json.loads(r.content)['id'] == sle[0].id
+    body = json.loads(r.content)
+    assert (body['id'], body['food']['id'], body['checked']) == (sle[0].id, sle[0].food_id, False)
 
 
 @pytest.mark.parametrize("arg", [
@@ -206,24 +207,28 @@ def test_sharing(request, shared, count, sle_2, sle, u1_s1, space_1):
     # confirm shared user sees their list and the list that's shared with them
     assert json.loads(r.content)['count'] == count
 
-    # test shared user can mark complete
+    # a user in the household can mark complete and delete; a user of another space gets a 404 and changes nothing
+    in_household = count == 20
+    unchecked = count
+
     x = shared_client.patch(reverse(DETAIL_URL, args={sle[0].id}),
                             {'checked': True},
                             content_type='application/json')
+    assert x.status_code == (200 if in_household else 404)
     r = json.loads(shared_client.get(reverse(LIST_URL)).content)
     assert r['count'] == count
-    # count unchecked entries
-    if not x.status_code == 404:
-        count = count - 1
-    assert [x['checked'] for x in r['results']].count(False) == count
-    # test shared user can delete
+    if in_household:
+        unchecked -= 1
+    assert [x['checked'] for x in r['results']].count(False) == unchecked
+
     x = shared_client.delete(reverse(DETAIL_URL, args={sle[1].id}))
+    assert x.status_code == (204 if in_household else 404)
     r = json.loads(shared_client.get(reverse(LIST_URL)).content)
+    if in_household:
+        count -= 1
+        unchecked -= 1
     assert r['count'] == count
-    # count unchecked entries
-    if not x.status_code == 404:
-        count = count - 1
-    assert [x['checked'] for x in r['results']].count(False) == count
+    assert [x['checked'] for x in r['results']].count(False) == unchecked
 
 
 def test_list_includes_entries_completed_within_the_users_recent_days(sle, u1_s1):
@@ -265,14 +270,13 @@ def test_list_includes_entries_completed_within_the_users_recent_days(sle, u1_s1
 
 def test_filter_by_food(sle, u1_s1, space_1):
     """Filter shopping list entries by food id."""
+    user = auth.get_user(u1_s1)
     with scopes_disabled():
-        target_food = sle[0].food
-        # count how many entries have this food
-        expected = ShoppingListEntry.objects.filter(food=target_food).count()
+        target_food = FoodFactory(space=space_1)
+        wanted = ShoppingListEntryFactory.create_batch(2, space=space_1, created_by=user, food=target_food)
 
     r = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?food={target_food.id}').content)
-    assert r['count'] == expected
-    assert all(e['food']['id'] == target_food.id for e in r['results'])
+    assert sorted(e['id'] for e in r['results']) == sorted(e.id for e in wanted)
 
 
 def test_filter_by_checked(u1_s1, space_1):
