@@ -38,7 +38,6 @@ paths:
   /api/access-token/:
     get:
       operationId: apiAccessTokenList
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       security:
@@ -54,7 +53,6 @@ paths:
           description: ''
     post:
       operationId: apiAccessTokenCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -81,7 +79,6 @@ paths:
   /api/access-token/{id}/:
     get:
       operationId: apiAccessTokenRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -102,7 +99,6 @@ paths:
           description: ''
     put:
       operationId: apiAccessTokenUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -135,7 +131,6 @@ paths:
           description: ''
     patch:
       operationId: apiAccessTokenPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -167,7 +162,6 @@ paths:
           description: ''
     delete:
       operationId: apiAccessTokenDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -241,7 +235,6 @@ paths:
   /api/ai-log/:
     get:
       operationId: apiAiLogList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -269,7 +262,6 @@ paths:
   /api/ai-log/{id}/:
     get:
       operationId: apiAiLogRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -291,7 +283,6 @@ paths:
   /api/ai-provider/:
     get:
       operationId: apiAiProviderList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -318,7 +309,6 @@ paths:
           description: ''
     post:
       operationId: apiAiProviderCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -345,7 +335,6 @@ paths:
   /api/ai-provider/{id}/:
     get:
       operationId: apiAiProviderRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -366,7 +355,6 @@ paths:
           description: ''
     put:
       operationId: apiAiProviderUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -399,7 +387,6 @@ paths:
           description: ''
     patch:
       operationId: apiAiProviderPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -431,7 +418,6 @@ paths:
           description: ''
     delete:
       operationId: apiAiProviderDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -632,7 +618,6 @@ paths:
   /api/auto-plan/:
     post:
       operationId: apiAutoPlanCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -962,7 +947,6 @@ paths:
   /api/bookmarklet-import/:
     get:
       operationId: apiBookmarkletImportList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -989,7 +973,6 @@ paths:
           description: ''
     post:
       operationId: apiBookmarkletImportCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -1016,7 +999,6 @@ paths:
   /api/bookmarklet-import/{id}/:
     get:
       operationId: apiBookmarkletImportRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -1037,7 +1019,6 @@ paths:
           description: ''
     put:
       operationId: apiBookmarkletImportUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -1070,7 +1051,6 @@ paths:
           description: ''
     patch:
       operationId: apiBookmarkletImportPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -1102,7 +1082,6 @@ paths:
           description: ''
     delete:
       operationId: apiBookmarkletImportDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -1120,7 +1099,6 @@ paths:
   /api/connector-config/:
     get:
       operationId: apiConnectorConfigList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -1147,7 +1125,6 @@ paths:
           description: ''
     post:
       operationId: apiConnectorConfigCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -1174,7 +1151,6 @@ paths:
   /api/connector-config/{id}/:
     get:
       operationId: apiConnectorConfigRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -1195,7 +1171,6 @@ paths:
           description: ''
     put:
       operationId: apiConnectorConfigUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -1228,7 +1203,6 @@ paths:
           description: ''
     patch:
       operationId: apiConnectorConfigPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -1260,7 +1234,6 @@ paths:
           description: ''
     delete:
       operationId: apiConnectorConfigDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -1995,7 +1968,6 @@ paths:
   /api/export-log/:
     get:
       operationId: apiExportLogList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -2022,7 +1994,6 @@ paths:
           description: ''
     post:
       operationId: apiExportLogCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -2049,7 +2020,6 @@ paths:
   /api/export-log/{id}/:
     get:
       operationId: apiExportLogRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -2070,7 +2040,6 @@ paths:
           description: ''
     put:
       operationId: apiExportLogUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -2103,7 +2072,6 @@ paths:
           description: ''
     patch:
       operationId: apiExportLogPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -2135,7 +2103,6 @@ paths:
           description: ''
     delete:
       operationId: apiExportLogDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -2406,7 +2373,6 @@ paths:
   /api/food-inherit-field/:
     get:
       operationId: apiFoodInheritFieldList
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       security:
@@ -2423,7 +2389,6 @@ paths:
   /api/food-inherit-field/{id}/:
     get:
       operationId: apiFoodInheritFieldRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -3145,7 +3110,6 @@ paths:
   /api/group/:
     get:
       operationId: apiGroupList
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       security:
@@ -3162,7 +3126,6 @@ paths:
   /api/group/{id}/:
     get:
       operationId: apiGroupRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -3368,7 +3331,6 @@ paths:
   /api/import-log/:
     get:
       operationId: apiImportLogList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -3395,7 +3357,6 @@ paths:
           description: ''
     post:
       operationId: apiImportLogCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -3422,7 +3383,6 @@ paths:
   /api/import-log/{id}/:
     get:
       operationId: apiImportLogRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -3443,7 +3403,6 @@ paths:
           description: ''
     put:
       operationId: apiImportLogUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -3476,7 +3435,6 @@ paths:
           description: ''
     patch:
       operationId: apiImportLogPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -3508,7 +3466,6 @@ paths:
           description: ''
     delete:
       operationId: apiImportLogDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -3595,7 +3552,8 @@ paths:
   /api/ingredient/:
     get:
       operationId: apiIngredientList
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       parameters:
       - in: query
         name: food
@@ -3632,7 +3590,8 @@ paths:
           description: ''
     post:
       operationId: apiIngredientCreate
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       tags:
       - api
       requestBody:
@@ -3684,7 +3643,8 @@ paths:
   /api/ingredient/{id}/:
     get:
       operationId: apiIngredientRetrieve
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       parameters:
       - in: path
         name: id
@@ -3705,7 +3665,8 @@ paths:
           description: ''
     put:
       operationId: apiIngredientUpdate
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       parameters:
       - in: path
         name: id
@@ -3738,7 +3699,8 @@ paths:
           description: ''
     patch:
       operationId: apiIngredientPartialUpdate
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       parameters:
       - in: path
         name: id
@@ -3770,7 +3732,8 @@ paths:
           description: ''
     delete:
       operationId: apiIngredientDestroy
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       parameters:
       - in: path
         name: id
@@ -3814,7 +3777,6 @@ paths:
   /api/inventory-entry/:
     get:
       operationId: apiInventoryEntryList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: code
@@ -3926,7 +3888,6 @@ paths:
           description: ''
     post:
       operationId: apiInventoryEntryCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -3953,7 +3914,6 @@ paths:
   /api/inventory-entry/{id}/:
     get:
       operationId: apiInventoryEntryRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -3974,7 +3934,6 @@ paths:
           description: ''
     put:
       operationId: apiInventoryEntryUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -4007,7 +3966,6 @@ paths:
           description: ''
     patch:
       operationId: apiInventoryEntryPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -4039,7 +3997,6 @@ paths:
           description: ''
     delete:
       operationId: apiInventoryEntryDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -4358,7 +4315,6 @@ paths:
   /api/inventory-location/:
     get:
       operationId: apiInventoryLocationList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: limit
@@ -4406,7 +4362,6 @@ paths:
           description: ''
     post:
       operationId: apiInventoryLocationCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -4433,7 +4388,6 @@ paths:
   /api/inventory-location/{id}/:
     get:
       operationId: apiInventoryLocationRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -4454,7 +4408,6 @@ paths:
           description: ''
     put:
       operationId: apiInventoryLocationUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -4487,7 +4440,6 @@ paths:
           description: ''
     patch:
       operationId: apiInventoryLocationPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -4519,7 +4471,6 @@ paths:
           description: ''
     delete:
       operationId: apiInventoryLocationDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -4686,7 +4637,6 @@ paths:
   /api/inventory-log/:
     get:
       operationId: apiInventoryLogList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: entry_id
@@ -4724,7 +4674,6 @@ paths:
   /api/inventory-log/{id}/:
     get:
       operationId: apiInventoryLogRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -5525,7 +5474,8 @@ paths:
   /api/meal-plan/:
     get:
       operationId: apiMealPlanList
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       parameters:
       - in: query
         name: from_date
@@ -5587,7 +5537,8 @@ paths:
           description: ''
     post:
       operationId: apiMealPlanCreate
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       tags:
       - api
       requestBody:
@@ -5614,7 +5565,8 @@ paths:
   /api/meal-plan/{id}/:
     get:
       operationId: apiMealPlanRetrieve
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       parameters:
       - in: path
         name: id
@@ -5635,7 +5587,8 @@ paths:
           description: ''
     put:
       operationId: apiMealPlanUpdate
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       parameters:
       - in: path
         name: id
@@ -5668,7 +5621,8 @@ paths:
           description: ''
     patch:
       operationId: apiMealPlanPartialUpdate
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       parameters:
       - in: path
         name: id
@@ -5700,7 +5654,8 @@ paths:
           description: ''
     delete:
       operationId: apiMealPlanDestroy
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       parameters:
       - in: path
         name: id
@@ -5744,7 +5699,8 @@ paths:
   /api/meal-plan/ical/:
     get:
       operationId: apiMealPlanIcalRetrieve
-      description: logs request counts to redis cache total/per user/
+      description: adds the counts of what deleting items would touch, for the delete
+        confirmations
       parameters:
       - in: query
         name: from_date
@@ -6167,7 +6123,6 @@ paths:
   /api/property/:
     get:
       operationId: apiPropertyList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -6194,7 +6149,6 @@ paths:
           description: ''
     post:
       operationId: apiPropertyCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -6221,7 +6175,6 @@ paths:
   /api/property-type/:
     get:
       operationId: apiPropertyTypeList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: category
@@ -6283,7 +6236,6 @@ paths:
           description: ''
     post:
       operationId: apiPropertyTypeCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -6310,7 +6262,6 @@ paths:
   /api/property-type/{id}/:
     get:
       operationId: apiPropertyTypeRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -6331,7 +6282,6 @@ paths:
           description: ''
     put:
       operationId: apiPropertyTypeUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -6364,7 +6314,6 @@ paths:
           description: ''
     patch:
       operationId: apiPropertyTypePartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -6396,7 +6345,6 @@ paths:
           description: ''
     delete:
       operationId: apiPropertyTypeDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -6563,7 +6511,6 @@ paths:
   /api/property/{id}/:
     get:
       operationId: apiPropertyRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -6584,7 +6531,6 @@ paths:
           description: ''
     put:
       operationId: apiPropertyUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -6617,7 +6563,6 @@ paths:
           description: ''
     patch:
       operationId: apiPropertyPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -6649,7 +6594,6 @@ paths:
           description: ''
     delete:
       operationId: apiPropertyDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -6667,7 +6611,6 @@ paths:
   /api/recipe/:
     get:
       operationId: apiRecipeList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: books
@@ -7082,7 +7025,6 @@ paths:
           description: ''
     post:
       operationId: apiRecipeCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -7109,7 +7051,6 @@ paths:
   /api/recipe-book/:
     get:
       operationId: apiRecipeBookList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: limit
@@ -7174,7 +7115,6 @@ paths:
           description: ''
     post:
       operationId: apiRecipeBookCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -7201,7 +7141,6 @@ paths:
   /api/recipe-book-entry/:
     get:
       operationId: apiRecipeBookEntryList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: book
@@ -7244,7 +7183,6 @@ paths:
           description: ''
     post:
       operationId: apiRecipeBookEntryCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -7271,7 +7209,6 @@ paths:
   /api/recipe-book-entry/{id}/:
     get:
       operationId: apiRecipeBookEntryRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7292,7 +7229,6 @@ paths:
           description: ''
     put:
       operationId: apiRecipeBookEntryUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7325,7 +7261,6 @@ paths:
           description: ''
     patch:
       operationId: apiRecipeBookEntryPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7357,7 +7292,6 @@ paths:
           description: ''
     delete:
       operationId: apiRecipeBookEntryDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7375,7 +7309,6 @@ paths:
   /api/recipe-book/{id}/:
     get:
       operationId: apiRecipeBookRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7396,7 +7329,6 @@ paths:
           description: ''
     put:
       operationId: apiRecipeBookUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7429,7 +7361,6 @@ paths:
           description: ''
     patch:
       operationId: apiRecipeBookPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7461,7 +7392,6 @@ paths:
           description: ''
     delete:
       operationId: apiRecipeBookDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7660,7 +7590,6 @@ paths:
   /api/recipe-image/:
     get:
       operationId: apiRecipeImageList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -7687,7 +7616,6 @@ paths:
           description: ''
     post:
       operationId: apiRecipeImageCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -7711,7 +7639,6 @@ paths:
   /api/recipe-image/{id}/:
     get:
       operationId: apiRecipeImageRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7732,7 +7659,6 @@ paths:
           description: ''
     put:
       operationId: apiRecipeImageUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7762,7 +7688,6 @@ paths:
           description: ''
     patch:
       operationId: apiRecipeImagePartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7791,7 +7716,6 @@ paths:
           description: ''
     delete:
       operationId: apiRecipeImageDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7809,7 +7733,6 @@ paths:
   /api/recipe-image/from_url/:
     post:
       operationId: apiRecipeImageFromUrlCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -7830,7 +7753,6 @@ paths:
   /api/recipe-import/:
     get:
       operationId: apiRecipeImportList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -7857,7 +7779,6 @@ paths:
           description: ''
     post:
       operationId: apiRecipeImportCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -7884,7 +7805,6 @@ paths:
   /api/recipe-import/{id}/:
     get:
       operationId: apiRecipeImportRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7905,7 +7825,6 @@ paths:
           description: ''
     put:
       operationId: apiRecipeImportUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7938,7 +7857,6 @@ paths:
           description: ''
     patch:
       operationId: apiRecipeImportPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7970,7 +7888,6 @@ paths:
           description: ''
     delete:
       operationId: apiRecipeImportDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -7988,7 +7905,6 @@ paths:
   /api/recipe-import/{id}/import_recipe/:
     post:
       operationId: apiRecipeImportImportRecipeCreate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -8022,7 +7938,6 @@ paths:
   /api/recipe-import/import_all/:
     post:
       operationId: apiRecipeImportImportAllCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -8049,7 +7964,6 @@ paths:
   /api/recipe/{id}/:
     get:
       operationId: apiRecipeRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -8074,7 +7988,6 @@ paths:
           description: ''
     put:
       operationId: apiRecipeUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -8107,7 +8020,6 @@ paths:
           description: ''
     patch:
       operationId: apiRecipePartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -8139,7 +8051,6 @@ paths:
           description: ''
     delete:
       operationId: apiRecipeDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -8157,7 +8068,6 @@ paths:
   /api/recipe/{id}/aiproperties/:
     post:
       operationId: apiRecipeAipropertiesCreate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -8237,7 +8147,6 @@ paths:
   /api/recipe/{id}/delete_external/:
     patch:
       operationId: apiRecipeDeleteExternalPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -8352,7 +8261,6 @@ paths:
   /api/recipe/{id}/related/:
     get:
       operationId: apiRecipeRelatedList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -8376,7 +8284,6 @@ paths:
   /api/recipe/{id}/shopping/:
     put:
       operationId: apiRecipeShoppingUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -8410,7 +8317,6 @@ paths:
   /api/recipe/batch_update/:
     put:
       operationId: apiRecipeBatchUpdateUpdate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -8463,7 +8369,6 @@ paths:
   /api/recipe/flat/:
     get:
       operationId: apiRecipeFlatList
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       security:
@@ -8508,7 +8413,6 @@ paths:
   /api/search-fields/:
     get:
       operationId: apiSearchFieldsList
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       security:
@@ -8525,7 +8429,6 @@ paths:
   /api/search-fields/{id}/:
     get:
       operationId: apiSearchFieldsRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -8547,7 +8450,6 @@ paths:
   /api/search-preference/:
     get:
       operationId: apiSearchPreferenceList
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       security:
@@ -8564,7 +8466,6 @@ paths:
   /api/search-preference/{user}/:
     get:
       operationId: apiSearchPreferenceRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: user
@@ -8585,7 +8486,6 @@ paths:
           description: ''
     patch:
       operationId: apiSearchPreferencePartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: user
@@ -8652,7 +8552,6 @@ paths:
   /api/shopping-list/:
     get:
       operationId: apiShoppingListList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: limit
@@ -8700,7 +8599,6 @@ paths:
           description: ''
     post:
       operationId: apiShoppingListCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -8954,7 +8852,6 @@ paths:
   /api/shopping-list-recipe/:
     get:
       operationId: apiShoppingListRecipeList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: mealplan
@@ -8986,7 +8883,6 @@ paths:
           description: ''
     post:
       operationId: apiShoppingListRecipeCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -9013,7 +8909,6 @@ paths:
   /api/shopping-list-recipe/{id}/:
     get:
       operationId: apiShoppingListRecipeRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9034,7 +8929,6 @@ paths:
           description: ''
     put:
       operationId: apiShoppingListRecipeUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9067,7 +8961,6 @@ paths:
           description: ''
     patch:
       operationId: apiShoppingListRecipePartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9099,7 +8992,6 @@ paths:
           description: ''
     delete:
       operationId: apiShoppingListRecipeDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9117,7 +9009,6 @@ paths:
   /api/shopping-list-recipe/{id}/bulk_create_entries/:
     post:
       operationId: apiShoppingListRecipeBulkCreateEntriesCreate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9151,7 +9042,6 @@ paths:
   /api/shopping-list/{id}/:
     get:
       operationId: apiShoppingListRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9172,7 +9062,6 @@ paths:
           description: ''
     put:
       operationId: apiShoppingListUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9204,7 +9093,6 @@ paths:
           description: ''
     patch:
       operationId: apiShoppingListPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9236,7 +9124,6 @@ paths:
           description: ''
     delete:
       operationId: apiShoppingListDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9403,7 +9290,6 @@ paths:
   /api/space/:
     get:
       operationId: apiSpaceList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -9430,7 +9316,6 @@ paths:
           description: ''
     post:
       operationId: apiSpaceCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -9456,7 +9341,6 @@ paths:
   /api/space/{id}/:
     get:
       operationId: apiSpaceRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9477,7 +9361,6 @@ paths:
           description: ''
     put:
       operationId: apiSpaceUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9509,7 +9392,6 @@ paths:
           description: ''
     patch:
       operationId: apiSpacePartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9542,7 +9424,6 @@ paths:
   /api/space/current/:
     get:
       operationId: apiSpaceCurrentRetrieve
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       security:
@@ -9557,7 +9438,6 @@ paths:
   /api/step/:
     get:
       operationId: apiStepList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -9596,7 +9476,6 @@ paths:
           description: ''
     post:
       operationId: apiStepCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -9623,7 +9502,6 @@ paths:
   /api/step/{id}/:
     get:
       operationId: apiStepRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9644,7 +9522,6 @@ paths:
           description: ''
     put:
       operationId: apiStepUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9677,7 +9554,6 @@ paths:
           description: ''
     patch:
       operationId: apiStepPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -9709,7 +9585,6 @@ paths:
           description: ''
     delete:
       operationId: apiStepDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10040,7 +9915,6 @@ paths:
   /api/supermarket/:
     get:
       operationId: apiSupermarketList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: limit
@@ -10088,7 +9962,6 @@ paths:
           description: ''
     post:
       operationId: apiSupermarketCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -10115,7 +9988,6 @@ paths:
   /api/supermarket-category/:
     get:
       operationId: apiSupermarketCategoryList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: limit
@@ -10163,7 +10035,6 @@ paths:
           description: ''
     post:
       operationId: apiSupermarketCategoryCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -10190,7 +10061,6 @@ paths:
   /api/supermarket-category-relation/:
     get:
       operationId: apiSupermarketCategoryRelationList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: limit
@@ -10242,7 +10112,6 @@ paths:
           description: ''
     post:
       operationId: apiSupermarketCategoryRelationCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -10269,7 +10138,6 @@ paths:
   /api/supermarket-category-relation/{id}/:
     get:
       operationId: apiSupermarketCategoryRelationRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10291,7 +10159,6 @@ paths:
           description: ''
     put:
       operationId: apiSupermarketCategoryRelationUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10325,7 +10192,6 @@ paths:
           description: ''
     patch:
       operationId: apiSupermarketCategoryRelationPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10358,7 +10224,6 @@ paths:
           description: ''
     delete:
       operationId: apiSupermarketCategoryRelationDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10377,7 +10242,6 @@ paths:
   /api/supermarket-category/{id}/:
     get:
       operationId: apiSupermarketCategoryRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10398,7 +10262,6 @@ paths:
           description: ''
     put:
       operationId: apiSupermarketCategoryUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10431,7 +10294,6 @@ paths:
           description: ''
     patch:
       operationId: apiSupermarketCategoryPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10463,7 +10325,6 @@ paths:
           description: ''
     delete:
       operationId: apiSupermarketCategoryDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10522,7 +10383,6 @@ paths:
   /api/supermarket-category/{id}/merge/{target}/:
     put:
       operationId: apiSupermarketCategoryMergeUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10670,7 +10530,6 @@ paths:
   /api/supermarket/{id}/:
     get:
       operationId: apiSupermarketRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10691,7 +10550,6 @@ paths:
           description: ''
     put:
       operationId: apiSupermarketUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10724,7 +10582,6 @@ paths:
           description: ''
     patch:
       operationId: apiSupermarketPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10756,7 +10613,6 @@ paths:
           description: ''
     delete:
       operationId: apiSupermarketDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -10940,7 +10796,6 @@ paths:
   /api/sync/:
     get:
       operationId: apiSyncList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -10967,7 +10822,6 @@ paths:
           description: ''
     post:
       operationId: apiSyncCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -10994,7 +10848,6 @@ paths:
   /api/sync-log/:
     get:
       operationId: apiSyncLogList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - name: page
         required: false
@@ -11022,7 +10875,6 @@ paths:
   /api/sync-log/{id}/:
     get:
       operationId: apiSyncLogRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -11044,7 +10896,6 @@ paths:
   /api/sync/{id}/:
     get:
       operationId: apiSyncRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -11065,7 +10916,6 @@ paths:
           description: ''
     put:
       operationId: apiSyncUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -11098,7 +10948,6 @@ paths:
           description: ''
     patch:
       operationId: apiSyncPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -11130,7 +10979,6 @@ paths:
           description: ''
     delete:
       operationId: apiSyncDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -11271,7 +11119,6 @@ paths:
   /api/sync/{id}/query_synced_folder/:
     post:
       operationId: apiSyncQuerySyncedFolderCreate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -11441,7 +11288,6 @@ paths:
   /api/unit-conversion/:
     get:
       operationId: apiUnitConversionList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: food_id
@@ -11478,7 +11324,6 @@ paths:
           description: ''
     post:
       operationId: apiUnitConversionCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -11505,7 +11350,6 @@ paths:
   /api/unit-conversion/{id}/:
     get:
       operationId: apiUnitConversionRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -11526,7 +11370,6 @@ paths:
           description: ''
     put:
       operationId: apiUnitConversionUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -11559,7 +11402,6 @@ paths:
           description: ''
     patch:
       operationId: apiUnitConversionPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -11591,7 +11433,6 @@ paths:
           description: ''
     delete:
       operationId: apiUnitConversionDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -11989,7 +11830,6 @@ paths:
   /api/user/:
     get:
       operationId: apiUserList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: filter_list
@@ -12345,7 +12185,6 @@ paths:
   /api/user-preference/:
     get:
       operationId: apiUserPreferenceList
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       security:
@@ -12362,7 +12201,6 @@ paths:
   /api/user-preference/{user}/:
     get:
       operationId: apiUserPreferenceRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: user
@@ -12383,7 +12221,6 @@ paths:
           description: ''
     patch:
       operationId: apiUserPreferencePartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: user
@@ -12416,7 +12253,6 @@ paths:
   /api/user-space/:
     get:
       operationId: apiUserSpaceList
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: query
         name: internal_note
@@ -12448,7 +12284,6 @@ paths:
           description: ''
     post:
       operationId: apiUserSpaceCreate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -12475,7 +12310,6 @@ paths:
   /api/user-space/{id}/:
     get:
       operationId: apiUserSpaceRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -12496,7 +12330,6 @@ paths:
           description: ''
     put:
       operationId: apiUserSpaceUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -12529,7 +12362,6 @@ paths:
           description: ''
     patch:
       operationId: apiUserSpacePartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -12561,7 +12393,6 @@ paths:
           description: ''
     delete:
       operationId: apiUserSpaceDestroy
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -12599,7 +12430,6 @@ paths:
   /api/user-space/batch_update/:
     put:
       operationId: apiUserSpaceBatchUpdateUpdate
-      description: logs request counts to redis cache total/per user/
       tags:
       - api
       requestBody:
@@ -12655,7 +12485,6 @@ paths:
   /api/user/{id}/:
     get:
       operationId: apiUserRetrieve
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id
@@ -12676,7 +12505,6 @@ paths:
           description: ''
     patch:
       operationId: apiUserPartialUpdate
-      description: logs request counts to redis cache total/per user/
       parameters:
       - in: path
         name: id

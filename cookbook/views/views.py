@@ -1,11 +1,9 @@
 import os
 import re
 import subprocess
-from datetime import timedelta
 from io import StringIO
 from uuid import UUID
 
-import redis
 from allauth.utils import build_absolute_uri
 from django.apps import apps
 from django.conf import settings
@@ -27,7 +25,7 @@ from drf_spectacular.views import SpectacularRedocView, SpectacularSwaggerView
 from cookbook.forms import UserCreateForm
 from cookbook.helper.HelperFunctions import str2bool
 from cookbook.helper.permission_helper import CustomIsGuest, GroupRequiredMixin, has_group_permission, share_link_valid
-from cookbook.models import InviteLink, Recipe, ShareLink, Space, User, UserPreference, UserSpace
+from cookbook.models import InviteLink, Recipe, ShareLink, User, UserPreference, UserSpace
 from cookbook.templatetags.theming_tags import get_theming_values
 from cookbook.version_info import VERSION_INFO
 from recipes.settings import PLUGINS, BASE_DIR
@@ -156,47 +154,6 @@ def system(request):
 
     for key in migration_info.keys():
         migration_info[key]['total'] = len(migration_info[key]['unapplied_migrations']) + len(migration_info[key]['applied_migrations'])
-
-    api_stats = None
-    api_space_stats = None
-    # API endpoint logging
-    if settings.REDIS_HOST:
-        r = redis.StrictRedis(
-            host=settings.REDIS_HOST,
-            port=settings.REDIS_PORT,
-            password='',
-            username='',
-            db=settings.REDIS_DATABASES['STATS'],
-        )
-
-        api_stats = [['Endpoint', 'Total']]
-        api_space_stats = [['User', 'Total']]
-        total_stats = ['All', int(r.get('api:request-count'))]
-
-        for i in range(0, 6):
-            d = (timezone.now() - timedelta(days=i)).isoformat()
-            api_stats[0].append(d)
-            api_space_stats[0].append(d)
-            total_stats.append(int(r.get(f'api:request-count:{d}')) if r.get(f'api:request-count:{d}') else 0)
-
-        api_stats.append(total_stats)
-
-        for x in r.zrange('api:endpoint-request-count', 0, -1, withscores=True, desc=True):
-            endpoint = x[0].decode('utf-8')
-            endpoint_stats = [endpoint, x[1]]
-            for i in range(0, 6):
-                d = (timezone.now() - timedelta(days=i)).isoformat()
-                endpoint_stats.append(r.zscore(f'api:endpoint-request-count:{d}', endpoint))
-            api_stats.append(endpoint_stats)
-
-        for x in r.zrange('api:space-request-count', 0, 20, withscores=True, desc=True):
-            s = x[0].decode('utf-8')
-            if space := Space.objects.filter(pk=s).first():
-                space_stats = [space.name, x[1]]
-                for i in range(0, 6):
-                    d = (timezone.now() - timedelta(days=i)).isoformat()
-                    space_stats.append(r.zscore(f'api:space-request-count:{d}', s))
-                api_space_stats.append(space_stats)
 
     cache_response = caches['default'].get('system_view_test_cache_entry', None)
     if not cache_response:

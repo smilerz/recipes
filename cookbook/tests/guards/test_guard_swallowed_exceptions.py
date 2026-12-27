@@ -39,8 +39,6 @@ ALLOWLIST = {
     'cookbook/integration/nextcloud_cookbook.py::NextcloudCookbook.get_recipe_from_file::' + KIND: Allowed(4, LISTED_AS_FOUND),
     'cookbook/integration/paprika.py::Paprika.get_recipe_from_file::' + KIND: Allowed(2, LISTED_AS_FOUND),
     'cookbook/integration/rezeptsuitede.py::Rezeptsuitede.get_recipe_from_file::' + KIND: Allowed(3, LISTED_AS_FOUND),
-    'cookbook/views/api.py::LoggingMixin.initial::' + KIND: Allowed(
-        1, 'request counters written to Redis, where a failure must not fail the request; the roadmap removes LoggingMixin in the backend cleanup (P6a)'),
 }
 
 

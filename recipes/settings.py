@@ -208,9 +208,6 @@ REDIS_HOST = os.getenv('REDIS_HOST', None)
 REDIS_PORT = int(os.getenv('REDIS_PORT', 6379))
 REDIS_USERNAME = os.getenv('REDIS_USERNAME', None)
 REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', None)
-REDIS_DATABASES = {
-    'STATS': 0
-}
 
 MESSAGE_TAGS = {messages.ERROR: 'danger'}
 
