@@ -7,7 +7,7 @@ import ast
 
 from cookbook.tests.guards.framework import Allowed, assert_guard, count_by_scope, scan_files
 
-KIND = 'pass-only broad except'
+KIND = 'pass-only broad except'  # also continue-only and ...-only
 LISTED_AS_FOUND = 'listed as found when this guard was added (2026-12-26), not reviewed one by one; narrow it, log it or let it surface when the function is next changed'
 
 
@@ -18,8 +18,13 @@ def is_broad(handler_type):
     return any(isinstance(n, ast.Name) and n.id in ('Exception', 'BaseException') for n in names)
 
 
+def does_nothing(statement):
+    """pass, continue, `...` or a bare string: a statement that neither handles nor reports the failure"""
+    return isinstance(statement, (ast.Pass, ast.Continue)) or (isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant))
+
+
 def swallows_everything(node):
-    if isinstance(node, ast.ExceptHandler) and is_broad(node.type) and all(isinstance(statement, ast.Pass) for statement in node.body):
+    if isinstance(node, ast.ExceptHandler) and is_broad(node.type) and all(does_nothing(statement) for statement in node.body):
         return KIND
 
 
@@ -56,6 +61,22 @@ def test_detector_finds_a_broad_handler_that_only_passes():
         '        pass\n'
     )
     assert count_by_scope(source, swallows_everything) == {('a', KIND): 3}
+
+
+def test_detector_finds_a_handler_that_only_continues_or_has_an_ellipsis():
+    source = (
+        'def a():\n'
+        '    for i in x:\n'
+        '        try:\n'
+        '            go(i)\n'
+        '        except Exception:\n'
+        '            continue\n'
+        '    try:\n'
+        '        go()\n'
+        '    except Exception:\n'
+        '        ...\n'
+    )
+    assert count_by_scope(source, swallows_everything) == {('a', KIND): 2}
 
 
 def test_detector_ignores_specific_handlers_and_handlers_that_do_something():

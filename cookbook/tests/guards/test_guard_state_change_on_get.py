@@ -11,11 +11,18 @@ from cookbook.tests.guards.framework import Allowed, assert_guard, count_by_scop
 
 KIND = 'writes on GET'
 WRITES = {'save', 'delete', 'create', 'bulk_create', 'bulk_update', 'update', 'get_or_create', 'update_or_create'}
+# add, set, remove and clear change a many-to-many relation when called on a related manager (recipe.keywords.add(...))
+RELATION_WRITES = {'add', 'set', 'remove', 'clear'}
 METHOD_DECORATORS = {'require_POST', 'require_http_methods', 'require_GET', 'api_view', 'action'}
 
 
+def is_relation_write(call):
+    return call.func.attr in RELATION_WRITES and isinstance(call.func.value, ast.Attribute) and call.func.value.attr not in ('session', 'cache')
+
+
 def calls_a_write(function):
-    return any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in WRITES for n in ast.walk(function))
+    calls = [n for n in ast.walk(function) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)]
+    return any(c.func.attr in WRITES or is_relation_write(c) for c in calls)
 
 
 def checks_the_method(function):
@@ -31,7 +38,7 @@ def decorated_with_a_method_limit(function):
 
 
 def writes_on_get(node):
-    if not isinstance(node, ast.FunctionDef) or not calls_a_write(node):
+    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or not calls_a_write(node):
         return None
     arguments = [a.arg for a in node.args.args]
     if node.name == 'get' and arguments[:1] == ['self']:
@@ -62,6 +69,11 @@ def test_detector_finds_a_function_view_that_writes_without_checking_the_method(
 def test_detector_finds_a_class_based_get_that_writes():
     source = 'class V:\n    def get(self, request):\n        obj.save()\n    def post(self, request):\n        obj.save()\n'
     assert count_by_scope(source, writes_on_get) == {('V.get', KIND): 1}
+
+
+def test_detector_finds_an_async_view_and_a_many_to_many_write():
+    source = 'async def view(request):\n    await thing.asave()\n    obj.save()\n\ndef relate(request):\n    recipe.keywords.add(keyword)\n'
+    assert count_by_scope(source, writes_on_get) == {('view', KIND): 1, ('relate', KIND): 1}
 
 
 def test_detector_ignores_views_that_check_or_limit_the_method_and_views_that_do_not_write():

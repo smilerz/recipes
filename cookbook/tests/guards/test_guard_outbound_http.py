@@ -27,8 +27,9 @@ def imports_http_client(node):
             if client_of(alias.name):
                 return 'import ' + client_of(alias.name)
     if isinstance(node, ast.ImportFrom) and node.module:
-        if node.module == 'urllib' and any(a.name == 'request' for a in node.names):
-            return 'import urllib.request'
+        for alias in node.names:  # from urllib import request, from http import client
+            if client_of(f'{node.module}.{alias.name}'):
+                return 'import ' + client_of(f'{node.module}.{alias.name}')
         if client_of(node.module):
             return 'import ' + client_of(node.module)
 
@@ -62,6 +63,7 @@ def test_detector_finds_each_way_of_importing_a_client():
         'from litellm import completion\n'
         'def f():\n'
         '    import http.client\n'
+        '    from http import client\n'
     )
     assert count_by_scope(source, imports_http_client) == {
         ('<module>', 'import requests'): 3,
@@ -69,7 +71,7 @@ def test_detector_finds_each_way_of_importing_a_client():
         ('<module>', 'import aiohttp'): 1,
         ('<module>', 'import httpx'): 1,
         ('<module>', 'import litellm'): 1,
-        ('f', 'import http.client'): 1,
+        ('f', 'import http.client'): 2,
     }
 
 
