@@ -6,7 +6,7 @@ from django.contrib import auth
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import Step, ViewLog
+from cookbook.models import ExportLog, Step, ViewLog
 from cookbook.tests.factories import RecipeFactory
 
 SECRET = 'EXTRAS-PRIVATE-SECRET-NAME'
@@ -79,12 +79,21 @@ def test_related_recipes_two_levels_deep_include_the_sub_recipe_of_a_sub_recipe(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('payload', [{'type': 'default'}, {'type': 'default', 'all': True}, {'type': 'default', 'recipes': []}])
-def test_app_export_with_omitted_keys_is_not_a_server_error(u1_s1, payload):
+@pytest.mark.parametrize('payload, exports_the_recipe', [
+    ({'type': 'default'}, False),
+    ({'type': 'default', 'all': True}, True),
+    ({'type': 'default', 'recipes': []}, False),
+])
+def test_app_export_with_omitted_keys_starts_an_export_of_the_right_recipes(u1_s1, recipe_1_s1, payload, exports_the_recipe):
     integration = mock.Mock()
-    with mock.patch('cookbook.views.api.get_integration', return_value=integration), mock.patch('cookbook.views.api.threading.Thread'):
+    with mock.patch('cookbook.views.api.get_integration', return_value=integration), mock.patch('cookbook.views.api.threading.Thread') as thread:
         r = u1_s1.post(reverse('api_export'), payload, content_type='application/json')
-    assert r.status_code < 500, r.content[:200]
+    assert r.status_code == 200, r.content[:200]
+    assert thread.call_args.kwargs['target'] == integration.do_export
+    recipes, export_log = thread.call_args.kwargs['args']
+    with scopes_disabled():
+        assert [recipe.id for recipe in recipes] == ([recipe_1_s1.id] if exports_the_recipe else [])
+        assert ExportLog.objects.filter(pk=export_log.pk, type='default').exists()
 
 
 @pytest.mark.django_db
