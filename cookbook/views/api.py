@@ -21,7 +21,6 @@ import litellm
 from allauth.mfa.models import Authenticator
 from allauth.mfa.utils import is_mfa_enabled
 from django.conf import settings as django_settings
-import redis
 import requests
 from django.contrib import messages
 from django.contrib.admin.utils import NestedObjects
@@ -139,49 +138,6 @@ from recipes.settings import DRF_THROTTLE_RECIPE_URL_IMPORT, FDC_API_KEY, AI_RAT
 
 DateExample = OpenApiExample('Date Format', value='1972-12-05', request_only=True)
 BeforeDateExample = OpenApiExample('Before Date Format', value='-1972-12-05', request_only=True)
-
-
-class LoggingMixin(object):
-    """
-    logs request counts to redis cache total/per user/
-    """
-
-    def initial(self, request, *args, **kwargs):
-        super(LoggingMixin, self).initial(request, *args, **kwargs)
-
-        if settings.REDIS_HOST:
-            try:
-                d = timezone.now().isoformat()
-                space = request.space
-                endpoint = request.resolver_match.url_name
-
-                r = redis.StrictRedis(
-                    host=settings.REDIS_HOST,
-                    port=settings.REDIS_PORT,
-                    username=settings.REDIS_USERNAME,
-                    password=settings.REDIS_PASSWORD,
-                    db=settings.REDIS_DATABASES['STATS'],
-                )
-
-                pipe = r.pipeline()
-
-                # Global and daily tallies for all URLs.
-                pipe.incr('api:request-count')
-                pipe.incr(f'api:request-count:{d}')
-
-                # Use a sorted set to store the user stats, with the score representing
-                # the number of queries the user made total or on a given day.
-                pipe.zincrby('api:space-request-count', 1, space.pk)
-                pipe.zincrby(f'api:space-request-count:{d}', 1, space.pk)
-
-                # Use a sorted set to store all the endpoints with score representing
-                # the number of queries the endpoint received total or on a given day.
-                pipe.zincrby('api:endpoint-request-count', 1, endpoint)
-                pipe.zincrby(f'api:endpoint-request-count:{d}', 1, endpoint)
-
-                pipe.execute()
-            except Exception:
-                pass
 
 
 class OrderingMixin:
@@ -782,7 +738,7 @@ class ProtectedDestroyMixin:
 @extend_schema_view(list=extend_schema(parameters=[
     OpenApiParameter(name='filter_list', description='User IDs, repeat for multiple', type=str, many=True),
 ]))
-class UserViewSet(LoggingMixin, viewsets.ModelViewSet):
+class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects
     serializer_class = UserSerializer
     permission_classes = [CustomUserPermission & CustomTokenHasReadWriteScope]
@@ -808,7 +764,7 @@ class UserViewSet(LoggingMixin, viewsets.ModelViewSet):
         return queryset
 
 
-class GroupViewSet(LoggingMixin, viewsets.ModelViewSet):
+class GroupViewSet(viewsets.ModelViewSet):
     queryset = Group.objects.all()
     serializer_class = GroupSerializer
     permission_classes = [CustomIsGuest & IsReadOnlyDRF & CustomTokenHasReadWriteScope]
@@ -816,7 +772,7 @@ class GroupViewSet(LoggingMixin, viewsets.ModelViewSet):
     http_method_names = ['get', ]
 
 
-class SpaceViewSet(LoggingMixin, viewsets.ModelViewSet):
+class SpaceViewSet(viewsets.ModelViewSet):
     queryset = Space.objects
     serializer_class = SpaceSerializer
     permission_classes = [((IsReadOnlyDRF | IsCreateDRF) & CustomIsGuest & CustomTokenHasReadWriteScope) | CustomIsOwner & CustomIsAdmin & CustomTokenHasReadWriteScope]
@@ -835,7 +791,7 @@ class SpaceViewSet(LoggingMixin, viewsets.ModelViewSet):
 
 
 # destroy() 403s (not 500s) when a protected FK — InventoryLocation/UserSpace.household — blocks deletion
-class HouseholdViewSet(ProtectedDestroyMixin, LoggingMixin, viewsets.ModelViewSet):
+class HouseholdViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
     queryset = Household.objects
     serializer_class = HouseholdSerializer
     # Owner-only for writes (household management); any 'user'-tier+ space member can
@@ -852,7 +808,7 @@ class HouseholdViewSet(ProtectedDestroyMixin, LoggingMixin, viewsets.ModelViewSe
 @extend_schema_view(list=extend_schema(parameters=[
     OpenApiParameter(name='internal_note', description='text field to store information about the invite link', type=str),
 ]))
-class UserSpaceViewSet(LoggingMixin, viewsets.ModelViewSet):
+class UserSpaceViewSet(viewsets.ModelViewSet):
     queryset = UserSpace.objects
     serializer_class = UserSpaceSerializer
     permission_classes = [(CustomIsSpaceOwner | (IsReadOnlyDRF & CustomIsUser) | CustomIsOwnerReadOnly | CustomIsOwnerDestroyOnly) & CustomTokenHasReadWriteScope]
@@ -940,7 +896,7 @@ class UserSpaceViewSet(LoggingMixin, viewsets.ModelViewSet):
         return Response(serializer.errors, 400)
 
 
-class UserPreferenceViewSet(LoggingMixin, viewsets.ModelViewSet):
+class UserPreferenceViewSet(viewsets.ModelViewSet):
     queryset = UserPreference.objects
     serializer_class = UserPreferenceSerializer
     permission_classes = [CustomIsOwner & CustomTokenHasReadWriteScope]
@@ -952,7 +908,7 @@ class UserPreferenceViewSet(LoggingMixin, viewsets.ModelViewSet):
             return self.queryset.filter(user=self.request.user)
 
 
-class SearchFieldsViewSet(LoggingMixin, viewsets.ReadOnlyModelViewSet):
+class SearchFieldsViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = SearchFields.objects
     serializer_class = SearchFieldsSerializer
     permission_classes = [CustomIsGuest & CustomTokenHasReadWriteScope]
@@ -963,7 +919,7 @@ class SearchFieldsViewSet(LoggingMixin, viewsets.ReadOnlyModelViewSet):
             return self.queryset
 
 
-class SearchPreferenceViewSet(LoggingMixin, viewsets.ModelViewSet):
+class SearchPreferenceViewSet(viewsets.ModelViewSet):
     queryset = SearchPreference.objects
     serializer_class = SearchPreferenceSerializer
     permission_classes = [CustomIsOwner & CustomTokenHasReadWriteScope]
@@ -975,7 +931,7 @@ class SearchPreferenceViewSet(LoggingMixin, viewsets.ModelViewSet):
             return self.queryset.filter(user=self.request.user)
 
 
-class AiProviderViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing):
+class AiProviderViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
     queryset = AiProvider.objects
     serializer_class = AiProviderSerializer
     permission_classes = [CustomAiProviderPermission & CustomTokenHasReadWriteScope]
@@ -987,7 +943,7 @@ class AiProviderViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixin
             return self.queryset.filter(Q(space=self.request.space) | Q(space__isnull=True))
 
 
-class AiLogViewSet(LoggingMixin, viewsets.ModelViewSet):
+class AiLogViewSet(viewsets.ModelViewSet):
     queryset = AiLog.objects
     serializer_class = AiLogSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
@@ -999,7 +955,7 @@ class AiLogViewSet(LoggingMixin, viewsets.ModelViewSet):
 
 
 # destroy() 403s (not 500s) when a protected FK — Sync/Recipe/RecipeImport.storage — blocks deletion
-class StorageViewSet(ProtectedDestroyMixin, LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing):
+class StorageViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet, DeleteRelationMixing):
     queryset = Storage.objects
     serializer_class = StorageSerializer
     permission_classes = [CustomIsAdmin & CustomTokenHasReadWriteScope]
@@ -1009,7 +965,7 @@ class StorageViewSet(ProtectedDestroyMixin, LoggingMixin, viewsets.ModelViewSet,
         return self.queryset.filter(space=self.request.space)
 
 
-class InventoryLocationViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMixing):
+class InventoryLocationViewSet(FuzzyFilterMixin, DeleteRelationMixing):
     queryset = InventoryLocation.objects
     model = InventoryLocation
     serializer_class = InventoryLocationSerializer
@@ -1039,7 +995,7 @@ class InventoryLocationViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMix
     OpenApiParameter(name='pantry_ordering', description=_('Order as the pantry page shows entries: expired, expiring soon, then the rest, each by this column.'),
                      type=str, enum=['default', 'name', '-name', 'amount', '-amount', 'location', '-location', 'expires', '-expires']),
 ]))
-class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing):
+class InventoryEntryViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
     queryset = InventoryEntry.objects
     # the pantry page's "expiring soon" group, as utils/pantry_utils.ts EXPIRING_SOON_DAYS
     PANTRY_EXPIRING_SOON_DAYS = 5
@@ -1332,7 +1288,7 @@ class InventoryEntryViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationM
     OpenApiParameter(name='food_id', description=_('Returns all entries with the given food id'), type=int),
     OpenApiParameter(name='entry_id', description=_('Returns all entries with the given entry id'), type=int),
 ]))
-class InventoryLogViewSet(LoggingMixin, viewsets.ReadOnlyModelViewSet):
+class InventoryLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = InventoryLog.objects
     serializer_class = InventoryLogSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
@@ -1350,7 +1306,7 @@ class InventoryLogViewSet(LoggingMixin, viewsets.ReadOnlyModelViewSet):
         return queryset.order_by('-created_at')
 
 
-class SyncViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing):
+class SyncViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
     queryset = Sync.objects
     serializer_class = SyncSerializer
     permission_classes = [CustomIsAdmin & CustomTokenHasReadWriteScope]
@@ -1375,7 +1331,7 @@ class SyncViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing):
         return Response(SyncLogSerializer(sync_log, many=False, context={'request': self.request}).data)
 
 
-class SyncLogViewSet(LoggingMixin, viewsets.ReadOnlyModelViewSet):
+class SyncLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = SyncLog.objects
     serializer_class = SyncLogSerializer
     permission_classes = [CustomIsAdmin & CustomTokenHasReadWriteScope]
@@ -1385,7 +1341,7 @@ class SyncLogViewSet(LoggingMixin, viewsets.ReadOnlyModelViewSet):
         return self.queryset.filter(sync__space=self.request.space)
 
 
-class RecipeImportViewSet(LoggingMixin, viewsets.ModelViewSet):
+class RecipeImportViewSet(viewsets.ModelViewSet):
     queryset = RecipeImport.objects
     serializer_class = RecipeImportSerializer
     permission_classes = [CustomIsAdmin & CustomTokenHasReadWriteScope]
@@ -1411,7 +1367,7 @@ class RecipeImportViewSet(LoggingMixin, viewsets.ModelViewSet):
         return Response({'msg': 'ok'}, status=status.HTTP_200_OK)
 
 
-class ConnectorConfigViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing):
+class ConnectorConfigViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
     queryset = ConnectorConfig.objects
     serializer_class = ConnectorConfigSerializer
     permission_classes = [CustomIsAdmin & CustomTokenHasReadWriteScope]
@@ -1421,7 +1377,7 @@ class ConnectorConfigViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelation
         return self.queryset.filter(space=self.request.space)
 
 
-class SupermarketViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMixing):
+class SupermarketViewSet(FuzzyFilterMixin, DeleteRelationMixing):
     queryset = Supermarket.objects
     model = Supermarket
     serializer_class = SupermarketSerializer
@@ -1430,7 +1386,7 @@ class SupermarketViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMixing):
 
 
 # TODO does supermarket category have settings to support fuzzy filtering and/or merge?
-class SupermarketCategoryViewSet(LoggingMixin, FuzzyFilterMixin, MergeMixin, DeleteRelationMixing):
+class SupermarketCategoryViewSet(FuzzyFilterMixin, MergeMixin, DeleteRelationMixing):
     queryset = SupermarketCategory.objects
     model = SupermarketCategory
     serializer_class = SupermarketCategorySerializer
@@ -1442,7 +1398,7 @@ class SupermarketCategoryViewSet(LoggingMixin, FuzzyFilterMixin, MergeMixin, Del
         return super().get_queryset()
 
 
-class SupermarketCategoryRelationViewSet(LoggingMixin, StandardFilterModelViewSet):
+class SupermarketCategoryRelationViewSet(StandardFilterModelViewSet):
     queryset = SupermarketCategoryRelation.objects
     serializer_class = SupermarketCategoryRelationSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
@@ -1462,7 +1418,7 @@ class SupermarketCategoryRelationViewSet(LoggingMixin, StandardFilterModelViewSe
         ],
     ),
 )
-class KeywordViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixing):
+class KeywordViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
     queryset = Keyword.objects
     model = Keyword
     serializer_class = KeywordSerializer
@@ -1497,7 +1453,7 @@ class KeywordViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixin
         ],
     ),
 )
-class UnitViewSet(OrderingMixin, LoggingMixin, MergeMixin, FuzzyFilterMixin, DeleteRelationMixing):
+class UnitViewSet(OrderingMixin, MergeMixin, FuzzyFilterMixin, DeleteRelationMixing):
     queryset = Unit.objects
     model = Unit
     serializer_class = UnitSerializer
@@ -1521,7 +1477,7 @@ class UnitViewSet(OrderingMixin, LoggingMixin, MergeMixin, FuzzyFilterMixin, Del
         return Response({k: v or 0 for k, v in agg.items()})
 
 
-class FoodInheritFieldViewSet(LoggingMixin, viewsets.ReadOnlyModelViewSet):
+class FoodInheritFieldViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = FoodInheritField.objects
     serializer_class = FoodInheritFieldSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
@@ -1553,7 +1509,7 @@ class FoodInheritFieldViewSet(LoggingMixin, viewsets.ReadOnlyModelViewSet):
     OpenApiParameter(name='expired', description='Filter foods that have (true) / do not have (false) expired inventory.', type=bool),
     OpenApiParameter(name='expiring_soon', description='Filter foods with inventory expiring within this many days.', type=int),
 ]))
-class FoodViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixing):
+class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
     queryset = Food.objects
     model = Food
     serializer_class = FoodSerializer
@@ -2137,7 +2093,7 @@ class FoodViewSet(OrderingMixin, LoggingMixin, TreeMixin, DeleteRelationMixing):
     OpenApiParameter(name='order_direction', description='Order ascending or descending', type=str,
                      enum=['asc', 'desc']),
 ]))
-class RecipeBookViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMixing):
+class RecipeBookViewSet(FuzzyFilterMixin, DeleteRelationMixing):
     queryset = RecipeBook.objects
     model = RecipeBook
     serializer_class = RecipeBookSerializer
@@ -2191,7 +2147,7 @@ class MakenowBadgeMixin:
     OpenApiParameter(name='book', description='id of book - only return recipes in that book', type=int),
     OpenApiParameter(name='makenow_badge', description=_('Tell for every recipe of the page whether it can be made with the food the household has (makenow). [''true''/''<b>false</b>'']'), type=bool),
 ]))
-class RecipeBookEntryViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet):
+class RecipeBookEntryViewSet(MakenowBadgeMixin, viewsets.ModelViewSet):
     queryset = RecipeBookEntry.objects
     serializer_class = RecipeBookEntrySerializer
     permission_classes = [(CustomIsOwner | (CustomIsShared & IsReadOnlyDRF)) & CustomTokenHasReadWriteScope]
@@ -2251,7 +2207,7 @@ MealPlanViewQueryParameters = [
 
 
 @extend_schema_view(list=extend_schema(parameters=MealPlanViewQueryParameters))
-class MealPlanViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
+class MealPlanViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
     queryset = MealPlan.objects
     serializer_class = MealPlanSerializer
     permission_classes = [(CustomIsOwner | CustomIsHousehold) & CustomTokenHasReadWriteScope]
@@ -2325,7 +2281,7 @@ class MealPlanViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
         return meal_plans_to_ical(self.get_queryset(), f'meal_plan_{from_date}-{to_date}.ics')
 
 
-class AutoPlanViewSet(LoggingMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
+class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
     serializer_class = AutoMealPlanSerializer
     # guests plan their own meals like on the meal plan endpoint; what is missing is the token scope check
     permission_classes = [CustomIsGuest & CustomTokenHasReadWriteScope]
@@ -2404,7 +2360,7 @@ class AutoPlanViewSet(LoggingMixin, mixins.CreateModelMixin, viewsets.GenericVie
         return Response(serializer.errors, 400)
 
 
-class MealTypeViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing):
+class MealTypeViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
     """
     returns list of meal types created by the
     requesting user ordered by the order field.
@@ -2424,7 +2380,7 @@ class MealTypeViewSet(LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing)
     OpenApiParameter(name='food', description='ID of food to filter for', type=int),
     OpenApiParameter(name='unit', description='ID of unit to filter for', type=int),
 ]))
-class IngredientViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet):
+class IngredientViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
     queryset = Ingredient.objects
     serializer_class = IngredientSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
@@ -2472,7 +2428,7 @@ class IngredientViewSet(LoggingMixin, DeleteSummaryMixin, viewsets.ModelViewSet)
                      type=int, many=True),
     OpenApiParameter(name='query', description=_('Query string matched (fuzzy) against object name.'), type=str),
 ]))
-class StepViewSet(LoggingMixin, viewsets.ModelViewSet):
+class StepViewSet(viewsets.ModelViewSet):
     queryset = Step.objects
     serializer_class = StepSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
@@ -2587,7 +2543,7 @@ class RecipePagination(PageNumberPagination):
     OpenApiParameter(name='include_children', description=_('Include child keywords and foods in search results. [''<b>true</b>''/''false'']'), type=bool),
     OpenApiParameter(name='makenow_badge', description=_('Tell for every recipe of the page whether it can be made with the food the household has (makenow). [''true''/''<b>false</b>'']'), type=bool),
 ]))
-class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, DeleteRelationMixing):
+class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixing):
     queryset = Recipe.objects
     serializer_class = RecipeSerializer
     # TODO split read and write permission for meal plan guest
@@ -3032,7 +2988,7 @@ class RecipeViewSet(MakenowBadgeMixin, LoggingMixin, viewsets.ModelViewSet, Dele
 @extend_schema_view(list=extend_schema(
     parameters=[OpenApiParameter(name='food_id', description='ID of food to filter for', type=int),
                 OpenApiParameter(name='query', description='query that looks into food, base unit or converted unit by name', type=str), ]))
-class UnitConversionViewSet(LoggingMixin, viewsets.ModelViewSet):
+class UnitConversionViewSet(viewsets.ModelViewSet):
     queryset = UnitConversion.objects
     serializer_class = UnitConversionSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
@@ -3059,7 +3015,7 @@ class UnitConversionViewSet(LoggingMixin, viewsets.ModelViewSet):
         enum=[m[0] for m in PropertyType.CHOICES])
     ]
 ))
-class PropertyTypeViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMixing):
+class PropertyTypeViewSet(FuzzyFilterMixin, DeleteRelationMixing):
     queryset = PropertyType.objects
     model = PropertyType
     serializer_class = PropertyTypeSerializer
@@ -3078,7 +3034,7 @@ class PropertyTypeViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMixing):
         return super().get_queryset()
 
 
-class PropertyViewSet(LoggingMixin, viewsets.ModelViewSet):
+class PropertyViewSet(viewsets.ModelViewSet):
     queryset = Property.objects
     serializer_class = PropertySerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
@@ -3091,7 +3047,7 @@ class PropertyViewSet(LoggingMixin, viewsets.ModelViewSet):
 @extend_schema_view(list=extend_schema(parameters=[
     OpenApiParameter(name='mealplan', description=_('Returns only entries associated with the given mealplan id'), type=int)
 ]))
-class ShoppingListRecipeViewSet(LoggingMixin, viewsets.ModelViewSet):
+class ShoppingListRecipeViewSet(viewsets.ModelViewSet):
     queryset = ShoppingListRecipe.objects
     serializer_class = ShoppingListRecipeSerializer
     permission_classes = [(CustomIsOwner | CustomIsShared) & CustomTokenHasReadWriteScope]
@@ -3163,7 +3119,7 @@ class ShoppingListRecipeViewSet(LoggingMixin, viewsets.ModelViewSet):
             return Response(serializer.errors, 400)
 
 
-class ShoppingListViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMixing):
+class ShoppingListViewSet(FuzzyFilterMixin, DeleteRelationMixing):
     queryset = ShoppingList.objects
     model = ShoppingList
     serializer_class = ShoppingListSerializer
@@ -3182,7 +3138,7 @@ class ShoppingListViewSet(LoggingMixin, FuzzyFilterMixin, DeleteRelationMixing):
         ]
     )
 )
-class ShoppingListEntryViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
+class ShoppingListEntryViewSet(OrderingMixin, viewsets.ModelViewSet):
     """
     individual entries of a shopping list
     automatically filtered to only contain unchecked items that are not older than the shopping recent days setting to not bloat endpoint
@@ -3324,7 +3280,7 @@ class ShoppingListEntryViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSe
         description='Order results by field. Allowed: created_at, -created_at, recipe__name, -recipe__name. Ignored when query is active.'
     ),
 ]))
-class ViewLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
+class ViewLogViewSet(OrderingMixin, viewsets.ModelViewSet):
     queryset = ViewLog.objects
     serializer_class = ViewLogSerializer
     permission_classes = [CustomIsOwner & CustomTokenHasReadWriteScope]
@@ -3356,7 +3312,7 @@ class ViewLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
         description='Order results by field. Allowed: created_at, -created_at, rating, -rating, recipe__name, -recipe__name. Ignored when query is active.'
     ),
 ]))
-class CookLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
+class CookLogViewSet(OrderingMixin, viewsets.ModelViewSet):
     queryset = CookLog.objects
     serializer_class = CookLogSerializer
     # everyone in the space can read the log, only its author or a space admin can change or delete an entry
@@ -3392,7 +3348,7 @@ class CookLogViewSet(OrderingMixin, LoggingMixin, viewsets.ModelViewSet):
         return self._apply_ordering(self.queryset.filter(space=self.request.space))
 
 
-class ImportLogViewSet(LoggingMixin, viewsets.ModelViewSet):
+class ImportLogViewSet(viewsets.ModelViewSet):
     queryset = ImportLog.objects
     serializer_class = ImportLogSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
@@ -3406,7 +3362,7 @@ class ImportLogViewSet(LoggingMixin, viewsets.ModelViewSet):
         return queryset.filter(created_by=self.request.user)
 
 
-class ExportLogViewSet(LoggingMixin, viewsets.ModelViewSet):
+class ExportLogViewSet(viewsets.ModelViewSet):
     queryset = ExportLog.objects
     serializer_class = ExportLogSerializer
     permission_classes = [CustomIsOwner & CustomTokenHasReadWriteScope]
@@ -3416,7 +3372,7 @@ class ExportLogViewSet(LoggingMixin, viewsets.ModelViewSet):
         return self.queryset.filter(space=self.request.space, created_by=self.request.user)
 
 
-class BookmarkletImportViewSet(LoggingMixin, viewsets.ModelViewSet):
+class BookmarkletImportViewSet(viewsets.ModelViewSet):
     queryset = BookmarkletImport.objects
     serializer_class = BookmarkletImportSerializer
     permission_classes = [CustomIsOwner & CustomTokenHasScope]
@@ -3440,7 +3396,7 @@ class BookmarkletImportViewSet(LoggingMixin, viewsets.ModelViewSet):
     ),
 ]))
 # destroy() 403s (not 500s) when a protected FK — e.g. Step.file — blocks deletion
-class UserFileViewSet(ProtectedDestroyMixin, OrderingMixin, LoggingMixin, FuzzyFilterMixin, DeleteRelationMixing):
+class UserFileViewSet(ProtectedDestroyMixin, OrderingMixin, FuzzyFilterMixin, DeleteRelationMixing):
     queryset = UserFile.objects
     model = UserFile
     serializer_class = UserFileSerializer
@@ -3458,7 +3414,7 @@ class UserFileViewSet(ProtectedDestroyMixin, OrderingMixin, LoggingMixin, FuzzyF
         return self._apply_ordering(super().get_queryset())
 
 
-class RecipeImageViewSet(LoggingMixin, viewsets.ModelViewSet):
+class RecipeImageViewSet(viewsets.ModelViewSet):
     queryset = RecipeImage.objects
     serializer_class = RecipeImageSerializer
     permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
@@ -3554,7 +3510,7 @@ class RecipeImageViewSet(LoggingMixin, viewsets.ModelViewSet):
         description='Order results by field. Allowed: name, -name, type, -type, order, -order. Ignored when query is active.'
     ),
 ]))
-class AutomationViewSet(OrderingMixin, LoggingMixin, FuzzyFilterMixin):
+class AutomationViewSet(OrderingMixin, FuzzyFilterMixin):
     queryset = Automation.objects
     model = Automation
     serializer_class = AutomationSerializer
@@ -3584,7 +3540,7 @@ class AutomationViewSet(OrderingMixin, LoggingMixin, FuzzyFilterMixin):
     OpenApiParameter(name='internal_note', description=_('Text field to store data that gets carried over to the UserSpace created from the InviteLink'), type=str),
     OpenApiParameter(name='unused', description=_('Only return InviteLinks that have not been used yet.'), type=bool),
 ]))
-class InviteLinkViewSet(ProtectedDestroyMixin, LoggingMixin, StandardFilterModelViewSet):
+class InviteLinkViewSet(ProtectedDestroyMixin, StandardFilterModelViewSet):
     queryset = InviteLink.objects
     serializer_class = InviteLinkSerializer
     permission_classes = [CustomIsSpaceOwner & CustomIsAdmin & CustomTokenHasReadWriteScope]
@@ -3620,7 +3576,7 @@ class InviteLinkViewSet(ProtectedDestroyMixin, LoggingMixin, StandardFilterModel
         description='Order results by field. Allowed: name, -name, type, -type, created_at, -created_at. Ignored when query is active.'
     ),
 ]))
-class CustomFilterViewSet(OrderingMixin, LoggingMixin, FuzzyFilterMixin):
+class CustomFilterViewSet(OrderingMixin, FuzzyFilterMixin):
     queryset = CustomFilter.objects
     model = CustomFilter
     serializer_class = CustomFilterSerializer
@@ -3639,7 +3595,7 @@ class CustomFilterViewSet(OrderingMixin, LoggingMixin, FuzzyFilterMixin):
         return self._apply_ordering(super().get_queryset())
 
 
-class AccessTokenViewSet(LoggingMixin, viewsets.ModelViewSet):
+class AccessTokenViewSet(viewsets.ModelViewSet):
     queryset = AccessToken.objects
     serializer_class = AccessTokenSerializer
     permission_classes = [CustomIsOwner & CustomTokenHasReadWriteScope]
