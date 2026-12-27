@@ -183,14 +183,14 @@ def test_shopping_recipe_mixed_authors(u1_s1, u2_s1, space_1):
         recipe1.steps.add(StepFactory(step_recipe=recipe3, ingredients__count=0, space=space))
         recipe1.save()
 
-        u1_s1.put(reverse(SHOPPING_RECIPE_URL, args={recipe1.id}))
+        assert u1_s1.put(reverse(SHOPPING_RECIPE_URL, args={recipe1.id})).status_code == 200
         assert json.loads(u1_s1.get(reverse(SHOPPING_LIST_URL)).content)['count'] == 29
         assert json.loads(u2_s1.get(reverse(SHOPPING_LIST_URL)).content)['count'] == 0
 
 
 @pytest.mark.parametrize("recipe", [{'steps__ingredients__header': 1}], indirect=['recipe'])
 def test_shopping_with_header_ingredient(u1_s1, recipe):
-    u1_s1.put(reverse(SHOPPING_RECIPE_URL, args={recipe.id}))
+    assert u1_s1.put(reverse(SHOPPING_RECIPE_URL, args={recipe.id})).status_code == 200
     assert json.loads(u1_s1.get(reverse(SHOPPING_LIST_URL)).content)['count'] == 10
     assert json.loads(u1_s1.get(reverse('api:ingredient-list')).content)['count'] == 11
 

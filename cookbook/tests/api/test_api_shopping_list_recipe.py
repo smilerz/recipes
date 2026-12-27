@@ -3,6 +3,7 @@ import json
 import pytest
 from django.contrib import auth
 from django.urls import reverse
+from django_scopes import scopes_disabled
 
 from cookbook.models import ShoppingListEntry, ShoppingListRecipe
 
@@ -32,6 +33,9 @@ def test_update(arg, request, obj_1):
     if r.status_code == 200:
         response = json.loads(r.content)
         assert response['servings'] == 2
+    with scopes_disabled():
+        # what was stored: the new servings for the owner, nothing changed for anyone refused
+        assert ShoppingListRecipe.objects.get(id=obj_1.id).servings == (2 if arg[1] == 200 else 1)
 
 
 @pytest.mark.parametrize("arg", [['a_u', 403], ['g1_s1', 201], ['u1_s1', 201], ['a1_s1', 201], ])
@@ -43,6 +47,9 @@ def test_add(arg, request, obj_1, recipe_1_s1):
     assert r.status_code == arg[1]
     if r.status_code == 201:
         assert response['recipe'] == recipe_1_s1.pk
+    with scopes_disabled():
+        # the one from the fixture, plus the new one when the request was allowed
+        assert ShoppingListRecipe.objects.filter(recipe=recipe_1_s1).count() == (2 if arg[1] == 201 else 1)
 
 
 def test_delete(u1_s1, u1_s2, obj_1):
