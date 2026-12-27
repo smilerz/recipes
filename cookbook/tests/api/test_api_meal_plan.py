@@ -429,7 +429,7 @@ def test_ical_event_minimum_duration(space_1, recipe_1_s1, u1_s1):
     dtstart = event.decoded('dtstart')
     dtend = event.decoded('dtend')
     duration = dtend - dtstart
-    assert duration >= timedelta(minutes=60)
+    assert duration == timedelta(minutes=60)
 
 
 def test_create_date_only_gets_noon_default(u1_s1, recipe_1_s1, meal_type):
@@ -607,6 +607,9 @@ def test_auto_plan_permission(request, arg, meal_type, recipe_1_s1):
         content_type='application/json',
     )
     assert r.status_code == arg[1]
+    with scopes_disabled():
+        # a refused request plans nothing; an allowed one plans each of the three days
+        assert MealPlan.objects.count() == (3 if arg[1] == 200 else 0)
 
 
 @pytest.mark.parametrize('seed', [0.05, 0.5, 0.95])
@@ -676,14 +679,20 @@ def test_auto_plan_invalid_keyword_mode(u1_s1, meal_type, recipe_1_s1, auto_plan
     assert r.status_code == 400
 
 
-def test_auto_plan_no_keywords_returns_all(u1_s1, meal_type, recipe_1_s1):
-    """Request with no keyword filters returns all internal recipes."""
+def test_auto_plan_no_keywords_returns_all(u1_s1, meal_type, recipe_1_s1, space_1):
+    """Request with no keyword filters draws from all internal recipes."""
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        others = [Recipe.objects.create(name=f'Plain {i}', space=space_1, created_by=user, internal=True) for i in range(2)]
     r = u1_s1.post(
         reverse(AUTO_PLAN_URL),
         _auto_plan_payload(meal_type),
         content_type='application/json',
     )
     assert r.status_code == 200
+    with scopes_disabled():
+        # three days, three recipes: each is planned once
+        assert sorted(MealPlan.objects.values_list('recipe_id', flat=True)) == sorted([recipe_1_s1.id] + [o.id for o in others])
 
 
 def test_auto_plan_empty_results_400(u1_s1, meal_type, space_1):
@@ -709,6 +718,9 @@ def test_auto_plan_space_scoping(u1_s1, meal_type, space_2, u1_s2):
         content_type='application/json',
     )
     assert resp.status_code == 400
+    assert resp.json()['msg'] == 'No recipes found.'
+    with scopes_disabled():
+        assert not MealPlan.objects.exists()
 
 
 def test_auto_plan_internal_only(u1_s1, meal_type, space_1, auto_plan_keywords):
@@ -723,6 +735,9 @@ def test_auto_plan_internal_only(u1_s1, meal_type, space_1, auto_plan_keywords):
         content_type='application/json',
     )
     assert resp.status_code == 400
+    assert resp.json()['msg'] == 'No recipes found.'
+    with scopes_disabled():
+        assert not MealPlan.objects.exists()
 
 
 def test_auto_plan_ignores_meal_type_from_another_space(u1_s1, space_2, recipe_1_s1, meal_type):
@@ -785,6 +800,9 @@ def test_update_still_works_when_the_recipe_is_no_longer_visible_but_unchanged(u
     r = u1_s1.patch(reverse(DETAIL_URL, args=[plan.id]), payload, content_type='application/json')
 
     assert r.status_code == 200
+    with scopes_disabled():
+        plan.refresh_from_db()
+        assert (plan.servings, plan.recipe_id) == (3, recipe.id)
 
 
 def test_create_cannot_smuggle_a_private_recipe_in_as_pk(u1_s1, u2_s1, space_1, meal_type):
