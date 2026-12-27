@@ -12,8 +12,8 @@ import { defineConfig, devices } from '@playwright/test'
  * Run locally:
  *   cd vue3 && yarn test:smoke
  *
- * Requires the dev server at 127.0.0.1:8000 and user `claude`/`Tand00r1`
- * per .claude/data/dev-environment.md.
+ * Requires the dev server at 127.0.0.1:8000 and a login in the environment:
+ *   SMOKE_USERNAME=<user> SMOKE_PASSWORD=<password> yarn test:smoke
  */
 export default defineConfig({
     testDir: './src/__tests__/smoke',
