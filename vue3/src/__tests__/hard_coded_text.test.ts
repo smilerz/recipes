@@ -13,7 +13,7 @@ import {describe, expect, it} from 'vitest'
 const sources = import.meta.glob(['../**/*.vue', '!../__tests__/**'], {query: '?raw', import: 'default', eager: true}) as Record<string, string>
 const relative = (key: string) => key.replace(/^\.\.\//, '')
 
-const TAG = /<\/?[A-Za-z][\w.-]*(?![\w.-])(?:"[^"]*"|'[^']*'|[^>"'])*>/g
+const TAG = /<\/?[A-Za-z](?:"[^"]*"|'[^']*'|[^>"'])*>/g
 const TEXT_ATTRIBUTE = /(?<![\w:.@#-])(?:label|title|placeholder|aria-label|hint|text|subtitle|description|alt|tooltip)=(?:"[^"]*[A-Za-z]{2,}[^"]*"|'[^']*[A-Za-z]{2,}[^']*')/g
 const ICON_NAME = /^(?:\$\w+|(?:fa-[\w-]+\s*)+)$/
 
