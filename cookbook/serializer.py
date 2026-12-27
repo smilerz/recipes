@@ -330,11 +330,11 @@ class UserSerializer(WritableNestedModelSerializer):
         read_only_fields = ('id', 'username', 'display_name', 'is_staff', 'is_superuser', 'is_active')
 
 
+# `shared` names the users something is shared with. What is written keeps only members of the request's space:
+# a user of another space is dropped, as the batch update and the auto meal plan already do. The nested writer reads
+# the related ids from the initial data, so that is where they are filtered. (A comment, not a docstring: the serializers
+# that use this have no docstring of their own and would pass it on into the API schema.)
 class SharedWithSpaceMembersMixin:
-    """`shared` names the users something is shared with. What is written keeps only members of the request's space:
-    a user of another space is dropped, as the batch update and the auto meal plan already do. The nested writer reads
-    the related ids from the initial data, so that is where they are filtered."""
-
     def get_initial(self):
         initial = super().get_initial()
         shared = initial.get('shared')
