@@ -2409,7 +2409,7 @@ class IngredientViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
                                                   Prefetch('unit__unit_conversion_converted_relation', queryset=unit_conversion_qs),
                                                   'step_set',
                                                   'step_set__recipe_set', ).filter(step__recipe__space=self.request.space).filter(
-            Q(step__recipe__private=False) | (Q(step__recipe__private=True) & (Q(step__recipe__created_by=self.request.user) | Q(step__recipe__shared=self.request.user))))
+            visible_recipes_q(self.request.user, 'step__recipe__'))
 
         food = self.request.query_params.get('food', None)
         if food and re.match(r'^(\d)+$', food):
@@ -2436,7 +2436,7 @@ class StepViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         self.queryset = self.queryset.prefetch_related('recipe_set').filter(recipe__space=self.request.space).filter(
-            Q(recipe__private=False) | (Q(recipe__private=True) & (Q(recipe__created_by=self.request.user) | Q(recipe__shared=self.request.user))))
+            visible_recipes_q(self.request.user, 'recipe__'))
 
         recipes = self.request.query_params.getlist('recipe', [])
         query = self.request.query_params.get('query', None)
@@ -2659,7 +2659,7 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
 
         self.queryset = self.queryset.filter(
             space=self.request.space).filter(
-            Q(private=False) | (Q(private=True) & (Q(created_by=self.request.user) | Q(shared=self.request.user))))
+            visible_recipes_q(self.request.user))
 
         search = RecipeSearch(self.request, self.request.GET)
         self.queryset = search.get_queryset(self.queryset).with_rating(
@@ -2704,7 +2704,7 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
         private-visibility enforced). Used by the SearchPage stats footer."""
         user = request.user
         base_qs = Recipe.objects.filter(space=request.space).filter(
-            Q(private=False) | (Q(private=True) & (Q(created_by=user) | Q(shared=user)))
+            visible_recipes_q(user)
         ).distinct()
 
         new_cutoff = timezone.now() - datetime.timedelta(days=7)
@@ -2788,8 +2788,7 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
     @decorators.action(detail=False, pagination_class=None, methods=['GET'], serializer_class=RecipeFlatSerializer, )
     def flat(self, request):
         # TODO limit fields retrieved but .values() kills image
-        qs = Recipe.objects.filter(space=request.space).filter(Q(private=False) | (
-                Q(private=True) & (Q(created_by=self.request.user) | Q(shared=self.request.user)))).prefetch_related('images').all()
+        qs = Recipe.objects.filter(space=request.space).filter(visible_recipes_q(self.request.user)).prefetch_related('images').all()
 
         return Response(self.serializer_class(qs, many=True, context=self.get_serializer_context()).data)
 
@@ -2798,8 +2797,8 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
         serializer = self.serializer_class(data=request.data, partial=True)
 
         if serializer.is_valid():
-            recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).filter(Q(private=False) | (Q(private=True) & (Q(created_by=self.request.user) | Q(shared=self.request.user))))
-            safe_recipe_ids = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).filter(Q(private=False) | (Q(private=True) & (Q(created_by=self.request.user) | Q(shared=self.request.user)))).values_list('id', flat=True)
+            recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).filter(visible_recipes_q(self.request.user))
+            safe_recipe_ids = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).filter(visible_recipes_q(self.request.user)).values_list('id', flat=True)
 
             # who a recipe is shared with, and whether it is private, is the author's to change, not that of the people it is shared with
             owned_recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space, created_by=self.request.user)
@@ -3295,7 +3294,7 @@ class ViewLogViewSet(OrderingMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         # working backwards from the test - this is supposed to be limited to user view logs only??
         qs = self.queryset.select_related('recipe').filter(created_by=self.request.user).filter(space=self.request.space)
-        qs = qs.filter(Q(recipe__private=False) | Q(recipe__created_by=self.request.user) | Q(recipe__shared=self.request.user)).distinct()
+        qs = qs.filter(visible_recipes_q(self.request.user, 'recipe__')).distinct()
         query = self.request.query_params.get('query', None)
         if query:
             qs = qs.filter(recipe__name__icontains=query)
@@ -3344,7 +3343,7 @@ class CookLogViewSet(OrderingMixin, viewsets.ModelViewSet):
                 moment = timezone.make_aware(moment, datetime.timezone.utc)
             self.queryset = self.queryset.filter(created_at__gte=moment)
         user = self.request.user
-        self.queryset = self.queryset.filter(Q(recipe__private=False) | Q(recipe__created_by=user) | Q(recipe__shared=user)).distinct()
+        self.queryset = self.queryset.filter(visible_recipes_q(user, 'recipe__')).distinct()
         return self._apply_ordering(self.queryset.filter(space=self.request.space))
 
 
@@ -3427,7 +3426,7 @@ class RecipeImageViewSet(viewsets.ModelViewSet):
         # StepViewSet / IngredientViewSet). .distinct() because the shared M2M
         # join can duplicate rows.
         self.queryset = self.queryset.filter(space=self.request.space).filter(
-            Q(recipe__private=False) | (Q(recipe__private=True) & (Q(recipe__created_by=self.request.user) | Q(recipe__shared=self.request.user)))
+            visible_recipes_q(self.request.user, 'recipe__')
         ).distinct()
         recipe_id = self.request.query_params.get('recipe', None)
         if recipe_id:
@@ -3466,7 +3465,7 @@ class RecipeImageViewSet(viewsets.ModelViewSet):
             # Enforce recipe visibility: a user must not attach an image to a
             # private recipe they neither own nor have shared with them.
             recipe = Recipe.objects.filter(space=request.space).filter(
-                Q(private=False) | (Q(private=True) & (Q(created_by=request.user) | Q(shared=request.user)))
+                visible_recipes_q(request.user)
             ).distinct().get(pk=recipe_id)
         except Recipe.DoesNotExist:
             return Response({'error': 'Recipe not found'}, status=404)

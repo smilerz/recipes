@@ -377,12 +377,13 @@ def can_view_recipe(user, recipe):
     return not recipe.private or recipe.created_by_id == user.id or recipe.shared.filter(pk=user.pk).exists()
 
 
-def visible_recipes_q(user):
+def visible_recipes_q(user, prefix=''):
     """
     The recipes a user may see, as a filter for Recipe querysets (same rule as can_view_recipe).
+    For a model that points at a recipe, pass the path to it as prefix (for example 'recipe__' or 'step__recipe__').
     The shared join can repeat a recipe, so combine it with .distinct().
     """
-    return Q(private=False) | Q(created_by=user) | Q(shared=user)
+    return Q(**{f'{prefix}private': False}) | Q(**{f'{prefix}created_by': user}) | Q(**{f'{prefix}shared': user})
 
 
 def can_view_meal_plan(request, meal_plan):

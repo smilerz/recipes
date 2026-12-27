@@ -8,7 +8,7 @@ from cookbook.connectors.connector_manager import ActionType, ConnectorManager
 from cookbook.helper.food_availability_helper import (
     _is_available, _substitute_available, children_substitute_filter, sibling_substitute_filter,
 )
-from cookbook.helper.permission_helper import get_household_user_ids
+from cookbook.helper.permission_helper import get_household_user_ids, visible_recipes_q
 from cookbook.models import Food, Ingredient, MealPlan, Recipe, ShoppingListEntry, ShoppingListRecipe
 
 
@@ -179,7 +179,7 @@ class RecipeShoppingEditor():
             ingredients = Ingredient.objects.filter(id__in=ingredients, food__ignore_shopping=False, space=self.space)
         # the lines of a private recipe stay off the list of anyone who may not see that recipe, whichever way they were picked
         user = self.created_by
-        ingredients = ingredients.filter(Q(step__recipe__isnull=True) | Q(step__recipe__private=False) | Q(step__recipe__created_by=user) | Q(step__recipe__shared=user)).distinct()
+        ingredients = ingredients.filter(Q(step__recipe__isnull=True) | visible_recipes_q(user, 'step__recipe__')).distinct()
         existing = self._shopping_list_recipe.entries.filter(ingredient__in=ingredients).values_list('ingredient__pk', flat=True)
         add_ingredients = ingredients.exclude(id__in=existing)
 
