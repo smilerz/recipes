@@ -441,6 +441,19 @@ def test_a_recipe_that_is_not_private_is_seen_by_everyone(u2_s1, recipe_1_s1):
         assert list(Recipe.objects.filter(visible_recipes_q(auth.get_user(u2_s1))).distinct()) == [recipe_1_s1]
 
 
+def test_recipe_visibility_can_be_applied_through_a_relation(u1_s1, u2_s1, space_1, recipe_1_s1):
+    creator, other = auth.get_user(u1_s1), auth.get_user(u2_s1)
+    recipe_1_s1.private = True
+    recipe_1_s1.save()
+    with scopes_disabled():
+        book = RecipeBook.objects.create(name='Test', created_by=creator, space=space_1)
+        entry = RecipeBookEntry.objects.create(book=book, recipe=recipe_1_s1)
+        assert list(RecipeBookEntry.objects.filter(visible_recipes_q(other, 'recipe__')).distinct()) == []
+        assert list(RecipeBookEntry.objects.filter(visible_recipes_q(creator, 'recipe__')).distinct()) == [entry]
+        recipe_1_s1.shared.add(other)
+        assert list(RecipeBookEntry.objects.filter(visible_recipes_q(other, 'recipe__')).distinct()) == [entry]
+
+
 def test_a_meal_plan_is_seen_by_its_creator_and_the_household_of_the_viewer(u1_s1, u2_s1, space_1, recipe_1_s1):
     plan = MealPlanFactory(space=space_1, created_by=auth.get_user(u1_s1), recipe=recipe_1_s1)
 
