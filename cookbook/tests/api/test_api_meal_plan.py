@@ -8,6 +8,7 @@ from django.utils import timezone
 
 import pytest
 from django.contrib import auth
+from django.db import connection
 from django.urls import reverse
 from django_scopes import scope, scopes_disabled
 from icalendar import Calendar
@@ -608,7 +609,11 @@ def test_auto_plan_permission(request, arg, meal_type, recipe_1_s1):
     assert r.status_code == arg[1]
 
 
-def test_auto_plan_or_mode(u1_s1, meal_type, auto_plan_recipes, auto_plan_keywords):
+@pytest.mark.parametrize('seed', [0.05, 0.5, 0.95])
+def test_auto_plan_or_mode(u1_s1, meal_type, auto_plan_recipes, auto_plan_keywords, seed):
+    # a recipe that matches both keywords must not be drawn twice; seeding the database's random() makes a repeat reproducible
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT setseed(%s)', [seed])
     kw_a, kw_b = auto_plan_keywords
     r = u1_s1.post(
         reverse(AUTO_PLAN_URL),
@@ -619,8 +624,8 @@ def test_auto_plan_or_mode(u1_s1, meal_type, auto_plan_recipes, auto_plan_keywor
     with scopes_disabled():
         plans = MealPlan.objects.all()
         assert plans.count() == 3
-        recipe_ids = set(plans.values_list('recipe_id', flat=True))
-        assert recipe_ids.issubset({r.id for r in auto_plan_recipes})
+        # three days take the three matching recipes once each
+        assert sorted(plans.values_list('recipe_id', flat=True)) == sorted(r.id for r in auto_plan_recipes)
 
 
 def test_auto_plan_and_mode(u1_s1, meal_type, auto_plan_recipes, auto_plan_keywords):

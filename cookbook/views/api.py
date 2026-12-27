@@ -2328,7 +2328,8 @@ class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
                     {'error': True, 'msg': _('No recipes found.')},
                     status=status.HTTP_400_BAD_REQUEST
                 )
-            recipes = list(recipes.order_by('?')[:days])
+            # the random order is applied to the recipes themselves: on the keyword join it would draw a recipe once per matching keyword
+            recipes = list(Recipe.objects.filter(id__in=recipes.values('id')).order_by('?').values('id', 'name')[:days])
 
             for i in range(0, days):
                 # a day planned without a time gets the time of its meal type, as a meal plan saved on its own does
