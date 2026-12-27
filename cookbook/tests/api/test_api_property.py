@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import MealType, Property, PropertyType
+from cookbook.models import Property, PropertyType
 
 LIST_URL = 'api:property-list'
 DETAIL_URL = 'api:property-detail'
@@ -104,4 +104,4 @@ def test_delete(u1_s1, u1_s2, obj_1):
 
     assert r.status_code == 204
     with scopes_disabled():
-        assert MealType.objects.count() == 0
+        assert not Property.objects.filter(pk=obj_1.pk).exists()

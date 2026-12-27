@@ -6,7 +6,7 @@ from django.contrib import auth
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import MealType, UnitConversion
+from cookbook.models import UnitConversion
 from cookbook.tests.conftest import get_random_food, get_random_unit
 from cookbook.tests.factories import FoodFactory, UnitFactory
 
@@ -172,7 +172,7 @@ def test_delete(u1_s1, u1_s2, obj_1):
 
     assert r.status_code == 204
     with scopes_disabled():
-        assert MealType.objects.count() == 0
+        assert not UnitConversion.objects.filter(pk=obj_1.pk).exists()
 
 
 def _conversion(space, user, *, food_name=None, base_unit_name=None, converted_unit_name=None):
