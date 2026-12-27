@@ -23,8 +23,36 @@ from django.utils.translation import gettext_lazy as _
 from dotenv import load_dotenv
 
 
+YES_WORDS = ('true', 'yes', 'on', 'y', 't')
+NO_WORDS = ('false', 'no', 'off', 'n', 'f')
+
+
+def parse_bool(name, value, default):
+    """a yes/no value: a number (0 is off, any other is on) or true/false, yes/no, on/off; missing or empty is the default"""
+    value = (value or '').strip().lower()
+    if not value:
+        return bool(default)
+    if value in YES_WORDS:
+        return True
+    if value in NO_WORDS:
+        return False
+    try:
+        return bool(int(value))
+    except ValueError:
+        raise ValueError(f'{name}={value!r} is not a yes/no value, use 1, 0, true or false') from None
+
+
 def extract_bool(env_key, default):
-    return bool(int(os.getenv(env_key, default)))
+    return parse_bool(env_key, os.getenv(env_key), default)
+
+
+# Settings that used to be read as "anything set is on", so a value of false or 0 switched them on. They are read as yes/no now.
+LEGACY_TRUTHY = ('LDAP_AUTH',)
+
+
+def legacy_truthy_warnings(environment):
+    return [f'WARNING: {key}={environment[key]!r} used to switch this on (any value did) and now switches it off. Set {key}=1 if you rely on it.'
+            for key in LEGACY_TRUTHY if (environment.get(key) or '').strip() and not parse_bool(key, environment[key], False)]
 
 
 def extract_comma_list(env_key, default=None):
@@ -48,15 +76,15 @@ STATIC_ROOT = os.getenv('STATIC_ROOT', os.path.join(BASE_DIR, "staticfiles"))
 # Get vars from .env files
 SECRET_KEY = os.getenv('SECRET_KEY', 'INSECURE_STANDARD_KEY_SET_IN_ENV')
 
-DEBUG = bool(int(os.getenv('DEBUG', '0')))
-DEBUG_TOOLBAR = bool(int(os.getenv('DEBUG_TOOLBAR', '0')))
+DEBUG = extract_bool('DEBUG', False)
+DEBUG_TOOLBAR = extract_bool('DEBUG_TOOLBAR', False)
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "WARNING")
 
-SOCIAL_DEFAULT_ACCESS = bool(int(os.getenv('SOCIAL_DEFAULT_ACCESS', False)))
+SOCIAL_DEFAULT_ACCESS = extract_bool('SOCIAL_DEFAULT_ACCESS', False)
 SOCIAL_DEFAULT_GROUP = os.getenv('SOCIAL_DEFAULT_GROUP', 'guest')
 
-HIDE_LOGIN_FORM = bool(int(os.getenv('HIDE_LOGIN_FORM', False)))
+HIDE_LOGIN_FORM = extract_bool('HIDE_LOGIN_FORM', False)
 
 SPACE_DEFAULT_MAX_RECIPES = int(os.getenv('SPACE_DEFAULT_MAX_RECIPES', 0))
 SPACE_DEFAULT_MAX_USERS = int(os.getenv('SPACE_DEFAULT_MAX_USERS', 0))
@@ -313,7 +341,7 @@ if DEBUG_TOOLBAR:
 SORT_TREE_BY_NAME = extract_bool('SORT_TREE_BY_NAME', False)
 DISABLE_TREE_FIX_STARTUP = extract_bool('DISABLE_TREE_FIX_STARTUP', False)
 
-if bool(int(os.getenv('SQL_DEBUG', False))):
+if extract_bool('SQL_DEBUG', False):
     MIDDLEWARE += ('recipes.middleware.SqlPrintingMiddleware',)
 
 if ENABLE_METRICS:
@@ -324,7 +352,9 @@ if ENABLE_METRICS:
 AUTHENTICATION_BACKENDS = []
 
 # LDAP
-LDAP_AUTH = bool(os.getenv('LDAP_AUTH', False))
+for warning in legacy_truthy_warnings(os.environ):
+    print(warning)
+LDAP_AUTH = extract_bool('LDAP_AUTH', False)
 if LDAP_AUTH:
     import ldap
     from django_auth_ldap.config import LDAPSearch

@@ -2,6 +2,9 @@ This page describes all configuration options for the application
 server. All settings must be configured in the environment of the
 application server, usually by adding them to the `.env` file.
 
+A setting that is on or off takes a number (`0` is off, any other number is on) or `true`/`false`, `yes`/`no`, `on`/`off`.
+A value that is none of these stops the server at start and names the setting.
+
 ## Required Settings
 
 The following settings need to be set appropriately for your installation.
@@ -436,6 +439,11 @@ REMOTE_USER_AUTH=0
 LDAP based authentication is disabled by default. You can enable it by setting `LDAP_AUTH` to `1` and configuring the
 other
 settings accordingly. Please remove/comment settings you do not need for your setup.
+
+!!! warning "`LDAP_AUTH` set to an off value"
+    Older versions switched LDAP on for any non-empty value of `LDAP_AUTH`, including `0` and `false`. It is now read like every other
+    on/off setting, so those values switch LDAP off. If your `.env` file has one and you log in through LDAP, set `LDAP_AUTH=1` before you
+    update.
 
 ```
 LDAP_AUTH=
