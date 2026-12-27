@@ -346,3 +346,24 @@ def test_updating_who_a_filter_is_shared_with_does_not_rewrite_their_name(obj_1,
     assert _user_names(victim) == ('Real', 'Person')
     with scopes_disabled():
         assert list(obj_1.shared.values_list('id', flat=True)) == [victim.id]
+
+
+def test_sharing_a_filter_stores_only_users_of_its_space(obj_1, u1_s1, u2_s1, u1_s2):
+    members, outsider = auth.get_user(u2_s1), auth.get_user(u1_s2)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'shared': [{'id': outsider.id}, {'id': members.id}]}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert list(obj_1.shared.values_list('id', flat=True)) == [members.id]
+
+
+def test_creating_a_filter_shared_with_a_user_of_another_space_stores_only_users_of_its_space(u1_s1, u2_s1, u1_s2):
+    members, outsider = auth.get_user(u2_s1), auth.get_user(u1_s2)
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'f', 'type': 'RECIPE', 'search': {'query': 'a'}, 'shared': [{'id': outsider.id}, {'id': members.id}]},
+                   content_type='application/json')
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        assert list(CustomFilter.objects.get(id=r.json()['id']).shared.values_list('id', flat=True)) == [members.id]

@@ -7,9 +7,9 @@ from django.urls import reverse
 from django.utils import timezone
 from django_scopes import scopes_disabled
 
-from cookbook.models import Food, Recipe, ShareLink, Step, Unit
+from cookbook.models import Food, Recipe, ShareLink, Step, Unit, UserSpace
 from cookbook.tests.conftest import get_random_json_recipe, validate_recipe
-from cookbook.tests.factories import CookLogFactory, RecipeFactory
+from cookbook.tests.factories import CookLogFactory, HouseholdFactory, InventoryEntryFactory, InventoryLocationFactory, RecipeFactory
 
 LIST_URL = 'api:recipe-list'
 DETAIL_URL = 'api:recipe-detail'
@@ -117,6 +117,20 @@ def test_list_space(recipe_1_s1, u1_s1, u1_s2, space_2):
     assert len(json.loads(u1_s2.get(reverse(LIST_URL)).content)['results']) == 1
 
 
+def test_list_shows_a_private_recipe_to_the_user_it_is_shared_with(recipe_1_s1, u1_s1, u2_s1):
+    with scopes_disabled():
+        recipe_1_s1.created_by = auth.get_user(u1_s1)
+        recipe_1_s1.private = True
+        recipe_1_s1.save()
+
+    assert json.loads(u2_s1.get(reverse(LIST_URL)).content)['results'] == []
+
+    with scopes_disabled():
+        recipe_1_s1.shared.add(auth.get_user(u2_s1))
+
+    assert [x['id'] for x in json.loads(u2_s1.get(reverse(LIST_URL)).content)['results']] == [recipe_1_s1.id]
+
+
 def test_share_permission(recipe_1_s1, ext_recipe_1_s1, u1_s1, u1_s2, u2_s1, a_u, space_1):
     # Same space user can access
     assert u1_s1.get(reverse(DETAIL_URL, args=[recipe_1_s1.pk])).status_code == 200
@@ -193,8 +207,9 @@ def test_share_permission_invalid(recipe_1_s1, u1_s2):
     ['u1_s2', 404],
     ['a1_s2', 404],
 ])
-def test_update(arg, request, recipe_1_s1):
+def test_update(arg, request, recipe_1_s1, u1_s1):
     with scopes_disabled():
+        original_name = recipe_1_s1.name
         c = request.getfixturevalue(arg[0])
         j = get_random_json_recipe()
         r = c.patch(
@@ -208,6 +223,11 @@ def test_update(arg, request, recipe_1_s1):
         assert r.status_code == arg[1]
         if r.status_code == 200:
             validate_recipe(j, json.loads(r.content))
+            # what was stored, not only the echo of the request
+            validate_recipe(j, json.loads(u1_s1.get(reverse(DETAIL_URL, args=[recipe_1_s1.id])).content))
+        else:
+            recipe_1_s1.refresh_from_db()
+            assert recipe_1_s1.name == original_name
 
 
 def test_update_share(u1_s1, u2_s1, u1_s2, recipe_1_s1):
@@ -224,6 +244,9 @@ def test_update_share(u1_s1, u2_s1, u1_s2, recipe_1_s1):
     assert r.status_code == 200
     assert len(response['shared']) == 1
     assert response['shared'][0]['id'] == auth.get_user(u2_s1).pk
+    with scopes_disabled():
+        # the user from the other space is not stored either
+        assert list(recipe_1_s1.shared.values_list('id', flat=True)) == [auth.get_user(u2_s1).pk]
 
 
 def test_update_private_recipe(u1_s1, u2_s1, recipe_1_s1):
@@ -349,6 +372,23 @@ def test_recipe_stats_total_and_never_cooked(u1_s1, space_1):
     stats = _get_stats(u1_s1)
     assert stats['total'] == 2
     assert stats['never_cooked'] == 1  # r2 only
+
+
+def test_recipe_stats_makenow_ready_counts_recipes_the_household_can_make(u1_s1, space_1):
+    """makenow_ready counts the recipes whose foods are all in stock for the caller's household."""
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        cookable = RecipeFactory.create(space=space_1)
+        RecipeFactory.create(space=space_1)  # nothing in stock for this one
+        household = HouseholdFactory(space=space_1)
+        UserSpace.objects.filter(user=user, space=space_1).update(household=household)
+        location = InventoryLocationFactory(space=space_1, household=household)
+        for food in Food.objects.filter(ingredient__step__recipe=cookable.id):
+            InventoryEntryFactory(food=food, inventory_location=location, amount=1, space=space_1, created_by=user)
+
+    stats = _get_stats(u1_s1)
+    assert stats['total'] == 2
+    assert stats['makenow_ready'] == 1
 
 
 def test_recipe_stats_unrated(u1_s1, space_1):

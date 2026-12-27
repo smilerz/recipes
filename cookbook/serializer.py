@@ -24,6 +24,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.fields import IntegerField
 
 from cookbook.helper.ai_helper import get_monthly_token_usage
+from cookbook.helper.batch_edit_helper import users_in_space
 from cookbook.helper.drf_writable_nested import UniqueFieldsMixin
 from cookbook.helper.drf_writable_nested import WritableNestedModelSerializer as WNMS
 from cookbook.helper.HelperFunctions import is_web_address_or_empty
@@ -327,6 +328,22 @@ class UserSerializer(WritableNestedModelSerializer):
         model = User
         fields = ('id', 'username', 'first_name', 'last_name', 'display_name', 'is_staff', 'is_superuser', 'is_active')
         read_only_fields = ('id', 'username', 'display_name', 'is_staff', 'is_superuser', 'is_active')
+
+
+class SharedWithSpaceMembersMixin:
+    """`shared` names the users something is shared with. What is written keeps only members of the request's space:
+    a user of another space is dropped, as the batch update and the auto meal plan already do. The nested writer reads
+    the related ids from the initial data, so that is where they are filtered."""
+
+    def get_initial(self):
+        initial = super().get_initial()
+        shared = initial.get('shared')
+        space = getattr(self.context.get('request'), 'space', None)
+        if isinstance(shared, list) and space is not None:
+            named = [item.get('id') for item in shared if isinstance(item, dict)]
+            members = set(users_in_space(space, [int(i) for i in named if isinstance(i, (int, str)) and str(i).isdigit()]))
+            initial['shared'] = [item for item in shared if isinstance(item, dict) and str(item.get('id')).isdigit() and int(item['id']) in members]
+        return initial
 
 
 class SharedUserSerializer(UserSerializer):
@@ -1605,7 +1622,7 @@ class RecipeImageSerializer(serializers.ModelSerializer):
         validators = []
 
 
-class RecipeSerializer(PrimaryRecipeImageMixin, RecipeBaseSerializer):
+class RecipeSerializer(SharedWithSpaceMembersMixin, PrimaryRecipeImageMixin, RecipeBaseSerializer):
     nutrition = NutritionInformationSerializer(allow_null=True, required=False)
     properties = PropertySerializer(many=True, required=False)
     images = RecipeImageSerializer(many=True, read_only=True)
@@ -1789,7 +1806,7 @@ class UserSpaceBatchUpdateSerializer(serializers.Serializer):
     group_set = serializers.ListField(child=serializers.IntegerField())
 
 
-class CustomFilterSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
+class CustomFilterSerializer(SharedWithSpaceMembersMixin, SpacedModelSerializer, WritableNestedModelSerializer):
     shared = SharedUserSerializer(many=True, required=False)
     created_by = UserSerializer(read_only=True)
 
@@ -1803,7 +1820,7 @@ class CustomFilterSerializer(SpacedModelSerializer, WritableNestedModelSerialize
         read_only_fields = ('created_by',)
 
 
-class RecipeBookSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
+class RecipeBookSerializer(SharedWithSpaceMembersMixin, SpacedModelSerializer, WritableNestedModelSerializer):
     created_by = UserSerializer(read_only=True)
     shared = SharedUserSerializer(many=True)
     filter = CustomFilterSerializer(allow_null=True, required=False)
