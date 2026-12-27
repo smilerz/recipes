@@ -197,8 +197,8 @@ class TestPluralNameTag:
 
     def test_apostrophe_escaped(self):
         result = _plural_name_tag("shepherd's pie", "shepherd's pies", Decimal(1), False)
-        assert "shepherd&#x27;s pie" in result or "shepherd&apos;s pie" in result
-        assert "shepherd&#x27;s pies" in result or "shepherd&apos;s pies" in result
+        assert 'singular="shepherd&#x27;s pie"' in result
+        assert 'plural="shepherd&#x27;s pies"' in result
 
     def test_no_amount_true(self):
         result = _plural_name_tag("apple", "apples", Decimal(0), True)
@@ -433,13 +433,14 @@ class TestRenderInstructionsCustomTags:
 
     @pytest.mark.parametrize('bad_factor', ['alert(1)', 'other', ''])
     def test_user_typed_scalable_number_with_foreign_factor_is_dropped(self, bad_factor):
-        el = _dom(_render(f'<scalable-number v-bind:number="1" v-bind:factor="{bad_factor}"></scalable-number>')).find('scalable-number')
-        assert el is None or el.get('v-bind:factor') in (None, 'ingredient_factor')
-        assert el is None or 'alert' not in str(el)
+        out = _render(f'<scalable-number v-bind:number="1" v-bind:factor="{bad_factor}"></scalable-number>')
+        assert _dom(out).find('scalable-number') is None
+        assert 'alert' not in out
 
     def test_user_typed_non_numeric_scalable_number_is_dropped(self):
-        el = _dom(_render('<scalable-number v-bind:number="alert(1)"></scalable-number>')).find('scalable-number')
-        assert el is None or el.get('v-bind:number') is None
+        out = _render('<scalable-number v-bind:number="alert(1)"></scalable-number>')
+        assert _dom(out).find('scalable-number') is None
+        assert 'alert' not in out
 
 
 class TestRenderInstructionsReadsMarkdownAsWritten:
