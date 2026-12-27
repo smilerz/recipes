@@ -187,3 +187,23 @@ def test_sharing_a_book_does_not_rewrite_the_name_of_the_user_it_names(obj_1, u1
     with scopes_disabled():
         victim.refresh_from_db()
         assert (victim.first_name, victim.last_name) == ('Real', 'Person')
+
+
+def test_sharing_a_book_stores_only_users_of_its_space(obj_1, u1_s1, u2_s1, u1_s2):
+    members, outsider = auth.get_user(u2_s1), auth.get_user(u1_s2)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'shared': [{'id': outsider.id}, {'id': members.id}]}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert list(obj_1.shared.values_list('id', flat=True)) == [members.id]
+
+
+def test_sharing_a_book_accepts_the_id_of_a_member_sent_as_text(obj_1, u1_s1, u2_s1):
+    member = auth.get_user(u2_s1)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'shared': [{'id': str(member.id)}]}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert list(obj_1.shared.values_list('id', flat=True)) == [member.id]
