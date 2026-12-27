@@ -20,7 +20,8 @@
     "test:coverage": "vitest run --coverage",
     "test:smoke": "playwright test",
     "healthcheck": "node scripts/dev-server-healthcheck.mjs",
-    "typecheck": "node scripts/type-error-baseline.mjs"
+    "typecheck": "node scripts/type-error-baseline.mjs",
+    "unused-keys": "node scripts/unused-locale-keys.mjs"
   },
   "dependencies": {
     "@types/luxon": "^3.7.6",
