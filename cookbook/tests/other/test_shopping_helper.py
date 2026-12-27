@@ -94,7 +94,7 @@ def test_servings_fall_back_to_the_list_then_the_meal_plan_then_the_recipe(u1_s1
 @pytest.mark.parametrize("shape", ['id', 'dict', 'object'])
 def test_a_meal_plan_is_found_from_its_id_as_a_number_a_dict_or_an_object(shape, u1_s1, space_1, recipe_1_s1):
     plan = MealPlanFactory(space=space_1, created_by=_user(u1_s1), recipe=recipe_1_s1)
-    given = {'id': plan.id, 'object': plan}.get(shape, plan.id)
+    given = {'id': plan.id, 'dict': {'id': plan.id}, 'object': plan}[shape]
     editor = _editor(u1_s1, space_1, mealplan=given)
     assert editor.mealplan == plan
     assert editor.recipe == recipe_1_s1

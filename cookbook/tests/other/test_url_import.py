@@ -934,7 +934,10 @@ def test_import_reports_every_other_network_error_too(error, u1_s1):
 
 @pytest.mark.parametrize("url", ['not a url', 'ftp://example.com/recipe', 'http://127.0.0.1/recipe', 'http://169.254.169.254/latest/meta-data/'])
 def test_import_does_not_fetch_addresses_it_must_not_and_reports_them(url, u1_s1):
-    response = post_import(u1_s1, url=url)
+    # no connection may be opened at all; the patched connect also keeps a failing filter from reaching the network
+    with patch('urllib3.util.connection.create_connection', side_effect=OSError('no network in tests')) as connect:
+        response = post_import(u1_s1, url=url)
+    connect.assert_not_called()
     assert response.status_code == 400
     assert sent(response)['error'] is True
 
