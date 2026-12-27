@@ -542,28 +542,30 @@ class TestRangeQueries:
 
     def test_rating_range(self, with_ratings, u1_s1, space_1, make_search_request):
         """rating_gte + rating_lte: both must apply.
-        r1=5 (above lte=4), r2=1 (below gte=2). Only r3 is in range but
-        r3 is rated by user2 not user1, so no match for user1.
-        With elif bug, lte is skipped so gte alone returns r1(5) which is wrong."""
+        r1=5 (above lte=4), r2=1 (below gte=2), r3=3 is user2's rating, not user1's.
+        A background recipe rated 3 by user1 is the only one in range.
+        With an elif bug, lte is skipped so gte alone also returns r1(5), which is wrong."""
         s = with_ratings
+        in_range = s.background[0]
+        CookLogFactory.create(recipe=in_range, created_by=auth.get_user(u1_s1), rating=3.0, space=space_1)
         req = make_search_request(u1_s1)
-        # Window: 2-4. r1=5 (out, above lte), r2=1 (out, below gte)
+        # Window: 2-4. r1=5 (out, above lte), r2=1 (out, below gte), the background recipe rated 3 is in
         results = do_search(req, space_1, rating_gte='2', rating_lte='4')
         ids = set(results.values_list('id', flat=True))
-        assert s.r1.id not in ids  # rating 5 — above lte
-        assert s.r2.id not in ids  # rating 1 — below gte
+        assert ids == {in_range.id}
 
     def test_timescooked_range(self, with_timescooked, u1_s1, space_1, make_search_request):
         """timescooked_gte + timescooked_lte: both must apply.
         r1=5 (above lte=3), r2=1 (in range). With elif bug, gte is skipped
         so lte alone excludes r1 but doesn't require gte."""
         s = with_timescooked
+        in_range = s.background[0]
+        CookLogFactory.create_batch(2, recipe=in_range, created_by=auth.get_user(u1_s1), space=space_1)
         req = make_search_request(u1_s1)
-        # Window: 2-3. r1=5 (out), r2=1 (out, below gte)
+        # Window: 2-3. r1=5 (out), r2=1 (out, below gte), the background recipe cooked twice is in
         results = do_search(req, space_1, timescooked_gte='2', timescooked_lte='3')
         ids = set(results.values_list('id', flat=True))
-        assert s.r2.id not in ids  # cooked 1 time — below gte
-        assert s.r1.id not in ids  # cooked 5 times — above lte
+        assert ids == {in_range.id}
 
 
 # ========================== RATING FILTERS ==========================
@@ -622,7 +624,7 @@ class TestRatingFilter:
         req = make_search_request(u2_s1)
         results = do_search(req, space_1, rating_gte='3')
         ids = set(results.values_list('id', flat=True))
-        assert s.r3.id in ids
+        assert ids == {s.r3.id}  # user1's 5 on r1 is not user2's rating
 
     def test_rating_null_counted_as_unrated(self, with_ratings_null, u1_s1, space_1, make_search_request):
         """Regression test for #1939: CookLog with rating=None treated as unrated."""
@@ -789,7 +791,7 @@ class TestTimesCookedFilter:
         req = make_search_request(u2_s1)
         results = do_search(req, space_1, timescooked_gte='3')
         ids = set(results.values_list('id', flat=True))
-        assert s.r3.id in ids
+        assert ids == {s.r3.id}  # user1's 5 cooks of r1 are not user2's
 
 
 # ========================== INTERNAL FILTER ==========================
@@ -1034,21 +1036,19 @@ class TestRecipePropertyFilters:
         assert s.r1.id not in ids
         assert s.r2.id in ids and s.r3.id in ids
 
-    def test_has_keywords_true(self, search_recipes, u1_s1, space_1, make_search_request):
+    def test_has_keywords_true(self, with_keywords, u1_s1, space_1, make_search_request):
+        s = with_keywords
         req = make_search_request(u1_s1)
         results = do_search(req, space_1, has_keywords='true')
         ids = set(results.values_list('id', flat=True))
-        for r_id in ids:
-            with scopes_disabled():
-                assert Recipe.objects.get(id=r_id).keywords.exists()
+        assert ids == {s.r1.id, s.r2.id, s.r3.id}
 
-    def test_has_keywords_false(self, search_recipes, u1_s1, space_1, make_search_request):
+    def test_has_keywords_false(self, with_keywords, u1_s1, space_1, make_search_request):
+        s = with_keywords
         req = make_search_request(u1_s1)
         results = do_search(req, space_1, has_keywords='false')
         ids = set(results.values_list('id', flat=True))
-        for r_id in ids:
-            with scopes_disabled():
-                assert not Recipe.objects.get(id=r_id).keywords.exists()
+        assert ids == {r.id for r in s.background}
 
 
 # ========================== COMBINED FILTERS ==========================

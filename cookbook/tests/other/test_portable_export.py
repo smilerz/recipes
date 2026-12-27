@@ -4,6 +4,8 @@ Food/Keyword/RecipeBook export. See .claude/plans/pantry-expiration-and-data-por
 Export-only (sub-phase 2a) — natural-key hierarchy serialization + metadata scope.
 Import/merge logic is a separate sub-phase built on top of this envelope shape.
 """
+from decimal import Decimal
+
 import pytest
 from django_scopes import scopes_disabled
 
@@ -115,13 +117,12 @@ def test_export_food_property_with_null_amount_is_json_null(space_1):
 def test_export_food_inherit_fields_as_field_names(space_1):
     with scopes_disabled():
         food = FoodFactory(space=space_1, name='Carrot')
-        field = FoodInheritField.objects.filter(field='substitute').first()
-        if field:
-            food.inherit_fields.add(field)
+        field = FoodInheritField.objects.get_or_create(field='substitute', defaults={'name': 'Substitute'})[0]
+        food.inherit_fields.add(field)
         export = build_portable_export(space_1)
 
     by_key = {f['natural_key']: f for f in export['content']['foods']}
-    assert by_key['Carrot']['inherit_fields'] == (['substitute'] if field else [])
+    assert by_key['Carrot']['inherit_fields'] == ['substitute']
 
 
 @pytest.mark.django_db
@@ -137,6 +138,7 @@ def test_export_food_shelf_life_and_pantry_fields_are_scalar(space_1):
     assert entry['shelf_life_days_frozen'] == 180
     assert entry['shelf_life_days_opened'] == 1
     assert entry['fdc_id'] == 12345
+    assert Decimal(entry['shopping_amount']) == Decimal('1.5')
 
 
 @pytest.mark.django_db
