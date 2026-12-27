@@ -13,14 +13,24 @@ import {describe, expect, it} from 'vitest'
 const sources = import.meta.glob(['../**/*.vue', '!../__tests__/**'], {query: '?raw', import: 'default', eager: true}) as Record<string, string>
 const relative = (key: string) => key.replace(/^\.\.\//, '')
 
-const TAG = /<\/?[A-Za-z][\w.-]*(?:"[^"]*"|'[^']*'|[^>"'])*>/g
+const TAG = /<\/?[A-Za-z][\w.-]*(?![\w.-])(?:"[^"]*"|'[^']*'|[^>"'])*>/g
 const TEXT_ATTRIBUTE = /(?<![\w:.@#-])(?:label|title|placeholder|aria-label|hint|text|subtitle|description|alt|tooltip)=(?:"[^"]*[A-Za-z]{2,}[^"]*"|'[^']*[A-Za-z]{2,}[^']*')/g
 const ICON_NAME = /^(?:\$\w+|(?:fa-[\w-]+\s*)+)$/
 
 const templateOf = (text: string): string => {
     const start = text.indexOf('<template>')
     const end = text.lastIndexOf('</template>')
-    return start >= 0 && end > start ? text.slice(start, end).replace(/<!--[\s\S]*?-->/g, '') : ''
+    return start >= 0 && end > start ? withoutComments(text.slice(start, end)) : ''
+}
+
+/** repeated until nothing changes, so a comment opening inside another cannot leave a piece of one behind */
+const withoutComments = (text: string): string => {
+    let previous: string
+    do {
+        previous = text
+        text = text.replace(/<!--[\s\S]*?-->/g, '')
+    } while (text !== previous)
+    return text
 }
 
 /** the text written between tags (not interpolations, not icon names) */
@@ -107,6 +117,16 @@ describe('the detector', () => {
         const text = '<template><div><!-- Some comment --><v-icon>fa-solid fa-minus</v-icon><v-icon>$help</v-icon>&nbsp;</div></template><script>const label="Hello"</script>'
         expect(textNodes(text)).toEqual([])
         expect(textAttributes(text)).toEqual([])
+    })
+
+    it('reads a very long unterminated tag in linear time', () => {
+        const started = Date.now()
+        textNodes('<template><a' + 'b'.repeat(20000) + '"</template>')
+        expect(Date.now() - started).toBeLessThan(500)
+    })
+
+    it('removes a comment that has another comment opening inside it', () => {
+        expect(textNodes('<template><div><!-<!-- inner -->- left --></div></template>')).toEqual([])
     })
 
     it('is not confused by an arrow function or a greater-than sign inside an attribute', () => {
