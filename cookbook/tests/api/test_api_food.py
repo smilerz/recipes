@@ -747,7 +747,7 @@ def test_onhand(obj_1, u1_s1, u2_s1, space_1):
         household = Household.objects.create(name='test', space=space_1)
         UserSpace.objects.filter(user__in=[user1, user2], space=space_1).update(household=household)
         obj_1.onhand_users.add(user1)  # legacy onhand data that the toggle must retire on OFF
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{household.id}')
+    _forget_household_cache()
 
     # user1 marks on-hand -> creates exactly one inventory lot in the household default location
     r = u1_s1.patch(reverse(DETAIL_URL, args={obj_1.id}), {'food_onhand': True}, content_type='application/json')
@@ -811,7 +811,7 @@ def test_batch_onhand_household(u1_s1, u2_s1, space_1):
 
         household = Household.objects.create(name='test', space=space_1)
         UserSpace.objects.filter(user__in=[user1, user2], space=space_1).update(household=household)
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{household.id}')
+    _forget_household_cache()
 
     # batch mark on_hand=True via user1 -> one inventory lot per food in the household
     r = u1_s1.put(
@@ -904,7 +904,7 @@ def test_shopping_status_household_shared(u1_s1, u2_s1, space_1):
         ShoppingListEntryFactory(food=food, space=space_1, created_by=user1, checked=False)
 
     # clear cached household user ids
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{household.id}')
+    _forget_household_cache()
 
     # user1 sees shopping=True (their own entry)
     r1 = json.loads(u1_s1.get(reverse(DETAIL_URL, args={food.id})).content)
@@ -983,6 +983,12 @@ def test_available_substitutes_empty_on_list_endpoint(u1_s1, space_1):
 
 # ==================== list filter helpers ====================
 
+def _forget_household_cache():
+    # get_household_user_ids caches per space, household and user; a household written with .update() raises no signal,
+    # so the cache has to be dropped by hand, whatever the key looks like
+    caches['default'].clear()
+
+
 def get_filter_results(client, params=''):
     """Helper to GET the food list and return parsed results."""
     r = client.get(f'{reverse(LIST_URL)}{params}')
@@ -1009,7 +1015,7 @@ def test_filter_onhand_inventory(u1_s1, space_1):
         location = InventoryLocationFactory(space=space_1, household=household)
         InventoryEntryFactory(space=space_1, food=food_inv, inventory_location=location, amount=1)
         food_not = FoodFactory(space=space_1)
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{household.id}')
+    _forget_household_cache()
 
     ids_true = [x['id'] for x in get_filter_results(u1_s1, '?onhand=true')['results']]
     assert food_inv.id in ids_true
@@ -1026,7 +1032,7 @@ def test_stats_onhand_counts_inventory(u1_s1, space_1):
     with scopes_disabled():
         household = Household.objects.create(name='test', space=space_1)
         UserSpace.objects.filter(user=user, space=space_1).update(household=household)
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{household.id}')
+    _forget_household_cache()
 
     baseline = get_stats(u1_s1)['onhand']
     with scopes_disabled():
@@ -1049,7 +1055,7 @@ def test_filter_onhand_shared_user(u1_s1, u2_s1, space_1):
         _stock_food(food_onhand_user2, user2, space_1)
         FoodFactory(space=space_1)
 
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user1.id}')
+    _forget_household_cache()
 
     response = get_filter_results(u1_s1, '?onhand=true')
     assert food_onhand_user2.id in [x['id'] for x in response['results']]
@@ -1064,7 +1070,7 @@ def test_filter_onhand_no_duplicates(u1_s1, u2_s1, space_1):
         household = Household.objects.create(name='test', space=space_1)
         UserSpace.objects.filter(user__in=[user1, user2], space=space_1).update(household=household)
 
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user1.id}')
+    _forget_household_cache()
 
     with scopes_disabled():
         # food has multiple household inventory lots — the filter must not duplicate the row
@@ -1118,7 +1124,7 @@ def test_filter_in_shopping_list_true(u1_s1, space_1):
         food_not_in_list = FoodFactory(space=space_1)
         ShoppingListEntryFactory(food=food_in_list, space=space_1, created_by=user, checked=False)
 
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user.id}')
+    _forget_household_cache()
     response = get_filter_results(u1_s1, '?in_shopping_list=true')
     result_ids = [x['id'] for x in response['results']]
     assert food_in_list.id in result_ids
@@ -1132,7 +1138,7 @@ def test_filter_in_shopping_list_false(u1_s1, space_1):
         food_not_in_list = FoodFactory(space=space_1)
         ShoppingListEntryFactory(food=food_in_list, space=space_1, created_by=user, checked=False)
 
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user.id}')
+    _forget_household_cache()
     response = get_filter_results(u1_s1, '?in_shopping_list=false')
     result_ids = [x['id'] for x in response['results']]
     assert food_in_list.id not in result_ids
@@ -1343,14 +1349,16 @@ def test_filter_case_insensitive(u1_s1, space_1):
 # ==================== ordering ====================
 
 def test_ordering_name_asc(u1_s1, space_1):
+    # the list is alphabetical without an ordering too, so the param is proven by the descending request reversing it
     with scopes_disabled():
         FoodFactory(name='Banana', space=space_1)
-        FoodFactory(name='Apple', space=space_1)
-        FoodFactory(name='Cherry', space=space_1)
+        FoodFactory(name='apple', space=space_1)
+        FoodFactory(name='cherry', space=space_1)
 
-    response = get_filter_results(u1_s1, '?ordering=name')
-    names = [x['name'] for x in response['results']]
-    assert names == sorted(names, key=str.lower)
+    ascending = [x['name'] for x in get_filter_results(u1_s1, '?ordering=name')['results']]
+    descending = [x['name'] for x in get_filter_results(u1_s1, '?ordering=-name')['results']]
+    assert ascending == ['apple', 'Banana', 'cherry']
+    assert descending == ascending[::-1]
 
 
 def test_ordering_name_desc(u1_s1, space_1):
@@ -1399,16 +1407,20 @@ def test_ordering_invalid_field_ignored(u1_s1, space_1):
 
 
 def test_ordering_with_query_active(u1_s1, space_1):
-    """Ordering param is accepted alongside a search query (frontend controls suppression)."""
+    """A search query keeps its own (relevance) order: the ordering param neither drops the filter nor reorders it."""
     with scopes_disabled():
         FoodFactory(name='Apple Pie', space=space_1)
         FoodFactory(name='Banana', space=space_1)
 
-    # Backend applies both query filter and ordering — frontend is responsible
-    # for not sending ordering when relevance-based results are desired
     response = get_filter_results(u1_s1, '?ordering=-name&query=Apple')
     assert response['count'] == 1
     assert response['results'][0]['name'] == 'Apple Pie'
+
+    # both names contain an "a"; descending by name would put Banana first
+    plain = [x['name'] for x in get_filter_results(u1_s1, '?query=a')['results']]
+    ordered = [x['name'] for x in get_filter_results(u1_s1, '?ordering=-name&query=a')['results']]
+    assert sorted(plain) == ['Apple Pie', 'Banana']
+    assert ordered == plain
 
 
 def test_ordering_supermarket_category_name(u1_s1, space_1, cat_1, cat_2):
@@ -1475,7 +1487,7 @@ def test_filter_onhand_false_shared_user(u1_s1, u2_s1, space_1):
         _stock_food(food_onhand_user2, user2, space_1)
         food_not_onhand = FoodFactory(space=space_1)
 
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user1.id}')
+    _forget_household_cache()
 
     response = get_filter_results(u1_s1, '?onhand=false')
     result_ids = [x['id'] for x in response['results']]
@@ -1505,7 +1517,7 @@ def test_stats_endpoint_returns_counts(u1_s1, space_1):
 def test_stats_counts_are_space_wide(u1_s1, space_1):
     """Stats should reflect totals for the entire space."""
     user = auth.get_user(u1_s1)
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user.id}')
+    _forget_household_cache()
 
     # capture baseline before creating test data (parallel tests may add foods)
     baseline = get_stats(u1_s1)
@@ -1533,7 +1545,7 @@ def test_stats_shopping_is_user_scoped(u1_s1, u2_s1, space_1):
     user2 = auth.get_user(u2_s1)
 
     # clear stale cache from parallel tests
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user1.id}')
+    _forget_household_cache()
 
     # capture baseline before creating test data (parallel tests may add foods)
     baseline = get_stats(u1_s1)['shopping']
@@ -1545,7 +1557,7 @@ def test_stats_shopping_is_user_scoped(u1_s1, u2_s1, space_1):
         ShoppingListEntryFactory(food=food_u2, space=space_1, created_by=user2, checked=False)
 
     # user1 should only see their own new shopping entry (not in same household as user2)
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user1.id}')
+    _forget_household_cache()
     stats = get_stats(u1_s1)
     assert stats['shopping'] == baseline + 1
 
@@ -1553,7 +1565,7 @@ def test_stats_shopping_is_user_scoped(u1_s1, u2_s1, space_1):
     with scopes_disabled():
         household = Household.objects.create(name='test', space=space_1)
         UserSpace.objects.filter(user__in=[user1, user2], space=space_1).update(household=household)
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user1.id}')
+    _forget_household_cache()
 
     stats = get_stats(u1_s1)
     assert stats['shopping'] == baseline + 2
@@ -1562,7 +1574,7 @@ def test_stats_shopping_is_user_scoped(u1_s1, u2_s1, space_1):
 def test_stats_exclude_other_spaces(u1_s1, space_1, space_2):
     """Stats should only count foods in the requesting user's space."""
     user = auth.get_user(u1_s1)
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user.id}')
+    _forget_household_cache()
 
     # capture baseline before creating test data (parallel tests may add foods)
     baseline = get_stats(u1_s1)
@@ -2038,7 +2050,7 @@ def test_tree_search_includes_ancestors_of_matched_descendant(u1_s1, space_1):
         # leaf is on-hand; ancestors are not
         _stock_food(Food.objects.get(id=leaf.id), user, space_1)
 
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user.id}')
+    _forget_household_cache()
 
     r = _tree_search(u1_s1, onhand='true')
     by_id = {f['id']: f for f in r['results']}
@@ -2067,7 +2079,7 @@ def test_tree_search_excludes_unrelated_siblings(u1_s1, space_1):
         # only leaf_a is on-hand
         _stock_food(Food.objects.get(id=leaf_a.id), user, space_1)
 
-    caches['default'].delete(f'household_user_ids_{space_1.id}_{user.id}')
+    _forget_household_cache()
 
     r = _tree_search(u1_s1, onhand='true')
     ids = {f['id'] for f in r['results']}

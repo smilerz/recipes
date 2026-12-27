@@ -361,10 +361,21 @@ def test_ical_event(obj_1, u1_s1):
     event = events[0]
     # UID must be RFC 5545 compliant (format: identifier@domain)
     assert event['uid'] == f'mealplan-{obj_1.id}@tandoor.recipes'
-    assert event['summary'] == f'{obj_1.meal_type.name}: {obj_1.get_label()}'
+    assert event['summary'] == f'{obj_1.meal_type.name}: {obj_1.recipe.name}'
     assert event['description'] == obj_1.note
     assert event.decoded('dtstart').date() == timezone.now().date()
     assert event.decoded('dtend').date() == timezone.now().date()
+
+
+def test_ical_event_summary_of_a_plan_without_a_recipe_is_its_title(space_1, meal_type, u1_s1):
+    with scopes_disabled():
+        MealPlan.objects.create(
+            recipe=None, title='Takeout', space=space_1, meal_type=meal_type,
+            from_date=timezone.now(), to_date=timezone.now(), created_by=auth.get_user(u1_s1),
+        )
+
+    cal = Calendar.from_ical(u1_s1.get(reverse(ICAL_URL)).getvalue().decode('UTF-8'))
+    assert [str(event['summary']) for event in cal.walk('VEVENT')] == [f'{meal_type.name}: Takeout']
 
 
 def test_ical_event_timezone_aware(space_1, recipe_1_s1, u1_s1):
