@@ -1,19 +1,15 @@
-from datetime import datetime
-
 from allauth.account.forms import ResetPasswordForm, SignupForm
 from allauth.socialaccount.forms import SignupForm as SocialSignupForm
 from django import forms
 from django.conf import settings
 from django.contrib.auth.models import Group
-from django.core.exceptions import ValidationError
 from django.forms import widgets
 from django.utils.translation import gettext_lazy as _
 from django_scopes import scopes_disabled
-from django_scopes.forms import SafeModelChoiceField
 
 from cookbook.helper.hcaptcha import hCaptchaField
 
-from .models import InviteLink, Recipe, Space, User, UserPreference, UserSpace
+from .models import Recipe, Space, UserSpace
 
 
 class SelectWidget(widgets.Select):
@@ -104,39 +100,6 @@ class ExportForm(ImportExportBase):
         space = kwargs.pop('space')
         super().__init__(*args, **kwargs)
         self.fields['recipes'].queryset = Recipe.objects.filter(space=space).all()
-
-
-class InviteLinkForm(forms.ModelForm):
-
-    def __init__(self, *args, **kwargs):
-        user = kwargs.pop('user')
-        super().__init__(*args, **kwargs)
-        self.fields['space'].queryset = Space.objects.filter(created_by=user).all()
-
-    def clean(self):
-        space = self.cleaned_data['space']
-        if space.max_users != 0 and (
-            UserPreference.objects.filter(space=space).count() + InviteLink.objects.filter(valid_until__gte=datetime.today(), used_by=None, space=space).count()
-        ) >= space.max_users:
-            raise ValidationError(_('Maximum number of users for this space reached.'))
-
-    def clean_email(self):
-        email = self.cleaned_data['email']
-        with scopes_disabled():
-            if email != '' and User.objects.filter(email=email).exists():
-                raise ValidationError(_('Email address already taken!'))
-
-        return email
-
-    class Meta:
-        model = InviteLink
-        fields = ('email', 'group', 'valid_until', 'space')
-        help_texts = {
-            'email': _('An email address is not required but if present the invite link will be sent to the user.'),
-        }
-        field_classes = {
-            'space': SafeModelChoiceField,
-        }
 
 
 class AllAuthSignupForm(SignupForm):

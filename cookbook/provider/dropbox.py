@@ -111,28 +111,6 @@ class Dropbox(Provider):
         return io.BytesIO(response.content)
 
     @staticmethod
-    def rename_file(recipe, new_name):
-        url = "https://api.dropboxapi.com/2/files/move_v2"
-
-        headers = {
-            "Authorization": "Bearer " + recipe.storage.token,
-            "Content-Type": "application/json"
-        }
-
-        data = {
-            "from_path": recipe.file_path,
-            "to_path": "%s/%s%s" % (
-                os.path.dirname(recipe.file_path),
-                new_name,
-                os.path.splitext(recipe.file_path)[1]
-            )
-        }
-
-        r = safe_request('POST', url, headers=headers, data=json.dumps(data))
-
-        return r.json()
-
-    @staticmethod
     def delete_file(recipe):
         url = "https://api.dropboxapi.com/2/files/delete_v2"
 

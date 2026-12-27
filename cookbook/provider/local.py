@@ -64,14 +64,6 @@ class Local(Provider):
         return False
 
     @staticmethod
-    def rename_file(recipe, new_name):
-        if not Local.is_path_allowed(recipe.file_path):
-            raise Exception('Path not allowed')
-        os.rename(recipe.file_path, os.path.join(os.path.dirname(recipe.file_path), (new_name + os.path.splitext(recipe.file_path)[1])))
-
-        return True
-
-    @staticmethod
     def delete_file(recipe):
         if not Local.is_path_allowed(recipe.file_path):
             raise Exception('Path not allowed')

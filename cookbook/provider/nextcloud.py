@@ -124,21 +124,6 @@ class Nextcloud(Provider):
                 return io.BytesIO(downloaded.read())
 
     @staticmethod
-    def rename_file(recipe, new_name):
-        client = Nextcloud.get_client(recipe.storage)
-
-        client.move(
-            recipe.file_path,
-            "%s/%s%s" % (
-                os.path.dirname(recipe.file_path),
-                new_name,
-                os.path.splitext(recipe.file_path)[1]
-            )
-        )
-
-        return True
-
-    @staticmethod
     def delete_file(recipe):
         client = Nextcloud.get_client(recipe.storage)
 

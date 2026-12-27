@@ -442,8 +442,6 @@ class OpenDataImporter:
 
         property_food_relation_list = []
         for p in model_type.objects.filter(space=self.request.space, open_data_food_slug__isnull=False).values_list('open_data_food_slug', 'id', ):
-            if p[1] == 147:
-                pass
             # slug_id_cache should always exist, don't create relations for already linked properties (ignore_conflicts would do that as well but this is more performant)
             if p[0] in self.slug_id_cache['food'] and p[1] not in linked_properties:
                 property_food_relation_list.append(Food.properties.through(food_id=self.slug_id_cache['food'][p[0]], property_id=p[1]))

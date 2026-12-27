@@ -14,7 +14,6 @@ from cookbook.models import Ingredient, Keyword, Recipe, Step
 class RecetteTek(Integration):
 
     def import_file_name_filter(self, zip_info_object):
-        print("testing", zip_info_object.filename)
         return re.match(r'^recipes_0.json$', zip_info_object.filename) or re.match(r'^recipes.json$', zip_info_object.filename)
 
     def split_recipe_file(self, file):
