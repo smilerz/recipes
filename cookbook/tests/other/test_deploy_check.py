@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-NOT_MOUNTED = 'django-oauth-toolkit is installed but its routes are not mounted (/o/ falls through to the app), so this describes unreachable configuration; removing the install is a separate finding'
+NOT_MOUNTED = 'django-oauth-toolkit is installed but its routes are not mounted (/o/ falls through to the app), so this describes unreachable configuration; the install stays because its AccessToken model backs the API tokens, and whether to mount the routes is a roadmap decision'
 DEPLOYMENT_SETS_IT = 'not set by default; the deployment sets it behind its proxy. To be turned into a default or a startup failure by the settings checks (roadmap P0 settings helper, A4)'
 
 # id -> reason
