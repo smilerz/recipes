@@ -7,7 +7,7 @@ import ast
 
 import pytest
 
-from cookbook.tests.guards.framework import Allowed, assert_guard, count_by_scope, problems, scan_files
+from cookbook.tests.guards.framework import Allowed, assert_guard, count_by_scope, problems, read_test_sources, scan_files
 
 
 def calls_named(name):
@@ -50,8 +50,7 @@ class TestProblems:
         assert any('a.py::f::go' in p and 'not listed' in p for p in problems({'a.py::f::go': 1}, {}))
 
     def test_a_changed_count_is_reported(self):
-        found = problems({'a.py::f::go': 3}, {'a.py::f::go': Allowed(1, 'reviewed', [])}, internal='internal')
-        assert any('reviewed 1, found 3' in p for p in found)
+        assert problems({'a.py::f::go': 3}, {'a.py::f::go': Allowed(1, 'reviewed', ['test_x'])}, test_sources='def test_x(): pass') == ['a.py::f::go: reviewed 1, found 3']
 
     def test_a_listed_violation_that_is_gone_is_reported(self):
         assert any('a.py::f::go' in p and 'no longer' in p for p in problems({}, {'a.py::f::go': Allowed(1, 'reviewed', [])}))
@@ -81,3 +80,12 @@ class TestAssertGuard:
             assert_guard('Do not call go().', {'a.py::f::go': 1, 'b.py::g::go': 1}, {})
         message = str(error.value)
         assert 'Do not call go().' in message and 'a.py::f::go' in message and 'b.py::g::go' in message
+
+    def test_a_syntax_error_names_the_file(self, tmp_path):
+        (tmp_path / 'broken.py').write_text('def (:\n')
+        with pytest.raises(SyntaxError, match='broken.py'):
+            scan_files(calls_named('go'), root=tmp_path, prefix='app')
+
+
+def test_the_test_sources_leave_out_the_framework_s_own_made_up_tests():
+    assert 'def test_a_syntax_error_names_the_file(' not in read_test_sources() and 'def test_every_raw_write_is_classified(' in read_test_sources()

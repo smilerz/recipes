@@ -27,7 +27,7 @@ class Allowed(NamedTuple):
     tests: tuple = ()
 
 
-def count_by_scope(source: str, detect: Callable[[ast.AST], Optional[str]]) -> dict:
+def count_by_scope(source: str, detect: Callable[[ast.AST], Optional[str]], filename: str = '<unknown>') -> dict:
     """{(qualified function name, kind): number of sites}; detect(node) returns the kind of violation the node is, or None"""
     found = collections.Counter()
 
@@ -41,7 +41,7 @@ def count_by_scope(source: str, detect: Callable[[ast.AST], Optional[str]]) -> d
                 found[('.'.join(scope) or '<module>', kind)] += 1
             visit(child, scope)
 
-    visit(ast.parse(source), [])
+    visit(ast.parse(source, filename=filename), [])
     return dict(found)
 
 
@@ -52,13 +52,15 @@ def scan_files(detect: Callable[[ast.AST], Optional[str]], root: pathlib.Path = 
         relative = path.relative_to(root)
         if skipped & set(relative.parts):
             continue
-        for (where, kind), n in count_by_scope(path.read_text(), detect).items():
+        for (where, kind), n in count_by_scope(path.read_text(encoding='utf-8'), detect, filename=str(path)).items():
             counts[f'{prefix}/{relative.as_posix()}::{where}::{kind}'] = n
     return counts
 
 
 def read_test_sources() -> str:
-    return '\n'.join(p.read_text() for p in TESTS_ROOT.rglob('test_*.py'))
+    """the text of every test file, for checking that the tests an entry names exist (this framework's own tests are left out:
+    they contain made up test definitions that must not satisfy a real entry)"""
+    return '\n'.join(p.read_text(encoding='utf-8') for p in TESTS_ROOT.rglob('test_*.py') if p.name != 'test_framework.py')
 
 
 def problems(found: dict, allowlist: dict, test_sources: str = '', internal: Optional[str] = None) -> list:
