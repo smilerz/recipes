@@ -671,24 +671,16 @@ def test_reset_inherit_space_fields(obj_tree_1, space_1, global_reset, field):
         assert getattr(obj_tree_1, field) == getattr(child, field)
 
 
-@pytest.mark.parametrize("obj_tree_1", [
-    ({
-        'has_category': True,
-        'inherit': False,
-        'ignore_shopping': True,
-        'substitute_children': True,
-        'substitute_siblings': True,
-    }),
-], indirect=['obj_tree_1'])
-@pytest.mark.parametrize("field", ['ignore_shopping', 'substitute_children', 'substitute_siblings', 'supermarket_category'])
-def test_reset_inherit_no_food_instances(obj_tree_1, space_1, field):
-    with scope(space=space_1):
-        parent = obj_tree_1.get_parent()
-        Food.objects.all().delete()
-
-        # set default inherit fields
+def test_reset_inherit_on_a_space_without_foods_leaves_other_spaces_alone(space_1, space_2):
+    """Resetting a space that has no foods must not touch the inherit fields of another space's foods."""
+    with scopes_disabled():
+        other_food = FoodFactory(space=space_2)
+        other_food.inherit_fields.set(Food.inheritable_fields.filter(field='ignore_shopping'))
         space_1.food_inherit.add(*Food.inheritable_fields.values_list('id', flat=True))
-        parent.reset_inheritance(space=space_1)
+
+        Food.reset_inheritance(space=space_1)
+
+        assert list(other_food.inherit_fields.values_list('field', flat=True)) == ['ignore_shopping']
 
 
 def test_food_pantry_fields_roundtrip(obj_1, u1_s1, space_1):
@@ -1498,8 +1490,10 @@ def test_filter_onhand_false_shared_user(u1_s1, u2_s1, space_1):
 # ==================== stats ====================
 
 def test_stats_endpoint_returns_counts(u1_s1, space_1):
-    """Dedicated stats endpoint should return onhand, shopping, ignored, total as integers.
+    """Dedicated stats endpoint should return its six counts, and total should count a new food.
     List endpoint should NOT include a 'stats' key."""
+    _forget_household_cache()
+    baseline = get_stats(u1_s1)
     with scopes_disabled():
         FoodFactory(space=space_1)
 
@@ -1508,10 +1502,8 @@ def test_stats_endpoint_returns_counts(u1_s1, space_1):
     assert 'stats' not in response_list
 
     stats = get_stats(u1_s1)
-    assert isinstance(stats['onhand'], int)
-    assert isinstance(stats['shopping'], int)
-    assert isinstance(stats['ignored'], int)
-    assert isinstance(stats['total'], int)
+    assert set(stats) == {'onhand', 'shopping', 'ignored', 'inventory', 'expired', 'total'}
+    assert stats['total'] == baseline['total'] + 1
 
 
 def test_stats_counts_are_space_wide(u1_s1, space_1):
@@ -1825,11 +1817,13 @@ def test_filter_expiring_soon_excludes_already_expired(u1_s1, space_1):
 def test_filter_expiring_soon_invalid_value(u1_s1, space_1):
     """Invalid expiring_soon value should be ignored (no filter applied)."""
     with scopes_disabled():
-        FoodFactory(space=space_1)
+        food = FoodFactory(space=space_1)  # no inventory entry, so a real expiring_soon filter would drop it
 
+    unfiltered = {f['id'] for f in get_filter_results(u1_s1)['results']}
     response = get_filter_results(u1_s1, '?expiring_soon=abc')
-    # Should not crash and should return results (no filter applied)
-    assert response['count'] >= 1
+    # Should not crash and should return exactly what the unfiltered list returns
+    assert food.id in unfiltered
+    assert {f['id'] for f in response['results']} == unfiltered
 
 
 # ============ household scoping (FR-B4) ============

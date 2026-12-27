@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 from django_scopes import scopes_disabled
 
 from cookbook.helper.open_data_importer import OpenDataImporter
-from cookbook.models import Food, SupermarketCategory
+from cookbook.models import Food, SupermarketCategory, Unit
 
 
 def _make_request(space, user=None):
@@ -263,46 +263,29 @@ class TestIssue2972_InconsistentUpdateBehavior:
                 f"got category_id={butter.supermarket_category_id}"
             )
 
-    def test_field_list_includes_all_obj_dict_fields(self):
+    def test_update_writes_every_imported_field(self, space_1):
         """
-        Verify that import_food's field_list includes all mutable fields from obj_dict.
-        Every field set in obj_dict (except space_id) must be in field_list so that
-        _is_obj_identical compares them and bulk_update writes them.
+        Re-importing over an existing food with update_existing=True rewrites all
+        six imported fields, so a field left out of the compared/updated list would show here.
         """
-        expected_fields = {
-            'name',
-            'plural_name',
-            'supermarket_category_id',
-            'fdc_id',
-            'open_data_slug',
-            'properties_food_unit_id',
-        }
+        with scopes_disabled():
+            unit_g = Unit.objects.create(name='gram', base_unit='g', space=space_1)
+            other_unit = Unit.objects.create(name='pinch', space=space_1)
+            dairy = SupermarketCategory.objects.create(name='Dairy', open_data_slug='category-dairy', space=space_1)
+            other = SupermarketCategory.objects.create(name='Other', space=space_1)
+            Food.add_root(name='Old name', plural_name='Old names', supermarket_category=other, fdc_id=1,
+                          open_data_slug='food-butter', properties_food_unit=other_unit, space=space_1)
 
-        # Instantiate importer with minimal data to inspect field_list
-        request = MagicMock()
-        request.space = MagicMock()
-        importer = OpenDataImporter(request, {'food': {}}, update_existing=False)
+        data = _make_open_data(foods={
+            'food-butter': _food_entry('Butter', plural_name='Butters', store_category='category-dairy', fdc_id='999'),
+        })
+        importer = OpenDataImporter(_make_request(space_1), data, update_existing=True)
+        _import_with_scopes_disabled(importer, 'import_food')
 
-        # We can't easily extract field_list without calling import_food,
-        # so just verify the expected set is correct by checking the source
-        import inspect
-        source = inspect.getsource(importer.import_food)
-        # Find the field_list assignment
-        for line in source.split('\n'):
-            if 'field_list' in line and '=' in line and '[' in line:
-                # Extract field names from the list literal
-                import ast
-                start = line.index('[')
-                end = line.index(']') + 1
-                actual_fields = set(ast.literal_eval(line[start:end]))
-                assert actual_fields == expected_fields, (
-                    f"field_list mismatch.\n"
-                    f"  Missing: {expected_fields - actual_fields}\n"
-                    f"  Extra: {actual_fields - expected_fields}"
-                )
-                return
-
-        pytest.fail("Could not find field_list assignment in import_food source")
+        with scopes_disabled():
+            butter = Food.objects.get(space=space_1, open_data_slug='food-butter')
+            assert (butter.name, butter.plural_name, butter.supermarket_category_id, butter.fdc_id,
+                    butter.properties_food_unit_id) == ('Butter', 'Butters', dairy.id, 999, unit_g.id)
 
 
 @pytest.mark.django_db
