@@ -121,6 +121,9 @@ def test_cooklog_serializer_rejects_out_of_range_rating(u1_s1, recipe_1_s1, bad_
         content_type='application/json',
     )
     assert r.status_code == 400
+    assert json.loads(r.content) == {'rating': ['Rating must be between 1 and 5.']}
+    with scopes_disabled():
+        assert not CookLog.objects.filter(recipe=recipe_1_s1).exists()
 
 
 @pytest.mark.parametrize('good_rating', [1, 2, 3, 4, 5, None])

@@ -111,6 +111,9 @@ def test_clear_required_food_returns_400_not_500(u1_s1, sle):
     r = u1_s1.patch(reverse(DETAIL_URL, args={sle[0].id}), {'food': None},
                     content_type='application/json')
     assert r.status_code == 400
+    assert json.loads(r.content) == {'food': ['This field may not be null.']}
+    with scopes_disabled():
+        assert ShoppingListEntry.objects.get(pk=sle[0].id).food_id == sle[0].food_id
 
 
 @pytest.mark.parametrize("arg", [

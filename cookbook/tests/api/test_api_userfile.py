@@ -93,6 +93,9 @@ def test_crop_data_rejects_unknown_fields(u1_s1, space_1):
     body = encode_multipart(BOUNDARY, {'crop_data': json.dumps({'bogus': 1})})
     r = u1_s1.patch(reverse(DETAIL_URL, args=[uf.id]), body, content_type=MULTIPART_CONTENT)
     assert r.status_code == 400
+    assert 'Unknown crop_data fields: bogus' in r.content.decode()
+    uf.refresh_from_db()
+    assert uf.crop_data is None
 
 
 def test_crop_data_field_has_openapi_schema_override():

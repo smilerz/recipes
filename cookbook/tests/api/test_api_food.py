@@ -517,29 +517,38 @@ def test_merge_errors(u1_s1, obj_tree_1, obj_3, space_1):
         reverse(MERGE_URL, args=[obj_tree_1.id, 9999])
     )
     assert r.status_code == 404
+    assert json.loads(r.content)['msg'] == 'No food with id 9999 exists'
 
     # attempt to merge non-existent node to parent
     r = u1_s1.put(
         reverse(MERGE_URL, args=[9999, obj_tree_1.id])
     )
     assert r.status_code == 404
+    assert json.loads(r.content)['msg'] == 'No food with id 9999 exists'
     # attempt to move to wrong space
     r = u1_s1.put(
         reverse(MERGE_URL, args=[obj_tree_1.id, obj_3.id])
     )
     assert r.status_code == 404
+    assert json.loads(r.content)['msg'] == f'No food with id {obj_3.id} exists'
 
     # attempt to merge with child
     r = u1_s1.put(
         reverse(MERGE_URL, args=[parent.id, obj_tree_1.id])
     )
     assert r.status_code == 403
+    assert json.loads(r.content)['msg'] == 'Cannot merge with child object!'
 
     # attempt to merge with self
     r = u1_s1.put(
         reverse(MERGE_URL, args=[obj_tree_1.id, obj_tree_1.id])
     )
     assert r.status_code == 403
+    assert json.loads(r.content)['msg'] == 'Cannot merge with the same object!'
+
+    # none of the refused merges removed a food
+    with scopes_disabled():
+        assert Food.objects.filter(id__in=[obj_tree_1.id, parent.id, obj_3.id]).count() == 3
 
 
 def test_root_filter(obj_tree_1, obj_2, obj_3, u1_s1):
@@ -2106,6 +2115,9 @@ def test_shopping_action_unit_not_found_returns_400(u1_s1, space_1):
     r = u1_s1.put(reverse('api:food-shopping', args=[food.id]),
                   {'amount': 1, 'unit': 999999}, content_type='application/json')
     assert r.status_code == 400
+    assert json.loads(r.content)['error'] == 'Unit not found in current space'
+    with scopes_disabled():
+        assert not ShoppingListEntry.objects.filter(food=food).exists()
 
 
 def test_shopping_action_bad_amount_returns_400(u1_s1, space_1):
@@ -2114,6 +2126,9 @@ def test_shopping_action_bad_amount_returns_400(u1_s1, space_1):
     r = u1_s1.put(reverse('api:food-shopping', args=[food.id]),
                   {'amount': 'notanumber'}, content_type='application/json')
     assert r.status_code == 400
+    assert 'Invalid amount' in json.loads(r.content)['error']
+    with scopes_disabled():
+        assert not ShoppingListEntry.objects.filter(food=food).exists()
 
 
 # ==================== create_from_recipe action ====================
@@ -2154,6 +2169,9 @@ def test_create_from_recipe_requires_recipe(u1_s1, space_1):
     r = u1_s1.post(reverse('api:food-create-from-recipe'),
                    {'name': 'Sourdough Bread'}, content_type='application/json')
     assert r.status_code == 400
+    assert 'recipe is required' in json.loads(r.content)['error']
+    with scopes_disabled():
+        assert not Food.objects.filter(name='Sourdough Bread').exists()
 
 
 def test_create_from_recipe_recipe_must_be_in_space(u1_s1, space_2):
@@ -2164,6 +2182,10 @@ def test_create_from_recipe_recipe_must_be_in_space(u1_s1, space_2):
                    {'recipe': other_space_recipe.id, 'name': 'Sourdough Bread'},
                    content_type='application/json')
     assert r.status_code == 400
+    assert 'must exist in the current space' in json.loads(r.content)['error']
+    with scopes_disabled():
+        assert not Food.objects.filter(name='Sourdough Bread').exists()
+        assert not Food.objects.filter(recipe=other_space_recipe).exists()
 
 
 def test_create_from_recipe_name_collision_with_different_recipe_is_rejected(u1_s1, space_1):
