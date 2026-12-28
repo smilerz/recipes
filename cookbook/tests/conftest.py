@@ -85,6 +85,14 @@ def django_db_setup(django_db_setup, django_db_blocker):
                     )
 
 
+@pytest.fixture(scope='session', autouse=True)
+def urls_built_with_the_normal_settings():
+    """The URL configuration is built on its first use, and with SOCIALACCOUNT_ONLY the signup page is left out of it. A test that overrides
+    that setting must not be the first to use it, or every later test in the same process loses the signup page."""
+    from django.urls import reverse
+    reverse('account_signup')
+
+
 @pytest.fixture(autouse=True)
 def enable_db_access_for_all_tests(db):
     from django.core.cache import cache
