@@ -4,59 +4,33 @@ import pytest
 from django.urls import reverse
 
 
-@pytest.mark.parametrize("arg", [
-    ['a_u', 302],
-    ['g1_s1', 302],
-    ['u1_s1', 302],
-    ['a1_s1', 302],
-])
-def test_system(arg, request, ext_recipe_1_s1):
-    c = request.getfixturevalue(arg[0])
-    assert c.get(reverse('view_system')).status_code == arg[1]
+@pytest.mark.parametrize("fixture", ['a_u', 'g1_s1', 'u1_s1', 'a1_s1'])
+def test_the_system_page_sends_everybody_but_a_superuser_to_the_index(fixture, request, ext_recipe_1_s1):
+    response = request.getfixturevalue(fixture).get(reverse('view_system'))
+    assert response.status_code == 302
+    assert response['Location'] == reverse('index')
 
 
-@pytest.mark.parametrize("arg", [
-    ['a_u', 302],
-    ['g1_s1', 302],
-    ['u1_s1', 302],
-    ['a1_s1', 302],
-])
-def test_setup(arg, request, ext_recipe_1_s1):
-    c = request.getfixturevalue(arg[0])
-    assert c.get(reverse('view_setup')).status_code == arg[1]
+def test_the_system_page_opens_for_a_superuser(s1_s1, ext_recipe_1_s1):
+    assert s1_s1.get(reverse('view_system')).status_code == 200
 
 
-@pytest.mark.parametrize("arg", [
-    ['a_u', 200],
-    ['g1_s1', 200],
-    ['u1_s1', 200],
-    ['a1_s1', 200],
-])
-def test_markdown_doc(arg, request, ext_recipe_1_s1):
-    c = request.getfixturevalue(arg[0])
-    assert c.get(reverse('docs_markdown')).status_code == arg[1]
+@pytest.mark.parametrize("fixture", ['a_u', 'g1_s1', 'u1_s1', 'a1_s1'])
+def test_the_setup_page_is_only_for_the_first_user_and_sends_everybody_else_to_the_login_page(fixture, request, ext_recipe_1_s1):
+    response = request.getfixturevalue(fixture).get(reverse('view_setup'))
+    assert response.status_code == 302
+    assert response['Location'] == reverse('account_login')
 
 
-@pytest.mark.parametrize("arg", [
-    ['a_u', 302],
-    ['g1_s1', 200],
-    ['u1_s1', 200],
-    ['a1_s1', 200],
-])
-def test_api_info(arg, request, ext_recipe_1_s1):
-    c = request.getfixturevalue(arg[0])
-    assert c.get(reverse('docs_api')).status_code == arg[1]
+@pytest.mark.parametrize("fixture", ['a_u', 'g1_s1', 'u1_s1', 'a1_s1'])
+def test_markdown_doc(fixture, request, ext_recipe_1_s1):
+    assert request.getfixturevalue(fixture).get(reverse('docs_markdown')).status_code == 200
 
 
-@pytest.mark.parametrize("arg", [
-    ['a_u', 302],
-    ['g1_s1', 200],
-    ['u1_s1', 200],
-    ['a1_s1', 200],
-])
-def test_api_swagger(arg, request, ext_recipe_1_s1):
-    c = request.getfixturevalue(arg[0])
-    assert c.get(reverse('docs_swagger')).status_code == arg[1]
+@pytest.mark.parametrize("fixture", ['g1_s1', 'u1_s1', 'a1_s1'])
+@pytest.mark.parametrize("url_name", ['docs_api', 'docs_swagger'])
+def test_the_api_docs_open_for_every_user_that_is_logged_in(url_name, fixture, request, ext_recipe_1_s1):
+    assert request.getfixturevalue(fixture).get(reverse(url_name)).status_code == 200
 
 
 @pytest.mark.parametrize("url_name", ['docs_api', 'docs_swagger'])
