@@ -72,6 +72,7 @@ def test_random_with_invalid_seed_returns_400(u1_s1, space_1):
     RecipeFactory.create(space=space_1, steps__count=0, keywords__count=0)
     r = u1_s1.get(reverse(LIST_URL), {'sort_order': 'random', 'seed': 'not valid!'})
     assert r.status_code == 400
+    assert 'Parameter seed' in json.loads(r.content)['detail']
 
 
 # TODO need to add extensive tests against recipe search to go through all of the combinations of parameters
@@ -249,9 +250,15 @@ def test_update_share(u1_s1, u2_s1, u1_s2, recipe_1_s1):
         assert list(recipe_1_s1.shared.values_list('id', flat=True)) == [auth.get_user(u2_s1).pk]
 
 
+def _stored_name(recipe):
+    with scopes_disabled():
+        return Recipe.objects.get(pk=recipe.pk).name
+
+
 def test_update_private_recipe(u1_s1, u2_s1, recipe_1_s1):
     r = u1_s1.patch(reverse(DETAIL_URL, args={recipe_1_s1.id}), {'name': 'test1'}, content_type='application/json')
     assert r.status_code == 200
+    assert _stored_name(recipe_1_s1) == 'test1'
 
     with scopes_disabled():
         recipe_1_s1.private = True
@@ -260,9 +267,11 @@ def test_update_private_recipe(u1_s1, u2_s1, recipe_1_s1):
 
     r = u1_s1.patch(reverse(DETAIL_URL, args={recipe_1_s1.id}), {'name': 'test2'}, content_type='application/json')
     assert r.status_code == 200
+    assert _stored_name(recipe_1_s1) == 'test2'
 
     r = u2_s1.patch(reverse(DETAIL_URL, args={recipe_1_s1.id}), {'name': 'test3'}, content_type='application/json')
     assert r.status_code == 403
+    assert _stored_name(recipe_1_s1) == 'test2'
 
 
 @pytest.mark.parametrize("arg", [
@@ -280,8 +289,10 @@ def test_add(arg, request, u1_s2):
             reverse(LIST_URL), j, content_type='application/json'
         )
         response = json.loads(r.content)
-        print(r.content)
         assert r.status_code == arg[1]
+        if r.status_code == 403:
+            with scopes_disabled():
+                assert not Recipe.objects.filter(name=j['name']).exists()
         if r.status_code == 201:
             # id can change when running multiple tests, changed to validate name
             validate_recipe(j, json.loads(r.content))
@@ -961,7 +972,11 @@ def test_add_is_allowed_below_the_recipe_limit(u1_s1, space_1, recipe_1_s1):
     with scopes_disabled():
         space_1.max_recipes += 1
         space_1.save()
-    assert u1_s1.post(reverse(LIST_URL), get_random_json_recipe(), content_type='application/json').status_code == 201
+    j = get_random_json_recipe()
+    r = u1_s1.post(reverse(LIST_URL), j, content_type='application/json')
+    assert r.status_code == 201
+    with scopes_disabled():
+        assert Recipe.objects.filter(space=space_1, name=j['name']).exists()
 
 
 def test_protecting_lists_the_recipes_that_use_it_as_a_step(u1_s1, space_1):
