@@ -103,6 +103,18 @@ def test_an_object_reached_by_two_paths_is_prepared_once():
     assert [[i.id for i in items] for name, items in calls if name == 'Shared'] == [[9]]
 
 
+def test_an_object_shown_by_two_different_serializers_is_prepared_by_each():
+    calls = []
+    Short = _recording('Short', calls)
+    Long = _recording('Long', calls, label=serializers.CharField())
+    Parent = _recording('Parent', calls, short=Short(source='thing'), long=Long(source='thing'))
+    thing = SimpleNamespace(id=9, label='x')
+
+    Parent(SimpleNamespace(id=1, thing=thing)).data
+
+    assert sorted(name for name, _ in calls if name != 'Parent') == ['Long', 'Short']
+
+
 def test_a_serializer_that_did_nothing_special_still_serializes_the_same_values():
     Leaf = _recording('Leaf', [], label=serializers.CharField())
 
