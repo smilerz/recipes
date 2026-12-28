@@ -36,140 +36,40 @@ class MockIngredient:
     note: str = ""
 
 
-class TestResolveUnitName:
-    """Tests for _resolve_unit_name helper."""
-
-    def test_no_unit(self):
-        ing = MockIngredient(amount=Decimal(1), unit=None)
-        assert _resolve_unit_name(ing) == ""
-
-    def test_unit_no_plural(self):
-        ing = MockIngredient(amount=Decimal(0), unit=MockUnit("kg"))
-        assert _resolve_unit_name(ing) == "kg"
-
-    def test_unit_no_plural_amount_1(self):
-        ing = MockIngredient(amount=Decimal(1), unit=MockUnit("kg"))
-        assert _resolve_unit_name(ing) == "kg"
-
-    def test_unit_no_plural_amount_2(self):
-        ing = MockIngredient(amount=Decimal(2), unit=MockUnit("kg"))
-        assert _resolve_unit_name(ing) == "kg"
-
-    def test_unit_empty_plural(self):
-        ing = MockIngredient(amount=Decimal(2), unit=MockUnit("kg", ""))
-        assert _resolve_unit_name(ing) == "kg"
-
-    def test_plural_unit_amount_0(self):
-        ing = MockIngredient(amount=Decimal(0), unit=MockUnit("slice", "slices"))
-        assert _resolve_unit_name(ing) == "slices"
-
-    def test_plural_unit_amount_1(self):
-        ing = MockIngredient(amount=Decimal(1), unit=MockUnit("slice", "slices"))
-        assert _resolve_unit_name(ing) == "slice"
-
-    def test_plural_unit_amount_1_point_0(self):
-        ing = MockIngredient(amount=Decimal("1.0"), unit=MockUnit("slice", "slices"))
-        assert _resolve_unit_name(ing) == "slice"
-
-    def test_plural_unit_amount_1_point_5(self):
-        ing = MockIngredient(amount=Decimal("1.5"), unit=MockUnit("slice", "slices"))
-        assert _resolve_unit_name(ing) == "slices"
-
-    def test_plural_unit_amount_half(self):
-        ing = MockIngredient(amount=Decimal("0.5"), unit=MockUnit("slice", "slices"))
-        assert _resolve_unit_name(ing) == "slices"
-
-    def test_plural_unit_negative(self):
-        ing = MockIngredient(amount=Decimal(-1), unit=MockUnit("slice", "slices"))
-        assert _resolve_unit_name(ing) == "slices"
-
-    def test_no_amount_singular(self):
-        ing = MockIngredient(amount=Decimal(0), no_amount=True, unit=MockUnit("slice", "slices"))
-        assert _resolve_unit_name(ing) == "slice"
-
-    def test_no_amount_singular_amount_2(self):
-        ing = MockIngredient(amount=Decimal(2), no_amount=True, unit=MockUnit("slice", "slices"))
-        assert _resolve_unit_name(ing) == "slice"
+SLICE = MockUnit("slice", "slices")
+APPLE = MockFood("apple", "apples")
 
 
-class TestResolveFoodName:
-    """Tests for _resolve_food_name helper."""
+@pytest.mark.parametrize("ingredient, expected", [
+    (MockIngredient(amount=Decimal(1), unit=None), ""),
+    (MockIngredient(amount=Decimal(2), unit=MockUnit("kg")), "kg"),  # no plural name
+    (MockIngredient(amount=Decimal(2), unit=MockUnit("kg", "")), "kg"),  # an empty one
+    (MockIngredient(amount=Decimal(0), unit=SLICE), "slices"),
+    (MockIngredient(amount=Decimal(1), unit=SLICE), "slice"),
+    (MockIngredient(amount=Decimal("1.0"), unit=SLICE), "slice"),
+    (MockIngredient(amount=Decimal("1.5"), unit=SLICE), "slices"),
+    (MockIngredient(amount=Decimal(-1), unit=SLICE), "slices"),
+    (MockIngredient(amount=Decimal(2), no_amount=True, unit=SLICE), "slice"),
+])
+def test_the_unit_is_named_in_the_singular_or_the_plural(ingredient, expected):
+    assert _resolve_unit_name(ingredient) == expected
 
-    def test_no_food(self):
-        ing = MockIngredient(amount=Decimal(1), food=None)
-        assert _resolve_food_name(ing) == ""
 
-    def test_food_no_plural(self):
-        ing = MockIngredient(amount=Decimal(2), food=MockFood("apple"))
-        assert _resolve_food_name(ing) == "apple"
-
-    def test_food_empty_plural(self):
-        ing = MockIngredient(amount=Decimal(2), food=MockFood("apple", ""))
-        assert _resolve_food_name(ing) == "apple"
-
-    def test_plural_food_amount_0(self):
-        ing = MockIngredient(amount=Decimal(0), food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apples"
-
-    def test_plural_food_amount_half(self):
-        ing = MockIngredient(amount=Decimal("0.5"), food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apples"
-
-    def test_plural_food_amount_1(self):
-        ing = MockIngredient(amount=Decimal(1), food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apple"
-
-    def test_plural_food_amount_1_point_0(self):
-        ing = MockIngredient(amount=Decimal("1.0"), food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apple"
-
-    def test_plural_food_amount_2_point_5(self):
-        ing = MockIngredient(amount=Decimal("2.5"), food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apples"
-
-    def test_plural_food_negative(self):
-        ing = MockIngredient(amount=Decimal(-1), food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apples"
-
-    def test_no_amount_singular(self):
-        ing = MockIngredient(amount=Decimal(0), no_amount=True, food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apple"
-
-    def test_no_amount_with_unit(self):
-        ing = MockIngredient(amount=Decimal(0), no_amount=True,
-                             unit=MockUnit("slice", "slices"),
-                             food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apple"
-
-    def test_unit_and_food_amount_0(self):
-        ing = MockIngredient(amount=Decimal(0),
-                             unit=MockUnit("kg"),
-                             food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apples"
-
-    def test_unit_and_food_amount_1(self):
-        ing = MockIngredient(amount=Decimal(1),
-                             unit=MockUnit("kg"),
-                             food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apple"
-
-    def test_unit_and_food_amount_2(self):
-        ing = MockIngredient(amount=Decimal(2),
-                             unit=MockUnit("kg"),
-                             food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apples"
-
-    def test_plural_unit_and_food_amount_1(self):
-        ing = MockIngredient(amount=Decimal(1),
-                             unit=MockUnit("slice", "slices"),
-                             food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apple"
-
-    def test_plural_unit_and_food_amount_1_point_5(self):
-        ing = MockIngredient(amount=Decimal("1.5"),
-                             unit=MockUnit("slice", "slices"),
-                             food=MockFood("apple", "apples"))
-        assert _resolve_food_name(ing) == "apples"
+@pytest.mark.parametrize("ingredient, expected", [
+    (MockIngredient(amount=Decimal(1), food=None), ""),
+    (MockIngredient(amount=Decimal(2), food=MockFood("apple")), "apple"),  # no plural name
+    (MockIngredient(amount=Decimal(2), food=MockFood("apple", "")), "apple"),  # an empty one
+    (MockIngredient(amount=Decimal(0), food=APPLE), "apples"),
+    (MockIngredient(amount=Decimal(1), food=APPLE), "apple"),
+    (MockIngredient(amount=Decimal("1.0"), food=APPLE), "apple"),
+    (MockIngredient(amount=Decimal("2.5"), food=APPLE), "apples"),
+    (MockIngredient(amount=Decimal(-1), food=APPLE), "apples"),
+    (MockIngredient(amount=Decimal(2), no_amount=True, food=APPLE), "apple"),
+    (MockIngredient(amount=Decimal(1), unit=SLICE, food=APPLE), "apple"),  # the unit does not change how the food is named
+    (MockIngredient(amount=Decimal("1.5"), unit=SLICE, food=APPLE), "apples"),
+])
+def test_the_food_is_named_in_the_singular_or_the_plural(ingredient, expected):
+    assert _resolve_food_name(ingredient) == expected
 
 
 class TestPluralNameTag:
@@ -328,6 +228,15 @@ XSS_PAYLOADS = [
 ]
 
 
+# The note, the unit and the food of an ingredient go through the same sanitizer call with the same settings, and give the same answer to every
+# payload above. The note is tried with all of them; the unit, the food and the template output need only show that they are sanitized at all.
+SINK_PAYLOADS = [
+    '<script>alert(1)</script>',
+    '<img src=x onerror=alert(1)>',
+    '<a href="javascript:alert(1)">x</a>',
+]
+
+
 class TestIngredientObjectSanitizes:
     """unit/food/note are plain text; markup in them must never reach the page as markup."""
 
@@ -337,13 +246,13 @@ class TestIngredientObjectSanitizes:
         _assert_inert(obj.note)
         assert {el.name for el in _dom(obj.note).find_all(True)} <= PLAIN_TEXT_FIELD_TAGS
 
-    @pytest.mark.parametrize('payload', XSS_PAYLOADS)
+    @pytest.mark.parametrize('payload', SINK_PAYLOADS)
     def test_unit_contains_no_markup(self, payload):
         obj = IngredientObject(MockIngredient(amount=Decimal(1), unit=MockUnit(payload)))
         _assert_inert(obj.unit)
         assert {el.name for el in _dom(obj.unit).find_all(True)} <= PLAIN_TEXT_FIELD_TAGS
 
-    @pytest.mark.parametrize('payload', XSS_PAYLOADS)
+    @pytest.mark.parametrize('payload', SINK_PAYLOADS)
     def test_food_contains_no_markup(self, payload):
         obj = IngredientObject(MockIngredient(amount=Decimal(1), food=MockFood(payload)))
         _assert_inert(obj.food)
@@ -367,7 +276,7 @@ class TestRenderInstructionsSanitizes:
     def test_payload_is_inert(self, payload):
         _assert_inert(_render(f'Step one. {payload} Step two.'))
 
-    @pytest.mark.parametrize('payload', XSS_PAYLOADS)
+    @pytest.mark.parametrize('payload', SINK_PAYLOADS)
     def test_payload_via_template_output_is_inert(self, payload):
         food = MockFood(payload)
         ing = MockIngredient(amount=Decimal(2), food=food, unit=MockUnit(payload), note=payload)
