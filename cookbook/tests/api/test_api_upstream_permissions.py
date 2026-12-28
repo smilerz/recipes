@@ -10,7 +10,7 @@ from django_scopes import scopes_disabled
 from oauth2_provider.models import AccessToken
 from rest_framework.test import APIClient
 
-from cookbook.models import (CookLog, InviteLink, MealType, Recipe, ShoppingListEntry, ShoppingListRecipe, UserSpace)
+from cookbook.models import (CookLog, InviteLink, MealPlan, MealType, Recipe, ShoppingListEntry, ShoppingListRecipe, UserSpace)
 from cookbook.tests.factories import FoodFactory, RecipeFactory
 
 
@@ -44,6 +44,8 @@ def test_auto_plan_refuses_a_read_only_token(u1_s1, space_1, recipe_1_s1):
     c = token_client(u1_s1, 'read', 'autoplan_ro')
     r = c.post(reverse('api:auto-plan-list'), auto_plan_payload(u1_s1, space_1), format='json')
     assert r.status_code == 403
+    with scopes_disabled():
+        assert not MealPlan.objects.exists()
 
 
 def test_a_user_cannot_change_another_users_cook_log(u1_s1, u2_s1, space_1, recipe_1_s1):
@@ -133,3 +135,5 @@ def test_shopping_bulk_still_works_with_a_write_token(u1_s1, space_1):
     r = c.post(reverse('api:shoppinglistentry-bulk'), {'ids': [entry.id], 'checked': True}, format='json')
 
     assert r.status_code == 200, r.content
+    with scopes_disabled():
+        assert ShoppingListEntry.objects.get(pk=entry.id).checked is True

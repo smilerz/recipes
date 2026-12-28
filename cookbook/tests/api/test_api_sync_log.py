@@ -2,6 +2,7 @@ import json
 
 import pytest
 from django.contrib import auth
+from django_scopes import scopes_disabled
 from django.urls import reverse
 
 from cookbook.models import Storage, Sync, SyncLog
@@ -66,6 +67,8 @@ def test_update(arg, request, obj_1):
         content_type='application/json'
     )
     assert r.status_code == arg[1]
+    with scopes_disabled():
+        assert SyncLog.objects.get(pk=obj_1.pk).msg == obj_1.msg
 
 
 @pytest.mark.parametrize("arg", [
@@ -82,6 +85,8 @@ def test_add(arg, request, a1_s2, obj_1):
         content_type='application/json'
     )
     assert r.status_code == arg[1]
+    with scopes_disabled():
+        assert list(SyncLog.objects.values_list('id', flat=True)) == [obj_1.id]
 
 
 def test_delete(a1_s1, a1_s2, obj_1):
@@ -101,3 +106,5 @@ def test_delete(a1_s1, a1_s2, obj_1):
     )
 
     assert r.status_code == 405
+    with scopes_disabled():
+        assert SyncLog.objects.filter(pk=obj_1.pk).exists()

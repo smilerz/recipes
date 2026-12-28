@@ -52,6 +52,10 @@ def test_an_access_token_with_an_absurd_or_past_expiry_is_refused(u1_s1):
     far = u1_s1.post(reverse('api:accesstoken-list'), {'scope': 'read', 'expires': '9999-01-01T00:00:00Z'}, content_type='application/json')
     past = u1_s1.post(reverse('api:accesstoken-list'), {'scope': 'read', 'expires': '2000-01-01T00:00:00Z'}, content_type='application/json')
     assert (far.status_code, past.status_code) == (400, 400)
+    expected = {'expires': ['The expiry has to be in the future, and at most 10 years ahead.']}
+    assert (json.loads(far.content), json.loads(past.content)) == (expected, expected)
+    with scopes_disabled():
+        assert not AccessToken.objects.filter(user=auth.get_user(u1_s1)).exists()
 
 
 def test_another_space_member_cannot_download_an_export_file_they_did_not_create(u1_s1, u2_s1, space_1):
@@ -60,7 +64,9 @@ def test_another_space_member_cannot_download_an_export_file_they_did_not_create
     cache.set(f'export_file_{log.pk}', {'file': b'secret export', 'filename': 'e.zip'}, 60)
     try:
         assert u1_s1.get(reverse('view_export_file', args=[log.pk])).status_code == 200
-        assert u2_s1.get(reverse('view_export_file', args=[log.pk])).status_code == 404
+        r = u2_s1.get(reverse('view_export_file', args=[log.pk]))
+        assert r.status_code == 404
+        assert b'secret export' not in r.content
     finally:
         cache.delete(f'export_file_{log.pk}')
 
