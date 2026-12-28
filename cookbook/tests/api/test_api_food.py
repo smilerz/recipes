@@ -158,34 +158,34 @@ def test_list_space(obj_1, obj_2, u1_s1, u1_s2, space_2):
     assert json.loads(u1_s2.get(reverse(LIST_URL)).content)['count'] == 1
 
 
-def test_list_filter(obj_1, obj_2, u1_s1):
+@pytest.fixture
+def apple_and_banana(obj_1, obj_2):
+    """Two foods whose names sort differently by case-insensitive and by plain string order (apple, Banana / Banana, apple)."""
+    with scopes_disabled():
+        Food.objects.filter(id=obj_1.id).update(name='Banana')
+        Food.objects.filter(id=obj_2.id).update(name='apple')
+    return obj_1, obj_2
+
+
+def test_list_returns_the_foods_of_the_space_by_name_without_regard_to_case(apple_and_banana, u1_s1):
     r = u1_s1.get(reverse(LIST_URL))
     assert r.status_code == 200
     response = json.loads(r.content)
     assert response['count'] == 2
+    assert [x['name'] for x in response['results']] == ['apple', 'Banana']
 
-    assert obj_1.name in [x['name'] for x in response['results']]
-    assert obj_2.name in [x['name'] for x in response['results']]
-    assert response['results'][0]['name'] < response['results'][1]['name']
 
-    response = json.loads(
-        u1_s1.get(f'{reverse(LIST_URL)}?page_size=1').content)
-    assert len(response['results']) == 1
+@pytest.mark.parametrize('cut', ['page_size=1', 'limit=1', 'query=&limit=1'])
+def test_list_page_size_and_limit_cut_the_page(apple_and_banana, u1_s1, cut):
+    response = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?{cut}').content)
+    assert [x['name'] for x in response['results']] == ['apple']
 
-    response = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?limit=1').content)
-    assert len(response['results']) == 1
 
-    response = json.loads(
-        u1_s1.get(f'{reverse(LIST_URL)}?query=''&limit=1').content)
-    assert len(response['results']) == 1
-
-    response = json.loads(
-        u1_s1.get(f'{reverse(LIST_URL)}?query=chicken').content)
-    assert response['count'] == 0
-
-    response = json.loads(
-        u1_s1.get(f'{reverse(LIST_URL)}?query={obj_1.name[:-4]}').content)
-    assert response['count'] == 1
+@pytest.mark.parametrize('query, names', [('', ['apple', 'Banana']), ('chicken', []), ('anan', ['Banana'])])
+def test_list_query_finds_foods_by_part_of_their_name(apple_and_banana, u1_s1, query, names):
+    response = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?query={query}').content)
+    assert response['count'] == len(names)
+    assert [x['name'] for x in response['results']] == names
 
 
 @pytest.mark.parametrize("arg", [
@@ -393,7 +393,7 @@ def test_merge_ingredients(obj_tree_1, u1_s1, space_1):
         assert obj_tree_1.ingredient_set.count() == 0
         assert child.ingredient_set.count() == 1
 
-    # merge food (with connected ingredient) with children to another food
+    # merge a food with an ingredient (it has no children) into another food
     r = u1_s1.put(reverse(MERGE_URL, args=[child.id, obj_tree_1.id]))
     assert r.status_code == 200
     with scope(space=space_1):
@@ -417,7 +417,7 @@ def test_merge_shopping_entries(obj_tree_1, u1_s1, space_1):
         assert obj_tree_1.shopping_entries.count() == 0
         assert child.shopping_entries.count() == 1
 
-    # merge food (with connected shoppinglistentry) with children to another food
+    # merge a food with a shopping list entry (it has no children) into another food
     r = u1_s1.put(reverse(MERGE_URL, args=[child.id, obj_tree_1.id]))
     assert r.status_code == 200
     with scope(space=space_1):
@@ -426,6 +426,29 @@ def test_merge_shopping_entries(obj_tree_1, u1_s1, space_1):
             Food.objects.get(pk=child.id)
         obj_tree_1 = Food.objects.get(pk=obj_tree_1.id)
         assert obj_tree_1.shopping_entries.count() == 1  # now has child's ingredient
+
+
+def test_merge_a_food_with_children_moves_its_children_and_its_ingredients(obj_tree_1, obj_1, u1_s1, space_1):
+    with scope(space=space_1):
+        obj_tree_1 = Food.objects.get(id=obj_tree_1.id)
+        parent = obj_tree_1.get_parent()
+        child = obj_tree_1.get_descendants()[0]
+        IngredientFactory.create(food=parent, space=space_1)
+        assert parent.get_descendant_count() == 2
+        obj_1 = Food.objects.get(id=obj_1.id)
+        assert obj_1.get_num_children() == 0
+
+    r = u1_s1.put(reverse(MERGE_URL, args=[parent.id, obj_1.id]))
+    assert r.status_code == 200
+
+    with scope(space=space_1):
+        assert not Food.objects.filter(pk=parent.id).exists()
+        obj_1 = Food.objects.get(id=obj_1.id)
+        assert obj_1.ingredient_set.count() == 1
+        assert [f.id for f in obj_1.get_children()] == [obj_tree_1.id]
+        assert [f.id for f in Food.objects.get(id=obj_tree_1.id).get_children()] == [child.id]
+    with scopes_disabled():
+        assert Food.find_problems() == ([], [], [], [], [])
 
 
 def test_merge_inventory_entries(obj_tree_1, space_1):
