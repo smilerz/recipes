@@ -39,13 +39,44 @@ def recipe(request, space_1, u1_s1):
     return RecipeFactory(**params)
 
 
+def _shopping_count(client):
+    return json.loads(client.get(reverse(SHOPPING_LIST_URL)).content)['count']
+
+
+def _put_recipe(client, recipe):
+    user = auth.get_user(client)
+    user.userpreference.mealplan_autoadd_shopping = True
+    user.userpreference.save()
+    return client.put(reverse(SHOPPING_RECIPE_URL, args={recipe.id}))
+
+
+def _share_a_household(space, *clients):
+    with scopes_disabled():
+        household = Household.objects.create(name='test', space=space)
+        UserSpace.objects.filter(user__in=[auth.get_user(c) for c in clients]).update(household=household)
+        # .update() bypasses signals — manually invalidate household cache
+        for us in UserSpace.objects.filter(space=space, household=household):
+            invalidate_household_cache(us)
+
+
 @pytest.mark.parametrize("arg", [
     ['g1_s1', 403],
     ['u1_s1', 200],
     ['u1_s2', 404],
     ['a1_s1', 200],
 ])
-@pytest.mark.parametrize("recipe, sle_count", [
+def test_shopping_recipe_permission(request, arg, recipe):
+    c = request.getfixturevalue(arg[0])
+    assert _shopping_count(c) == 0
+
+    r = _put_recipe(c, recipe)
+
+    assert r.status_code == arg[1]
+    # a refused request puts nothing on any list
+    assert _shopping_count(c) == (10 if arg[1] == 200 else 0)
+
+
+RECIPE_SHAPES = pytest.mark.parametrize("recipe, sle_count", [
     ({}, 10),
     # shopping list from recipe with StepRecipe
     ({'steps__recipe_count': 1}, 20),
@@ -53,48 +84,44 @@ def recipe(request, space_1, u1_s1):
     ({'steps__food_recipe_count': {'step': 0, 'count': 1}}, 19),
     # shopping list from recipe with StepRecipe and food recipe
     ({'steps__food_recipe_count': {'step': 0, 'count': 1}, 'steps__recipe_count': 1}, 29),
-], indirect=['recipe'])
-def test_shopping_recipe_method(request, arg, recipe, sle_count, u1_s1, u2_s1, space_1):
-    c = request.getfixturevalue(arg[0])
-    user = auth.get_user(c)
-    user.userpreference.mealplan_autoadd_shopping = True
-    user.userpreference.save()
+], indirect=['recipe'], ids=['plain', 'with a step recipe', 'with a food recipe', 'with both'])
 
-    assert json.loads(c.get(reverse(SHOPPING_LIST_URL)).content)['count'] == 0
 
-    url = reverse(SHOPPING_RECIPE_URL, args={recipe.id})
-    r = c.put(url)
-    assert r.status_code == arg[1]
-    # only PUT method should work
-    if r.status_code == 200:  # skip anonymous user
+@RECIPE_SHAPES
+@pytest.mark.parametrize('adder', ['u1_s1', 'a1_s1'], ids=['the author', 'an admin'])
+def test_shopping_recipe_adds_the_ingredients_of_the_recipe_and_its_sub_recipes(request, adder, recipe, sle_count):
+    c = request.getfixturevalue(adder)
+    assert _put_recipe(c, recipe).status_code == 200
 
-        r = json.loads(c.get(reverse(SHOPPING_LIST_URL)).content)
-        # recipe factory creates 10 ingredients by default
-        assert r['count'] == sle_count
-        assert [x['created_by']['id'] for x in r['results']].count(user.id) == sle_count
-        # user in space can't see shopping list
-        assert json.loads(u2_s1.get(reverse(SHOPPING_LIST_URL)).content)['count'] == 0
+    r = json.loads(c.get(reverse(SHOPPING_LIST_URL)).content)
+    # recipe factory creates 10 ingredients by default
+    assert r['count'] == sle_count
+    assert [x['created_by']['id'] for x in r['results']].count(auth.get_user(c).id) == sle_count
 
-        with scopes_disabled():
-            household = Household.objects.create(name='test', space=space_1)
-            UserSpace.objects.filter(user=user).update(household=household)
-            UserSpace.objects.filter(user=auth.get_user(u2_s1)).update(household=household)
-            # .update() bypasses signals — manually invalidate household cache
-            for us in UserSpace.objects.filter(space=space_1, household=household):
-                invalidate_household_cache(us)
 
-        # after share, user in space can see shopping list
-        assert json.loads(u2_s1.get(reverse(SHOPPING_LIST_URL)).content)['count'] == sle_count
-        # confirm that the author of the recipe doesn't have access to shopping list
-        if c != u1_s1:
-            assert json.loads(u1_s1.get(reverse(SHOPPING_LIST_URL)).content)['count'] == 0
+@RECIPE_SHAPES
+@pytest.mark.parametrize('adder, author_sees', [('u1_s1', True), ('a1_s1', False)], ids=['the author adds it', 'an admin adds it'])
+def test_shopping_recipe_list_is_shared_with_the_household_only(request, adder, author_sees, recipe, sle_count, u1_s1, u2_s1, space_1):
+    """The recipe is by u1_s1. Whoever adds it shares a household with u2_s1 only after that is set up; the author is only in it as the adder."""
+    c = request.getfixturevalue(adder)
+    assert _put_recipe(c, recipe).status_code == 200
+    # user in space can't see shopping list
+    assert _shopping_count(u2_s1) == 0
 
-        r = c.get(url)
-        assert r.status_code == 405
-        r = c.post(url)
-        assert r.status_code == 405
-        r = c.delete(url)
-        assert r.status_code == 405
+    _share_a_household(space_1, c, u2_s1)
+
+    # after share, user in space can see shopping list
+    assert _shopping_count(u2_s1) == sle_count
+    # the author of the recipe only sees the list when the author is in the household
+    assert _shopping_count(u1_s1) == (sle_count if author_sees else 0)
+
+
+@pytest.mark.parametrize('method', ['get', 'post', 'delete'])
+def test_shopping_recipe_only_accepts_put(method, recipe, u1_s1):
+    r = getattr(u1_s1, method)(reverse(SHOPPING_RECIPE_URL, args={recipe.id}))
+
+    assert r.status_code == 405
+    assert _shopping_count(u1_s1) == 0
 
 
 def test_shopping_recipe_excludes_inventory_onhand(u1_s1, space_1):
