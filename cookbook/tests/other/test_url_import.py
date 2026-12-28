@@ -16,7 +16,7 @@ from cookbook.helper.ingredient_parser import IngredientParser
 from cookbook.helper.recipe_url_import import (clean_dict, clean_instruction_string, get_from_scraper, get_from_youtube_scraper, get_images_from_soup,
                                                get_recipe_properties, listify_keywords, normalize_string, parse_image, parse_instructions, parse_keywords,
                                                parse_name, parse_servings, parse_servings_text, parse_time)
-from cookbook.models import Automation, Keyword, PropertyType, UserPreference
+from cookbook.models import Automation, Keyword, PropertyType, Recipe, UserPreference
 from cookbook.tests.factories import KeywordFactory
 
 # The importer is tested through the conditions it has to handle, with small inputs written in the tests, and not through saved copies of
@@ -854,12 +854,21 @@ def _shared_recipe(client, recipe, image):
     return data
 
 
+def _saved_recipe(response):
+    """The name and the primary flags of the images of the recipe the import saved."""
+    with scopes_disabled():
+        recipe = Recipe.objects.get(id=sent(response)['recipe_id'])
+        return SimpleNamespace(name=recipe.name, image_primary_flags=[i.is_primary for i in recipe.images.all()])
+
+
 def test_import_saves_a_shared_recipe_that_has_no_image(u1_s1, recipe_1_s1):
     shared = _shared_recipe(u1_s1, recipe_1_s1, None)
     with patch('cookbook.views.api.safe_request', return_value=MagicMock(json=lambda: shared)):
         response = post_import(u1_s1, url=f'https://t.example/recipe/12/?share={SHARE_UUID}')
     assert response.status_code == 200
-    assert sent(response)['recipe_id']
+    saved = _saved_recipe(response)
+    assert saved.name == shared['name']
+    assert saved.image_primary_flags == []
 
 
 def test_import_saves_a_shared_recipe_with_its_image(u1_s1, recipe_1_s1):
@@ -873,6 +882,10 @@ def test_import_saves_a_shared_recipe_with_its_image(u1_s1, recipe_1_s1):
         response = post_import(u1_s1, url=f'https://t.example/recipe/12/?share={SHARE_UUID}')
     assert response.status_code == 200
     assert fetch.call_args_list[1].args == ('GET', 'https://t.example/media/pic.png?v=2')
+    saved = _saved_recipe(response)
+    assert saved.name == shared['name']
+    # the picture was saved with the recipe, as its primary image
+    assert saved.image_primary_flags == [True]
 
 
 def test_import_reads_a_web_page_from_its_url(u1_s1):
