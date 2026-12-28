@@ -911,6 +911,7 @@ def test_nothing_can_be_made_without_a_household(u1_s1, space_1, cookable_and_no
 
 def test_make_now_belongs_to_the_household_of_the_user(u1_s1, u2_s1, space_1, cookable_and_not):
     _household_with_stock_for(u1_s1, space_1, cookable_and_not[0])
+    _household_with_stock_for(u2_s1, space_1)  # a household of its own with an empty pantry
     r = u2_s1.get(reverse(LIST_URL) + '?makenow_badge=true')
     assert _makenow_by_name(r) == {'can make': False, 'cannot make': False}
 

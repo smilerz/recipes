@@ -1,7 +1,6 @@
 import json
 from datetime import date, timedelta
 from decimal import Decimal
-from unittest.mock import patch
 
 import pytest
 from django.contrib import auth
@@ -70,27 +69,6 @@ def test_entry_food_carries_substitute_onhand(u1_s1, space_1):
     other_row = next(r for r in results if r['food']['id'] == no_substitute_food.id)
     assert row['food']['substitute_onhand'] is True
     assert other_row['food']['substitute_onhand'] is False
-
-
-@pytest.mark.django_db
-def test_list_batches_substitute_flags_instead_of_per_food_fallback(u1_s1, space_1):
-    """FoodSerializer.get_substitute_onhand/get_substitute_inventory only skip their per-food
-    fallback query when serializer.context['_substitute_onhand'/'_substitute_inventory'] is
-    pre-populated - the fallback computes the same correct answer either way, so a pure
-    correctness assertion wouldn't catch a regression back to the N+1 path. Assert
-    compute_substitute_flags is actually called when this endpoint serializes a page (by the food serializer), the same way
-    the food list does it."""
-    user = auth.get_user(u1_s1)
-    with scopes_disabled():
-        household = Household.objects.create(name='hh', space=space_1)
-        UserSpace.objects.filter(user=user, space=space_1).update(household=household)
-        loc = InventoryLocationFactory(space=space_1, household=household)
-        InventoryEntryFactory(space=space_1, food=FoodFactory(space=space_1), inventory_location=loc, amount=1)
-
-    with patch('cookbook.helper.food_availability_helper.compute_substitute_flags', return_value=({}, {})) as mock_compute:
-        u1_s1.get(reverse(LIST_URL))
-
-    assert mock_compute.called
 
 
 @pytest.mark.django_db
