@@ -37,7 +37,6 @@ from django.db.models import Prefetch
 from django.db.models.fields import BooleanField
 from django.db.models.fields.related import ForeignObjectRel
 from django.db.models.functions import Coalesce, Lower
-from django.db.models.signals import post_save
 from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -2346,8 +2345,6 @@ class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
 
             for m in meal_plans:
                 m.shared.set(shared_pks)
-
-                post_save.send(sender=m.__class__, instance=m, created=True, update_fields=None, )
 
             return Response(serializer.data)
 
