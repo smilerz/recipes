@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from django.contrib import auth
 from django.urls import reverse
@@ -21,9 +23,24 @@ DETAIL_URL = 'api:household-detail'
     ['u1_s1', 200],
     ['a1_s1', 200],
 ])
-def test_list_permission(arg, request):
+def test_list_permission(arg, request, space_1):
+    with scopes_disabled():
+        own = Household.objects.create(name='own', space=space_1)
     c = request.getfixturevalue(arg[0])
-    assert c.get(reverse(LIST_URL)).status_code == arg[1]
+
+    r = c.get(reverse(LIST_URL))
+
+    assert r.status_code == arg[1]
+    if arg[1] == 200:
+        assert [h['id'] for h in json.loads(r.content)['results']] == [own.id]
+
+
+def test_list_shows_only_the_households_of_the_own_space(u1_s1, space_1, space_2):
+    with scopes_disabled():
+        own = Household.objects.create(name='own', space=space_1)
+        Household.objects.create(name='foreign', space=space_2)
+
+    assert [h['id'] for h in json.loads(u1_s1.get(reverse(LIST_URL)).content)['results']] == [own.id]
 
 
 def test_non_owner_can_read_but_not_write(u1_s1, space_1):

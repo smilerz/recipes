@@ -5,7 +5,7 @@ from django.contrib import auth
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import (AiProvider, CustomFilter, Food, Household, InventoryEntry, Space, UserPreference, UserSpace)
+from cookbook.models import (AiProvider, CustomFilter, Food, Household, InventoryEntry, InventoryLocation, Space, UserPreference, UserSpace)
 from cookbook.tests.factories import InventoryEntryFactory, FoodFactory, UserFactory, HouseholdFactory, InventoryLocationFactory, MealTypeFactory
 
 
@@ -28,8 +28,10 @@ def test_user_space_patch_cannot_rename_a_household_of_another_space(a1_s1, spac
         foreign = HouseholdFactory(space=space_2, name='original')
         member = UserSpace.objects.get(user=owner, space=space_1)
 
-    patch(a1_s1, 'api:userspace-detail', member.pk, {'household': {'id': foreign.pk, 'name': 'Hacked'}})
+    r = patch(a1_s1, 'api:userspace-detail', member.pk, {'household': {'id': foreign.pk, 'name': 'Hacked'}})
 
+    assert r.status_code == 400
+    assert json.loads(r.content) == {'household': 'This object does not exist in your space.'}
     with scopes_disabled():
         foreign.refresh_from_db()
         member.refresh_from_db()
@@ -87,11 +89,14 @@ def test_recipe_book_patch_cannot_rename_a_custom_filter_of_another_space(u1_s1,
 @pytest.mark.django_db
 def test_inventory_location_patch_cannot_rename_a_household_of_another_space(u1_s1, space_1, space_2):
     with scopes_disabled():
-        loc = InventoryLocationFactory(space=space_1)
+        mine = Household.objects.create(name='mine', space=space_1)
+        UserSpace.objects.filter(user=auth.get_user(u1_s1), space=space_1).update(household=mine)
+        loc = InventoryLocationFactory(space=space_1, household=mine)
         foreign = HouseholdFactory(space=space_2, name='original')
 
-    patch(u1_s1, 'api:inventorylocation-detail', loc.pk, {'household': {'id': foreign.pk, 'name': 'Hacked'}})
+    r = patch(u1_s1, 'api:inventorylocation-detail', loc.pk, {'household': {'id': foreign.pk, 'name': 'Hacked'}})
 
+    assert r.status_code == 400
     with scopes_disabled():
         foreign.refresh_from_db()
         loc.refresh_from_db()
@@ -121,8 +126,10 @@ def test_space_patch_cannot_use_an_ai_provider_of_another_space(a1_s1, space_1, 
     with scopes_disabled():
         foreign = AiProvider.objects.create(name='original', space=space_2, api_key='k', model_name='m')
 
-    patch(a1_s1, 'api:space-detail', space_1.pk, {'ai_default_provider': {'id': foreign.pk, 'name': 'Hacked'}})
+    r = patch(a1_s1, 'api:space-detail', space_1.pk, {'ai_default_provider': {'id': foreign.pk, 'name': 'Hacked'}})
 
+    assert r.status_code == 400
+    assert json.loads(r.content) == {'aiprovider': 'This object does not exist in your space.'}
     with scopes_disabled():
         foreign.refresh_from_db()
         assert foreign.name == 'original'
@@ -164,7 +171,33 @@ def test_inventory_entry_cannot_be_created_in_a_location_of_another_household(u1
 
     with scopes_disabled():
         assert not InventoryEntry.objects.filter(inventory_location=their_loc).exists()
-    assert r.status_code in (400, 403, 404)
+    assert r.status_code == 400
+    assert 'inventory_location' in json.loads(r.content)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('no_household_id', [False, True], ids=['household_by_id', 'household_without_id'])
+def test_inventory_entry_cannot_create_a_new_location_in_another_household(no_household_id, u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        mine = Household.objects.create(name='mine', space=space_1)
+        theirs = Household.objects.create(name='theirs', space=space_1)
+        UserSpace.objects.filter(user=user, space=space_1).update(household=mine)
+        food = FoodFactory(space=space_1)
+
+    r = u1_s1.post(reverse('api:inventoryentry-list'), {
+        'inventory_location': {'name': 'new location', 'household': {'name': 'brand new'} if no_household_id else {'id': theirs.pk, 'name': theirs.name}},
+        'food': {'id': food.pk, 'name': food.name},
+        'unit': None,
+        'amount': 1,
+    }, content_type='application/json')
+
+    assert r.status_code == 400
+    assert json.loads(r.content) == {'inventory_location': {'household': ['A location can only belong to your own household.']}}
+    with scopes_disabled():
+        assert not InventoryEntry.objects.filter(food=food).exists()
+        assert not InventoryLocation.objects.filter(name='new location').exists()
+        assert not Household.objects.filter(name='brand new').exists()
 
 
 @pytest.mark.django_db
@@ -184,4 +217,5 @@ def test_inventory_entry_cannot_be_moved_to_a_location_of_another_household(u1_s
 
     with scopes_disabled():
         assert InventoryEntry.objects.get(pk=entry.pk).inventory_location_id == my_loc.pk
-    assert r.status_code in (400, 403, 404)
+    assert r.status_code == 400
+    assert 'inventory_location' in json.loads(r.content)
