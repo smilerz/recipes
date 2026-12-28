@@ -36,7 +36,8 @@ def test_counts_each_item_on_its_own(u1_s1, space_1):
 
     assert rows[unused.id] == NOTHING
     assert rows[used.id]['shopping'] == 1
-    assert rows[used.id]['protecting'] + rows[used.id]['cascading'] + rows[used.id]['nulling'] >= 2
+    # the ingredient and the shopping entry both go with the food; nothing blocks the delete and nothing is only unlinked
+    assert rows[used.id] == {'protecting': 0, 'cascading': 2, 'nulling': 0, 'shopping': 1}
 
 
 @pytest.mark.django_db

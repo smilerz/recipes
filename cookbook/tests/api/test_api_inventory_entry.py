@@ -195,10 +195,18 @@ def test_draw_down_never_increases(u1_s1, space_1):
 
 @pytest.mark.django_db
 def test_draw_down_requires_household(u1_s1, space_1):
+    """A user without a household cannot use anything up, and the lots of the space stay as they are."""
     with scopes_disabled():
         food = FoodFactory(space=space_1)
+        lot = InventoryEntryFactory(space=space_1, food=food, inventory_location=InventoryLocationFactory(space=space_1), amount=5)
+
     r = u1_s1.post(reverse(DRAW_DOWN_URL), {'items': [{'food': food.id, 'amount': 0}]}, content_type='application/json')
+
     assert r.status_code == 400
+    assert 'household' in json.loads(r.content)['detail']
+    with scopes_disabled():
+        lot.refresh_from_db()
+        assert lot.amount == 5
 
 
 def _create_body(food, loc, hh, **extra):
@@ -1101,4 +1109,7 @@ def test_grouped_rejects_exclude_food_ids_that_are_not_numbers(u1_s1, space_1):
     with scopes_disabled():
         household_location(u1_s1, space_1)
 
-    assert u1_s1.get(reverse(GROUPED_URL), {'exclude_food_ids': ['x']}).status_code == 400
+    r = u1_s1.get(reverse(GROUPED_URL), {'exclude_food_ids': ['x']})
+
+    assert r.status_code == 400
+    assert 'exclude_food_ids' in r.content.decode()
