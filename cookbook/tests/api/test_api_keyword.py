@@ -38,11 +38,13 @@ def get_stats(client):
     return json.loads(r.content)
 
 
-def test_stats_endpoint_returns_counts(u1_s1, space_1):
-    stats = get_stats(u1_s1)
-    assert isinstance(stats['total'], int)
-    assert isinstance(stats['with_recipe'], int)
-    assert isinstance(stats['with_children'], int)
+def test_stats_count_only_the_keywords_of_the_space(u1_s1, space_2):
+    baseline = get_stats(u1_s1)
+    with scopes_disabled():
+        parent = Keyword.add_root(name=str(uuid.uuid4()), space=space_2)
+        parent.add_child(name=str(uuid.uuid4()), space=space_2)
+
+    assert get_stats(u1_s1) == baseline
 
 
 def test_stats_with_children_counts_tree_parents(u1_s1, space_1):
@@ -138,27 +140,24 @@ def test_list_space(obj_1, obj_2, u1_s1, u1_s2, space_2):
     assert json.loads(u1_s2.get(reverse(LIST_URL)).content)['count'] == 1
 
 
-def test_list_filter(obj_1, obj_2, u1_s1):
+def test_list_returns_the_keywords_of_the_space_by_name(obj_1, obj_2, u1_s1):
     r = u1_s1.get(reverse(LIST_URL))
     assert r.status_code == 200
     response = json.loads(r.content)
     assert response['count'] == 2
     assert response['results'][0]['name'] == obj_1.name
 
-    response = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?page_size=1').content)
+
+@pytest.mark.parametrize('cut', ['page_size=1', 'limit=1', 'query=&limit=1'])
+def test_list_page_size_and_limit_cut_the_page(obj_1, obj_2, u1_s1, cut):
+    response = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?{cut}').content)
     assert len(response['results']) == 1
 
-    response = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?limit=1').content)
-    assert len(response['results']) == 1
 
-    response = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?query=''&limit=1').content)
-    assert len(response['results']) == 1
-
-    response = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?query=chicken').content)
-    assert response['count'] == 0
-
-    response = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?query={obj_1.name[4:]}').content)
-    assert response['count'] == 1
+@pytest.mark.parametrize('query, count', [('', 2), ('chicken', 0), ('_1', 1)])  # the keywords are test_1 and test_2
+def test_list_query_finds_keywords_by_part_of_their_name(obj_1, obj_2, u1_s1, query, count):
+    response = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?query={query}').content)
+    assert response['count'] == count
 
 
 def test_list_bad_updated_at_returns_400(u1_s1):
@@ -498,3 +497,6 @@ def test_the_keyword_serializer_loads_the_ancestors_of_a_page_by_itself(space_1)
         KeywordSerializer().prepare_batch(page)  # no view: the serializer prepares its own page
 
         assert all(hasattr(keyword, '_primed_ancestors') for keyword in page)
+        by_id = {keyword.pk: keyword for keyword in page}
+        assert (by_id[root.pk].parent, by_id[root.pk].full_name) == (None, 'prepare root')
+        assert (by_id[child.pk].parent, by_id[child.pk].full_name) == (root.pk, 'prepare root > prepare child')

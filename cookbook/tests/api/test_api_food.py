@@ -2483,6 +2483,9 @@ def test_the_food_serializer_loads_the_ancestors_of_a_page_by_itself(space_1):
         FoodSerializer().prepare_batch(page)  # no view, no request: the serializer prepares its own page
 
         assert all(hasattr(food, '_primed_ancestors') for food in page)
+        by_id = {food.pk: food for food in page}
+        assert (by_id[child.pk].parent, by_id[child.pk].full_name) == (root.pk, 'tree root > tree child')
+        assert (by_id[grandchild.pk].parent, by_id[grandchild.pk].full_name) == (child.pk, 'tree root > tree child > tree grandchild')
 
 
 # Regression coverage written after the code, not test-first: the parent and switch actions of the batch update.

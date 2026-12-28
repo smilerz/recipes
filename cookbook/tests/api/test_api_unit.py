@@ -22,10 +22,13 @@ def get_stats(client):
     return json.loads(r.content)
 
 
-def test_stats_endpoint_returns_counts(u1_s1, space_1):
-    stats = get_stats(u1_s1)
-    assert isinstance(stats['total'], int)
-    assert isinstance(stats['with_recipe'], int)
+def test_stats_count_only_the_units_of_the_space(u1_s1, space_2):
+    baseline = get_stats(u1_s1)
+    with scopes_disabled():
+        UnitFactory(space=space_2)
+        IngredientFactory(space=space_2, unit=UnitFactory(space=space_2))
+
+    assert get_stats(u1_s1) == baseline
 
 
 def test_stats_with_recipe_counts_units_used_in_ingredients(u1_s1, space_1):

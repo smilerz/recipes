@@ -2,6 +2,7 @@ import json
 
 from django.contrib import auth
 from django.urls import reverse
+from django_scopes import scopes_disabled
 
 from cookbook.models import Automation
 
@@ -16,11 +17,14 @@ def get_stats(client):
     return json.loads(r.content)
 
 
-def test_stats_endpoint_returns_counts(u1_s1, space_1):
-    stats = get_stats(u1_s1)
-    assert isinstance(stats['total'], int)
-    assert isinstance(stats['enabled'], int)
-    assert isinstance(stats['disabled'], int)
+def test_stats_count_only_the_automations_of_the_space(u1_s1, space_2):
+    user = auth.get_user(u1_s1)
+    baseline = get_stats(u1_s1)
+    with scopes_disabled():
+        Automation.objects.create(name='other_on', type=Automation.FOOD_ALIAS, disabled=False, created_by=user, space=space_2)
+        Automation.objects.create(name='other_off', type=Automation.FOOD_ALIAS, disabled=True, created_by=user, space=space_2)
+
+    assert get_stats(u1_s1) == baseline
 
 
 def test_stats_enabled_disabled_counts(u1_s1, space_1):
