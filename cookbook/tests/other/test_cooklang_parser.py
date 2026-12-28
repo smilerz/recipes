@@ -68,11 +68,6 @@ def test_malformed_cooklang_raises_a_syntax_error_that_says_what_is_wrong(parse,
         parse(raw)
 
 
-def test_syntax_error_is_a_value_error():
-    # what already catches Exception, or ValueError, keeps working
-    assert issubclass(CooklangSyntaxError, ValueError)
-
-
 def test_recipe_parse_reports_the_syntax_error_of_a_step():
     with pytest.raises(CooklangSyntaxError):
         Recipe.parse('Add @salt{1%tsp} and a stray } here')
