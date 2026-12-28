@@ -111,3 +111,10 @@ def test_a_space_admin_sees_the_import_logs_of_every_user_of_the_space(obj_1, a1
     ids = [x['id'] for x in json.loads(a1_s1.get(reverse(LIST_URL)).content)['results']]
 
     assert obj_1.id in ids
+
+
+def test_a_space_admin_can_open_the_import_log_of_another_user(obj_1, a1_s1):
+    r = a1_s1.get(reverse(DETAIL_URL, args=[obj_1.id]))
+
+    assert r.status_code == 200
+    assert json.loads(r.content)['id'] == obj_1.id

@@ -94,42 +94,26 @@ def test_delete_user(u1_s1, u2_s1, u1_s2, a1_s1, space_1):
     space_1.created_by = auth.get_user(a1_s1)
     space_1.save()
 
-    r = u2_s1.delete(
-        reverse(
-            DETAIL_URL,
-            args={auth.get_user(u1_s1).userspace_set.first().id}
-        )
-    )
-    assert r.status_code == 404
+    userspace_id = auth.get_user(u1_s1).userspace_set.first().id
+    assert u2_s1.delete(reverse(DETAIL_URL, args={userspace_id})).status_code == 404
+    assert u1_s2.delete(reverse(DETAIL_URL, args={userspace_id})).status_code == 404
+    with scopes_disabled():
+        assert UserSpace.objects.filter(id=userspace_id).exists()
 
-    r = u1_s2.delete(
-        reverse(
-            DETAIL_URL,
-            args={auth.get_user(u1_s1).userspace_set.first().id}
-        )
-    )
-    assert r.status_code == 404
-
-    r = u1_s1.delete(
-        reverse(
-            DETAIL_URL,
-            args={auth.get_user(u1_s1).userspace_set.first().id}
-        )
-    )
-    assert r.status_code == 204
+    assert u1_s1.delete(reverse(DETAIL_URL, args={userspace_id})).status_code == 204
+    with scopes_disabled():
+        assert not UserSpace.objects.filter(id=userspace_id).exists()
 
 
 def test_delete_admin(u1_s1, u2_s1, u1_s2, a1_s1, space_1):
     space_1.created_by = auth.get_user(a1_s1)
     space_1.save()
 
-    r = a1_s1.delete(
-        reverse(
-            DETAIL_URL,
-            args={auth.get_user(u1_s1).userspace_set.first().id}
-        )
-    )
+    userspace_id = auth.get_user(u1_s1).userspace_set.first().id
+    r = a1_s1.delete(reverse(DETAIL_URL, args={userspace_id}))
     assert r.status_code == 204
+    with scopes_disabled():
+        assert not UserSpace.objects.filter(id=userspace_id).exists()
 
 
 def test_delete_space_owner_blocked(a1_s1, space_1):
