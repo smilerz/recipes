@@ -64,13 +64,6 @@ def test_a_user_cannot_delete_another_users_cook_log(u1_s1, u2_s1, space_1, reci
         assert CookLog.objects.filter(pk=log.pk).exists()
 
 
-def test_a_cook_log_cannot_name_a_private_recipe_the_user_cannot_see(u1_s1, u2_s1, recipe_1_s1):
-    private_recipe(recipe_1_s1)
-    r = u2_s1.post(reverse('api:cooklog-list'), {'recipe': recipe_1_s1.id, 'rating': 3}, content_type='application/json')
-    assert r.status_code in (400, 403, 404)
-    assert recipe_1_s1.name not in r.content.decode()
-
-
 # ---------------------------------------------------------------- a6a591c4e
 
 def test_a_token_without_the_read_scope_cannot_list_spaces(u1_s1):

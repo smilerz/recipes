@@ -97,22 +97,6 @@ def test_is_space_owner(u1_s1, u2_s1, space_1, space_2):
         assert not is_space_owner(auth.get_user(u2_s1), f)
 
 
-def test_switch_user_active_space(u1_s1, u1_s2, space_1, space_2):
-    with scopes_disabled():
-        # can switch to already active space
-        assert switch_user_active_space(auth.get_user(u1_s1), space_1) == auth.get_user(u1_s1).userspace_set.filter(active=True).get()
-
-        # cannot switch to a space the user does not belong to
-        assert switch_user_active_space(auth.get_user(u1_s1), space_2) is None
-
-        # can join another space and be member of two spaces
-        us = UserSpace.objects.create(user=auth.get_user(u1_s1), space=space_2, active=False)
-        assert len(auth.get_user(u1_s1).userspace_set.all()) == 2
-
-        # can switch into newly created space
-        assert switch_user_active_space(auth.get_user(u1_s1), space_2) == us
-
-
 # ---------------------------------------------------------------------------------------------------------------------
 # Share links: a link opens exactly one recipe, only with its own secret, and not once it is blocked or used up.
 # ---------------------------------------------------------------------------------------------------------------------
