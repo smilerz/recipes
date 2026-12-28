@@ -41,14 +41,10 @@ list_api_endpoints = [a for a in api_endpoints if is_list_function(a.callback)]
 
 @pytest.mark.parametrize("api", list_api_endpoints, ids=lambda api: api.name)
 def test_pagination_exists(api):
-    assert hasattr(api.callback.cls, 'pagination_class') and (
-        api.callback.cls.pagination_class is not None
-        or getattr(api.callback.cls,
-                   'pagination_disabled')), f"API {api.name} is not paginated."
+    assert (getattr(api.callback.cls, 'pagination_class', None) is not None
+            or getattr(api.callback.cls, 'pagination_disabled', False)), f"API {api.name} is not paginated."
 
 
-@pytest.mark.parametrize("api", api_endpoints, ids=lambda api: api.name)
+@pytest.mark.parametrize("api", [a for a in api_endpoints if a.name not in skipped_schemas], ids=lambda api: api.name)
 def test_autoschema_exists(api):
-    if api.name in skipped_schemas:
-        return
-    assert issubclass(api.callback.cls.schema.__class__, AutoSchema)
+    assert issubclass(api.callback.cls.schema.__class__, AutoSchema), f"API {api.name} has no AutoSchema."
