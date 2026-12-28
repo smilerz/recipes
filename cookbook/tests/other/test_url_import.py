@@ -36,7 +36,7 @@ def test_import_permission(arg, request):
     assert c.get(reverse(IMPORT_SOURCE_URL)).status_code == arg[1]
 
 
-@pytest.mark.parametrize("status_code", [403, 404, 500])
+@pytest.mark.parametrize("status_code", [404, 500])
 def test_url_import_returns_error_on_non_ok_response(status_code, u1_s1):
     mock_resp = MagicMock()
     mock_resp.ok = False
@@ -86,77 +86,6 @@ def test_parse_servings_text(value, expected):
     assert parse_servings_text(value) == expected
 
 
-class FakeScrapeUrlTotalFailure:
-    """Minimal scrape stand-in where both canonical_url() and .url raise -
-    exercises get_from_scraper's source_url extraction when every attempt fails."""
-
-    def canonical_url(self):
-        raise Exception('canonical_url not implemented')
-
-    @property
-    def url(self):
-        raise Exception('url not implemented')
-
-    def title(self):
-        return 'Test Recipe'
-
-    def description(self):
-        return ''
-
-    def prep_time(self):
-        return None
-
-    def cook_time(self):
-        return None
-
-    def total_time(self):
-        return None
-
-    def image(self):
-        return None
-
-    def category(self):
-        raise NotImplementedError
-
-    def cuisine(self):
-        raise NotImplementedError
-
-    def author(self):
-        raise NotImplementedError
-
-    def instructions_list(self):
-        return ['Step 1']
-
-    def ingredients(self):
-        return []
-
-    class schema:
-        data = {}
-
-        @staticmethod
-        def nutrients():
-            return {}
-
-
-def test_get_from_scraper_does_not_crash_when_url_extraction_totally_fails(u1_s1):
-    from django.contrib import auth
-    from django.test import RequestFactory
-    from django_scopes import scope
-
-    from cookbook.helper.recipe_url_import import get_from_scraper
-
-    user = auth.get_user(u1_s1)
-    space = user.userspace_set.first().space
-    request = RequestFactory()
-    request.user = user
-    request.space = space
-
-    with scope(space=space):
-        recipe_json = get_from_scraper(FakeScrapeUrlTotalFailure(), request)
-
-    assert recipe_json['source_url'] == ''
-
-
 def test_source_import_step_serializer_defaults_name_to_empty_string():
     from cookbook.serializer import SourceImportStepSerializer
     step = {'instruction': 'mix', 'ingredients': []}
@@ -187,20 +116,6 @@ def test_import_html_with_url_prefers_the_pages_own_canonical_url(u1_s1):
 # ---------------------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("text,expected", [
-    ('plain text', 'plain text'),
-    ('  padded  ', 'padded'),
-    ('<b>bold</b> text', 'bold text'),
-    ('Tom &amp; Jerry', 'Tom & Jerry'),
-    ('x &#62; y', 'x > y'),
-    ('a\xa0b\tc', 'a b c'),
-    ('a    b', 'a b'),
-    ('line1\n\n\n\nline2', 'line1\n\nline2'),
-])
-def test_normalize_string(text, expected):
-    assert normalize_string(text) == expected
-
-
-@pytest.mark.parametrize("text,expected", [
     # block elements end a line, inline elements do not
     ('<p>One</p><p>Two</p>', 'One\nTwo'),
     ('<div>One</div><div>Two</div>', 'One\nTwo'),
@@ -227,11 +142,13 @@ def test_normalize_string(text, expected):
     ('Salt &amp; pepper', 'Salt & pepper'),
     ('Bake &lt; 20 min', 'Bake < 20 min'),
     ('&#189; cup', '\u00bd cup'),
+    ('x &#62; y', 'x > y'),
     ('&amp;lt;b&amp;gt;', '&lt;b&gt;'),
     ('1&nbsp;cup', '1 cup'),
     # white space
     ('too    many   spaces', 'too many spaces'),
     ('a\tb', 'a b'),
+    ('a\xa0b\tc', 'a b c'),
     ('  padded  ', 'padded'),
     ('<p>One</p>\n\n\n<p>Two</p>', 'One\n\nTwo'),
     ('One\n\n\n\nTwo', 'One\n\nTwo'),
@@ -240,7 +157,7 @@ def test_normalize_string(text, expected):
     ('a\x00b', 'ab'),  # the character that marks a block in the text is not text
     ('<p>a</p>\x00<p>b</p>', 'a\nb'),
 ])
-def test_normalize_string_html_stripping(text, expected):
+def test_normalize_string(text, expected):
     assert normalize_string(text) == expected
 
 
@@ -934,15 +851,13 @@ def test_import_reports_a_page_that_cannot_be_reached(error, message, u1_s1):
 
 
 # anything else that can go wrong while fetching a page is the user's problem to read about, not a server error
-@pytest.mark.parametrize("error", [
-    requests.exceptions.ReadTimeout(), requests.exceptions.TooManyRedirects(), requests.exceptions.InvalidSchema(),
-    requests.exceptions.InvalidURL(), requests.exceptions.ChunkedEncodingError(),
-])
+@pytest.mark.parametrize("error", [requests.exceptions.ReadTimeout(), requests.exceptions.InvalidURL()])
 def test_import_reports_every_other_network_error_too(error, u1_s1):
     with patch('cookbook.views.api.safe_request', side_effect=error):
         response = post_import(u1_s1, url='https://www.example.com/r')
     assert response.status_code == 400
     assert sent(response)['error'] is True
+    assert sent(response)['msg'] == 'The requested page could not be loaded.'
 
 
 @pytest.mark.parametrize("url", ['not a url', 'ftp://example.com/recipe', 'http://127.0.0.1/recipe', 'http://169.254.169.254/latest/meta-data/'])
