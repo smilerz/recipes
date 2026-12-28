@@ -402,30 +402,41 @@ def test_recipe_stats_makenow_ready_counts_recipes_the_household_can_make(u1_s1,
     assert stats['makenow_ready'] == 1
 
 
-def test_recipe_stats_unrated(u1_s1, space_1):
-    """unrated counts recipes without a positive rating from the caller. A
-    CookLog with rating=None or 0 does NOT count as rated."""
+@pytest.mark.parametrize("rating, counts_as_rated", [(None, False), (0, False), (1, True), (5, True)])
+def test_recipe_stats_unrated_counts_recipes_without_a_positive_rating_from_the_caller(u1_s1, space_1, rating, counts_as_rated):
     user = auth.get_user(u1_s1)
     with scopes_disabled():
-        rated = RecipeFactory.create(space=space_1)
-        unrated = RecipeFactory.create(space=space_1)
-        CookLogFactory.create(recipe=rated, space=space_1, created_by=user, rating=4)
-        CookLogFactory.create(recipe=unrated, space=space_1, created_by=user, rating=None)
+        recipe = RecipeFactory.create(space=space_1)
+        CookLogFactory.create(recipe=recipe, space=space_1, created_by=user, rating=rating)
 
     stats = _get_stats(u1_s1)
-    assert stats['unrated'] == 1
+    assert stats['unrated'] == (0 if counts_as_rated else 1)
     assert stats['never_cooked'] == 0
 
 
-def test_recipe_stats_new_counts_last_7_days(u1_s1, space_1):
-    """new counts recipes created in the last 7 days."""
+def test_recipe_stats_unrated_ignores_the_ratings_of_other_users(u1_s1, u2_s1, space_1):
     with scopes_disabled():
-        RecipeFactory.create(space=space_1, created_at=timezone.now())
-        RecipeFactory.create(space=space_1, created_at=timezone.now() - datetime.timedelta(days=30))
+        recipe = RecipeFactory.create(space=space_1)
+        CookLogFactory.create(recipe=recipe, space=space_1, created_by=auth.get_user(u2_s1), rating=5)
 
     stats = _get_stats(u1_s1)
-    assert stats['total'] == 2
-    assert stats['new'] == 1
+    assert stats['unrated'] == 1
+    assert stats['never_cooked'] == 1
+
+
+@pytest.mark.parametrize("age, is_new", [
+    (datetime.timedelta(0), True),
+    (datetime.timedelta(days=6, hours=23), True),
+    (datetime.timedelta(days=7, hours=1), False),
+    (datetime.timedelta(days=30), False),
+])
+def test_recipe_stats_new_counts_the_recipes_of_the_last_7_days(u1_s1, space_1, age, is_new):
+    with scopes_disabled():
+        RecipeFactory.create(space=space_1, created_at=timezone.now() - age)
+
+    stats = _get_stats(u1_s1)
+    assert stats['total'] == 1
+    assert stats['new'] == (1 if is_new else 0)
 
 
 def test_recipe_stats_private_count(u1_s1, space_1):
