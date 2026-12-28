@@ -18,6 +18,7 @@ def test_forbidden_methods(u1_s1):
         )
     )
     assert r.status_code == 405
+    assert auth.get_user_model().objects.filter(pk=auth.get_user(u1_s1).pk).exists()
 
 
 @pytest.mark.parametrize("arg", [

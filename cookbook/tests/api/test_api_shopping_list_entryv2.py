@@ -159,10 +159,15 @@ def test_checkoff_does_not_set_onhand(u1_s1, sle):
 def test_delete(u1_s1, u1_s2, sle):
     r = u1_s2.delete(reverse(DETAIL_URL, args={sle[0].id}))
     assert r.status_code == 404
+    with scopes_disabled():
+        assert ShoppingListEntry.objects.filter(pk=sle[0].id).exists()
 
     r = u1_s1.delete(reverse(DETAIL_URL, args={sle[0].id}))
 
     assert r.status_code == 204
+    with scopes_disabled():
+        assert not ShoppingListEntry.objects.filter(pk=sle[0].id).exists()
+        assert ShoppingListEntry.objects.filter(pk__in=[e.id for e in sle[1:]]).count() == len(sle) - 1
 
 
 @pytest.mark.parametrize("shared, count, sle_2", [

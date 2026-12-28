@@ -82,12 +82,16 @@ def test_update(arg, request, space_1, u1_s1, a1_s1):
 ])
 def test_add(arg, request, u1_s1, space_1):
     c = request.getfixturevalue(arg[0])
+    with scopes_disabled():
+        userspaces_before = UserSpace.objects.count()
     r = c.post(
         reverse(LIST_URL),
         {'user': {'id': auth.get_user(u1_s1).id, 'space': space_1.id}},
         content_type='application/json'
     )
     assert r.status_code == arg[1]
+    with scopes_disabled():
+        assert UserSpace.objects.count() == userspaces_before
 
 
 def test_delete_user(u1_s1, u2_s1, u1_s2, a1_s1, space_1):
@@ -127,6 +131,8 @@ def test_delete_space_owner_blocked(a1_s1, space_1):
 
     r = a1_s1.delete(reverse(DETAIL_URL, args={owner_userspace.id}))
     assert r.status_code == 403
+    with scopes_disabled():
+        assert UserSpace.objects.filter(pk=owner_userspace.id).exists()
 
 
 def test_batch_update_ignores_household_from_another_space(u1_s1, space_1, space_2):

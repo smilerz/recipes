@@ -6,7 +6,7 @@ from django.contrib.auth.models import Group
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import UserSpace
+from cookbook.models import Space, UserSpace
 from recipes import settings
 
 LIST_URL = 'api:space-list'
@@ -76,8 +76,10 @@ def test_update(arg, request, space_1, a1_s1):
 ])
 def test_add(arg, request, u1_s2):
     c = request.getfixturevalue(arg[0])
-    r = c.post(reverse(LIST_URL), {'name': 'test'}, content_type='application/json')
+    r = c.post(reverse(LIST_URL), {'name': 'a space made by the test'}, content_type='application/json')
     assert r.status_code == arg[1]
+    with scopes_disabled():
+        assert Space.objects.filter(name='a space made by the test').count() == (1 if arg[1] == 201 else 0)
 
 
 def test_delete(u1_s1, u1_s2, a1_s1, space_1):
@@ -90,6 +92,8 @@ def test_delete(u1_s1, u1_s2, a1_s1, space_1):
     # event the space owner cannot delete his space over the api (this might change later but for now it's only available in the UI)
     r = a1_s1.delete(reverse(DETAIL_URL, args={space_1.id}))
     assert r.status_code == 405
+    with scopes_disabled():
+        assert Space.objects.filter(pk=space_1.id).exists()
 
 
 def test_superuser_parameters(space_1, a1_s1, s1_s1):

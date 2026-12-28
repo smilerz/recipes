@@ -201,6 +201,9 @@ def test_empty_search_accepted(u1_s1):
         content_type='application/json'
     )
     assert r.status_code == 201
+    assert json.loads(r.content)['search'] == {}
+    with scopes_disabled():
+        assert CustomFilter.objects.get(name='Empty').search == {}
 
 
 def test_created_by_auto_set(u1_s1):

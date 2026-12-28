@@ -55,10 +55,14 @@ def test_add(arg, request, obj_1, recipe_1_s1):
 def test_delete(u1_s1, u1_s2, obj_1):
     r = u1_s2.delete(reverse(DETAIL_URL, args={obj_1.id}))
     assert r.status_code == 404
+    with scopes_disabled():
+        assert ShoppingListRecipe.objects.filter(pk=obj_1.id).exists()
 
     r = u1_s1.delete(reverse(DETAIL_URL, args={obj_1.id}))
 
     assert r.status_code == 204
+    with scopes_disabled():
+        assert not ShoppingListRecipe.objects.filter(pk=obj_1.id).exists()
 
 
 @pytest.mark.parametrize('foreign', ['food', 'unit', 'ingredient'])
