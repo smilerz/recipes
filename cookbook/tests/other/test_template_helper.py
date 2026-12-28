@@ -304,7 +304,10 @@ class TestRenderInstructionsSanitizes:
         assert [td.get_text() for td in out.find_all('td')] == ['1', '2']
 
     def test_braces_are_stripped_from_output(self):
-        assert '{' not in _render('literal \\{ brace }') and '}' not in _render('literal \\{ brace }')
+        # the second and third come out of the template as braces, after the markdown was read; the sum shows the template really ran first
+        out = _render('literal \\{ brace } {{ "{{ x }}" }} {% raw %}{{ y }}{% endraw %} {{ 1 + 1 }}')
+        assert '{' not in out and '}' not in out
+        assert '2' in out
 
 
 class TestRenderInstructionsCustomTags:

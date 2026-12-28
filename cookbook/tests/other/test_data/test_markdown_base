@@ -27,7 +27,7 @@
 
 {{ scale(100) }} 
 
-{{ ingredients[1] }}
+{{ ingredients[0].amount }} {{ ingredients[0].unit }} {{ ingredients[0].food }} ({{ ingredients[0].note }})
 
 Various direct injections of script trough jinja
 
