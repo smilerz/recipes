@@ -96,57 +96,44 @@ def test_delete(u1_s1, u1_s2, a1_s1, space_1):
         assert Space.objects.filter(pk=space_1.id).exists()
 
 
-def test_superuser_parameters(space_1, a1_s1, s1_s1):
-    # ------- test as normal user -------
-    response = a1_s1.post(reverse(LIST_URL), {'name': 'test', 'ai_enabled': not settings.SPACE_AI_ENABLED, 'ai_credits_monthly': settings.SPACE_AI_CREDITS_MONTHLY + 100, 'ai_credits_balance': 100},
-                          content_type='application/json')
+@pytest.mark.parametrize('creator', ['a1_s1', 's1_s1'])
+def test_a_new_space_starts_with_the_default_ai_settings_whoever_creates_it(creator, request):
+    r = request.getfixturevalue(creator).post(
+        reverse(LIST_URL),
+        {'name': 'test', 'ai_enabled': not settings.SPACE_AI_ENABLED, 'ai_credits_monthly': settings.SPACE_AI_CREDITS_MONTHLY + 100, 'ai_credits_balance': 100},
+        content_type='application/json')
 
-    assert response.status_code == 201
-    response = json.loads(response.content)
+    assert r.status_code == 201
+    response = json.loads(r.content)
     assert response['ai_enabled'] == settings.SPACE_AI_ENABLED
     assert response['ai_credits_monthly'] == settings.SPACE_AI_CREDITS_MONTHLY
     assert response['ai_credits_balance'] == 0
 
-    space_1.created_by = auth.get_user(a1_s1)
-    space_1.ai_enabled = False
-    space_1.ai_credits_monthly = 0
-    space_1.ai_credits_balance = 0
-    space_1.save()
 
-    response = a1_s1.patch(reverse(DETAIL_URL, args={space_1.id}), {'ai_enabled': True, 'ai_credits_monthly': 100, 'ai_credits_balance': 100},
-                           content_type='application/json')
+def _patch_ai_settings(client, space):
+    space.created_by = auth.get_user(client)
+    space.ai_enabled = False
+    space.ai_credits_monthly = 0
+    space.ai_credits_balance = 0
+    space.save()
 
-    assert response.status_code == 200
+    r = client.patch(reverse(DETAIL_URL, args={space.id}), {'ai_enabled': True, 'ai_credits_monthly': 100, 'ai_credits_balance': 100},
+                     content_type='application/json')
+    assert r.status_code == 200
+    space.refresh_from_db()
 
-    space_1.refresh_from_db()
-    assert space_1.ai_enabled == False
+
+def test_the_owner_cannot_change_the_ai_settings_of_the_space(space_1, a1_s1):
+    _patch_ai_settings(a1_s1, space_1)
+
+    assert space_1.ai_enabled is False
     assert space_1.ai_credits_monthly == 0
     assert space_1.ai_credits_balance == 0
 
-    # ------- test as superuser -------
 
-    response = s1_s1.post(reverse(LIST_URL),
-                          {'name': 'test', 'ai_enabled': not settings.SPACE_AI_ENABLED, 'ai_credits_monthly': settings.SPACE_AI_CREDITS_MONTHLY + 100, 'ai_credits_balance': 100},
-                          content_type='application/json')
+def test_a_superuser_can_change_the_ai_settings_of_the_space(space_1, s1_s1):
+    _patch_ai_settings(s1_s1, space_1)
 
-    assert response.status_code == 201
-    response = json.loads(response.content)
-    assert response['ai_enabled'] == settings.SPACE_AI_ENABLED
-    assert response['ai_credits_monthly'] == settings.SPACE_AI_CREDITS_MONTHLY
-    assert response['ai_credits_balance'] == 0
-
-    space_1.created_by = auth.get_user(s1_s1)
-    space_1.ai_enabled = False
-    space_1.ai_credits_monthly = 0
-    space_1.ai_credits_balance = 0
-    space_1.save()
-
-    response = s1_s1.patch(reverse(DETAIL_URL, args={space_1.id}), {'ai_enabled': True, 'ai_credits_monthly': 100, 'ai_credits_balance': 100},
-                           content_type='application/json')
-
-    assert response.status_code == 200
-
-    space_1.refresh_from_db()
-    assert space_1.ai_enabled == True
+    assert space_1.ai_enabled is True
     assert space_1.ai_credits_monthly == 100
     assert space_1.ai_credits_balance == 100
