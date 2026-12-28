@@ -77,6 +77,8 @@ def test_update(arg, request, obj_1):
         content_type='application/json'
     )
     assert r.status_code == arg[1]
+    # what was stored: the new scope for the owner, the old one for anyone refused
+    assert AccessToken.objects.get(id=obj_1.id).scope == ('lorem ipsum' if arg[1] == 200 else 'test')
 
 
 @pytest.mark.parametrize("arg", [
@@ -96,6 +98,8 @@ def test_add(arg, request, u1_s2, u2_s1, recipe_1_s1):
     assert r.status_code == arg[1]
     if r.status_code == 201:
         assert response['scope'] == 'test'
+    # a token is stored for an allowed request, none for a refused one
+    assert AccessToken.objects.filter(scope='test').count() == (1 if arg[1] == 201 else 0)
 
 
 def test_delete(u1_s1, u1_s2, obj_1):
@@ -106,6 +110,7 @@ def test_delete(u1_s1, u1_s2, obj_1):
         )
     )
     assert r.status_code == 404
+    assert AccessToken.objects.filter(id=obj_1.id).exists()
 
     r = u1_s1.delete(
         reverse(
@@ -114,6 +119,7 @@ def test_delete(u1_s1, u1_s2, obj_1):
         )
     )
     assert r.status_code == 204
+    assert not AccessToken.objects.filter(id=obj_1.id).exists()
 
 
 ROTATE_URL = 'api:accesstoken-rotate'
@@ -210,6 +216,26 @@ def test_rotate_is_for_the_owner_only(u1_s1, u1_s2):
     assert old.is_valid()
 
 
+def test_rotate_is_not_open_to_a_space_admin_for_the_token_of_another_user(u1_s1, a1_s1):
+    old = make_scoped_token(u1_s1)
+
+    assert rotate(a1_s1, old, 0).status_code == 404
+    old.refresh_from_db()
+    assert old.is_valid()
+    assert AccessToken.objects.filter(user=old.user).count() == 1
+
+
+def test_rotating_an_expired_link_token_gives_a_working_one(u1_s1, a_u):
+    old = make_scoped_token(u1_s1)
+    old.expires = timezone.now() - timezone.timedelta(days=1)
+    old.save()
+
+    r = rotate(u1_s1, old, 0)
+
+    assert r.status_code == 200
+    assert a_u.get(reverse(ICAL_URL), {'access_token': json.loads(r.content)['token']}).status_code == 200
+
+
 def test_rotate_needs_a_login(a_u, u1_s1):
     old = make_scoped_token(u1_s1)
 
@@ -245,7 +271,7 @@ def test_the_old_link_stops_working_once_it_is_replaced_without_grace(u1_s1, a_u
 
     new = json.loads(rotate(u1_s1, old, 0).content)
 
-    assert a_u.get(reverse(ICAL_URL), {'access_token': old.token}).status_code in (401, 403)
+    assert a_u.get(reverse(ICAL_URL), {'access_token': old.token}).status_code == 403
     assert a_u.get(reverse(ICAL_URL), {'access_token': new['token']}).status_code == 200
 
 
