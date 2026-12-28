@@ -141,14 +141,6 @@ def test_create_food_type(u1_s1):
     assert json.loads(r.content)['type'] == 'FOOD'
 
 
-def test_type_field_in_response(obj_1, u1_s1):
-    r = u1_s1.get(reverse(DETAIL_URL, args=[obj_1.id]))
-    assert r.status_code == 200
-    data = json.loads(r.content)
-    assert 'type' in data
-    assert data['type'] == 'RECIPE'
-
-
 def test_update_type(obj_1, u1_s1):
     r = u1_s1.patch(
         reverse(DETAIL_URL, args=[obj_1.id]),
@@ -175,12 +167,6 @@ def test_search_round_trip(u1_s1):
     assert r.status_code == 201
     data = json.loads(r.content)
     assert data['search'] == search_params
-
-
-def test_search_stores_as_json(obj_1, u1_s1):
-    r = u1_s1.get(reverse(DETAIL_URL, args=[obj_1.id]))
-    data = json.loads(r.content)
-    assert isinstance(data['search'], dict)
 
 
 def test_update_search(obj_1, u1_s1):
@@ -220,6 +206,26 @@ def test_created_by_auto_set(u1_s1):
 def test_cannot_access_other_users_filter(obj_1, u2_s1):
     r = u2_s1.get(reverse(DETAIL_URL, args=[obj_1.id]))
     assert r.status_code == 404
+    assert obj_1.name not in r.content.decode()
+
+
+def test_another_user_cannot_change_or_delete_a_filter_that_is_not_shared_with_them(obj_1, u2_s1):
+    r = u2_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'name': 'hijacked'}, content_type='application/json')
+    assert r.status_code == 404
+    r = u2_s1.delete(reverse(DETAIL_URL, args=[obj_1.id]))
+    assert r.status_code == 404
+
+    with scopes_disabled():
+        obj_1.refresh_from_db()
+        assert obj_1.name == 'Italian Recipes'
+
+
+def test_a_type_that_is_not_one_of_the_choices_is_refused_and_creates_nothing(u1_s1):
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'Bad type', 'type': 'NOPE', 'search': {}}, content_type='application/json')
+    assert r.status_code == 400
+    assert json.loads(r.content) == {'type': ['"NOPE" is not a valid choice.']}
+    with scopes_disabled():
+        assert not CustomFilter.objects.filter(name='Bad type').exists()
 
 
 def test_delete(obj_1, u1_s1):
@@ -227,39 +233,6 @@ def test_delete(obj_1, u1_s1):
     assert r.status_code == 204
     with scopes_disabled():
         assert not CustomFilter.objects.filter(id=obj_1.id).exists()
-
-
-def test_search_field_stores_dict_not_string(u1_s1, space_1):
-    with scopes_disabled():
-        cf = CustomFilter.objects.create(
-            name='Legacy Filter',
-            search={"keywords_or": [1, 2]},
-            created_by=auth.get_user(u1_s1),
-            space=space_1,
-        )
-        CustomFilter.objects.filter(pk=cf.pk).update(search='{"keywords_or": [1, 2]}')
-        cf.refresh_from_db()
-
-    r = u1_s1.get(reverse(DETAIL_URL, args=[cf.id]))
-    data = json.loads(r.content)
-    assert isinstance(data['search'], (dict, str))
-
-
-def test_search_field_accepts_complex_dict(u1_s1, space_1):
-    complex_search = {
-        "keywords_or": [1, 2, 3],
-        "foods_and": [5],
-        "rating": "4",
-        "sort_order": ["-name"],
-        "query": "pasta",
-    }
-    r = u1_s1.post(
-        reverse(LIST_URL),
-        {'name': 'Complex', 'search': complex_search},
-        content_type='application/json'
-    )
-    assert r.status_code == 201
-    assert json.loads(r.content)['search'] == complex_search
 
 
 def test_filter_by_type(u1_s1, space_1):

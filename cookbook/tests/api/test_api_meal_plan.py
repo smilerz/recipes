@@ -178,39 +178,30 @@ def test_changing_the_servings_of_a_plan_not_on_the_shopping_list_adds_nothing(o
         assert obj_1.servings == obj_1.recipe.servings * 2
 
 
-def test_list_filter(obj_1, u1_s1):
-    r = u1_s1.get(reverse(LIST_URL))
+def _day(offset):
+    return (timezone.localtime(timezone.now()) + timedelta(days=offset)).strftime('%Y-%m-%d')
+
+
+def _planned_ids(client, query=''):
+    r = client.get(f'{reverse(LIST_URL)}?{query}')
     assert r.status_code == 200
-    response = json.loads(r.content)['results']
-    assert len(response) == 1
+    return [row['id'] for row in json.loads(r.content)['results']]
 
-    response = json.loads(
-        u1_s1.get(
-            f'{reverse(LIST_URL)}?meal_type={response[0]["meal_type"]["id"]}').
-        content)['results']
-    assert len(response) == 1
 
-    response = json.loads(
-        u1_s1.get(f'{reverse(LIST_URL)}?meal_type=0').content)['results']
-    assert len(response) == 0
+def test_list_returns_the_plan_of_the_space(obj_1, u1_s1):
+    assert _planned_ids(u1_s1) == [obj_1.id]
 
-    response = json.loads(
-        u1_s1.get(
-            f'{reverse(LIST_URL)}?from_date={(timezone.localtime(timezone.now()) + timedelta(days=1)).strftime("%Y-%m-%d")}'
-        ).content)['results']
-    assert len(response) == 0
 
-    response = json.loads(
-        u1_s1.get(
-            f'{reverse(LIST_URL)}?to_date={(timezone.localtime(timezone.now()) - timedelta(days=1)).strftime("%Y-%m-%d")}'
-        ).content)['results']
-    assert len(response) == 0
-
-    response = json.loads(
-        u1_s1.get(
-            f'{reverse(LIST_URL)}?from_date={(timezone.localtime(timezone.now()) - timedelta(days=1)).strftime("%Y-%m-%d")}&to_date={(timezone.localtime(timezone.now()) + timedelta(days=1)).strftime("%Y-%m-%d")}'
-        ).content)['results']
-    assert len(response) == 1
+@pytest.mark.parametrize('query, listed', [
+    ('meal_type={meal_type}', True),
+    ('meal_type=0', False),
+    ('from_date={tomorrow}', False),
+    ('to_date={yesterday}', False),
+    ('from_date={yesterday}&to_date={tomorrow}', True),
+])
+def test_list_filters_by_meal_type_and_by_dates(obj_1, u1_s1, query, listed):
+    query = query.format(meal_type=obj_1.meal_type_id, tomorrow=_day(1), yesterday=_day(-1))
+    assert (obj_1.id in _planned_ids(u1_s1, query)) is listed
 
 
 @pytest.mark.parametrize("arg", [
