@@ -60,7 +60,7 @@ def test_another_space_member_cannot_download_an_export_file_they_did_not_create
     cache.set(f'export_file_{log.pk}', {'file': b'secret export', 'filename': 'e.zip'}, 60)
     try:
         assert u1_s1.get(reverse('view_export_file', args=[log.pk])).status_code == 200
-        assert u2_s1.get(reverse('view_export_file', args=[log.pk])).status_code in (403, 404)
+        assert u2_s1.get(reverse('view_export_file', args=[log.pk])).status_code == 404
     finally:
         cache.delete(f'export_file_{log.pk}')
 
@@ -73,4 +73,4 @@ def test_an_inactive_user_cannot_use_the_api_with_a_bearer_token(u1_s1, space_1)
     assert c.get(reverse('api:recipe-list')).status_code == 200
     user.is_active = False
     user.save()
-    assert c.get(reverse('api:recipe-list')).status_code in (401, 403)
+    assert c.get(reverse('api:recipe-list')).status_code == 403

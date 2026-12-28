@@ -151,6 +151,6 @@ def test_a_valid_share_link_does_not_let_a_user_mint_links_for_a_private_recipe(
         link = ShareLink.objects.create(recipe=recipe_1_s1, created_by=auth.get_user(u1_s1), space=space_1)
         before = ShareLink.objects.count()
     r = u2_s1.get(f"{reverse('api_share_link', args=[recipe_1_s1.id])}?share={link.uuid}")
-    assert r.status_code in (403, 404)
+    assert r.status_code == 403
     with scopes_disabled():
         assert ShareLink.objects.count() == before
