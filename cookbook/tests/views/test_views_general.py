@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from django.urls import reverse
 
@@ -111,21 +113,51 @@ def test_telegram_bot_is_not_set_up_or_removed_by_another_user(name, u1_s1, u2_s
     safe_request.assert_not_called()
 
 
+def _assert_the_bot_was_set_up_or_removed(name, bot, safe_request, response):
+    """setup registers the hook address of this bot with Telegram and reads the webhook back; remove deletes it and reads it back."""
+    calls = [c.args for c in safe_request.call_args_list]
+    answer = json.loads(response.content)
+    if name == 'telegram_setup':
+        assert [c[0] for c in calls] == ['GET', 'GET']
+        assert calls[0][1].startswith(f'https://api.telegram.org/bot{bot.token}/setWebhook?url=')
+        assert calls[0][1].endswith(f'/telegram/hook/{bot.webhook_token}/')
+        assert calls[1][1] == f'https://api.telegram.org/bot{bot.token}/getWebhookInfo'
+        assert answer['hook_url'].endswith(f'/telegram/hook/{bot.webhook_token}/')
+        assert answer['create_response'] == {'ok': True}
+    else:
+        assert [c[1] for c in calls] == [f'https://api.telegram.org/bot{bot.token}/deleteWebhook', f'https://api.telegram.org/bot{bot.token}/getWebhookInfo']
+        assert answer['remove_response'] == {'ok': True}
+    assert answer['info_response'] == {'ok': True}
+
+
 @pytest.mark.parametrize("name", ['telegram_setup', 'telegram_remove'])
 def test_telegram_bot_is_set_up_and_removed_by_its_creator(name, u1_s1, space_1):
     bot = _telegram_bot(space_1, u1_s1)
 
-    with _telegram_answer():
+    with _telegram_answer() as safe_request:
         r = u1_s1.get(reverse(name, args=[bot.pk]))
 
     assert r.status_code == 200
+    _assert_the_bot_was_set_up_or_removed(name, bot, safe_request, r)
 
 
 @pytest.mark.parametrize("name", ['telegram_setup', 'telegram_remove'])
 def test_telegram_bot_is_set_up_and_removed_by_a_space_admin(name, u1_s1, a1_s1, space_1):
     bot = _telegram_bot(space_1, u1_s1)
 
-    with _telegram_answer():
+    with _telegram_answer() as safe_request:
         r = a1_s1.get(reverse(name, args=[bot.pk]))
 
     assert r.status_code == 200
+    _assert_the_bot_was_set_up_or_removed(name, bot, safe_request, r)
+
+
+@pytest.mark.parametrize("name", ['telegram_setup', 'telegram_remove'])
+def test_telegram_bot_of_another_space_is_not_set_up_or_removed(name, u1_s1, a1_s2, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+
+    with _telegram_answer() as safe_request:
+        r = a1_s2.get(reverse(name, args=[bot.pk]))
+
+    assert r.status_code == 404
+    safe_request.assert_not_called()

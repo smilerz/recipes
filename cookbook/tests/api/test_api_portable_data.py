@@ -133,16 +133,35 @@ def test_import_apply_mode_uses_request_user_for_new_book(u1_s1, space_1):
 
 @pytest.mark.django_db
 def test_import_rejects_invalid_envelope(u1_s1, space_1):
-    r = u1_s1.post(reverse(IMPORT_URL), {'mode': 'analyze', 'export': {'not': 'valid'}}, content_type='application/json')
+    r = u1_s1.post(reverse(IMPORT_URL), {'mode': 'apply', 'export': {'not': 'valid'}}, content_type='application/json')
     assert r.status_code == 400
+    assert json.loads(r.content) == {'error': 'missing or invalid export envelope'}
 
 
 @pytest.mark.django_db
 def test_import_rejects_invalid_mode(u1_s1, space_1):
     envelope = {'tandoor_export_format': FORMAT_VERSION, 'exported_at': '2026-01-01T00:00:00',
-                'content': {'foods': [], 'keywords': [], 'books': [], 'warnings': []}}
+                'content': {'foods': [], 'keywords': [{'natural_key': 'Vegetable', 'name': 'Vegetable', 'parent_natural_key': None, 'description': ''}],
+                            'books': [], 'warnings': []}}
     r = u1_s1.post(reverse(IMPORT_URL), {'mode': 'bogus', 'export': envelope}, content_type='application/json')
     assert r.status_code == 400
+    assert json.loads(r.content) == {'error': "mode must be 'analyze' or 'apply'"}
+    with scopes_disabled():
+        assert not Keyword.objects.filter(space=space_1, name='Vegetable').exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("url", [EXPORT_URL, IMPORT_URL])
+def test_portable_data_is_not_open_to_a_guest(url, g1_s1):
+    envelope = {'tandoor_export_format': FORMAT_VERSION, 'exported_at': '2026-01-01T00:00:00',
+                'content': {'foods': [], 'keywords': [{'natural_key': 'Vegetable', 'name': 'Vegetable', 'parent_natural_key': None, 'description': ''}],
+                            'books': [], 'warnings': []}}
+
+    r = g1_s1.post(reverse(url), {'mode': 'apply', 'export': envelope}, content_type='application/json')
+
+    assert r.status_code == 403
+    with scopes_disabled():
+        assert not Keyword.objects.filter(name='Vegetable').exists()
 
 
 @pytest.mark.django_db

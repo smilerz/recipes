@@ -277,10 +277,16 @@ def test_invite_link_authenticated_user_joins_space(client, invite_link, invite_
         assert UserSpace.objects.filter(user=user, space=invite_space).exists()
 
 
-def test_invite_link_invalid_uuid(client):
-    """Invalid UUID should redirect to index without crashing."""
+def test_invite_link_invalid_uuid(client, invite_space):
+    """Invalid UUID should redirect to index without crashing, and nobody joins a space."""
+    user = User.objects.create_user(username='bad_uuid_visitor', password='test')
+    client.force_login(user)
+
     response = client.get('/invite/not-a-valid-uuid')
+
     assert response.status_code == 302
+    with scopes_disabled():
+        assert not UserSpace.objects.filter(user=user).exists()
 
 
 def test_invite_link_expired(client, invite_space):
@@ -294,9 +300,15 @@ def test_invite_link_expired(client, invite_space):
             space=invite_space,
             created_by=admin,
         )
+    user = User.objects.create_user(username='expired_visitor', password='test')
+    client.force_login(user)
+
     response = client.get(f'/invite/{expired.uuid}')
+
     assert response.status_code == 302
     assert 'signup' not in response.url
+    with scopes_disabled():
+        assert not UserSpace.objects.filter(user=user, space=invite_space).exists()
 
 
 def test_invite_link_authenticated_user_already_in_space(client, invite_link, invite_space):
@@ -346,11 +358,17 @@ def test_invite_link_deactivates_other_spaces(client, invite_link, invite_space)
         assert new_us.active is True
 
 
-def test_invite_link_nonexistent_uuid(client):
-    """Valid UUID format but no matching invite should redirect to index."""
+def test_invite_link_nonexistent_uuid(client, invite_space):
+    """Valid UUID format but no matching invite should redirect to index, and nobody joins a space."""
+    user = User.objects.create_user(username='unknown_invite_visitor', password='test')
+    client.force_login(user)
+
     response = client.get(f'/invite/{uuid.uuid4()}')
+
     assert response.status_code == 302
     assert 'signup' not in response.url
+    with scopes_disabled():
+        assert not UserSpace.objects.filter(user=user).exists()
 
 
 # ---------------------- SOCIAL ADAPTER TESTS -----------------------
