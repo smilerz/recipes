@@ -291,7 +291,9 @@ def test_shared_user_sees_private_recipe_images(u1_s1, u2_s1, img_1, recipe_1_s1
         recipe_1_s1.shared.add(auth.get_user(u2_s1))
         recipe_1_s1.save()
 
-    assert u2_s1.get(reverse(DETAIL_URL, args=[img_1.id])).status_code == 200
+    r = u2_s1.get(reverse(DETAIL_URL, args=[img_1.id]))
+    assert r.status_code == 200
+    assert json.loads(r.content)['id'] == img_1.id
 
 
 def test_from_url_forbidden_on_inaccessible_private_recipe(u2_s1, img_1, recipe_1_s1):
@@ -303,6 +305,8 @@ def test_from_url_forbidden_on_inaccessible_private_recipe(u2_s1, img_1, recipe_
         content_type='application/json',
     )
     assert r.status_code == 404
+    with scopes_disabled():
+        assert list(RecipeImage.objects.filter(recipe=recipe_1_s1).values_list('id', flat=True)) == [img_1.id]
 
 
 # --- crop_data: a square crop of a non-square image legitimately extends past the edges ---
@@ -317,18 +321,24 @@ def test_crop_data_allows_out_of_bounds_square_crop(u1_s1, img_1):
     assert json.loads(r.content)['crop_data'] == crop
 
 
-def test_crop_data_rejects_zero_or_negative_size(u1_s1, img_1):
-    for bad in ({'width': 0, 'height': 50}, {'width': 50, 'height': -10}):
-        r = u1_s1.patch(reverse(DETAIL_URL, args=[img_1.id]),
-                        {'crop_data': bad}, content_type='application/json')
-        assert r.status_code == 400, (bad, r.content)
+REFUSED_CROPS = {
+    'zero width': ({'width': 0, 'height': 50}, 'crop_data width must be greater than 0.'),
+    'negative height': ({'width': 50, 'height': -10}, 'crop_data height must be greater than 0.'),
+    'x is text': ({'x': 'left', 'width': 50, 'height': 50}, 'crop_data x must be a number.'),
+}
 
 
-def test_crop_data_rejects_non_number(u1_s1, img_1):
-    r = u1_s1.patch(reverse(DETAIL_URL, args=[img_1.id]),
-                    {'crop_data': {'x': 'left', 'width': 50, 'height': 50}},
-                    content_type='application/json')
+@pytest.mark.parametrize('crop, message', REFUSED_CROPS.values(), ids=list(REFUSED_CROPS))
+def test_crop_data_that_is_not_valid_is_refused_and_the_stored_crop_stays(u1_s1, img_1, crop, message):
+    url = reverse(DETAIL_URL, args=[img_1.id])
+    kept = {'x': 10, 'y': 20, 'width': 50, 'height': 50}
+    assert u1_s1.patch(url, {'crop_data': kept}, content_type='application/json').status_code == 200
+
+    r = u1_s1.patch(url, {'crop_data': crop}, content_type='application/json')
+
     assert r.status_code == 400, r.content
+    assert message in r.content.decode()
+    assert json.loads(u1_s1.get(url).content)['crop_data'] == kept
 
 
 def test_crop_data_clamps_abuse_magnitude(u1_s1, img_1):
