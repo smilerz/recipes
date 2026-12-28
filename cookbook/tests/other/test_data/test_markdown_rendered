@@ -21,7 +21,7 @@
 <p>Quote</p>
 </blockquote>
 <p><scalable-number v-bind:number="100.0" v-bind:factor="ingredient_factor"></scalable-number> </p>
-<p></p>
+<p><scalable-number v-bind:number="1.5" v-bind:factor="ingredient_factor"></scalable-number> kg <plural-name singular="apple" plural="apples" v-bind:amount="1.5" v-bind:factor="ingredient_factor" :no-amount="false"></plural-name> (fresh)</p>
 <p>Various direct injections of script trough jinja</p>
 <p><img src="x"></p>
 <p><img src="x"></p>
