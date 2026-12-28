@@ -16,142 +16,6 @@ from cookbook.models import Automation
 DATA_DIR = "cookbook/tests/other/test_data/"
 
 
-@pytest.mark.parametrize("arg", [
-    ['Match', True],
-    ['mAtCh', True],
-    ['No Match', False],
-    ['Màtch', False],
-])
-def test_food_automation(u1_s1, arg):
-    target_name = "Matched Automation"
-    user = auth.get_user(u1_s1)
-    space = user.userspace_set.first().space
-    request = RequestFactory()
-    request.user = user
-    request.space = space
-    automation = AutomationEngine(request, False)
-
-    with scope(space=space):
-        Automation.objects.get_or_create(name='food test', type=Automation.FOOD_ALIAS, param_1=arg[0], param_2=target_name, created_by=user, space=space)
-        assert (automation.apply_food_automation(arg[0]) == target_name) is True
-
-
-@pytest.mark.parametrize("arg", [
-    ['Match', True],
-    ['mAtCh', True],
-    ['No Match', False],
-    ['Màtch', False],
-])
-def test_keyword_automation(u1_s1, arg):
-    target_name = "Matched Automation"
-    user = auth.get_user(u1_s1)
-    space = user.userspace_set.first().space
-    request = RequestFactory()
-    request.user = user
-    request.space = space
-    automation = AutomationEngine(request, False)
-
-    with scope(space=space):
-        Automation.objects.get_or_create(name='keyword test', type=Automation.KEYWORD_ALIAS, param_1=arg[0], param_2=target_name, created_by=user, space=space)
-        assert (automation.apply_keyword_automation(arg[0]) == target_name) is True
-
-
-@pytest.mark.parametrize("arg", [
-    ['Match', True],
-    ['mAtCh', True],
-    ['No Match', False],
-    ['Màtch', False],
-])
-def test_unit_automation(u1_s1, arg):
-    target_name = "Matched Automation"
-    user = auth.get_user(u1_s1)
-    space = user.userspace_set.first().space
-    request = RequestFactory()
-    request.user = user
-    request.space = space
-    automation = AutomationEngine(request, False)
-
-    with scope(space=space):
-        Automation.objects.get_or_create(name='unit test', type=Automation.UNIT_ALIAS, param_1=arg[0], param_2=target_name, created_by=user, space=space)
-        assert (automation.apply_unit_automation(arg[0]) == target_name) is True
-
-
-@pytest.mark.parametrize(
-    "arg", [
-        [[1, 'egg', 'white'], '', [1, '', 'egg', 'white']],
-        [[1, 'Egg', 'white'], '', [1, '', 'Egg', 'white']],
-        [[1, 'êgg', 'white'], '', [1, 'êgg', 'white']],
-        [[1, 'egg', 'white'], 'whole', [1, 'whole', 'egg', 'white']],
-    ]
-)
-def test_never_unit_automation(u1_s1, arg):
-    user = auth.get_user(u1_s1)
-    space = user.userspace_set.first().space
-    request = RequestFactory()
-    request.user = user
-    request.space = space
-    automation = AutomationEngine(request, False)
-
-    with scope(space=space):
-        Automation.objects.get_or_create(name='never unit test', type=Automation.NEVER_UNIT, param_1='egg', param_2=arg[1], created_by=user, space=space)
-        tokens, automation_applied = automation.apply_never_unit_automation(arg[0])
-        assert tokens == arg[2]
-
-
-@pytest.mark.parametrize("source", [
-    ['.*', True],
-    ['.*allrecipes.*', True],
-    ['.*google.*', False],
-])
-@pytest.mark.parametrize(
-    "arg", [
-        [Automation.DESCRIPTION_REPLACE],
-        [Automation.INSTRUCTION_REPLACE],
-        [Automation.NAME_REPLACE],
-        [Automation.FOOD_REPLACE],
-        [Automation.UNIT_REPLACE],
-    ]
-)
-def test_regex_automation(u1_s1, arg, source):
-    user = auth.get_user(u1_s1)
-    space = user.userspace_set.first().space
-    request = RequestFactory()
-    request.user = user
-    request.space = space
-    automation = AutomationEngine(request, use_cache=False, source='https://www.allrecipes.com/recipe/24010/easy-chicken-marsala/')
-    middle = 'test_remove_phrase'
-    beginning = 'remove_test phrase'
-    fail = 'test remove_phrase'
-    target = 'test phrase'
-
-    with scope(space=space):
-        Automation.objects.get_or_create(name='regex middle test', type=arg[0], param_1=source[0], param_2='_remove_', param_3=' ', created_by=user, space=space)
-        Automation.objects.get_or_create(name='regex beginning test', type=arg[0], param_1=source[0], param_2='^remove_', param_3='', created_by=user, space=space)
-        assert (automation.apply_regex_replace_automation(middle, arg[0]) == target) == source[1]
-        assert (automation.apply_regex_replace_automation(beginning, arg[0]) == target) == source[1]
-        assert (automation.apply_regex_replace_automation(fail, arg[0]) == target) == False
-
-
-@pytest.mark.parametrize(
-    "arg", [
-        ['second first', 'first second'],
-        ['longer string second first longer string', 'longer string first second longer string'],
-        ['second fails first', 'second fails first'],
-    ]
-)
-def test_transpose_automation(u1_s1, arg):
-    user = auth.get_user(u1_s1)
-    space = user.userspace_set.first().space
-    request = RequestFactory()
-    request.user = user
-    request.space = space
-    automation = AutomationEngine(request, False)
-
-    with scope(space=space):
-        Automation.objects.get_or_create(name='transpose words test', type=Automation.TRANSPOSE_WORDS, param_1='second', param_2='first', created_by=user, space=space)
-        assert automation.apply_transpose_automation(arg[0]) == arg[1]
-
-
 def test_url_import_regex_replace(u1_s1):
     # TODO this does not test import with multiple steps - do any sites import with this pattern?  It doesn't look like the url_importer supports it
     user = auth.get_user(u1_s1)
@@ -259,6 +123,17 @@ def test_regex_replacement(find, replace, text, expected, use_cache, u1_s1, empt
 def test_regex_replacement_only_for_matching_sources(source_pattern, source, applied, use_cache, u1_s1, empty_rule_cache):
     _rule(u1_s1, source=source_pattern)
     assert (_apply(u1_s1, 'Soup', _engine(u1_s1, source, use_cache)) == 'Stew') is applied
+
+
+@pytest.mark.parametrize("use_cache", [False, True])
+@pytest.mark.parametrize("replace_type", [Automation.DESCRIPTION_REPLACE, Automation.INSTRUCTION_REPLACE, Automation.NAME_REPLACE,
+                                          Automation.FOOD_REPLACE, Automation.UNIT_REPLACE])
+def test_regex_replacement_works_for_every_kind_of_text(replace_type, use_cache, u1_s1, empty_rule_cache):
+    _rule(u1_s1, replace_type=replace_type)
+    engine = _engine(u1_s1, use_cache=use_cache)
+    assert _apply(u1_s1, 'Soup', engine, replace_type) == 'Stew'
+    other = next(t for t in (Automation.DESCRIPTION_REPLACE, Automation.NAME_REPLACE) if t != replace_type)
+    assert _apply(u1_s1, 'Soup', engine, other) == 'Soup'
 
 
 @pytest.mark.parametrize("use_cache", [False, True])
@@ -415,6 +290,10 @@ class TestAliasRules:
         _alias(u1_s1, rule_type, 'tomato', 'Tomatoes')
         assert _call(u1_s1, _engine(u1_s1, use_cache=use_cache), method, '  potato ') == 'potato'
 
+    def test_an_alias_does_not_match_a_text_that_differs_by_an_accent(self, rule_type, method, use_cache, u1_s1, empty_rule_cache):
+        _alias(u1_s1, rule_type, 'Match', 'Matched')
+        assert _call(u1_s1, _engine(u1_s1, use_cache=use_cache), method, 'Màtch') == 'Màtch'
+
     def test_an_alias_needs_the_whole_text_to_match(self, rule_type, method, use_cache, u1_s1, empty_rule_cache):
         _alias(u1_s1, rule_type, 'tomato', 'Tomatoes')
         assert _call(u1_s1, _engine(u1_s1, use_cache=use_cache), method, 'tomato paste') == 'tomato paste'
@@ -465,6 +344,7 @@ class TestNeverUnitRules:
         ('whole', [1, 'egg', 'white'], [1, 'whole', 'egg', 'white']),
         ('', [1, 'EGG', 'white'], [1, '', 'EGG', 'white']),
         ('', [1, 'cup', 'flour'], [1, 'cup', 'flour']),
+        ('', [1, 'êgg', 'white'], [1, 'êgg', 'white']),  # an accent makes it another word
     ])
     def test_the_word_is_moved_to_the_food_and_a_unit_can_be_put_in_its_place(self, unit, tokens, expected, use_cache, u1_s1, empty_rule_cache):
         _alias(u1_s1, Automation.NEVER_UNIT, 'egg', unit)
