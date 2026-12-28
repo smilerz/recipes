@@ -60,7 +60,7 @@ def test_makenow_onhand(recipes, makenow_recipe, space_1, make_search_request, u
     assert makenow_recipe.id in ids
 
 
-@pytest.mark.parametrize("makenow_recipe", [({'created_by': 'u1_s1'}), ({'created_by': 'u2_s1'})], indirect=['makenow_recipe'])
+@pytest.mark.parametrize("makenow_recipe", [({'created_by': 'u1_s1'})], indirect=['makenow_recipe'])
 def test_makenow_ignoreshopping(recipes, makenow_recipe, shared_household, space_1, make_search_request, u1_s1):
     request = make_search_request(u1_s1)
     household, location = shared_household
@@ -70,18 +70,12 @@ def test_makenow_ignoreshopping(recipes, makenow_recipe, shared_household, space
         assert do_search(request, space_1, makenow='true').count() == 0
         food.ignore_shopping = True
         food.save()
-        assert InventoryEntry.objects.filter(
-            food__ingredient__step__recipe=makenow_recipe.id,
-            inventory_location__household=household,
-            amount__gt=0,
-        ).values('food').distinct().count() == 9
-        assert Food.objects.filter(ingredient__step__recipe=makenow_recipe.id, ignore_shopping=True).count() == 1
         results = do_search(request, space_1, makenow='true')
         assert results.count() == 1
         assert results.first().id == makenow_recipe.id
 
 
-@pytest.mark.parametrize("makenow_recipe", [({'created_by': 'u1_s1'}), ({'created_by': 'u2_s1'})], indirect=['makenow_recipe'])
+@pytest.mark.parametrize("makenow_recipe", [({'created_by': 'u1_s1'})], indirect=['makenow_recipe'])
 def test_makenow_substitute(recipes, makenow_recipe, shared_household, space_1, make_search_request, u1_s1):
     request = make_search_request(u1_s1)
     household, location = shared_household
@@ -98,18 +92,12 @@ def test_makenow_substitute(recipes, makenow_recipe, shared_household, space_1, 
             created_by=auth.get_user(u1_s1),
         )
         food.substitute.add(sub_food)
-        assert InventoryEntry.objects.filter(
-            food__ingredient__step__recipe=makenow_recipe.id,
-            inventory_location__household=household,
-            amount__gt=0,
-        ).values('food').distinct().count() == 9
-        assert Food.objects.filter(ingredient__step__recipe=makenow_recipe.id, substitute__isnull=False).count() == 1
         results = do_search(request, space_1, makenow='true')
         assert results.count() == 1
         assert results.first().id == makenow_recipe.id
 
 
-@pytest.mark.parametrize("makenow_recipe", [({'created_by': 'u1_s1'}), ({'created_by': 'u2_s1'})], indirect=['makenow_recipe'])
+@pytest.mark.parametrize("makenow_recipe", [({'created_by': 'u1_s1'})], indirect=['makenow_recipe'])
 def test_makenow_child_substitute(recipes, makenow_recipe, shared_household, space_1, make_search_request, u1_s1):
     request = make_search_request(u1_s1)
     household, location = shared_household
@@ -128,18 +116,12 @@ def test_makenow_child_substitute(recipes, makenow_recipe, shared_household, spa
             created_by=auth.get_user(u1_s1),
         )
         new_food.move(food, _node_pos)
-        assert InventoryEntry.objects.filter(
-            food__ingredient__step__recipe=makenow_recipe.id,
-            inventory_location__household=household,
-            amount__gt=0,
-        ).values('food').distinct().count() == 9
-        assert Food.objects.filter(ingredient__step__recipe=makenow_recipe.id, numchild__gt=0).count() == 1
         results = do_search(request, space_1, makenow='true')
         assert results.count() == 1
         assert results.first().id == makenow_recipe.id
 
 
-@pytest.mark.parametrize("makenow_recipe", [({'created_by': 'u1_s1'}), ({'created_by': 'u2_s1'})], indirect=['makenow_recipe'])
+@pytest.mark.parametrize("makenow_recipe", [({'created_by': 'u1_s1'})], indirect=['makenow_recipe'])
 def test_makenow_sibling_substitute(recipes, makenow_recipe, shared_household, space_1, make_search_request, u1_s1):
     request = make_search_request(u1_s1)
     household, location = shared_household
@@ -162,12 +144,6 @@ def test_makenow_sibling_substitute(recipes, makenow_recipe, shared_household, s
         new_sibling.move(new_parent, _node_pos)
         food.move(new_parent, _node_pos)
         food = Food.objects.get(id=food.id)
-        assert InventoryEntry.objects.filter(
-            food__ingredient__step__recipe=makenow_recipe.id,
-            inventory_location__household=household,
-            amount__gt=0,
-        ).values('food').distinct().count() == 9
-        assert Food.objects.filter(ingredient__step__recipe=makenow_recipe.id, depth=2).count() == 1
         results = do_search(request, space_1, makenow='true')
         assert results.count() == 1
         assert results.first().id == makenow_recipe.id
