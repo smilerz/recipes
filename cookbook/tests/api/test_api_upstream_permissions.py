@@ -50,7 +50,7 @@ def test_a_user_cannot_change_another_users_cook_log(u1_s1, u2_s1, space_1, reci
     with scopes_disabled():
         log = CookLog.objects.create(recipe=recipe_1_s1, created_by=auth.get_user(u1_s1), space=space_1, comment='mine')
     r = u2_s1.patch(reverse('api:cooklog-detail', args=[log.id]), {'comment': 'hijacked'}, content_type='application/json')
-    assert r.status_code in (403, 404)
+    assert r.status_code == 403
     with scopes_disabled():
         assert CookLog.objects.get(pk=log.pk).comment == 'mine'
 
@@ -59,7 +59,7 @@ def test_a_user_cannot_delete_another_users_cook_log(u1_s1, u2_s1, space_1, reci
     with scopes_disabled():
         log = CookLog.objects.create(recipe=recipe_1_s1, created_by=auth.get_user(u1_s1), space=space_1)
     r = u2_s1.delete(reverse('api:cooklog-detail', args=[log.id]))
-    assert r.status_code in (403, 404)
+    assert r.status_code == 403
     with scopes_disabled():
         assert CookLog.objects.filter(pk=log.pk).exists()
 
@@ -74,7 +74,7 @@ def test_a_token_without_the_read_scope_cannot_list_spaces(u1_s1):
 def test_a_user_a_recipe_is_shared_with_cannot_make_it_public_by_batch_update(u1_s1, u2_s1, recipe_1_s1):
     private_recipe(recipe_1_s1, shared_with=u2_s1)
     r = u2_s1.put(reverse('api:recipe-batch-update'), {'recipes': [recipe_1_s1.id], 'private': False}, content_type='application/json')
-    assert r.status_code in (200, 403)
+    assert r.status_code == 200  # a recipe that is not the user's own is left out of the update
     with scopes_disabled():
         assert Recipe.objects.get(pk=recipe_1_s1.pk).private is True
 
@@ -83,7 +83,7 @@ def test_a_user_a_recipe_is_shared_with_cannot_change_who_it_is_shared_with_by_b
     private_recipe(recipe_1_s1, shared_with=u2_s1)
     u2 = auth.get_user(u2_s1)
     r = u2_s1.put(reverse('api:recipe-batch-update'), {'recipes': [recipe_1_s1.id], 'shared_remove_all': True}, content_type='application/json')
-    assert r.status_code in (200, 403)
+    assert r.status_code == 200  # a recipe that is not the user's own is left out of the update
     with scopes_disabled():
         assert Recipe.objects.get(pk=recipe_1_s1.pk).shared.filter(pk=u2.pk).exists()
 
@@ -100,7 +100,7 @@ def test_deleting_an_invite_link_a_member_joined_with_is_refused_not_a_server_er
         r = a1_s1.delete(reverse('api:invitelink-detail', args=[link.id]))
     except ProtectedError:
         pytest.fail('deleting a used invite link raised an unhandled ProtectedError (500)')
-    assert 400 <= r.status_code < 500
+    assert r.status_code == 403
 
 
 def test_shopping_bulk_refuses_a_read_only_token(u1_s1, space_1):

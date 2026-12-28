@@ -38,7 +38,7 @@ def test_a_view_log_cannot_name_a_private_recipe_the_user_cannot_see(u1_s1, u2_s
 
     r = u2_s1.post(reverse('api:viewlog-list'), {'recipe': secret.id}, content_type='application/json')
 
-    assert r.status_code in (400, 403, 404)
+    assert r.status_code == 400
     assert SECRET not in r.content.decode()
     with scopes_disabled():
         assert not ViewLog.objects.filter(recipe=secret).exists()

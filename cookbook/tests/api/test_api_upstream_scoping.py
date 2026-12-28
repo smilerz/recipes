@@ -51,7 +51,7 @@ def test_user_space_patch_cannot_move_a_member_into_a_household_of_another_space
     with scopes_disabled():
         member.refresh_from_db()
         assert member.household_id != foreign.pk
-    assert r.status_code in (400, 403, 404)
+    assert r.status_code == 400
 
 
 @pytest.mark.django_db
@@ -113,7 +113,7 @@ def test_food_patch_cannot_rename_a_substitute_food_of_another_space(u1_s1, spac
     u1_s1.raise_request_exception = False
     r = patch(u1_s1, 'api:food-detail', food.pk, {'substitute': [{'id': foreign.pk, 'name': 'Hacked'}]})
 
-    assert r.status_code in (400, 403, 404)
+    assert r.status_code == 400
     with scopes_disabled():
         foreign.refresh_from_db()
         assert foreign.name == 'original'
