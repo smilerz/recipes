@@ -1965,13 +1965,6 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
                 return Response(response, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    def destroy(self, *args, **kwargs):
-        try:
-            return (super().destroy(self, *args, **kwargs))
-        except ProtectedError as e:
-            content = {'error': True, 'msg': e.args[0]}
-            return Response(content, status=status.HTTP_403_FORBIDDEN)
-
     @decorators.action(detail=False, methods=['PUT'], serializer_class=FoodBatchUpdateSerializer)
     def batch_update(self, request):
         serializer = self.serializer_class(data=request.data, partial=True)
@@ -3664,7 +3657,6 @@ class CustomAuthToken(ObtainAuthToken):
             'scope': access_token.scope,
             'expires': access_token.expires,
             'user_id': access_token.user.pk,
-            'test': user.pk
         })
 
 
