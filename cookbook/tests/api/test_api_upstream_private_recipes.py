@@ -292,7 +292,9 @@ def test_a_share_link_still_lets_another_user_read_a_private_recipe(u1_s1, u2_s1
     recipe = _private_recipe(space_1, u1_s1)
     link = _share_link(space_1, u1_s1, recipe)
 
-    assert u2_s1.get(reverse('api:recipe-detail', args=[recipe.id]) + f'?share={link.uuid}').status_code == 200
+    r = u2_s1.get(reverse('api:recipe-detail', args=[recipe.id]) + f'?share={link.uuid}')
+    assert r.status_code == 200
+    assert json.loads(r.content)['id'] == recipe.id
 
 
 def _household_shopping_row_of_a_private_recipe(space, owner_client, mate_client):

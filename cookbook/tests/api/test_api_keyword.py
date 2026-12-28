@@ -163,6 +163,7 @@ def test_list_query_finds_keywords_by_part_of_their_name(obj_1, obj_2, u1_s1, qu
 def test_list_bad_updated_at_returns_400(u1_s1):
     r = u1_s1.get(f'{reverse(LIST_URL)}?updated_at=notadate')
     assert r.status_code == 400
+    assert json.loads(r.content)['detail'] == 'Parameter updated_at incorrectly formatted'
 
 
 @pytest.mark.parametrize("arg", [

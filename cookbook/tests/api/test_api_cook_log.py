@@ -220,7 +220,9 @@ def test_created_after_includes_an_entry_made_exactly_then(u1_s1, space_1, recip
 
 @pytest.mark.parametrize('bad', ['yesterday', '12345', '2026-13-45T00:00:00Z'])
 def test_created_after_rejects_an_invalid_timestamp(u1_s1, bad):
-    assert u1_s1.get(reverse(LIST_URL), {'created_after': bad}).status_code == 400
+    r = u1_s1.get(reverse(LIST_URL), {'created_after': bad})
+    assert r.status_code == 400
+    assert json.loads(r.content)['detail'] == 'Parameter created_after incorrectly formatted'
 
 
 def test_created_after_without_an_offset_is_read_as_utc(u1_s1, space_1, recipe_1_s1):

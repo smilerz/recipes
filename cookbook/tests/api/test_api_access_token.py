@@ -323,7 +323,9 @@ def test_the_password_token_endpoint_refuses_a_user_who_has_a_second_factor(a_u,
 def test_the_password_token_endpoint_ignores_recovery_codes_alone(a_u, password_user):
     Authenticator.objects.create(user=password_user, type=Authenticator.Type.RECOVERY_CODES, data={})
 
-    assert _ask_for_a_token(a_u, password_user).status_code == 200
+    r = _ask_for_a_token(a_u, password_user)
+    assert r.status_code == 200
+    assert json.loads(r.content)['token'].startswith('tda_')
 
 
 @override_settings(SOCIALACCOUNT_ONLY=True)

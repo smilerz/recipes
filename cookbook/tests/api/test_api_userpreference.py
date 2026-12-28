@@ -49,6 +49,8 @@ def test_preference_retrieve(arg, request, u1_s1):
         reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
     )
     assert r.status_code == arg[1]
+    if arg[1] == 200:
+        assert json.loads(r.content)['user']['id'] == auth.get_user(u1_s1).id
 
 
 def test_preference_update(u1_s1, u2_s1):
