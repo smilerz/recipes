@@ -310,6 +310,13 @@ def test_the_password_token_endpoint_gives_a_token_to_a_user_without_a_second_fa
     assert r.json()['token'].startswith('tda_')
 
 
+def test_the_password_token_response_holds_only_the_token_fields(a_u, password_user):
+    r = _ask_for_a_token(a_u, password_user)
+
+    assert r.status_code == 200
+    assert set(r.json()) == {'id', 'token', 'scope', 'expires', 'user_id'}
+
+
 @pytest.mark.parametrize('type_', [Authenticator.Type.TOTP, Authenticator.Type.WEBAUTHN])
 def test_the_password_token_endpoint_refuses_a_user_who_has_a_second_factor(a_u, password_user, type_):
     Authenticator.objects.create(user=password_user, type=type_, data={})

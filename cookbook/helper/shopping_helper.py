@@ -132,9 +132,6 @@ class RecipeShoppingEditor():
 
         return True
 
-    def add(self, **kwargs):
-        return
-
     def edit(self, servings=None, ingredients=None, **kwargs):
         if servings:
             self.servings = servings
