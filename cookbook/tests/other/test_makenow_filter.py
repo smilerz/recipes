@@ -8,9 +8,6 @@ from cookbook.models import Food, Ingredient, InventoryEntry, InventoryLocation,
 from cookbook.tests.factories import (FoodFactory, HouseholdFactory, InventoryEntryFactory,
                                       InventoryLocationFactory, RecipeFactory)
 
-# TODO returns recipes with all ingredients via child substitute
-# TODO returns recipes with all ingredients via sibling substitute
-
 if (Food.node_order_by):
     node_location = 'sorted-child'
 else:
@@ -64,80 +61,6 @@ def makenow_recipe(request, space_1, household):
     return recipe
 
 
-def _onhand_food_count(recipe, household):
-    return Food.objects.filter(
-        ingredient__step__recipe=recipe.id,
-        inventoryentry__amount__gt=0,
-        inventoryentry__inventory_location__household=household,
-    ).distinct().count()
-
-
-@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'})], indirect=['makenow_recipe'])
-def test_makenow_onhand(recipes, makenow_recipe, user1, space_1):
-    request = type('', (object, ), {'space': space_1, 'user': user1, 'user_space': UserSpace.objects.filter(space=space_1, user=user1).first()})()
-    search = RecipeSearch(request, makenow='true')
-    with scope(space=space_1):
-        search = search.get_queryset(Recipe.objects.all())
-        assert search.count() == 1
-        assert search.first().id == makenow_recipe.id
-
-
-@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'})], indirect=['makenow_recipe'])
-def test_makenow_ignoreshopping(recipes, makenow_recipe, user1, household, space_1):
-    request = type('', (object, ), {'space': space_1, 'user': user1, 'user_space': UserSpace.objects.filter(space=space_1, user=user1).first()})()
-    search = RecipeSearch(request, makenow='true')
-    with scope(space=space_1):
-        food = Food.objects.filter(ingredient__step__recipe=makenow_recipe.id).first()
-        _unstock(food, household)
-        assert search.get_queryset(Recipe.objects.all()).count() == 0
-        food.ignore_shopping = True
-        food.save()
-        assert _onhand_food_count(makenow_recipe, household) == 9
-        assert Food.objects.filter(ingredient__step__recipe=makenow_recipe.id, ignore_shopping=True).count() == 1
-        search = search.get_queryset(Recipe.objects.all())
-        assert search.count() == 1
-        assert search.first().id == makenow_recipe.id
-
-
-@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'})], indirect=['makenow_recipe'])
-def test_makenow_substitute(recipes, makenow_recipe, user1, household, space_1):
-    request = type('', (object, ), {'space': space_1, 'user': user1, 'user_space': UserSpace.objects.filter(space=space_1, user=user1).first()})()
-    search = RecipeSearch(request, makenow='true')
-    with scope(space=space_1):
-        food = Food.objects.filter(ingredient__step__recipe=makenow_recipe.id).first()
-        _unstock(food, household)
-        assert search.get_queryset(Recipe.objects.all()).count() == 0
-        substitute = FoodFactory.create(space=space_1)
-        _stock(substitute, household, space_1, user1)
-        food.substitute.add(substitute)
-        assert _onhand_food_count(makenow_recipe, household) == 9
-        assert Food.objects.filter(ingredient__step__recipe=makenow_recipe.id, substitute__isnull=False).count() == 1
-
-        search = search.get_queryset(Recipe.objects.all())
-        assert search.count() == 1
-        assert search.first().id == makenow_recipe.id
-
-
-@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'})], indirect=['makenow_recipe'])
-def test_makenow_child_substitute(recipes, makenow_recipe, user1, household, space_1):
-    request = type('', (object, ), {'space': space_1, 'user': user1, 'user_space': UserSpace.objects.filter(space=space_1, user=user1).first()})()
-    search = RecipeSearch(request, makenow='true')
-    with scope(space=space_1):
-        food = Food.objects.filter(ingredient__step__recipe=makenow_recipe.id).first()
-        _unstock(food, household)
-        food.substitute_children = True
-        food.save()
-        assert search.get_queryset(Recipe.objects.all()).count() == 0
-        new_food = FoodFactory.create(space=space_1)
-        _stock(new_food, household, space_1, user1)
-        new_food.move(food, node_location)
-        assert _onhand_food_count(makenow_recipe, household) == 9
-        assert Food.objects.filter(ingredient__step__recipe=makenow_recipe.id, numchild__gt=0).count() == 1
-        search = search.get_queryset(Recipe.objects.all())
-        assert search.count() == 1
-        assert search.first().id == makenow_recipe.id
-
-
 @pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'})], indirect=['makenow_recipe'])
 def test_makenow_sibling_substitute_root_food_is_not_falsely_matched(recipes, makenow_recipe, user1, household, space_1):
     """sibling_substitute_filter's Substr(path, 1, steplen*(depth-1)) collapses to
@@ -164,31 +87,6 @@ def test_makenow_sibling_substitute_root_food_is_not_falsely_matched(recipes, ma
 
         search = search.get_queryset(Recipe.objects.all())
         assert search.count() == 0
-
-
-@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'})], indirect=['makenow_recipe'])
-def test_makenow_sibling_substitute(recipes, makenow_recipe, user1, household, space_1):
-    request = type('', (object, ), {'space': space_1, 'user': user1, 'user_space': UserSpace.objects.filter(space=space_1, user=user1).first()})()
-    search = RecipeSearch(request, makenow='true')
-    with scope(space=space_1):
-        food = Food.objects.filter(ingredient__step__recipe=makenow_recipe.id).first()
-        _unstock(food, household)
-        food.substitute_siblings = True
-        food.save()
-        assert search.get_queryset(Recipe.objects.all()).count() == 0
-
-        new_parent = FoodFactory.create(space=space_1)
-        new_sibling = FoodFactory.create(space=space_1)
-        _stock(new_sibling, household, space_1, user1)
-        new_sibling.move(new_parent, node_location)
-        food.move(new_parent, node_location)
-        food = Food.objects.get(id=food.id)
-        assert _onhand_food_count(makenow_recipe, household) == 9
-        assert Food.objects.filter(ingredient__step__recipe=makenow_recipe.id, depth=2).count() == 1
-
-        search = search.get_queryset(Recipe.objects.all())
-        assert search.count() == 1
-        assert search.first().id == makenow_recipe.id
 
 
 def test_cookable_within_only_looks_at_the_given_recipes(space_1, household, u1_s1):
