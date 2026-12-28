@@ -76,6 +76,37 @@ def test_an_ingredient_counts_the_shopping_items_that_go_with_it(u1_s1, space_1)
 
 
 @pytest.mark.django_db
+def test_a_unit_a_food_cannot_do_without_is_counted_as_protecting_it(u1_s1, space_1):
+    with scopes_disabled():
+        unit = Unit.objects.create(name='protected unit', space=space_1)
+        FoodFactory(space=space_1, properties_food_unit=unit)
+
+    assert summary(u1_s1, 'unit', unit.id)[unit.id] == {'protecting': 1, 'cascading': 0, 'nulling': 0, 'shopping': 0}
+
+
+@pytest.mark.django_db
+def test_a_unit_that_foods_prefer_is_counted_as_only_losing_its_reference(u1_s1, space_1):
+    with scopes_disabled():
+        unit = Unit.objects.create(name='preferred unit', space=space_1)
+        FoodFactory(space=space_1, preferred_unit=unit)
+        FoodFactory(space=space_1, preferred_shopping_unit=unit)
+
+    assert summary(u1_s1, 'unit', unit.id)[unit.id] == {'protecting': 0, 'cascading': 0, 'nulling': 2, 'shopping': 0}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('ids', [[], ['', 'abc', '-1']])
+def test_no_ids_or_ids_that_are_not_numbers_give_an_empty_answer(u1_s1, space_1, ids):
+    with scopes_disabled():
+        FoodFactory(space=space_1)
+
+    response = u1_s1.get(reverse('api:food-delete-summary'), {'ids': ids})
+
+    assert response.status_code == 200
+    assert json.loads(response.content) == []
+
+
+@pytest.mark.django_db
 def test_says_nothing_about_what_belongs_to_another_space(u1_s2, space_1):
     with scopes_disabled():
         food = FoodFactory(space=space_1)
