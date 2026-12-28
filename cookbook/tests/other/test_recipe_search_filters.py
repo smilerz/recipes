@@ -23,220 +23,46 @@ from cookbook.tests.factories import (
 )
 from cookbook.tests.other.conftest import _make_recipe_with_step, do_search
 
-# ========================== FOOD FILTERS ==========================
+# ========================== FOOD, KEYWORD, BOOK AND UNIT FILTERS ==========================
+
+# The four fixtures give two things of a kind (obj1, obj2) and three recipes: r1 has obj1, r2 has obj2, r3 has both.
+# The names of the search arguments for each kind of filter (units name their "or" filter plain).
+ENTITIES = {
+    'food': ('with_foods', {'or': 'foods_or', 'and': 'foods_and', 'or_not': 'foods_or_not', 'and_not': 'foods_and_not'}),
+    'keyword': ('with_keywords', {'or': 'keywords_or', 'and': 'keywords_and', 'or_not': 'keywords_or_not', 'and_not': 'keywords_and_not'}),
+    'book': ('with_books', {'or': 'books_or', 'and': 'books_and', 'or_not': 'books_or_not', 'and_not': 'books_and_not'}),
+    'unit': ('with_units', {'or': 'units', 'and': 'units_and', 'or_not': 'units_or_not', 'and_not': 'units_and_not'}),
+}
+
+# operation: (the kind of filter, the things to filter by, and the answer: the recipes it holds exactly, or the recipes missing from everything)
+OPERATIONS = {
+    'or, one': ('or', ['obj1'], {'included': ['r1', 'r3']}),
+    'or, the other': ('or', ['obj2'], {'included': ['r2', 'r3']}),
+    'or, both': ('or', ['obj1', 'obj2'], {'included': ['r1', 'r2', 'r3']}),
+    'and, both': ('and', ['obj1', 'obj2'], {'included': ['r3']}),
+    'or not, one': ('or_not', ['obj1'], {'excluded': ['r1', 'r3']}),
+    'or not, both': ('or_not', ['obj1', 'obj2'], {'excluded': ['r1', 'r2', 'r3']}),
+    'and not, both': ('and_not', ['obj1', 'obj2'], {'excluded': ['r3']}),
+}
 
 
-class TestFoodFilters:
-    """OR/AND/NOT combinations for food-based filtering."""
+@pytest.mark.parametrize('operation', OPERATIONS, ids=list(OPERATIONS))
+@pytest.mark.parametrize('entity', ENTITIES, ids=list(ENTITIES))
+def test_recipes_are_filtered_by_food_keyword_book_and_unit(entity, operation, request, u1_s1, space_1, make_search_request):
+    fixture, filters = ENTITIES[entity]
+    kind, things, expected = OPERATIONS[operation]
+    s = request.getfixturevalue(fixture)
+    req = make_search_request(u1_s1)
+    everything = set(do_search(req, space_1).values_list('id', flat=True))
+    assert set(s.all_ids) <= everything  # the baseline holds every recipe of the fixture, so the arithmetic below hides nothing
 
-    def test_food_or_single(self, with_foods, u1_s1, space_1, make_search_request):
-        """Single food OR filter returns recipes containing that food."""
-        s = with_foods
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, foods_or=[s.obj1.id])
-        ids = set(results.values_list('id', flat=True))
-        assert s.r1.id in ids
-        assert s.r3.id in ids
-        assert s.r2.id not in ids
-        assert len(ids) == 2
+    results = do_search(req, space_1, **{filters[kind]: [getattr(s, t).id for t in things]})
 
-    def test_food_or_multiple(self, with_foods, u1_s1, space_1, make_search_request):
-        """Multiple foods OR returns recipes containing any of the foods."""
-        s = with_foods
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, foods_or=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert {s.r1.id, s.r2.id, s.r3.id} == ids
-
-    def test_food_and_both(self, with_foods, u1_s1, space_1, make_search_request):
-        """AND filter returns only recipes with ALL specified foods."""
-        s = with_foods
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, foods_and=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert ids == {s.r3.id}
-
-    def test_food_or_not(self, with_foods, u1_s1, space_1, make_search_request):
-        """OR NOT excludes recipes containing any of the specified foods."""
-        s = with_foods
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, foods_or_not=[s.obj1.id])
-        ids = set(results.values_list('id', flat=True))
-        assert s.r1.id not in ids
-        assert s.r3.id not in ids
-        assert s.r2.id in ids
-        assert len(ids) == 11
-
-    def test_food_and_not(self, with_foods, u1_s1, space_1, make_search_request):
-        """AND NOT excludes recipes containing ALL specified foods."""
-        s = with_foods
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, foods_and_not=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert s.r3.id not in ids
-        assert s.r1.id in ids
-        assert s.r2.id in ids
-        assert len(ids) == 12
-
-    def test_food_or_not_both(self, with_foods, u1_s1, space_1, make_search_request):
-        """OR NOT with both foods excludes recipes containing either food."""
-        s = with_foods
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, foods_or_not=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert s.r1.id not in ids
-        assert s.r2.id not in ids
-        assert s.r3.id not in ids
-        assert len(ids) == 10
-
-
-# ========================== KEYWORD FILTERS ==========================
-
-
-class TestKeywordFilters:
-    """OR/AND/NOT combinations for keyword-based filtering."""
-
-    def test_keyword_or_single(self, with_keywords, u1_s1, space_1, make_search_request):
-        s = with_keywords
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, keywords_or=[s.obj1.id])
-        ids = set(results.values_list('id', flat=True))
-        assert ids == {s.r1.id, s.r3.id}
-
-    def test_keyword_or_multiple(self, with_keywords, u1_s1, space_1, make_search_request):
-        s = with_keywords
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, keywords_or=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert {s.r1.id, s.r2.id, s.r3.id} == ids
-
-    def test_keyword_and_both(self, with_keywords, u1_s1, space_1, make_search_request):
-        s = with_keywords
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, keywords_and=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert ids == {s.r3.id}
-
-    def test_keyword_or_not(self, with_keywords, u1_s1, space_1, make_search_request):
-        s = with_keywords
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, keywords_or_not=[s.obj1.id])
-        ids = set(results.values_list('id', flat=True))
-        assert s.r1.id not in ids
-        assert s.r3.id not in ids
-        assert len(ids) == 11
-
-    def test_keyword_and_not(self, with_keywords, u1_s1, space_1, make_search_request):
-        s = with_keywords
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, keywords_and_not=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert s.r3.id not in ids
-        assert s.r1.id in ids
-        assert s.r2.id in ids
-        assert len(ids) == 12
-
-
-# ========================== BOOK FILTERS ==========================
-
-
-class TestBookFilters:
-    """OR/AND/NOT combinations for book-based filtering."""
-
-    def test_book_or_single(self, with_books, u1_s1, space_1, make_search_request):
-        s = with_books
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, books_or=[s.obj1.id])
-        ids = set(results.values_list('id', flat=True))
-        assert ids == {s.r1.id, s.r3.id}
-
-    def test_book_or_multiple(self, with_books, u1_s1, space_1, make_search_request):
-        s = with_books
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, books_or=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert {s.r1.id, s.r2.id, s.r3.id} == ids
-
-    def test_book_and_both(self, with_books, u1_s1, space_1, make_search_request):
-        s = with_books
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, books_and=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert ids == {s.r3.id}
-
-    def test_book_or_not(self, with_books, u1_s1, space_1, make_search_request):
-        s = with_books
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, books_or_not=[s.obj1.id])
-        ids = set(results.values_list('id', flat=True))
-        assert s.r1.id not in ids
-        assert s.r3.id not in ids
-        assert len(ids) == 11
-
-    def test_book_and_not(self, with_books, u1_s1, space_1, make_search_request):
-        s = with_books
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, books_and_not=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert s.r3.id not in ids
-        assert s.r1.id in ids
-        assert s.r2.id in ids
-        assert len(ids) == 12
-
-
-# ========================== UNIT FILTERS ==========================
-
-
-class TestUnitFilters:
-
-    def test_unit_single(self, with_units, u1_s1, space_1, make_search_request):
-        s = with_units
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, units=[s.obj1.id])
-        ids = set(results.values_list('id', flat=True))
-        assert ids == {s.r1.id, s.r3.id}
-
-    def test_unit_other(self, with_units, u1_s1, space_1, make_search_request):
-        s = with_units
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, units=[s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert ids == {s.r2.id, s.r3.id}
-
-    def test_unit_both(self, with_units, u1_s1, space_1, make_search_request):
-        s = with_units
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, units=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert {s.r1.id, s.r2.id, s.r3.id} == ids
-
-    def test_unit_and_both(self, with_units, u1_s1, space_1, make_search_request):
-        """AND returns only recipes with ALL specified units (r3 has both)."""
-        s = with_units
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, units_and=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert ids == {s.r3.id}
-
-    def test_unit_or_not(self, with_units, u1_s1, space_1, make_search_request):
-        """OR NOT excludes recipes with any of the units (r1, r3 have obj1)."""
-        s = with_units
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, units_or_not=[s.obj1.id])
-        ids = set(results.values_list('id', flat=True))
-        assert s.r1.id not in ids
-        assert s.r3.id not in ids
-        assert s.r2.id in ids
-
-    def test_unit_and_not(self, with_units, u1_s1, space_1, make_search_request):
-        """AND NOT excludes recipes with ALL of the units (only r3 has both)."""
-        s = with_units
-        req = make_search_request(u1_s1)
-        results = do_search(req, space_1, units_and_not=[s.obj1.id, s.obj2.id])
-        ids = set(results.values_list('id', flat=True))
-        assert s.r3.id not in ids
-        assert s.r1.id in ids
-        assert s.r2.id in ids
+    ids = set(results.values_list('id', flat=True))
+    if 'included' in expected:
+        assert ids == {getattr(s, r).id for r in expected['included']}
+    else:
+        assert ids == everything - {getattr(s, r).id for r in expected['excluded']}
 
 
 class TestUnratedFilter:
