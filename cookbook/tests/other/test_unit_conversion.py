@@ -315,7 +315,6 @@ def test_conversion_with_zero(space_1, space_2, u1_s1):
             space=space_1,
         )
 
-        print('\n----------- TEST BASE CUSTOM CONVERSION - TO CUSTOM CONVERSION ---------------')
         UnitConversion.objects.create(
             base_amount=0,
             base_unit=unit_gram,
