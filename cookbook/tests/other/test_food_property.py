@@ -1,4 +1,5 @@
 from decimal import Decimal
+from types import SimpleNamespace
 
 from django.contrib import auth
 from django.core.cache import caches
@@ -11,7 +12,9 @@ from cookbook.helper.property_helper import FoodPropertyHelper
 from cookbook.models import Food, Property, PropertyType, Recipe, Step, Unit, UnitConversion
 
 
-def test_food_property(space_1, space_2, u1_s1):
+@pytest.fixture
+def properties(space_1, u1_s1):
+    """Two foods of 100 g with fat, nuts and price properties, and the units to use them in."""
     with scopes_disabled():
         unit_gram = Unit.objects.create(name='gram', base_unit='g', space=space_1)
         unit_kg = Unit.objects.create(name='kg', base_unit='kg', space=space_1)
@@ -28,106 +31,102 @@ def test_food_property(space_1, space_2, u1_s1):
         property_nuts = PropertyType.objects.create(name='property_nuts', space=space_1)
         property_price = PropertyType.objects.create(name='property_price', space=space_1)
 
-        food_1_property_fat = Property.objects.create(property_amount=50, property_type=property_fat, space=space_1)
-        food_1_property_nuts = Property.objects.create(property_amount=1, property_type=property_nuts, space=space_1)
-        food_1_property_price = Property.objects.create(property_amount=7.50, property_type=property_price, space=space_1)
-        food_1.properties.add(food_1_property_fat, food_1_property_nuts, food_1_property_price)
-
-        food_2_property_fat = Property.objects.create(property_amount=25, property_type=property_fat, space=space_1)
-        food_2_property_nuts = Property.objects.create(property_amount=0, property_type=property_nuts, space=space_1)
-        food_2_property_price = Property.objects.create(property_amount=2.50, property_type=property_price, space=space_1)
-        food_2.properties.add(food_2_property_fat, food_2_property_nuts, food_2_property_price)
-
-        print('\n----------- TEST PROPERTY - PROPERTY CALCULATION MULTI STEP IDENTICAL UNIT ---------------')
-        recipe_1 = Recipe.objects.create(name='recipe_1', waiting_time=0, working_time=0, space=space_1, created_by=auth.get_user(u1_s1))
-
-        step_1 = Step.objects.create(instruction='instruction_step_1', space=space_1)
-        step_1.ingredients.create(amount=500, unit=unit_gram, food=food_1, space=space_1)
-        step_1.ingredients.create(amount=1000, unit=unit_gram, food=food_2, space=space_1)
-        recipe_1.steps.add(step_1)
-
-        step_2 = Step.objects.create(instruction='instruction_step_1', space=space_1)
-        step_2.ingredients.create(amount=50, unit=unit_gram, food=food_1, space=space_1)
-        recipe_1.steps.add(step_2)
-
-        property_values = FoodPropertyHelper(space_1).calculate_recipe_properties(recipe_1)
-
-        assert property_values[property_fat.id]['name'] == property_fat.name
-        assert abs(property_values[property_fat.id]['total_value'] - Decimal(525)) < 0.0001
-        assert abs(property_values[property_fat.id]['food_values'][food_1.id]['value'] - Decimal(275)) < 0.0001
-        assert abs(property_values[property_fat.id]['food_values'][food_2.id]['value'] - Decimal(250)) < 0.0001
-
-        print('\n----------- TEST PROPERTY - PROPERTY CALCULATION NO POSSIBLE CONVERSION ---------------')
-        recipe_2 = Recipe.objects.create(name='recipe_2', waiting_time=0, working_time=0, space=space_1, created_by=auth.get_user(u1_s1))
-
-        step_1 = Step.objects.create(instruction='instruction_step_1', space=space_1)
-        step_1.ingredients.create(amount=5, unit=unit_pcs, food=food_1, space=space_1)
-        step_1.ingredients.create(amount=10, unit=unit_pcs, food=food_2, space=space_1)
-        recipe_2.steps.add(step_1)
-
-        property_values = FoodPropertyHelper(space_1).calculate_recipe_properties(recipe_2)
-
-        assert property_values[property_fat.id]['name'] == property_fat.name
-        assert abs(property_values[property_fat.id]['total_value']) < 0.0001
-        assert property_values[property_fat.id]['food_values'][food_1.id]['value'] is None
-
-        print('\n----------- TEST PROPERTY - PROPERTY CALCULATION UNIT CONVERSION ---------------')
-        uc1 = UnitConversion.objects.create(
-            base_amount=100,
-            base_unit=unit_gram,
-            converted_amount=1,
-            converted_unit=unit_pcs,
-            space=space_1,
-            created_by=auth.get_user(u1_s1),
+        food_1.properties.add(
+            Property.objects.create(property_amount=50, property_type=property_fat, space=space_1),
+            Property.objects.create(property_amount=1, property_type=property_nuts, space=space_1),
+            Property.objects.create(property_amount=7.50, property_type=property_price, space=space_1),
         )
-
-        property_values = FoodPropertyHelper(space_1).calculate_recipe_properties(recipe_2)
-
-        assert property_values[property_fat.id]['name'] == property_fat.name
-        assert abs(property_values[property_fat.id]['total_value'] - Decimal(500)) < 0.0001
-        assert abs(property_values[property_fat.id]['food_values'][food_1.id]['value'] - Decimal(250)) < 0.0001
-        assert abs(property_values[property_fat.id]['food_values'][food_2.id]['value'] - Decimal(250)) < 0.0001
-
-        print('\n----------- TEST PROPERTY - PROPERTY CALCULATION UNIT CONVERSION MULTIPLE ---------------')
-
-        uc1.delete()
-        uc1 = UnitConversion.objects.create(
-            base_amount=0.1,
-            base_unit=unit_kg,
-            converted_amount=1,
-            converted_unit=unit_pcs,
-            space=space_1,
-            created_by=auth.get_user(u1_s1),
+        food_2.properties.add(
+            Property.objects.create(property_amount=25, property_type=property_fat, space=space_1),
+            Property.objects.create(property_amount=0, property_type=property_nuts, space=space_1),
+            Property.objects.create(property_amount=2.50, property_type=property_price, space=space_1),
         )
+        return SimpleNamespace(gram=unit_gram, kg=unit_kg, pcs=unit_pcs, food_1=food_1, food_2=food_2, fat=property_fat, user=auth.get_user(u1_s1))
 
-        property_values = FoodPropertyHelper(space_1).calculate_recipe_properties(recipe_2)
 
-        assert property_values[property_fat.id]['name'] == property_fat.name
-        assert abs(property_values[property_fat.id]['total_value'] - Decimal(500)) < 0.0001
-        assert abs(property_values[property_fat.id]['food_values'][food_1.id]['value'] - Decimal(250)) < 0.0001
-        assert abs(property_values[property_fat.id]['food_values'][food_2.id]['value'] - Decimal(250)) < 0.0001
+def _recipe(space, properties, name, *steps):
+    """A recipe with one step per given list of (amount, unit, food) ingredients."""
+    recipe = Recipe.objects.create(name=name, waiting_time=0, working_time=0, space=space, created_by=properties.user)
+    for ingredients in steps:
+        step = Step.objects.create(instruction='instruction', space=space)
+        for amount, unit, food in ingredients:
+            step.ingredients.create(amount=amount, unit=unit, food=food, space=space)
+        recipe.steps.add(step)
+    return recipe
 
-        print('\n----------- TEST PROPERTY - MISSING FOOD REFERENCE AMOUNT ---------------')
-        food_1.properties_food_unit = None
-        food_1.save()
-        food_2.properties_food_amount = 0
-        food_2.save()
 
-        property_values = FoodPropertyHelper(space_1).calculate_recipe_properties(recipe_1)
+def _convert(space, properties, base_amount, base_unit, converted_unit):
+    return UnitConversion.objects.create(base_amount=base_amount, base_unit=base_unit, converted_amount=1, converted_unit=converted_unit,
+                                         space=space, created_by=properties.user)
 
-        assert property_values[property_fat.id]['name'] == property_fat.name
-        assert property_values[property_fat.id]['total_value'] == 0
 
-        print('\n----------- TEST PROPERTY - SPACE SEPARATION ---------------')
+def _properties_of(space, recipe):
+    return FoodPropertyHelper(space).calculate_recipe_properties(recipe)
 
-        property_fat.space = space_2
-        property_fat.save()
 
+def test_the_properties_of_a_recipe_add_up_over_its_steps_in_the_same_unit(space_1, properties):
+    with scopes_disabled():
+        recipe = _recipe(space_1, properties, 'recipe_1',
+                         [(500, properties.gram, properties.food_1), (1000, properties.gram, properties.food_2)],
+                         [(50, properties.gram, properties.food_1)])
+
+        fat = _properties_of(space_1, recipe)[properties.fat.id]
+
+        assert fat['name'] == properties.fat.name
+        assert abs(fat['total_value'] - Decimal(525)) < 0.0001
+        assert abs(fat['food_values'][properties.food_1.id]['value'] - Decimal(275)) < 0.0001
+        assert abs(fat['food_values'][properties.food_2.id]['value'] - Decimal(250)) < 0.0001
+
+
+def test_a_property_is_not_counted_when_the_unit_cannot_be_converted(space_1, properties):
+    with scopes_disabled():
+        recipe = _recipe(space_1, properties, 'recipe_2', [(5, properties.pcs, properties.food_1), (10, properties.pcs, properties.food_2)])
+
+        fat = _properties_of(space_1, recipe)[properties.fat.id]
+
+        assert fat['name'] == properties.fat.name
+        assert abs(fat['total_value']) < 0.0001
+        assert fat['food_values'][properties.food_1.id]['value'] is None
+
+
+@pytest.mark.parametrize('base_amount, base_unit', [(100, 'gram'), (0.1, 'kg')], ids=['one piece is 100 g', 'one piece is 0.1 kg'])
+def test_a_unit_conversion_makes_the_pieces_count(space_1, properties, base_amount, base_unit):
+    with scopes_disabled():
+        recipe = _recipe(space_1, properties, 'recipe_2', [(5, properties.pcs, properties.food_1), (10, properties.pcs, properties.food_2)])
+        _convert(space_1, properties, base_amount, getattr(properties, base_unit), properties.pcs)
+
+        fat = _properties_of(space_1, recipe)[properties.fat.id]
+
+        assert fat['name'] == properties.fat.name
+        assert abs(fat['total_value'] - Decimal(500)) < 0.0001
+        assert abs(fat['food_values'][properties.food_1.id]['value'] - Decimal(250)) < 0.0001
+        assert abs(fat['food_values'][properties.food_2.id]['value'] - Decimal(250)) < 0.0001
+
+
+def test_a_food_without_a_reference_amount_adds_nothing(space_1, properties):
+    with scopes_disabled():
+        recipe = _recipe(space_1, properties, 'recipe_1',
+                         [(500, properties.gram, properties.food_1), (1000, properties.gram, properties.food_2)],
+                         [(50, properties.gram, properties.food_1)])
+        properties.food_1.properties_food_unit = None
+        properties.food_1.save()
+        properties.food_2.properties_food_amount = 0
+        properties.food_2.save()
+
+        fat = _properties_of(space_1, recipe)[properties.fat.id]
+
+        assert fat['name'] == properties.fat.name
+        assert fat['total_value'] == 0
+
+
+def test_the_properties_of_another_space_are_not_counted(space_1, space_2, properties):
+    with scopes_disabled():
+        recipe = _recipe(space_1, properties, 'recipe_2', [(5, properties.pcs, properties.food_1), (10, properties.pcs, properties.food_2)])
+        properties.fat.space = space_2
+        properties.fat.save()
         caches['default'].delete(CacheHelper(space_1).PROPERTY_TYPE_CACHE_KEY)  # clear cache as objects won't change space in reality
 
-        property_values = FoodPropertyHelper(space_1).calculate_recipe_properties(recipe_2)
-
-        assert property_fat.id not in property_values
+        assert properties.fat.id not in _properties_of(space_1, recipe)
 
 
 # Deleting a food or a recipe takes the property rows it owned with it. They used to stay behind with nothing pointing at them, and then

@@ -1,4 +1,7 @@
 from _decimal import Decimal
+from types import SimpleNamespace
+
+import pytest
 
 from django.contrib import auth
 from django_scopes import scopes_disabled
@@ -15,179 +18,135 @@ def test_base_converter(space_1):
     assert abs(uch.convert_from_to('imperial_gallon', 'gallon', 1000) - Decimal(1200.95104)) < 0.00001
     assert abs(uch.convert_from_to('tbsp', 'ml', 20) - Decimal(295.73549)) < 0.00001
 
-    try:
-        assert uch.convert_from_to('kg', 'tbsp', 2) == 1234
-        assert False
-    except ConversionException:
-        assert True
 
-    try:
-        assert uch.convert_from_to('kg', 'g2', 2) == 1234
-        assert False
-    except ConversionException:
-        assert True
+@pytest.mark.parametrize('from_unit, to_unit', [('kg', 'tbsp'), ('kg', 'g2')], ids=['weight to volume', 'unknown unit'])
+def test_base_converter_refuses_units_it_cannot_convert(space_1, from_unit, to_unit):
+    with pytest.raises(ConversionException):
+        UnitConversionHelper(space_1).convert_from_to(from_unit, to_unit, 2)
 
 
-def test_unit_conversions(space_1, space_2, u1_s1):
+@pytest.fixture
+def conversion(space_1, u1_s1):
+    """The units of a space, two foods and the ingredients the conversion scenarios ask about."""
     with scopes_disabled():
-        uch = UnitConversionHelper(space_1)
-        uch_space_2 = UnitConversionHelper(space_2)
-
-        unit_gram = Unit.objects.create(name='gram', base_unit='g', space=space_1)
-        unit_kg = Unit.objects.create(name='kg', base_unit='kg', space=space_1)
-        unit_pcs = Unit.objects.create(name='pcs', base_unit='', space=space_1)
-        unit_floz1 = Unit.objects.create(name='fl. oz 1', base_unit='imperial_fluid_ounce', space=space_1)  # US and UK use different volume systems (US vs imperial)
-        unit_floz2 = Unit.objects.create(name='fl. oz 2', base_unit='fluid_ounce', space=space_1)
-        unit_fantasy = Unit.objects.create(name='Fantasy Unit', base_unit='', space=space_1)
-
+        units = SimpleNamespace(
+            gram=Unit.objects.create(name='gram', base_unit='g', space=space_1),
+            kg=Unit.objects.create(name='kg', base_unit='kg', space=space_1),
+            pcs=Unit.objects.create(name='pcs', base_unit='', space=space_1),
+            floz1=Unit.objects.create(name='fl. oz 1', base_unit='imperial_fluid_ounce', space=space_1),  # US and UK use different volume systems (US vs imperial)
+            floz2=Unit.objects.create(name='fl. oz 2', base_unit='fluid_ounce', space=space_1),
+            fantasy=Unit.objects.create(name='Fantasy Unit', base_unit='', space=space_1),
+        )
         food_1 = Food.objects.create(name='Test Food 1', space=space_1)
         food_2 = Food.objects.create(name='Test Food 2', space=space_1)
-
-        print('\n----------- TEST BASE CONVERSIONS - GRAM ---------------')
-        ingredient_food_1_gram = Ingredient.objects.create(
-            food=food_1,
-            unit=unit_gram,
-            amount=100,
-            space=space_1,
+        return SimpleNamespace(
+            unit=units, food_1=food_1, food_2=food_2, user=auth.get_user(u1_s1),
+            food_1_gram=Ingredient.objects.create(food=food_1, unit=units.gram, amount=100, space=space_1),
+            food_1_floz1=Ingredient.objects.create(food=food_1, unit=units.floz1, amount=100, space=space_1),
+            food_1_pcs=Ingredient.objects.create(food=food_1, unit=units.pcs, amount=5, space=space_1),
+            food_2_pcs=Ingredient.objects.create(food=food_2, unit=units.pcs, amount=5, space=space_1),
         )
 
-        conversions = uch.get_conversions(ingredient_food_1_gram)
-        print(conversions)
+
+def _custom_conversion(space, conversion, base_amount, base_unit, converted_amount, converted_unit, food=None):
+    return UnitConversion.objects.create(base_amount=base_amount, base_unit=base_unit, converted_amount=converted_amount, converted_unit=converted_unit,
+                                         food=food, space=space, created_by=conversion.user)
+
+
+def _amount(conversions, unit):
+    return next(x for x in conversions if x.unit == unit).amount
+
+
+def test_a_weight_converts_to_the_other_weights_of_the_space(space_1, conversion):
+    with scopes_disabled():
+        conversions = UnitConversionHelper(space_1).get_conversions(conversion.food_1_gram)
+
         assert len(conversions) == 2
-        assert next(x for x in conversions if x.unit == unit_kg) is not None
-        assert abs(next(x for x in conversions if x.unit == unit_kg).amount - Decimal(0.1)) < 0.0001
+        assert abs(_amount(conversions, conversion.unit.kg) - Decimal(0.1)) < 0.0001
 
-        print('\n----------- TEST BASE CONVERSIONS - VOLUMES ---------------')
 
-        ingredient_food_1_floz1 = Ingredient.objects.create(
-            food=food_1,
-            unit=unit_floz1,
-            amount=100,
-            space=space_1,
-        )
+def test_a_volume_converts_only_within_its_own_system_and_to_units_the_space_has(space_1, conversion):
+    with scopes_disabled():
+        uch = UnitConversionHelper(space_1)
 
-        conversions = uch.get_conversions(ingredient_food_1_floz1)
+        conversions = uch.get_conversions(conversion.food_1_floz1)
         assert len(conversions) == 2
-        assert next(x for x in conversions if x.unit == unit_floz2) is not None
-        assert abs(next(x for x in conversions if x.unit == unit_floz2).amount - Decimal(96.07599404038842)) < 0.001  # TODO validate value
+        assert abs(_amount(conversions, conversion.unit.floz2) - Decimal(96.07599404038842)) < 0.001  # TODO validate value
 
-        print(conversions)
-
-        unit_pint = Unit.objects.create(name='pint', base_unit='pint', space=space_1)
-        conversions = uch.get_conversions(ingredient_food_1_floz1)
+        pint = Unit.objects.create(name='pint', base_unit='pint', space=space_1)
+        conversions = uch.get_conversions(conversion.food_1_floz1)
         assert len(conversions) == 3
-        assert next(x for x in conversions if x.unit == unit_pint) is not None
-        assert abs(next(x for x in conversions if x.unit == unit_pint).amount - Decimal(6.004749627524276)) < 0.001  # TODO validate value
+        assert abs(_amount(conversions, pint) - Decimal(6.004749627524276)) < 0.001  # TODO validate value
 
-        print(conversions)
 
-        print('\n----------- TEST BASE CUSTOM CONVERSION - TO CUSTOM CONVERSION ---------------')
-        UnitConversion.objects.create(
-            base_amount=1000,
-            base_unit=unit_gram,
-            converted_amount=1337,
-            converted_unit=unit_fantasy,
-            space=space_1,
-            created_by=auth.get_user(u1_s1),
-        )
-        conversions = uch.get_conversions(ingredient_food_1_gram)
+def test_a_custom_conversion_reaches_a_unit_that_has_no_base_unit(space_1, conversion):
+    with scopes_disabled():
+        _custom_conversion(space_1, conversion, 1000, conversion.unit.gram, 1337, conversion.unit.fantasy)
+
+        conversions = UnitConversionHelper(space_1).get_conversions(conversion.food_1_gram)
 
         assert len(conversions) == 3
-        assert next(x for x in conversions if x.unit == unit_fantasy) is not None
-        assert abs(next(x for x in conversions if x.unit == unit_fantasy).amount - Decimal('133.700')) < 0.001  # TODO validate value
+        assert abs(_amount(conversions, conversion.unit.fantasy) - Decimal('133.700')) < 0.001  # TODO validate value
 
-        print(conversions)
 
-        print('\n----------- TEST CUSTOM CONVERSION - NO PCS ---------------')
-        ingredient_food_1_pcs = Ingredient.objects.create(
-            food=food_1,
-            unit=unit_pcs,
-            amount=5,
-            space=space_1,
-        )
+def test_pieces_convert_to_nothing_without_a_custom_conversion(space_1, conversion):
+    with scopes_disabled():
+        uch = UnitConversionHelper(space_1)
 
-        ingredient_food_2_pcs = Ingredient.objects.create(
-            food=food_2,
-            unit=unit_pcs,
-            amount=5,
-            space=space_1,
-        )
+        assert len(uch.get_conversions(conversion.food_1_pcs)) == 1
+        assert len(uch.get_conversions(conversion.food_2_pcs)) == 1
 
-        assert len(uch.get_conversions(ingredient_food_1_pcs)) == 1
-        assert len(uch.get_conversions(ingredient_food_2_pcs)) == 1
-        print(uch.get_conversions(ingredient_food_1_pcs))
-        print(uch.get_conversions(ingredient_food_2_pcs))
 
-        print('\n----------- TEST CUSTOM CONVERSION - PCS TO MULTIPLE BASE ---------------')
-        UnitConversion.objects.create(
-            base_amount=1,
-            base_unit=unit_pcs,
-            converted_amount=200,
-            converted_unit=unit_gram,
-            food=food_1,
-            space=space_1,
-            created_by=auth.get_user(u1_s1),
-        )
+def test_a_custom_conversion_of_pieces_applies_to_its_food_and_everything_reachable_from_it(space_1, conversion):
+    with scopes_disabled():
+        _custom_conversion(space_1, conversion, 1000, conversion.unit.gram, 1337, conversion.unit.fantasy)
+        _custom_conversion(space_1, conversion, 1, conversion.unit.pcs, 200, conversion.unit.gram, food=conversion.food_1)
+        uch = UnitConversionHelper(space_1)
 
-        conversions = uch.get_conversions(ingredient_food_1_pcs)
+        conversions = uch.get_conversions(conversion.food_1_pcs)
+
         # pcs + gram (direct) + kg (base) + fantasy (multi-step via gram→fantasy)
         assert len(conversions) == 4
-        assert abs(next(x for x in conversions if x.unit == unit_gram).amount - Decimal(1000)) < 0.0001
-        assert abs(next(x for x in conversions if x.unit == unit_kg).amount - Decimal(1)) < 0.0001
-        assert next(x for x in conversions if x.unit == unit_fantasy) is not None
-        print(conversions)
+        assert abs(_amount(conversions, conversion.unit.gram) - Decimal(1000)) < 0.0001
+        assert abs(_amount(conversions, conversion.unit.kg) - Decimal(1)) < 0.0001
+        assert _amount(conversions, conversion.unit.fantasy) is not None
+        assert len(uch.get_conversions(conversion.food_2_pcs)) == 1  # another food is left alone
 
-        assert len(uch.get_conversions(ingredient_food_2_pcs)) == 1
-        print(uch.get_conversions(ingredient_food_2_pcs))
 
-        print('\n----------- TEST CUSTOM CONVERSION - MULTI STEP (via get_conversions BFS) ---------------')
-        # multi-step is now tested in dedicated test_multi_step_conversion tests
+def test_a_custom_conversion_works_in_the_reverse_direction(space_1, conversion):
+    with scopes_disabled():
+        _custom_conversion(space_1, conversion, 1000, conversion.unit.gram, 1337, conversion.unit.fantasy)
+        _custom_conversion(space_1, conversion, 1, conversion.unit.pcs, 200, conversion.unit.gram, food=conversion.food_1)
+        _custom_conversion(space_1, conversion, 200, conversion.unit.gram, 1, conversion.unit.pcs, food=conversion.food_2)
+        uch = UnitConversionHelper(space_1)
 
-        print('\n----------- TEST CUSTOM CONVERSION - REVERSE CONVERSION ---------------')
-        uc2 = UnitConversion.objects.create(
-            base_amount=200,
-            base_unit=unit_gram,
-            converted_amount=1,
-            converted_unit=unit_pcs,
-            food=food_2,
-            space=space_1,
-            created_by=auth.get_user(u1_s1),
-        )
+        for pieces in (conversion.food_1_pcs, conversion.food_2_pcs):
+            conversions = uch.get_conversions(pieces)
+            # pcs + gram (direct) + kg (base) + fantasy (multi-step via gram→fantasy)
+            assert len(conversions) == 4
+            assert abs(_amount(conversions, conversion.unit.gram) - Decimal(1000)) < 0.0001
+            assert abs(_amount(conversions, conversion.unit.kg) - Decimal(1)) < 0.0001
 
-        conversions = uch.get_conversions(ingredient_food_1_pcs)
-        # pcs + gram (direct) + kg (base) + fantasy (multi-step via gram→fantasy)
-        assert len(conversions) == 4
-        assert abs(next(x for x in conversions if x.unit == unit_gram).amount - Decimal(1000)) < 0.0001
-        assert abs(next(x for x in conversions if x.unit == unit_kg).amount - Decimal(1)) < 0.0001
-        print(conversions)
 
-        conversions = uch.get_conversions(ingredient_food_2_pcs)
-        # pcs + gram (direct) + kg (base) + fantasy (multi-step via gram→fantasy, generic)
-        assert len(conversions) == 4
-        assert abs(next(x for x in conversions if x.unit == unit_gram).amount - Decimal(1000)) < 0.0001
-        assert abs(next(x for x in conversions if x.unit == unit_kg).amount - Decimal(1)) < 0.0001
-        print(conversions)
+def test_the_conversions_of_another_space_are_not_used(space_1, space_2, conversion):
+    with scopes_disabled():
+        uc = _custom_conversion(space_1, conversion, 200, conversion.unit.gram, 1, conversion.unit.pcs, food=conversion.food_2)
+        assert len(UnitConversionHelper(space_1).get_conversions(conversion.food_2_pcs)) == 3  # pcs, gram and kg
+        uc.space = space_2
+        uc.save()
+        uch_space_2 = UnitConversionHelper(space_2)
 
-        print('\n----------- TEST SPACE SEPARATION ---------------')
-        uc2.space = space_2
-        uc2.save()
+        assert len(UnitConversionHelper(space_1).get_conversions(conversion.food_2_pcs)) == 1
 
-        conversions = uch.get_conversions(ingredient_food_2_pcs)
+        conversions = uch_space_2.get_conversions(conversion.food_1_gram)
         assert len(conversions) == 1
-        print(conversions)
+        assert not any(x for x in conversions if x.unit == conversion.unit.kg)
 
-        conversions = uch_space_2.get_conversions(ingredient_food_1_gram)
-        assert len(conversions) == 1
-        assert not any(x for x in conversions if x.unit == unit_kg)
-        print(conversions)
-
-        unit_kg_space_2 = Unit.objects.create(name='kg', base_unit='kg', space=space_2)
-        conversions = uch_space_2.get_conversions(ingredient_food_1_gram)
+        kg_space_2 = Unit.objects.create(name='kg', base_unit='kg', space=space_2)
+        conversions = uch_space_2.get_conversions(conversion.food_1_gram)
         assert len(conversions) == 2
-        assert not any(x for x in conversions if x.unit == unit_kg)
-        assert next(x for x in conversions if x.unit == unit_kg_space_2) is not None
-        assert abs(next(x for x in conversions if x.unit == unit_kg_space_2).amount - Decimal(0.1)) < 0.0001
-        print(conversions)
+        assert not any(x for x in conversions if x.unit == conversion.unit.kg)
+        assert abs(_amount(conversions, kg_space_2) - Decimal(0.1)) < 0.0001
 
 
 def test_multi_step_conversion(space_1, u1_s1):
