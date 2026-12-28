@@ -23,6 +23,8 @@ def test_add(u1_s1, u2_s1):
 
     r = u1_s1.post(reverse(LIST_URL), {'user': auth.get_user(u1_s1).id}, content_type='application/json')
     assert r.status_code == 405
+    with scopes_disabled():
+        assert not UserPreference.objects.filter(user=auth.get_user(u1_s1)).exists()
 
 
 def test_preference_list(u1_s1, u2_s1, u1_s2):
@@ -118,6 +120,9 @@ def test_preference_update_theme_invalid_rejected(u1_s1):
         content_type='application/json'
     )
     assert r.status_code == 400
+    assert list(json.loads(r.content)) == ['theme']
+    with scopes_disabled():
+        assert UserPreference.objects.get(user=auth.get_user(u1_s1)).theme != 'NOT_A_THEME'
 
 
 def test_preference_update_nav_bg_color_empty_accepted(u1_s1):
@@ -150,6 +155,8 @@ def test_preference_delete(u1_s1, u2_s1):
         )
     )
     assert r.status_code == 405
+    with scopes_disabled():
+        assert UserPreference.objects.filter(user__in=[auth.get_user(u1_s1), auth.get_user(u2_s1)]).count() == 2
 
 
 def test_default_inherit_fields(u1_s1, u1_s2, space_1, space_2):
@@ -223,50 +230,6 @@ def test_sections_empty_list_accepted(u1_s1):
     assert json.loads(r.content)['start_page_sections'] == []
 
 
-def test_sections_invalid_mode_rejected(u1_s1):
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': [{"mode": "nonsense", "enabled": True}]},
-        content_type='application/json'
-    )
-    assert r.status_code == 400
-
-
-def test_sections_max_entries_enforced(u1_s1):
-    sections = [{"mode": "random", "enabled": True}] * 21
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': sections},
-        content_type='application/json'
-    )
-    assert r.status_code == 400
-
-
-def test_sections_missing_required_fields(u1_s1):
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': [{"mode": "recent"}]},
-        content_type='application/json'
-    )
-    assert r.status_code == 400
-
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': [{"enabled": True}]},
-        content_type='application/json'
-    )
-    assert r.status_code == 400
-
-
-def test_sections_enabled_must_be_boolean(u1_s1):
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': [{"mode": "recent", "enabled": "yes"}]},
-        content_type='application/json'
-    )
-    assert r.status_code == 400
-
-
 # D09: sample sections carry an optional per-section `randomize` flag (default on client-side).
 def test_sections_randomize_accepted(u1_s1):
     r = u1_s1.patch(
@@ -276,40 +239,6 @@ def test_sections_randomize_accepted(u1_s1):
     )
     assert r.status_code == 200
     assert json.loads(r.content)['start_page_sections'][0]['randomize'] is False
-
-
-def test_sections_randomize_must_be_boolean(u1_s1):
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': [{"mode": "rating", "enabled": True, "randomize": "yes"}]},
-        content_type='application/json'
-    )
-    assert r.status_code == 400
-
-
-def test_sections_min_recipes_must_be_non_negative_int(u1_s1):
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': [{"mode": "recent", "enabled": True, "min_recipes": -1}]},
-        content_type='application/json'
-    )
-    assert r.status_code == 400
-
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': [{"mode": "recent", "enabled": True, "min_recipes": "ten"}]},
-        content_type='application/json'
-    )
-    assert r.status_code == 400
-
-
-def test_sections_unknown_keys_rejected(u1_s1):
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': [{"mode": "recent", "enabled": True, "color": "blue"}]},
-        content_type='application/json'
-    )
-    assert r.status_code == 400
 
 
 def test_sections_filter_id_valid(u1_s1):
@@ -323,24 +252,32 @@ def test_sections_filter_id_valid(u1_s1):
     assert sections[0]['filter_id'] == 5
 
 
-def test_sections_filter_id_must_be_positive_int(u1_s1):
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': [{"mode": "books", "enabled": True, "filter_id": 0}]},
-        content_type='application/json'
-    )
-    assert r.status_code == 400
+VALID_SECTIONS = [{"mode": "recent", "enabled": True}]
+REFUSED_SECTIONS = {
+    'unknown mode': ([{"mode": "nonsense", "enabled": True}], 'Invalid mode: nonsense'),
+    'more than 20 entries': ([{"mode": "random", "enabled": True}] * 21, 'Max 20 sections'),
+    'no enabled': ([{"mode": "recent"}], 'mode and enabled are required'),
+    'no mode': ([{"enabled": True}], 'mode and enabled are required'),
+    'enabled is not a boolean': ([{"mode": "recent", "enabled": "yes"}], 'enabled must be boolean'),
+    'randomize is not a boolean': ([{"mode": "rating", "enabled": True, "randomize": "yes"}], 'randomize must be boolean'),
+    'negative min_recipes': ([{"mode": "recent", "enabled": True, "min_recipes": -1}], 'min_recipes must be a non-negative integer'),
+    'min_recipes is text': ([{"mode": "recent", "enabled": True, "min_recipes": "ten"}], 'min_recipes must be a non-negative integer'),
+    'unknown key': ([{"mode": "recent", "enabled": True, "color": "blue"}], 'Unknown keys'),
+    'filter_id zero': ([{"mode": "books", "enabled": True, "filter_id": 0}], 'filter_id must be a positive integer'),
+    'negative filter_id': ([{"mode": "books", "enabled": True, "filter_id": -1}], 'filter_id must be a positive integer'),
+    'filter_id is text': ([{"mode": "books", "enabled": True, "filter_id": "abc"}], 'filter_id must be a positive integer'),
+}
 
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': [{"mode": "books", "enabled": True, "filter_id": -1}]},
-        content_type='application/json'
-    )
-    assert r.status_code == 400
 
-    r = u1_s1.patch(
-        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
-        {'start_page_sections': [{"mode": "books", "enabled": True, "filter_id": "abc"}]},
-        content_type='application/json'
-    )
+@pytest.mark.parametrize('sections, message', REFUSED_SECTIONS.values(), ids=list(REFUSED_SECTIONS))
+def test_sections_that_do_not_follow_the_rules_are_refused_and_the_stored_ones_stay(u1_s1, sections, message):
+    url = reverse(DETAIL_URL, args=[auth.get_user(u1_s1).id])
+    assert u1_s1.patch(url, {'start_page_sections': VALID_SECTIONS}, content_type='application/json').status_code == 200
+
+    r = u1_s1.patch(url, {'start_page_sections': sections}, content_type='application/json')
+
     assert r.status_code == 400
+    errors = json.loads(r.content)
+    assert list(errors) == ['start_page_sections']
+    assert message in errors['start_page_sections'][0]
+    assert json.loads(u1_s1.get(url).content)['start_page_sections'] == VALID_SECTIONS
