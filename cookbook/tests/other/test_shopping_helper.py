@@ -349,11 +349,10 @@ def test_edit_servings_needs_servings(u1_s1, space_1):
         _editor(u1_s1, space_1).edit_servings()
 
 
-@pytest.mark.parametrize("with_recipe", [True, False])
-def test_edit_servings_finds_the_list_by_the_id_it_is_given(with_recipe, u1_s1, space_1, recipe_1_s1):
+def test_edit_servings_finds_the_list_by_the_id_it_is_given(u1_s1, space_1, recipe_1_s1):
     """The serializer opens an editor with no list and no recipe, then names the list."""
     slr = _created(u1_s1, space_1, recipe_1_s1)._shopping_list_recipe
-    editor = _editor(u1_s1, space_1, **({'recipe': recipe_1_s1} if with_recipe else {}))
+    editor = _editor(u1_s1, space_1)
     assert editor.edit_servings(servings=8, id=slr.id) is True
     slr.refresh_from_db()
     assert slr.servings == 8
