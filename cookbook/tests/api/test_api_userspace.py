@@ -243,7 +243,11 @@ def test_duplicate_username_is_rejected(space_1, a1_s1, u1_s1):
 
 def test_unknown_group_is_rejected(space_1, a1_s1):
     make_owner(space_1, a1_s1)
-    assert post(a1_s1, group='superuser').status_code == 400
+    r = post(a1_s1, group='superuser')
+    assert r.status_code == 400
+    assert json.loads(r.content) == {'group': ['"superuser" is not a valid choice.']}
+    with scopes_disabled():
+        assert not User.objects.filter(username='newcook').exists()
 
 
 def test_space_user_limit_is_enforced(space_1, a1_s1, u1_s1):
@@ -259,6 +263,14 @@ def test_space_user_limit_is_enforced(space_1, a1_s1, u1_s1):
 
 def test_only_the_space_owner_can_create_an_admin(space_1, a1_s1, a2_s1):
     make_owner(space_1, a1_s1)
-    assert post(a2_s1, group='admin').status_code == 403
+    r = post(a2_s1, group='admin')
+    assert r.status_code == 403
+    assert json.loads(r.content)['detail'] == 'Only the space owner can create admins.'
+    with scopes_disabled():
+        assert not User.objects.filter(username='newcook').exists()
+
     assert post(a2_s1, group='user').status_code == 201
     assert post(a1_s1, username='newadmin', group='admin').status_code == 201
+    with scopes_disabled():
+        assert list(UserSpace.objects.get(user__username='newcook').groups.values_list('name', flat=True)) == ['user']
+        assert list(UserSpace.objects.get(user__username='newadmin').groups.values_list('name', flat=True)) == ['admin']

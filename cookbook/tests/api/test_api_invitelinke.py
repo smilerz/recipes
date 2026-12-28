@@ -48,6 +48,7 @@ def test_list_bad_limit_returns_400(a1_s1, space_1):
     _make_owner(space_1, a1_s1)
     r = a1_s1.get(f'{reverse(LIST_URL)}?limit=notanumber')
     assert r.status_code == 400
+    assert json.loads(r.content)['detail'] == 'Parameter limit incorrectly formatted'
 
 
 @pytest.mark.parametrize("arg", [

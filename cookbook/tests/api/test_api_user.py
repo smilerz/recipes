@@ -72,6 +72,7 @@ def test_list_filter_repeated_query_param(u1_s1, u2_s1, u1_s2, u2_s2):
 def test_list_bad_filter_list_returns_400(u1_s1):
     r = u1_s1.get(f'{reverse(LIST_URL)}?filter_list=notanumber')
     assert r.status_code == 400
+    assert json.loads(r.content)['detail'] == 'Parameter filter_list incorrectly formatted'
 
 
 def test_list_space(u1_s1, u2_s1, u1_s2, space_2):
@@ -99,8 +100,9 @@ def test_user_retrieve(arg, request, u1_s1):
     c = request.getfixturevalue(arg[0])
 
     r = c.get(reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}), )
-    print(r.content, auth.get_user(u1_s1).username)
     assert r.status_code == arg[1]
+    if arg[1] == 200:
+        assert json.loads(r.content)['id'] == auth.get_user(u1_s1).id
 
 
 def test_user_update(u1_s1, u2_s1, u1_s2):
