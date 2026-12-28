@@ -4,6 +4,7 @@ from datetime import timedelta
 import pytest
 from django.contrib.auth.models import Group, User
 from django.test import RequestFactory, override_settings
+from django.urls import reverse
 from django.utils import timezone
 from django_scopes import scopes_disabled
 
@@ -266,7 +267,7 @@ def test_invite_link_stores_token_in_session(client, invite_link):
 
 
 def test_invite_link_authenticated_user_joins_space(client, invite_link, invite_space):
-    """Authenticated user following invite link should be added to the space."""
+    """Authenticated user following invite link is added to the space, active, with the group of the link."""
     user = User.objects.create_user(username='invitee', password='test')
     client.force_login(user)
 
@@ -274,7 +275,22 @@ def test_invite_link_authenticated_user_joins_space(client, invite_link, invite_
     assert response.status_code == 302
 
     with scopes_disabled():
-        assert UserSpace.objects.filter(user=user, space=invite_space).exists()
+        user_space = UserSpace.objects.get(user=user, space=invite_space)
+        assert user_space.groups.filter(name='user').exists()
+        assert user_space.active is True
+
+
+@pytest.mark.parametrize('reusable, used', [(False, True), (True, False)])
+def test_invite_link_is_used_up_by_the_first_user_unless_it_is_reusable(client, invite_link, reusable, used):
+    with scopes_disabled():
+        InviteLink.objects.filter(pk=invite_link.pk).update(reusable=reusable)
+    user = User.objects.create_user(username='first_invitee', password='test')
+    client.force_login(user)
+
+    client.get(f'/invite/{invite_link.uuid}')
+
+    with scopes_disabled():
+        assert (InviteLink.objects.get(pk=invite_link.pk).used_by == user) is used
 
 
 def test_invite_link_invalid_uuid(client, invite_space):
@@ -289,24 +305,28 @@ def test_invite_link_invalid_uuid(client, invite_space):
         assert not UserSpace.objects.filter(user=user).exists()
 
 
-def test_invite_link_expired(client, invite_space):
-    """Expired invite link should redirect to index."""
+def _make_other_link(invite_space, kind):
     with scopes_disabled():
+        admin = User.objects.create_user(username=f'{kind}_admin', password='test')
         group = Group.objects.get_or_create(name='user')[0]
-        admin = User.objects.create_user(username='exp_admin', password='test')
-        expired = InviteLink.objects.create(
-            group=group,
-            valid_until=timezone.now().date() - timedelta(days=1),
-            space=invite_space,
-            created_by=admin,
-        )
-    user = User.objects.create_user(username='expired_visitor', password='test')
+        valid_until = timezone.now().date() + timedelta(days=7)
+        if kind == 'expired':
+            valid_until = timezone.now().date() - timedelta(days=1)
+        link = InviteLink.objects.create(group=group, valid_until=valid_until, space=invite_space, created_by=admin,
+                                         used_by=admin if kind == 'used' else None)
+        return str(link.uuid) if kind != 'nonexistent' else str(uuid.uuid4())
+
+
+@pytest.mark.parametrize('kind', ['expired', 'used', 'nonexistent'])
+def test_invite_link_that_is_not_valid_redirects_to_index_and_nobody_joins(client, invite_space, kind):
+    token = _make_other_link(invite_space, kind)
+    user = User.objects.create_user(username=f'{kind}_visitor', password='test')
     client.force_login(user)
 
-    response = client.get(f'/invite/{expired.uuid}')
+    response = client.get(f'/invite/{token}')
 
     assert response.status_code == 302
-    assert 'signup' not in response.url
+    assert response.url == reverse('index')
     with scopes_disabled():
         assert not UserSpace.objects.filter(user=user, space=invite_space).exists()
 
@@ -327,19 +347,6 @@ def test_invite_link_authenticated_user_already_in_space(client, invite_link, in
         assert UserSpace.objects.filter(user=user, space=invite_space).count() == 1
 
 
-def test_invite_link_authenticated_user_verifies_group(client, invite_link, invite_space):
-    """Authenticated user joining via invite should get the correct group."""
-    user = User.objects.create_user(username='group_check', password='test')
-    client.force_login(user)
-
-    client.get(f'/invite/{invite_link.uuid}')
-
-    with scopes_disabled():
-        user_space = UserSpace.objects.get(user=user, space=invite_space)
-        assert user_space.groups.filter(name='user').exists()
-        assert user_space.active is True
-
-
 def test_invite_link_deactivates_other_spaces(client, invite_link, invite_space):
     """Following an invite link should deactivate the user's other active spaces."""
     user = User.objects.create_user(username='multi_space', password='test')
@@ -358,36 +365,17 @@ def test_invite_link_deactivates_other_spaces(client, invite_link, invite_space)
         assert new_us.active is True
 
 
-def test_invite_link_nonexistent_uuid(client, invite_space):
-    """Valid UUID format but no matching invite should redirect to index, and nobody joins a space."""
-    user = User.objects.create_user(username='unknown_invite_visitor', password='test')
-    client.force_login(user)
-
-    response = client.get(f'/invite/{uuid.uuid4()}')
-
-    assert response.status_code == 302
-    assert 'signup' not in response.url
-    with scopes_disabled():
-        assert not UserSpace.objects.filter(user=user).exists()
-
-
 # ---------------------- SOCIAL ADAPTER TESTS -----------------------
 
 
-def test_mask_email_standard():
-    assert _mask_email('user@example.com') == 'u***@example.com'
-
-
-def test_mask_email_short_local():
-    assert _mask_email('a@example.com') == 'a***@example.com'
-
-
-def test_mask_email_no_domain():
-    assert _mask_email('nodomain') == '***'
-
-
-def test_mask_email_empty_local():
-    assert _mask_email('@example.com') == '***@example.com'
+@pytest.mark.parametrize('email, masked', [
+    ('user@example.com', 'u***@example.com'),
+    ('a@example.com', 'a***@example.com'),
+    ('nodomain', '***'),
+    ('@example.com', '***@example.com'),
+])
+def test_mask_email_keeps_the_first_letter_and_the_domain(email, masked):
+    assert _mask_email(email) == masked
 
 
 def test_on_authentication_error_stores_errors(rf, tmp_path, settings, monkeypatch):
