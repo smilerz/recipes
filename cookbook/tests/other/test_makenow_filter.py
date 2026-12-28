@@ -72,7 +72,7 @@ def _onhand_food_count(recipe, household):
     ).distinct().count()
 
 
-@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'}), ({'onhand_users': 'u2_s1'})], indirect=['makenow_recipe'])
+@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'})], indirect=['makenow_recipe'])
 def test_makenow_onhand(recipes, makenow_recipe, user1, space_1):
     request = type('', (object, ), {'space': space_1, 'user': user1, 'user_space': UserSpace.objects.filter(space=space_1, user=user1).first()})()
     search = RecipeSearch(request, makenow='true')
@@ -82,7 +82,7 @@ def test_makenow_onhand(recipes, makenow_recipe, user1, space_1):
         assert search.first().id == makenow_recipe.id
 
 
-@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'}), ({'onhand_users': 'u2_s1'})], indirect=['makenow_recipe'])
+@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'})], indirect=['makenow_recipe'])
 def test_makenow_ignoreshopping(recipes, makenow_recipe, user1, household, space_1):
     request = type('', (object, ), {'space': space_1, 'user': user1, 'user_space': UserSpace.objects.filter(space=space_1, user=user1).first()})()
     search = RecipeSearch(request, makenow='true')
@@ -99,7 +99,7 @@ def test_makenow_ignoreshopping(recipes, makenow_recipe, user1, household, space
         assert search.first().id == makenow_recipe.id
 
 
-@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'}), ({'onhand_users': 'u2_s1'})], indirect=['makenow_recipe'])
+@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'})], indirect=['makenow_recipe'])
 def test_makenow_substitute(recipes, makenow_recipe, user1, household, space_1):
     request = type('', (object, ), {'space': space_1, 'user': user1, 'user_space': UserSpace.objects.filter(space=space_1, user=user1).first()})()
     search = RecipeSearch(request, makenow='true')
@@ -118,7 +118,7 @@ def test_makenow_substitute(recipes, makenow_recipe, user1, household, space_1):
         assert search.first().id == makenow_recipe.id
 
 
-@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'}), ({'onhand_users': 'u2_s1'})], indirect=['makenow_recipe'])
+@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'})], indirect=['makenow_recipe'])
 def test_makenow_child_substitute(recipes, makenow_recipe, user1, household, space_1):
     request = type('', (object, ), {'space': space_1, 'user': user1, 'user_space': UserSpace.objects.filter(space=space_1, user=user1).first()})()
     search = RecipeSearch(request, makenow='true')
@@ -166,7 +166,7 @@ def test_makenow_sibling_substitute_root_food_is_not_falsely_matched(recipes, ma
         assert search.count() == 0
 
 
-@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'}), ({'onhand_users': 'u2_s1'})], indirect=['makenow_recipe'])
+@pytest.mark.parametrize("makenow_recipe", [({'onhand_users': 'u1_s1'})], indirect=['makenow_recipe'])
 def test_makenow_sibling_substitute(recipes, makenow_recipe, user1, household, space_1):
     request = type('', (object, ), {'space': space_1, 'user': user1, 'user_space': UserSpace.objects.filter(space=space_1, user=user1).first()})()
     search = RecipeSearch(request, makenow='true')

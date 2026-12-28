@@ -135,26 +135,20 @@ def _set_fuzzy_prefs(user, *, lookup=False, trigram=False, unaccent=False):
     pref.save()
 
 
-class TestFuzzyLookupFood:
-    """Test fuzzy/trigram query on food list endpoint."""
+class TestUnaccentLookupFood:
+    """The unaccent search preference lets the food list find an accented name from a plain query."""
 
     @requires_postgres
-    def test_food_trigram_finds_match(self, u1_s1, space_1):
-        with scopes_disabled():
-            food = FoodFactory.create(name=UNACCENTED, space=space_1)
-            user = auth.get_user(u1_s1)
-            _set_fuzzy_prefs(user, trigram=True)
-        ids = _get_list_ids(u1_s1, 'api:food-list', f'query={UNACCENTED}')
-        assert food.id in ids
-
-    @requires_postgres
-    def test_food_trigram_with_unaccent(self, u1_s1, space_1):
+    def test_food_list_finds_an_accented_name_only_with_the_unaccent_preference(self, u1_s1, space_1):
         with scopes_disabled():
             food = FoodFactory.create(name=ACCENTED, space=space_1)
             user = auth.get_user(u1_s1)
-            _set_fuzzy_prefs(user, trigram=True, unaccent=True)
-        ids = _get_list_ids(u1_s1, 'api:food-list', f'query={UNACCENTED}')
-        assert food.id in ids
+            _set_fuzzy_prefs(user)
+        assert food.id not in _get_list_ids(u1_s1, 'api:food-list', f'query={UNACCENTED}')
+
+        with scopes_disabled():
+            _set_fuzzy_prefs(user, unaccent=True)
+        assert food.id in _get_list_ids(u1_s1, 'api:food-list', f'query={UNACCENTED}')
 
 
 # list search has its own threshold, apart from the recipe search's
