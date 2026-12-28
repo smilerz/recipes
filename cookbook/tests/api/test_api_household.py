@@ -56,6 +56,9 @@ def test_non_owner_can_read_but_not_write(u1_s1, space_1):
     assert u1_s1.patch(reverse(DETAIL_URL, args={hh.id}), {'name': 'Renamed'}, content_type='application/json').status_code == 403
     assert u1_s1.delete(reverse(DETAIL_URL, args={hh.id})).status_code == 403
 
+    with scopes_disabled():
+        assert list(Household.objects.filter(space=space_1).values_list('name', flat=True)) == ['Existing HH']
+
 
 def test_delete_household_referenced_by_inventory_location_is_blocked(u1_s1, space_1):
     """A household referenced by an InventoryLocation (PROTECT) must return a

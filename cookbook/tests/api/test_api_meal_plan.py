@@ -677,6 +677,9 @@ def test_auto_plan_invalid_keyword_mode(u1_s1, meal_type, recipe_1_s1, auto_plan
         content_type='application/json',
     )
     assert r.status_code == 400
+    assert json.loads(r.content) == {'keyword_mode': ['"xor" is not a valid choice.']}
+    with scopes_disabled():
+        assert not MealPlan.objects.exists()
 
 
 def test_auto_plan_no_keywords_returns_all(u1_s1, meal_type, recipe_1_s1, space_1):
@@ -704,6 +707,9 @@ def test_auto_plan_empty_results_400(u1_s1, meal_type, space_1):
         content_type='application/json',
     )
     assert r.status_code == 400
+    assert json.loads(r.content)['msg'] == 'No recipes found.'
+    with scopes_disabled():
+        assert not MealPlan.objects.exists()
 
 
 def test_auto_plan_space_scoping(u1_s1, meal_type, space_2, u1_s2):

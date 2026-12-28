@@ -102,6 +102,9 @@ def test_add_duplicate(u1_s1, obj_1):
         content_type='application/json'
     )
     assert r.status_code == 400
+    assert json.loads(r.content) == {'non_field_errors': ['The fields recipe, book must make a unique set.']}
+    with scopes_disabled():
+        assert RecipeBookEntry.objects.filter(book=obj_1.book, recipe=obj_1.recipe).count() == 1
 
 
 # D08: book cards read rating + last_cooked off the recipe payload, but those are per-user
