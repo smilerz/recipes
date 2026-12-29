@@ -1792,7 +1792,7 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
         """
         food = self.get_object()
 
-        if request.data['fdc_id']:
+        if request.data.get('fdc_id'):
             food.fdc_id = request.data['fdc_id']
 
         if not food.fdc_id:
@@ -4224,6 +4224,7 @@ class FdcSearchView(APIView):
                 return JsonResponse({
                     'msg': f'Error while requesting FDC data using url https://api.nal.usda.gov/fdc/v1/foods/search?api_key=*****&query={quote(query)}'})
             return Response(FdcQuerySerializer(context={'request': request}).to_representation(json.loads(response.content)), status=status.HTTP_200_OK)
+        return JsonResponse({'msg': 'A query is required.'}, status=400, json_dumps_params={'indent': 4})
 
 
 @extend_schema(

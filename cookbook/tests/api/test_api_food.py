@@ -1,6 +1,9 @@
 import json
 import uuid
 from datetime import date
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 from django.contrib import auth
@@ -9,7 +12,7 @@ from django_scopes import scope, scopes_disabled
 from pytest_factoryboy import LazyFixture, register
 
 from cookbook.helper.permission_helper import invalidate_household_cache
-from cookbook.models import Food, Ingredient, InventoryEntry, Recipe, ShoppingListEntry, Step, Household, Unit, UserSpace, UserFile
+from cookbook.models import Food, Ingredient, InventoryEntry, Property, PropertyType, Recipe, ShoppingListEntry, Step, Household, Unit, UserSpace, UserFile
 from cookbook.serializer import FoodSerializer
 from cookbook.tests.conftest import _forget_household_cache, _stock_food, _stock_food_other_household
 from cookbook.tests.factories import (FoodFactory, IngredientFactory, InventoryEntryFactory,
@@ -1599,3 +1602,144 @@ def test_a_food_website_cannot_be_changed_to_a_script_link(u1_s1, obj_1):
     assert r.status_code == 400
     with scopes_disabled():
         assert not (Food.objects.get(id=obj_1.id).url or '').startswith('javascript')
+
+
+def _fdc_response(status=200, nutrients=()):
+    body = {'foodNutrients': [{'nutrient': {'id': nutrient_id}, 'amount': amount} for nutrient_id, amount in nutrients]}
+    return SimpleNamespace(status_code=status, content=json.dumps(body))
+
+
+def _fdc_post(client, food, body, response):
+    with mock.patch('cookbook.views.api.safe_request', return_value=response) as request:
+        return client.post(reverse('api:food-fdc', args=[food.id]), body, content_type='application/json'), request
+
+
+@pytest.fixture
+def fdc_types(space_1):
+    with scopes_disabled():
+        return {
+            'energy': PropertyType.objects.create(name='fdc energy', unit='kcal', fdc_id=1008, space=space_1),
+            'protein': PropertyType.objects.create(name='fdc protein', unit='g', fdc_id=1003, space=space_1),
+            'manual': PropertyType.objects.create(name='fdc manual', unit='g', space=space_1),
+        }
+
+
+def _amounts(food):
+    with scopes_disabled():
+        return {fp.property_type.name: fp.property_amount for fp in food.properties.all()}
+
+
+def test_fdc_import_fills_the_properties_of_the_food(u1_s1, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+
+    r, request = _fdc_post(u1_s1, food, {'fdc_id': 321}, _fdc_response(nutrients=[(1008, 52.456), (1003, 0.3)]))
+
+    assert r.status_code == 200
+    assert '/food/321?' in request.call_args.args[1]
+    with scopes_disabled():
+        food.refresh_from_db()
+        assert food.fdc_id == 321
+        assert food.properties_food_amount == 100
+        assert food.properties_food_unit.base_unit == 'g'
+    assert _amounts(food) == {'fdc energy': Decimal('52.46'), 'fdc protein': Decimal('0.30')}
+
+
+def test_fdc_import_sets_a_nutrient_missing_from_the_data_to_zero_and_a_negative_one_to_zero(u1_s1, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+
+    r, _ = _fdc_post(u1_s1, food, {'fdc_id': 5}, _fdc_response(nutrients=[(1008, -4)]))
+
+    assert r.status_code == 200
+    assert _amounts(food) == {'fdc energy': Decimal('0'), 'fdc protein': Decimal('0')}
+
+
+def test_fdc_import_replaces_old_fdc_properties_and_keeps_manual_ones(u1_s1, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+        for key, amount in (('energy', 999), ('manual', 7)):
+            food.properties.add(Property.objects.create(property_type=fdc_types[key], property_amount=amount, space=space_1))
+
+    r, _ = _fdc_post(u1_s1, food, {'fdc_id': 5}, _fdc_response(nutrients=[(1008, 10)]))
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert food.properties.count() == 3
+    assert _amounts(food) == {'fdc energy': Decimal('10'), 'fdc protein': Decimal('0'), 'fdc manual': Decimal('7')}
+
+
+def test_fdc_import_uses_the_id_the_food_already_has(u1_s1, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1, fdc_id=777)
+
+    r, request = _fdc_post(u1_s1, food, {'fdc_id': None}, _fdc_response(nutrients=[(1008, 1)]))
+
+    assert r.status_code == 200
+    assert '/food/777?' in request.call_args.args[1]
+
+
+@pytest.mark.parametrize('body', [{'fdc_id': None}, {'fdc_id': ''}, {}])
+def test_fdc_import_of_a_food_with_no_id_is_refused_and_asks_nothing(u1_s1, space_1, body):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1, fdc_id=None)
+
+    r, request = _fdc_post(u1_s1, food, body, _fdc_response())
+
+    assert r.status_code == 400
+    assert 'no FDC ID' in r.content.decode()
+    assert request.call_count == 0
+
+
+def test_fdc_import_passes_on_the_rate_limit_of_the_service(u1_s1, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+
+    r, _ = _fdc_post(u1_s1, food, {'fdc_id': 5}, _fdc_response(status=429))
+
+    assert r.status_code == 429
+    assert 'Rate Limit' in r.content.decode()
+    assert _amounts(food) == {}
+
+
+def test_fdc_import_passes_on_the_status_of_another_service_error(u1_s1, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+
+    r, _ = _fdc_post(u1_s1, food, {'fdc_id': 5}, _fdc_response(status=404))
+
+    assert r.status_code == 404
+    assert 'api_key=****' in r.content.decode()
+    assert _amounts(food) == {}
+
+
+def test_fdc_import_of_data_that_cannot_be_read_answers_500_with_a_message(u1_s1, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+
+    r, _ = _fdc_post(u1_s1, food, {'fdc_id': 5}, SimpleNamespace(status_code=200, content='not json'))
+
+    assert r.status_code == 500
+    assert 'error parsing the FDC data' in r.content.decode()
+
+
+def test_fdc_import_of_a_food_of_another_space_is_not_found(u1_s2, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+
+    r, request = _fdc_post(u1_s2, food, {'fdc_id': 5}, _fdc_response())
+
+    assert r.status_code == 404
+    assert request.call_count == 0
+
+
+@pytest.mark.parametrize('arg', [['a_u', 403], ['g1_s1', 403]])
+def test_fdc_import_needs_a_user(arg, request, space_1):
+    c = request.getfixturevalue(arg[0])
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+
+    r, fdc_request = _fdc_post(c, food, {'fdc_id': 5}, _fdc_response())
+
+    assert r.status_code == arg[1]
+    assert fdc_request.call_count == 0
