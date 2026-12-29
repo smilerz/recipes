@@ -1082,6 +1082,18 @@ class RecipeFlatSerializer(PrimaryRecipeImageMixin, WritableNestedModelSerialize
         read_only_fields = ('id', 'name', 'image', 'image_crop_data')
 
 
+def food_names_to_create(validated_data):
+    """the trimmed name and plural name of a food about to be created; takes the plural name out of validated_data"""
+    name = validated_data['name'].strip()
+    plural_name = validated_data.pop('plural_name', None)
+    return name, plural_name.strip() if plural_name else plural_name
+
+
+def food_with_name(name):
+    """a food that already has this name, or this plural name, in any case (of the space the request is scoped to)"""
+    return Food.objects.filter(Q(name__iexact=name) | Q(plural_name__iexact=name)).first()
+
+
 class FoodSimpleSerializer(serializers.ModelSerializer):
     class Meta:
         model = Food
@@ -1287,12 +1299,9 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
         return value
 
     def create(self, validated_data):
-        name = validated_data['name'].strip()
+        name, plural_name = food_names_to_create(validated_data)
 
-        if plural_name := validated_data.pop('plural_name', None):
-            plural_name = plural_name.strip()
-
-        if food := Food.objects.filter(Q(name__iexact=name) | Q(plural_name__iexact=name)).first():
+        if food := food_with_name(name):
             return food
 
         space = validated_data.pop('space', self.context['request'].space)
@@ -2053,31 +2062,14 @@ class FoodShoppingSerializer(serializers.ModelSerializer):
     def get_substitute_onhand(self, obj):
         return getattr(obj, 'has_substitute_available', False)
 
-    # TODO duplicate code with FoodSerializer, merge into one or use proper function
     def create(self, validated_data):
-        name = validated_data['name'].strip()
+        name, plural_name = food_names_to_create(validated_data)
 
-        if plural_name := validated_data.pop('plural_name', None):
-            plural_name = plural_name.strip()
-
-        if food := Food.objects.filter(Q(name__iexact=name) | Q(plural_name__iexact=name)).first():
+        if food := food_with_name(name):
             return food
 
         space = validated_data.pop('space', self.context['request'].space)
-        # supermarket category needs to be handled manually as food.get or create does not create nested serializers unlike a super.create of serializer
-        if 'supermarket_category' in validated_data and validated_data['supermarket_category']:
-            sm_category = validated_data['supermarket_category']
-            sc_name = sm_category.pop('name', None)
-            validated_data['supermarket_category'], sc_created = SupermarketCategory.objects.get_or_create(
-                name=sc_name,
-                space=space, defaults=sm_category)
-
-        if properties_food_unit := validated_data.pop('properties_food_unit', None):
-            properties_food_unit = Unit.objects.filter(name=properties_food_unit['name']).first()
-
-        obj, created = Food.objects.get_or_create(name=name, plural_name=plural_name, space=space,
-                                                  properties_food_unit=properties_food_unit,
-                                                  defaults=validated_data)
+        obj, created = Food.objects.get_or_create(name=name, plural_name=plural_name, space=space, defaults=validated_data)
 
         return obj
 

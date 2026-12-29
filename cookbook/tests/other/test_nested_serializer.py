@@ -67,3 +67,18 @@ def test_nested_serializer_many(recipe_1_s1, food_1, food_2, keyword_1, keyword_
         assert food_2 in [i.food for i in recipe_1_s1.steps.all()[0].ingredients.all()]
         assert keyword_1 in recipe_1_s1.keywords.all()
         assert keyword_2 in recipe_1_s1.keywords.all()
+
+
+def test_food_names_to_create_trims_both_names_and_takes_the_plural_out():
+    from cookbook.serializer import food_names_to_create
+
+    data = {'name': '  kohlrabi ', 'plural_name': ' kohlrabies  ', 'description': 'x'}
+
+    assert food_names_to_create(data) == ('kohlrabi', 'kohlrabies')
+    assert data == {'name': '  kohlrabi ', 'description': 'x'}
+
+
+def test_food_names_to_create_without_a_plural_gives_none():
+    from cookbook.serializer import food_names_to_create
+
+    assert food_names_to_create({'name': 'leek'}) == ('leek', None)

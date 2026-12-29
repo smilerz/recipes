@@ -8,7 +8,7 @@ from django.utils import timezone
 from django_scopes import scopes_disabled
 
 from cookbook.helper.permission_helper import invalidate_household_cache
-from cookbook.models import InventoryEntry, ShoppingList, ShoppingListEntry, Household, UserSpace, UserFile
+from cookbook.models import Food, InventoryEntry, ShoppingList, ShoppingListEntry, Household, SupermarketCategory, UserSpace, UserFile
 from cookbook.tests.factories import FoodFactory, MealPlanFactory, ShoppingListEntryFactory
 
 LIST_URL = 'api:shoppinglistentry-list'
@@ -655,3 +655,64 @@ def test_editing_a_checked_entry_without_touching_checked_keeps_the_time_it_was_
     assert entry.amount == 7
     assert entry.checked is True
     assert entry.completed_at == completed
+
+
+# --- creating an entry for a food that may not exist yet (FoodShoppingSerializer.create) ---
+
+def _post_entry(client, food):
+    return client.post(reverse(LIST_URL), {'food': food, 'amount': 1}, content_type='application/json')
+
+
+def test_creating_an_entry_for_a_new_food_creates_the_food_with_its_names_trimmed(u1_s1, space_1):
+    r = _post_entry(u1_s1, {'name': '  kohlrabi  ', 'plural_name': '  kohlrabies '})
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        food = Food.objects.get(id=json.loads(r.content)['food']['id'])
+        assert (food.name, food.plural_name, food.space_id) == ('kohlrabi', 'kohlrabies', space_1.id)
+
+
+def test_creating_an_entry_for_a_name_that_exists_reuses_that_food_whatever_the_case(u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1, name='Rhubarb')
+        before = Food.objects.filter(space=space_1).count()
+
+    r = _post_entry(u1_s1, {'name': 'rhubarb'})
+
+    assert r.status_code == 201
+    assert json.loads(r.content)['food']['id'] == food.id
+    with scopes_disabled():
+        assert Food.objects.filter(space=space_1).count() == before
+
+
+def test_creating_an_entry_for_the_plural_of_an_existing_food_reuses_that_food(u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1, name='Potato', plural_name='Potatoes')
+
+    r = _post_entry(u1_s1, {'name': 'potatoes'})
+
+    assert r.status_code == 201
+    assert json.loads(r.content)['food']['id'] == food.id
+
+
+def test_creating_an_entry_for_a_new_food_ignores_a_category_in_the_request(u1_s1, space_1):
+    """the category is read only on this serializer: it is shown, never written"""
+    r = _post_entry(u1_s1, {'name': 'celeriac', 'supermarket_category': {'name': 'Roots'}})
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        assert Food.objects.get(name='celeriac', space=space_1).supermarket_category_id is None
+        assert not SupermarketCategory.objects.filter(space=space_1, name='Roots').exists()
+
+
+def test_creating_an_entry_for_an_existing_food_does_not_change_its_category(u1_s1, space_1):
+    with scopes_disabled():
+        category = SupermarketCategory.objects.create(name='Produce', space=space_1)
+        food = FoodFactory(space=space_1, name='Leek', supermarket_category=category)
+
+    r = _post_entry(u1_s1, {'name': 'leek', 'supermarket_category': {'name': 'Elsewhere'}})
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        assert Food.objects.get(id=food.id).supermarket_category_id == category.id
+        assert not SupermarketCategory.objects.filter(space=space_1, name='Elsewhere').exists()
