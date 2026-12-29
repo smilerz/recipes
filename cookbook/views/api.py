@@ -785,7 +785,6 @@ class SpaceViewSet(viewsets.ModelViewSet):
     @extend_schema(responses=SpaceSerializer(many=False))
     @decorators.action(detail=False, pagination_class=None, methods=['GET'], serializer_class=SpaceSerializer, )
     def current(self, request):
-        self.queryset.filter(id=self.request.space.id)
         return Response(self.serializer_class(self.request.space, many=False, context={'request': self.request}).data)
 
 
@@ -3164,13 +3163,6 @@ class ShoppingListEntryViewSet(OrderingMixin, viewsets.ModelViewSet):
             return Response(serializer.errors, 400)
 
 
-@extend_schema_view(list=extend_schema(parameters=[
-    OpenApiParameter(
-        name='ordering',
-        type=str,
-        description='Order results by field. Allowed: created_at, -created_at, recipe__name, -recipe__name. Ignored when query is active.'
-    ),
-]))
 @extend_schema_view(list=extend_schema(parameters=[
     OpenApiParameter(name='query', description='lookup if query string is contained within the recipe name, case insensitive', type=str),
     OpenApiParameter(
