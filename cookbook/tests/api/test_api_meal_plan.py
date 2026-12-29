@@ -1050,6 +1050,17 @@ def test_readiness_does_not_list_a_private_sub_recipe_the_user_cannot_see(u1_s1,
     assert set(_related(u1_s1)[plan.id].values()) == {'rd related mine', 'rd related shown'}
 
 
+def test_readiness_lists_a_private_sub_recipe_shared_with_the_user(u1_s1, u2_s1, space_1):
+    user = auth.get_user(u1_s1)
+    _household_of(u1_s1, space_1)
+    with scopes_disabled():
+        shared_with_me = Recipe.objects.create(name='rd related shared with me', space=space_1, created_by=auth.get_user(u2_s1), private=True)
+        shared_with_me.shared.add(user)
+    _, plan = _dish(space_1, user, 'rd related shared dish', [], step_recipe=shared_with_me)
+
+    assert set(_related(u1_s1)[plan.id].values()) == {'rd related shared with me'}
+
+
 def test_readiness_lists_the_same_sub_recipes_as_the_related_endpoint(u1_s1, space_1):
     user = auth.get_user(u1_s1)
     _household_of(u1_s1, space_1)

@@ -89,6 +89,28 @@ def test_related_recipes_endpoint_leaves_out_private_step_recipe_of_other_users(
     assert SECRET not in r.content.decode()
 
 
+def test_related_recipes_endpoint_lists_the_users_own_private_step_recipe(u1_s1, space_1):
+    sub = _private_recipe(space_1, u1_s1)
+    parent = _public_with_step_recipe(space_1, u1_s1, sub)
+
+    r = u1_s1.get(reverse('api:recipe-related', args=[parent.id]))
+
+    assert r.status_code == 200
+    assert sub.id in [x['id'] for x in json.loads(r.content)]
+
+
+def test_related_recipes_endpoint_lists_a_private_step_recipe_shared_with_the_user(u1_s1, u2_s1, space_1):
+    sub = _private_recipe(space_1, u2_s1)
+    with scopes_disabled():
+        sub.shared.add(auth.get_user(u1_s1))
+    parent = _public_with_step_recipe(space_1, u1_s1, sub)
+
+    r = u1_s1.get(reverse('api:recipe-related', args=[parent.id]))
+
+    assert r.status_code == 200
+    assert sub.id in [x['id'] for x in json.loads(r.content)]
+
+
 def test_related_recipes_endpoint_leaves_out_private_food_recipe_of_other_users(u1_s1, u2_s1, space_1):
     sub = _private_recipe(space_1, u2_s1, name=SECRET)
     with scopes_disabled():
