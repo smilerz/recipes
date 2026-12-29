@@ -55,17 +55,24 @@ def test_list_space(obj_1, obj_2, u1_s1, u1_s2, space_2):
     ['a1_s2', 404],
 ])
 # TODO: should logs be updateable at all?
-def test_update(arg, request, obj_1):
+def test_update(arg, request, obj_1, space_1, u1_s1):
+    from cookbook.tests.factories import RecipeFactory
+    with scopes_disabled():
+        other_recipe = RecipeFactory(space=space_1, created_by=auth.get_user(u1_s1))
+    first_recipe_id = obj_1.recipe_id
     c = request.getfixturevalue(arg[0])
     r = c.patch(
         reverse(
             DETAIL_URL,
             args={obj_1.id}
         ),
-        {'servings': 2},
+        {'recipe': other_recipe.id},
         content_type='application/json'
     )
     assert r.status_code == arg[1]
+    with scopes_disabled():
+        stored_recipe_id = ViewLog.objects.get(id=obj_1.id).recipe_id
+    assert stored_recipe_id == (other_recipe.id if arg[1] == 200 else first_recipe_id)
 
 
 @pytest.mark.parametrize("arg", [

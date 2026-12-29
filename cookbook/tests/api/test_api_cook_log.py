@@ -10,6 +10,7 @@ from django.utils import timezone
 from django_scopes import scopes_disabled
 
 from cookbook.models import CookLog, Recipe
+from cookbook.tests.factories import RecipeFactory
 
 LIST_URL = 'api:cooklog-list'
 DETAIL_URL = 'api:cooklog-detail'
@@ -307,3 +308,28 @@ def test_list_rows_carry_their_creator_and_recipe_name(obj_1, obj_2, u1_s1):
         assert rows[obj.id]['created_by']['id'] == obj.created_by_id
         assert rows[obj.id]['created_by']['username'] == obj.created_by.username
         assert rows[obj.id]['recipe_name'] == obj.recipe.name
+
+
+def test_recipe_param_returns_only_the_entries_of_that_recipe(u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        soup = RecipeFactory(space=space_1, name='Soup', created_by=user)
+        stew = RecipeFactory(space=space_1, name='Stew', created_by=user)
+        CookLog.objects.create(recipe=soup, created_by=user, space=space_1)
+        CookLog.objects.create(recipe=stew, created_by=user, space=space_1)
+
+    results = json.loads(u1_s1.get(reverse(LIST_URL), {'recipe': soup.id}).content)['results']
+
+    assert [e['recipe'] for e in results] == [soup.id]
+
+
+def test_create_refuses_a_recipe_of_another_space(u1_s1, space_2, u1_s2):
+    with scopes_disabled():
+        foreign = RecipeFactory(space=space_2, created_by=auth.get_user(u1_s2))
+
+    r = u1_s1.post(reverse(LIST_URL), {'recipe': foreign.id}, content_type='application/json')
+
+    assert r.status_code == 400
+    assert 'recipe' in json.loads(r.content)
+    with scopes_disabled():
+        assert not CookLog.objects.filter(recipe=foreign).exists()
