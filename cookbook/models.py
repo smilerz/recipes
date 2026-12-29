@@ -1203,12 +1203,14 @@ class Recipe(ExportModelOperationsMixin('recipe'), models.Model, PermissionModel
     def get_related_recipes(self, levels=1, user=None):
         """The recipes this one points at, as a step's sub-recipe or as a food's recipe; levels=2 adds the ones those point at.
         With a user, only recipes that user may see are followed, so a private recipe hides itself and what hangs off it."""
+        from cookbook.helper.permission_helper import visible_recipes_q  # permission_helper imports this module
+
         def pointed_at(recipes):
             step_recipes = Q(id__in=Step.objects.filter(recipe__in=recipes).exclude(step_recipe=None).values('step_recipe'))
             food_recipes = Q(id__in=Food.objects.filter(ingredient__step__recipe__in=recipes).exclude(recipe=None).values('recipe'))
             found = Recipe.objects.filter(step_recipes | food_recipes)
             if user is not None:
-                found = Recipe.objects.filter(id__in=found.filter(Q(private=False) | Q(created_by=user) | Q(shared=user)).values('id'))
+                found = Recipe.objects.filter(id__in=found.filter(visible_recipes_q(user)).values('id'))
             return found
 
         related_recipes = pointed_at(Recipe.objects.filter(id=self.id))
@@ -1221,11 +1223,13 @@ class Recipe(ExportModelOperationsMixin('recipe'), models.Model, PermissionModel
     def related_recipes_of(recipe_ids, user):
         """get_related_recipes(levels=1, user=user) for several recipes at once, in three queries:
         {recipe id: [(id, name), ...]} for every id asked, the sub-recipes ordered by name."""
+        from cookbook.helper.permission_helper import visible_recipes_q  # permission_helper imports this module
+
         recipe_ids = set(recipe_ids)
         pairs = set(Step.objects.filter(recipe__in=recipe_ids).exclude(step_recipe=None).values_list('recipe', 'step_recipe'))
         pairs |= set(Food.objects.filter(ingredient__step__recipe__in=recipe_ids).exclude(recipe=None).values_list('ingredient__step__recipe', 'recipe'))
         # ordered by the database, as get_related_recipes is, so the two agree on collation
-        ordered = list(Recipe.objects.filter(id__in={sub for _, sub in pairs}).filter(Q(private=False) | Q(created_by=user) | Q(shared=user)).distinct().order_by('name', 'id').values_list('id', 'name'))
+        ordered = list(Recipe.objects.filter(id__in={sub for _, sub in pairs}).filter(visible_recipes_q(user)).distinct().order_by('name', 'id').values_list('id', 'name'))
         related = {recipe_id: [] for recipe_id in recipe_ids}
         for sub_id, name in ordered:
             for recipe_id in sorted(r for r, sub in pairs if sub == sub_id and r in related):
