@@ -1,10 +1,9 @@
 import io
 import json
 import os
-from django.utils import timezone
 
 from cookbook.helper.HelperFunctions import safe_request
-from cookbook.models import Recipe, RecipeImport, SyncLog
+from cookbook.models import SyncLog
 from cookbook.provider.provider import Provider
 
 
@@ -31,33 +30,8 @@ class Dropbox(Provider):
             log_entry.save()
             return log_entry
 
-        import_count = 0
         # TODO check if has_more is set and import that as well
-        for recipe in recipes['entries']:
-            path = recipe['path_lower']
-            if not Recipe.objects.filter(file_path__iexact=path, space=monitor.space).exists() and not RecipeImport.objects.filter(file_path=path, space=monitor.space).exists():
-                name = os.path.splitext(recipe['name'])[0]
-                new_recipe = RecipeImport(
-                    name=name,
-                    file_path=path,
-                    storage=monitor.storage,
-                    file_uid=recipe['id'],
-                    space=monitor.space,
-                )
-                new_recipe.save()
-                import_count += 1
-
-        log_entry = SyncLog(
-            status='SUCCESS',
-            msg='Imported ' + str(import_count) + ' recipes',
-            sync=monitor,
-        )
-        log_entry.save()
-
-        monitor.last_checked = timezone.now()
-        monitor.save()
-
-        return log_entry
+        return Dropbox.import_new(monitor, ((recipe['path_lower'], os.path.splitext(recipe['name'])[0], {'file_uid': recipe['id']}) for recipe in recipes['entries']))
 
     @staticmethod
     def create_share_link(recipe):

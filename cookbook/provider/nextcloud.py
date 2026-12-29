@@ -1,11 +1,9 @@
 import io
 import os
 import tempfile
-from django.utils import timezone
 
 import webdav3.client as wc
 from cookbook.helper.HelperFunctions import safe_request
-from cookbook.models import Recipe, RecipeImport, SyncLog
 from cookbook.provider.provider import Provider
 from requests.auth import HTTPBasicAuth
 
@@ -38,33 +36,14 @@ class Nextcloud(Provider):
         if DEBUG:
             print(f'TANDOOR_PROVIDER_DEBUG file list  {files}')
 
-        import_count = 0
+        return Nextcloud.import_new(monitor, Nextcloud._listed(monitor, files))
+
+    @staticmethod
+    def _listed(monitor, files):
         for file in files:
             if DEBUG:
                 print(f'TANDOOR_PROVIDER_DEBUG importing file {file}')
-            path = monitor.path + '/' + file
-            if not Recipe.objects.filter(file_path__iexact=path, space=monitor.space).exists() and not RecipeImport.objects.filter(file_path=path, space=monitor.space).exists():
-                name = os.path.splitext(file)[0]
-                new_recipe = RecipeImport(
-                    name=name,
-                    file_path=path,
-                    storage=monitor.storage,
-                    space=monitor.space,
-                )
-                new_recipe.save()
-                import_count += 1
-
-        log_entry = SyncLog(
-            status='SUCCESS',
-            msg='Imported ' + str(import_count) + ' recipes',
-            sync=monitor,
-        )
-        log_entry.save()
-
-        monitor.last_checked = timezone.now()
-        monitor.save()
-
-        return log_entry
+            yield monitor.path + '/' + file, os.path.splitext(file)[0], {}
 
     @staticmethod
     def create_share_link(recipe):
