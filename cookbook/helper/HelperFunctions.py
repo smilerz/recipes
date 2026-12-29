@@ -25,6 +25,16 @@ def str2bool(v):
         return v.lower() in ("yes", "true", "1")
 
 
+def filter_by_int(queryset, raw, narrow, when_invalid='ignore'):
+    """Narrow a queryset by a whole-number query parameter. ``narrow`` gets the number and returns the narrowed queryset.
+    A value that is not a number leaves the queryset as it is (when_invalid='ignore') or empties it (when_invalid='none')."""
+    try:
+        number = int(raw)
+    except ValueError:
+        return queryset if when_invalid == 'ignore' else queryset.none()
+    return narrow(number)
+
+
 def safe_request(method, url, **kwargs):
     """
     use requests-hardened to make external requests SSRF safe

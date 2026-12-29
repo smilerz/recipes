@@ -330,6 +330,8 @@ def test_filter_supermarket_category(u1_s1, space_1, cat_1, cat_2):
 
 def test_filter_supermarket_category_invalid(u1_s1, space_1):
     """Non-integer supermarket_category should not cause a 500 error."""
+    with scopes_disabled():
+        FoodFactory(space=space_1)  # a food the filter would return if it were ignored
     r = u1_s1.get(f'{reverse(LIST_URL)}?supermarket_category=abc')
     assert r.status_code == 200
     response = json.loads(r.content)
@@ -785,6 +787,8 @@ def test_filter_inventory_location_no_duplicates(u1_s1, space_1):
 
 def test_filter_inventory_location_invalid_value(u1_s1, space_1):
     """Invalid inventory_location value should return empty result, not 500."""
+    with scopes_disabled():
+        FoodFactory(space=space_1)  # a food the filter would return if it were ignored
     response = get_filter_results(u1_s1, '?inventory_location=abc')
     assert response['count'] == 0
 

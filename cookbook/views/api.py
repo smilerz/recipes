@@ -72,7 +72,7 @@ from treebeard.exceptions import InvalidMoveToDescendant, InvalidPosition, PathO
 from cookbook.connectors.connector_manager import ConnectorManager, ActionType
 from cookbook.forms import ImportForm, ImportExportBase
 from cookbook.helper import recipe_url_import as helper
-from cookbook.helper.HelperFunctions import str2bool, safe_request
+from cookbook.helper.HelperFunctions import filter_by_int, str2bool, safe_request
 from cookbook.helper.ai_helper import can_perform_ai_request, apply_api_base, parse_ai_json, AiCallbackHandler
 from cookbook.helper.batch_edit_helper import add_to_relation, invalid_id_response, remove_from_relation, remove_all_from_relation, set_relation, users_in_space
 from cookbook.helper.food_availability_helper import (
@@ -1115,20 +1115,14 @@ class InventoryEntryViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
             queryset = queryset.filter(food__recipe__isnull=not str2bool(has_recipe))
 
         if (category := params.get('supermarket_category')) is not None:
-            try:
-                queryset = queryset.filter(food__supermarket_category_id=int(category))
-            except ValueError:
-                queryset = queryset.none()
+            queryset = filter_by_int(queryset, category, lambda number: queryset.filter(food__supermarket_category_id=number), when_invalid='none')
 
         if (expired := params.get('expired')) is not None:
             is_expired = Q(expires__lt=today)
             queryset = queryset.filter(is_expired) if str2bool(expired) else queryset.exclude(is_expired)
 
         if (days := params.get('expiring_soon')) is not None:
-            try:
-                queryset = queryset.filter(expires__gte=today, expires__lte=today + datetime.timedelta(days=int(days)))
-            except ValueError:
-                pass
+            queryset = filter_by_int(queryset, days, lambda number: queryset.filter(expires__gte=today, expires__lte=today + datetime.timedelta(days=number)))
 
         return queryset
 
@@ -1558,10 +1552,7 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
 
         recipe = self.request.query_params.get('recipe', None)
         if recipe is not None:
-            try:
-                qs = qs.filter(recipe_id=int(recipe))
-            except ValueError:
-                pass
+            qs = filter_by_int(qs, recipe, lambda number: qs.filter(recipe_id=number))
         qs = self._apply_tristate(qs, 'used_in_recipes', Q(recipe_count__gt=0), Q(recipe_count=0))
 
         ignore_shopping = self.request.query_params.get('ignore_shopping', None)
@@ -1570,38 +1561,25 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
 
         supermarket_category = self.request.query_params.get('supermarket_category', None)
         if supermarket_category is not None:
-            try:
-                qs = qs.filter(supermarket_category_id=int(supermarket_category))
-            except ValueError:
-                qs = qs.none()
+            qs = filter_by_int(qs, supermarket_category, lambda number: qs.filter(supermarket_category_id=number), when_invalid='none')
 
         qs = self._apply_tristate(qs, 'has_inventory', Q(has_inventory_status=True), Q(has_inventory_status=False))
 
         inventory_location = self.request.query_params.get('inventory_location', None)
         if inventory_location is not None:
-            try:
-                qs = qs.filter(
-                    inventoryentry__inventory_location_id=int(inventory_location),
-                    inventoryentry__amount__gt=0,
-                ).distinct()
-            except ValueError:
-                qs = qs.none()
+            qs = filter_by_int(qs, inventory_location, lambda number: qs.filter(inventoryentry__inventory_location_id=number, inventoryentry__amount__gt=0).distinct(), when_invalid='none')
 
         qs = self._apply_tristate(qs, 'expired', Q(has_expired_status=True), Q(has_expired_status=False))
 
         expiring_soon = self.request.query_params.get('expiring_soon', None)
         if expiring_soon is not None:
-            try:
-                days = int(expiring_soon)
-                today = timezone.localdate()
-                qs = qs.filter(
-                    inventoryentry__expires__gte=today,
-                    inventoryentry__expires__lte=today + datetime.timedelta(days=days),
-                    inventoryentry__amount__gt=0,
-                    inventoryentry__inventory_location__household=self._household,
-                ).distinct()
-            except ValueError:
-                pass
+            today = timezone.localdate()
+            qs = filter_by_int(qs, expiring_soon, lambda days: qs.filter(
+                inventoryentry__expires__gte=today,
+                inventoryentry__expires__lte=today + datetime.timedelta(days=days),
+                inventoryentry__amount__gt=0,
+                inventoryentry__inventory_location__household=self._household,
+            ).distinct())
 
         return qs
 
