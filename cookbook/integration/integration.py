@@ -168,11 +168,7 @@ class Integration:
                             data_list = self.split_recipe_file(self.safe_read(import_zip, z.filename).decode('utf-8'))
                             for d in data_list:
                                 recipe = self.get_recipe_from_file(d)
-                                recipe.keywords.add(self.keyword)
-                                il.msg += self.get_recipe_processed_msg(recipe)
-                                self.handle_duplicates(recipe, import_duplicates)
-                                il.imported_recipes += 1
-                                il.save()
+                                self._record_imported_recipe(recipe, il, import_duplicates)
                         import_zip.close()
                     elif '.zip' in f['name'] or '.paprikarecipes' in f['name'] or '.mcb' in f['name']:
                         import_zip = self.get_zip_file(f['file'])
@@ -217,11 +213,7 @@ class Integration:
                                         recipe = self.get_recipe_from_file(z)
                                     else:
                                         recipe = self.get_recipe_from_file(BytesIO(self.safe_read(import_zip, z.filename)))
-                                    recipe.keywords.add(self.keyword)
-                                    il.msg += self.get_recipe_processed_msg(recipe)
-                                    self.handle_duplicates(recipe, import_duplicates)
-                                    il.imported_recipes += 1
-                                    il.save()
+                                    self._record_imported_recipe(recipe, il, import_duplicates)
                                 except Exception as e:
                                     traceback.print_exc()
                                     fn = "" if not hasattr(z, 'filename') else f'IMPORTING {z.filename}'
@@ -233,11 +225,7 @@ class Integration:
                         for d in data_list:
                             try:
                                 recipe = self.get_recipe_from_file(d)
-                                recipe.keywords.add(self.keyword)
-                                il.msg += self.get_recipe_processed_msg(recipe)
-                                self.handle_duplicates(recipe, import_duplicates)
-                                il.imported_recipes += 1
-                                il.save()
+                                self._record_imported_recipe(recipe, il, import_duplicates)
                             except Exception as e:
                                 self.handle_exception(e, log=il, message=f'-------------------- \nERROR \n{e}\n--------------------\n')
                     elif '.rtk' in f['name']:
@@ -250,11 +238,7 @@ class Integration:
                                 for d in data_list:
                                     try:
                                         recipe = self.get_recipe_from_file(d)
-                                        recipe.keywords.add(self.keyword)
-                                        il.msg += self.get_recipe_processed_msg(recipe)
-                                        self.handle_duplicates(recipe, import_duplicates)
-                                        il.imported_recipes += 1
-                                        il.save()
+                                        self._record_imported_recipe(recipe, il, import_duplicates)
                                     except Exception as e:
                                         self.handle_exception(e, log=il, message=f'-------------------- \nERROR \n{e}\n--------------------\n')
                         import_zip.close()
@@ -279,6 +263,17 @@ class Integration:
             il.msg += (_('Imported %s recipes.') % Recipe.objects.filter(keywords=self.keyword).count()) + '\n'
             il.running = False
             il.save()
+
+    def _record_imported_recipe(self, recipe, il, import_duplicates):
+        """
+        Files a recipe that was just read under the import keyword, logs it, drops it if it is a duplicate and counts it
+        :param il: Import Log object to refresh while running
+        """
+        recipe.keywords.add(self.keyword)
+        il.msg += self.get_recipe_processed_msg(recipe)
+        self.handle_duplicates(recipe, import_duplicates)
+        il.imported_recipes += 1
+        il.save()
 
     def handle_duplicates(self, recipe, import_duplicates):
         """
