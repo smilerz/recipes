@@ -249,7 +249,6 @@ def test_add(arg, request, u1_s2, recipe_1_s1, meal_type):
     },
                content_type='application/json')
     response = json.loads(r.content)
-    print(response)
     assert r.status_code == arg[1]
     if r.status_code == 201:
         assert response['title'] == 'test'

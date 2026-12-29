@@ -110,7 +110,6 @@ def test_add(arg, request, u1_s2, space_1, u1_s1):
                    content_type='application/json')
 
         response = json.loads(r.content)
-        print(response)
         assert r.status_code == arg[1]
         if r.status_code == 201:
             assert response['base_amount'] == 100

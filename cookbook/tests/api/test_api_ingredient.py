@@ -125,7 +125,6 @@ def test_add(arg, request, u1_s2):
         content_type='application/json'
     )
     response = json.loads(r.content)
-    print(r)
     assert r.status_code == arg[1]
     if r.status_code == 201:
         # id can change when running multiple tests - changed to look at the name of the food
