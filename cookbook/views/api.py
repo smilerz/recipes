@@ -2718,7 +2718,7 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
 
         if serializer.is_valid():
             recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).filter(visible_recipes_q(self.request.user))
-            safe_recipe_ids = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).filter(visible_recipes_q(self.request.user)).values_list('id', flat=True)
+            safe_recipe_ids = recipes.values_list('id', flat=True)
 
             # who a recipe is shared with, and whether it is private, is the author's to change, not that of the people it is shared with
             owned_recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space, created_by=self.request.user)
