@@ -1,13 +1,15 @@
 import datetime
 import json
+from unittest import mock
 
 import pytest
 from django.contrib import auth
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django_scopes import scopes_disabled
 
-from cookbook.models import Food, Recipe, ShareLink, Step, Unit, UserSpace
+from cookbook.models import Food, Recipe, ShareLink, Step, Storage, Unit, UserSpace
 from cookbook.tests.conftest import get_random_json_recipe, validate_recipe
 from cookbook.tests.factories import CookLogFactory, HouseholdFactory, InventoryEntryFactory, InventoryLocationFactory, RecipeFactory
 
@@ -1237,3 +1239,84 @@ def test_someone_a_private_recipe_is_shared_with_can_still_edit_it(u1_s1, u2_s1,
 
     assert _fresh_recipe(recipe).name == 'Renamed by sharee'
     assert u2_s1.get(reverse(DETAIL_URL, args=[recipe.id])).status_code == 200
+
+
+# --- delete_external: take a recipe's file off its storage ---
+
+def _stored_recipe(space, user, recipe, method='LOCAL', path='/tmp/recipe-file.txt'):
+    with scopes_disabled():
+        recipe.storage = Storage.objects.create(name='s', method=method, space=space, created_by=user)
+        recipe.file_path = path
+        recipe.file_uid = 'uid'
+        recipe.save()
+    return recipe
+
+
+@pytest.mark.parametrize("client_name, status", [('a_u', 403), ('g1_s1', 403)])
+def test_delete_external_is_for_users_only(request, client_name, status, u1_s1, space_1, recipe_1_s1):
+    recipe = _stored_recipe(space_1, auth.get_user(u1_s1), recipe_1_s1)
+    with mock.patch('cookbook.views.api.get_recipe_provider') as provider:
+        r = request.getfixturevalue(client_name).patch(reverse('api:recipe-delete-external', args=[recipe.id]))
+
+    assert r.status_code == status
+    provider.return_value.delete_file.assert_not_called()
+    with scopes_disabled():
+        assert Recipe.objects.get(id=recipe.id).storage_id is not None
+
+
+def test_delete_external_of_a_recipe_in_another_space_is_not_found(u1_s1, u1_s2, space_1, recipe_1_s1):
+    recipe = _stored_recipe(space_1, auth.get_user(u1_s1), recipe_1_s1)
+    with mock.patch('cookbook.views.api.get_recipe_provider') as provider:
+        r = u1_s2.patch(reverse('api:recipe-delete-external', args=[recipe.id]))
+
+    assert r.status_code == 404
+    provider.return_value.delete_file.assert_not_called()
+
+
+def test_delete_external_removes_the_file_and_forgets_where_it_was(u1_s1, space_1, recipe_1_s1, tmp_path):
+    stored_file = tmp_path / 'recipe.txt'
+    stored_file.write_text('x')
+    recipe = _stored_recipe(space_1, auth.get_user(u1_s1), recipe_1_s1, path=str(stored_file))
+
+    with override_settings(LOCAL_STORAGE_PATHS=[str(tmp_path)]):
+        r = u1_s1.patch(reverse('api:recipe-delete-external', args=[recipe.id]))
+
+    assert r.status_code == 200
+    assert not stored_file.exists()
+    with scopes_disabled():
+        stored = Recipe.objects.get(id=recipe.id)
+        assert (stored.storage, stored.file_path, stored.file_uid) == (None, '', '')
+
+
+def test_delete_external_of_a_recipe_with_no_storage_changes_nothing(u1_s1, recipe_1_s1):
+    with mock.patch('cookbook.views.api.get_recipe_provider') as provider:
+        r = u1_s1.patch(reverse('api:recipe-delete-external', args=[recipe_1_s1.id]))
+
+    assert r.status_code == 200
+    provider.assert_not_called()
+
+
+def test_delete_external_of_a_local_file_outside_the_allowed_paths_answers_400_and_keeps_the_recipe(u1_s1, space_1, recipe_1_s1, tmp_path):
+    outside = tmp_path / 'outside.txt'
+    outside.write_text('x')
+    recipe = _stored_recipe(space_1, auth.get_user(u1_s1), recipe_1_s1, path=str(outside))
+
+    with override_settings(LOCAL_STORAGE_PATHS=[str(tmp_path / 'allowed')]):
+        r = u1_s1.patch(reverse('api:recipe-delete-external', args=[recipe.id]))
+
+    assert r.status_code == 400
+    assert outside.exists()
+    with scopes_disabled():
+        assert Recipe.objects.get(id=recipe.id).storage_id is not None
+
+
+def test_delete_external_of_a_remote_file_is_left_to_its_provider_whatever_the_path_looks_like(u1_s1, space_1, recipe_1_s1):
+    recipe = _stored_recipe(space_1, auth.get_user(u1_s1), recipe_1_s1, method='DB', path='/Apps/cookbook/recipe.txt')
+
+    with mock.patch('cookbook.views.api.get_recipe_provider') as provider:
+        r = u1_s1.patch(reverse('api:recipe-delete-external', args=[recipe.id]))
+
+    assert r.status_code == 200
+    provider.return_value.delete_file.assert_called_once()
+    with scopes_disabled():
+        assert Recipe.objects.get(id=recipe.id).storage_id is None
