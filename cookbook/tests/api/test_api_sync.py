@@ -80,7 +80,6 @@ def test_list_space(obj_1, obj_2, a1_s1, a1_s2, space_2):
 ])
 def test_update(arg, request, obj_1):
     c = request.getfixturevalue(arg[0])
-    print(reverse(DETAIL_URL, args={obj_1.id}))
     r = c.patch(reverse(DETAIL_URL, args={obj_1.id}), {'path': 'new'},
                 content_type='application/json')
     response = json.loads(r.content)
@@ -103,7 +102,6 @@ def test_add(arg, request, a1_s2, obj_1):
     },
                content_type='application/json')
     response = json.loads(r.content)
-    print(r.content)
     assert r.status_code == arg[1]
     if r.status_code == 201:
         assert response['path'] == 'test'

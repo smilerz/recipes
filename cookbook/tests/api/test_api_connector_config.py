@@ -97,7 +97,6 @@ def test_add(arg, request, a1_s2, obj_1):
         content_type='application/json'
     )
     response = json.loads(r.content)
-    print(r.content)
     assert r.status_code == arg[1]
     if r.status_code == 201:
         assert response['name'] == 'test'
@@ -115,7 +114,6 @@ def test_add_with_supports_description_field_false(a1_s2):
         content_type='application/json'
     )
     response = json.loads(r.content)
-    print(r.content)
     assert r.status_code == 201
     assert response['name'] == 'test'
     assert response['supports_description_field'] == False

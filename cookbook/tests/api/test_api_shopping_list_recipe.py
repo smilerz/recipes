@@ -43,7 +43,6 @@ def test_add(arg, request, obj_1, recipe_1_s1):
     c = request.getfixturevalue(arg[0])
     r = c.post(reverse(LIST_URL), {'recipe': recipe_1_s1.pk, 'servings': 1}, content_type='application/json')
     response = json.loads(r.content)
-    print(r.content)
     assert r.status_code == arg[1]
     if r.status_code == 201:
         assert response['recipe'] == recipe_1_s1.pk
