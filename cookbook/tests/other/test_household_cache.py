@@ -2,6 +2,7 @@ import pytest
 from django.core.cache import caches
 from django_scopes import scopes_disabled
 
+from cookbook.helper.cache_helper import household_cache_key
 from cookbook.helper.permission_helper import get_household_user_ids
 from cookbook.models import UserSpace
 from cookbook.tests.factories import HouseholdFactory, SpaceFactory, UserFactory
@@ -172,6 +173,38 @@ class TestHouseholdCacheInvalidation:
             assert result == [user1.id]
 
     @pytest.mark.django_db
+    def test_deleting_a_users_own_membership_forgets_that_users_cache(self):
+        """The fan-out runs after the row is gone, so it misses the deleted member: their own key has to go too."""
+        with scopes_disabled():
+            space = SpaceFactory()
+            household = HouseholdFactory(space=space)
+            user1 = UserFactory(space=space)
+            us1 = _make_userspace(user1, space, household)
+            get_household_user_ids(us1)
+            assert caches['default'].get(self._cache_key_household(space.id, household.id, user1.id)) is not None
+
+            us1.delete()
+
+            assert caches['default'].get(self._cache_key_household(space.id, household.id, user1.id)) is None
+
+    @pytest.mark.django_db
+    def test_shopping_share_change_of_a_user_with_no_household_invalidates_cache(self):
+        from cookbook.models import UserPreference
+        with scopes_disabled():
+            space = SpaceFactory()
+            user1 = UserFactory(space=space)
+            user2 = UserFactory(space=space)
+            us1 = _make_userspace(user1, space)
+            get_household_user_ids(us1)
+            assert caches['default'].get(self._cache_key_user(space.id, user1.id)) is not None
+
+            pref1, _ = UserPreference.objects.get_or_create(user=user1)
+            pref1.shopping_share.add(user2)
+
+            assert caches['default'].get(self._cache_key_user(space.id, user1.id)) is None
+            assert user2.id in get_household_user_ids(us1)
+
+    @pytest.mark.django_db
     def test_shopping_share_change_invalidates_cache(self):
         """A user's shopping_share is mixed into their cached household_user_ids,
         so changing it must invalidate that user's cache (previously it only
@@ -198,3 +231,12 @@ class TestHouseholdCacheInvalidation:
             # Fresh call includes user2 via the shopping_share bridge
             result = get_household_user_ids(us1)
             assert user2.id in result
+
+
+def test_household_cache_key_names_the_household_when_there_is_one():
+    assert household_cache_key(3, 7, 11) == 'household_user_ids_3_7_user_11'
+
+
+@pytest.mark.parametrize('household_id', [None, 0])
+def test_household_cache_key_of_a_user_with_no_household_has_none_in_it(household_id):
+    assert household_cache_key(3, household_id, 11) == 'household_user_ids_3_user_11'

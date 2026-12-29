@@ -16,6 +16,7 @@ from rest_framework import permissions
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import SAFE_METHODS
 import random
+from cookbook.helper.cache_helper import household_cache_key
 from cookbook.models import Recipe, ShareLink, UserSpace, Space
 
 
@@ -142,10 +143,7 @@ def get_household_user_ids(user_space):
     # shopping_share list below — two users in the same household can legitimately
     # see different sets depending on their personal share configuration, and
     # excluding user_id caused stale cross-user reads for up to the cache TTL.
-    if user_space.household_id:
-        cache_key = f'household_user_ids_{user_space.space_id}_{user_space.household_id}_user_{user_space.user_id}'
-    else:
-        cache_key = f'household_user_ids_{user_space.space_id}_user_{user_space.user_id}'
+    cache_key = household_cache_key(user_space.space_id, user_space.household_id, user_space.user_id)
 
     cached = cache.get(cache_key)
     if cached is not None:
@@ -177,8 +175,8 @@ def invalidate_household_cache(user_space):
         for member_user_id in UserSpace.objects.filter(
             space=user_space.space, household=user_space.household
         ).values_list('user_id', flat=True):
-            cache.delete(f'household_user_ids_{user_space.space_id}_{user_space.household_id}_user_{member_user_id}')
-    cache.delete(f'household_user_ids_{user_space.space_id}_user_{user_space.user_id}')
+            cache.delete(household_cache_key(user_space.space_id, user_space.household_id, member_user_id))
+    cache.delete(household_cache_key(user_space.space_id, None, user_space.user_id))
 
 
 def share_link_valid(recipe, share):
