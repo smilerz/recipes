@@ -9,7 +9,7 @@ from django.dispatch import receiver
 from django.utils import translation
 from django_scopes import scopes_disabled
 
-from cookbook.helper.cache_helper import CacheHelper
+from cookbook.helper.cache_helper import CacheHelper, household_cache_key
 from cookbook.helper.unit_conversion_helper import UnitConversionHelper
 from cookbook.managers import DICTIONARY
 from cookbook.models import Food, FoodProperty, Ingredient, ShoppingListEntry, Property, PropertyType, Recipe, SearchFields, SearchPreference, Step, Unit, UserPreference, UserSpace
@@ -222,7 +222,7 @@ def _fan_out_household_cache_delete(space_id, household_id):
     for member_user_id in UserSpace.objects.filter(
         space_id=space_id, household_id=household_id
     ).values_list('user_id', flat=True):
-        caches['default'].delete(f'household_user_ids_{space_id}_{household_id}_user_{member_user_id}')
+        caches['default'].delete(household_cache_key(space_id, household_id, member_user_id))
 
 
 @receiver(post_save, sender=UserSpace)
@@ -237,9 +237,9 @@ def invalidate_household_cache_on_save(sender, instance=None, **kwargs):
     old_household_id = getattr(instance, '_old_household_id', None)
     if old_household_id and old_household_id != instance.household_id:
         _fan_out_household_cache_delete(instance.space_id, old_household_id)
-        caches['default'].delete(f'household_user_ids_{instance.space_id}_{old_household_id}_user_{instance.user_id}')
+        caches['default'].delete(household_cache_key(instance.space_id, old_household_id, instance.user_id))
     # Always invalidate the per-user fallback cache for this user
-    caches['default'].delete(f'household_user_ids_{instance.space_id}_user_{instance.user_id}')
+    caches['default'].delete(household_cache_key(instance.space_id, None, instance.user_id))
 
 
 @receiver(post_delete, sender=UserSpace)
@@ -249,8 +249,8 @@ def invalidate_household_cache_on_delete(sender, instance=None, **kwargs):
     if instance.household_id:
         _fan_out_household_cache_delete(instance.space_id, instance.household_id)
         # The deleted UserSpace is gone from the DB, so the fan-out missed it.
-        caches['default'].delete(f'household_user_ids_{instance.space_id}_{instance.household_id}_user_{instance.user_id}')
-    caches['default'].delete(f'household_user_ids_{instance.space_id}_user_{instance.user_id}')
+        caches['default'].delete(household_cache_key(instance.space_id, instance.household_id, instance.user_id))
+    caches['default'].delete(household_cache_key(instance.space_id, None, instance.user_id))
 
 
 @receiver(m2m_changed, sender=UserPreference.shopping_share.through)
@@ -264,5 +264,5 @@ def invalidate_household_cache_on_shopping_share(sender, instance=None, action=N
     user_id = instance.user_id
     for us in UserSpace.objects.filter(user_id=user_id):
         if us.household_id:
-            caches['default'].delete(f'household_user_ids_{us.space_id}_{us.household_id}_user_{user_id}')
-        caches['default'].delete(f'household_user_ids_{us.space_id}_user_{user_id}')
+            caches['default'].delete(household_cache_key(us.space_id, us.household_id, user_id))
+        caches['default'].delete(household_cache_key(us.space_id, None, user_id))
