@@ -58,6 +58,21 @@ def set_relation(relation_model, base_field_name, base_ids, related_field_name, 
     _link(relation_model, base_field_name, base_ids, related_field_name, related_ids)
 
 
+def apply_relation_edits(data, prefix, relation_model, base_field_name, base_ids, related_field_name):
+    """
+    apply the four edits a batch update may send for one relation, from the keys <prefix>_add, _remove, _set and _remove_all:
+    add and remove take lists of ids, set replaces the relations (an empty list is ignored), remove_all clears them
+    """
+    if f'{prefix}_add' in data:
+        add_to_relation(relation_model, base_field_name, base_ids, related_field_name, data[f'{prefix}_add'])
+    if f'{prefix}_remove' in data:
+        remove_from_relation(relation_model, base_field_name, base_ids, related_field_name, data[f'{prefix}_remove'])
+    if data.get(f'{prefix}_set'):
+        set_relation(relation_model, base_field_name, base_ids, related_field_name, data[f'{prefix}_set'])
+    if data.get(f'{prefix}_remove_all'):
+        remove_all_from_relation(relation_model, base_field_name, base_ids)
+
+
 def users_in_space(space, user_ids):
     """
     the given user ids that are members of the space (users have no scoped manager)

@@ -74,7 +74,7 @@ from cookbook.forms import ImportForm, ImportExportBase
 from cookbook.helper import recipe_url_import as helper
 from cookbook.helper.HelperFunctions import filter_by_int, str2bool, safe_request
 from cookbook.helper.ai_helper import can_perform_ai_request, apply_api_base, parse_ai_json, AiCallbackHandler
-from cookbook.helper.batch_edit_helper import add_to_relation, invalid_id_response, remove_from_relation, remove_all_from_relation, set_relation, users_in_space
+from cookbook.helper.batch_edit_helper import apply_relation_edits, invalid_id_response, remove_from_relation, set_relation, users_in_space
 from cookbook.helper.food_availability_helper import (
     _is_available, annotate_food_inventory, annotate_food_substitute_availability, request_household,
 )
@@ -1980,58 +1980,12 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
             if 'substitute_siblings' in serializer.validated_data and serializer.validated_data['substitute_siblings'] is not None:
                 foods.update(substitute_siblings=serializer.validated_data['substitute_siblings'])
 
-            # ---------- substitutes -------------
-            if 'substitute_add' in serializer.validated_data:
-                add_to_relation(Food.substitute.through, 'from_food_id', safe_food_ids, 'to_food_id', serializer.validated_data['substitute_add'])
-
-            if 'substitute_remove' in serializer.validated_data:
-                remove_from_relation(Food.substitute.through, 'from_food_id', safe_food_ids, 'to_food_id', serializer.validated_data['substitute_remove'])
-
-            if 'substitute_set' in serializer.validated_data and len(serializer.validated_data['substitute_set']) > 0:
-                set_relation(Food.substitute.through, 'from_food_id', safe_food_ids, 'to_food_id', serializer.validated_data['substitute_set'])
-
-            if 'substitute_remove_all' in serializer.validated_data and serializer.validated_data['substitute_remove_all']:
-                remove_all_from_relation(Food.substitute.through, 'from_food_id', safe_food_ids)
-
-            # ----------  inherit fields -------------
-            if 'inherit_fields_add' in serializer.validated_data:
-                add_to_relation(Food.inherit_fields.through, 'food_id', safe_food_ids, 'foodinheritfield_id', serializer.validated_data['inherit_fields_add'])
-
-            if 'inherit_fields_remove' in serializer.validated_data:
-                remove_from_relation(Food.inherit_fields.through, 'food_id', safe_food_ids, 'foodinheritfield_id', serializer.validated_data['inherit_fields_remove'])
-
-            if 'inherit_fields_set' in serializer.validated_data and len(serializer.validated_data['inherit_fields_set']) > 0:
-                set_relation(Food.inherit_fields.through, 'food_id', safe_food_ids, 'foodinheritfield_id', serializer.validated_data['inherit_fields_set'])
-
-            if 'inherit_fields_remove_all' in serializer.validated_data and serializer.validated_data['inherit_fields_remove_all']:
-                remove_all_from_relation(Food.inherit_fields.through, 'food_id', safe_food_ids)
-
-            # ---------- child inherit fields -------------
-            if 'child_inherit_fields_add' in serializer.validated_data:
-                add_to_relation(Food.child_inherit_fields.through, 'food_id', safe_food_ids, 'foodinheritfield_id', serializer.validated_data['child_inherit_fields_add'])
-
-            if 'child_inherit_fields_remove' in serializer.validated_data:
-                remove_from_relation(Food.child_inherit_fields.through, 'food_id', safe_food_ids, 'foodinheritfield_id', serializer.validated_data['child_inherit_fields_remove'])
-
-            if 'child_inherit_fields_set' in serializer.validated_data and len(serializer.validated_data['child_inherit_fields_set']) > 0:
-                set_relation(Food.child_inherit_fields.through, 'food_id', safe_food_ids, 'foodinheritfield_id', serializer.validated_data['child_inherit_fields_set'])
-
-            if 'child_inherit_fields_remove_all' in serializer.validated_data and serializer.validated_data['child_inherit_fields_remove_all']:
-                remove_all_from_relation(Food.child_inherit_fields.through, 'food_id', safe_food_ids)
-
-            # ---------- shopping lists -------------
-            if 'shopping_lists_add' in serializer.validated_data:
-                add_to_relation(Food.shopping_lists.through, 'food_id', safe_food_ids, 'shoppinglist_id', serializer.validated_data['shopping_lists_add'])
-
-            if 'shopping_lists_remove' in serializer.validated_data:
-                remove_from_relation(Food.shopping_lists.through, 'food_id', safe_food_ids, 'shoppinglist_id',
-                                     serializer.validated_data['shopping_lists_remove'])
-
-            if 'shopping_lists_set' in serializer.validated_data and len(serializer.validated_data['shopping_lists_set']) > 0:
-                set_relation(Food.shopping_lists.through, 'food_id', safe_food_ids, 'shoppinglist_id', serializer.validated_data['shopping_lists_set'])
-
-            if 'shopping_lists_remove_all' in serializer.validated_data and serializer.validated_data['shopping_lists_remove_all']:
-                remove_all_from_relation(Food.shopping_lists.through, 'food_id', safe_food_ids)
+            # ---------- relations -------------
+            vd = serializer.validated_data
+            apply_relation_edits(vd, 'substitute', Food.substitute.through, 'from_food_id', safe_food_ids, 'to_food_id')
+            apply_relation_edits(vd, 'inherit_fields', Food.inherit_fields.through, 'food_id', safe_food_ids, 'foodinheritfield_id')
+            apply_relation_edits(vd, 'child_inherit_fields', Food.child_inherit_fields.through, 'food_id', safe_food_ids, 'foodinheritfield_id')
+            apply_relation_edits(vd, 'shopping_lists', Food.shopping_lists.through, 'food_id', safe_food_ids, 'shoppinglist_id')
 
             # ------- parent --------
             if self.model.node_order_by:
@@ -2770,17 +2724,7 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
             owned_recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space, created_by=self.request.user)
             owned_recipe_ids = owned_recipes.values_list('id', flat=True)
 
-            if 'keywords_add' in serializer.validated_data:
-                add_to_relation(Recipe.keywords.through, 'recipe_id', safe_recipe_ids, 'keyword_id', serializer.validated_data['keywords_add'])
-
-            if 'keywords_remove' in serializer.validated_data:
-                remove_from_relation(Recipe.keywords.through, 'recipe_id', safe_recipe_ids, 'keyword_id', serializer.validated_data['keywords_remove'])
-
-            if 'keywords_set' in serializer.validated_data and len(serializer.validated_data['keywords_set']) > 0:
-                set_relation(Recipe.keywords.through, 'recipe_id', safe_recipe_ids, 'keyword_id', serializer.validated_data['keywords_set'])
-
-            if 'keywords_remove_all' in serializer.validated_data and serializer.validated_data['keywords_remove_all']:
-                Recipe.keywords.through.objects.filter(recipe_id__in=safe_recipe_ids).delete()
+            apply_relation_edits(serializer.validated_data, 'keywords', Recipe.keywords.through, 'recipe_id', safe_recipe_ids, 'keyword_id')
 
             if serializer.validated_data.get('book_add', None) is not None:
                 try:
@@ -3213,19 +3157,7 @@ class ShoppingListEntryViewSet(OrderingMixin, viewsets.ModelViewSet):
                 # onhand-on-checkoff retired (FR-L1/L3): add-to-pantry is now an explicit action.
 
             # ---------- shopping lists -------------
-            if 'shopping_lists_add' in serializer.validated_data:
-                add_to_relation(ShoppingListEntry.shopping_lists.through, 'shoppinglistentry_id', safe_entry_ids, 'shoppinglist_id',
-                                serializer.validated_data['shopping_lists_add'])
-
-            if 'shopping_lists_remove' in serializer.validated_data:
-                remove_from_relation(ShoppingListEntry.shopping_lists.through, 'shoppinglistentry_id', safe_entry_ids, 'shoppinglist_id',
-                                     serializer.validated_data['shopping_lists_remove'])
-
-            if 'shopping_lists_set' in serializer.validated_data and len(serializer.validated_data['shopping_lists_set']) > 0:
-                set_relation(ShoppingListEntry.shopping_lists.through, 'shoppinglistentry_id', safe_entry_ids, 'shoppinglist_id', serializer.validated_data['shopping_lists_set'])
-
-            if 'shopping_lists_remove_all' in serializer.validated_data and serializer.validated_data['shopping_lists_remove_all']:
-                remove_all_from_relation(ShoppingListEntry.shopping_lists.through, 'shoppinglistentry_id', safe_entry_ids)
+            apply_relation_edits(serializer.validated_data, 'shopping_lists', ShoppingListEntry.shopping_lists.through, 'shoppinglistentry_id', safe_entry_ids, 'shoppinglist_id')
 
             return Response(serializer.validated_data)
         else:
