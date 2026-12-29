@@ -436,7 +436,7 @@ class UserFileSerializer(serializers.ModelSerializer):
         for field in ('x', 'y', 'width', 'height'):
             if field in value:
                 v = value[field]
-                if not isinstance(v, (int, float)) or v < 0 or v > 100:
+                if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0 or v > 100:
                     raise ValidationError(_('crop_data %(field)s must be a number between 0 and 100.') % {'field': field})
         if 'rotate' in value and value['rotate'] not in (0, 90, 180, 270):
             raise ValidationError(_('crop_data rotate must be 0, 90, 180, or 270.'))
