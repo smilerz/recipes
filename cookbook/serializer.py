@@ -2127,8 +2127,8 @@ class ShoppingListEntrySerializer(WritableNestedModelSerializer):
                 # if checked flips from false to true set completed datetime
                 data['completed_at'] = timezone.now()
 
-            elif not data.get('checked', False):
-                # if not checked set completed to None
+            elif 'checked' in data and not data['checked']:
+                # if explicitly unchecked set completed to None
                 data['completed_at'] = None
             else:
                 # otherwise don't write anything
@@ -2582,7 +2582,7 @@ class AccessTokenSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(str)
     def get_token(self, obj):
-        if (timezone.now() - obj.created).seconds < 15:
+        if (timezone.now() - obj.created).total_seconds() < 15:
             return obj.token
         if obj.scope == 'bookmarklet' or obj.scope == 'mealplan':
             # bookmarklet and mealplan only tokens are always returned because they have very limited access and are needed for the bookmarklet function to work

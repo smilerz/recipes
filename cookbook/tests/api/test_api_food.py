@@ -1743,3 +1743,96 @@ def test_fdc_import_needs_a_user(arg, request, space_1):
 
     assert r.status_code == arg[1]
     assert fdc_request.call_count == 0
+
+
+# --- the shopping action's delete and unit paths, the substitutes action, and the simple listing ---
+
+def test_shopping_action_with_a_unit_of_the_space_stores_that_unit(u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+        unit = Unit.objects.create(name='cup-test', space=space_1)
+
+    r = u1_s1.put(reverse('api:food-shopping', args=[food.id]), {'amount': 3, 'unit': unit.id}, content_type='application/json')
+
+    assert r.status_code == 204
+    with scopes_disabled():
+        entry = ShoppingListEntry.objects.get(food=food)
+        assert (entry.unit_id, entry.amount) == (unit.id, 3)
+
+
+def test_shopping_action_delete_removes_the_open_entries_of_the_household_for_that_food_only(u1_s1, u2_s1, space_1):
+    user1 = auth.get_user(u1_s1)
+    user2 = auth.get_user(u2_s1)
+    with scopes_disabled():
+        household = Household.objects.create(name='test', space=space_1)
+        UserSpace.objects.filter(user__in=[user1, user2], space=space_1).update(household=household)
+        food = FoodFactory(space=space_1)
+        other_food = FoodFactory(space=space_1)
+        open_own = ShoppingListEntryFactory(food=food, space=space_1, created_by=user1, checked=False)
+        open_housemate = ShoppingListEntryFactory(food=food, space=space_1, created_by=user2, checked=False)
+        done = ShoppingListEntryFactory(food=food, space=space_1, created_by=user1, checked=True)
+        other = ShoppingListEntryFactory(food=other_food, space=space_1, created_by=user1, checked=False)
+    _forget_household_cache()
+
+    r = u1_s1.put(reverse('api:food-shopping', args=[food.id]), {'_delete': 'true'}, content_type='application/json')
+
+    assert r.status_code == 204
+    with scopes_disabled():
+        assert not ShoppingListEntry.objects.filter(id__in=[open_own.id, open_housemate.id]).exists()
+        assert ShoppingListEntry.objects.filter(id__in=[done.id, other.id]).count() == 2
+
+
+def test_shopping_action_delete_leaves_the_entries_of_someone_outside_the_household(u1_s1, u2_s1, space_1):
+    user2 = auth.get_user(u2_s1)  # not in user 1's household
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+        theirs = ShoppingListEntryFactory(food=food, space=space_1, created_by=user2, checked=False)
+
+    r = u1_s1.put(reverse('api:food-shopping', args=[food.id]), {'_delete': 'true'}, content_type='application/json')
+
+    assert r.status_code == 204
+    with scopes_disabled():
+        assert ShoppingListEntry.objects.filter(id=theirs.id).exists()
+
+
+def test_substitutes_action_lists_direct_substitutes_and_children_when_the_food_allows_it(u1_s1, space_1):
+    with scopes_disabled():
+        parent = Food.add_root(name='sub-parent', space=space_1)
+        child = parent.add_child(name='sub-child', space=space_1)
+        direct = Food.objects.create(name='sub-direct', space=space_1)
+        unrelated = Food.objects.create(name='sub-unrelated', space=space_1)
+        parent.substitute.add(direct)
+        parent.substitute_children = True
+        parent.save()
+
+    r = u1_s1.get(reverse('api:food-substitutes', args=[parent.id]))
+
+    assert r.status_code == 200
+    ids = {x['id'] for x in json.loads(r.content)}
+    assert ids == {direct.id, child.id}
+    assert unrelated.id not in ids
+
+
+def test_substitutes_action_does_not_list_children_when_the_food_does_not_allow_it(u1_s1, space_1):
+    with scopes_disabled():
+        parent = Food.add_root(name='sub-parent-off', space=space_1)
+        parent.add_child(name='sub-child-off', space=space_1)
+        parent.substitute_children = False
+        parent.save()
+
+    r = u1_s1.get(reverse('api:food-substitutes', args=[parent.id]))
+
+    assert r.status_code == 200
+    assert json.loads(r.content) == []
+
+
+def test_simple_listing_holds_only_the_id_and_the_names(u1_s1, space_1):
+    with scopes_disabled():
+        FoodFactory(space=space_1)
+
+    r = u1_s1.get(reverse(LIST_URL), {'simple': 1})
+
+    assert r.status_code == 200
+    rows = json.loads(r.content)['results']
+    assert rows
+    assert all(set(row) == {'id', 'name', 'plural_name'} for row in rows)

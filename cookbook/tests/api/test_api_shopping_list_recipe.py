@@ -38,6 +38,29 @@ def test_update(arg, request, obj_1):
         assert ShoppingListRecipe.objects.get(id=obj_1.id).servings == (2 if arg[1] == 200 else 1)
 
 
+def test_update_servings_scales_the_amounts_of_its_shopping_entries(u1_s1, obj_1):
+    r = u1_s1.patch(reverse(DETAIL_URL, args={obj_1.id}), {'servings': 3}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        entries = list(ShoppingListEntry.objects.filter(list_recipe=obj_1).select_related('ingredient'))
+        assert entries
+        for entry in entries:
+            # an amount is its ingredient's amount for the recipe's own servings, scaled to the servings asked for
+            assert entry.amount == pytest.approx(entry.ingredient.amount * 3 / obj_1.recipe.servings)
+
+
+def test_update_other_field_leaves_the_amounts_of_its_shopping_entries(u1_s1, obj_1):
+    with scopes_disabled():
+        before = {e.id: e.amount for e in ShoppingListEntry.objects.filter(list_recipe=obj_1)}
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args={obj_1.id}), {'name': 'renamed'}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert {e.id: e.amount for e in ShoppingListEntry.objects.filter(list_recipe=obj_1)} == before
+
+
 @pytest.mark.parametrize("arg", [['a_u', 403], ['g1_s1', 201], ['u1_s1', 201], ['a1_s1', 201], ])
 def test_add(arg, request, obj_1, recipe_1_s1):
     c = request.getfixturevalue(arg[0])

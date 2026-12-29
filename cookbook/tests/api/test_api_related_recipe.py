@@ -5,6 +5,7 @@ from django.contrib import auth
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
+from cookbook.models import Step
 from cookbook.tests.factories import RecipeFactory
 
 RELATED_URL = 'api:recipe-related'
@@ -62,6 +63,44 @@ def test_related_mixed_space(request, recipe, u1_s2, space_2):
     assert len(json.loads(
         u1_s2.get(
             reverse(RELATED_URL, args={recipe.id})).content)) == 0
+
+
+@pytest.fixture()
+def chain(space_1, u1_s1):
+    """recipe a uses recipe b as a step, and b uses c"""
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        a, b, c = (RecipeFactory(space=space_1, created_by=user, steps__count=0) for _ in range(3))
+        for parent, child in ((a, b), (b, c)):
+            parent.steps.add(Step.objects.create(space=space_1, step_recipe=child))
+    return a, b, c
+
+
+def _related_ids(client, recipe, **params):
+    r = client.get(reverse(RELATED_URL, args=[recipe.id]), params)
+    assert r.status_code == 200
+    return sorted(x['id'] for x in json.loads(r.content))
+
+
+def test_related_follows_one_level_by_default(u1_s1, chain):
+    a, b, c = chain
+    assert _related_ids(u1_s1, a) == [b.id]
+
+
+def test_related_levels_2_adds_the_recipes_those_point_at(u1_s1, chain):
+    a, b, c = chain
+    assert _related_ids(u1_s1, a, levels=2) == sorted([b.id, c.id])
+
+
+def test_related_levels_1_stays_at_one_level(u1_s1, chain):
+    a, b, c = chain
+    assert _related_ids(u1_s1, a, levels=1) == [b.id]
+
+
+@pytest.mark.parametrize("levels", ['abc', '', '1.5'])
+def test_related_levels_that_is_not_a_number_means_one_level(u1_s1, chain, levels):
+    a, b, c = chain
+    assert _related_ids(u1_s1, a, levels=levels) == [b.id]
 
 
 # TODO if/when related recipes includes multiple levels (related recipes of related recipes) add the following tests
