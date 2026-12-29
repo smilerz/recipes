@@ -6,7 +6,7 @@ from django_scopes import scopes_disabled
 from cookbook.models import Food
 
 
-# can be executed at the command line with 'python manage.py rebuildindex'
+# can be executed at the command line with 'python manage.py fix_duplicate_properties'
 class Command(BaseCommand):
     help = _('Fixes foods with ')
 
@@ -18,7 +18,7 @@ class Command(BaseCommand):
             foods_with_duplicate_properties = Food.objects.annotate(property_type_count=Count('foodproperty__property__property_type') - Count('foodproperty__property__property_type', distinct=True)).filter(property_type_count__gt=0).all()
             for f in foods_with_duplicate_properties:
                 found_property_types = []
-                for fp in f.properties.all():
+                for fp in f.properties.select_related('property_type'):
                     if fp.property_type.id in found_property_types:
                         if options['dry_run']:
                             print(f'Property id {fp.id} duplicate type {fp.property_type}({fp.property_type.id}) for food {f}({f.id})')
