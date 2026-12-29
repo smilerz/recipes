@@ -5,15 +5,17 @@ import uuid
 
 import pytest
 from django.contrib import auth
+from django.core.cache import caches
 from django.db.migrations.loader import MigrationLoader
 from django.db.models.signals import post_migrate
 from django_scopes import scopes_disabled
 from pytest_factoryboy import register
 
 from cookbook.connectors.connector_manager import ConnectorManager
-from cookbook.models import Food, FoodInheritField, Ingredient, Recipe, SearchFields, Step, Unit
+from cookbook.helper.permission_helper import invalidate_household_cache
+from cookbook.models import Food, FoodInheritField, Ingredient, InventoryLocation, Recipe, SearchFields, Step, Unit, UserSpace
 from cookbook.tests import seed_data
-from cookbook.tests.factories import HouseholdFactory, SpaceFactory, UserFactory
+from cookbook.tests.factories import HouseholdFactory, InventoryEntryFactory, InventoryLocationFactory, SpaceFactory, UserFactory
 
 register(SpaceFactory, 'space_1')
 register(SpaceFactory, 'space_2')
@@ -335,3 +337,34 @@ def s1_s1(client, space_1):
 def household_1(space_1):
     with scopes_disabled():
         return HouseholdFactory(space=space_1)
+
+
+def _stock_food(food, user, space, *, amount=1, expires=None):
+    """Put a food on hand for the user's household via inventory (replaces the retired onhand_users).
+
+    Ensures the user's UserSpace has a household, then adds an inventory lot for the food at the
+    household's default location. Pass ``expires``/``amount`` to control the lot. Call inside a
+    ``scopes_disabled()`` block.
+    """
+    us = UserSpace.objects.filter(user=user, space=space).first()
+    if us.household_id is None:
+        us.household = HouseholdFactory(space=space)
+        us.save()
+    location = InventoryLocation.objects.filter(household=us.household).first() \
+        or InventoryLocationFactory(space=space, household=us.household)
+    InventoryEntryFactory(space=space, food=food, inventory_location=location, amount=amount, expires=expires)
+    invalidate_household_cache(us)
+    return us.household
+
+
+def _stock_food_other_household(food, space, *, amount=1, expires=None):
+    """Add an inventory lot for ``food`` in a DIFFERENT household of ``space`` (cross-household
+    isolation setup). Call inside a ``scopes_disabled()`` block."""
+    other_loc = InventoryLocationFactory(space=space, household=HouseholdFactory(space=space))
+    InventoryEntryFactory(space=space, food=food, inventory_location=other_loc, amount=amount, expires=expires)
+
+
+def _forget_household_cache():
+    # get_household_user_ids caches per space, household and user; a household written with .update() raises no signal,
+    # so the cache has to be dropped by hand, whatever the key looks like
+    caches['default'].clear()
