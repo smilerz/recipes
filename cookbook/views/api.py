@@ -2937,10 +2937,12 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
     @decorators.action(detail=True, pagination_class=None, methods=['PATCH'], serializer_class=RecipeSerializer)
     def delete_external(self, request, pk):
         obj = self.get_object()
-        if obj.get_space() != request.space and has_group_permission(request.user, ['user']):
+        if obj.get_space() != request.space or not has_group_permission(request.user, ['user']):
             raise PermissionDenied(detail='You do not have the required permission to perform this action', code=403)
 
         if obj.storage:
+            if obj.storage.method == Storage.LOCAL and not Local.is_path_allowed(obj.file_path):
+                return Response({'error': True, 'msg': 'Path not allowed'}, status=status.HTTP_400_BAD_REQUEST)
             get_recipe_provider(obj).delete_file(obj)
             obj.storage = None
             obj.file_path = ''

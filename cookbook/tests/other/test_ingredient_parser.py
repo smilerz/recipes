@@ -122,3 +122,29 @@ def test_ingredient_parser_keeps_the_second_measurement_in_the_note(text, u1_s1)
     parser = IngredientParser(request, False, ignore_automations=True)
     with scope(space=space):
         assert parser.parse(text) == (1, 'cup', 'flour', '240 ml')
+
+
+def _parser(u1_s1):
+    user = auth.get_user(u1_s1)
+    request = RequestFactory()
+    request.user = user
+    request.space = user.userspace_set.first().space
+    return IngredientParser(request, False, ignore_automations=True), request.space
+
+
+def test_parse_food_with_a_closing_bracket_and_no_opening_one_is_refused(u1_s1):
+    parser, space = _parser(u1_s1)
+    with scope(space=space), pytest.raises(ValueError):
+        parser.parse_food(['fresh', 'basil)'])
+
+
+def test_parse_food_splits_the_bracket_at_the_end_into_a_note(u1_s1):
+    parser, space = _parser(u1_s1)
+    with scope(space=space):
+        assert parser.parse_food(['basil', '(fresh', 'leaves)']) == ('basil', 'fresh leaves')
+
+
+def test_parse_food_wholly_in_brackets_is_refused(u1_s1):
+    parser, space = _parser(u1_s1)
+    with scope(space=space), pytest.raises(ValueError):
+        parser.parse_food(['(fresh', 'basil)'])

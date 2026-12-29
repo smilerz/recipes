@@ -147,9 +147,6 @@ class IngredientParser:
             if start == 0:
                 # the whole list is wrapped in brackets -> assume it is an error (e.g. assumed first argument was the unit)  # noqa: E501
                 raise ValueError
-            elif start < 0:
-                # no opening bracket anywhere -> just ignore the last bracket
-                food, note = self.parse_food_with_comma(tokens)
             else:
                 # opening bracket found -> split in food and note, remove brackets from note  # noqa: E501
                 note = ' '.join(tokens[start:])[1:-1]
