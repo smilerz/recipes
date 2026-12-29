@@ -1321,6 +1321,8 @@ class SyncViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
 
         provider = STORAGE_PROVIDERS.get(sync.storage.method)
         sync_log = provider.import_all(sync) if provider else None
+        if provider and not sync_log:  # a provider answers False when it could not sync, for example a local path that is not allowed
+            return Response({'error': True, 'msg': _('Error synchronizing with Storage')}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(SyncLogSerializer(sync_log, many=False, context={'request': self.request}).data)
 

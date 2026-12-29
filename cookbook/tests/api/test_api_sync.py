@@ -173,3 +173,41 @@ def test_get_recipe_provider_gives_the_provider_of_the_storage_method(method, pr
 def test_get_recipe_provider_refuses_an_unknown_storage_method():
     with pytest.raises(Exception, match='Provider not implemented'):
         get_recipe_provider(SimpleNamespace(storage=SimpleNamespace(method='SOMETHING_ELSE')))
+
+
+def test_query_synced_folder_of_a_local_path_that_is_not_allowed_is_refused(a1_s1, obj_1):
+    with scopes_disabled():
+        obj_1.storage.method = Storage.LOCAL
+        obj_1.storage.save()
+        obj_1.path = '/etc'
+        obj_1.save()
+
+    r = a1_s1.post(reverse('api:sync-query-synced-folder', args=[obj_1.id]))
+
+    assert r.status_code == 400
+    assert json.loads(r.content)['error'] is True
+    with scopes_disabled():
+        assert SyncLog.objects.filter(sync=obj_1).count() == 0
+
+
+def test_query_synced_folder_of_another_space_is_not_found_and_runs_no_provider(a1_s2, obj_1):
+    with patch('cookbook.views.api.Dropbox.import_all') as dropbox, patch('cookbook.views.api.Nextcloud.import_all') as nextcloud, \
+            patch('cookbook.views.api.Local.import_all') as local:
+        r = a1_s2.post(reverse('api:sync-query-synced-folder', args=[obj_1.id]))
+
+    assert r.status_code == 404
+    assert dropbox.call_count == nextcloud.call_count == local.call_count == 0
+
+
+@pytest.mark.parametrize('arg', [
+    ['a_u', 403],
+    ['g1_s1', 403],
+    ['u1_s1', 403],
+])
+def test_query_synced_folder_needs_an_admin(arg, request, obj_1):
+    c = request.getfixturevalue(arg[0])
+    with patch('cookbook.views.api.Dropbox.import_all') as dropbox:
+        r = c.post(reverse('api:sync-query-synced-folder', args=[obj_1.id]))
+
+    assert r.status_code == arg[1]
+    assert dropbox.call_count == 0
