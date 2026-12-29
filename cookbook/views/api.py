@@ -4029,8 +4029,6 @@ class AppExportView(APIView):
 
             integration = get_integration(request, serializer.validated_data['type'])
 
-            # if serializer.validated_data['type'] == ImportExportBase.PDF and not settings.ENABLE_PDF_EXPORT:
-            #     return JsonResponse({'error': _('The PDF Exporter is not enabled on this instance as it is still in an experimental state.')})
             # pyppeteer dependency removed — always reject PDF export
             if serializer.validated_data['type'] == ImportExportBase.PDF:
                 return JsonResponse({'error': _('PDF export is no longer available. Use your browser\'s print function (Ctrl+P) to save recipes as PDF.')})
@@ -4209,7 +4207,6 @@ class ImportOpenData(APIView):
     permission_classes = [CustomIsAdmin & CustomTokenHasReadWriteScope]
 
     @extend_schema(responses=ImportOpenDataMetaDataSerializer(many=False))
-    @decorators.action(detail=True, pagination_class=None, methods=['GET'])
     def get(self, request, format=None):
         response = safe_request('GET',
                                 'https://raw.githubusercontent.com/TandoorRecipes/open-tandoor-data/main/build/meta.json')
@@ -4217,7 +4214,6 @@ class ImportOpenData(APIView):
         return Response(metadata)
 
     @extend_schema(request=ImportOpenDataSerializer(many=False), responses=ImportOpenDataResponseSerializer(many=False))
-    @decorators.action(detail=True, pagination_class=None, methods=['POST'])
     def post(self, request, *args, **kwargs):
         serializer = ImportOpenDataSerializer(data=request.data, partial=True)
         if serializer.is_valid():
