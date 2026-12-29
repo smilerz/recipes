@@ -821,6 +821,32 @@ def test_list_expiring_soon_filter_is_inclusive_window_from_today(u1_s1, space_1
 
 
 @pytest.mark.django_db
+def test_list_supermarket_category_that_is_not_a_number_returns_nothing(u1_s1, space_1):
+    _, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        _lot(space_1, loc, FoodFactory(space=space_1, has_category=True))
+
+    r = u1_s1.get(reverse(LIST_URL), {'supermarket_category': 'abc'})
+
+    assert r.status_code == 200
+    assert get_result_ids(r) == []
+
+
+@pytest.mark.django_db
+def test_list_expiring_soon_that_is_not_a_number_is_ignored(u1_s1, space_1):
+    _, loc = _household_with_location(u1_s1, space_1)
+    today = date.today()
+    with scopes_disabled():
+        dated = _lot(space_1, loc, FoodFactory(space=space_1), expires=today + timedelta(days=30))
+        undated = _lot(space_1, loc, FoodFactory(space=space_1))
+
+    r = u1_s1.get(reverse(LIST_URL), {'expiring_soon': 'abc'})
+
+    assert r.status_code == 200
+    assert sorted(get_result_ids(r)) == sorted([dated.id, undated.id])
+
+
+@pytest.mark.django_db
 def test_list_in_shopping_list_filter(u1_s1, space_1):
     _, loc = _household_with_location(u1_s1, space_1)
     user = auth.get_user(u1_s1)
