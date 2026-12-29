@@ -1,9 +1,11 @@
 import json
 
+import pytest
 from django.contrib import auth
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.urls import reverse
+from django_scopes import scopes_disabled
 
 from cookbook.models import Step, UserFile
 
@@ -139,3 +141,104 @@ def test_crop_data_rejects_a_boolean_as_a_number(u1_s1, space_1):
     assert r.status_code == 400
     uf.refresh_from_db()
     assert uf.crop_data is None
+
+
+@pytest.fixture
+def media(settings, tmp_path):
+    """Uploads land in a temporary folder, not in the real media root."""
+    settings.MEDIA_ROOT = str(tmp_path)
+    return tmp_path
+
+
+def _upload(client, name, size=10):
+    return client.post(reverse(LIST_URL), {'name': 'uploaded', 'file': SimpleUploadedFile(name, b'x' * size)})
+
+
+def _limit(space, megabytes):
+    space.max_file_storage_mb = megabytes
+    space.save()
+
+
+def _count(space):
+    with scopes_disabled():
+        return UserFile.objects.filter(space=space).count()
+
+
+@pytest.mark.parametrize('name', ['menu.pdf', 'MENU.PDF', 'sheet.xlsx', 'photo.jpg', 'clip.mov'])
+def test_upload_of_an_allowed_type_is_stored_in_the_space_of_the_user(u1_s1, space_1, media, name):
+    r = _upload(u1_s1, name)
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        stored = UserFile.objects.get(pk=json.loads(r.content)['id'])
+    assert stored.space == space_1
+    assert stored.created_by == auth.get_user(u1_s1)
+
+
+@pytest.mark.parametrize('name', ['malware.exe', 'notes.txt', 'page.html', 'archive.zip', 'noextension'])
+def test_upload_of_a_type_that_is_not_allowed_is_refused_and_stores_nothing(u1_s1, space_1, media, name):
+    r = _upload(u1_s1, name)
+
+    assert r.status_code == 400
+    assert 'file type is not allowed' in r.content.decode()
+    assert _count(space_1) == 0
+
+
+def test_upload_is_refused_when_file_uploads_are_disabled_for_the_space(u1_s1, space_1, media):
+    _limit(space_1, -1)
+
+    r = _upload(u1_s1, 'menu.pdf')
+
+    assert r.status_code == 400
+    assert 'not enabled' in r.content.decode()
+    assert _count(space_1) == 0
+
+
+def test_upload_has_no_size_limit_when_the_space_limit_is_zero(u1_s1, space_1, media):
+    _limit(space_1, 0)
+
+    assert _upload(u1_s1, 'big.pdf', size=7_000_000).status_code == 201
+
+
+def test_upload_over_the_space_limit_is_refused(u1_s1, space_1, media):
+    _limit(space_1, 1)
+
+    r = _upload(u1_s1, 'big.pdf', size=6_100_000)
+
+    assert r.status_code == 400
+    assert 'upload limit' in r.content.decode()
+    assert _count(space_1) == 0
+
+
+def test_upload_within_the_five_megabyte_allowance_over_the_limit_is_accepted(u1_s1, space_1, media):
+    _limit(space_1, 1)
+
+    assert _upload(u1_s1, 'big.pdf', size=5_900_000).status_code == 201
+
+
+def test_upload_counts_the_files_the_space_already_holds(u1_s1, space_1, media):
+    _limit(space_1, 1)
+    assert _upload(u1_s1, 'first.pdf', size=3_000_000).status_code == 201
+
+    assert _upload(u1_s1, 'fits.pdf', size=2_900_000).status_code == 201
+    r = _upload(u1_s1, 'too_much.pdf', size=3_100_000)
+
+    assert r.status_code == 400
+    assert _count(space_1) == 2
+
+
+def test_upload_does_not_count_the_files_of_another_space(u1_s1, u1_s2, space_1, space_2, media):
+    _limit(space_1, 1)
+    assert _upload(u1_s2, 'elsewhere.pdf', size=6_000_000).status_code == 201
+
+    assert _upload(u1_s1, 'mine.pdf', size=5_900_000).status_code == 201
+
+
+def test_replacing_the_file_of_a_userfile_checks_the_type_too(u1_s1, space_1, media):
+    stored = json.loads(_upload(u1_s1, 'menu.pdf').content)['id']
+    body = encode_multipart(BOUNDARY, {'file': SimpleUploadedFile('malware.exe', b'x')})
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[stored]), body, content_type=MULTIPART_CONTENT)
+
+    assert r.status_code == 400
+    assert 'file type is not allowed' in r.content.decode()
