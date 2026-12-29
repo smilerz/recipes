@@ -253,6 +253,66 @@ def test_delete(u1_s1, img_1):
         assert not RecipeImage.objects.filter(pk=img_1.id).exists()
 
 
+def _image(recipe, user, space, name, order, is_primary):
+    return RecipeImage.objects.create(recipe=recipe, file=f'recipes/{name}.jpg', is_primary=is_primary, order=order, created_by=user, space=space)
+
+
+def test_delete_primary_makes_the_next_image_by_order_primary(u1_s1, space_1, recipe_1_s1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        primary = _image(recipe_1_s1, user, space_1, 'primary', 0, True)
+        third = _image(recipe_1_s1, user, space_1, 'third', 7, False)
+        second = _image(recipe_1_s1, user, space_1, 'second', 3, False)
+
+    r = u1_s1.delete(reverse(DETAIL_URL, args=[primary.id]))
+
+    assert r.status_code == 204
+    with scopes_disabled():
+        second.refresh_from_db()
+        third.refresh_from_db()
+        assert second.is_primary is True
+        assert third.is_primary is False
+
+
+def test_delete_non_primary_leaves_the_primary_alone(u1_s1, space_1, recipe_1_s1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        primary = _image(recipe_1_s1, user, space_1, 'primary', 5, True)
+        earlier = _image(recipe_1_s1, user, space_1, 'earlier', 1, False)
+        other = _image(recipe_1_s1, user, space_1, 'other', 2, False)
+
+    r = u1_s1.delete(reverse(DETAIL_URL, args=[other.id]))
+
+    assert r.status_code == 204
+    with scopes_disabled():
+        primary.refresh_from_db()
+        earlier.refresh_from_db()
+        assert primary.is_primary is True
+        assert earlier.is_primary is False
+        assert RecipeImage.objects.filter(recipe=recipe_1_s1).count() == 2
+
+
+def test_delete_the_only_image_leaves_the_recipe_with_none(u1_s1, img_1, recipe_1_s1):
+    r = u1_s1.delete(reverse(DETAIL_URL, args=[img_1.id]))
+
+    assert r.status_code == 204
+    with scopes_disabled():
+        assert not RecipeImage.objects.filter(recipe=recipe_1_s1).exists()
+
+
+def test_delete_primary_does_not_promote_an_image_of_another_recipe(u1_s1, space_1, recipe_1_s1, recipe_2_s1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        primary = _image(recipe_1_s1, user, space_1, 'primary', 0, True)
+        elsewhere = _image(recipe_2_s1, user, space_1, 'elsewhere', 0, False)
+
+    u1_s1.delete(reverse(DETAIL_URL, args=[primary.id]))
+
+    with scopes_disabled():
+        elsewhere.refresh_from_db()
+        assert elsewhere.is_primary is False
+
+
 def test_cross_space_access_rejected(u1_s2, img_1):
     r = u1_s2.get(reverse(DETAIL_URL, args=[img_1.id]))
     assert r.status_code == 404
