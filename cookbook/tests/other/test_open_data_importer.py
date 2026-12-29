@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 from django_scopes import scopes_disabled
 
 from cookbook.helper.open_data_importer import OpenDataImporter
-from cookbook.models import Food, SupermarketCategory, Unit
+from cookbook.models import Food, PropertyType, SupermarketCategory, Unit
 
 
 def _make_request(space, user=None):
@@ -24,9 +24,11 @@ def _make_request(space, user=None):
     return request
 
 
-def _make_open_data(foods=None, categories=None, units=None):
+def _make_open_data(foods=None, categories=None, units=None, properties=None):
     """Build a minimal open data dict."""
     data = {}
+    if properties is not None:
+        data['property'] = properties
     if foods is not None:
         data['food'] = foods
     if categories is not None:
@@ -350,3 +352,91 @@ class TestErrorHandlingGranularity:
         with scopes_disabled():
             assert Food.objects.filter(space=space_1, name='Onion').exists()
             assert Food.objects.filter(space=space_1, name='Tomato').count() == 1
+
+
+# --- the units, categories and properties import share one flow: create, leave identical rows, update only when asked ---
+
+_FLOWS = {
+    'unit': dict(method='import_units', key='units', model=Unit, field='plural_name',
+                 data=lambda value: {'unit-gram': {'name': 'gram', 'plural_name': value, 'base_unit': 'G'}},
+                 fields={'name': 'gram', 'plural_name': 'first', 'base_unit': 'g', 'open_data_slug': 'unit-gram'}),
+    'category': dict(method='import_category', key='categories', model=SupermarketCategory, field='name',
+                     data=lambda value: {'category-dairy': {'name': value}},
+                     fields={'name': 'first', 'open_data_slug': 'category-dairy'}),
+    'property': dict(method='import_property', key='properties', model=PropertyType, field='unit',
+                     data=lambda value: {'property-protein': {'name': 'Protein', 'unit': value, 'fdc_id': 1003}},
+                     fields={'name': 'Protein', 'unit': 'first', 'fdc_id': 1003, 'open_data_slug': 'property-protein'}),
+}
+
+
+def _run_flow(space, flow, value, update_existing=False):
+    importer = OpenDataImporter(_make_request(space), _make_open_data(**{flow['key']: flow['data'](value)}), update_existing=update_existing)
+    return _import_with_scopes_disabled(importer, flow['method'])
+
+
+def _stored(space, flow):
+    with scopes_disabled():
+        return getattr(flow['model'].objects.get(space=space), flow['field'])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('flow_name', list(_FLOWS))
+class TestSharedImportFlow:
+    def test_a_new_row_is_created(self, space_1, flow_name):
+        flow = _FLOWS[flow_name]
+
+        response = _run_flow(space_1, flow, 'first')
+
+        assert (response.total_created, response.total_updated, response.total_untouched, response.total_errored) == (1, 0, 0, 0)
+        assert _stored(space_1, flow) == 'first'
+
+    def test_a_new_row_gets_every_imported_field_and_the_space(self, space_1, flow_name):
+        flow = _FLOWS[flow_name]
+
+        _run_flow(space_1, flow, 'first')
+
+        with scopes_disabled():
+            row = flow['model'].objects.get(space=space_1)
+            assert {name: getattr(row, name) for name in flow['fields']} == flow['fields']
+
+    def test_an_identical_row_is_left_untouched(self, space_1, flow_name):
+        flow = _FLOWS[flow_name]
+        _run_flow(space_1, flow, 'first')
+
+        response = _run_flow(space_1, flow, 'first', update_existing=True)
+
+        assert (response.total_created, response.total_updated, response.total_untouched) == (0, 0, 1)
+
+    def test_a_changed_row_is_updated_only_when_asked(self, space_1, flow_name):
+        flow = _FLOWS[flow_name]
+        _run_flow(space_1, flow, 'first')
+
+        kept = _run_flow(space_1, flow, 'second')
+        assert (kept.total_updated, kept.total_untouched) == (0, 0)
+        assert _stored(space_1, flow) == 'first'
+
+        updated = _run_flow(space_1, flow, 'second', update_existing=True)
+        assert updated.total_updated == 1
+        assert _stored(space_1, flow) == 'second'
+
+    def test_rows_of_another_space_are_not_touched(self, space_1, space_2, flow_name):
+        flow = _FLOWS[flow_name]
+        _run_flow(space_2, flow, 'theirs')
+
+        _run_flow(space_1, flow, 'mine', update_existing=True)
+
+        assert _stored(space_2, flow) == 'theirs'
+        assert _stored(space_1, flow) == 'mine'
+
+
+@pytest.mark.django_db
+def test_property_import_updates_a_changed_fdc_id(space_1):
+    first = {'property-protein': {'name': 'Protein', 'unit': 'g', 'fdc_id': 1003}}
+    later = {'property-protein': {'name': 'Protein', 'unit': 'g', 'fdc_id': 9999}}
+    _import_with_scopes_disabled(OpenDataImporter(_make_request(space_1), _make_open_data(properties=first)), 'import_property')
+
+    response = _import_with_scopes_disabled(OpenDataImporter(_make_request(space_1), _make_open_data(properties=later), update_existing=True), 'import_property')
+
+    assert response.total_updated == 1
+    with scopes_disabled():
+        assert PropertyType.objects.get(space=space_1).fdc_id == 9999
