@@ -460,6 +460,22 @@ def test_merge_copies_pantry_fields_when_empty(obj_tree_1, space_1):
         assert Food.objects.get(id=obj_tree_1.id).shelf_life_days == 14
 
 
+def test_merge_keeps_the_pantry_fields_the_target_already_has(obj_tree_1, space_1):
+    with scope(space=space_1):
+        child = obj_tree_1.get_descendants()[0]
+        child.shelf_life_days = 14
+        child.shopping_amount = Decimal('9')
+        child.save()
+        obj_tree_1.shelf_life_days = 5
+        obj_tree_1.shopping_amount = Decimal('2')
+        obj_tree_1.save()
+
+        child.merge_into(obj_tree_1)
+
+        target = Food.objects.get(id=obj_tree_1.id)
+        assert (target.shelf_life_days, target.shopping_amount) == (5, Decimal('2'))
+
+
 def test_merge(u1_s1, obj_tree_1, obj_1, obj_3, space_1):
     with scope(space=space_1):
         # for some reason the 'path' attribute changes between the factory and the test when using both obj_tree and obj
