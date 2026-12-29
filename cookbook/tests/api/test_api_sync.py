@@ -1,11 +1,17 @@
 import json
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from django.contrib import auth
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import Storage, Sync
+from cookbook.models import Storage, Sync, SyncLog
+from cookbook.provider.dropbox import Dropbox
+from cookbook.provider.local import Local
+from cookbook.provider.nextcloud import Nextcloud
+from cookbook.views.api import get_recipe_provider
 
 LIST_URL = 'api:sync-list'
 DETAIL_URL = 'api:sync-detail'
@@ -120,3 +126,50 @@ def test_delete(a1_s1, a1_s2, obj_1):
     assert r.status_code == 204
     with scopes_disabled():
         assert Sync.objects.count() == 0
+
+
+@pytest.mark.parametrize('method, provider_name', [
+    (Storage.DROPBOX, 'Dropbox'),
+    (Storage.NEXTCLOUD, 'Nextcloud'),
+    (Storage.LOCAL, 'Local'),
+])
+def test_query_synced_folder_asks_the_provider_of_the_storage_method(a1_s1, obj_1, method, provider_name):
+    with scopes_disabled():
+        obj_1.storage.method = method
+        obj_1.storage.save()
+        log = SyncLog.objects.create(sync=obj_1, status='SUCCESS', msg='Imported 3 recipes')
+    providers = {name: patch(f'cookbook.views.api.{name}.import_all', return_value=log) for name in ('Dropbox', 'Nextcloud', 'Local')}
+    mocks = {name: p.start() for name, p in providers.items()}
+    try:
+        r = a1_s1.post(reverse('api:sync-query-synced-folder', args=[obj_1.id]))
+    finally:
+        for p in providers.values():
+            p.stop()
+
+    assert r.status_code == 200
+    assert json.loads(r.content)['id'] == log.id
+    for name, mock in mocks.items():
+        assert mock.call_count == (1 if name == provider_name else 0)
+    assert mocks[provider_name].call_args.args[0].id == obj_1.id
+
+
+def test_query_synced_folder_of_an_unknown_storage_method_runs_no_provider(a1_s1, obj_1):
+    with scopes_disabled():
+        obj_1.storage.method = 'SOMETHING_ELSE'
+        obj_1.storage.save()
+    with patch('cookbook.views.api.Dropbox.import_all') as dropbox, patch('cookbook.views.api.Nextcloud.import_all') as nextcloud, \
+            patch('cookbook.views.api.Local.import_all') as local:
+        r = a1_s1.post(reverse('api:sync-query-synced-folder', args=[obj_1.id]))
+
+    assert r.status_code == 200
+    assert dropbox.call_count == nextcloud.call_count == local.call_count == 0
+
+
+@pytest.mark.parametrize('method, provider', [(Storage.DROPBOX, Dropbox), (Storage.NEXTCLOUD, Nextcloud), (Storage.LOCAL, Local)])
+def test_get_recipe_provider_gives_the_provider_of_the_storage_method(method, provider):
+    assert get_recipe_provider(SimpleNamespace(storage=SimpleNamespace(method=method))) is provider
+
+
+def test_get_recipe_provider_refuses_an_unknown_storage_method():
+    with pytest.raises(Exception, match='Provider not implemented'):
+        get_recipe_provider(SimpleNamespace(storage=SimpleNamespace(method='SOMETHING_ELSE')))
