@@ -127,3 +127,15 @@ def test_delete_userfile_referenced_by_step_is_blocked(u1_s1, space_1):
 
     # delete was blocked (not a 500 / partial); the file is still retrievable
     assert u1_s1.get(reverse(DETAIL_URL, args=[uf.id])).status_code == 200
+
+
+def test_crop_data_rejects_a_boolean_as_a_number(u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    uf = UserFile.objects.create(name='cropped', file=_make_file('c.txt'), created_by=user, space=space_1)
+
+    body = encode_multipart(BOUNDARY, {'crop_data': json.dumps({'x': True, 'y': 0, 'width': 50, 'height': 50})})
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[uf.id]), body, content_type=MULTIPART_CONTENT)
+
+    assert r.status_code == 400
+    uf.refresh_from_db()
+    assert uf.crop_data is None
