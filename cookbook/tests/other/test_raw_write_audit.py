@@ -70,17 +70,9 @@ ALLOWLIST = {
         1,
         INTERNAL + 'ingredients resolved through the scoped Ingredient manager, entries carry the editor space',
         []),
-    'cookbook/helper/open_data_importer.py::OpenDataImporter.import_units::bulk_create': (
+    'cookbook/helper/open_data_importer.py::OpenDataImporter._import_objects::bulk_create': (
         1,
-        INTERNAL + 'rows built from the open data payload for the importing space',
-        []),
-    'cookbook/helper/open_data_importer.py::OpenDataImporter.import_category::bulk_create': (
-        1,
-        INTERNAL + 'rows built from the open data payload for the importing space',
-        []),
-    'cookbook/helper/open_data_importer.py::OpenDataImporter.import_property::bulk_create': (
-        1,
-        INTERNAL + 'rows built from the open data payload for the importing space',
+        INTERNAL + 'rows built from the open data payload for the importing space, shared by the unit, category and property imports',
         []),
     'cookbook/helper/open_data_importer.py::OpenDataImporter.import_supermarket::bulk_create': (
         2,

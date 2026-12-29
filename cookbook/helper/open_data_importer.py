@@ -108,11 +108,13 @@ class OpenDataImporter:
 
         return existing_obj
 
-    def import_units(self):
+    def _import_objects(self, datatype, model_type, field_list, build_object):
+        """
+        the flow the unit, category and property imports share: objects whose slug or name exists are merged when they conflict,
+        left alone when identical and updated (only with update_existing) when changed; the others are created
+        :param build_object: gets the open data key and its entry, returns the unsaved object
+        """
         od_response = OpenDataImportResponse()
-        datatype = 'unit'
-        model_type = Unit
-        field_list = ['name', 'plural_name', 'base_unit', 'open_data_slug']
 
         existing_data_slugs = {}
         existing_data_names = {}
@@ -123,14 +125,8 @@ class OpenDataImporter:
         update_list = []
         create_list = []
 
-        for u in list(self.data[datatype].keys()):
-            obj = model_type(
-                name=self.data[datatype][u]['name'],
-                plural_name=self.data[datatype][u]['plural_name'],
-                base_unit=self.data[datatype][u]['base_unit'].lower() if self.data[datatype][u]['base_unit'] != '' else None,
-                open_data_slug=u,
-                space=self.request.space
-            )
+        for key, entry in self.data[datatype].items():
+            obj = build_object(key, entry)
             if obj.open_data_slug in existing_data_slugs or obj.name in existing_data_names:
                 if not self._merge_if_conflicting(model_type, obj, existing_data_slugs, existing_data_names):
                     od_response.total_errored += 1
@@ -155,102 +151,31 @@ class OpenDataImporter:
             od_response.total_created += len(create_list)
 
         return od_response
+
+    def import_units(self):
+        return self._import_objects('unit', Unit, ['name', 'plural_name', 'base_unit', 'open_data_slug'], lambda slug, entry: Unit(
+            name=entry['name'],
+            plural_name=entry['plural_name'],
+            base_unit=entry['base_unit'].lower() if entry['base_unit'] != '' else None,
+            open_data_slug=slug,
+            space=self.request.space
+        ))
 
     def import_category(self):
-        od_response = OpenDataImportResponse()
-        datatype = 'category'
-        model_type = SupermarketCategory
-        field_list = ['name', 'open_data_slug']
-
-        existing_data_slugs = {}
-        existing_data_names = {}
-        for obj in model_type.objects.filter(space=self.request.space).values('pk', *field_list):
-            existing_data_slugs[obj['open_data_slug']] = obj
-            existing_data_names[obj['name']] = obj
-
-        update_list = []
-        create_list = []
-
-        for k in list(self.data[datatype].keys()):
-            obj = model_type(
-                name=self.data[datatype][k]['name'],
-                open_data_slug=k,
-                space=self.request.space
-            )
-
-            if obj.open_data_slug in existing_data_slugs or obj.name in existing_data_names:
-                if not self._merge_if_conflicting(model_type, obj, existing_data_slugs, existing_data_names):
-                    od_response.total_errored += 1
-                    continue  # if conflicting objects exist and cannot be merged skip object
-
-                existing_obj = self._get_existing_obj(obj, existing_data_slugs, existing_data_names)
-
-                if not self._is_obj_identical(field_list, obj, existing_obj):
-                    obj.pk = existing_obj['pk']
-                    update_list.append(obj)
-                else:
-                    od_response.total_untouched += 1
-            else:
-                create_list.append(obj)
-
-        if self.update_existing and len(update_list) > 0:
-            model_type.objects.bulk_update(update_list, field_list)
-            od_response.total_updated += len(update_list)
-
-        if len(create_list) > 0:
-            model_type.objects.bulk_create(create_list, update_conflicts=True, update_fields=field_list, unique_fields=('space', 'name',))
-            od_response.total_created += len(create_list)
-
-        return od_response
+        return self._import_objects('category', SupermarketCategory, ['name', 'open_data_slug'], lambda slug, entry: SupermarketCategory(
+            name=entry['name'],
+            open_data_slug=slug,
+            space=self.request.space
+        ))
 
     def import_property(self):
-        od_response = OpenDataImportResponse()
-        datatype = 'property'
-        model_type = PropertyType
-        field_list = ['name', 'unit', 'fdc_id', 'open_data_slug']
-
-        existing_data_slugs = {}
-        existing_data_names = {}
-        for obj in model_type.objects.filter(space=self.request.space).values('pk', *field_list):
-            existing_data_slugs[obj['open_data_slug']] = obj
-            existing_data_names[obj['name']] = obj
-
-        update_list = []
-        create_list = []
-
-        for k in list(self.data[datatype].keys()):
-            obj = model_type(
-                name=self.data[datatype][k]['name'],
-                unit=self.data[datatype][k]['unit'],
-                fdc_id=self.data[datatype][k]['fdc_id'],
-                open_data_slug=k,
-                space=self.request.space
-            )
-
-            if obj.open_data_slug in existing_data_slugs or obj.name in existing_data_names:
-                if not self._merge_if_conflicting(model_type, obj, existing_data_slugs, existing_data_names):
-                    od_response.total_errored += 1
-                    continue  # if conflicting objects exist and cannot be merged skip object
-
-                existing_obj = self._get_existing_obj(obj, existing_data_slugs, existing_data_names)
-
-                if not self._is_obj_identical(field_list, obj, existing_obj):
-                    obj.pk = existing_obj['pk']
-                    update_list.append(obj)
-                else:
-                    od_response.total_untouched += 1
-            else:
-                create_list.append(obj)
-
-        if self.update_existing and len(update_list) > 0:
-            model_type.objects.bulk_update(update_list, field_list)
-            od_response.total_updated += len(update_list)
-
-        if len(create_list) > 0:
-            model_type.objects.bulk_create(create_list, update_conflicts=True, update_fields=field_list, unique_fields=('space', 'name',))
-            od_response.total_created += len(create_list)
-
-        return od_response
+        return self._import_objects('property', PropertyType, ['name', 'unit', 'fdc_id', 'open_data_slug'], lambda slug, entry: PropertyType(
+            name=entry['name'],
+            unit=entry['unit'],
+            fdc_id=entry['fdc_id'],
+            open_data_slug=slug,
+            space=self.request.space
+        ))
 
     def import_supermarket(self):
         od_response = OpenDataImportResponse()
