@@ -1319,13 +1319,8 @@ class SyncViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
     def query_synced_folder(self, request, pk):
         sync = get_object_or_404(Sync, pk=pk, space=request.space)
 
-        sync_log = None
-        if sync.storage.method == Storage.DROPBOX:
-            sync_log = Dropbox.import_all(sync)
-        if sync.storage.method == Storage.NEXTCLOUD:
-            sync_log = Nextcloud.import_all(sync)
-        if sync.storage.method == Storage.LOCAL:
-            sync_log = Local.import_all(sync)
+        provider = STORAGE_PROVIDERS.get(sync.storage.method)
+        sync_log = provider.import_all(sync) if provider else None
 
         return Response(SyncLogSerializer(sync_log, many=False, context={'request': self.request}).data)
 
@@ -4473,14 +4468,13 @@ def ingredient_from_string(request):
     return JsonResponse(ingredient, status=200)
 
 
+STORAGE_PROVIDERS = {Storage.DROPBOX: Dropbox, Storage.NEXTCLOUD: Nextcloud, Storage.LOCAL: Local}
+
+
 def get_recipe_provider(recipe):
-    if recipe.storage.method == Storage.DROPBOX:
-        return Dropbox
-    elif recipe.storage.method == Storage.NEXTCLOUD:
-        return Nextcloud
-    elif recipe.storage.method == Storage.LOCAL:
-        return Local
-    else:
+    try:
+        return STORAGE_PROVIDERS[recipe.storage.method]
+    except KeyError:
         raise Exception('Provider not implemented')
 
 
