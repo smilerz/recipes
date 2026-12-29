@@ -1,8 +1,10 @@
+import datetime
 import json
 
 import pytest
 from django.contrib import auth
 from django.urls import reverse
+from django.utils import timezone
 from django_scopes import scopes_disabled
 
 from cookbook.models import Recipe, ViewLog
@@ -141,3 +143,47 @@ def test_list_includes_recipe_name(u1_s1, space_1):
     ViewLog.objects.create(recipe=recipe, created_by=user, space=space_1)
     r = json.loads(u1_s1.get(reverse(LIST_URL)).content)
     assert r['results'][0]['recipe_name'] == 'Pasta Bake'
+
+
+def _view(client, recipe):
+    r = client.post(reverse(LIST_URL), {'recipe': recipe.id}, content_type='application/json')
+    assert r.status_code == 201
+    return json.loads(r.content)['id']
+
+
+def test_viewing_a_recipe_again_within_five_minutes_reuses_the_log(u1_s1, recipe_1_s1):
+    first = _view(u1_s1, recipe_1_s1)
+    second = _view(u1_s1, recipe_1_s1)
+
+    assert second == first
+    with scopes_disabled():
+        assert ViewLog.objects.filter(recipe=recipe_1_s1).count() == 1
+
+
+def test_viewing_a_recipe_again_after_five_minutes_makes_a_new_log(u1_s1, recipe_1_s1):
+    first = _view(u1_s1, recipe_1_s1)
+    with scopes_disabled():
+        ViewLog.objects.filter(pk=first).update(created_at=timezone.now() - datetime.timedelta(minutes=6))
+
+    second = _view(u1_s1, recipe_1_s1)
+
+    assert second != first
+    with scopes_disabled():
+        assert ViewLog.objects.filter(recipe=recipe_1_s1).count() == 2
+
+
+def test_two_users_viewing_the_same_recipe_each_get_a_log(u1_s1, u2_s1, recipe_1_s1):
+    first = _view(u1_s1, recipe_1_s1)
+    second = _view(u2_s1, recipe_1_s1)
+
+    assert second != first
+    with scopes_disabled():
+        assert ViewLog.objects.get(pk=first).created_by == auth.get_user(u1_s1)
+        assert ViewLog.objects.get(pk=second).created_by == auth.get_user(u2_s1)
+
+
+def test_viewing_two_recipes_within_five_minutes_logs_both(u1_s1, recipe_1_s1, space_1):
+    with scopes_disabled():
+        other = Recipe.objects.create(name='view log other', space=space_1, created_by=auth.get_user(u1_s1))
+
+    assert _view(u1_s1, recipe_1_s1) != _view(u1_s1, other)
