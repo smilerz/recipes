@@ -57,6 +57,33 @@ def test_token_visibility(u1_s1, obj_1):
     assert at['token'] != obj_1.token
 
 
+def _token_shown(client, token, age, scope='test'):
+    with scopes_disabled():
+        token.scope = scope
+        token.created = timezone.now() - age
+        token.save()
+    return json.loads(client.get(reverse(DETAIL_URL, args=[token.id])).content)['token']
+
+
+@pytest.mark.parametrize("age", [
+    timezone.timedelta(days=1, seconds=5),
+    timezone.timedelta(days=30, seconds=1),
+    timezone.timedelta(days=400),
+])
+def test_token_stays_hidden_however_old_it_is(u1_s1, obj_1, age):
+    # the age is read as a whole, not as its seconds part: a day and 5 seconds is old, not 5 seconds
+    assert _token_shown(u1_s1, obj_1, age) == f'tda_************_******_***********{obj_1.token[-4:]}'
+
+
+def test_token_is_shown_in_full_just_after_it_is_created(u1_s1, obj_1):
+    assert _token_shown(u1_s1, obj_1, timezone.timedelta(seconds=5)) == obj_1.token
+
+
+@pytest.mark.parametrize("scope", ['bookmarklet', 'mealplan'])
+def test_bookmarklet_and_mealplan_tokens_are_always_shown_in_full(u1_s1, obj_1, scope):
+    assert _token_shown(u1_s1, obj_1, timezone.timedelta(days=100), scope) == obj_1.token
+
+
 @pytest.mark.parametrize("arg", [
     ['a_u', 403],
     ['g1_s1', 404],

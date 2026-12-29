@@ -605,3 +605,53 @@ def test_bulk_lists_remove_all_empties_the_lists_of_the_given_entries_only(u1_s1
 
     assert _list_ids(cleared) == set()
     assert _list_ids(kept) == {lists['a'].id}
+
+
+def _patch(client, entry, body):
+    r = client.patch(reverse(DETAIL_URL, args=[entry.id]), body, content_type='application/json')
+    assert r.status_code == 200
+    with scopes_disabled():
+        return ShoppingListEntry.objects.get(pk=entry.id)
+
+
+def _checked_entry(space, user, completed_at):
+    with scopes_disabled():
+        return ShoppingListEntryFactory(space=space, created_by=user, checked=True, completed_at=completed_at)
+
+
+def test_checking_an_entry_sets_the_time_it_was_completed(u1_s1, space_1, sle):
+    before = timezone.now()
+
+    entry = _patch(u1_s1, sle[0], {'checked': True})
+
+    assert entry.checked is True
+    assert before <= entry.completed_at <= timezone.now()
+
+
+def test_unchecking_an_entry_clears_the_time_it_was_completed(u1_s1, space_1):
+    checked = _checked_entry(space_1, auth.get_user(u1_s1), timezone.now() - timedelta(days=1))
+
+    entry = _patch(u1_s1, checked, {'checked': False})
+
+    assert entry.checked is False
+    assert entry.completed_at is None
+
+
+def test_checking_an_entry_that_is_already_checked_keeps_the_time_it_was_completed(u1_s1, space_1):
+    completed = timezone.now() - timedelta(days=2)
+    checked = _checked_entry(space_1, auth.get_user(u1_s1), completed)
+
+    entry = _patch(u1_s1, checked, {'checked': True})
+
+    assert entry.completed_at == completed
+
+
+def test_editing_a_checked_entry_without_touching_checked_keeps_the_time_it_was_completed(u1_s1, space_1):
+    completed = timezone.now() - timedelta(days=2)
+    checked = _checked_entry(space_1, auth.get_user(u1_s1), completed)
+
+    entry = _patch(u1_s1, checked, {'amount': 7})
+
+    assert entry.amount == 7
+    assert entry.checked is True
+    assert entry.completed_at == completed
