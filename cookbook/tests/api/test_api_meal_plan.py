@@ -17,7 +17,7 @@ from rest_framework.test import APIClient
 
 from cookbook.helper.permission_helper import invalidate_household_cache
 from cookbook.models import Household, Keyword, MealPlan, MealType, Recipe, ShoppingListRecipe, UserSpace
-from cookbook.tests.factories import RecipeFactory
+from cookbook.tests.factories import MealPlanFactory, MealTypeFactory, RecipeFactory
 
 LIST_URL = 'api:mealplan-list'
 DETAIL_URL = 'api:mealplan-detail'
@@ -1098,3 +1098,36 @@ def test_auto_plan_does_not_require_addshopping(u1_s1, meal_type, recipe_1_s1):
     assert r.status_code == 200
     with scopes_disabled():
         assert MealPlan.objects.count() == 3
+
+
+def test_ical_export_declares_calendar_version_2_0(space_1, u1_s1):
+    with scopes_disabled():
+        MealPlanFactory.create(space=space_1, created_by=auth.get_user(u1_s1))
+    response = u1_s1.get(reverse('api:mealplan-ical'))
+    assert response.status_code == 200
+    lines = response.content.decode().splitlines()
+    assert 'VERSION:2.0' in lines
+
+
+def test_auto_plan_sets_meal_type_time_on_each_meal_plan(space_1, u1_s1):
+    with scopes_disabled():
+        user = auth.get_user(u1_s1)
+        meal_type = MealTypeFactory.create(space=space_1, created_by=user, time=time(18, 0))
+        RecipeFactory.create(space=space_1, internal=True, created_by=user)
+    tz = timezone.get_current_timezone()
+    start = datetime(2026, 6, 1, 0, 0, tzinfo=tz)
+    end = datetime(2026, 6, 2, 0, 0, tzinfo=tz)
+    response = u1_s1.post(
+        reverse('api:auto-plan-list'),
+        json.dumps({
+            'start_date': start.isoformat(), 'end_date': end.isoformat(), 'meal_type_id': meal_type.id,
+            'servings': 1, 'keywords': [], 'keyword_mode': 'and',
+        }),
+        content_type='application/json',
+    )
+    assert response.status_code == 200, response.content
+    with scopes_disabled():
+        plans = list(MealPlan.objects.filter(space=space_1, meal_type=meal_type))
+    assert len(plans) == 2
+    for plan in plans:
+        assert timezone.localtime(plan.from_date).time() == time(18, 0)

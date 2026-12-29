@@ -110,3 +110,15 @@ def test_ingredient_parser(arg, u1_s1):
             parsed = ingredient_parser.parse(key)
             print(f'testing if {key} becomes {val}')
             assert parsed == val
+
+
+@pytest.mark.parametrize('text', ['1 cup/240 ml flour', '1 cup (240 ml) flour'])
+def test_ingredient_parser_keeps_the_second_measurement_in_the_note(text, u1_s1):
+    user = auth.get_user(u1_s1)
+    space = user.userspace_set.first().space
+    request = RequestFactory()
+    request.user = user
+    request.space = space
+    parser = IngredientParser(request, False, ignore_automations=True)
+    with scope(space=space):
+        assert parser.parse(text) == (1, 'cup', 'flour', '240 ml')
