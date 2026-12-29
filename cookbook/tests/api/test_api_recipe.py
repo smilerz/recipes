@@ -744,6 +744,23 @@ def test_batch_update_leaves_a_private_recipe_of_someone_else_alone(u1_s1, u2_s1
     assert _fresh_recipe(hidden).working_time == 5
 
 
+def test_batch_update_leaves_the_keywords_and_book_of_a_private_recipe_of_someone_else_alone(u1_s1, u2_s1, space_1, keywords):
+    from cookbook.models import RecipeBookEntry
+    from cookbook.tests.factories import RecipeBookFactory
+
+    hidden = _batch_recipe(space_1, u2_s1, private=True)
+    own = _batch_recipe(space_1, u1_s1)
+    with scopes_disabled():
+        book = RecipeBookFactory(space=space_1, created_by=auth.get_user(u1_s1))
+
+    assert _batch(u1_s1, [hidden, own], keywords_add=[keywords['a'].id], book_add=book.id).status_code == 200
+
+    assert _keyword_ids(hidden) == set()
+    assert _keyword_ids(own) == {keywords['a'].id}
+    with scopes_disabled():
+        assert set(RecipeBookEntry.objects.filter(book=book).values_list('recipe_id', flat=True)) == {own.id}
+
+
 @pytest.fixture
 def keywords(space_1):
     from cookbook.tests.factories import KeywordFactory
