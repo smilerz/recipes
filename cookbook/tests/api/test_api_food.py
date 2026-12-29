@@ -1852,3 +1852,57 @@ def test_simple_listing_holds_only_the_id_and_the_names(u1_s1, space_1):
     rows = json.loads(r.content)['results']
     assert rows
     assert all(set(row) == {'id', 'name', 'plural_name'} for row in rows)
+
+
+# --- batch_update relation edits: add, remove, set and remove-all, for each relation a food has ---
+
+def _inherit_fields():
+    from cookbook.models import FoodInheritField
+    return [FoodInheritField.objects.get_or_create(field=f'f{i}', defaults={'name': f'n{i}'})[0] for i in range(3)]
+
+
+def _relation_case(name, space):
+    """(the foods to edit's relation accessor, three related objects) for one relation"""
+    if name == 'substitute':
+        return [FoodFactory(space=space) for _ in range(3)]
+    return _inherit_fields()
+
+
+def _batch(client, food_ids, **payload):
+    r = client.put(reverse('api:food-batch-update'), {'foods': food_ids, **payload}, content_type='application/json')
+    assert r.status_code == 200
+
+
+@pytest.mark.parametrize('relation', ['substitute', 'inherit_fields', 'child_inherit_fields'])
+def test_batch_update_relation_edits(u1_s1, space_1, relation):
+    with scopes_disabled():
+        x, y, z = _relation_case(relation, space_1)
+        foods = [FoodFactory(space=space_1) for _ in range(2)]
+        other = FoodFactory(space=space_1)
+        for f in foods + [other]:
+            getattr(f, relation).add(x)
+    ids = [f.id for f in foods]
+
+    def related(food):
+        with scopes_disabled():
+            return set(getattr(Food.objects.get(id=food.id), relation).values_list('id', flat=True))
+
+    _batch(u1_s1, ids, **{f'{relation}_add': [y.id]})
+    assert [related(f) for f in foods] == [{x.id, y.id}] * 2
+
+    _batch(u1_s1, ids, **{f'{relation}_remove': [x.id]})
+    assert [related(f) for f in foods] == [{y.id}] * 2
+
+    _batch(u1_s1, ids, **{f'{relation}_set': [z.id]})
+    assert [related(f) for f in foods] == [{z.id}] * 2
+
+    _batch(u1_s1, ids, **{f'{relation}_set': []})
+    assert [related(f) for f in foods] == [{z.id}] * 2, 'an empty set leaves the relation as it is'
+
+    _batch(u1_s1, ids, **{f'{relation}_remove_all': False})
+    assert [related(f) for f in foods] == [{z.id}] * 2, 'remove_all false leaves the relation as it is'
+
+    _batch(u1_s1, ids, **{f'{relation}_remove_all': True})
+    assert [related(f) for f in foods] == [set()] * 2
+
+    assert related(other) == {x.id}, 'a food that was not listed is not touched'
