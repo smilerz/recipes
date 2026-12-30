@@ -4,6 +4,7 @@ from collections import OrderedDict, defaultdict
 from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import FieldDoesNotExist
+from django.db import transaction
 from django.db.models import ProtectedError, SET_NULL, SET_DEFAULT
 from django.db.models.fields.related import ForeignObjectRel, ManyToManyRel
 from django.utils.translation import gettext_lazy as _
@@ -244,6 +245,7 @@ class NestedCreateMixin(BaseNestedModelSerializer):
     """
     Adds nested create feature
     """
+    @transaction.atomic
     def create(self, validated_data):
         relations, reverse_relations = self._extract_relations(validated_data)
 
@@ -271,6 +273,7 @@ class NestedUpdateMixin(BaseNestedModelSerializer):
             "protected relation exists")
     }
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         relations, reverse_relations = self._extract_relations(validated_data)
 

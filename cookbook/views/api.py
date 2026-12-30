@@ -408,44 +408,46 @@ class MergeMixin(ViewSetMixin):
                 isTree = False
 
             try:
-                # TODO these checks could be improved to merge existing properties and conversion in a smart way. For now it will just loose them to prevent duplicates
-                if isinstance(source, Food):
-                    source.properties.all().delete()
-                    source.properties.clear()
-                    UnitConversion.objects.filter(food=source).delete()
+                # one transaction: a failure part way undoes what was already written, the error answer below then reports a merge that did nothing
+                with transaction.atomic():
+                    # TODO these checks could be improved to merge existing properties and conversion in a smart way. For now it will just loose them to prevent duplicates
+                    if isinstance(source, Food):
+                        source.properties.all().delete()
+                        source.properties.clear()
+                        UnitConversion.objects.filter(food=source).delete()
 
-                if isinstance(source, Unit):
-                    UnitConversion.objects.filter(base_unit=source).delete()
-                    UnitConversion.objects.filter(converted_unit=source).delete()
+                    if isinstance(source, Unit):
+                        UnitConversion.objects.filter(base_unit=source).delete()
+                        UnitConversion.objects.filter(converted_unit=source).delete()
 
-                for link in [field for field in source._meta.get_fields() if issubclass(type(field), ForeignObjectRel)]:
-                    linkManager = getattr(source, link.get_accessor_name())
-                    related = linkManager.all()
-                    # link to foreign relationship could be OneToMany or ManyToMany
-                    if link.one_to_many:
-                        for r in related:
-                            setattr(r, link.field.name, target)
-                            r.save()
-                    elif link.many_to_many:
-                        for r in related:
-                            getattr(r, link.field.name).add(target)
-                            getattr(r, link.field.name).remove(source)
-                            r.save()
-                    else:
-                        # a new scenario exists and needs to be handled
-                        raise NotImplementedError
-                if isTree:
-                    if self.model.node_order_by:
-                        node_location = 'sorted-child'
-                    else:
-                        node_location = 'last-child'
+                    for link in [field for field in source._meta.get_fields() if issubclass(type(field), ForeignObjectRel)]:
+                        linkManager = getattr(source, link.get_accessor_name())
+                        related = linkManager.all()
+                        # link to foreign relationship could be OneToMany or ManyToMany
+                        if link.one_to_many:
+                            for r in related:
+                                setattr(r, link.field.name, target)
+                                r.save()
+                        elif link.many_to_many:
+                            for r in related:
+                                getattr(r, link.field.name).add(target)
+                                getattr(r, link.field.name).remove(source)
+                                r.save()
+                        else:
+                            # a new scenario exists and needs to be handled
+                            raise NotImplementedError
+                    if isTree:
+                        if self.model.node_order_by:
+                            node_location = 'sorted-child'
+                        else:
+                            node_location = 'last-child'
 
-                    children = source.get_children().exclude(id=target.id)
-                    for c in children:
-                        c.move(target, node_location)
-                content = {'msg': _(f'{source.name} was merged successfully with {target.name}')}
-                source.delete()
-                return Response(content, status=status.HTTP_200_OK)
+                        children = source.get_children().exclude(id=target.id)
+                        for c in children:
+                            c.move(target, node_location)
+                    content = {'msg': _(f'{source.name} was merged successfully with {target.name}')}
+                    source.delete()
+                    return Response(content, status=status.HTTP_200_OK)
             except Exception:
                 traceback.print_exc()
                 content = {'error': True,
@@ -1943,6 +1945,7 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     @decorators.action(detail=False, methods=['PUT'], serializer_class=FoodBatchUpdateSerializer)
+    @transaction.atomic
     def batch_update(self, request):
         serializer = self.serializer_class(data=request.data, partial=True)
 
