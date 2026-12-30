@@ -198,13 +198,18 @@ async function saveOrder(relations: SupermarketCategoryRelation[]) {
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
         sortGeneration++
-        // part of the new order may be saved: show what the server has
-        await api.apiSupermarketRetrieve({id: editingObj.value.id!})
-            .then(r => editingObjectSupermarketCategoriesRelations.value = r.categoryToSupermarket)
-            .catch(e => useMessageStore().addError(ErrorMessageType.FETCH_ERROR, e))
-        // and what was dragged while it was loading was based on the old list
-        sortGeneration++
+        // behind what is queued already (a removal), so what is read is what the server ends up with
+        sortSaves = sortSaves.then(reloadOrder)
     }
+}
+
+/** part of a new order may be saved: show what the server has */
+async function reloadOrder() {
+    await new ApiApi().apiSupermarketRetrieve({id: editingObj.value.id!})
+        .then(r => editingObjectSupermarketCategoriesRelations.value = r.categoryToSupermarket)
+        .catch(e => useMessageStore().addError(ErrorMessageType.FETCH_ERROR, e))
+    // and what was dragged while it was loading was based on the old list
+    sortGeneration++
 }
 
 /**
