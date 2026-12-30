@@ -16,7 +16,7 @@ from cookbook.helper.permission_helper import invalidate_household_cache
 from cookbook.models import Food, Ingredient, InventoryEntry, Property, PropertyType, Recipe, ShoppingListEntry, Step, Household, Unit, UserSpace, UserFile
 from cookbook.serializer import FoodSerializer
 from cookbook.tests.conftest import _forget_household_cache, _stock_food, _stock_food_other_household
-from cookbook.tests.factories import (FoodFactory, IngredientFactory, InventoryEntryFactory,
+from cookbook.tests.factories import (FoodFactory, HouseholdFactory, IngredientFactory, InventoryEntryFactory,
                                       InventoryLocationFactory, RecipeFactory,
                                       ShoppingListEntryFactory,
                                       SupermarketCategoryFactory)
@@ -2105,3 +2105,22 @@ def test_merge_through_the_api_carries_the_pantry_fields_to_a_target_that_has_no
         full_target.refresh_from_db()
     assert (empty_target.shelf_life_days, empty_target.shopping_amount) == (14, Decimal('3'))
     assert (full_target.shelf_life_days, full_target.shopping_amount) == (5, Decimal('2'))
+
+
+def test_filtering_by_a_location_of_another_household_finds_no_food(u1_s1, space_1):
+    with scopes_disabled():
+        mine = FoodFactory(space=space_1)
+        theirs = FoodFactory(space=space_1)
+        household = Household.objects.create(name='mine', space=space_1)
+        UserSpace.objects.filter(user=auth.get_user(u1_s1), space=space_1).update(household=household)
+        my_location = InventoryLocationFactory(space=space_1, household=household)
+        other_location = InventoryLocationFactory(space=space_1, household=HouseholdFactory(space=space_1))
+        InventoryEntryFactory(space=space_1, food=mine, inventory_location=my_location, amount=1)
+        InventoryEntryFactory(space=space_1, food=theirs, inventory_location=other_location, amount=1)
+    _forget_household_cache()
+
+    own = json.loads(u1_s1.get(reverse(LIST_URL), {'inventory_location': my_location.id}).content)['results']
+    foreign = json.loads(u1_s1.get(reverse(LIST_URL), {'inventory_location': other_location.id}).content)['results']
+
+    assert [f['id'] for f in own] == [mine.id]
+    assert foreign == []
