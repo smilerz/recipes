@@ -118,7 +118,7 @@ initialize(props, {
 function addRecipeToBook() {
     let api = new ApiApi()
 
-    if (Object.keys(selectedRecipe.value).length > 0) {
+    if (selectedRecipe.value?.id != undefined) {
         let duplicateFound = false
 
         recipeBookEntries.value.forEach(rBE => {
