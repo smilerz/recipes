@@ -892,6 +892,11 @@ class Food(ExportModelOperationsMixin('food'), TreeModel, PermissionModelMixin):
 
         self.properties.all().delete()
         self.properties.clear()
+        # the children go under the target, as in the API merge; deleting the source would otherwise delete its whole subtree with their ingredients, lots and entries
+        node_location = 'sorted-child' if self.node_order_by else 'last-child'
+        for child in self.get_children().exclude(id=target.id):
+            child.move(target, node_location)
+        self.refresh_from_db()  # the moves changed the tree columns of the source
         Ingredient.objects.filter(food=self).update(food=target)
         ShoppingListEntry.objects.filter(food=self).update(food=target)
         # reassign inventory lots before delete — InventoryEntry.food is CASCADE, so the source's
