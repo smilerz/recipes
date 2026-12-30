@@ -1576,7 +1576,7 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
 
         inventory_location = self.request.query_params.get('inventory_location', None)
         if inventory_location is not None:
-            qs = filter_by_int(qs, inventory_location, lambda number: qs.filter(inventoryentry__inventory_location_id=number, inventoryentry__amount__gt=0).distinct(), when_invalid='none')
+            qs = filter_by_int(qs, inventory_location, lambda number: qs.filter(inventoryentry__inventory_location_id=number, inventoryentry__amount__gt=0, inventoryentry__inventory_location__household=self._household).distinct(), when_invalid='none')
 
         qs = self._apply_tristate(qs, 'expired', Q(has_expired_status=True), Q(has_expired_status=False))
 
