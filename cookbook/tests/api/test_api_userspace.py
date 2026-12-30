@@ -94,28 +94,19 @@ def test_add(arg, request, u1_s1, space_1):
         assert UserSpace.objects.count() == userspaces_before
 
 
-def test_delete_user(u1_s1, u2_s1, u1_s2, a1_s1, space_1):
+@pytest.mark.parametrize("deleter", ['u1_s1', 'a1_s1'])
+def test_a_userspace_is_deleted_by_its_own_user_and_by_a_space_admin_but_not_by_others(deleter, request, u1_s1, u2_s1, u1_s2, a1_s1, space_1):
+    """A member may leave the space and a space admin may remove a member; another member of the same space or a member of another space may not (404), and nothing changes."""
     space_1.created_by = auth.get_user(a1_s1)
     space_1.save()
-
     userspace_id = auth.get_user(u1_s1).userspace_set.first().id
+
     assert u2_s1.delete(reverse(DETAIL_URL, args={userspace_id})).status_code == 404
     assert u1_s2.delete(reverse(DETAIL_URL, args={userspace_id})).status_code == 404
     with scopes_disabled():
         assert UserSpace.objects.filter(id=userspace_id).exists()
 
-    assert u1_s1.delete(reverse(DETAIL_URL, args={userspace_id})).status_code == 204
-    with scopes_disabled():
-        assert not UserSpace.objects.filter(id=userspace_id).exists()
-
-
-def test_delete_admin(u1_s1, u2_s1, u1_s2, a1_s1, space_1):
-    space_1.created_by = auth.get_user(a1_s1)
-    space_1.save()
-
-    userspace_id = auth.get_user(u1_s1).userspace_set.first().id
-    r = a1_s1.delete(reverse(DETAIL_URL, args={userspace_id}))
-    assert r.status_code == 204
+    assert request.getfixturevalue(deleter).delete(reverse(DETAIL_URL, args={userspace_id})).status_code == 204
     with scopes_disabled():
         assert not UserSpace.objects.filter(id=userspace_id).exists()
 
