@@ -171,22 +171,34 @@ function onCategoryRemoved(evt: any) {
     }
 }
 
-function sortCategoryRelations(startIndex: number = 0) {
-    const api = new ApiApi()
+// one save after another, also across two drags
+let sortSaves: Promise<void> = Promise.resolve()
 
-    if (!preventSort.value) {
-        editingObjectSupermarketCategoriesRelations.value.forEach((sc, index) => {
-            if (index >= startIndex) {
-                if (index == 0) {
-                    sc.order = 0
-                } else {
-                    sc.order = editingObjectSupermarketCategoriesRelations.value[index - 1].order! + 1
-                }
-                api.apiSupermarketCategoryRelationUpdate({id: sc.id!, supermarketCategoryRelation: sc}).catch((err: any) => {
-                    useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-                })
-            }
-        })
+function sortCategoryRelations(startIndex: number = 0) {
+    if (preventSort.value) return
+
+    const changed: SupermarketCategoryRelation[] = []
+    editingObjectSupermarketCategoriesRelations.value.forEach((sc, index) => {
+        if (index >= startIndex) {
+            sc.order = index == 0 ? 0 : editingObjectSupermarketCategoriesRelations.value[index - 1].order! + 1
+            changed.push({...sc})
+        }
+    })
+    sortSaves = sortSaves.then(() => saveOrder(changed))
+}
+
+async function saveOrder(relations: SupermarketCategoryRelation[]) {
+    const api = new ApiApi()
+    try {
+        for (const sc of relations) {
+            await api.apiSupermarketCategoryRelationUpdate({id: sc.id!, supermarketCategoryRelation: sc})
+        }
+    } catch (err) {
+        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
+        // part of the new order may be saved: show what the server has
+        await api.apiSupermarketRetrieve({id: editingObj.value.id!})
+            .then(r => editingObjectSupermarketCategoriesRelations.value = r.categoryToSupermarket)
+            .catch(e => useMessageStore().addError(ErrorMessageType.FETCH_ERROR, e))
     }
 }
 
