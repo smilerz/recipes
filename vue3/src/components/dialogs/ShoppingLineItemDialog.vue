@@ -200,8 +200,9 @@ function deleteAllEntries() {
     })
 }
 
-// entries with a save on its way, so quick clicks do not send saves that overtake each other
-const savingAmounts = new Set<number>()
+// by entry id, the newest amount asked for; an entry is in here while a save of it is on its way, so quick clicks do not send saves that
+// overtake each other. By id, because a sync can replace the entry object meanwhile
+const wantedAmounts = new Map<number, number>()
 
 /**
  * update the amount for the given shopping list entry in the database
@@ -210,22 +211,23 @@ const savingAmounts = new Set<number>()
  */
 async function updateEntryAmount(entry: ShoppingListEntry) {
     const id = entry.id!
-    if (savingAmounts.has(id)) return
-    savingAmounts.add(id)
+    const busy = wantedAmounts.has(id)
+    wantedAmounts.set(id, entry.amount)
+    if (busy) return
     const api = new ApiApi()
 
     try {
         let sent: number
         do {
-            sent = entry.amount
+            sent = wantedAmounts.get(id)!
             await api.apiShoppingListEntryPartialUpdate({id, patchedShoppingListEntry: {amount: sent} as PatchedShoppingListEntry})
-        } while (entry.amount !== sent)
+        } while (wantedAmounts.get(id) !== sent)
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
         // show what the server has, not the change that was not saved
         await api.apiShoppingListEntryRetrieve({id}).then(r => entry.amount = r.amount).catch(() => {})
     } finally {
-        savingAmounts.delete(id)
+        wantedAmounts.delete(id)
     }
 }
 
