@@ -1806,57 +1806,58 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
                 status=response.status_code,
                 json_dumps_params={'indent': 4})
 
-        food.properties_food_amount = 100
-
-        standard_unit = Unit.objects.filter(base_unit__iexact='g', space=self.request.space).first()
-        if not standard_unit:
-            standard_unit = Unit.objects.filter(name__iexact='g', space=self.request.space).first()
-            if not standard_unit:
-                standard_unit = Unit.objects.create(name='g', base_unit='g', space=self.request.space)
-            else:
-                standard_unit.base_unit = 'g'
-                standard_unit.save()
-
-        food.properties_food_unit = standard_unit
-        food.save()
-
         try:
-            data = json.loads(response.content)
+            # one transaction: data that cannot be read leaves the food and its properties as they were
+            with transaction.atomic():
+                food.properties_food_amount = 100
 
-            food_property_list = []
+                standard_unit = Unit.objects.filter(base_unit__iexact='g', space=self.request.space).first()
+                if not standard_unit:
+                    standard_unit = Unit.objects.filter(name__iexact='g', space=self.request.space).first()
+                    if not standard_unit:
+                        standard_unit = Unit.objects.create(name='g', base_unit='g', space=self.request.space)
+                    else:
+                        standard_unit.base_unit = 'g'
+                        standard_unit.save()
 
-            # delete all properties where the property type has a fdc_id as these should be overridden
-            for fp in food.properties.all():
-                if fp.property_type.fdc_id:
-                    fp.delete()
+                food.properties_food_unit = standard_unit
+                food.save()
+                data = json.loads(response.content)
 
-            for pt in PropertyType.objects.filter(space=request.space, fdc_id__gte=0).all():
-                if pt.fdc_id:
-                    property_found = False
-                    for fn in data['foodNutrients']:
-                        if fn['nutrient']['id'] == pt.fdc_id:
-                            property_found = True
+                food_property_list = []
+
+                # delete all properties where the property type has a fdc_id as these should be overridden
+                for fp in food.properties.all():
+                    if fp.property_type.fdc_id:
+                        fp.delete()
+
+                for pt in PropertyType.objects.filter(space=request.space, fdc_id__gte=0).all():
+                    if pt.fdc_id:
+                        property_found = False
+                        for fn in data['foodNutrients']:
+                            if fn['nutrient']['id'] == pt.fdc_id:
+                                property_found = True
+                                food_property_list.append(
+                                    Property(property_type_id=pt.id,
+                                             property_amount=max(0, round(fn.get('amount') or 0, 2)),
+                                             # sometimes FDC might return negative values which make no sense, set to 0
+                                             space=self.request.space,
+                                             ))
+                        if not property_found:
                             food_property_list.append(
-                                Property(property_type_id=pt.id,
-                                         property_amount=max(0, round(fn['amount'], 2)),
-                                         # sometimes FDC might return negative values which make no sense, set to 0
+                                Property(property_type_id=pt.id, property_amount=0,
+                                         # if field not in FDC data the food does not have that property
                                          space=self.request.space,
                                          ))
-                    if not property_found:
-                        food_property_list.append(
-                            Property(property_type_id=pt.id, property_amount=0,
-                                     # if field not in FDC data the food does not have that property
-                                     space=self.request.space,
-                                     ))
 
-            properties = Property.objects.bulk_create(food_property_list, unique_fields=('space', 'property_type',))
+                properties = Property.objects.bulk_create(food_property_list, unique_fields=('space', 'property_type',))
 
-            property_food_relation_list = []
-            for p in properties:
-                property_food_relation_list.append(Food.properties.through(food_id=food.id, property_id=p.pk))
+                property_food_relation_list = []
+                for p in properties:
+                    property_food_relation_list.append(Food.properties.through(food_id=food.id, property_id=p.pk))
 
-            FoodProperty.objects.bulk_create(property_food_relation_list, ignore_conflicts=True,
-                                             unique_fields=('food_id', 'property_id',))
+                FoodProperty.objects.bulk_create(property_food_relation_list, ignore_conflicts=True,
+                                                 unique_fields=('food_id', 'property_id',))
 
             return self.retrieve(request, pk)
         except Exception:
