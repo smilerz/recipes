@@ -1906,3 +1906,116 @@ def test_batch_update_relation_edits(u1_s1, space_1, relation):
     assert [related(f) for f in foods] == [set()] * 2
 
     assert related(other) == {x.id}, 'a food that was not listed is not touched'
+
+
+def test_merge_into_carries_the_pantry_fields_to_a_target_that_has_none_and_never_overwrites_one_it_has(space_1):
+    with scopes_disabled():
+        cup, litre = Unit.objects.create(name='merge cup', space=space_1), Unit.objects.create(name='merge litre', space=space_1)
+        source = FoodFactory(space=space_1, shelf_life_days=9, shopping_amount=Decimal('2'), preferred_unit=cup, preferred_shopping_unit=cup)
+        empty_target = FoodFactory(space=space_1, shelf_life_days=None, shopping_amount=None, preferred_unit=None, preferred_shopping_unit=None)
+        other_source = FoodFactory(space=space_1, shelf_life_days=9, shopping_amount=Decimal('2'), preferred_unit=cup, preferred_shopping_unit=cup)
+        full_target = FoodFactory(space=space_1, shelf_life_days=3, shopping_amount=Decimal('5'), preferred_unit=litre, preferred_shopping_unit=litre)
+
+        source.merge_into(empty_target)
+        other_source.merge_into(full_target)
+
+        empty_target.refresh_from_db()
+        full_target.refresh_from_db()
+        assert (empty_target.shelf_life_days, empty_target.shopping_amount, empty_target.preferred_unit_id, empty_target.preferred_shopping_unit_id) == (9, Decimal('2'), cup.id, cup.id)
+        assert (full_target.shelf_life_days, full_target.shopping_amount, full_target.preferred_unit_id, full_target.preferred_shopping_unit_id) == (3, Decimal('5'), litre.id, litre.id)
+
+
+def test_merge_drops_the_properties_and_unit_conversions_of_the_merged_food_but_not_of_the_target(u1_s1, space_1):
+    from cookbook.models import UnitConversion
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        gram, kilo = Unit.objects.create(name='merge gram', space=space_1), Unit.objects.create(name='merge kilo', space=space_1)
+        source, target = FoodFactory(space=space_1), FoodFactory(space=space_1)
+        property_type = PropertyType.objects.create(name='merge fat', space=space_1)
+        source.properties.add(Property.objects.create(property_type=property_type, property_amount=3, space=space_1))
+        kept_property = Property.objects.create(property_type=property_type, property_amount=7, space=space_1)
+        target.properties.add(kept_property)
+        UnitConversion.objects.create(food=source, base_unit=gram, base_amount=1000, converted_unit=kilo, converted_amount=1, space=space_1, created_by=user)
+        kept_conversion = UnitConversion.objects.create(food=target, base_unit=gram, base_amount=500, converted_unit=kilo, converted_amount=1, space=space_1, created_by=user)
+
+    assert u1_s1.put(reverse(MERGE_URL, args=[source.id, target.id])).status_code == 200
+
+    with scopes_disabled():
+        assert list(Property.objects.filter(space=space_1).values_list('id', flat=True)) == [kept_property.id]
+        assert list(UnitConversion.objects.filter(space=space_1).values_list('id', flat=True)) == [kept_conversion.id]
+        assert list(target.properties.values_list('id', flat=True)) == [kept_property.id]
+
+
+def test_batch_update_category_leaves_a_food_of_another_space_alone(u1_s1, space_1, space_2):
+    from cookbook.models import SupermarketCategory
+    with scopes_disabled():
+        category = SupermarketCategory.objects.create(name='batch aisle', space=space_1)
+        mine = FoodFactory(space=space_1)
+        theirs = FoodFactory(space=space_2)
+
+    assert _batch_put(u1_s1, foods=[mine.id, theirs.id], category=category.id).status_code == 200
+
+    with scopes_disabled():
+        mine.refresh_from_db()
+        theirs.refresh_from_db()
+        assert mine.supermarket_category_id == category.id
+        assert theirs.supermarket_category_id is None
+
+
+def test_marking_a_food_not_on_hand_logs_the_removal_of_its_lots(obj_1, u1_s1, space_1):
+    from cookbook.models import InventoryLog
+    with scopes_disabled():
+        household = Household.objects.create(name='removal log', space=space_1)
+        UserSpace.objects.filter(user=auth.get_user(u1_s1), space=space_1).update(household=household)
+    _forget_household_cache()
+    assert u1_s1.patch(reverse(DETAIL_URL, args={obj_1.id}), {'food_onhand': True}, content_type='application/json').status_code == 200
+    with scopes_disabled():
+        lot = InventoryEntry.objects.get(food=obj_1, inventory_location__household=household, amount__gt=0)
+
+    assert u1_s1.patch(reverse(DETAIL_URL, args={obj_1.id}), {'food_onhand': False}, content_type='application/json').status_code == 200
+
+    with scopes_disabled():
+        log = InventoryLog.objects.get(entry=lot, booking_type=InventoryLog.B_REMOVE)
+        assert (log.old_amount, log.new_amount) == (lot.amount, 0)
+
+
+def test_the_inventory_location_filter_lists_the_foods_stocked_in_that_location_only(u1_s1, space_1):
+    with scopes_disabled():
+        household = Household.objects.create(name='filter household', space=space_1)
+        UserSpace.objects.filter(user=auth.get_user(u1_s1), space=space_1).update(household=household)
+        shelf, freezer = InventoryLocationFactory(space=space_1, household=household), InventoryLocationFactory(space=space_1, household=household)
+        on_shelf, in_freezer, empty_lot = FoodFactory(space=space_1), FoodFactory(space=space_1), FoodFactory(space=space_1)
+        InventoryEntryFactory(space=space_1, food=on_shelf, inventory_location=shelf, amount=1)
+        InventoryEntryFactory(space=space_1, food=in_freezer, inventory_location=freezer, amount=1)
+        InventoryEntryFactory(space=space_1, food=empty_lot, inventory_location=shelf, amount=0)
+    _forget_household_cache()
+
+    r = u1_s1.get(reverse(LIST_URL), {'inventory_location': shelf.id})
+
+    assert [f['id'] for f in json.loads(r.content)['results']] == [on_shelf.id]
+
+
+def test_moving_a_food_applies_the_inheritance_its_new_parent_hands_to_children(space_1):
+    from cookbook.models import FoodInheritField
+    with scopes_disabled():
+        field = FoodInheritField.objects.exclude(field__in=['diet', 'substitute']).first() or FoodInheritField.objects.create(name='Ignore shopping', field='ignore_shopping')
+        parent = FoodFactory(space=space_1)
+        parent.child_inherit_fields.set([field])
+        child = FoodFactory(space=space_1)
+        assert list(child.inherit_fields.all()) == []
+
+        child.move(parent, 'sorted-child' if Food.node_order_by else 'last-child')
+
+        assert list(Food.objects.get(pk=child.pk).inherit_fields.all()) == [field]
+
+
+def test_a_food_is_created_with_its_properties(u1_s1, space_1):
+    with scopes_disabled():
+        property_type = PropertyType.objects.create(name='create fat', space=space_1)
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'created with properties', 'properties': [{'property_type': {'id': property_type.id, 'name': property_type.name}, 'property_amount': 12.5}]}, content_type='application/json')
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        food = Food.objects.get(space=space_1, name='created with properties')
+        assert [(p.property_type_id, p.property_amount) for p in food.properties.all()] == [(property_type.id, Decimal('12.5'))]
