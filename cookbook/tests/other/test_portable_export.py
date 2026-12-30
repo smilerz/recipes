@@ -176,3 +176,50 @@ def test_export_is_scoped_to_space(space_1, space_2):
 
     names = {f['name'] for f in export['content']['foods']}
     assert names == {'InSpace1'}
+
+
+@pytest.mark.django_db
+def test_export_for_a_user_has_only_the_books_that_user_owns_or_is_shared(space_1, u1_s1, u2_s1):
+    from django.contrib import auth
+    user1, user2 = auth.get_user(u1_s1), auth.get_user(u2_s1)
+    with scopes_disabled():
+        RecipeBookFactory(space=space_1, name='Mine', created_by=user1)
+        RecipeBookFactory(space=space_1, name='Theirs', created_by=user2)
+        shared = RecipeBookFactory(space=space_1, name='Shared with me', created_by=user2)
+        shared.shared.add(user1)
+
+        names = [b['name'] for b in build_portable_export(space_1, user=user1)['content']['books']]
+        everything = [b['name'] for b in build_portable_export(space_1)['content']['books']]
+
+    assert names == ['Mine', 'Shared with me']
+    assert everything == ['Mine', 'Shared with me', 'Theirs']
+
+
+@pytest.mark.django_db
+def test_export_for_a_user_leaves_out_the_private_recipes_that_user_may_not_see(space_1, u1_s1, u2_s1):
+    from django.contrib import auth
+    user1, user2 = auth.get_user(u1_s1), auth.get_user(u2_s1)
+    with scopes_disabled():
+        book = RecipeBookFactory(space=space_1, name='Mixed', created_by=user1)
+        visible = RecipeFactory(space=space_1, name='Open recipe', created_by=user2, private=False)
+        hidden = RecipeFactory(space=space_1, name='Private recipe', created_by=user2, private=True)
+        RecipeBookEntry.objects.create(book=book, recipe=visible)
+        RecipeBookEntry.objects.create(book=book, recipe=hidden)
+
+        for_user = build_portable_export(space_1, user=user1)['content']['books'][0]['entries']
+        for_code = build_portable_export(space_1)['content']['books'][0]['entries']
+
+    assert for_user == ['Open recipe']
+    assert sorted(for_code) == ['Open recipe', 'Private recipe']
+
+
+@pytest.mark.django_db
+def test_export_can_leave_out_foods_keywords_and_books(space_1):
+    with scopes_disabled():
+        FoodFactory(space=space_1)
+        KeywordFactory(space=space_1)
+        RecipeBookFactory(space=space_1)
+
+        content = build_portable_export(space_1, include_foods=False, include_keywords=False, include_books=False)['content']
+
+    assert (content['foods'], content['keywords'], content['books']) == ([], [], [])
