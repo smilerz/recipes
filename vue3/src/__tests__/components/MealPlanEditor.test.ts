@@ -624,6 +624,18 @@ describe('MealPlanEditor', () => {
     })
 
     describe('ensurePlanSaved', () => {
+        // the Shopping tab went on to add its lists, leaving out what belonged to the entry that was not made
+        it('returns nothing when a prep entry could not be made, keeping the ones that were', async () => {
+            prepCommit.mockRejectedValue(Object.assign(new Error('boom'), {touched: [makeMealPlan({id: 901})]}))
+            const w = mountEditor(makeMealPlan({id: 17, shopping: false}))
+            await flushPromises()
+
+            const result = await (w.vm as any).ensurePlanSaved()
+
+            expect(result).toBeUndefined()
+            expect(useMealPlanStore().plans.has(901)).toBe(true)
+        })
+
         it('returns the existing plan as-is without saving', async () => {
             const item = makeMealPlan({id: 17, shopping: false})
             const w = mountEditor(item)

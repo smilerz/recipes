@@ -704,3 +704,26 @@ describe('useHierarchyTree loads asked for twice at once', () => {
         expect(t.flatTree.value.map(n => n.id)).toEqual([1, 2])
     })
 })
+
+describe('useHierarchyTree reload while an older load is on its way', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        mockList.mockReset()
+    })
+
+    // a move or merge drops the cache; the load from before it must neither be reused nor written
+    it('asks again and keeps the newer answer', async () => {
+        let finishOld: () => void = () => {}
+        mockList.mockImplementationOnce(() => new Promise(resolve => finishOld = () => resolve({results: [makeItem(1, 'old', null)], next: null})))
+            .mockResolvedValue({results: [makeItem(2, 'new', null)], next: null})
+        const t = useHierarchyTree({model: computed(() => mockGenericModel as any), editingItem: computed(() => ({}) as any)})
+        const old = t.loadChildren(null)
+
+        t.invalidateParent(null)
+        await t.loadChildren(null)
+        finishOld()
+        await old
+
+        expect(t.flatTree.value.map(n => n.id)).toEqual([2])
+    })
+})

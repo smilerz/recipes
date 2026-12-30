@@ -103,3 +103,23 @@ describe('SupermarketEditor category order', () => {
         wrapper.unmount()
     })
 })
+
+describe('SupermarketEditor category order, dragged again while saving', () => {
+    it('does not send the later order after a failed save', async () => {
+        resetApiMock()
+        const relation = (id: number, order: number) => ({id, supermarket: 1, category: {id, name: `Category ${id}`}, order})
+        ;(apiMock as any).apiSupermarketCategoryList = vi.fn().mockResolvedValue({count: 0, results: []})
+        apiMock.apiSupermarketCategoryRelationUpdate = vi.fn().mockRejectedValue(new Error('boom'))
+        apiMock.apiSupermarketRetrieve = vi.fn().mockResolvedValue({id: 1, name: 'Thing', categoryToSupermarket: []})
+        const wrapper = await mountInDialog(SupermarketEditor)
+        await flushPromises()
+        ;(wrapper.vm as any).editingObjectSupermarketCategoriesRelations = [relation(1, 0), relation(2, 1)]
+
+        ;(wrapper.vm as any).sortCategoryRelations()
+        ;(wrapper.vm as any).sortCategoryRelations()
+        await flushPromises()
+
+        expect(apiMock.apiSupermarketCategoryRelationUpdate).toHaveBeenCalledTimes(1)
+        wrapper.unmount()
+    })
+})

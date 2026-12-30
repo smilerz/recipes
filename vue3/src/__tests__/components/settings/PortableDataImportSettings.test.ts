@@ -155,3 +155,32 @@ describe('PortableDataImportSettings guards', () => {
         expect(wrapper.text()).toContain('PortableDataImportFileTooLarge')
     })
 })
+
+describe('PortableDataImportSettings after another merge policy', () => {
+    beforeEach(() => resetApiMock())
+
+    it('can import again', async () => {
+        const analysis = {
+            foods: {new: ['Carrot'], matching: [], possible_match: []},
+            keywords: {new: [], matching: [], possible_match: []},
+            books: {new: [], matching: [], possible_match: []},
+            warnings: [],
+        }
+        const applied = {foods: {created: 1, merged: 0}, keywords: {created: 0, merged: 0}, books: {created: 0, merged: 0}, warnings: []}
+        apiMock.apiImportPortableDataCreate.mockImplementation(async ({portableDataImportRequest}: any) => portableDataImportRequest.mode === 'apply' ? applied : analysis)
+        const wrapper = mountSettings()
+        await selectFile(wrapper, makeFile(ENVELOPE))
+        await wrapper.find('[data-test="portable-import-continue"]').trigger('click')
+        await wrapper.find('[data-test="portable-import-commit"]').trigger('click')
+        await flushPromises()
+
+        const policy = wrapper.findComponent('[data-test="portable-import-merge-policy"]') as any
+        await policy.vm.$emit('update:modelValue', 'overwrite')
+        await flushPromises()
+        await wrapper.find('[data-test="portable-import-commit"]').trigger('click')
+        await flushPromises()
+
+        const applies = apiMock.apiImportPortableDataCreate.mock.calls.filter((c: any[]) => c[0].portableDataImportRequest.mode === 'apply')
+        expect(applies.map((c: any[]) => c[0].portableDataImportRequest.mergePolicy)).toEqual(['fill_gaps', 'overwrite'])
+    })
+})

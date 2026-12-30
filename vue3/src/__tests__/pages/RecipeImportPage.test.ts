@@ -485,3 +485,44 @@ describe('RecipeImportPage shared text', () => {
         expect(fromSourceMock).toHaveBeenCalledWith({recipeFromSource: {url: 'https://example.com/soup'}})
     })
 })
+
+describe('RecipeImportPage rejected app import', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        doAppImportMock.mockReset().mockResolvedValue(undefined)
+    })
+
+    it('keeps the chosen files and stays on the file step', async () => {
+        const {wrapper} = mountPage()
+        const file = new File(['x'], 'recipes.zip')
+        ;(wrapper.vm as any).appImportFiles = [file]
+        ;(wrapper.vm as any).stepper = 'file'
+
+        ;(wrapper.vm as any).appImport()
+        await flushPromises()
+
+        expect((wrapper.vm as any).appImportFiles).toHaveLength(1)
+        expect((wrapper.vm as any).stepper).toBe('file')
+        expect(addErrorMock).toHaveBeenCalled()
+    })
+})
+
+describe('RecipeImportPage shared text, edge cases', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        fromSourceMock.mockReset().mockReturnValue(new Promise(() => {}))
+    })
+    afterEach(() => window.history.replaceState(null, '', '/'))
+
+    it.each([
+        ['Try https://example.com/soup.', 'https://example.com/soup'],
+        ['(see https://example.com/soup)', 'https://example.com/soup'],
+        ['example.com/soup', 'example.com/soup'],
+    ])('loads %s as %s', async (text, url) => {
+        window.history.replaceState(null, '', '/?text=' + encodeURIComponent(text))
+        mountPage()
+        await flushPromises()
+
+        expect(fromSourceMock).toHaveBeenCalledWith({recipeFromSource: {url}})
+    })
+})

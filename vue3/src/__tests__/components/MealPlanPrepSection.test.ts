@@ -188,7 +188,7 @@ describe('MealPlanPrepSection', () => {
         apiMock.apiMealPlanCreate.mockImplementationOnce(({mealPlan}: any) => Promise.resolve({...mealPlan, id: 901}))
             .mockImplementationOnce(() => Promise.reject(new Error('boom')))
 
-        await (wrapper.vm as any).commit()
+        await expect((wrapper.vm as any).commit()).rejects.toMatchObject({touched: [{id: 901}]})
         await (wrapper.vm as any).commit()
 
         expect(addError).toHaveBeenCalled()

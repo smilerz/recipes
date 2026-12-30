@@ -188,3 +188,28 @@ describe('ShoppingLineItemDialog - quick amount clicks', () => {
         w.unmount()
     })
 })
+
+describe('ShoppingLineItemDialog - entry replaced by a sync during a save', () => {
+    beforeEach(() => resetApiMock())
+
+    it('still saves the newest amount', async () => {
+        let finishFirst: () => void = () => {}
+        apiMock.apiShoppingListEntryPartialUpdate = vi.fn()
+            .mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve({})))
+            .mockResolvedValue({})
+        const entry = (amount: number) => reactive(makeShoppingListEntry({id: 1, amount, ingredient: undefined}))
+        const w = mountDialog([entry(4)])
+        await flushPromises()
+        const double = () => w.findComponent(ScalableNumberInput).find('[data-test="scale-double"]').trigger('click')
+        await double()
+
+        await w.setProps({shoppingListFood: {food: {id: 1, name: 'saffron bitters'}, entries: new Map([[1, entry(10)]])} as any})
+        await double()
+        finishFirst()
+        await flushPromises()
+
+        const sent = apiMock.apiShoppingListEntryPartialUpdate.mock.calls.map((c: any[]) => c[0].patchedShoppingListEntry.amount)
+        expect(sent).toEqual([8, 20])
+        w.unmount()
+    })
+})
