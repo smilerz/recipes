@@ -447,6 +447,23 @@ def test_merge_inventory_entries(obj_tree_1, space_1):
         assert entry.food_id == obj_tree_1.id
 
 
+def test_merge_into_moves_the_children_of_the_source_to_the_target_and_keeps_their_data(space_1):
+    with scope(space=space_1):
+        target, source, child, grandchild = FoodFactory.create_batch(4, space=space_1)
+        child.move(source, 'last-child')
+        grandchild.move(Food.objects.get(id=child.id), 'last-child')
+        ingredient = IngredientFactory(food=Food.objects.get(id=child.id), space=space_1)
+
+        Food.objects.get(id=source.id).merge_into(Food.objects.get(id=target.id))
+
+        assert not Food.objects.filter(id=source.id).exists()
+        assert [f.id for f in Food.objects.get(id=target.id).get_children()] == [child.id]
+        assert [f.id for f in Food.objects.get(id=child.id).get_children()] == [grandchild.id]
+        ingredient.refresh_from_db()
+        assert ingredient.food_id == child.id
+        assert Food.find_problems() == ([], [], [], [], [])
+
+
 def test_merge_copies_pantry_fields_when_empty(obj_tree_1, space_1):
     """merge_into carries shelf_life_days/shopping_amount to the target when the target has none."""
     with scope(space=space_1):
