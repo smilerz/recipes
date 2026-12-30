@@ -1142,3 +1142,63 @@ def test_auto_plan_sets_meal_type_time_on_each_meal_plan(space_1, u1_s1):
     assert len(plans) == 2
     for plan in plans:
         assert timezone.localtime(plan.from_date).time() == time(18, 0)
+
+
+@pytest.mark.parametrize("client_name", ['g1_s1', 'u2_s1', 'u1_s1'])
+def test_a_meal_plan_does_not_rewrite_the_meal_type_it_names(client_name, request, recipe_1_s1, meal_type):
+    """The meal type of a meal plan is picked by its id; the other fields sent with it are not written to the meal type (R2-PLAN-1)."""
+    c = request.getfixturevalue(client_name)
+    before = (meal_type.name, meal_type.order, meal_type.color)
+
+    r = c.post(reverse(LIST_URL), {
+        'recipe': {'id': recipe_1_s1.id, 'name': recipe_1_s1.name, 'keywords': []},
+        'meal_type': {'id': meal_type.id, 'name': 'renamed by a meal plan', 'order': before[1] + 7, 'color': '#123456'},
+        'from_date': timezone.localtime(timezone.now()).strftime("%Y-%m-%d"),
+        'to_date': timezone.localtime(timezone.now()).strftime("%Y-%m-%d"),
+        'servings': 1,
+        'title': 'plan',
+        'shared': [],
+    }, content_type='application/json')
+
+    assert r.status_code == 201
+    assert json.loads(r.content)['meal_type']['id'] == meal_type.id
+    meal_type.refresh_from_db()
+    assert (meal_type.name, meal_type.order, meal_type.color) == before
+
+
+def _plan_body(recipe, meal_type_payload):
+    today = timezone.localtime(timezone.now()).strftime("%Y-%m-%d")
+    return {'recipe': {'id': recipe.id, 'name': recipe.name, 'keywords': []}, 'meal_type': meal_type_payload,
+            'from_date': today, 'to_date': today, 'servings': 1, 'title': 'plan', 'shared': []}
+
+
+@pytest.mark.parametrize("payload", [{'name': 'a brand new type'}, {'id': 987654, 'name': 'no such type'}])
+def test_a_meal_plan_needs_an_existing_meal_type(payload, u1_s1, recipe_1_s1, space_1):
+    r = u1_s1.post(reverse(LIST_URL), _plan_body(recipe_1_s1, payload), content_type='application/json')
+
+    assert r.status_code == 400
+    assert 'meal_type' in json.loads(r.content)
+    with scopes_disabled():
+        assert not MealType.objects.filter(space=space_1, name=payload['name']).exists()
+        assert not MealPlan.objects.filter(space=space_1, title='plan').exists()
+
+
+def test_a_meal_plan_cannot_name_a_meal_type_of_another_space(u1_s1, recipe_1_s1, space_2, u1_s2):
+    with scopes_disabled():
+        foreign = MealType.objects.create(name='theirs', space=space_2, created_by=auth.get_user(u1_s2))
+
+    r = u1_s1.post(reverse(LIST_URL), _plan_body(recipe_1_s1, {'id': foreign.id, 'name': foreign.name}), content_type='application/json')
+
+    assert r.status_code == 400
+    assert 'meal_type' in json.loads(r.content)
+
+
+def test_a_meal_plan_can_be_moved_to_another_existing_meal_type(u1_s1, obj_1, space_1):
+    with scopes_disabled():
+        other = MealType.objects.create(name='other', space=space_1, created_by=obj_1.created_by)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args={obj_1.id}), {'meal_type': {'id': other.id, 'name': 'other'}}, content_type='application/json')
+
+    assert r.status_code == 200
+    obj_1.refresh_from_db()
+    assert obj_1.meal_type_id == other.id
