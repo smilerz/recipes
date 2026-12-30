@@ -6,12 +6,13 @@ import json
 from datetime import timedelta
 
 import pytest
+from django.contrib import auth
 from django.urls import reverse
 from django.utils import timezone
 from django_scopes import scopes_disabled
 
-from cookbook.models import InventoryLog
-from cookbook.tests.factories import FoodFactory, InventoryEntryFactory
+from cookbook.models import Household, InventoryLog, UserSpace
+from cookbook.tests.factories import FoodFactory, InventoryEntryFactory, InventoryLocationFactory
 
 LIST_URL = 'api:inventorylog-list'
 DETAIL_URL = 'api:inventorylog-detail'
@@ -122,3 +123,39 @@ def test_log_cannot_be_written_through_the_api(u1_s1, space_1):
     assert u1_s1.delete(reverse(DETAIL_URL, args=[log.id])).status_code == 405
     with scopes_disabled():
         assert InventoryLog.objects.filter(id=log.id, note=None).exists()
+
+
+@pytest.fixture
+def two_households(u1_s1, u2_s1, space_1):
+    """u1 lives in one household and u2 in another, in the same space; each household has a lot with one booking."""
+    with scopes_disabled():
+        hh1 = Household.objects.create(name='h1', space=space_1)
+        hh2 = Household.objects.create(name='h2', space=space_1)
+        UserSpace.objects.filter(user=auth.get_user(u1_s1), space=space_1).update(household=hh1)
+        UserSpace.objects.filter(user=auth.get_user(u2_s1), space=space_1).update(household=hh2)
+        mine = InventoryEntryFactory(space=space_1, inventory_location=InventoryLocationFactory(space=space_1, household=hh1), amount=1)
+        theirs = InventoryEntryFactory(space=space_1, inventory_location=InventoryLocationFactory(space=space_1, household=hh2), amount=1)
+    return make_log(space_1, entry=mine), make_log(space_1, entry=theirs)
+
+
+@pytest.mark.django_db
+def test_list_only_shows_the_bookings_of_the_household_of_the_user(u1_s1, two_households):
+    mine, theirs = two_households
+
+    assert get_result_ids(u1_s1.get(reverse(LIST_URL))) == [mine.id]
+
+
+@pytest.mark.django_db
+def test_detail_of_a_booking_of_another_household_is_not_found(u1_s1, two_households):
+    mine, theirs = two_households
+
+    assert u1_s1.get(reverse(DETAIL_URL, args=[theirs.id])).status_code == 404
+    assert u1_s1.get(reverse(DETAIL_URL, args=[mine.id])).status_code == 200
+
+
+@pytest.mark.django_db
+def test_filtering_by_a_lot_or_food_of_another_household_finds_nothing(u1_s1, two_households):
+    mine, theirs = two_households
+
+    assert get_result_ids(u1_s1.get(reverse(LIST_URL), {'entry_id': theirs.entry_id})) == []
+    assert get_result_ids(u1_s1.get(reverse(LIST_URL), {'food_id': theirs.entry.food_id})) == []
