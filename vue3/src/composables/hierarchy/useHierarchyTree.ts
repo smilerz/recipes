@@ -58,7 +58,27 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
 
     const PAGE_SIZE = 25
 
-    async function loadChildren(parentId: number | null): Promise<void> {
+    // loads on their way, by parent: asking again waits for the same one instead of loading (and appending) twice
+    const pendingLoads = new Map<number | null, Promise<void>>()
+
+    function once(parentId: number | null, load: () => Promise<void>): Promise<void> {
+        let pending = pendingLoads.get(parentId)
+        if (!pending) {
+            pending = load().finally(() => pendingLoads.delete(parentId))
+            pendingLoads.set(parentId, pending)
+        }
+        return pending
+    }
+
+    function loadChildren(parentId: number | null): Promise<void> {
+        return once(parentId, () => fetchChildren(parentId))
+    }
+
+    function loadMoreChildren(parentId: number | null): Promise<void> {
+        return once(parentId, () => fetchMoreChildren(parentId))
+    }
+
+    async function fetchChildren(parentId: number | null): Promise<void> {
         if (childrenCache.has(parentId)) return
 
         const key = parentId ?? 'root'
@@ -80,7 +100,7 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
         }
     }
 
-    async function loadMoreChildren(parentId: number | null): Promise<void> {
+    async function fetchMoreChildren(parentId: number | null): Promise<void> {
         const entry = childrenCache.get(parentId)
         if (!entry || !entry.hasMore) return
 
