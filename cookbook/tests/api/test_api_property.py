@@ -148,3 +148,17 @@ def test_add_puts_the_property_in_the_space_of_the_caller(u1_s1, space_1):
 
     with scopes_disabled():
         assert Property.objects.get(id=created['id']).space_id == space_1.id
+
+
+def test_add_with_a_property_type_of_another_space_does_not_use_it(u1_s1, space_1, space_2):
+    with scopes_disabled():
+        foreign = PropertyType.objects.create(name='kept elsewhere', space=space_2)
+
+    r = u1_s1.post(reverse(LIST_URL), _body(foreign), content_type='application/json')
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        used = Property.objects.get(id=json.loads(r.content)['id']).property_type
+        assert used.id != foreign.id
+        assert used.space_id == space_1.id
+        assert PropertyType.objects.get(id=foreign.id).space_id == space_2.id
