@@ -1235,3 +1235,56 @@ def test_url_import_does_not_fetch_a_page_on_the_loopback_address(loopback_serve
     assert response.status_code == 400
     assert json.loads(response.content)['error'] is True
     assert hits == []
+
+
+def test_import_from_a_bookmarklet_removes_it_even_when_the_page_has_no_recipe(u1_s1):
+    from cookbook.models import BookmarkletImport
+    space = _space(u1_s1)
+    with scope(space=space):
+        pk = BookmarkletImport.objects.create(html='<html><body>no recipe here</body></html>', url='https://example.com/none', created_by=auth.get_user(u1_s1), space=space).pk
+
+    post_import(u1_s1, bookmarklet=pk)
+
+    with scope(space=space):
+        assert not BookmarkletImport.objects.filter(pk=pk).exists()
+
+
+def test_import_ignores_the_bookmarklet_import_of_another_user_of_the_same_space(u1_s1, u2_s1):
+    from cookbook.models import BookmarkletImport
+    space = _space(u1_s1)
+    with scope(space=space):
+        theirs = BookmarkletImport.objects.create(html=ld_page(), url='https://example.com/r/theirs', created_by=auth.get_user(u2_s1), space=space)
+
+    response = post_import(u1_s1, bookmarklet=theirs.pk)
+
+    assert response.status_code == 400
+    with scope(space=space):
+        assert BookmarkletImport.objects.filter(pk=theirs.pk).exists()
+
+
+def test_a_bookmarklet_import_with_an_address_over_256_characters_is_refused(u1_s1):
+    from cookbook.models import BookmarkletImport
+    response = u1_s1.post(reverse('api:bookmarkletimport-list'), {'url': 'https://example.com/' + 'a' * 250, 'html': ld_page()}, content_type='application/json')
+
+    assert response.status_code == 400
+    with scopes_disabled():
+        assert not BookmarkletImport.objects.exists()
+
+
+def test_import_does_not_list_duplicates_from_another_space(u1_s1, u1_s2, space_2):
+    with scopes_disabled():
+        Recipe.objects.create(name='Soup elsewhere', source_url='https://example.com/same', space=space_2, created_by=auth.get_user(u1_s2))
+
+    response = post_import(u1_s1, url='https://example.com/same', data=ld_page())
+
+    assert response.status_code == 200
+    assert list(sent(response).get('duplicates') or []) == []
+
+
+def test_import_of_a_page_that_is_not_utf8_still_reads_the_recipe(u1_s1):
+    page = ld_page().replace('Test Soup', 'Suppe \xe4').encode('latin-1')
+    with patch('cookbook.views.api.safe_request', return_value=MagicMock(ok=True, content=page)):
+        response = post_import(u1_s1, url='https://example.com/latin')
+
+    assert response.status_code == 200
+    assert sent(response)['recipe']['name'].startswith('Suppe')

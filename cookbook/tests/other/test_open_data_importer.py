@@ -469,3 +469,20 @@ def test_reimporting_a_food_property_with_a_new_amount_updates_it_only_when_aske
     _import_properties_and_foods(space_1, _food_with_property(25), update_existing=True)
     with scopes_disabled():
         assert list(Property.objects.filter(space=space_1, open_data_food_slug='food-apple').values_list('property_amount', flat=True)) == [25]
+
+
+@pytest.mark.django_db
+def test_importing_into_one_space_leaves_the_foods_of_another_space_alone(space_1, space_2):
+    with scopes_disabled():
+        other = Food.objects.create(name='Agave syrup', open_data_slug='food-syrup-agave', space=space_2)
+    data = _make_open_data(foods={'food-syrup-agave': _food_entry('Agave nectar')})
+
+    importer = OpenDataImporter(_make_request(space_1), data, update_existing=True)
+    _import_with_scopes_disabled(importer, 'import_food')
+
+    with scopes_disabled():
+        other.refresh_from_db()
+        assert (other.name, other.space_id) == ('Agave syrup', space_2.id)
+        mine = Food.objects.get(space=space_1, open_data_slug='food-syrup-agave')
+        assert mine.name == 'Agave nectar'
+        assert Food.objects.filter(open_data_slug='food-syrup-agave').count() == 2
