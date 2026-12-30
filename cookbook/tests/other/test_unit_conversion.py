@@ -89,6 +89,16 @@ def test_a_custom_conversion_reaches_a_unit_that_has_no_base_unit(space_1, conve
         assert abs(_amount(conversions, conversion.unit.fantasy) - Decimal('133.700')) < 0.001  # TODO validate value
 
 
+def test_a_custom_conversion_wins_over_the_base_one_for_the_same_unit(space_1, conversion):
+    with scopes_disabled():
+        _custom_conversion(space_1, conversion, 1000, conversion.unit.gram, 3, conversion.unit.kg)  # not the real ratio, so the two can be told apart
+
+        conversions = UnitConversionHelper(space_1).get_conversions(conversion.food_1_gram)
+
+        assert len(conversions) == 2  # the gram and one kg, not a second kg from the base units
+        assert abs(_amount(conversions, conversion.unit.kg) - Decimal('0.3')) < 0.0001
+
+
 def test_pieces_convert_to_nothing_without_a_custom_conversion(space_1, conversion):
     with scopes_disabled():
         uch = UnitConversionHelper(space_1)

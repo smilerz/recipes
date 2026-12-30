@@ -32,11 +32,12 @@ def test_stats_enabled_disabled_counts(u1_s1, space_1):
     user = auth.get_user(u1_s1)
     baseline = get_stats(u1_s1)
     Automation.objects.create(name='a_on', type=Automation.FOOD_ALIAS, disabled=False, created_by=user, space=space_1)
+    Automation.objects.create(name='a_on_2', type=Automation.FOOD_ALIAS, disabled=False, created_by=user, space=space_1)
     Automation.objects.create(name='a_off', type=Automation.FOOD_ALIAS, disabled=True, created_by=user, space=space_1)
 
     stats = get_stats(u1_s1)
-    assert stats['total'] == baseline['total'] + 2
-    assert stats['enabled'] == baseline['enabled'] + 1
+    assert stats['total'] == baseline['total'] + 3
+    assert stats['enabled'] == baseline['enabled'] + 2
     assert stats['disabled'] == baseline['disabled'] + 1
 
 
