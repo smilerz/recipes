@@ -1024,6 +1024,7 @@ class PropertyTypeSerializer(OpenDataModelMixin, WritableNestedModelSerializer, 
 
     def create(self, validated_data):
         validated_data['name'] = validated_data['name'].strip()
+        validated_data.pop('id', None)  # a type is found by its name in the space; an id from the client may be one of another space
         space = validated_data.pop('space', self.context['request'].space)
         obj, created = PropertyType.objects.get_or_create(name__iexact=validated_data['name'], space=space,
                                                           defaults=validated_data)
