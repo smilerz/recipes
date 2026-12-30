@@ -701,6 +701,16 @@ def test_batch_update_sets_the_times_and_servings_text_of_the_given_recipes_only
     assert (untouched.working_time, untouched.waiting_time, untouched.servings_text) == (5, 5, 'old')
 
 
+@pytest.mark.parametrize('field', ['working_time', 'waiting_time', 'servings', 'servings_text'])
+def test_batch_update_with_null_leaves_the_field_as_it_is(field, u1_s1, space_1):
+    recipe = _batch_recipe(space_1, u1_s1, working_time=5, waiting_time=6, servings=3, servings_text='old')
+
+    assert _batch(u1_s1, [recipe], **{field: None}).status_code == 200
+
+    recipe = _fresh_recipe(recipe)
+    assert (recipe.working_time, recipe.waiting_time, recipe.servings, recipe.servings_text) == (5, 6, 3, 'old')
+
+
 def test_batch_update_clear_description_blanks_the_given_recipes_only(u1_s1, space_1):
     cleared, kept = (_batch_recipe(space_1, u1_s1, description='some text') for _ in range(2))
 
