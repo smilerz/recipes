@@ -519,3 +519,11 @@ def test_a_keyword_cannot_be_moved_onto_itself(u1_s1, obj_1, obj_1_1):
     assert r.status_code == 403
     with scopes_disabled():
         assert Keyword.objects.get(pk=obj_1_1.id).get_parent().id == obj_1.id
+
+
+@pytest.mark.parametrize('url', ['api:keyword-list', 'api:food-list'])
+def test_list_of_the_children_of_a_node_that_does_not_exist_is_empty(url, u1_s1):
+    r = u1_s1.get(reverse(url), {'root': 987654321})
+
+    assert r.status_code == 200
+    assert json.loads(r.content)['results'] == []
