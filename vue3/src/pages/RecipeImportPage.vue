@@ -679,9 +679,10 @@ onMounted(() => {
     }
     if (params.text && typeof params.text === "string") {
         // shared text is often a sentence with the address in it
-        const url = params.text.match(/https?:\/\/\S+/)?.[0]
+        // without the punctuation the sentence puts after it; text with no address is tried as it is, which says what is wrong with it
+        const url = params.text.match(/https?:\/\/\S+/)?.[0].replace(/[.,;:!?)\]}'"]+$/, '')
         importUrl.value = url ?? params.text
-        if (url) loadRecipeFromUrl({url})
+        loadRecipeFromUrl({url: importUrl.value})
     }
 
     if (params.bookmarklet_import && typeof params.bookmarklet_import === "string" && !isNaN(parseInt(params.bookmarklet_import))) {
@@ -769,6 +770,11 @@ function loadRecipeFromAiImport() {
 
 function appImport() {
     doAppImport(appImportFiles.value, importApp.value, appImportDuplicates.value, appImportMealPlans.value, appImportShoppingLists.value, appImportNutritionsPerServing.value).then(r => {
+        // no id: the server refused the import, the files stay chosen
+        if (r == undefined) {
+            useMessageStore().addError(ErrorMessageType.CREATE_ERROR, 'The import was not accepted')
+            return
+        }
         // Back from the log must not offer the same files for another import
         appImportFiles.value = []
         stepper.value = 'import_log'
