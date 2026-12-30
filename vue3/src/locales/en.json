@@ -667,6 +667,7 @@
   "PortableDataExportSummary": "{foods} foods, {keywords} keywords, {books} books exported.",
   "PortableDataImport": "Food, Keywords & Books",
   "PortableDataImportFile": "Export file",
+  "PortableDataImportFileTooLarge": "The file is larger than {size} MB.",
   "PortableDataImportInvalidFile": "Invalid export file — could not read this as a Tandoor portable-data export.",
   "PortableDataImportConfirmHint": "This will create and update records in your space according to the selected merge policy. This cannot be automatically undone.",
   "MergePolicy": "Merge Policy",

@@ -115,6 +115,8 @@ interface ApplyReport {
 }
 
 const CATEGORIES = ['foods', 'keywords', 'books'] as const
+// the file is read and parsed in memory; an export of foods, keywords and books is far smaller than this
+const MAX_FILE_MB = 100
 
 const {t} = useI18n()
 const messageStore = useMessageStore()
@@ -149,6 +151,11 @@ function handleFileChange(value: File[] | File | null) {
     stepper.value = 'upload'
 
     if (!picked) {
+        return
+    }
+
+    if (picked.size > MAX_FILE_MB * 1024 * 1024) {
+        fileError.value = t('PortableDataImportFileTooLarge', {size: MAX_FILE_MB})
         return
     }
 
@@ -189,7 +196,8 @@ function reanalyze() {
 }
 
 function doImport() {
-    if (!envelope.value) {
+    // a report means this file is imported: a second Confirm would import it again
+    if (!envelope.value || importing.value || report.value) {
         return
     }
     const api = new ApiApi()
