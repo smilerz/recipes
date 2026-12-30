@@ -7,7 +7,7 @@ from bs4 import Tag
 from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.files import File
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -167,8 +167,7 @@ class Integration:
                         for z in file_list:
                             data_list = self.split_recipe_file(self.safe_read(import_zip, z.filename).decode('utf-8'))
                             for d in data_list:
-                                recipe = self.get_recipe_from_file(d)
-                                self._record_imported_recipe(recipe, il, import_duplicates)
+                                self._import_one(lambda: self.get_recipe_from_file(d), il, import_duplicates)
                         import_zip.close()
                     elif '.zip' in f['name'] or '.paprikarecipes' in f['name'] or '.mcb' in f['name']:
                         import_zip = self.get_zip_file(f['file'])
@@ -210,10 +209,9 @@ class Integration:
                             for z in file_list:
                                 try:
                                     if not hasattr(z, 'filename') or isinstance(z, Tag):
-                                        recipe = self.get_recipe_from_file(z)
+                                        self._import_one(lambda: self.get_recipe_from_file(z), il, import_duplicates)
                                     else:
-                                        recipe = self.get_recipe_from_file(BytesIO(self.safe_read(import_zip, z.filename)))
-                                    self._record_imported_recipe(recipe, il, import_duplicates)
+                                        self._import_one(lambda: self.get_recipe_from_file(BytesIO(self.safe_read(import_zip, z.filename))), il, import_duplicates)
                                 except Exception as e:
                                     traceback.print_exc()
                                     fn = "" if not hasattr(z, 'filename') else f'IMPORTING {z.filename}'
@@ -224,8 +222,7 @@ class Integration:
                         il.total_recipes += len(data_list)
                         for d in data_list:
                             try:
-                                recipe = self.get_recipe_from_file(d)
-                                self._record_imported_recipe(recipe, il, import_duplicates)
+                                self._import_one(lambda: self.get_recipe_from_file(d), il, import_duplicates)
                             except Exception as e:
                                 self.handle_exception(e, log=il, message=f'-------------------- \nERROR \n{e}\n--------------------\n')
                     elif '.rtk' in f['name']:
@@ -237,8 +234,7 @@ class Integration:
 
                                 for d in data_list:
                                     try:
-                                        recipe = self.get_recipe_from_file(d)
-                                        self._record_imported_recipe(recipe, il, import_duplicates)
+                                        self._import_one(lambda: self.get_recipe_from_file(d), il, import_duplicates)
                                     except Exception as e:
                                         self.handle_exception(e, log=il, message=f'-------------------- \nERROR \n{e}\n--------------------\n')
                         import_zip.close()
@@ -246,10 +242,11 @@ class Integration:
 
                         buffer = f['file']
                         buffer.name = f['name']  # preserve file name in case integrations use them for naming
-                        recipe = self.get_recipe_from_file(buffer)
-                        recipe.keywords.add(self.keyword)
-                        il.msg += self.get_recipe_processed_msg(recipe)
-                        self.handle_duplicates(recipe, import_duplicates)
+                        with transaction.atomic():
+                            recipe = self.get_recipe_from_file(buffer)
+                            recipe.keywords.add(self.keyword)
+                            il.msg += self.get_recipe_processed_msg(recipe)
+                            self.handle_duplicates(recipe, import_duplicates)
             except BadZipFile:
                 il.msg += 'ERROR ' + _('Importer expected a .zip file. Did you choose the correct importer type for your data ?') + '\n'
             except Exception as e:
@@ -263,6 +260,14 @@ class Integration:
             il.msg += (_('Imported %s recipes.') % Recipe.objects.filter(keywords=self.keyword).count()) + '\n'
             il.running = False
             il.save()
+
+    def _import_one(self, read_recipe, il, import_duplicates):
+        """
+        Reads and files one recipe in one transaction, so a recipe that fails part way leaves nothing behind (no half built recipe without the import keyword)
+        :param read_recipe: callable returning the recipe read from the file
+        """
+        with transaction.atomic():
+            self._record_imported_recipe(read_recipe(), il, import_duplicates)
 
     def _record_imported_recipe(self, recipe, il, import_duplicates):
         """
