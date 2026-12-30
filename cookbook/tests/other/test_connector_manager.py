@@ -35,15 +35,64 @@ def recipe_with_ingredients(space_1, u1_s1):
 
 
 @pytest.mark.asyncio
-async def test_run_connectors(space_1, u1_s1, obj_1) -> None:
+@pytest.mark.parametrize('action, called', [
+    (ActionType.CREATED, 'on_shopping_list_entry_created'),
+    (ActionType.UPDATED, 'on_shopping_list_entry_updated'),
+    (ActionType.DELETED, 'on_shopping_list_entry_deleted'),
+])
+async def test_run_connectors(action, called, space_1, u1_s1, obj_1) -> None:
     expected_dto = ShoppingListEntryDTO.try_create_from_entry(obj_1)
     connector_mock = Mock(spec=Connector)
 
-    await run_connectors([connector_mock], obj_1, ActionType.DELETED)
+    await run_connectors([connector_mock], obj_1, action)
 
-    assert not connector_mock.on_shopping_list_entry_updated.called
-    assert not connector_mock.on_shopping_list_entry_created.called
-    connector_mock.on_shopping_list_entry_deleted.assert_called_once_with(expected_dto)
+    for name in ('on_shopping_list_entry_created', 'on_shopping_list_entry_updated', 'on_shopping_list_entry_deleted'):
+        if name != called:
+            assert not getattr(connector_mock, name).called
+    getattr(connector_mock, called).assert_called_once_with(expected_dto)
+
+
+def _manager_without_a_worker(queue_size=10):
+    """The manager as a signal finds it, without the singleton and without its worker thread."""
+    import logging
+    import queue
+    manager = ConnectorManager.__new__(ConnectorManager)
+    manager._queue = queue.Queue(maxsize=queue_size)
+    manager._logger = Mock(spec=logging.Logger)
+    return manager
+
+
+def test_a_signal_call_is_turned_into_the_matching_action(space_1, u1_s1, obj_1) -> None:
+    manager = _manager_without_a_worker()
+    manager._add_work = Mock()
+
+    manager(obj_1, created=True)
+    manager(obj_1, created=False)
+    manager(obj_1, origin=object())
+    manager(obj_1)
+
+    assert [c.args for c in manager._add_work.call_args_list] == [(ActionType.CREATED, obj_1), (ActionType.UPDATED, obj_1), (ActionType.DELETED, obj_1)]
+
+
+def test_a_full_queue_drops_the_new_work_and_logs_it(space_1, u1_s1, obj_1) -> None:
+    manager = _manager_without_a_worker(queue_size=1)
+
+    manager._add_work(ActionType.CREATED, obj_1)
+    manager._add_work(ActionType.UPDATED, obj_1)
+
+    assert manager._queue.qsize() == 1
+    assert manager._queue.get_nowait().actionType == ActionType.CREATED
+    manager._logger.info.assert_called_once()
+    assert 'queue was full' in manager._logger.info.call_args.args[0]
+
+
+def test_work_for_an_object_the_manager_does_not_listen_to_is_ignored(space_1, u1_s1) -> None:
+    manager = _manager_without_a_worker()
+    unit = Unit.objects.create(name='not listened to', space=space_1)  # has a space, but is not one of the classes the manager listens to
+
+    manager._add_work(ActionType.CREATED, unit)
+
+    assert manager._queue.qsize() == 0
 
 
 @patch.object(ConnectorManager, 'add_work')

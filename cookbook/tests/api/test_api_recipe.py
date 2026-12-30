@@ -1399,3 +1399,33 @@ def test_flat_leaves_out_a_private_recipe_of_someone_else(u1_s1, u2_s1, space_1)
 
     assert own.id in ids
     assert hidden.id not in ids
+
+
+def test_the_recipe_list_never_gives_more_than_100_per_page(u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        Recipe.objects.bulk_create([Recipe(name=f'bulk {i}', created_by=user, space=space_1, internal=True) for i in range(101)])
+
+    capped = json.loads(u1_s1.get(reverse(LIST_URL), {'page_size': 1000}).content)
+    default = json.loads(u1_s1.get(reverse(LIST_URL)).content)
+
+    assert len(capped['results']) == 100
+    assert capped['count'] >= 101
+    assert capped['next'] is not None
+    assert len(default['results']) == 25
+
+
+def test_a_user_who_made_recipes_cannot_be_deleted(u1_s1, u2_s1, recipe_1_s1):
+    from django.contrib.auth.models import User
+    from django.db.models import ProtectedError
+    maker = auth.get_user(u1_s1)
+    bystander = auth.get_user(u2_s1)
+
+    with scopes_disabled():
+        with pytest.raises(ProtectedError):
+            maker.delete()
+        assert User.objects.filter(pk=maker.pk).exists()
+        assert Recipe.objects.filter(pk=recipe_1_s1.pk).exists()
+
+        bystander.delete()  # a user without recipes can go
+        assert not User.objects.filter(pk=bystander.pk).exists()

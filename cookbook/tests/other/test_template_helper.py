@@ -421,3 +421,22 @@ class TestMarkdownFilterSanitizes:
     def test_class_and_id_attributes_are_kept(self):
         el = _dom(markdown_filter('text <span class="c" id="i">x</span>')).find('span')
         assert el['class'] == ['c'] and el['id'] == 'i'
+
+
+@pytest.mark.parametrize("instruction, reason", [
+    ('{% if %}', 'Template Syntax broken'),
+    ("{{ 'a' + 1 }}", 'Unsupported types'),
+    ('{{ x.y.z }}', 'Undefined Error'),
+    ('{{ ingredients[3].food }}', 'Undefined Error'),
+])
+def test_a_broken_template_gives_the_matching_error_message(instruction, reason):
+    from django.utils.translation import gettext as _
+    assert _render(instruction).startswith(_('Could not parse template code.') + ' Error: ' + reason)
+
+
+def test_an_empty_instruction_gives_an_empty_result():
+    assert _render('') == ''
+
+
+def test_an_ingredient_without_an_amount_counts_as_zero():
+    assert IngredientObject(MockIngredient(amount=None, food=APPLE, unit=SLICE)).numeric_amount == 0.0
