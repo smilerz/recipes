@@ -33,13 +33,14 @@ class IngredientParser:
         if not unit_name:
             return None
         if len(unit_name) > 0:
+            unit_name = unit_name[:Unit._meta.get_field('name').max_length]
             if not self.ignore_rules:
                 unit_name = self.automation.apply_unit_automation(unit_name)
 
             if unit_obj := Unit.objects.filter(space=self.request.space).filter(Q(name=unit_name) | Q(plural_name=unit_name)).first():
                 return unit_obj
             else:
-                return Unit.objects.create(space=self.request.space, name=unit_name[:Unit._meta.get_field('name').max_length])
+                return Unit.objects.create(space=self.request.space, name=unit_name)
         return None
 
     def get_food(self, food_name):
