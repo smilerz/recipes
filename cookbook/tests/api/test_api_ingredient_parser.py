@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import Food
+from cookbook.models import Food, Unit
 
 URL = 'api:ingredient-parser-post'
 
@@ -38,3 +38,18 @@ def test_a_user_parse_returns_the_parts_of_the_line(u1_s1, space_1):
     assert r.status_code == 200
     ingredient = json.loads(r.content)['ingredient']
     assert (ingredient['amount'], ingredient['unit']['name'], ingredient['food']['name']) == (2, 'cups', 'zzuserfood')
+
+
+@pytest.mark.parametrize('text', ['...', 'x' * 513, '/'])
+def test_a_line_that_cannot_be_parsed_answers_400_not_500(text, u1_s1):
+    r = _parse(u1_s1, text)
+
+    assert r.status_code == 400
+
+
+def test_a_very_long_unit_is_cut_to_the_length_of_a_unit_name(u1_s1, space_1):
+    r = _parse(u1_s1, '2 ' + 'u' * 300 + ' zzlongunitfood')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert Unit.objects.filter(space=space_1, name__startswith='uuuu').exists()
