@@ -1289,6 +1289,10 @@ class InventoryLogViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         queryset = self.queryset.filter(space=self.request.space)
 
+        # the pantry is household-scoped (FR-B4), so is its history: never show another household's bookings in a shared space
+        household = getattr(self.request.user_space, 'household', None)
+        queryset = queryset.filter(entry__inventory_location__household=household) if household is not None else queryset.none()
+
         if entry_id := self.request.query_params.get('entry_id'):
             queryset = queryset.filter(entry__id=entry_id)
 

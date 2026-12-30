@@ -18,10 +18,19 @@ LIST_URL = 'api:inventorylog-list'
 DETAIL_URL = 'api:inventorylog-detail'
 
 
+def make_lot(space, **kwargs):
+    """A lot in the household the users of the space share (users without a household are put into it): the log shows a user the bookings of their household."""
+    with scopes_disabled():
+        household, _created = Household.objects.get_or_create(space=space, name='shared')
+        UserSpace.objects.filter(space=space, household__isnull=True).update(household=household)
+        location = InventoryLocationFactory(space=space, household=household)
+        return InventoryEntryFactory(space=space, inventory_location=location, **kwargs)
+
+
 def make_log(space, entry=None, **kwargs):
     """A booking on a lot; its old and new location are the location of the lot unless given."""
     with scopes_disabled():
-        entry = entry or InventoryEntryFactory(space=space, amount=1)
+        entry = entry or make_lot(space, amount=1)
         kwargs.setdefault('old_inventory_location', entry.inventory_location)
         kwargs.setdefault('new_inventory_location', entry.inventory_location)
         return InventoryLog.objects.create(entry=entry, space=space, **kwargs)
@@ -90,7 +99,7 @@ def test_list_is_newest_first(u1_s1, space_1):
 @pytest.mark.django_db
 def test_entry_id_narrows_the_list_to_one_lot(u1_s1, space_1):
     with scopes_disabled():
-        lot = InventoryEntryFactory(space=space_1, amount=1)
+        lot = make_lot(space_1, amount=1)
     on_lot = make_log(space_1, entry=lot)
     other = make_log(space_1)
 
@@ -104,7 +113,7 @@ def test_entry_id_narrows_the_list_to_one_lot(u1_s1, space_1):
 def test_food_id_narrows_the_list_to_the_lots_of_one_food(u1_s1, space_1):
     with scopes_disabled():
         food = FoodFactory(space=space_1)
-        lot = InventoryEntryFactory(space=space_1, food=food, amount=1)
+        lot = make_lot(space_1, food=food, amount=1)
     on_food = make_log(space_1, entry=lot)
     other = make_log(space_1)
 
