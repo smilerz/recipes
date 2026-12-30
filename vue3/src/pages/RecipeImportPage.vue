@@ -678,8 +678,10 @@ onMounted(() => {
         loadRecipeFromUrl({url: importUrl.value})
     }
     if (params.text && typeof params.text === "string") {
-        importUrl.value = params.text
-        loadRecipeFromUrl({url: importUrl.value})
+        // shared text is often a sentence with the address in it
+        const url = params.text.match(/https?:\/\/\S+/)?.[0]
+        importUrl.value = url ?? params.text
+        if (url) loadRecipeFromUrl({url})
     }
 
     if (params.bookmarklet_import && typeof params.bookmarklet_import === "string" && !isNaN(parseInt(params.bookmarklet_import))) {
@@ -767,6 +769,8 @@ function loadRecipeFromAiImport() {
 
 function appImport() {
     doAppImport(appImportFiles.value, importApp.value, appImportDuplicates.value, appImportMealPlans.value, appImportShoppingLists.value, appImportNutritionsPerServing.value).then(r => {
+        // Back from the log must not offer the same files for another import
+        appImportFiles.value = []
         stepper.value = 'import_log'
         recLoadImportLog(r)
     })
@@ -787,19 +791,24 @@ function recLoadImportLog(importLogId: number) {
     })
 }
 
+// set from Import until the page moves on, images included: a second press would create the recipe again
+let creatingRecipe = false
+
 /**
  * create recipe in database
  */
 function createRecipeFromImport() {
     let api = new ApiApi()
 
-    if (importResponse.value.recipe) {
+    if (importResponse.value.recipe && !creatingRecipe) {
+        creatingRecipe = true
         loading.value = true
         importResponse.value.recipe.keywords = (importResponse.value.recipe.keywords ?? []).filter(k => k.importKeyword)
 
         // see the SourceImportRecipe -> Recipe cast note in importFromUrlList() above
         api.apiRecipeCreate({recipe: importResponse.value.recipe as unknown as Recipe}).then(recipe => {
             const navigate = () => {
+                creatingRecipe = false
                 if (editAfterImport.value) {
                     router.push({name: 'ModelEditPage', params: {id: recipe.id, model: 'recipe'}})
                 } else {
@@ -819,6 +828,7 @@ function createRecipeFromImport() {
                 navigate()
             }
         }).catch(err => {
+            creatingRecipe = false
             useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
         }).finally(() => {
             loading.value = false
