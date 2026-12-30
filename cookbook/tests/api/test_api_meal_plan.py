@@ -1285,3 +1285,20 @@ def test_readiness_follows_the_date_window_and_includes_the_plans_of_the_househo
 
     assert [p['id'] for p in inside] == [housemates_plan.id]
     assert outside == []
+
+
+@pytest.mark.parametrize('end, plans', [
+    ('2026-06-14T12:00:00Z', 14),  # fourteen days: all of them
+    ('2026-06-15T12:00:00Z', 14),  # fifteen days: stops at fourteen
+    ('2026-07-15T12:00:00Z', 14),  # a month and a half: still fourteen
+])
+def test_auto_plan_never_plans_more_than_14_days(end, plans, u1_s1, meal_type, recipe_1_s1):
+    r = u1_s1.post(
+        reverse(AUTO_PLAN_URL),
+        _auto_plan_payload(meal_type, start_date='2026-06-01T12:00:00Z', end_date=end),
+        content_type='application/json',
+    )
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert MealPlan.objects.count() == plans
