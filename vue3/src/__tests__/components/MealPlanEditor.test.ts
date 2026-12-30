@@ -100,7 +100,8 @@ describe('MealPlanEditor', () => {
 
     // the card itself is the link, so a separate book button beside the name is redundant
     it('shows the recipe card, which opens the recipe in a new tab, without a separate book button', async () => {
-        const w = mountEditor(makeMealPlan({recipe: makeRecipeOverview({id: 7})}))
+        // planned servings unlike the recipe's own, so it shows which of the two the card gets
+        const w = mountEditor(makeMealPlan({servings: 6, recipe: makeRecipeOverview({id: 7, servings: 4})}))
         await flushPromises()
 
         const card = w.find('.stub-recipe-card')
@@ -111,6 +112,7 @@ describe('MealPlanEditor', () => {
         const props = (w.findComponent('.stub-recipe-card') as any).props()
         expect(props.recipe.id).toBe(7)
         expect(props.servings).toBe((w.vm as any).editingObj.servings)
+        expect(props.servings).toBe(6)
     })
 
     it('clearing the date (empty array, not null) does not corrupt fromDate and warns instead of crashing (#21)', async () => {

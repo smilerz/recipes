@@ -381,6 +381,25 @@ describe('FoodEditor wiring to ModelEditorBase', () => {
         w.unmount()
     })
 
+    it('saves the unit conversions too when the base asks to save', async () => {
+        resetApiMock()
+        const conversion = {id: 21, baseAmount: 1, convertedAmount: 120, baseUnit: {id: 1, name: 'cup'}, convertedUnit: {id: 2, name: 'gram'}}
+        ;(apiMock as any).apiFoodUpdate = vi.fn().mockImplementation(async ({food}: any) => food)
+        ;(apiMock as any).apiUnitConversionList = vi.fn().mockResolvedValue({results: [conversion], count: 1})
+        ;(apiMock as any).apiUnitConversionUpdate = vi.fn().mockResolvedValue(conversion)
+        const w = mountEditor(makeFood({id: 5, name: 'Chicken Breast'}))
+        await flushPromises()
+        // conversions are only loaded once their tab has been opened
+        ;(w.vm as any).tab = 'conversions'
+        await flushPromises()
+
+        w.findComponent(ModelEditorBase).vm.$emit('save')
+        await flushPromises()
+
+        expect((apiMock as any).apiUnitConversionUpdate).toHaveBeenCalledWith(expect.objectContaining({id: 21}))
+        w.unmount()
+    })
+
     it('deletes when the base asks to', async () => {
         const {w, base} = await mounted()
 

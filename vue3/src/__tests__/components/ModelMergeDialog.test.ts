@@ -103,7 +103,7 @@ describe('ModelMergeDialog', () => {
         expect([...document.body.querySelectorAll('.v-list-item')].at(-1)!.textContent?.trim()).toBe('Ghee')
     })
 
-    it('merges each source into the target in turn and marks only the one that failed', async () => {
+    it('merges each source into the target and marks only the one that failed', async () => {
         const merge = vi.fn().mockRejectedValueOnce(new Error('in use')).mockResolvedValue({})
         ;(apiMock as any).apiFoodMergeUpdate = merge
         const wrapper = mountDialog([makeFood({id: 1, name: 'Butter'}), makeFood({id: 2, name: 'Margarine'})])

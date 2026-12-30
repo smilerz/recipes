@@ -109,7 +109,7 @@ describe('InventoryEntryLogTable rows, paging and errors', () => {
         expect(arrows(removed![4]!)).toBe(0)
     })
 
-    it('stacks the same facts in one cell on a phone', async () => {
+    it('stacks booking, amounts and places in one cell on a phone', async () => {
         phone.on = true
         const w = await mountTable()
         const [moved, removed] = w.findAll('tbody tr')
