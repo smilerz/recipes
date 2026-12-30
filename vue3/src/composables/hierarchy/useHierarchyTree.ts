@@ -58,8 +58,36 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
 
     const PAGE_SIZE = 25
 
-    async function loadChildren(parentId: number | null): Promise<void> {
+    // loads on their way, by parent: asking again waits for the same one instead of loading (and appending) twice
+    const pendingLoads = new Map<number | null, Promise<void>>()
+
+    // bumped when a parent's cache is dropped, so a load from before that does not write what it got
+    const versions = new Map<number | null, number>()
+    const versionOf = (parentId: number | null) => versions.get(parentId) ?? 0
+
+    function once(parentId: number | null, load: () => Promise<void>): Promise<void> {
+        let pending = pendingLoads.get(parentId)
+        if (!pending) {
+            const started: Promise<void> = load().finally(() => {
+                if (pendingLoads.get(parentId) === started) pendingLoads.delete(parentId)
+            })
+            pendingLoads.set(parentId, started)
+            pending = started
+        }
+        return pending
+    }
+
+    function loadChildren(parentId: number | null): Promise<void> {
+        return once(parentId, () => fetchChildren(parentId))
+    }
+
+    function loadMoreChildren(parentId: number | null): Promise<void> {
+        return once(parentId, () => fetchMoreChildren(parentId))
+    }
+
+    async function fetchChildren(parentId: number | null): Promise<void> {
         if (childrenCache.has(parentId)) return
+        const version = versionOf(parentId)
 
         const key = parentId ?? 'root'
         addToLoadingIds(key)
@@ -68,6 +96,7 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
             const gm = getModel()
             const rootParam = parentId === null ? 0 : parentId
             const response = await gm.list({root: rootParam, page: 1, pageSize: PAGE_SIZE} as any)
+            if (version !== versionOf(parentId)) return
             childrenCache.set(parentId, {
                 items: response.results ?? [],
                 hasMore: !!response.next,
@@ -80,9 +109,10 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
         }
     }
 
-    async function loadMoreChildren(parentId: number | null): Promise<void> {
+    async function fetchMoreChildren(parentId: number | null): Promise<void> {
         const entry = childrenCache.get(parentId)
         if (!entry || !entry.hasMore) return
+        const version = versionOf(parentId)
 
         const key = parentId ?? 'root'
         addToLoadingIds(key)
@@ -92,6 +122,7 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
             const rootParam = parentId === null ? 0 : parentId
             const nextPage = entry.page + 1
             const response = await gm.list({root: rootParam, page: nextPage, pageSize: PAGE_SIZE} as any)
+            if (version !== versionOf(parentId)) return
             childrenCache.set(parentId, {
                 items: [...entry.items, ...(response.results ?? [])],
                 hasMore: !!response.next,
@@ -480,6 +511,8 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
 
     function invalidateParent(parentId: number | null): void {
         childrenCache.delete(parentId)
+        pendingLoads.delete(parentId)
+        versions.set(parentId, versionOf(parentId) + 1)
     }
 
     return {

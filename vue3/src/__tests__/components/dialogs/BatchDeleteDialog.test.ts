@@ -1,7 +1,7 @@
 import {describe, it, expect, vi} from 'vitest'
 import {ApiApi} from '@/openapi'
 import {nextTick} from 'vue'
-import {mount} from '@vue/test-utils'
+import {flushPromises, mount} from '@vue/test-utils'
 import {createTestRouter} from '@/__tests__/testRouter'
 import * as components from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
@@ -87,5 +87,28 @@ describe('BatchDeleteDialog', () => {
     it('does not repeat the names in a subtitle', () => {
         const wrapper = mountDialog()
         expect(wrapper.findComponent({name: 'DialogShell'}).props('subTitle')).toBeFalsy()
+    })
+})
+
+describe('BatchDeleteDialog, order of requests', () => {
+    // deletes on one tree parent raced each other in treebeard when they were all sent at once
+    it('deletes one item at a time', async () => {
+        let finishFirst: () => void = () => {}
+        const destroy = vi.spyOn(ApiApi.prototype, 'apiFoodDestroy')
+            .mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve(undefined)))
+            .mockResolvedValue(undefined as any)
+        destroy.mockClear()
+        const wrapper = mountDialog()
+        const vm = wrapper.vm as any
+        vm.itemsToDelete = [makeFood({name: 'Milk', id: 1}), makeFood({name: 'Eggs', id: 2})]
+        vm.deleteAll()
+        await flushPromises()
+
+        expect(destroy).toHaveBeenCalledTimes(1)
+
+        finishFirst()
+        await vi.waitFor(() => expect(vm.loading).toBe(false))
+        expect(destroy).toHaveBeenCalledTimes(2)
+        destroy.mockRestore()
     })
 })

@@ -674,3 +674,56 @@ describe('useHierarchyTree', () => {
         })
     })
 })
+
+describe('useHierarchyTree loads asked for twice at once', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        mockList.mockReset()
+    })
+
+    const tree = () => useHierarchyTree({model: computed(() => mockGenericModel as any), editingItem: computed(() => ({}) as any)})
+
+    it('asks for the children once', async () => {
+        mockList.mockResolvedValue({results: [makeItem(1, 'a', null)], next: null})
+        const t = tree()
+
+        await Promise.all([t.loadChildren(null), t.loadChildren(null)])
+
+        expect(mockList).toHaveBeenCalledTimes(1)
+    })
+
+    it('adds the next page once', async () => {
+        mockList.mockResolvedValueOnce({results: [makeItem(1, 'a', null)], next: 'more'})
+            .mockResolvedValue({results: [makeItem(2, 'b', null)], next: null})
+        const t = tree()
+        await t.loadChildren(null)
+
+        await Promise.all([t.loadMoreChildren(null), t.loadMoreChildren(null)])
+
+        expect(mockList).toHaveBeenCalledTimes(2)
+        expect(t.flatTree.value.map(n => n.id)).toEqual([1, 2])
+    })
+})
+
+describe('useHierarchyTree reload while an older load is on its way', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        mockList.mockReset()
+    })
+
+    // a move or merge drops the cache; the load from before it must neither be reused nor written
+    it('asks again and keeps the newer answer', async () => {
+        let finishOld: () => void = () => {}
+        mockList.mockImplementationOnce(() => new Promise(resolve => finishOld = () => resolve({results: [makeItem(1, 'old', null)], next: null})))
+            .mockResolvedValue({results: [makeItem(2, 'new', null)], next: null})
+        const t = useHierarchyTree({model: computed(() => mockGenericModel as any), editingItem: computed(() => ({}) as any)})
+        const old = t.loadChildren(null)
+
+        t.invalidateParent(null)
+        await t.loadChildren(null)
+        finishOld()
+        await old
+
+        expect(t.flatTree.value.map(n => n.id)).toEqual([2])
+    })
+})

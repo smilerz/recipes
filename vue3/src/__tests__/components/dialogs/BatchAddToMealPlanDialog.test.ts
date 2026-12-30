@@ -62,4 +62,23 @@ describe('BatchAddToMealPlanDialog', () => {
             expect(fromDate.getMinutes()).toBe(0)
         }
     })
+
+    // one create failing left the others made, and Retry sent all of them again
+    it('retries only the recipes that were not added', async () => {
+        apiMock.apiMealPlanCreate.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('boom'))
+        const wrapper = mountDialog()
+        await wrapper.setProps({modelValue: true})
+        ;(wrapper.vm as any).date = new Date('2026-09-01T00:00:00')
+        ;(wrapper.vm as any).mealType = DINNER
+        await wrapper.vm.$nextTick()
+
+        clickButton('Add')
+        await flushPromises()
+        clickButton('Add')
+        await flushPromises()
+
+        const recipes = (apiMock.apiMealPlanCreate as any).mock.calls.map((c: any) => c[0].mealPlan.recipe.id)
+        expect(recipes).toEqual([1, 2, 2])
+        wrapper.unmount()
+    })
 })

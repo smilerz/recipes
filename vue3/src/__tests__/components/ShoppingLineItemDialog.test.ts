@@ -7,7 +7,7 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {ref} from 'vue'
+import {reactive, ref} from 'vue'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeShoppingListEntry, makeUserPreference} from '@/__tests__/factories'
 
@@ -143,6 +143,95 @@ describe('ShoppingLineItemDialog', () => {
         await flushPromises()
 
         expect(spy).toHaveBeenCalledWith(expect.objectContaining({id: 5}), true)
+        w.unmount()
+    })
+})
+
+describe('ShoppingLineItemDialog - quick amount clicks', () => {
+    beforeEach(() => resetApiMock())
+
+    // each click sent its own PATCH, so the answer to an earlier one could land last
+    it('saves one amount at a time and then the latest one', async () => {
+        let finishFirst: () => void = () => {}
+        apiMock.apiShoppingListEntryPartialUpdate = vi.fn()
+            .mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve({})))
+            .mockResolvedValue({})
+        // reactive, as the entries of the store are
+        const w = mountDialog([reactive(makeShoppingListEntry({id: 1, amount: 4, ingredient: undefined}))])
+        await flushPromises()
+        const double = w.findComponent(ScalableNumberInput).find('[data-test="scale-double"]')
+
+        await double.trigger('click')
+        await double.trigger('click')
+        await double.trigger('click')
+
+        expect(apiMock.apiShoppingListEntryPartialUpdate).toHaveBeenCalledTimes(1)
+        finishFirst()
+        await flushPromises()
+
+        const sent = apiMock.apiShoppingListEntryPartialUpdate.mock.calls.map((c: any[]) => c[0].patchedShoppingListEntry.amount)
+        expect(sent).toEqual([8, 32])
+        w.unmount()
+    })
+
+    it('shows the saved amount again when a save fails', async () => {
+        apiMock.apiShoppingListEntryPartialUpdate = vi.fn().mockRejectedValue(new Error('boom'))
+        apiMock.apiShoppingListEntryRetrieve = vi.fn().mockResolvedValue({id: 1, amount: 4})
+        const entry = reactive(makeShoppingListEntry({id: 1, amount: 4, ingredient: undefined}))
+        const w = mountDialog([entry])
+        await flushPromises()
+
+        await w.findComponent(ScalableNumberInput).find('[data-test="scale-double"]').trigger('click')
+        await flushPromises()
+
+        expect(entry.amount).toBe(4)
+        w.unmount()
+    })
+})
+
+describe('ShoppingLineItemDialog - entry replaced by a sync during a save', () => {
+    beforeEach(() => resetApiMock())
+
+    it('still saves the newest amount', async () => {
+        let finishFirst: () => void = () => {}
+        apiMock.apiShoppingListEntryPartialUpdate = vi.fn()
+            .mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve({})))
+            .mockResolvedValue({})
+        const entry = (amount: number) => reactive(makeShoppingListEntry({id: 1, amount, ingredient: undefined}))
+        const w = mountDialog([entry(4)])
+        await flushPromises()
+        const double = () => w.findComponent(ScalableNumberInput).find('[data-test="scale-double"]').trigger('click')
+        await double()
+
+        await w.setProps({shoppingListFood: {food: {id: 1, name: 'saffron bitters'}, entries: new Map([[1, entry(10)]])} as any})
+        await double()
+        finishFirst()
+        await flushPromises()
+
+        const sent = apiMock.apiShoppingListEntryPartialUpdate.mock.calls.map((c: any[]) => c[0].patchedShoppingListEntry.amount)
+        expect(sent).toEqual([8, 20])
+        w.unmount()
+    })
+})
+
+describe('ShoppingLineItemDialog - refused save of an entry a sync has replaced', () => {
+    beforeEach(() => resetApiMock())
+
+    it('shows the server amount on the entry now on screen', async () => {
+        let refuse: () => void = () => {}
+        apiMock.apiShoppingListEntryPartialUpdate = vi.fn().mockImplementation(() => new Promise<any>((_, reject) => refuse = () => reject(new Error('boom'))))
+        apiMock.apiShoppingListEntryRetrieve = vi.fn().mockResolvedValue({id: 1, amount: 4})
+        const entry = (amount: number) => reactive(makeShoppingListEntry({id: 1, amount, ingredient: undefined}))
+        const w = mountDialog([entry(4)])
+        await flushPromises()
+        await w.findComponent(ScalableNumberInput).find('[data-test="scale-double"]').trigger('click')
+
+        const replaced = entry(10)
+        await w.setProps({shoppingListFood: {food: {id: 1, name: 'saffron bitters'}, entries: new Map([[1, replaced]])} as any})
+        refuse()
+        await flushPromises()
+
+        expect(replaced.amount).toBe(4)
         w.unmount()
     })
 })

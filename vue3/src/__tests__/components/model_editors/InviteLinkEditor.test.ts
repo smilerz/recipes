@@ -65,3 +65,15 @@ describe('InviteLinkEditor save', () => {
         expect(addMessage).not.toHaveBeenCalledWith(expect.anything(), 'InviteLinkCreatedEmailFailed', 8000)
     })
 })
+
+describe('InviteLinkEditor default role', () => {
+    // the first group of the list was preselected, in whatever order the server sent them
+    it('preselects the guest role, the lowest one, for a new link', async () => {
+        resetApiMock()
+        apiMock.apiGroupList = vi.fn().mockResolvedValue([{id: 3, name: 'admin'}, {id: 2, name: 'user'}, {id: 1, name: 'guest'}])
+        const wrapper = mountEditor()
+        await flushPromises()
+
+        expect((wrapper.vm as any).editingObj.group.name).toBe('guest')
+    })
+})

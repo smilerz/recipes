@@ -171,23 +171,45 @@ function onCategoryRemoved(evt: any) {
     }
 }
 
-function sortCategoryRelations(startIndex: number = 0) {
-    const api = new ApiApi()
+// one change after another, also across two drags; a failed save drops the orders that were queued behind it
+let sortSaves: Promise<void> = Promise.resolve()
+let sortGeneration = 0
 
-    if (!preventSort.value) {
-        editingObjectSupermarketCategoriesRelations.value.forEach((sc, index) => {
-            if (index >= startIndex) {
-                if (index == 0) {
-                    sc.order = 0
-                } else {
-                    sc.order = editingObjectSupermarketCategoriesRelations.value[index - 1].order! + 1
-                }
-                api.apiSupermarketCategoryRelationUpdate({id: sc.id!, supermarketCategoryRelation: sc}).catch((err: any) => {
-                    useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-                })
-            }
-        })
+function sortCategoryRelations(startIndex: number = 0) {
+    if (preventSort.value) return
+
+    const changed: SupermarketCategoryRelation[] = []
+    editingObjectSupermarketCategoriesRelations.value.forEach((sc, index) => {
+        if (index >= startIndex) {
+            sc.order = index == 0 ? 0 : editingObjectSupermarketCategoriesRelations.value[index - 1].order! + 1
+            changed.push({...sc})
+        }
+    })
+    const generation = sortGeneration
+    sortSaves = sortSaves.then(() => generation === sortGeneration ? saveOrder(changed) : undefined)
+}
+
+async function saveOrder(relations: SupermarketCategoryRelation[]) {
+    const api = new ApiApi()
+    try {
+        for (const sc of relations) {
+            await api.apiSupermarketCategoryRelationUpdate({id: sc.id!, supermarketCategoryRelation: sc})
+        }
+    } catch (err) {
+        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
+        sortGeneration++
+        // behind what is queued already (a removal), so what is read is what the server ends up with
+        sortSaves = sortSaves.then(reloadOrder)
     }
+}
+
+/** part of a new order may be saved: show what the server has */
+async function reloadOrder() {
+    await new ApiApi().apiSupermarketRetrieve({id: editingObj.value.id!})
+        .then(r => editingObjectSupermarketCategoriesRelations.value = r.categoryToSupermarket)
+        .catch(e => useMessageStore().addError(ErrorMessageType.FETCH_ERROR, e))
+    // and what was dragged while it was loading was based on the old list
+    sortGeneration++
 }
 
 /**
@@ -246,9 +268,11 @@ function removeCategoryRelation(sCR: SupermarketCategoryRelation) {
 
     // delete on server if ID is present (should always be)
     if (sCR.id) {
-        api.apiSupermarketCategoryRelationDestroy({id: sCR.id}).catch((err: any) => {
+        const id = sCR.id
+        // behind the saves on their way, which may still name this relation
+        sortSaves = sortSaves.then(() => api.apiSupermarketCategoryRelationDestroy({id}).catch((err: any) => {
             useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
-        })
+        }))
     }
 }
 

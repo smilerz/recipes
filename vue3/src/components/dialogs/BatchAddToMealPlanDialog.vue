@@ -25,6 +25,8 @@ const emit = defineEmits(['change'])
 const dialog = defineModel<boolean>({default: false})
 const date = ref<Date | null>(null)
 const mealType = ref<MealType | null>(null)
+// what this opening of the dialog has already added, so a retry after a failure does not add it again
+const added = new Set<string>()
 
 
 /** reset so re-opening the dialog on a new selection doesn't carry a stale date/meal type */
@@ -32,6 +34,7 @@ watch(dialog, (newValue, oldValue) => {
     if (!oldValue && newValue) {
         date.value = null
         mealType.value = null
+        added.clear()
     }
 })
 
@@ -49,18 +52,27 @@ function buildDateTime(): Date {
     return dt
 }
 
-function addToMealPlan() {
+async function addToMealPlan() {
     const api = new ApiApi()
     const fromDate = buildDateTime()
 
-    return Promise.all(props.items.map(recipe => api.apiMealPlanCreate({
-        mealPlan: {
-            recipe: recipe,
-            mealType: mealType.value as MealType,
-            fromDate: fromDate,
-            toDate: fromDate,
-            servings: recipe.servings ?? 1,
-        } as unknown as MealPlan,
-    }))).finally(() => useMealPlanStore().invalidateCache()) // the days the store keeps do not hold these entries: the next visit asks again
+    try {
+        for (const recipe of props.items) {
+            const key = `${recipe.id}|${fromDate.getTime()}|${mealType.value?.id}`
+            if (added.has(key)) continue
+            await api.apiMealPlanCreate({
+                mealPlan: {
+                    recipe: recipe,
+                    mealType: mealType.value as MealType,
+                    fromDate: fromDate,
+                    toDate: fromDate,
+                    servings: recipe.servings ?? 1,
+                } as unknown as MealPlan,
+            })
+            added.add(key)
+        }
+    } finally {
+        useMealPlanStore().invalidateCache() // the days the store keeps do not hold these entries: the next visit asks again
+    }
 }
 </script>

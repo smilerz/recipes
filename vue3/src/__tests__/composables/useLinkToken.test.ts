@@ -106,3 +106,19 @@ describe('useLinkToken', () => {
         expect(link.token.value).toBe('tda_12')
     })
 })
+
+describe('useLinkToken, loaded by two places at once', () => {
+    beforeEach(() => resetApiMock())
+
+    it('creates one token, not two', async () => {
+        apiMock.apiAccessTokenList.mockResolvedValue([])
+        apiMock.apiAccessTokenCreate.mockResolvedValue(token(20, 'mealplan'))
+        const first = useLinkToken('mealplan')
+        const second = useLinkToken('mealplan')
+
+        await Promise.all([first.load(), second.load()])
+
+        expect(apiMock.apiAccessTokenCreate).toHaveBeenCalledTimes(1)
+        expect(second.token.value).toBe('tda_20')
+    })
+})

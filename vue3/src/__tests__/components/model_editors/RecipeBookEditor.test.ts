@@ -101,3 +101,19 @@ describe('RecipeBookEditor paging', () => {
         expect(apiMock.apiRecipeBookEntryList.mock.calls.at(-1)![0]).toMatchObject({page: 1, pageSize: 25})
     })
 })
+
+describe('RecipeBookEditor add after clearing the select', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+    })
+
+    it('does nothing instead of throwing', () => {
+        apiMock.apiRecipeBookEntryCreate = vi.fn()
+        const wrapper = mountEditor()
+        ;(wrapper.vm as any).selectedRecipe = null
+
+        expect(() => (wrapper.vm as any).addRecipeToBook()).not.toThrow()
+        expect(apiMock.apiRecipeBookEntryCreate).not.toHaveBeenCalled()
+    })
+})

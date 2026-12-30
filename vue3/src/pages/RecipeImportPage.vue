@@ -678,7 +678,10 @@ onMounted(() => {
         loadRecipeFromUrl({url: importUrl.value})
     }
     if (params.text && typeof params.text === "string") {
-        importUrl.value = params.text
+        // shared text is often a sentence with the address in it
+        // without the punctuation the sentence puts after it; text with no address is tried as it is, which says what is wrong with it
+        const url = addressIn(params.text)
+        importUrl.value = url ?? params.text
         loadRecipeFromUrl({url: importUrl.value})
     }
 
@@ -687,6 +690,16 @@ onMounted(() => {
         loadRecipeFromUrl({bookmarklet: parseInt(params.bookmarklet_import)})
     }
 })
+
+/** the first web address in a text, without what the sentence puts after it; a closing bracket the address opened itself stays */
+function addressIn(text: string): string | undefined {
+    let url = text.match(/https?:\/\/\S+/)?.[0]
+    const count = (char: string) => url!.split(char).length - 1
+    while (url && (/[.,;:!?\]}'"]$/.test(url) || (url.endsWith(')') && count(')') > count('(')))) {
+        url = url.slice(0, -1)
+    }
+    return url
+}
 
 /**
  * call server to load recipe from a given URl
@@ -767,6 +780,13 @@ function loadRecipeFromAiImport() {
 
 function appImport() {
     doAppImport(appImportFiles.value, importApp.value, appImportDuplicates.value, appImportMealPlans.value, appImportShoppingLists.value, appImportNutritionsPerServing.value).then(r => {
+        // no id: the server refused the import, the files stay chosen
+        if (r == undefined) {
+            useMessageStore().addError(ErrorMessageType.CREATE_ERROR, 'The import was not accepted')
+            return
+        }
+        // Back from the log must not offer the same files for another import
+        appImportFiles.value = []
         stepper.value = 'import_log'
         recLoadImportLog(r)
     })
@@ -787,19 +807,24 @@ function recLoadImportLog(importLogId: number) {
     })
 }
 
+// set from Import until the page moves on, images included: a second press would create the recipe again
+let creatingRecipe = false
+
 /**
  * create recipe in database
  */
 function createRecipeFromImport() {
     let api = new ApiApi()
 
-    if (importResponse.value.recipe) {
+    if (importResponse.value.recipe && !creatingRecipe) {
+        creatingRecipe = true
         loading.value = true
         importResponse.value.recipe.keywords = (importResponse.value.recipe.keywords ?? []).filter(k => k.importKeyword)
 
         // see the SourceImportRecipe -> Recipe cast note in importFromUrlList() above
         api.apiRecipeCreate({recipe: importResponse.value.recipe as unknown as Recipe}).then(recipe => {
             const navigate = () => {
+                creatingRecipe = false
                 if (editAfterImport.value) {
                     router.push({name: 'ModelEditPage', params: {id: recipe.id, model: 'recipe'}})
                 } else {
@@ -819,6 +844,7 @@ function createRecipeFromImport() {
                 navigate()
             }
         }).catch(err => {
+            creatingRecipe = false
             useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
         }).finally(() => {
             loading.value = false

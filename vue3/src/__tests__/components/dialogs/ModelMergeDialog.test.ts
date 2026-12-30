@@ -1,5 +1,5 @@
 import {describe, it, expect, vi, afterEach} from 'vitest'
-import {mount} from '@vue/test-utils'
+import {mount, flushPromises} from '@vue/test-utils'
 import {nextTick} from 'vue'
 import * as components from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
@@ -92,5 +92,26 @@ describe('ModelMergeDialog', () => {
         await vi.waitFor(() => expect(vm.loading).toBe(false))
 
         expect(merge.mock.calls.map((c: any[]) => c[0].id)).toEqual([2])
+    })
+
+    // merges into one target raced each other: the tree models move children without a transaction
+    it('merges one item at a time', async () => {
+        let finishFirst: () => void = () => {}
+        const merge = vi.spyOn(ApiApi.prototype, 'apiFoodMergeUpdate')
+            .mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve({})))
+            .mockResolvedValue({} as any)
+        const wrapper = mountDialog()
+        const vm = wrapper.vm as any
+        await wrapper.setProps({source: [makeFood({name: 'Milk', id: 1}), makeFood({name: 'Butter', id: 2})]})
+        await setOpen(wrapper, true)
+        vm.target = makeFood({name: 'Cream', id: 3})
+        vm.mergeModel()
+        await flushPromises()
+
+        expect(merge).toHaveBeenCalledTimes(1)
+
+        finishFirst()
+        await vi.waitFor(() => expect(vm.loading).toBe(false))
+        expect(merge).toHaveBeenCalledTimes(2)
     })
 })
