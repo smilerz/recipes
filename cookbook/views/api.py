@@ -2746,16 +2746,16 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
                 RecipeBookEntry.objects.bulk_create(
                     [RecipeBookEntry(book=book, recipe_id=r.pk) for r in recipes if r.pk not in existing_recipe_ids])
 
-            if 'working_time' in serializer.validated_data:
+            if serializer.validated_data.get('working_time') is not None:  # null leaves it as it is: the column cannot be null
                 recipes.update(working_time=serializer.validated_data['working_time'])
 
-            if 'waiting_time' in serializer.validated_data:
+            if serializer.validated_data.get('waiting_time') is not None:  # null leaves it as it is: the column cannot be null
                 recipes.update(waiting_time=serializer.validated_data['waiting_time'])
 
-            if 'servings' in serializer.validated_data:
+            if serializer.validated_data.get('servings') is not None:  # null leaves it as it is: the column cannot be null
                 recipes.update(servings=serializer.validated_data['servings'])
 
-            if 'servings_text' in serializer.validated_data:
+            if serializer.validated_data.get('servings_text') is not None:  # null leaves it as it is: the column cannot be null
                 recipes.update(servings_text=serializer.validated_data['servings_text'])
 
             if 'private' in serializer.validated_data and serializer.validated_data['private'] is not None:
