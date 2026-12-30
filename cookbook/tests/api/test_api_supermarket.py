@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import Supermarket
+from cookbook.models import Food, Supermarket, SupermarketCategory, SupermarketCategoryRelation
 
 LIST_URL = 'api:supermarket-list'
 DETAIL_URL = 'api:supermarket-detail'
@@ -136,3 +136,18 @@ def test_delete(u1_s1, u1_s2, obj_1):
     assert r.status_code == 204
     with scopes_disabled():
         assert Supermarket.objects.count() == 0
+
+
+def test_merging_two_categories_that_one_supermarket_lists_keeps_one_entry(space_1, obj_1):
+    with scopes_disabled():
+        source = SupermarketCategory.objects.create(name='merge source', space=space_1)
+        target = SupermarketCategory.objects.create(name='merge target', space=space_1)
+        SupermarketCategoryRelation.objects.create(supermarket=obj_1, category=source, order=1)
+        SupermarketCategoryRelation.objects.create(supermarket=obj_1, category=target, order=2)
+        food = Food.objects.create(name='merge food', space=space_1, supermarket_category=source)
+
+        source.merge_into(target)
+
+        assert not SupermarketCategory.objects.filter(id=source.id).exists()
+        assert list(SupermarketCategoryRelation.objects.filter(supermarket=obj_1).values_list('category_id', flat=True)) == [target.id]
+        assert Food.objects.get(id=food.id).supermarket_category_id == target.id
