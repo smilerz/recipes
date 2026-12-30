@@ -39,5 +39,9 @@ describe('AiCreditsBar', () => {
         const cards = wrapper.findComponent(AiCreditsCards)
         expect(cards.exists()).toBe(true)
         expect(cards.props('space').aiCreditsBalance).toBe(3)
+        // what the reader sees: used of monthly, and the balance
+        expect(wrapper.text()).toContain('5 / 20')
+        expect(wrapper.text()).toContain('AI Credits Balance')
+        expect(wrapper.text()).toMatch(/AI Credits Balance\D*3/)
     })
 })

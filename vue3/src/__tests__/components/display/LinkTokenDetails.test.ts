@@ -2,7 +2,7 @@
  * Under a link that carries its own token (the calendar feed, the bookmarklet): when the token was made and when it ends, and one
  * action, "Rotate token", which asks how long the old link should keep working before it asks the parent to replace it.
  */
-import {describe, expect, it, vi} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h, ref} from 'vue'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
@@ -41,6 +41,8 @@ function mountDetails(answer = true, choose?: number, props: Record<string, any>
 }
 
 describe('LinkTokenDetails', () => {
+    afterEach(() => vi.useRealTimers())
+
     it('shows when the token was created and when it expires', () => {
         const {wrapper} = mountDetails()
 
@@ -94,11 +96,13 @@ describe('LinkTokenDetails', () => {
     })
 
     it('does nothing when the replacement is not confirmed', async () => {
+        vi.useFakeTimers()
         const {wrapper, calls} = mountDetails(false)
 
         await wrapper.find('[data-test="link-new"]').trigger('click')
         await vi.waitFor(() => expect(calls.open).toHaveBeenCalled())
-        await new Promise(resolve => setTimeout(resolve, 5))
+        // the stub answers from a timer: run it and everything that follows the answer
+        await vi.runAllTimersAsync()
 
         expect(wrapper.emitted('rotate')).toBeUndefined()
     })

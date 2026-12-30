@@ -25,6 +25,8 @@ describe('ExpiryChip', () => {
     it('shows the date as the pantry shows it, without a time zone shift', () => {
         const expires = date('2026-07-16')
         expect(mountChip({expires}).text()).toBe(expiryDateLabel(expires))
+        // the day itself, not only what the shared formatter returns
+        expect(mountChip({expires}).text()).toBe('Jul 16, 2026')
     })
 
     it.each([

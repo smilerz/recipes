@@ -62,7 +62,7 @@ describe('AddToShoppingDialog', () => {
         pinia.use(prePopulate)
         setActivePinia(pinia)
 
-        const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false })
+        const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: { Add_Servings_to_Shopping: 'Add {servings} servings' } }, missingWarn: false, fallbackWarn: false })
         const router = createRouter({
             history: createMemoryHistory(),
             routes: [{ path: '/', component: { template: '<div/>' } }],
@@ -90,6 +90,24 @@ describe('AddToShoppingDialog', () => {
 
         expect(wrapper.exists()).toBe(true)
         expect(apiMock.apiRecipeRetrieve).toHaveBeenCalledWith({ id: 1 })
+        // the recipe's one ingredient is offered
+        expect(document.body.querySelectorAll('[data-test="shopping-row"]')).toHaveLength(1)
+    })
+
+    it('saves an unsaved plan before adding, and links the shopping list to it', async () => {
+        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1, steps: [makeStep({ ingredients: [makeIngredient()] })], servings: 4 }))
+        apiMock.apiRecipeRelatedList.mockResolvedValue([])
+        apiMock.apiShoppingListRecipeCreate = vi.fn().mockResolvedValue({id: 5})
+        apiMock.apiShoppingListRecipeBulkCreateEntriesCreate = vi.fn().mockResolvedValue({})
+        const onBeforeCommit = vi.fn().mockResolvedValue({id: 77})
+        mountDialog(undefined, { mealPlan: {servings: 2}, onBeforeCommit })
+        await flushPromises()
+
+        document.body.querySelector<HTMLElement>('[data-test="add-to-shopping"]')!.click()
+        await flushPromises()
+
+        expect(onBeforeCommit).toHaveBeenCalledTimes(1)
+        expect(apiMock.apiShoppingListRecipeCreate).toHaveBeenCalledWith({shoppingListRecipe: {recipe: 1, servings: 2, mealplan: 77}})
     })
 
     it('forwards recipe, mealPlan and onBeforeCommit to the shared preview', async () => {
@@ -142,10 +160,11 @@ describe('AddToShoppingDialog', () => {
         apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1, steps: [makeStep({ ingredients: [makeIngredient()] })], servings: 3 }))
         apiMock.apiRecipeRelatedList.mockResolvedValue([])
 
-        mountDialog()
+        const wrapper = mountDialog()
         await flushPromises()
         // the recipe's own servings (3) is applied as the initial value once loaded
         expect(document.body.innerHTML).not.toContain('undefined')
+        expect(wrapper.findComponent(DialogShell).props('title')).toBe('Add 3 servings')
     })
 
     // the dialog shell asks before it discards, once it is told something was changed

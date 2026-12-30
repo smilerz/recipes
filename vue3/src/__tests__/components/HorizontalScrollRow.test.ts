@@ -4,7 +4,7 @@
  */
 import {afterEach, describe, expect, it} from 'vitest'
 import {nextTick} from 'vue'
-import {mount} from '@vue/test-utils'
+import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import HorizontalScrollRow from '@/components/common/HorizontalScrollRow.vue'
 
@@ -74,7 +74,8 @@ describe('HorizontalScrollRow keeps part of the next item showing', () => {
         Object.defineProperty(third, 'offsetLeft', {configurable: true, get: () => 200})
         Object.defineProperty(third, 'offsetWidth', {configurable: true, get: () => 100})
         scroller.appendChild(third)
-        await new Promise(resolve => setTimeout(resolve))
+        // the row watches its content with a MutationObserver, whose callback is a microtask: no timer to wait for
+        await flushPromises()
 
         expect(parseFloat(scroller.style.columnGap)).toBeGreaterThan(0)
         wrapper.unmount()

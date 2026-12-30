@@ -1,5 +1,6 @@
 import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount} from '@vue/test-utils'
+import {nextTick} from 'vue'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory} from 'vue-router'
@@ -90,6 +91,9 @@ describe('HierarchyControls', () => {
         await removeBtn.trigger('click')
         // Should open confirmation dialog, not emit directly
         expect(wrapper.emitted('removeParent')).toBeFalsy()
+        await nextTick()
+        expect(document.body.textContent).toContain('confirm_remove_parent')
+        wrapper.unmount()
     })
 
     it('hides Edit button when selected == editing item', () => {
@@ -109,6 +113,9 @@ describe('HierarchyControls', () => {
         // The Edit button should be rendered as a router-link
         const text = wrapper.text()
         expect(text).toContain('Edit')
+        // it leads to the editor of the selected item, not of the one being edited
+        const edit = wrapper.findAll('a').find(a => a.text().includes('Edit'))
+        expect(edit?.attributes('href')).toBe('/edit/Food/5')
     })
 
     it('renders navigation buttons', () => {
@@ -118,6 +125,9 @@ describe('HierarchyControls', () => {
         })
         expect(wrapper.text()).toContain('Edit')
         expect(wrapper.text()).toContain('Recipes')
+        // Recipes searches for the selected food
+        const recipes = wrapper.findAll('a').find(a => a.text().includes('Recipes'))
+        expect(recipes?.attributes('href')).toBe('/search?foods=5')
     })
 
     describe('parent prepopulation', () => {

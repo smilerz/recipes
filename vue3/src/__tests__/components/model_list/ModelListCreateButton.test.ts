@@ -1,4 +1,4 @@
-import {describe, it, expect, vi} from 'vitest'
+import {afterEach, describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
 import * as components from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
@@ -26,6 +26,9 @@ function mountButton() {
 }
 
 describe('ModelListCreateButton', () => {
+    // here and not at the end of a test, so a failing test does not leave faked timers to the next one
+    afterEach(() => vi.useRealTimers())
+
     // feat-list-shopping-list-tc22: relying on v-dialog's implicit activator="parent"
     // click-to-toggle meant a real double-click opened the dialog on the first click
     // and immediately closed it again on the second - net no-op, zero feedback. The
@@ -65,6 +68,5 @@ describe('ModelListCreateButton', () => {
         await wrapper.vm.$nextTick()
 
         expect(wrapper.find('.stub-dialog').attributes('data-persistent')).toBe('false')
-        vi.useRealTimers()
     })
 })

@@ -1,4 +1,4 @@
-import {describe, it, expect} from 'vitest'
+import {describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory, RouterLink} from 'vue-router'
@@ -65,5 +65,42 @@ describe('ModelListCellRenderer — number column with filterLink', () => {
         const wrapper = mountCell(filterLinkHeader, {id: 42, numrecipe: null})
         expect(wrapper.findComponent(RouterLink).exists()).toBe(false)
         expect(wrapper.text().trim()).toBe('')
+    })
+})
+
+describe('ModelListCellRenderer — the other column types', () => {
+    const header = (extra: Record<string, any>) => ({title: 'Column', key: 'value', ...extra})
+
+    it('says yes for a set flag in text mode, shows its icon in icon mode, and nothing for an unset one', async () => {
+        const flag = header({type: 'boolean-indicator', trueIcon: 'fa-solid fa-check'})
+        expect(mountCell(flag, {value: true}).text()).toBe('Yes')
+        expect(mountCell(flag, {value: false}).text()).toBe('')
+
+        const icon = mountCell(flag, {value: true})
+        await icon.setProps({displayMode: 'icon'})
+        expect(icon.find('.fa-check').exists()).toBe(true)
+        expect(icon.text()).toBe('')
+    })
+
+    it.each(['status-chip', 'color-chip'])('shows a %s only when there is a value', (type) => {
+        expect(mountCell(header({type}), {value: 'red'}).find('.v-chip').text()).toBe('red')
+        expect(mountCell(header({type}), {value: ''}).find('.v-chip').exists()).toBe(false)
+    })
+
+    it('shows the chip mapped to the value, the default one for an unmapped value, and runs the click handler', async () => {
+        const chipClickHandler = vi.fn()
+        const chips = header({type: 'label-chip', chipClickHandler, chipMap: {a: {label: 'Children', color: 'info'}, _default: {label: 'Recipes', color: 'error'}}})
+
+        const mapped = mountCell(chips, {value: 'a'})
+        expect(mapped.find('.v-chip').text()).toBe('Children')
+        expect(mountCell(chips, {value: 'zzz'}).find('.v-chip').text()).toBe('Recipes')
+
+        await mapped.find('.v-chip').trigger('click')
+        expect(chipClickHandler).toHaveBeenCalledWith({value: 'a'})
+    })
+
+    it('joins a list field by the named property, and follows a nested field', () => {
+        expect(mountCell(header({joinField: 'name'}), {value: [{name: 'Salt'}, {name: 'Rum'}]}).text()).toBe('Salt, Rum')
+        expect(mountCell(header({field: 'unit.name'}), {unit: {name: 'cup'}}).text()).toBe('cup')
     })
 })

@@ -1,5 +1,6 @@
 import {describe, it, expect, vi, beforeEach} from 'vitest'
-import {shallowMount} from '@vue/test-utils'
+import {flushPromises, shallowMount} from '@vue/test-utils'
+import {ErrorMessageType} from '@/stores/MessageStore'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {createI18n} from 'vue-i18n'
@@ -72,5 +73,19 @@ describe('HouseholdEditor "join after save" updates the store (activeUserSpace i
 
         expect(apiUserSpaceUpdateMock).toHaveBeenCalled()
         expect(store.userSpaces[0].internalNote).toBe('server-set')
+    })
+
+    it('reports a join the server refused', async () => {
+        const failure = new Error('nope')
+        apiUserSpaceUpdateMock.mockRejectedValue(failure)
+
+        const {wrapper} = mountEditor()
+        ;(wrapper.vm as any).joinAfterSave = true
+        ;(wrapper.vm as any).editingObj = makeHousehold({id: 9, name: 'New House'})
+
+        await (wrapper.vm as any).onAfterSave()
+        await flushPromises()
+
+        expect(addErrorMock).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, failure)
     })
 })

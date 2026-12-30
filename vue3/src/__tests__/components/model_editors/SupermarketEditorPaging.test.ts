@@ -57,4 +57,13 @@ describe('SupermarketEditor categories', () => {
         expect((apiMock as any).apiSupermarketCategoryList.mock.calls.map((c: any[]) => c[0])).toEqual([{page: 1, pageSize: 200}, {page: 2, pageSize: 200}])
         wrapper.unmount()
     })
+
+    it('asks once when every category fits on one page', async () => {
+        ;(apiMock as any).apiSupermarketCategoryList = vi.fn().mockResolvedValue({count: 2, results: [{id: 1, name: 'Dairy'}, {id: 2, name: 'Bakery'}]})
+        const wrapper = await mountInDialog(SupermarketEditor)
+        await flushPromises()
+
+        expect((apiMock as any).apiSupermarketCategoryList.mock.calls.map((c: any[]) => c[0])).toEqual([{page: 1, pageSize: 200}])
+        wrapper.unmount()
+    })
 })

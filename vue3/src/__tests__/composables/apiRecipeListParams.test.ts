@@ -78,3 +78,27 @@ describe('ApiApi.apiRecipeList — tristate param serialization', () => {
         vi.clearAllMocks()
     })
 })
+
+describe('ApiApi.apiRecipeList — sort and unset params', () => {
+    beforeEach(() => {
+        global.fetch = vi.fn().mockResolvedValue(
+            new Response(JSON.stringify({ count: 0, results: [], next: null, previous: null }), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            }),
+        )
+    })
+
+    const requestedUrl = async (params: Record<string, unknown>) => {
+        await new ApiApi().apiRecipeList(params as any).catch(() => {})
+        return new URL((global.fetch as ReturnType<typeof vi.fn>).mock.calls.at(-1)![0], 'http://localhost:8000/')
+    }
+
+    it('sends the sort order as sort_order', async () => {
+        expect((await requestedUrl({ sortOrder: '-rating' })).searchParams.get('sort_order')).toBe('-rating')
+    })
+
+    it('sends no filter or sort param that was not set', async () => {
+        expect([...(await requestedUrl({})).searchParams.keys()]).toEqual([])
+    })
+})
