@@ -2923,7 +2923,7 @@ class UnitConversionViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         food_id = self.request.query_params.get('food_id', None)
         if food_id is not None:
-            self.queryset = self.queryset.filter(food_id=food_id)
+            self.queryset = filter_by_int(self.queryset, food_id, lambda number: self.queryset.filter(food_id=number), when_invalid='none')
 
         query = self.request.query_params.get('query', None)
         if query is not None:
