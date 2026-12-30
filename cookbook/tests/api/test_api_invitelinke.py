@@ -218,3 +218,24 @@ def test_add_refuses_a_group_that_does_not_exist(a1_s1, space_1):
     assert r.status_code == 400
     with scopes_disabled():
         assert not InviteLink.objects.filter(space=space_1).exists()
+
+
+def test_add_refuses_an_email_address_that_is_not_an_address(a1_s1, space_1):
+    _make_owner(space_1, a1_s1)
+
+    r = _post_invite(a1_s1, email='not-an-email')
+
+    assert r.status_code == 400
+    assert 'email' in json.loads(r.content)
+    with scopes_disabled():
+        assert not InviteLink.objects.filter(space=space_1).exists()
+
+
+def test_add_keeps_the_date_until_which_the_link_is_valid(a1_s1, space_1):
+    _make_owner(space_1, a1_s1)
+
+    r = _post_invite(a1_s1, valid_until='2031-01-01')
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        assert str(InviteLink.objects.get(space=space_1).valid_until) == '2031-01-01'

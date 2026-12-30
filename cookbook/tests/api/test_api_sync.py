@@ -211,3 +211,15 @@ def test_query_synced_folder_needs_an_admin(arg, request, obj_1):
 
     assert r.status_code == arg[1]
     assert dropbox.call_count == 0
+
+
+def test_add_refuses_a_storage_of_another_space(a1_s1, a1_s2, space_2):
+    foreign = Storage.objects.create(name='Foreign', username='t', password='p', token='t', url='u', created_by=auth.get_user(a1_s2), space=space_2)
+
+    r = a1_s1.post(reverse(LIST_URL), {'storage': foreign.pk, 'path': 'x'}, content_type='application/json')
+
+    assert r.status_code == 400
+    assert 'storage' in json.loads(r.content)
+    with scopes_disabled():
+        assert not Sync.objects.filter(storage=foreign).exists()
+        assert Storage.objects.get(pk=foreign.pk).space_id == space_2.id
