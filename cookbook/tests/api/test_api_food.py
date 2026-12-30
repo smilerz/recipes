@@ -2088,3 +2088,20 @@ def test_creating_a_root_food_recovers_from_a_path_collision_inside_a_transactio
 
         assert created
         assert Food.objects.filter(id=food.id, name='recovered root').exists()
+
+
+def test_merge_through_the_api_carries_the_pantry_fields_to_a_target_that_has_none(u1_s1, space_1):
+    with scopes_disabled():
+        source = FoodFactory(space=space_1, shelf_life_days=14, shopping_amount=Decimal('3'))
+        empty_target = FoodFactory(space=space_1, shelf_life_days=None, shopping_amount=None)
+        other_source = FoodFactory(space=space_1, shelf_life_days=30, shopping_amount=Decimal('9'))
+        full_target = FoodFactory(space=space_1, shelf_life_days=5, shopping_amount=Decimal('2'))
+
+    assert u1_s1.put(reverse(MERGE_URL, args=[source.id, empty_target.id])).status_code == 200
+    assert u1_s1.put(reverse(MERGE_URL, args=[other_source.id, full_target.id])).status_code == 200
+
+    with scopes_disabled():
+        empty_target.refresh_from_db()
+        full_target.refresh_from_db()
+    assert (empty_target.shelf_life_days, empty_target.shopping_amount) == (14, Decimal('3'))
+    assert (full_target.shelf_life_days, full_target.shopping_amount) == (5, Decimal('2'))
