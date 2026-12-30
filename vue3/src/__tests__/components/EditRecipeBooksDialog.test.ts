@@ -33,7 +33,7 @@ function mountDialog() {
     setActivePinia(createPinia())
     const i18n = createI18n({
         legacy: false, locale: 'en',
-        messages: { en: { Edit_Books: 'Edit Books', Removed: 'Removed', Undo: 'Undo', Close: 'Close', Add: 'Add' } },
+        messages: { en: { Edit_Books: 'Edit Books', Removed: 'Removed', Undo: 'Undo', Close: 'Close', Add: 'Add', Delete: 'Delete' } },
         missingWarn: false, fallbackWarn: false,
     })
     return mount(EditRecipeBooksDialog, {
@@ -177,6 +177,9 @@ describe('EditRecipeBooksDialog', () => {
         await flushPromises()
         expect(w.find('[data-testid="add-book"]').attributes('aria-label')).toBeTruthy()
         w.findAll('[data-testid="remove-book"]').forEach(b => expect(b.attributes('aria-label')).toBeTruthy())
+        // the name says what the button does
+        expect(w.find('[data-testid="add-book"]').attributes('aria-label')).toBe('Add')
+        expect(w.findAll('[data-testid="remove-book"]').map(b => b.attributes('aria-label'))).toEqual(['Delete', 'Delete'])
     })
 
     it('reports an error and keeps the book when the removal fails', async () => {

@@ -63,3 +63,19 @@ describe('ModelListStatsFooter', () => {
         expect(emitted![0]).toEqual([{timescookedLte: '0'}])
     })
 })
+
+describe('ModelListStatsFooter — nothing to count', () => {
+    const defs: StatDef[] = [{key: 'fooBar', labelKey: 'FooBar', icon: 'fa-solid fa-x', color: 'info'}]
+
+    it('shows zero for a count the stats do not hold', () => {
+        expect(mountFooter(defs, {}).text()).toContain('FooBar: 0')
+    })
+
+    it('is not there at all for an empty page', async () => {
+        const w = mountFooter(defs, {fooBar: 7})
+        await w.setProps({pageCount: 0})
+        expect(w.find('.v-card').exists()).toBe(false)
+        await w.setProps({loading: true})
+        expect(w.find('.v-card').exists()).toBe(true)
+    })
+})

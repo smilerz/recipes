@@ -52,6 +52,8 @@ vi.mock('@vueuse/core', async (importOriginal) => {
 })
 
 import FoodEditor from '@/components/model_editors/FoodEditor.vue'
+import {EXPIRY_PRESET_DAYS} from '@/utils/pantry_utils'
+import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 
 function mountEditor(item: any, extraStubs: Record<string, any> = {}) {
     const pinia = createPinia()
@@ -89,6 +91,11 @@ describe('FoodEditor - freezer-aware shelf-life defaults', () => {
         expect((w.vm as any).shelfLifeValue).toBe(2)
         expect((w.vm as any).shelfLifeFrozenValue).toBe(null)
         expect((w.vm as any).shelfLifeOpenedValue).toBe(null)
+        // on screen: the Unopened field holds the stored days, and Frozen and Opened are offered but not ticked
+        const unopened = w.findAllComponents({name: 'VNumberInput'}).find(f => f.props('label') === 'Unopened')!
+        expect((unopened.find('input').element as HTMLInputElement).value).toBe('2')
+        const boxes = w.findAllComponents({name: 'VCheckbox'}).filter(c => ['Frozen', 'Opened'].includes(c.props('label') as string))
+        expect(boxes.map(c => [c.props('label'), (c.find('input').element as HTMLInputElement).checked])).toEqual([['Frozen', false], ['Opened', false]])
 
         w.unmount()
     })
@@ -102,7 +109,25 @@ describe('FoodEditor - freezer-aware shelf-life defaults', () => {
         expect((w.vm as any).shelfLifeFrozenPeriod).toBe('month')
         expect((w.vm as any).shelfLifeOpenedValue).toBe(3)
         expect((w.vm as any).shelfLifeOpenedPeriod).toBe('day')
+        // and that is what the fields show: 180 days frozen reads as 6 months
+        const shown = (label: string) => (w.findAllComponents({name: 'VNumberInput'}).find(f => f.props('label') === label)!.find('input').element as HTMLInputElement).value
+        expect(shown('Frozen')).toBe('6')
+        expect(shown('Opened')).toBe('3')
 
+        w.unmount()
+    })
+
+    it('stores what is typed into the Frozen row after ticking it', async () => {
+        const w = mountEditor(makeFood({id: 5, name: 'Chicken Breast'}))
+        await flushPromises()
+        await w.findAllComponents({name: 'VCheckbox'}).find(c => c.props('label') === 'Frozen')!.find('input').setValue(true)
+
+        const field = w.findAllComponents({name: 'VNumberInput'}).find(f => f.props('label') === 'Frozen')!
+        field.vm.$emit('update:modelValue', 6)
+        w.findAllComponents({name: 'VSelect'}).filter(s => s.props('label') === 'Period')[1]!.vm.$emit('update:modelValue', 'month')
+        await flushPromises()
+
+        expect((w.vm as any).editingObj.shelfLifeDaysFrozen).toBe(180)
         w.unmount()
     })
 
@@ -143,6 +168,9 @@ describe('FoodEditor - freezer-aware shelf-life defaults', () => {
         const openedDialog = dialogs.find(d => d.props('title') === 'Opened')
         expect(unopenedDialog!.props('presets')).toBeTruthy()
         expect(openedDialog!.props('presets')).toBeTruthy()
+        for (const dialog of [unopenedDialog!, openedDialog!]) {
+            expect((dialog.props('presets') as {days: number}[]).map(p => p.days)).toEqual(EXPIRY_PRESET_DAYS)
+        }
 
         w.unmount()
     })
@@ -280,6 +308,52 @@ describe('FoodEditor - direct substitutes on both tabs', () => {
         expect(misc.length).toBeGreaterThan(0)
         expect(misc.every(f => f.props('modelValue').length === 1)).toBe(true)
 
+        w.unmount()
+    })
+})
+
+describe('FoodEditor - deleting a unit conversion', () => {
+    const conversion = {id: 21, food: {id: 5, name: 'Flour'}, baseAmount: 1, baseUnit: {id: 1, name: 'cup'}, convertedAmount: 120, convertedUnit: {id: 2, name: 'g'}}
+
+    beforeEach(() => {
+        resetApiMock()
+        ;(apiMock as any).apiUnitConversionList = vi.fn().mockResolvedValue({results: [conversion], count: 1})
+    })
+
+    async function openConversions() {
+        const w = mountEditor(makeFood({id: 5, name: 'Flour'}))
+        await flushPromises()
+        ;(w.vm as any).tab = 'conversions'
+        await flushPromises()
+        expect(w.text()).toContain('cup')
+        return w
+    }
+
+    const pressDelete = async (w: ReturnType<typeof mountEditor>) => {
+        await w.findAll('button').find(b => b.find('.fa-trash-can, .fa-trash, .fa-trash-alt').exists())!.trigger('click')
+        await flushPromises()
+    }
+
+    it('deletes the only conversion on the server and takes it off the list', async () => {
+        ;(apiMock as any).apiUnitConversionDestroy = vi.fn().mockResolvedValue({})
+        const w = await openConversions()
+
+        await pressDelete(w)
+
+        expect(apiMock.apiUnitConversionDestroy).toHaveBeenCalledWith({id: 21})
+        expect(w.text()).not.toContain('cup')
+        w.unmount()
+    })
+
+    it('reports a delete the server refused', async () => {
+        const failure = new Error('nope')
+        ;(apiMock as any).apiUnitConversionDestroy = vi.fn().mockRejectedValue(failure)
+        const w = await openConversions()
+        const addError = vi.spyOn(useMessageStore(), 'addError').mockImplementation(() => {})
+
+        await pressDelete(w)
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.DELETE_ERROR, failure)
         w.unmount()
     })
 })

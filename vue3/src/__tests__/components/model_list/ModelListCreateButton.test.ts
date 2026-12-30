@@ -1,4 +1,4 @@
-import {describe, it, expect, vi} from 'vitest'
+import {afterEach, describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
 import * as components from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
@@ -26,6 +26,9 @@ function mountButton() {
 }
 
 describe('ModelListCreateButton', () => {
+    // here and not at the end of a test, so a failing test does not leave faked timers to the next one
+    afterEach(() => vi.useRealTimers())
+
     // feat-list-shopping-list-tc22: relying on v-dialog's implicit activator="parent"
     // click-to-toggle meant a real double-click opened the dialog on the first click
     // and immediately closed it again on the second - net no-op, zero feedback. The
@@ -39,6 +42,19 @@ describe('ModelListCreateButton', () => {
 
         const dialog = wrapper.find('.stub-dialog')
         expect(dialog.attributes('data-open')).toBe('true')
+    })
+
+    it('can be opened again after the dialog closes itself', async () => {
+        const wrapper = mountButton()
+        await wrapper.find('button').trigger('click')
+
+        const dialog = wrapper.findComponent('.stub-dialog') as any
+        dialog.vm.$emit('update:modelValue', false)
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('.stub-dialog').attributes('data-open')).toBe('false')
+
+        await wrapper.find('button').trigger('click')
+        expect(wrapper.find('.stub-dialog').attributes('data-open')).toBe('true')
     })
 
     it('opens on a single click', async () => {
@@ -65,6 +81,5 @@ describe('ModelListCreateButton', () => {
         await wrapper.vm.$nextTick()
 
         expect(wrapper.find('.stub-dialog').attributes('data-persistent')).toBe('false')
-        vi.useRealTimers()
     })
 })

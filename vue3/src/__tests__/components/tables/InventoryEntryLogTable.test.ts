@@ -13,6 +13,11 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 }))
 
 import InventoryEntryLogTable from '@/components/tables/InventoryEntryLogTable.vue'
+import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
+import {Settings} from 'luxon'
+
+// the expected dates are written the American way, whatever the machine's language
+Settings.defaultLocale = 'en-US'
 
 describe('InventoryEntryLogTable paging', () => {
     beforeEach(() => {
@@ -32,5 +37,52 @@ describe('InventoryEntryLogTable paging', () => {
         await flushPromises()
 
         expect(apiMock.apiInventoryLogList.mock.calls.at(-1)![0]).toMatchObject({page: 2, pageSize: 10})
+    })
+})
+
+describe('InventoryEntryLogTable rows', () => {
+    const log = {
+        id: 1, bookingType: 'remove', createdAt: new Date(2026, 11, 20, 9, 30), oldAmount: 5, newAmount: 2,
+        oldInventoryLocation: {id: 1, name: 'Pantry'}, newInventoryLocation: {id: 2, name: 'Cellar'}, entry: {food: {name: 'Rum'}},
+    }
+
+    function mountTable(props: Record<string, any> = {}) {
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        return mount(InventoryEntryLogTable, {props, global: {plugins: [createPinia(), i18n]}})
+    }
+
+    beforeEach(() => resetApiMock())
+
+    it('shows what was booked, of which food, how the amount and the place changed', async () => {
+        apiMock.apiInventoryLogList = vi.fn().mockResolvedValue({results: [log], count: 1})
+        const w = mountTable()
+        await flushPromises()
+
+        const row = w.get('tbody tr').text()
+        for (const part of ['Removed', 'Rum', 'Dec 20, 2026', '5', '2', 'Pantry', 'Cellar']) expect(row).toContain(part)
+        // old before new, each pair in its own cell: the digits alone are also in the date
+        const cells = w.findAll('tbody tr td').map(cell => cell.text())
+        expect(cells).toContainEqual(expect.stringMatching(/^5\s+2$/))
+        expect(cells).toContainEqual(expect.stringMatching(/^Pantry\s+Cellar$/))
+    })
+
+    it('asks for one entry\'s bookings only, and leaves the food column out', async () => {
+        apiMock.apiInventoryLogList = vi.fn().mockResolvedValue({results: [log], count: 1})
+        const w = mountTable({inventoryEntry: {id: 44}})
+        await flushPromises()
+
+        expect(apiMock.apiInventoryLogList.mock.calls[0]![0]).toEqual({page: 1, pageSize: 10, entryId: 44})
+        expect(w.get('tbody tr').text()).not.toContain('Rum')
+    })
+
+    it('reports bookings that cannot be loaded, and stops loading', async () => {
+        const failure = new Error('nope')
+        apiMock.apiInventoryLogList = vi.fn().mockRejectedValue(failure)
+        const w = mountTable()
+        const addError = vi.spyOn(useMessageStore(), 'addError').mockImplementation(() => {})
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
+        expect(w.findComponent({name: 'VDataTableServer'}).props('loading')).toBe(false)
     })
 })

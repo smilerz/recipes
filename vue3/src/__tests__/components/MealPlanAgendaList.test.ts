@@ -23,6 +23,7 @@ vi.mock('vue-router', () => ({
 
 import MealPlanAgendaList from '@/components/display/MealPlanAgendaList.vue'
 import {useMealPlanStore} from '@/stores/MealPlanStore'
+import {SWIPE_END_DELAY} from '@/composables/useScrollChrome'
 
 const at = (iso: string) => DateTime.fromISO(iso).toJSDate()
 
@@ -577,6 +578,9 @@ describe('MealPlanAgendaList toolbar', () => {
 
     // the page scrolls the list, as on every other page, so the app's bottom navigation follows the same scroll
     it('is a bar that follows the scroll of the page', async () => {
+        // timers are faked before the mount, so the wait below covers the ones the list and its bar start
+        vi.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout']})
+        vi.setSystemTime(new Date(2026, 10, 23, 9, 0))
         makePageScroller()
         const w = mountList()
         await flushPromises()
@@ -584,7 +588,7 @@ describe('MealPlanAgendaList toolbar', () => {
         expect(bar().text()).toContain('Today')
         // the list scrolled itself into place when it mounted: that is not the user, and it does not hide the bar
         expect(bar().classes()).not.toContain('chrome-bar--collapsed')
-        await new Promise(r => setTimeout(r, 150))
+        await vi.advanceTimersByTimeAsync(SWIPE_END_DELAY)
 
         await scrollTo(200)
         expect(bar().classes()).toContain('chrome-bar--collapsed')

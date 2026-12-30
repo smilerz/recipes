@@ -23,7 +23,15 @@ vi.mock('@vueuse/router', () => ({
     useRouteQuery: () => ({ value: false }),
 }))
 
+const { addErrorMock, addPreparedMock } = vi.hoisted(() => ({ addErrorMock: vi.fn(), addPreparedMock: vi.fn() }))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({ addError: addErrorMock, addPreparedMessage: addPreparedMock, addMessage: vi.fn() }),
+}))
+
 import AutoPlanDialog from '@/components/dialogs/AutoPlanDialog.vue'
+import { ErrorMessageType, PreparedMessage } from '@/stores/MessageStore'
+import { useMealPlanStore } from '@/stores/MealPlanStore'
 
 describe('AutoPlanDialog', () => {
     beforeEach(() => {
@@ -84,6 +92,43 @@ describe('AutoPlanDialog', () => {
         const request = apiMock.apiAutoPlanCreate.mock.calls[0][0].autoMealPlan
         expect(request.startDate).toEqual(new Date(2026, 4, 11, 12))
         expect(request.endDate).toEqual(new Date(2026, 4, 17, 12))
+        // one serving unless the user says otherwise, any of the keywords joined with AND
+        expect(request.servings).toBe(1)
+        expect(request.keywordMode).toBe('and')
         vi.useRealTimers()
+    })
+
+    async function pressCreate() {
+        ;[...document.body.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Create')!.click()
+        await flushPromises()
+    }
+
+    it('closes, says it was created and refreshes the meal plan once the plan is made', async () => {
+        document.body.innerHTML = ''
+        apiMock.apiAutoPlanCreate.mockResolvedValue({})
+        const wrapper = await openDialog()
+        addPreparedMock.mockClear()
+        const refresh = vi.spyOn(useMealPlanStore(), 'refreshLastUpdatedPeriod').mockImplementation(() => {})
+
+        await pressCreate()
+
+        expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
+        expect(addPreparedMock).toHaveBeenCalledWith(PreparedMessage.CREATE_SUCCESS)
+        expect(refresh).toHaveBeenCalledTimes(1)
+        wrapper.unmount()
+    })
+
+    it('stays open and reports a plan that could not be made', async () => {
+        document.body.innerHTML = ''
+        const failure = new Error('nope')
+        apiMock.apiAutoPlanCreate.mockRejectedValue(failure)
+        const wrapper = await openDialog()
+        addErrorMock.mockClear()
+
+        await pressCreate()
+
+        expect(addErrorMock).toHaveBeenCalledWith(ErrorMessageType.CREATE_ERROR, failure)
+        expect((wrapper.emitted('update:modelValue') ?? []).filter(e => e[0] === false)).toHaveLength(0)
+        wrapper.unmount()
     })
 })

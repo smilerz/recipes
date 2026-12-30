@@ -20,7 +20,8 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 }))
 
 import AccountSettings from '@/components/settings/AccountSettings.vue'
-import { useMessageStore } from '@/stores/MessageStore'
+import { ErrorMessageType, useMessageStore } from '@/stores/MessageStore'
+import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
 
 function mountSettings() {
     const prePopulate: PiniaPlugin = ({ store }) => {
@@ -69,6 +70,54 @@ describe('AccountSettings', () => {
 
         expect(spy).toHaveBeenCalledTimes(1)
 
+        wrapper.unmount()
+    })
+
+    async function typeName(wrapper: ReturnType<typeof mountSettings>) {
+        const fields = wrapper.findAllComponents({name: 'VTextField'})
+        await fields[1]!.find('input').setValue('New')
+        await fields[2]!.find('input').setValue('Name')
+    }
+
+    it('saves the typed name to the user, then the preferences', async () => {
+        const wrapper = mountSettings()
+        await flushPromises()
+        await typeName(wrapper)
+
+        wrapper.findComponent({name: 'SettingsSaveBar'}).vm.$emit('save')
+        await flushPromises()
+
+        expect((apiMock as any).apiUserPartialUpdate).toHaveBeenCalledWith({id: 1, patchedUser: expect.objectContaining({firstName: 'New', lastName: 'Name'})})
+        expect(apiMock.apiUserPreferencePartialUpdate).toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    it('saves a newly picked avatar without waiting for Save', async () => {
+        const wrapper = mountSettings()
+        await flushPromises()
+
+        useUserPreferenceStore().userSettings.image = {id: 12, name: 'me.png'} as any
+        await flushPromises()
+
+        expect(apiMock.apiUserPreferencePartialUpdate).toHaveBeenCalledWith(expect.objectContaining({
+            patchedUserPreference: expect.objectContaining({image: expect.objectContaining({id: 12})}),
+        }))
+        wrapper.unmount()
+    })
+
+    it('reports a failed save and says nothing about success', async () => {
+        const failure = new Error('nope')
+        ;(apiMock as any).apiUserPartialUpdate = vi.fn().mockRejectedValue(failure)
+        const wrapper = mountSettings()
+        await flushPromises()
+        const success = vi.spyOn(useMessageStore(), 'addPreparedMessage')
+        const error = vi.spyOn(useMessageStore(), 'addError').mockImplementation(() => {})
+
+        wrapper.findComponent({name: 'SettingsSaveBar'}).vm.$emit('save')
+        await flushPromises()
+
+        expect(error).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, failure)
+        expect(success).not.toHaveBeenCalled()
         wrapper.unmount()
     })
 })

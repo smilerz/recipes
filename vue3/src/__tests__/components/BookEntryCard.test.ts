@@ -22,7 +22,14 @@ vi.mock('@/utils/model_utils', () => ({
     getRecipeIngredients: (...args: any[]) => buildIngredientsMock(...args),
 }))
 
+const { addErrorMock } = vi.hoisted(() => ({ addErrorMock: vi.fn() }))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({ addError: addErrorMock, addMessage: vi.fn(), addPreparedMessage: vi.fn() }),
+}))
+
 import BookEntryCard from '@/components/display/BookEntryCard.vue'
+import { ErrorMessageType } from '@/stores/MessageStore'
 import {createTestRouter} from '@/__tests__/testRouter'
 
 function mountBookEntryCard() {
@@ -76,7 +83,19 @@ describe('BookEntryCard (D08 — reuses RecipeCard for the display)', () => {
         await flushPromises()
         expect(retrieveMock).toHaveBeenCalledWith({ id: 42 })
         expect(buildIngredientsMock).toHaveBeenCalled()
+        // built from the fetched recipe, with its step headers
+        expect(buildIngredientsMock).toHaveBeenLastCalledWith({ id: 42, steps: [] }, expect.any(Function), { showStepHeaders: true })
         expect(w.findComponent({ name: 'IngredientsTable' }).props('modelValue'))
             .toEqual([{ id: 1, food: { name: 'flour' } }])
+    })
+
+    it('reports a recipe that cannot be loaded, and stops loading', async () => {
+        const failure = new Error('gone')
+        retrieveMock.mockRejectedValue(failure)
+        const w = mountBookEntryCard()
+        await flushPromises()
+
+        expect(addErrorMock).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
+        expect(w.find('.v-card').classes()).not.toContain('v-card--loading')
     })
 })

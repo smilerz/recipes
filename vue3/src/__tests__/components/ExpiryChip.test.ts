@@ -7,6 +7,10 @@ import {mount} from '@vue/test-utils'
 import {VChip} from 'vuetify/components'
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
 import {expiryDateLabel} from '@/utils/pantry_utils'
+import {Settings} from 'luxon'
+
+// the expected dates are written the American way, whatever the machine's language
+Settings.defaultLocale = 'en-US'
 
 // an expiry is a date without a time, delivered as UTC midnight
 const date = (iso: string) => new Date(iso)
@@ -25,6 +29,8 @@ describe('ExpiryChip', () => {
     it('shows the date as the pantry shows it, without a time zone shift', () => {
         const expires = date('2026-07-16')
         expect(mountChip({expires}).text()).toBe(expiryDateLabel(expires))
+        // the day itself, not only what the shared formatter returns
+        expect(mountChip({expires}).text()).toBe('Jul 16, 2026')
     })
 
     it.each([
