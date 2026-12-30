@@ -1198,3 +1198,40 @@ def test_youtube_scraper_reuses_its_keyword(u1_s1):
     assert first['keywords'] == second['keywords']
     with scope(space=_space(u1_s1)):
         assert Keyword.objects.filter(name='YouTube').count() == 1
+
+
+@pytest.fixture
+def loopback_server():
+    """A page on this machine that records whether anyone asked for it."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    hits = []
+
+    class Page(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html')
+            self.end_headers()
+            self.wfile.write(b'<html><body>internal page</body></html>')
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(('127.0.0.1', 0), Page)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f'http://127.0.0.1:{server.server_port}/recipe', hits
+    server.shutdown()
+    server.server_close()
+
+
+def test_url_import_does_not_fetch_a_page_on_the_loopback_address(loopback_server, u1_s1):
+    url, hits = loopback_server
+
+    response = u1_s1.post(reverse(IMPORT_SOURCE_URL), {'url': url}, content_type='application/json')
+
+    assert response.status_code == 400
+    assert json.loads(response.content)['error'] is True
+    assert hits == []

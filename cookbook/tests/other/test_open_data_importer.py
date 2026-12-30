@@ -440,3 +440,32 @@ def test_property_import_updates_a_changed_fdc_id(space_1):
     assert response.total_updated == 1
     with scopes_disabled():
         assert PropertyType.objects.get(space=space_1).fdc_id == 9999
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# What an importer remembers, and food properties
+# ---------------------------------------------------------------------------------------------------------------------
+
+def _food_with_property(amount, type_slug='property-protein'):
+    return {'food-apple': _food_entry('Apple', properties={'food_amount': 100, 'food_unit': '', 'type_values': [{'property_type': type_slug, 'property_value': amount}]})}
+
+
+def _import_properties_and_foods(space, foods, update_existing=False):
+    importer = OpenDataImporter(_make_request(space), _make_open_data(
+        properties={'property-protein': {'name': 'Protein', 'unit': 'g', 'fdc_id': 1003}}, foods=foods, categories={}, units={}), update_existing=update_existing)
+    with scopes_disabled():
+        importer.import_property()
+        return importer, importer.import_food()
+
+
+def test_reimporting_a_food_property_with_a_new_amount_updates_it_only_when_asked(space_1):
+    from cookbook.models import Property
+    _import_properties_and_foods(space_1, _food_with_property(10))
+
+    _import_properties_and_foods(space_1, _food_with_property(25))
+    with scopes_disabled():
+        assert list(Property.objects.filter(space=space_1, open_data_food_slug='food-apple').values_list('property_amount', flat=True)) == [10]
+
+    _import_properties_and_foods(space_1, _food_with_property(25), update_existing=True)
+    with scopes_disabled():
+        assert list(Property.objects.filter(space=space_1, open_data_food_slug='food-apple').values_list('property_amount', flat=True)) == [25]
