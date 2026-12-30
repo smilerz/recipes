@@ -225,7 +225,7 @@ async function updateEntryAmount(entry: ShoppingListEntry) {
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
         // show what the server has, not the change that was not saved
-        await api.apiShoppingListEntryRetrieve({id}).then(r => entry.amount = r.amount).catch(() => {})
+        await api.apiShoppingListEntryRetrieve({id}).then(r => (shoppingListFood.value.entries.get(id) ?? entry).amount = r.amount).catch(() => {})
     } finally {
         wantedAmounts.delete(id)
     }

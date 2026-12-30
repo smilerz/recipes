@@ -680,7 +680,7 @@ onMounted(() => {
     if (params.text && typeof params.text === "string") {
         // shared text is often a sentence with the address in it
         // without the punctuation the sentence puts after it; text with no address is tried as it is, which says what is wrong with it
-        const url = params.text.match(/https?:\/\/\S+/)?.[0].replace(/[.,;:!?)\]}'"]+$/, '')
+        const url = addressIn(params.text)
         importUrl.value = url ?? params.text
         loadRecipeFromUrl({url: importUrl.value})
     }
@@ -690,6 +690,16 @@ onMounted(() => {
         loadRecipeFromUrl({bookmarklet: parseInt(params.bookmarklet_import)})
     }
 })
+
+/** the first web address in a text, without what the sentence puts after it; a closing bracket the address opened itself stays */
+function addressIn(text: string): string | undefined {
+    let url = text.match(/https?:\/\/\S+/)?.[0]
+    const count = (char: string) => url!.split(char).length - 1
+    while (url && (/[.,;:!?\]}'"]$/.test(url) || (url.endsWith(')') && count(')') > count('(')))) {
+        url = url.slice(0, -1)
+    }
+    return url
+}
 
 /**
  * call server to load recipe from a given URl
