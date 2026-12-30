@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import PropertyType
+from cookbook.models import Property, PropertyType
 
 LIST_URL = 'api:propertytype-list'
 DETAIL_URL = 'api:propertytype-detail'
@@ -167,3 +167,15 @@ def test_delete(u1_s1, u1_s2, obj_1):
     assert r.status_code == 204
     with scopes_disabled():
         assert not PropertyType.objects.filter(pk=obj_1.pk).exists()
+
+
+def test_a_property_type_that_a_property_uses_cannot_be_deleted(u1_s1, space_1, obj_1):
+    with scopes_disabled():
+        used = Property.objects.create(property_type=obj_1, property_amount=1, space=space_1)
+
+    r = u1_s1.delete(reverse(DETAIL_URL, args=[obj_1.id]))
+
+    assert r.status_code == 403
+    with scopes_disabled():
+        assert PropertyType.objects.filter(id=obj_1.id).exists()
+        assert Property.objects.filter(id=used.id).exists()
