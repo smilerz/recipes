@@ -716,3 +716,31 @@ def test_creating_an_entry_for_an_existing_food_does_not_change_its_category(u1_
     with scopes_disabled():
         assert Food.objects.get(id=food.id).supermarket_category_id == category.id
         assert not SupermarketCategory.objects.filter(space=space_1, name='Elsewhere').exists()
+
+
+def test_the_list_never_goes_back_more_than_fourteen_days_whatever_the_users_setting(u1_s1, space_1):
+    """shopping_recent_days is capped at 14 by the API: with a setting of 30, an entry completed 17 days ago stays out and one completed 12 days ago is in."""
+    user = auth.get_user(u1_s1)
+    user.userpreference.shopping_recent_days = 30
+    user.userpreference.save()
+    today_start = timezone.now().replace(hour=0, minute=0, second=0)
+    recent = _entry(space_1, u1_s1, checked=True, completed_at=today_start - timedelta(days=12))
+    old = _entry(space_1, u1_s1, checked=True, completed_at=today_start - timedelta(days=17))
+
+    ids = [x['id'] for x in json.loads(u1_s1.get(reverse(LIST_URL)).content)['results']]
+
+    assert recent.id in ids
+    assert old.id not in ids
+
+
+def test_bulk_check_reaches_the_entries_of_a_member_of_the_household(u1_s1, u2_s1, space_1):
+    with scopes_disabled():
+        household = Household.objects.create(name='shared', space=space_1)
+        UserSpace.objects.filter(user__in=[auth.get_user(u1_s1), auth.get_user(u2_s1)], space=space_1).update(household=household)
+        for user_space in UserSpace.objects.filter(space=space_1):
+            invalidate_household_cache(user_space)
+    housemates = _entry(space_1, u2_s1, checked=False, completed_at=None)
+
+    assert _bulk(u1_s1, [housemates.id], checked=True).status_code == 200
+
+    assert _fresh(housemates).checked is True
