@@ -105,6 +105,25 @@ def test_user_retrieve(arg, request, u1_s1):
         assert json.loads(r.content)['id'] == auth.get_user(u1_s1).id
 
 
+@pytest.mark.parametrize("field, value", [
+    ('is_staff', True),
+    ('is_superuser', True),
+    ('is_active', False),
+    ('username', 'someone_else'),
+])
+def test_user_update_cannot_change_a_privilege_or_the_username(field, value, u1_s1):
+    """The privilege flags and the username are read-only: the update succeeds but the stored value does not change (R2-AUTH, c1166)."""
+    user = auth.get_user(u1_s1)
+    before = getattr(user, field)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args={user.id}), {field: value, 'first_name': 'kept'}, content_type='application/json')
+
+    assert r.status_code == 200
+    user.refresh_from_db()
+    assert getattr(user, field) == before
+    assert user.first_name == 'kept'
+
+
 def test_user_update(u1_s1, u2_s1, u1_s2):
     # can update own user
     r = u1_s1.patch(
