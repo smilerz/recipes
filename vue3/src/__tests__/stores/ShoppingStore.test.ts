@@ -572,7 +572,7 @@ describe('ShoppingStore sync queue and paging', () => {
         store.setEntriesCheckedState([makeShoppingListEntry({id: 2})], true, false)
         await vi.advanceTimersByTimeAsync(200)
 
-        store.deleteEntries([first])
+        store.deleteObject(first, false)
         await vi.advanceTimersByTimeAsync(0)
         finishSecond()
         await vi.advanceTimersByTimeAsync(0)
