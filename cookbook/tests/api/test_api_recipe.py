@@ -1337,3 +1337,65 @@ def test_delete_external_of_a_remote_file_is_left_to_its_provider_whatever_the_p
     provider.return_value.delete_file.assert_called_once()
     with scopes_disabled():
         assert Recipe.objects.get(id=recipe.id).storage_id is None
+
+
+def test_recipe_stats_do_not_count_a_private_recipe_of_someone_else(u1_s1, u2_s1, space_1):
+    _batch_recipe(space_1, u1_s1)
+    _batch_recipe(space_1, u2_s1, private=True)
+
+    stats = _get_stats(u1_s1)
+
+    assert stats['total'] == 1
+    assert stats['private'] == 0
+
+
+def test_recipe_stats_count_a_private_recipe_shared_with_the_caller(u1_s1, u2_s1, space_1):
+    shared = _batch_recipe(space_1, u2_s1, private=True)
+    with scopes_disabled():
+        shared.shared.add(auth.get_user(u1_s1))
+
+    assert _get_stats(u1_s1)['total'] == 1
+
+
+def test_adding_a_recipe_to_the_shopping_list_is_refused_in_the_demo_space(u1_s1, space_1):
+    recipe = _batch_recipe(space_1, u1_s1)
+    with scopes_disabled():
+        space_1.demo = True
+        space_1.save()
+
+    r = u1_s1.put(reverse('api:recipe-shopping', args=[recipe.id]), {'servings': 1}, content_type='application/json')
+
+    assert r.status_code == 403
+
+
+def test_a_user_a_private_recipe_is_shared_with_can_edit_it_but_only_its_owner_can_delete_it(u1_s1, u2_s1, space_1):
+    recipe = _batch_recipe(space_1, u2_s1, private=True, name='shared recipe')
+    with scopes_disabled():
+        recipe.shared.add(auth.get_user(u1_s1))
+
+    patched = u1_s1.patch(reverse(DETAIL_URL, args=[recipe.id]), {'name': 'renamed'}, content_type='application/json')
+    deleted = u1_s1.delete(reverse(DETAIL_URL, args=[recipe.id]))
+
+    assert patched.status_code == 200
+    assert deleted.status_code in (403, 404)
+    assert _fresh_recipe(recipe).name == 'renamed'
+    assert u2_s1.delete(reverse(DETAIL_URL, args=[recipe.id])).status_code == 204
+
+
+def test_a_user_a_recipe_is_not_shared_with_cannot_edit_a_private_recipe(u1_s1, u2_s1, space_1):
+    recipe = _batch_recipe(space_1, u2_s1, private=True, name='not mine')
+
+    patched = u1_s1.patch(reverse(DETAIL_URL, args=[recipe.id]), {'name': 'renamed'}, content_type='application/json')
+
+    assert patched.status_code in (403, 404)
+    assert _fresh_recipe(recipe).name == 'not mine'
+
+
+def test_flat_leaves_out_a_private_recipe_of_someone_else(u1_s1, u2_s1, space_1):
+    hidden = _batch_recipe(space_1, u2_s1, private=True)
+    own = _batch_recipe(space_1, u1_s1)
+
+    ids = [r['id'] for r in json.loads(u1_s1.get(reverse('api:recipe-flat')).content)]
+
+    assert own.id in ids
+    assert hidden.id not in ids
