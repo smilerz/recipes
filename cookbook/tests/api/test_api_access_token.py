@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 import pytest
 from allauth.mfa.models import Authenticator
@@ -368,3 +369,21 @@ def test_the_password_token_endpoint_is_closed_when_only_social_login_is_allowed
 
     assert r.status_code == 403
     assert not AccessToken.objects.filter(user=password_user).exists()
+
+
+def test_a_rotation_that_cannot_stop_the_old_token_leaves_no_new_token(u1_s1):
+    old = make_scoped_token(u1_s1)
+    expires = old.expires
+    real_save = AccessToken.save
+
+    def failing_save(self, *args, **kwargs):
+        if kwargs.get('update_fields'):
+            raise RuntimeError('stopping the old token failed')
+        return real_save(self, *args, **kwargs)
+
+    with patch.object(AccessToken, 'save', failing_save), pytest.raises(RuntimeError):
+        rotate(u1_s1, old, 0)
+
+    assert AccessToken.objects.filter(user=old.user).count() == 1
+    old.refresh_from_db()
+    assert old.expires == expires

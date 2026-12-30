@@ -82,3 +82,27 @@ def test_food_names_to_create_without_a_plural_gives_none():
     from cookbook.serializer import food_names_to_create
 
     assert food_names_to_create({'name': 'leek'}) == ('leek', None)
+
+
+@pytest.mark.parametrize('nested', ['keyword', 'food'])
+def test_nested_ids_of_another_space_change_nothing_in_the_other_space(nested, recipe_1_s1, u1_s1, space_2):
+    with scopes_disabled():
+        foreign_keyword = KeywordFactory(space=space_2)
+        foreign_food = FoodFactory(space=space_2)
+        foreign_name, foreign_food_name = foreign_keyword.name, foreign_food.name
+    payload = {'name': recipe_1_s1.name}
+    if nested == 'keyword':
+        payload['keywords'] = [foreign_keyword.id]
+    else:
+        payload['steps'] = [{'ingredients': [{'amount': 1, 'unit': None, 'food': foreign_food.id}]}]
+
+    r = u1_s1.patch(reverse(RECIPE_URL, args={recipe_1_s1.id}), payload, content_type='application/json')
+
+    assert r.status_code < 500
+    with scopes_disabled():
+        assert not recipe_1_s1.keywords.filter(pk=foreign_keyword.pk).exists()
+        assert not any(i.food_id == foreign_food.pk for step in recipe_1_s1.steps.all() for i in step.ingredients.all())
+        foreign_keyword.refresh_from_db()
+        foreign_food.refresh_from_db()
+        assert (foreign_keyword.space_id, foreign_keyword.name) == (space_2.id, foreign_name)
+        assert (foreign_food.space_id, foreign_food.name) == (space_2.id, foreign_food_name)
