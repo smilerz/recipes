@@ -411,3 +411,63 @@ class TestParseOptionalInt:
     def test_nonzero_passthrough(self):
         assert SearchParams._parse_optional_int(45) == 45
         assert SearchParams._parse_optional_int('45') == 45
+
+
+@pytest.fixture
+def in_space(space_1):
+    with scope(space=space_1):
+        yield
+
+
+def _recipe_missing(space, household_location, user, missing):
+    """A recipe whose foods are all in stock but `missing` of them."""
+    recipe = RecipeFactory.create(space=space)
+    foods = list(Food.objects.filter(ingredient__step__recipe=recipe.id).distinct())
+    assert len(foods) > missing
+    for food in foods[missing:]:
+        InventoryEntryFactory(food=food, inventory_location=household_location, amount=1, space=space, created_by=user)
+    return recipe
+
+
+@pytest.mark.parametrize('asked, found', [
+    (0, {'none': True, 'one': False, 'two': False}),
+    (1, {'none': True, 'one': True, 'two': False}),
+    (2, {'none': True, 'one': True, 'two': True}),
+])
+def test_makenow_with_a_number_allows_that_many_missing_foods(asked, found, in_space, shared_household, space_1, make_search_request, u1_s1):
+    household, location = shared_household
+    user = auth.get_user(u1_s1)
+    recipes = {name: _recipe_missing(space_1, location, user, missing) for name, missing in (('none', 0), ('one', 1), ('two', 2))}
+
+    ids = set(do_search(make_search_request(u1_s1), space_1, makenow=asked).values_list('id', flat=True))
+
+    for name, recipe in recipes.items():
+        assert (recipe.id in ids) is found[name]
+
+
+@pytest.mark.parametrize('value, only_cookable', [
+    ('1', True), ('yes', True), ('TRUE', True), (True, True),
+    ('0', False), ('no', False), ('False', False), (False, False),
+])
+def test_makenow_reads_yes_and_no_as_all_or_none_cookable(value, only_cookable, in_space, shared_household, space_1, make_search_request, u1_s1):
+    household, location = shared_household
+    user = auth.get_user(u1_s1)
+    cookable = _recipe_missing(space_1, location, user, 0)
+    near = _recipe_missing(space_1, location, user, 1)
+
+    ids = set(do_search(make_search_request(u1_s1), space_1, makenow=value).values_list('id', flat=True))
+
+    assert (cookable.id in ids) is only_cookable
+    assert (near.id in ids) is (not only_cookable)
+
+
+def test_makenow_that_is_not_a_number_or_a_word_filters_nothing(in_space, shared_household, space_1, make_search_request, u1_s1):
+    household, location = shared_household
+    user = auth.get_user(u1_s1)
+    cookable = _recipe_missing(space_1, location, user, 0)
+    far = _recipe_missing(space_1, location, user, 3)
+    request = make_search_request(u1_s1)
+
+    ids = set(do_search(request, space_1, makenow='maybe').values_list('id', flat=True))
+
+    assert {cookable.id, far.id} <= ids

@@ -501,3 +501,133 @@ def test_the_and_and_not_parameters_filter_over_http(fixture_name, prefix, suffi
         expected |= background
     assert ids == expected
     assert count == len(expected)
+
+
+# ========================== filters sent through the query string ==========================
+
+@pytest.fixture
+def varied_recipes(setup_recipes, u1_s1, u2_s1, space_1):
+    """r1: 2 servings, a keyword, cooked 3 times by u1, made by u1. r2: 8 servings, made by u2. r3: 5 servings, made by u1."""
+    r1, r2, r3, bg = setup_recipes
+    u1, u2 = auth.get_user(u1_s1), auth.get_user(u2_s1)
+    with scopes_disabled():
+        for recipe, servings, owner in ((r1, 2, u1), (r2, 8, u2), (r3, 5, u1)):
+            recipe.servings = servings
+            recipe.created_by = owner
+            recipe.save()
+        r1.keywords.add(KeywordFactory.create(space=space_1))
+        for _ in range(3):
+            CookLogFactory.create(recipe=r1, created_by=u1, rating=4.0, space=space_1)
+        for recipe in bg:
+            recipe.created_by = u1
+            recipe.save()
+    return r1, r2, r3, bg
+
+
+@pytest.mark.parametrize('params, expected', [
+    ('servings_gte=5', {'r2', 'r3'}),
+    ('servings_lte=2', {'r1'}),
+    ('servings_gte=3&servings_lte=6', {'r3'}),
+    ('timescooked_gte=3', {'r1'}),
+    ('cookedon_gte=2000-01-01', {'r1'}),
+])
+def test_filters_in_the_query_string_narrow_the_list(params, expected, varied_recipes, u1_s1):
+    r1, r2, r3, bg = varied_recipes
+    named = {'r1': r1.id, 'r2': r2.id, 'r3': r3.id}
+
+    ids, count = _get_ids(u1_s1, params)
+
+    found = {name for name, pk in named.items() if pk in ids}
+    assert found == expected
+
+
+def test_createdby_in_the_query_string_lists_the_recipes_of_that_user(varied_recipes, u1_s1, u2_s1):
+    r1, r2, r3, bg = varied_recipes
+
+    ids, count = _get_ids(u1_s1, f'createdby={auth.get_user(u2_s1).id}')
+
+    assert ids == {r2.id}
+
+
+def test_has_keywords_in_the_query_string_splits_the_recipes_with_and_without_keywords(varied_recipes, u1_s1):
+    r1, r2, r3, bg = varied_recipes
+    background = {b.id for b in bg}
+
+    with_ids, _ = _get_ids(u1_s1, 'has_keywords=true')
+    without_ids, _ = _get_ids(u1_s1, 'has_keywords=false')
+
+    assert r1.id in with_ids and not with_ids & background
+    assert r1.id not in without_ids and background <= without_ids
+
+
+# ========================== a saved filter is applied only for those who may use it ==========================
+
+@pytest.fixture
+def saved_filter(setup_recipes, u2_s1, space_1):
+    """u2's filter: only the recipes with 8 servings. r1 has 8 servings, the rest do not."""
+    from cookbook.models import CustomFilter
+    r1, r2, r3, bg = setup_recipes
+    with scopes_disabled():
+        r1.servings = 8
+        r1.save()
+        for other in (r2, r3, *bg):
+            other.servings = 1
+            other.save()
+        custom = CustomFilter.objects.create(name='eight servings', search={'servings_gte': 8}, space=space_1, created_by=auth.get_user(u2_s1))
+    return custom, r1, [r2, r3, *bg]
+
+
+def test_a_saved_filter_applies_for_the_user_who_made_it(saved_filter, u2_s1):
+    custom, wanted, others = saved_filter
+
+    ids, _ = _get_ids(u2_s1, f'filter={custom.id}')
+
+    assert ids == {wanted.id}
+
+
+def test_a_saved_filter_is_not_applied_for_another_user_it_is_not_shared_with(saved_filter, u1_s1):
+    custom, wanted, others = saved_filter
+
+    ids, _ = _get_ids(u1_s1, f'filter={custom.id}')
+
+    assert {wanted.id, *[o.id for o in others]} <= ids
+
+
+def test_a_saved_filter_applies_for_a_user_it_is_shared_with(saved_filter, u1_s1):
+    custom, wanted, others = saved_filter
+    with scopes_disabled():
+        custom.shared.add(auth.get_user(u1_s1))
+
+    ids, _ = _get_ids(u1_s1, f'filter={custom.id}')
+
+    assert ids == {wanted.id}
+
+
+def test_a_saved_filter_applies_for_a_user_a_recipe_book_built_on_it_is_shared_with(saved_filter, u1_s1, u2_s1, space_1):
+    from cookbook.models import RecipeBook
+    custom, wanted, others = saved_filter
+    with scopes_disabled():
+        book = RecipeBook.objects.create(name='book on a filter', space=space_1, created_by=auth.get_user(u2_s1), filter=custom)
+        book.shared.add(auth.get_user(u1_s1))
+
+    ids, _ = _get_ids(u1_s1, f'filter={custom.id}')
+
+    assert ids == {wanted.id}
+
+
+def test_a_saved_filter_of_another_space_is_not_applied(saved_filter, u1_s2, space_2):
+    custom, wanted, others = saved_filter
+    with scopes_disabled():
+        elsewhere = RecipeFactory.create(space=space_2, servings=1, steps__count=0, keywords__count=0)
+
+    ids, count = _get_ids(u1_s2, f'filter={custom.id}')
+
+    assert ids == {elsewhere.id}  # the filter would have hidden it, it asks for 8 servings
+
+
+def test_a_parameter_in_the_query_string_wins_over_the_saved_filter(saved_filter, u2_s1):
+    custom, wanted, others = saved_filter
+
+    ids, _ = _get_ids(u2_s1, f'filter={custom.id}&servings_gte=0')
+
+    assert wanted.id in ids and len(ids) > 1
