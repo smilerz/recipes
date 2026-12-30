@@ -199,3 +199,18 @@ def test_export_leaves_out_the_recipes_the_user_may_not_see_from_a_shared_book(u
         RecipeBookEntry.objects.create(book=book, recipe=hidden)
 
     assert _exported_books(u1_s1)['Shared with me']['entries'] == ['Public dish']
+
+
+@pytest.mark.django_db
+def test_import_analyze_counts_a_book_of_another_user_as_new(u1_s1, u2_s1, space_1):
+    importer = auth.get_user(u2_s1)
+    with scopes_disabled():
+        RecipeBookFactory(space=space_1, name='Baking', created_by=auth.get_user(u1_s1))
+        RecipeBookFactory(space=space_1, name='Grilling', created_by=importer)
+    books = [{'name': name, 'description': '', 'order': 0, 'entries': []} for name in ('Baking', 'Grilling')]
+    envelope = {'tandoor_export_format': FORMAT_VERSION, 'content': {'foods': [], 'keywords': [], 'books': books, 'warnings': []}}
+
+    r = u2_s1.post(reverse(IMPORT_URL), {'mode': 'analyze', 'export': envelope}, content_type='application/json')
+
+    assert r.status_code == 200
+    assert json.loads(r.content)['books'] == {'new': ['Baking'], 'matching': ['Grilling'], 'possible_match': []}
