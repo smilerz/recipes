@@ -238,3 +238,24 @@ def test_list_food_is_not_on_hand_for_a_user_without_a_household(u1_s1, space_1)
 
     assert foods[food.id]['food_onhand'] is False
     assert foods[food.id]['substitute_onhand'] is False
+
+
+def test_list_filters_by_food_and_by_unit(recipe_1_s1, u1_s1):
+    with scopes_disabled():
+        ingredients = list(Ingredient.objects.filter(step__recipe=recipe_1_s1).select_related('food', 'unit'))
+    target = next(i for i in ingredients if i.unit_id is not None)
+
+    by_food = [i['id'] for i in json.loads(u1_s1.get(reverse(LIST_URL), {'food': target.food_id}).content)['results']]
+    by_unit = [i['id'] for i in json.loads(u1_s1.get(reverse(LIST_URL), {'unit': target.unit_id}).content)['results']]
+
+    with scopes_disabled():
+        assert sorted(by_food) == sorted(Ingredient.objects.filter(step__recipe__space=target.space, food_id=target.food_id).values_list('id', flat=True))
+        assert sorted(by_unit) == sorted(Ingredient.objects.filter(step__recipe__space=target.space, unit_id=target.unit_id).values_list('id', flat=True))
+    assert target.id in by_food and target.id in by_unit
+    assert len(by_food) < len(ingredients) or len(set(i.food_id for i in ingredients)) == 1
+
+
+def test_list_ignores_a_food_or_unit_filter_that_is_not_a_number(recipe_1_s1, u1_s1):
+    everything = json.loads(u1_s1.get(reverse(LIST_URL)).content)['results']
+
+    assert json.loads(u1_s1.get(reverse(LIST_URL), {'food': 'abc', 'unit': 'x1'}).content)['results'] == everything
