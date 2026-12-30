@@ -150,6 +150,47 @@ class TestIstartswithSearch:
         ids = set(results.values_list('id', flat=True))
         assert r1.id not in ids
 
+    @pytest.mark.parametrize('field', ['name', 'description', 'instruction', 'keyword', 'food'])
+    @pytest.mark.parametrize('position, found', [('start', True), ('middle', False)])
+    def test_istartswith_each_field(self, field, position, found, u1_s1, space_1, make_search_request):
+        """The text is at the start (or in the middle) of one field only, so a match proves that field is searched by its beginning."""
+        text = 'onlyinonefield'
+        value = f'{text} tail' if position == 'start' else f'head {text}'
+        named = {field: value} if field in ('name', 'description') else {}
+        with scopes_disabled():
+            recipe = RecipeFactory.create(space=space_1, steps__count=0, keywords__count=0, **named)
+            step = StepFactory.create(space=space_1, ingredients__count=0, **({'instruction': value} if field == 'instruction' else {}))
+            recipe.steps.add(step)
+            if field == 'keyword':
+                recipe.keywords.add(KeywordFactory.create(name=value, space=space_1))
+            if field == 'food':
+                step.ingredients.add(IngredientFactory.create(food=FoodFactory.create(name=value, space=space_1), space=space_1))
+            RecipeFactory.create(space=space_1, steps__count=0, keywords__count=0)
+        _set_search_prefs(auth.get_user(u1_s1), istartswith=True)
+
+        results = do_search(make_search_request(u1_s1), space_1, query=text)
+
+        assert set(results.values_list('id', flat=True)) == ({recipe.id} if found else set())
+
+
+class TestSeveralWordSearch:
+    """A query of several words is looked up as one phrase."""
+
+    @pytest.mark.parametrize('query, found', [
+        ('alpha beta', True),
+        ('beta alpha', False),
+        ('alpha gamma', False),
+    ])
+    def test_the_whole_query_is_matched_as_one_phrase(self, query, found, u1_s1, space_1, make_search_request):
+        with scopes_disabled():
+            recipe = RecipeFactory.create(space=space_1, name='alpha beta', steps__count=0, keywords__count=0)
+            RecipeFactory.create(space=space_1, steps__count=0, keywords__count=0)
+        _set_search_prefs(auth.get_user(u1_s1), icontains=True)
+
+        results = do_search(make_search_request(u1_s1), space_1, query=query)
+
+        assert set(results.values_list('id', flat=True)) == ({recipe.id} if found else set())
+
 
 # ========================== UNACCENT ==========================
 

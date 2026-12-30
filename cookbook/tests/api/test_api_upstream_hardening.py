@@ -59,6 +59,33 @@ def test_changing_a_storage_url_does_not_send_the_stored_credentials_to_the_new_
     assert refused or cleared
 
 
+def test_patching_the_storage_with_the_same_url_keeps_the_stored_credentials(a1_s1, space_1):
+    with scopes_disabled():
+        s = Storage.objects.create(name='s', method=Storage.NEXTCLOUD, username='u', password='secret-pw', token='secret-token',
+                                   url='https://good.example.com', created_by=auth.get_user(a1_s1), space=space_1)
+
+    r = a1_s1.patch(reverse('api:storage-detail', args=[s.id]), {'url': 'https://good.example.com', 'name': 'renamed'}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        s.refresh_from_db()
+    assert (s.name, s.password, s.token) == ('renamed', 'secret-pw', 'secret-token')
+
+
+def test_a_credential_sent_with_the_new_storage_url_is_kept(a1_s1, space_1):
+    with scopes_disabled():
+        s = Storage.objects.create(name='s', method=Storage.NEXTCLOUD, username='u', password='secret-pw', token='secret-token',
+                                   url='https://good.example.com', created_by=auth.get_user(a1_s1), space=space_1)
+
+    r = a1_s1.patch(reverse('api:storage-detail', args=[s.id]), {'url': 'https://new.example.com', 'token': 'new-token'}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        s.refresh_from_db()
+    assert (s.url, s.token) == ('https://new.example.com', 'new-token')
+    assert not s.password  # the one that was not sent again is cleared
+
+
 def test_changing_a_connector_url_does_not_send_the_stored_token_to_the_new_url(a1_s1, space_1):
     with scopes_disabled():
         c = ConnectorConfig.objects.create(name='c', url='https://good.example.com', token='secret-token', todo_entity='todo.x',
