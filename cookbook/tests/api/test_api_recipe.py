@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django_scopes import scopes_disabled
 
-from cookbook.models import Food, Recipe, ShareLink, Step, Storage, Unit, UserSpace
+from cookbook.models import Food, Ingredient, Recipe, ShareLink, Step, Storage, Unit, UserSpace
 from cookbook.tests.conftest import get_random_json_recipe, validate_recipe
 from cookbook.tests.factories import CookLogFactory, HouseholdFactory, InventoryEntryFactory, InventoryLocationFactory, RecipeFactory
 
@@ -1429,3 +1429,33 @@ def test_a_user_who_made_recipes_cannot_be_deleted(u1_s1, u2_s1, recipe_1_s1):
 
         bystander.delete()  # a user without recipes can go
         assert not User.objects.filter(pk=bystander.pk).exists()
+
+
+def test_a_recipe_that_fails_to_save_part_way_leaves_nothing_behind(u1_s1, space_1):
+    real_save = Ingredient.save
+    saved = []
+
+    def fail_on_the_second_ingredient(self, *args, **kwargs):
+        if saved:
+            raise RuntimeError('the database went away')
+        saved.append(self)
+        return real_save(self, *args, **kwargs)
+
+    recipe_data = {
+        'name': 'Half saved recipe',
+        'steps': [{'instruction': 'Mix', 'ingredients': [
+            {'food': {'name': 'half saved food one'}, 'unit': {'name': 'gram'}, 'amount': 1},
+            {'food': {'name': 'half saved food two'}, 'unit': {'name': 'gram'}, 'amount': 2},
+        ]}],
+    }
+    u1_s1.raise_request_exception = False
+    with scopes_disabled():
+        before = (Recipe.objects.count(), Step.objects.count(), Ingredient.objects.count())
+
+    with mock.patch.object(Ingredient, 'save', fail_on_the_second_ingredient):
+        r = u1_s1.post(reverse(LIST_URL), recipe_data, content_type='application/json')
+
+    assert r.status_code == 500
+    with scopes_disabled():
+        assert (Recipe.objects.count(), Step.objects.count(), Ingredient.objects.count()) == before
+        assert not Recipe.objects.filter(name='Half saved recipe').exists()

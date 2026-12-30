@@ -2036,3 +2036,34 @@ def test_a_food_is_created_with_its_properties(u1_s1, space_1):
     with scopes_disabled():
         food = Food.objects.get(space=space_1, name='created with properties')
         assert [(p.property_type_id, p.property_amount) for p in food.properties.all()] == [(property_type.id, Decimal('12.5'))]
+
+
+def test_a_batch_update_that_fails_part_way_changes_nothing(u1_s1, space_1, cat_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1, supermarket_category=None, ignore_shopping=False)
+    u1_s1.raise_request_exception = False
+
+    with mock.patch('cookbook.views.api.apply_relation_edits', side_effect=RuntimeError('the database went away')):
+        r = u1_s1.put(reverse('api:food-batch-update'), {'foods': [food.id], 'category': cat_1.id, 'ignore_shopping': True}, content_type='application/json')
+
+    assert r.status_code == 500
+    with scopes_disabled():
+        food.refresh_from_db()
+        assert (food.supermarket_category_id, food.ignore_shopping) == (None, False)
+
+
+def test_a_merge_that_fails_part_way_keeps_the_properties_of_the_source(u1_s1, space_1):
+    with scopes_disabled():
+        source, target = FoodFactory.create_batch(2, space=space_1)
+        prop_type = PropertyType.objects.create(name='half merged', space=space_1)
+        prop = Property.objects.create(property_type=prop_type, property_amount=5, space=space_1)
+        source.properties.add(prop)
+        IngredientFactory(food=source, space=space_1)
+
+    with mock.patch.object(Ingredient, 'save', side_effect=RuntimeError('the database went away')):
+        r = u1_s1.put(reverse(MERGE_URL, args=[source.id, target.id]), {}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert Food.objects.filter(id=source.id).exists()
+        assert list(Food.objects.get(id=source.id).properties.all()) == [prop]
