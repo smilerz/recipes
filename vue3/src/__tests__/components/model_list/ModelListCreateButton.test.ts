@@ -44,6 +44,18 @@ describe('ModelListCreateButton', () => {
         expect(dialog.attributes('data-open')).toBe('true')
     })
 
+    it('can be opened again after the dialog closes itself', async () => {
+        const wrapper = mountButton()
+        await wrapper.find('button').trigger('click')
+
+        wrapper.findComponent('.stub-dialog').vm.$emit('update:modelValue', false)
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('.stub-dialog').attributes('data-open')).toBe('false')
+
+        await wrapper.find('button').trigger('click')
+        expect(wrapper.find('.stub-dialog').attributes('data-open')).toBe('true')
+    })
+
     it('opens on a single click', async () => {
         const wrapper = mountButton()
         await wrapper.find('button').trigger('click')

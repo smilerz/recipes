@@ -73,7 +73,6 @@ describe('BatchEditFoodDialog', () => {
     }
 
     it('sends what each field was set to under its own name', async () => {
-        apiMock.apiFoodBatchUpdateUpdate.mockResolvedValue({})
         const w = await openedWith([{id: 3}])
         apiMock.apiFoodBatchUpdateUpdate.mockResolvedValue({})
 
@@ -101,6 +100,31 @@ describe('BatchEditFoodDialog', () => {
             ignoreShopping: true, onHand: false, parentRemove: true,
             substituteRemoveAll: true, inheritFieldsRemoveAll: true, childInheritFieldsRemoveAll: true,
         }})
+    })
+
+    // one of each at a time: with all of them set, two swapped fields send the same thing
+    const switches = ['ignoreShopping', 'onHand', 'parentRemove']
+    it.each(['Ignore_Shopping', 'OnHand', 'RemoveParent'].map((label, i) => [label, switches[i]]))('sends the %s choice as %s alone', async (label, field) => {
+        const w = await openedWith([{id: 3}])
+        apiMock.apiFoodBatchUpdateUpdate.mockResolvedValue({})
+
+        w.findAllComponents({name: 'VSelect'}).find(s => s.props('label') === label)!.vm.$emit('update:modelValue', true)
+        await pressUpdate(w)
+
+        const sent = apiMock.apiFoodBatchUpdateUpdate.mock.calls[0][0].foodBatchUpdate
+        expect(switches.filter(name => sent[name] === true)).toEqual([field])
+    })
+
+    const removeAll = ['substituteRemoveAll', 'inheritFieldsRemoveAll', 'childInheritFieldsRemoveAll']
+    it.each(removeAll.map((field, i) => [field, i]))('sends %s for its own checkbox alone', async (field, index) => {
+        const w = await openedWith([{id: 3}])
+        apiMock.apiFoodBatchUpdateUpdate.mockResolvedValue({})
+
+        await w.findAll('input[type="checkbox"]')[index as number].setValue(true)
+        await pressUpdate(w)
+
+        const sent = apiMock.apiFoodBatchUpdateUpdate.mock.calls[0][0].foodBatchUpdate
+        expect(removeAll.filter(name => sent[name] === true)).toEqual([field])
     })
 
     it('stays open and reports an update that failed', async () => {

@@ -7,6 +7,10 @@ import {mount} from '@vue/test-utils'
 import {VChip} from 'vuetify/components'
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
 import {expiryDateLabel} from '@/utils/pantry_utils'
+import {Settings} from 'luxon'
+
+// the expected dates are written the American way, whatever the machine's language
+Settings.defaultLocale = 'en-US'
 
 // an expiry is a date without a time, delivered as UTC midnight
 const date = (iso: string) => new Date(iso)

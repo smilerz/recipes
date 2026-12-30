@@ -14,6 +14,10 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 
 import InventoryEntryLogTable from '@/components/tables/InventoryEntryLogTable.vue'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
+import {Settings} from 'luxon'
+
+// the expected dates are written the American way, whatever the machine's language
+Settings.defaultLocale = 'en-US'
 
 describe('InventoryEntryLogTable paging', () => {
     beforeEach(() => {
@@ -56,6 +60,10 @@ describe('InventoryEntryLogTable rows', () => {
 
         const row = w.get('tbody tr').text()
         for (const part of ['Removed', 'Rum', 'Dec 20, 2026', '5', '2', 'Pantry', 'Cellar']) expect(row).toContain(part)
+        // old before new, each pair in its own cell: the digits alone are also in the date
+        const cells = w.findAll('tbody tr td').map(cell => cell.text())
+        expect(cells).toContainEqual(expect.stringMatching(/^5\s+2$/))
+        expect(cells).toContainEqual(expect.stringMatching(/^Pantry\s+Cellar$/))
     })
 
     it('asks for one entry\'s bookings only, and leaves the food column out', async () => {
