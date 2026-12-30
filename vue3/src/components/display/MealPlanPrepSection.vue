@@ -330,39 +330,51 @@ async function onEditClosed(open: boolean | undefined) {
 
 /**
  * make the choices real once the dish itself is saved: add the servings to planned entries and create the new ones
- * returns every entry it touched, so the caller can show them
+ * returns every entry it touched, so the caller can show them. Each choice is dropped as soon as it is made, so after a failure
+ * the next save makes only what is still missing
  */
 async function commit(): Promise<MealPlan[]> {
     const api = new ApiApi()
     const touched: MealPlan[] = []
-    for (const row of state.value) {
-        for (const plan of row.planned) {
-            const extra = pending.value[plan.id!]
-            if (!extra) continue
-            touched.push(await api.apiMealPlanPartialUpdate({
-                id: plan.id!,
-                patchedMealPlan: {servings: plan.servings + extra, note: appendDishToNote(plan.note, props.dishName, props.fromDate)},
-            }))
+    let failed = false
+    try {
+        for (const row of state.value) {
+            for (const plan of row.planned) {
+                const extra = pending.value[plan.id!]
+                if (!extra) continue
+                touched.push(await api.apiMealPlanPartialUpdate({
+                    id: plan.id!,
+                    patchedMealPlan: {servings: plan.servings + extra, note: appendDishToNote(plan.note, props.dishName, props.fromDate)},
+                }))
+                delete pending.value[plan.id!]
+                delete followsDish.value[plan.id!]
+            }
+            for (const entry of [...row.entries]) {
+                touched.push(await api.apiMealPlanCreate({
+                    mealPlan: {
+                        recipe: row.recipe as unknown as RecipeOverview,
+                        servings: entry.servings,
+                        fromDate: entry.date,
+                        toDate: entry.date,
+                        mealType: props.mealType!,
+                        note: prepNote(props.dishName, props.fromDate),
+                    },
+                }))
+                row.entries.splice(row.entries.indexOf(entry), 1)
+            }
         }
-        for (const entry of row.entries) {
-            touched.push(await api.apiMealPlanCreate({
-                mealPlan: {
-                    recipe: row.recipe as unknown as RecipeOverview,
-                    servings: entry.servings,
-                    fromDate: entry.date,
-                    toDate: entry.date,
-                    mealType: props.mealType!,
-                    note: prepNote(props.dishName, props.fromDate),
-                },
-            }))
-        }
+    } catch (err) {
+        failed = true
+        useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
     }
     // what was made or changed is held by the store and listed as an existing plan; nothing is loaded again
     store.upsertRecipePlans(touched)
     store.invalidateCache() // the days the store keeps do not hold these entries: the next visit asks again
-    pending.value = {}
-    followsDish.value = {}
-    state.value.forEach(row => row.entries = [])
+    if (!failed) {
+        pending.value = {}
+        followsDish.value = {}
+        state.value.forEach(row => row.entries = [])
+    }
     await refreshPlanned()
     return touched
 }
