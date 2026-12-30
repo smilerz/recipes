@@ -64,29 +64,31 @@ def _apply_field(instance, field, new_value, merge_policy):
     return False
 
 
-def _classify_tree_entries(entries, model, space):
+def _classify_tree_entries(entries, model, space, owner=None):
     """Dry-run classification for Food/Keyword entries: new / matching (exact name) /
-    possible_match (case-insensitive name collision only, exact match not found)."""
+    possible_match (case-insensitive name collision only, exact match not found).
+    `owner` limits the match to objects that user created (books)."""
     new, matching, possible_match = [], [], []
     for entry in entries:
         name = entry['name']
-        if model.objects.filter(space=space, name=name).exists():
+        existing = model.objects.filter(space=space, created_by=owner) if owner is not None else model.objects.filter(space=space)
+        if existing.filter(name=name).exists():
             matching.append(name)
-        elif model.objects.filter(space=space, name__iexact=name).exists():
+        elif existing.filter(name__iexact=name).exists():
             possible_match.append(name)
         else:
             new.append(name)
     return {'new': new, 'matching': matching, 'possible_match': possible_match}
 
 
-def analyze_portable_import(export, space):
+def analyze_portable_import(export, space, user=None):
     """Dry-run: classify every entry without writing anything to the database."""
     content = export['content']
     return {
         'foods': _classify_tree_entries(content.get('foods', []), Food, space),
         'keywords': _classify_tree_entries(content.get('keywords', []), Keyword, space),
         'books': _classify_tree_entries(
-            [{'name': b['name']} for b in content.get('books', [])], RecipeBook, space),
+            [{'name': b['name']} for b in content.get('books', [])], RecipeBook, space, owner=user),
         'warnings': list(content.get('warnings', [])),
     }
 
@@ -210,7 +212,9 @@ def _resolve_food_properties(food_entries, space, warnings):
 def _import_books(book_entries, space, merge_policy, warnings, user):
     created = merged = 0
     for entry in book_entries:
-        book = RecipeBook.objects.filter(space=space, name=entry['name']).first()
+        # an import only merges into the importing user's own book of that name; another user's book is left alone and the import gets a book of its own
+        books = RecipeBook.objects.filter(space=space, name=entry['name'])
+        book = (books.filter(created_by=user) if user is not None else books).first()
         if book is None:
             if user is None:
                 warnings.append(f"Book '{entry['name']}': no importing user given, book not created.")
