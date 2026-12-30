@@ -1297,9 +1297,10 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
     def validate_recipe(self, value):
         # a food is linked to a recipe the same way it is looked up on save, and only to one the user may see
         if value:
-            recipe = Recipe.objects.filter(**value).first()
-            if recipe is None:
+            matches = list(Recipe.objects.filter(**value)[:2])
+            if len(matches) != 1:  # none, or a name that more than one recipe has
                 raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=value.get('id')))
+            recipe = matches[0]
             if not can_view_recipe(self.context['request'].user, recipe):
                 raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
         return value
