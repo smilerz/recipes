@@ -498,3 +498,29 @@ def test_on_authentication_error_includes_chained_cause(rf, tmp_path, monkeypatc
     assert 'JWT audience mismatch' in errors[0]['exception']
     assert 'Invalid id_token' in errors[0]['exception']
     assert '→' in errors[0]['exception']
+
+
+def test_a_corrupt_error_file_reads_as_no_errors_and_is_replaced_by_the_next_error(rf, tmp_path, monkeypatch):
+    import cookbook.helper.social_adapter as sa
+    path = tmp_path / 'errors.json'
+    path.write_text('{not json')
+    monkeypatch.setattr(sa, '_ERROR_FILE', str(path))
+    assert sa.get_social_login_errors() == []
+
+    class FakeProvider:
+        id = 'test_provider'
+
+    TandoorSocialAccountAdapter().on_authentication_error(rf.get('/fake/'), FakeProvider(), error='denied', exception=Exception('boom'))
+
+    assert len(sa.get_social_login_errors()) == 1
+
+
+@override_settings(ENABLE_SIGNUP=False)
+def test_adapter_local_signup_blocked_with_a_used_invite(adapter, invite_space):
+    with scopes_disabled():
+        group = Group.objects.get_or_create(name='user')[0]
+        admin = User.objects.create_user(username='used_admin', password='test')
+        used_link = InviteLink.objects.create(group=group, space=invite_space, created_by=admin, used_by=admin)
+
+    request = _make_request('account_signup', session={'signup_token': str(used_link.uuid)})
+    assert adapter.is_open_for_signup(request) is False

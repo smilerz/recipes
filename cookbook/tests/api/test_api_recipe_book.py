@@ -206,3 +206,14 @@ def test_sharing_a_book_accepts_the_id_of_a_member_sent_as_text(obj_1, u1_s1, u2
     assert r.status_code == 200
     with scopes_disabled():
         assert list(obj_1.shared.values_list('id', flat=True)) == [member.id]
+
+
+def test_a_user_the_book_is_shared_with_can_read_but_not_change_or_delete_it(obj_1, u2_s1):
+    with scopes_disabled():
+        obj_1.shared.add(auth.get_user(u2_s1))
+
+    assert u2_s1.get(reverse(DETAIL_URL, args=[obj_1.id])).status_code == 200
+    assert u2_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'name': 'taken'}, content_type='application/json').status_code == 403
+    assert u2_s1.delete(reverse(DETAIL_URL, args=[obj_1.id])).status_code == 403
+    with scopes_disabled():
+        assert RecipeBook.objects.get(id=obj_1.id).name == 'test_1'

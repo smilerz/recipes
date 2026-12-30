@@ -179,3 +179,16 @@ def test_a_recipe_added_to_a_list_is_its_name_or_the_recipe():
 def test_people_are_named_by_user():
     named(UserSpace(user=User(username='sam'), space=Space(name='Home')), 'sam in Home')
     named(SearchPreference(user=User(username='sam')), 'Search preferences of sam')
+
+
+def test_cascading_references_cached_for_one_space_are_not_served_to_another(u1_s1, u1_s2, space_1, space_2):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+        IngredientFactory(space=space_1, food=food)
+    url = reverse('api:food-cascading', args=[food.id])
+    assert json.loads(u1_s1.get(url).content)['results']  # the cache is filled with rows of space 1
+    with scopes_disabled():
+        Ingredient.objects.filter(food=food).delete()
+        Food.objects.filter(pk=food.pk).update(space=space_2)
+
+    assert json.loads(u1_s2.get(url).content)['results'] == []

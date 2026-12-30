@@ -154,3 +154,35 @@ def test_a_location_of_another_household_cannot_be_deleted(u1_s1, space_1):
     assert r.status_code == 404
     with scopes_disabled():
         assert InventoryLocation.objects.filter(pk=location.pk).exists()
+
+
+@pytest.mark.parametrize('client_name, status', [('a_u', 403), ('g1_s1', 403), ('u1_s1', 200)])
+def test_list_permission(client_name, status, request):
+    assert request.getfixturevalue(client_name).get(reverse(LIST_URL)).status_code == status
+
+
+@pytest.mark.django_db
+def test_a_location_of_the_users_own_household_can_be_deleted(u1_s1, space_1):
+    mine, _ = own_and_other_household(u1_s1, space_1)
+    with scopes_disabled():
+        location = InventoryLocationFactory(space=space_1, household=mine)
+
+    assert u1_s1.delete(reverse('api:inventorylocation-detail', args=[location.id])).status_code == 204
+    with scopes_disabled():
+        assert not InventoryLocation.objects.filter(id=location.id).exists()
+
+
+@pytest.mark.django_db
+def test_a_user_of_another_space_cannot_see_or_change_a_location(u1_s1, u1_s2, space_1, space_2):
+    mine = household_of(u1_s1, space_1)
+    household_of(u1_s2, space_2)
+    with scopes_disabled():
+        location = InventoryLocationFactory(space=space_1, household=mine)
+    url = reverse('api:inventorylocation-detail', args=[location.id])
+
+    assert location.id not in [row['id'] for row in json.loads(u1_s2.get(reverse(LIST_URL)).content)['results']]
+    assert u1_s2.get(url).status_code == 404
+    assert u1_s2.patch(url, {'name': 'taken'}, content_type='application/json').status_code == 404
+    assert u1_s2.delete(url).status_code == 404
+    with scopes_disabled():
+        assert InventoryLocation.objects.get(id=location.id).name == location.name

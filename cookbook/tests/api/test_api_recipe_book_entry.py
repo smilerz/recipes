@@ -260,3 +260,16 @@ def test_entries_mark_the_recipes_that_can_be_made(u1_s1, stocked_and_not):
 def test_entries_of_one_book_are_marked_too(u1_s1, stocked_and_not):
     r = u1_s1.get(reverse(LIST_URL) + f'?book={stocked_and_not.id}&makenow_badge=true')
     assert _makenow_by_recipe(r) == {'stocked': True, 'other': False}
+
+
+def test_a_user_the_book_is_shared_with_cannot_remove_or_change_an_entry(obj_1, u2_s1, recipe_2_s1):
+    with scopes_disabled():
+        obj_1.book.shared.add(auth.get_user(u2_s1))
+
+    removed = u2_s1.delete(reverse(DETAIL_URL, args=[obj_1.id]))
+    changed = u2_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'recipe': recipe_2_s1.id}, content_type='application/json')
+
+    assert removed.status_code == 403
+    assert changed.status_code == 403
+    with scopes_disabled():
+        assert RecipeBookEntry.objects.get(id=obj_1.id).recipe_id != recipe_2_s1.id

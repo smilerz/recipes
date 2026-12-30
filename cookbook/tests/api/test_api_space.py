@@ -137,3 +137,31 @@ def test_a_superuser_can_change_the_ai_settings_of_the_space(space_1, s1_s1):
     assert space_1.ai_enabled is True
     assert space_1.ai_credits_monthly == 100
     assert space_1.ai_credits_balance == 100
+
+
+def test_creating_a_space_beyond_the_number_a_user_may_own_is_refused(a1_s1):
+    from cookbook.models import UserPreference
+    user = auth.get_user(a1_s1)
+    with scopes_disabled():
+        UserPreference.objects.filter(user=user).update(max_owned_spaces=1)
+
+    first = a1_s1.post(reverse(LIST_URL), {'name': 'one'}, content_type='application/json')
+    second = a1_s1.post(reverse(LIST_URL), {'name': 'two'}, content_type='application/json')
+
+    assert first.status_code == 201
+    assert second.status_code == 400
+    assert '(1)' in second.content.decode()
+    with scopes_disabled():
+        assert Space.objects.filter(created_by=user, name__in=['one', 'two']).count() == 1
+
+
+def test_the_owner_cannot_raise_the_limits_of_the_space(space_1, a1_s1):
+    space_1.created_by = auth.get_user(a1_s1)
+    space_1.max_users, space_1.max_recipes, space_1.max_file_storage_mb = 1, 2, 3
+    space_1.save()
+
+    r = a1_s1.patch(reverse(DETAIL_URL, args={space_1.id}), {'max_users': 99, 'max_recipes': 99, 'max_file_storage_mb': 99}, content_type='application/json')
+
+    assert r.status_code == 200
+    space_1.refresh_from_db()
+    assert (space_1.max_users, space_1.max_recipes, space_1.max_file_storage_mb) == (1, 2, 3)
