@@ -388,3 +388,148 @@ def test_apply_overwrite_does_not_replace_a_food_website_with_one_that_is_not_a_
         apply_portable_import(_envelope(foods=[_food_export('Carrot', url='javascript:alert(1)')]), space_1, merge_policy='overwrite')
 
         assert Food.objects.get(space=space_1, name='Carrot').url == 'https://example.com/carrot'
+
+
+# ==================== books, keyword and category policies, validation ====================
+
+@pytest.mark.django_db
+def test_apply_without_a_user_creates_no_book_and_says_so(space_1):
+    export = _envelope(books=[{'name': 'Baking', 'description': '', 'order': 0, 'entries': []}])
+
+    with scopes_disabled():
+        report = apply_portable_import(export, space_1)
+
+        assert not RecipeBook.objects.filter(space=space_1, name='Baking').exists()
+    assert report['books'] == {'created': 0, 'merged': 0}
+    assert any("Book 'Baking'" in w and 'no importing user' in w for w in report['warnings'])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('merge_policy, own, blank_after, set_after', [
+    ('skip', 'mine', '', 'mine'),
+    ('fill_gaps', 'mine', 'imported', 'mine'),
+    ('overwrite', 'mine', 'imported', 'imported'),
+])
+def test_apply_merges_the_description_of_an_existing_book_by_policy(merge_policy, own, blank_after, set_after, space_1, u1_s1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        RecipeBook.objects.create(space=space_1, name='Blank book', description='', created_by=user)
+        RecipeBook.objects.create(space=space_1, name='Set book', description=own, created_by=user)
+    export = _envelope(books=[
+        {'name': 'Blank book', 'description': 'imported', 'order': 0, 'entries': []},
+        {'name': 'Set book', 'description': 'imported', 'order': 0, 'entries': []},
+    ])
+
+    with scopes_disabled():
+        report = apply_portable_import(export, space_1, merge_policy=merge_policy, user=user)
+
+        assert RecipeBook.objects.get(space=space_1, name='Blank book').description == blank_after
+        assert RecipeBook.objects.get(space=space_1, name='Set book').description == set_after
+    assert report['books'] == {'created': 0, 'merged': 2}
+
+
+@pytest.mark.django_db
+def test_apply_creates_a_book_for_the_importing_user_with_its_order_and_description(space_1, u1_s1):
+    user = auth.get_user(u1_s1)
+    export = _envelope(books=[{'name': 'Fresh', 'description': 'about it', 'order': 7, 'entries': []}])
+
+    with scopes_disabled():
+        report = apply_portable_import(export, space_1, user=user)
+        book = RecipeBook.objects.get(space=space_1, name='Fresh')
+
+    assert (book.created_by_id, book.description, book.order) == (user.id, 'about it', 7)
+    assert report['books'] == {'created': 1, 'merged': 0}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('merge_policy, blank_after, set_after', [
+    ('skip', '', 'mine'),
+    ('fill_gaps', 'imported', 'mine'),
+    ('overwrite', 'imported', 'imported'),
+])
+def test_apply_merges_the_description_of_an_existing_keyword_by_policy(merge_policy, blank_after, set_after, space_1):
+    with scopes_disabled():
+        KeywordFactory(space=space_1, name='Blank kw', description='')
+        KeywordFactory(space=space_1, name='Set kw', description='mine')
+    export = _envelope(keywords=[_keyword_export('Blank kw', description='imported'), _keyword_export('Set kw', description='imported')])
+
+    with scopes_disabled():
+        apply_portable_import(export, space_1, merge_policy=merge_policy)
+
+        assert Keyword.objects.get(space=space_1, name='Blank kw').description == blank_after
+        assert Keyword.objects.get(space=space_1, name='Set kw').description == set_after
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('merge_policy, expected', [('skip', None), ('fill_gaps', 'Produce'), ('overwrite', 'Produce')])
+def test_apply_fills_the_supermarket_category_of_a_food_that_has_none_by_policy(merge_policy, expected, space_1):
+    with scopes_disabled():
+        FoodFactory(space=space_1, name='Carrot', supermarket_category=None)
+    export = _envelope(foods=[_food_export('Carrot', supermarket_category='Produce')])
+
+    with scopes_disabled():
+        apply_portable_import(export, space_1, merge_policy=merge_policy)
+        category = Food.objects.get(space=space_1, name='Carrot').supermarket_category
+
+    assert (category.name if category else None) == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('merge_policy, expected', [('skip', 'Dairy'), ('fill_gaps', 'Dairy'), ('overwrite', 'Produce')])
+def test_apply_keeps_or_replaces_the_supermarket_category_a_food_has_by_policy(merge_policy, expected, space_1):
+    with scopes_disabled():
+        FoodFactory(space=space_1, name='Carrot', supermarket_category=SupermarketCategory.objects.create(space=space_1, name='Dairy'))
+    export = _envelope(foods=[_food_export('Carrot', supermarket_category='Produce')])
+
+    with scopes_disabled():
+        apply_portable_import(export, space_1, merge_policy=merge_policy)
+
+        assert Food.objects.get(space=space_1, name='Carrot').supermarket_category.name == expected
+
+
+@pytest.mark.django_db
+def test_apply_gives_two_foods_with_the_same_property_one_shared_property_and_does_not_repeat_it_on_reimport(space_1):
+    prop = {'property_type': 'kcal', 'amount': 52}
+    export = _envelope(foods=[_food_export('Apple', properties=[prop]), _food_export('Pear', properties=[prop])])
+
+    with scopes_disabled():
+        apply_portable_import(export, space_1)
+        apply_portable_import(export, space_1)
+
+        assert PropertyType.objects.filter(space=space_1, name='kcal').count() == 1
+        assert Property.objects.filter(space=space_1, property_type__name='kcal').count() == 1
+        assert FoodProperty.objects.filter(food__space=space_1).count() == 2
+        assert Food.objects.get(space=space_1, name='Apple').properties.get().property_amount == 52
+
+
+# ==================== the API refuses what it cannot read ====================
+
+IMPORT_URL = 'api_import_portable_data'
+
+
+@pytest.mark.parametrize('export', [None, 'text', [], {}, {'tandoor_export_format': 'portable-data-v0', 'content': {}}])
+def test_import_refuses_an_export_that_is_not_the_current_envelope(export, u1_s1):
+    from django.urls import reverse
+
+    r = u1_s1.post(reverse(IMPORT_URL), {'mode': 'analyze', 'export': export}, content_type='application/json')
+
+    assert r.status_code == 400
+
+
+def test_import_refuses_a_guest(g1_s1):
+    from django.urls import reverse
+
+    r = g1_s1.post(reverse(IMPORT_URL), {'mode': 'analyze', 'export': _envelope()}, content_type='application/json')
+
+    assert r.status_code == 403
+
+
+def test_import_apply_writes_into_the_space_of_the_caller_only(u1_s1, space_1, space_2):
+    from django.urls import reverse
+
+    r = u1_s1.post(reverse(IMPORT_URL), {'mode': 'apply', 'export': _envelope(foods=[_food_export('Carrot')])}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert Food.objects.filter(space=space_1, name='Carrot').exists()
+        assert not Food.objects.filter(space=space_2, name='Carrot').exists()

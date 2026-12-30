@@ -451,3 +451,53 @@ class TestHTTPRandomOrder:
     @pytest.mark.parametrize("seed", ['a', 'a-b_C1', 'a' * 64])
     def test_a_seed_of_allowed_characters_is_accepted(self, seed, many, u1_s1):
         assert u1_s1.get(reverse(LIST_URL), {'random': 'true', 'seed': seed}).status_code == 200
+
+
+# ========================== AND / NOT parsing over HTTP ==========================
+
+@pytest.fixture
+def two_keywords_three_recipes(setup_recipes, space_1):
+    """r1 has A, r2 has B, r3 has both; the five background recipes have neither."""
+    r1, r2, r3, bg = setup_recipes
+    with scopes_disabled():
+        a, b = KeywordFactory.create(space=space_1), KeywordFactory.create(space=space_1)
+        r1.keywords.add(a)
+        r2.keywords.add(b)
+        r3.keywords.add(a, b)
+    return (r1, r2, r3, bg), a, b
+
+
+@pytest.fixture
+def two_foods_three_recipes(setup_recipes, space_1):
+    r1, r2, r3, bg = setup_recipes
+    with scopes_disabled():
+        a, b = FoodFactory.create(space=space_1), FoodFactory.create(space=space_1)
+        r1.steps.first().ingredients.add(IngredientFactory.create(food=a, space=space_1))
+        r2.steps.first().ingredients.add(IngredientFactory.create(food=b, space=space_1))
+        r3.steps.first().ingredients.add(IngredientFactory.create(food=a, space=space_1), IngredientFactory.create(food=b, space=space_1))
+    return (r1, r2, r3, bg), a, b
+
+
+@pytest.mark.parametrize('fixture_name, prefix', [('two_keywords_three_recipes', 'keywords'), ('two_foods_three_recipes', 'foods')])
+@pytest.mark.parametrize('suffix, picks, included', [
+    ('_or', 'a', {'r1', 'r3'}),
+    ('_or', 'ab', {'r1', 'r2', 'r3'}),
+    ('_and', 'ab', {'r3'}),
+    ('_and', 'a', {'r1', 'r3'}),
+    ('_or_not', 'a', {'r2'}),
+    ('_and_not', 'ab', {'r1', 'r2'}),
+])
+def test_the_and_and_not_parameters_filter_over_http(fixture_name, prefix, suffix, picks, included, request, u1_s1):
+    (r1, r2, r3, bg), a, b = request.getfixturevalue(fixture_name)
+    chosen = {'a': a, 'b': b}
+    params = '&'.join(f'{prefix}{suffix}={chosen[p].id}' for p in picks)
+    background = {x.id for x in bg}
+
+    ids, count = _get_ids(u1_s1, params)
+
+    by_name = {'r1': r1.id, 'r2': r2.id, 'r3': r3.id}
+    expected = {by_name[n] for n in included}
+    if suffix.endswith('_not'):  # a not filter keeps what it does not name, so the background recipes stay
+        expected |= background
+    assert ids == expected
+    assert count == len(expected)
