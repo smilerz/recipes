@@ -116,3 +116,42 @@ describe('PortableDataImportSettings stepper header', () => {
         expect(items.map(item => item.find('.v-stepper-item__avatar').text())).toEqual(['1', '2'])
     })
 })
+
+describe('PortableDataImportSettings guards', () => {
+    const analysis = {
+        foods: {new: ['Carrot'], matching: [], possible_match: []},
+        keywords: {new: [], matching: [], possible_match: []},
+        books: {new: [], matching: [], possible_match: []},
+        warnings: [],
+    }
+    const applied = {foods: {created: 1, merged: 0}, keywords: {created: 0, merged: 0}, books: {created: 0, merged: 0}, warnings: []}
+
+    beforeEach(() => resetApiMock())
+
+    it('imports once when Confirm is pressed again after it succeeded', async () => {
+        apiMock.apiImportPortableDataCreate.mockResolvedValueOnce(analysis).mockResolvedValue(applied)
+        const wrapper = mountSettings()
+        await selectFile(wrapper, makeFile(ENVELOPE))
+        await wrapper.find('[data-test="portable-import-continue"]').trigger('click')
+
+        await wrapper.find('[data-test="portable-import-commit"]').trigger('click')
+        await flushPromises()
+        await wrapper.find('[data-test="portable-import-commit"]').trigger('click')
+        await flushPromises()
+
+        const applies = apiMock.apiImportPortableDataCreate.mock.calls.filter((c: any[]) => c[0].portableDataImportRequest.mode === 'apply')
+        expect(applies).toHaveLength(1)
+    })
+
+    it('does not read a file too large to be an export', async () => {
+        const file = makeFile(ENVELOPE)
+        Object.defineProperty(file, 'size', {value: 101 * 1024 * 1024})
+        const read = vi.spyOn(file, 'text')
+        const wrapper = mountSettings()
+
+        await selectFile(wrapper, file)
+
+        expect(read).not.toHaveBeenCalled()
+        expect(wrapper.text()).toContain('PortableDataImportFileTooLarge')
+    })
+})

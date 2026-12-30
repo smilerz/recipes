@@ -11,9 +11,10 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ApiApi: class { constructor() { return apiMock } },
 }))
 
+const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
 vi.mock('@/stores/MessageStore', async (importOriginal) => ({
     ...(await importOriginal<any>()),
-    useMessageStore: () => ({addError: vi.fn(), addPreparedMessage: vi.fn(), addMessage: vi.fn(), messages: [], snackbarQueue: []}),
+    useMessageStore: () => ({addError, addPreparedMessage: vi.fn(), addMessage: vi.fn(), messages: [], snackbarQueue: []}),
 }))
 
 import MealPlanPrepSection from '@/components/display/MealPlanPrepSection.vue'
@@ -176,6 +177,22 @@ describe('MealPlanPrepSection', () => {
         await mountPrep()
 
         expect(apiMock.apiMealPlanList).toHaveBeenCalledWith({recipe: ['2'], fromDate: DateTime.now().toISODate(), toDate: '2026-11-26', pageSize: 200})
+    })
+
+    // a failure part-way left every choice pending, so saving again made the first entries twice
+    it('says that an entry could not be made, and makes only that one on the next try', async () => {
+        addError.mockClear()
+        const wrapper = await mountPrep({related: [makeRecipe({id: 2, name: 'Simple syrup', servings: 4}), makeRecipe({id: 3, name: 'Lime cordial', servings: 2})]})
+        ;(wrapper.vm as any).setMake(2, true)
+        ;(wrapper.vm as any).setMake(3, true)
+        apiMock.apiMealPlanCreate.mockImplementationOnce(({mealPlan}: any) => Promise.resolve({...mealPlan, id: 901}))
+            .mockImplementationOnce(() => Promise.reject(new Error('boom')))
+
+        await (wrapper.vm as any).commit()
+        await (wrapper.vm as any).commit()
+
+        expect(addError).toHaveBeenCalled()
+        expect(apiMock.apiMealPlanCreate.mock.calls.map((c: any[]) => c[0].mealPlan.recipe.id)).toEqual([2, 3, 3])
     })
 
     it('creates nothing when Make is left at No', async () => {

@@ -106,3 +106,35 @@ describe('HouseholdPage', () => {
         expect(router.currentRoute.value.name).toBe('StartPage')
     })
 })
+
+describe('HouseholdPage when a request fails', () => {
+    beforeEach(() => {
+        resetApiMock()
+        apiMock.apiHouseholdCreate.mockResolvedValue(makeHousehold({id: 9, name: 'Home'}))
+        apiMock.apiHouseholdDestroy.mockResolvedValue(undefined)
+    })
+
+    it('removes the new household again when it cannot be joined, and stays on the form', async () => {
+        apiMock.apiUserSpaceUpdate.mockRejectedValue(new Error('boom'))
+        const {wrapper, store} = await mountPage()
+        await wrapper.get('input').setValue('Home')
+
+        await button(wrapper, 'CreateAndJoin')!.trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiHouseholdDestroy).toHaveBeenCalledWith({id: 9})
+        expect(store.activeUserSpace!.household).toBeNull()
+        expect(button(wrapper, 'CreateAndJoin')).toBeTruthy()
+    })
+
+    it('does not mark the setup done when Skip cannot be saved', async () => {
+        apiMock.apiSpacePartialUpdate.mockRejectedValue(new Error('boom'))
+        const {wrapper, router, store} = await mountPage()
+
+        await button(wrapper, 'Skip')!.trigger('click')
+        await flushPromises()
+
+        expect(store.activeSpace.householdSetupCompleted).toBe(false)
+        expect(router.currentRoute.value.name).toBe('HouseholdPage')
+    })
+})

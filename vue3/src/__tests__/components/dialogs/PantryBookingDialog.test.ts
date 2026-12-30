@@ -451,3 +451,20 @@ describe('PantryBookingDialog footer', () => {
         w.unmount()
     })
 })
+
+describe('PantryBookingDialog - Save pressed twice', () => {
+    beforeEach(() => resetApiMock())
+
+    it('creates one lot, not two', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: []})
+        apiMock.apiInventoryEntryCreate.mockReturnValue(new Promise(() => {}))
+        const w = mountDialog(undefined as any, 'add')
+        await flushPromises()
+
+        ;(w.vm as any).save()
+        ;(w.vm as any).save()
+
+        expect(apiMock.apiInventoryEntryCreate).toHaveBeenCalledTimes(1)
+        w.unmount()
+    })
+})

@@ -7,7 +7,7 @@ import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import {createMemoryHistory, createRouter, matchedRouteKey} from 'vue-router'
-import {apiMock} from '@/__tests__/api-mock'
+import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
 // the editors reach HelpView -> @/i18n.ts -> virtual:locale-coverage, a Vite plugin that is not loaded in the vitest env
 vi.mock('@/i18n', () => ({SUPPORT_LOCALES: [{code: 'en', label: 'English'}], resolveLocale: (c: string) => c, localeCoverage: {en: 100}, LOCALE_MIN_COVERAGE: 0}))
@@ -55,6 +55,49 @@ describe('SupermarketEditor categories', () => {
         await flushPromises()
 
         expect((apiMock as any).apiSupermarketCategoryList.mock.calls.map((c: any[]) => c[0])).toEqual([{page: 1, pageSize: 200}, {page: 2, pageSize: 200}])
+        wrapper.unmount()
+    })
+})
+
+describe('SupermarketEditor category order', () => {
+    const relation = (id: number, order: number) => ({id, supermarket: 1, category: {id, name: `Category ${id}`}, order})
+
+    async function mountSorting() {
+        resetApiMock()
+        ;(apiMock as any).apiSupermarketCategoryList = vi.fn().mockResolvedValue({count: 0, results: []})
+        const wrapper = await mountInDialog(SupermarketEditor)
+        await flushPromises()
+        ;(wrapper.vm as any).editingObjectSupermarketCategoriesRelations = [relation(1, 0), relation(2, 1), relation(3, 2)]
+        return wrapper
+    }
+
+    it('saves one place at a time', async () => {
+        const wrapper = await mountSorting()
+        let finishFirst: () => void = () => {}
+        apiMock.apiSupermarketCategoryRelationUpdate
+            .mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve({})))
+            .mockResolvedValue({})
+
+        ;(wrapper.vm as any).sortCategoryRelations()
+        await flushPromises()
+        expect(apiMock.apiSupermarketCategoryRelationUpdate).toHaveBeenCalledTimes(1)
+
+        finishFirst()
+        await flushPromises()
+        expect(apiMock.apiSupermarketCategoryRelationUpdate).toHaveBeenCalledTimes(3)
+        wrapper.unmount()
+    })
+
+    it('stops at a failed save and shows the order the server has', async () => {
+        const wrapper = await mountSorting()
+        apiMock.apiSupermarketCategoryRelationUpdate.mockRejectedValue(new Error('boom'))
+        apiMock.apiSupermarketRetrieve.mockResolvedValue({id: 1, name: 'Thing', categoryToSupermarket: [relation(2, 0)]})
+
+        ;(wrapper.vm as any).sortCategoryRelations()
+        await flushPromises()
+
+        expect(apiMock.apiSupermarketCategoryRelationUpdate).toHaveBeenCalledTimes(1)
+        expect((wrapper.vm as any).editingObjectSupermarketCategoriesRelations.map((r: any) => r.id)).toEqual([2])
         wrapper.unmount()
     })
 })

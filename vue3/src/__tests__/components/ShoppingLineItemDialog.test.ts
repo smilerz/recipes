@@ -146,3 +146,44 @@ describe('ShoppingLineItemDialog', () => {
         w.unmount()
     })
 })
+
+describe('ShoppingLineItemDialog - quick amount clicks', () => {
+    beforeEach(() => resetApiMock())
+
+    // each click sent its own PATCH, so the answer to an earlier one could land last
+    it('saves one amount at a time and then the latest one', async () => {
+        let finishFirst: () => void = () => {}
+        apiMock.apiShoppingListEntryPartialUpdate = vi.fn()
+            .mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve({})))
+            .mockResolvedValue({})
+        const w = mountDialog([makeShoppingListEntry({id: 1, amount: 4, ingredient: undefined})])
+        await flushPromises()
+        const double = w.findComponent(ScalableNumberInput).find('[data-test="scale-double"]')
+
+        await double.trigger('click')
+        await double.trigger('click')
+        await double.trigger('click')
+
+        expect(apiMock.apiShoppingListEntryPartialUpdate).toHaveBeenCalledTimes(1)
+        finishFirst()
+        await flushPromises()
+
+        const sent = apiMock.apiShoppingListEntryPartialUpdate.mock.calls.map((c: any[]) => c[0].patchedShoppingListEntry.amount)
+        expect(sent).toEqual([8, 32])
+        w.unmount()
+    })
+
+    it('shows the saved amount again when a save fails', async () => {
+        apiMock.apiShoppingListEntryPartialUpdate = vi.fn().mockRejectedValue(new Error('boom'))
+        apiMock.apiShoppingListEntryRetrieve = vi.fn().mockResolvedValue({id: 1, amount: 4})
+        const entry = makeShoppingListEntry({id: 1, amount: 4, ingredient: undefined})
+        const w = mountDialog([entry])
+        await flushPromises()
+
+        await w.findComponent(ScalableNumberInput).find('[data-test="scale-double"]').trigger('click')
+        await flushPromises()
+
+        expect(entry.amount).toBe(4)
+        w.unmount()
+    })
+})

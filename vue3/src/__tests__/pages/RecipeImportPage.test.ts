@@ -14,7 +14,9 @@ import {createI18n} from 'vue-i18n'
 import * as components from 'vuetify/components'
 import {createRouter, createMemoryHistory} from 'vue-router'
 
-const {createRecipeImageFromUrlMock, apiRecipeCreateMock, doAiImportMock, addErrorMock, accessTokenListMock, accessTokenRotateMock} = vi.hoisted(() => ({
+const {createRecipeImageFromUrlMock, apiRecipeCreateMock, doAiImportMock, addErrorMock, accessTokenListMock, accessTokenRotateMock, doAppImportMock, fromSourceMock} = vi.hoisted(() => ({
+    doAppImportMock: vi.fn(),
+    fromSourceMock: vi.fn(),
     accessTokenListMock: vi.fn(() => Promise.resolve([] as any[])),
     accessTokenRotateMock: vi.fn(),
     createRecipeImageFromUrlMock: vi.fn(),
@@ -27,7 +29,7 @@ vi.mock('@/composables/useFileApi', () => ({
     useFileApi: () => ({
         createRecipeImageFromUrl: createRecipeImageFromUrlMock,
         doAiImport: doAiImportMock,
-        doAppImport: vi.fn(),
+        doAppImport: doAppImportMock,
         fileApiLoading: {value: false},
     }),
 }))
@@ -43,6 +45,8 @@ vi.mock('@/openapi', async (imp) => ({
     ...(await imp<any>()),
     ApiApi: class {
         apiRecipeCreate = apiRecipeCreateMock
+        apiRecipeFromSourceCreate = fromSourceMock
+        apiImportLogRetrieve = vi.fn().mockResolvedValue({running: false, keyword: {id: 1}})
         apiAccessTokenList = accessTokenListMock
         apiAccessTokenCreate = vi.fn().mockResolvedValue({token: 'bm'})
         apiAccessTokenRotateCreate = accessTokenRotateMock
@@ -434,5 +438,50 @@ describe('RecipeImportPage footer', () => {
 
         expect(footer(w).findAll('button, a').map((b: any) => b.text())).toEqual(labels)
         expect(w.find('.v-stepper-actions').exists()).toBe(false)
+    })
+})
+
+describe('RecipeImportPage repeated actions', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        apiRecipeCreateMock.mockReset().mockReturnValue(new Promise(() => {}))
+        doAppImportMock.mockReset().mockResolvedValue(3)
+    })
+
+    it('creates the recipe once when Import is pressed twice', () => {
+        const {wrapper} = mountPage()
+        ;(wrapper.vm as any).importResponse = {recipe: {keywords: []}}
+
+        ;(wrapper.vm as any).createRecipeFromImport()
+        ;(wrapper.vm as any).createRecipeFromImport()
+
+        expect(apiRecipeCreateMock).toHaveBeenCalledTimes(1)
+    })
+
+    // Back from the log left the files chosen, so Import imported them a second time
+    it('lets the files of a started import go', async () => {
+        const {wrapper} = mountPage()
+        ;(wrapper.vm as any).appImportFiles = [new File(['x'], 'recipes.zip')]
+
+        ;(wrapper.vm as any).appImport()
+        await flushPromises()
+
+        expect((wrapper.vm as any).appImportFiles).toEqual([])
+    })
+})
+
+describe('RecipeImportPage shared text', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        fromSourceMock.mockReset().mockReturnValue(new Promise(() => {}))
+    })
+    afterEach(() => window.history.replaceState(null, '', '/'))
+
+    it('loads the address inside the shared text, not the whole text', async () => {
+        window.history.replaceState(null, '', '/?text=' + encodeURIComponent('Try this https://example.com/soup so good'))
+        mountPage()
+        await flushPromises()
+
+        expect(fromSourceMock).toHaveBeenCalledWith({recipeFromSource: {url: 'https://example.com/soup'}})
     })
 })
