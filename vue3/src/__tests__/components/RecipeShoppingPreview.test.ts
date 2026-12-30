@@ -385,6 +385,21 @@ describe('RecipeShoppingPreview', () => {
         })
     })
 
+    // the list recipe stayed behind without entries, and the next try added another
+    it('removes the list recipe again when its entries cannot be added', async () => {
+        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({id: 1, steps: [makeStep({ingredients: [makeIngredient()]})], servings: 4}))
+        apiMock.apiRecipeRelatedList.mockResolvedValue([])
+        apiMock.apiShoppingListRecipeCreate.mockResolvedValue({id: 99})
+        ;(apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mockRejectedValue(new Error('boom'))
+        apiMock.apiShoppingListRecipeDestroy.mockResolvedValue(undefined)
+        const wrapper = mountPreview()
+        await flushPromises()
+
+        expect(await (wrapper.vm as any).createShoppingListRecipe()).toBe(false)
+
+        expect(apiMock.apiShoppingListRecipeDestroy).toHaveBeenCalledWith({id: 99})
+    })
+
     // it is an add beside the editor's own Save, so it is not a second main button: tonal, with the cart
     it('draws Add to Shopping as a tonal button with the shopping icon', async () => {
         apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({id: 1, steps: [makeStep({ingredients: [makeIngredient()]})], servings: 4}))
