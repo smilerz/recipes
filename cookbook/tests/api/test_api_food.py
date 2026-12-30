@@ -2124,3 +2124,15 @@ def test_filtering_by_a_location_of_another_household_finds_no_food(u1_s1, space
 
     assert [f['id'] for f in own] == [mine.id]
     assert foreign == []
+
+
+def test_a_food_cannot_be_created_with_a_property_type_of_another_space(u1_s1, space_1, space_2):
+    with scopes_disabled():
+        foreign = PropertyType.objects.create(name='foreign type', space=space_2)
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'created with a foreign type', 'properties': [{'property_type': {'id': foreign.id, 'name': foreign.name}, 'property_amount': 3}]},
+                   content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Property.objects.filter(property_type=foreign).exists()
