@@ -97,6 +97,7 @@ describe('BatchDeleteDialog, order of requests', () => {
         const destroy = vi.spyOn(ApiApi.prototype, 'apiFoodDestroy')
             .mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve(undefined)))
             .mockResolvedValue(undefined as any)
+        destroy.mockClear()
         const wrapper = mountDialog()
         const vm = wrapper.vm as any
         vm.itemsToDelete = [makeFood({name: 'Milk', id: 1}), makeFood({name: 'Eggs', id: 2})]

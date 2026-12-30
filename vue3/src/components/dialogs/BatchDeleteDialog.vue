@@ -116,24 +116,22 @@ watch(dialog, (newValue, oldValue) => {
 })
 
 /**
- * loop through the items and delete them
+ * loop through the items and delete them, one after another: deletes of tree siblings sent together race each other on the server
  */
-function deleteAll() {
-    let promises: Promise<any>[] = []
+async function deleteAll() {
     loading.value = true
 
-    chosen.value.forEach(item => {
-        promises.push(genericModel.destroy(item.id!).then((r: any) => {
+    for (const item of [...chosen.value]) {
+        try {
+            await genericModel.destroy(item.id!)
             updatedItems.value.push(item)
-        }).catch((err: any) => {
+        } catch (err: any) {
             failedItems.value.push(item)
-        }))
-    })
+        }
+    }
 
-    Promise.allSettled(promises).then(() => {
-        loading.value = false
-        emit('change')
-    })
+    loading.value = false
+    emit('change')
 }
 
 </script>

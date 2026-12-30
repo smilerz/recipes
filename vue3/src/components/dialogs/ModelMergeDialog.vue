@@ -97,44 +97,39 @@ function setIncluded(item: EditorSupportedTypes, included: boolean) {
 }
 
 /**
- * merge source into selected target
+ * merge source into selected target, one after another: merges into one target sent together race each other on the server
  */
-function mergeModel() {
-    let api = new ApiApi()
-    let promises: Promise<any>[] = []
+async function mergeModel() {
+    const api = new ApiApi()
 
-    if (target.value != null) {
-        loading.value = true
-        const mergeTarget: EditorSupportedTypes = target.value
+    if (target.value == null) return
+    loading.value = true
+    const mergeTarget: EditorSupportedTypes = target.value
 
-        chosen.value.forEach((sourceItem: EditorSupportedTypes) => {
-            promises.push(genericModel.merge(sourceItem, mergeTarget).then((r: any) => {
+    for (const sourceItem of [...chosen.value]) {
+        try {
+            await genericModel.merge(sourceItem, mergeTarget)
+        } catch (err: any) {
+            failedItems.value.push(sourceItem)
+            continue
+        }
+        updatedItems.value.push(sourceItem)
 
-                updatedItems.value.push(sourceItem)
-
-                if (automate.value && Object.prototype.hasOwnProperty.call(sourceItem, 'name') && Object.prototype.hasOwnProperty.call(mergeTarget, 'name')) {
-                    let automation = {
-                        name: `${t('Merge')} ${(sourceItem as any).name} -> ${(mergeTarget as any).name}`.substring(0, 128),
-                        param1: (sourceItem as any).name,
-                        param2: (mergeTarget as any).name,
-                        type: genericModel.model.mergeAutomation
-                    } as Automation
-                    promises.push(api.apiAutomationCreate({automation: automation}).catch(err => {
-                        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-                    }))
-                }
-            }).catch((err: any) => {
-                failedItems.value.push(sourceItem)
-            }))
-        })
-
-        Promise.allSettled(promises).then(() => {
-            loading.value = false
-            emit('change')
-        })
-
+        if (automate.value && Object.prototype.hasOwnProperty.call(sourceItem, 'name') && Object.prototype.hasOwnProperty.call(mergeTarget, 'name')) {
+            const automation = {
+                name: `${t('Merge')} ${(sourceItem as any).name} -> ${(mergeTarget as any).name}`.substring(0, 128),
+                param1: (sourceItem as any).name,
+                param2: (mergeTarget as any).name,
+                type: genericModel.model.mergeAutomation
+            } as Automation
+            await api.apiAutomationCreate({automation: automation}).catch(err => {
+                useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
+            })
+        }
     }
 
+    loading.value = false
+    emit('change')
 }
 
 </script>
