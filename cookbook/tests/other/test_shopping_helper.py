@@ -371,3 +371,15 @@ def test_delete_removes_the_list_and_its_entries(u1_s1, space_1, recipe_1_s1):
 
 def test_delete_of_a_list_that_cannot_be_found_reports_failure(u1_s1, space_1):
     assert _editor(u1_s1, space_1, id=123456).delete() is False
+
+
+def test_delete_removes_the_checked_entries_of_the_list_and_leaves_other_lists_alone(u1_s1, space_1, recipe_1_s1, recipe_2_s1):
+    slr = _created(u1_s1, space_1, recipe_1_s1)._shopping_list_recipe
+    other = _created(u1_s1, space_1, recipe_2_s1)._shopping_list_recipe
+    _entries(slr).update(checked=True)
+    other_count = _entries(other).count()
+
+    assert _open(u1_s1, space_1, recipe_1_s1, slr).delete() is True
+
+    assert not ShoppingListEntry.objects.filter(list_recipe_id=slr.id).exists()
+    assert _entries(other).count() == other_count > 0

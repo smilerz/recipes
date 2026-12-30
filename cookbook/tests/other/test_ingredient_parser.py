@@ -148,3 +148,25 @@ def test_parse_food_wholly_in_brackets_is_refused(u1_s1):
     parser, space = _parser(u1_s1)
     with scope(space=space), pytest.raises(ValueError):
         parser.parse_food(['(fresh', 'basil)'])
+
+
+@pytest.mark.parametrize('text, message', [('   ', 'cannot be empty'), ('1 ' + 'x' * 600, 'more than 512 characters')])
+def test_parse_refuses_an_empty_string_and_one_over_512_characters(text, message, u1_s1):
+    parser, space = _parser(u1_s1)
+    with scope(space=space), pytest.raises(ValueError, match=message):
+        parser.parse(text)
+
+
+@pytest.mark.parametrize('ignore_automations, expected_food', [(False, 'courgette'), (True, 'zucchini')])
+def test_a_food_alias_automation_renames_the_food_unless_automations_are_ignored(ignore_automations, expected_food, u1_s1):
+    from cookbook.models import Automation
+    user = auth.get_user(u1_s1)
+    space = user.userspace_set.first().space
+    request = RequestFactory()
+    request.user = user
+    request.space = space
+    with scope(space=space):
+        Automation.objects.create(space=space, created_by=user, type=Automation.FOOD_ALIAS, name='alias', param_1='zucchini', param_2='courgette')
+        parser = IngredientParser(request, False, ignore_automations=ignore_automations)
+
+        assert parser.parse('2 zucchini') == (2, None, expected_food, '')
