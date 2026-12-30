@@ -665,9 +665,12 @@ class SupermarketCategory(models.Model, PermissionModelMixin, MergeModelMixin):
     def merge_into(self, target):
         super().merge_into(target)
 
-        Food.objects.filter(supermarket_category=self).update(supermarket_category=target)
-        SupermarketCategoryRelation.objects.filter(category=self).update(category=target)
-        self.delete()
+        with transaction.atomic():
+            Food.objects.filter(supermarket_category=self).update(supermarket_category=target)
+            # a supermarket that lists both categories keeps the entry of the target
+            SupermarketCategoryRelation.objects.filter(category=self, supermarket__in=SupermarketCategoryRelation.objects.filter(category=target).values('supermarket')).delete()
+            SupermarketCategoryRelation.objects.filter(category=self).update(category=target)
+            self.delete()
         return target
 
     class Meta:
