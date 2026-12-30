@@ -544,3 +544,37 @@ def test_only_the_first_space_of_a_user_is_active(new_user):
     first = create_space_for_user(new_user, 'First')
     second = create_space_for_user(new_user, 'Second')
     assert (first.active, second.active) == (True, False)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Switching the active space through the API
+# ---------------------------------------------------------------------------------------------------------------------
+
+SWITCH_URL = 'api_switch_active_space'
+
+
+def _second_space(client, space, group_name):
+    user = auth.get_user(client)
+    with scopes_disabled():
+        second = UserSpace.objects.create(user=user, space=space, active=False)
+        second.groups.add(Group.objects.get(name=group_name))
+    return user
+
+
+def test_switching_over_the_api_returns_the_user_space_and_makes_it_the_only_active_one(u1_s1, space_1, space_2):
+    user = _second_space(u1_s1, space_2, 'user')
+
+    r = u1_s1.get(reverse(SWITCH_URL, args=[space_2.id]))
+
+    assert r.status_code == 200
+    assert r.json()['space'] == space_2.id
+    with scopes_disabled():
+        assert [(us.space_id, us.active) for us in UserSpace.objects.filter(user=user).order_by('space_id')] == [(space_1.id, False), (space_2.id, True)]
+
+
+def test_switching_over_the_api_to_a_space_the_user_is_not_in_gives_404_and_keeps_the_active_space(u1_s1, space_1, space_2):
+    r = u1_s1.get(reverse(SWITCH_URL, args=[space_2.id]))
+
+    assert r.status_code == 404
+    with scopes_disabled():
+        assert UserSpace.objects.get(user=auth.get_user(u1_s1), space=space_1).active

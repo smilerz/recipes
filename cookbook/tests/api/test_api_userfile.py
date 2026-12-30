@@ -269,3 +269,17 @@ def test_a_file_nobody_uses_can_be_deleted(u1_s1, space_1, media):
     assert u1_s1.delete(reverse(DETAIL_URL, args=[file.id])).status_code == 204
     with scopes_disabled():
         assert not UserFile.objects.filter(id=file.id).exists()
+
+
+def test_download_gives_a_zip_of_a_file_of_the_own_space_and_nothing_for_another_space(u1_s1, u1_s2, space_1, media):
+    import io
+    from zipfile import ZipFile
+    with scopes_disabled():
+        mine = UserFile.objects.create(name='menu', file_size_kb=1, file=_make_file('menu.txt'), created_by=auth.get_user(u1_s1), space=space_1)
+
+    ok = u1_s1.get(reverse('api_download_file', args=[mine.id]))
+
+    assert ok.status_code == 200
+    assert ok['Content-Disposition'] == 'attachment; filename="menu.zip"'
+    assert ZipFile(io.BytesIO(ok.content)).read(ZipFile(io.BytesIO(ok.content)).namelist()[0]) == b'x'
+    assert u1_s2.get(reverse('api_download_file', args=[mine.id])).status_code == 400
