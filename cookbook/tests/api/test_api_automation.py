@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from django.contrib import auth
 from django.urls import reverse
 from django_scopes import scopes_disabled
@@ -64,3 +65,27 @@ def test_ordering_name(u1_s1, space_1):
 
     desc = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?ordering=-name').content)
     assert desc['results'][0]['name'] == 'zzz_auto'
+
+
+@pytest.mark.parametrize('automation_type', [Automation.FOOD_REPLACE, Automation.UNIT_REPLACE, Automation.NAME_REPLACE, Automation.DESCRIPTION_REPLACE, Automation.INSTRUCTION_REPLACE])
+@pytest.mark.parametrize('field', ['param_1', 'param_2'])
+def test_a_regex_rule_that_does_not_compile_is_refused(automation_type, field, u1_s1):
+    body = {'type': automation_type, 'name': 'broken rule', 'param_1': '.*', 'param_2': 'a', 'param_3': 'b', field: '(unclosed'}
+
+    r = u1_s1.post(reverse(LIST_URL), body, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Automation.objects.filter(name='broken rule').exists()
+
+
+def test_a_rule_that_is_no_regex_type_keeps_any_text_in_its_params(u1_s1):
+    r = u1_s1.post(reverse(LIST_URL), {'type': Automation.FOOD_ALIAS, 'name': 'plain alias', 'param_1': '(unclosed', 'param_2': 'x'}, content_type='application/json')
+
+    assert r.status_code == 201
+
+
+def test_a_regex_rule_that_compiles_is_created(u1_s1):
+    r = u1_s1.post(reverse(LIST_URL), {'type': Automation.FOOD_REPLACE, 'name': 'good rule', 'param_1': '.*', 'param_2': '(a|b)+', 'param_3': 'c'}, content_type='application/json')
+
+    assert r.status_code == 201

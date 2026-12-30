@@ -2168,3 +2168,13 @@ def test_a_food_created_with_the_name_of_two_recipes_is_refused_not_a_500(u1_s1,
     assert r.status_code == 400
     with scopes_disabled():
         assert not Food.objects.filter(name='food of twins').exists()
+
+
+@pytest.mark.parametrize('action', ['merge', 'move'])
+def test_merge_and_move_with_a_target_that_is_no_number_answer_404_not_500(action, u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+
+    r = u1_s1.put(f'/api/food/{food.id}/{action}/abc/')
+
+    assert r.status_code == 404

@@ -269,3 +269,10 @@ def test_add_without_a_food_makes_a_conversion_that_holds_for_every_food(u1_s1, 
     with scopes_disabled():
         made = UnitConversion.objects.get(id=json.loads(r.content)['id'])
     assert (made.food, made.base_amount, made.converted_amount) == (None, 1000, 1)
+
+
+def test_filtering_by_a_food_id_that_is_no_number_is_empty_not_a_500(u1_s1, obj_1):
+    r = u1_s1.get(reverse(LIST_URL), {'food_id': 'abc'})
+
+    assert r.status_code == 200
+    assert json.loads(r.content)['results'] == []
