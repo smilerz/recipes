@@ -4086,7 +4086,7 @@ class PortableDataImportView(APIView):
 
         mode = request.data.get('mode')
         if mode == 'analyze':
-            report = analyze_portable_import(export, request.space)
+            report = analyze_portable_import(export, request.space, user=request.user)
         elif mode == 'apply':
             report = apply_portable_import(
                 export, request.space,
