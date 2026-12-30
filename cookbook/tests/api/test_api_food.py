@@ -7,6 +7,7 @@ from unittest import mock
 
 import pytest
 from django.contrib import auth
+from django.db import connection, transaction
 from django.urls import reverse
 from django_scopes import scope, scopes_disabled
 from pytest_factoryboy import LazyFixture, register
@@ -2067,3 +2068,23 @@ def test_a_merge_that_fails_part_way_keeps_the_properties_of_the_source(u1_s1, s
     with scopes_disabled():
         assert Food.objects.filter(id=source.id).exists()
         assert list(Food.objects.get(id=source.id).properties.all()) == [prop]
+
+
+@pytest.mark.skipif(connection.vendor != 'postgresql', reason='the recovery reads the Postgres message of a unique violation')
+def test_creating_a_root_food_recovers_from_a_path_collision_inside_a_transaction(space_1):
+    with scopes_disabled():
+        existing = FoodFactory(space=space_1)
+        real_add_root = Food.add_root
+        collided = []
+
+        def collide_once(**kwargs):
+            if not collided:
+                collided.append(True)
+                Food(name='same path', space=space_1, path=existing.path, depth=1, numchild=0).save()  # the unique violation of a path taken meanwhile
+            return real_add_root(**kwargs)
+
+        with transaction.atomic(), mock.patch.object(Food, 'add_root', side_effect=collide_once):
+            food, created = Food.objects.get_or_create(name='recovered root', space=space_1)
+
+        assert created
+        assert Food.objects.filter(id=food.id, name='recovered root').exists()
