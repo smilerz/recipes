@@ -4320,13 +4320,16 @@ class IngredientParserView(viewsets.GenericViewSet):
             response_obj = {'ingredient': None, 'ingredients': []}
             ingredient_parser = IngredientParser(request, False)
 
-            if 'ingredient' in serializer.validated_data and serializer.validated_data['ingredient'].strip():
-                response_obj['ingredient'] = ingredient_parser.parse_as_ingredient(serializer.validated_data['ingredient'])
+            try:
+                if 'ingredient' in serializer.validated_data and serializer.validated_data['ingredient'].strip():
+                    response_obj['ingredient'] = ingredient_parser.parse_as_ingredient(serializer.validated_data['ingredient'])
 
-            if 'ingredients' in serializer.validated_data:
-                for ing in serializer.validated_data['ingredients']:
-                    if ing.strip():
-                        response_obj['ingredients'].append(ingredient_parser.parse_as_ingredient(ing))
+                if 'ingredients' in serializer.validated_data:
+                    for ing in serializer.validated_data['ingredients']:
+                        if ing.strip():
+                            response_obj['ingredients'].append(ingredient_parser.parse_as_ingredient(ing))
+            except ValueError as e:  # the parser refuses a line it cannot read
+                return Response({'error': True, 'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
             return Response(IngredientParserResponseSerializer(context={'request': request}).to_representation(response_obj))
 
