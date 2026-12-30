@@ -106,15 +106,22 @@ def test_list_permission(arg, request):
     assert c.get(reverse(LIST_URL)).status_code == arg[1]
 
 
+def _listed_ids(client):
+    return {u['id'] for u in json.loads(client.get(reverse(LIST_URL)).content)['results']}
+
+
 def test_list_space(obj_1, obj_2, u1_s1, u1_s2, space_2):
     assert json.loads(u1_s1.get(reverse(LIST_URL)).content)['count'] == 2
     assert json.loads(u1_s2.get(reverse(LIST_URL)).content)['count'] == 0
 
-    obj_1.space = space_2
-    obj_1.save()
+    with scopes_disabled():
+        obj_1.space = space_2
+        obj_1.save()
 
     assert json.loads(u1_s1.get(reverse(LIST_URL)).content)['count'] == 1
     assert json.loads(u1_s2.get(reverse(LIST_URL)).content)['count'] == 1
+    assert _listed_ids(u1_s1) == {obj_2.id}
+    assert _listed_ids(u1_s2) == {obj_1.id}
 
 
 def test_list_filter(obj_1, obj_2, u1_s1):
