@@ -13,7 +13,7 @@ from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import SearchVectorField
 from django.core.files.uploadedfile import InMemoryUploadedFile, UploadedFile
 from django.core.validators import MinLengthValidator
-from django.db import IntegrityError, models
+from django.db import IntegrityError, models, transaction
 from django.db.models import Index, Q
 from django.db.models.fields.related import ManyToManyField
 from django.utils import timezone
@@ -84,7 +84,8 @@ class TreeManager(MP_NodeManager):
                 # ManyToMany fields can't be set this way, so pop them out to save for later
                 fields = [field.name for field in self.model._meta.get_fields() if issubclass(type(field), ManyToManyField)]
                 many_to_many = {field: kwargs.pop(field) for field in list(kwargs) if field in fields}
-                obj = self.model.add_root(**kwargs)
+                with transaction.atomic():  # a savepoint: the failure of a taken path must not abort the transaction the caller is in, the retry below needs it
+                    obj = self.model.add_root(**kwargs)
                 for field in many_to_many:
                     field_model = getattr(obj, field).model
                     for related_obj in many_to_many[field]:
