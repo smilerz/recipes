@@ -7,7 +7,7 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import {ref} from 'vue'
+import {reactive, ref} from 'vue'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeShoppingListEntry, makeUserPreference} from '@/__tests__/factories'
 
@@ -156,7 +156,8 @@ describe('ShoppingLineItemDialog - quick amount clicks', () => {
         apiMock.apiShoppingListEntryPartialUpdate = vi.fn()
             .mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve({})))
             .mockResolvedValue({})
-        const w = mountDialog([makeShoppingListEntry({id: 1, amount: 4, ingredient: undefined})])
+        // reactive, as the entries of the store are
+        const w = mountDialog([reactive(makeShoppingListEntry({id: 1, amount: 4, ingredient: undefined}))])
         await flushPromises()
         const double = w.findComponent(ScalableNumberInput).find('[data-test="scale-double"]')
 
@@ -176,7 +177,7 @@ describe('ShoppingLineItemDialog - quick amount clicks', () => {
     it('shows the saved amount again when a save fails', async () => {
         apiMock.apiShoppingListEntryPartialUpdate = vi.fn().mockRejectedValue(new Error('boom'))
         apiMock.apiShoppingListEntryRetrieve = vi.fn().mockResolvedValue({id: 1, amount: 4})
-        const entry = makeShoppingListEntry({id: 1, amount: 4, ingredient: undefined})
+        const entry = reactive(makeShoppingListEntry({id: 1, amount: 4, ingredient: undefined}))
         const w = mountDialog([entry])
         await flushPromises()
 

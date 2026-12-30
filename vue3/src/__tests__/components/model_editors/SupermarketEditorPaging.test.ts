@@ -64,6 +64,8 @@ describe('SupermarketEditor category order', () => {
 
     async function mountSorting() {
         resetApiMock()
+        apiMock.apiSupermarketCategoryRelationUpdate = vi.fn()
+        apiMock.apiSupermarketRetrieve = vi.fn()
         ;(apiMock as any).apiSupermarketCategoryList = vi.fn().mockResolvedValue({count: 0, results: []})
         const wrapper = await mountInDialog(SupermarketEditor)
         await flushPromises()

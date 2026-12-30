@@ -111,7 +111,7 @@ describe('HouseholdPage when a request fails', () => {
     beforeEach(() => {
         resetApiMock()
         apiMock.apiHouseholdCreate.mockResolvedValue(makeHousehold({id: 9, name: 'Home'}))
-        apiMock.apiHouseholdDestroy.mockResolvedValue(undefined)
+        apiMock.apiHouseholdDestroy = vi.fn().mockResolvedValue(undefined)
     })
 
     it('removes the new household again when it cannot be joined, and stays on the form', async () => {

@@ -109,6 +109,7 @@ describe('RecipeBookEditor add after clearing the select', () => {
     })
 
     it('does nothing instead of throwing', () => {
+        apiMock.apiRecipeBookEntryCreate = vi.fn()
         const wrapper = mountEditor()
         ;(wrapper.vm as any).selectedRecipe = null
 
