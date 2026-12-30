@@ -1296,8 +1296,12 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
 
     def validate_recipe(self, value):
         # a food is linked to a recipe the same way it is looked up on save, and only to one the user may see
-        if value and (recipe := Recipe.objects.filter(**value).first()) and not can_view_recipe(self.context['request'].user, recipe):
-            raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
+        if value:
+            recipe = Recipe.objects.filter(**value).first()
+            if recipe is None:
+                raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=value.get('id')))
+            if not can_view_recipe(self.context['request'].user, recipe):
+                raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
         return value
 
     def create(self, validated_data):
@@ -1312,8 +1316,8 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
             sm_category = validated_data['supermarket_category']
             sc_name = sm_category.pop('name', None)
             validated_data['supermarket_category'], sc_created = SupermarketCategory.objects.get_or_create(
-                name=sc_name,
-                space=space, defaults=sm_category)
+                name__iexact=sc_name,
+                space=space, defaults={**sm_category, 'name': sc_name})
         onhand = validated_data.pop('food_onhand', None)
         if onhand is not None:
             self._onhand_household_or_raise()  # fail before creating the food if no household
