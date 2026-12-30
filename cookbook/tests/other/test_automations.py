@@ -28,11 +28,7 @@ def test_url_import_regex_replace(u1_s1):
     find_text = "_remove"
     target_text = "Test"
 
-    if 'cookbook' in os.getcwd():
-        test_file = os.path.join(os.getcwd(), 'other', 'test_data', recipe)
-        # TODO this catch doesn't really work depending on from where you start the test, must check for duplicate path sections
-    else:
-        test_file = os.path.join(os.getcwd(), 'cookbook', 'tests', 'other', 'test_data', recipe)
+    test_file = os.path.join(os.path.dirname(__file__), 'test_data', recipe)
     with open(test_file, 'r', encoding='UTF-8') as d:
         scrape = scrape_html(html=d.read(), org_url="https://testrecipe.test", supported_only=False)
     with scope(space=space):
@@ -475,3 +471,35 @@ def test_the_cached_never_unit_rules_of_one_space_are_not_used_by_another_space(
     assert _call(u1_s2, _engine(u1_s2, use_cache=True), 'apply_never_unit_automation', [1, 'egg', 'white'])[1] is True
 
     assert _call(u1_s1, _engine(u1_s1, use_cache=True), 'apply_never_unit_automation', [1, 'egg', 'white'])[1] is False
+
+
+@pytest.mark.parametrize("use_cache", [False, True])
+@pytest.mark.parametrize("rules_before,applied", [
+    (511, True),  # the 512th rule is the last one used
+    (512, False),
+])
+def test_only_the_first_512_regex_rules_of_a_type_are_used(rules_before, applied, use_cache, u1_s1, empty_rule_cache):
+    space = _space_of(u1_s1)
+    user = auth.get_user(u1_s1)
+    with scope(space=space):
+        Automation.objects.bulk_create(
+            [Automation(name=f'filler {i}', type=Automation.NAME_REPLACE, param_1='.*', param_2='nomatch', param_3='x', order=i, created_by=user, space=space)
+             for i in range(rules_before)]
+            + [Automation(name='last', type=Automation.NAME_REPLACE, param_1='.*', param_2='soup', param_3='Stew', order=rules_before, created_by=user, space=space)]
+        )
+
+    assert (_apply(u1_s1, 'Soup', _engine(u1_s1, use_cache=use_cache)) == 'Stew') is applied
+
+
+def test_cached_regex_rules_are_kept_for_30_seconds_and_a_hit_renews_that(u1_s1, empty_rule_cache):
+    _rule(u1_s1, find='soup', replace='Stew')
+    cache = caches['default']
+
+    with patch.object(cache, 'set', wraps=cache.set) as cache_set, patch.object(cache, 'touch', wraps=cache.touch) as cache_touch:
+        _apply(u1_s1, 'Soup', _engine(u1_s1, use_cache=True))
+        assert [c.args[2] for c in cache_set.call_args_list] == [30]
+        assert cache_touch.call_count == 0
+
+        _apply(u1_s1, 'Soup', _engine(u1_s1, use_cache=True))
+        assert cache_set.call_count == 1
+        assert [c.args[1] for c in cache_touch.call_args_list] == [30]

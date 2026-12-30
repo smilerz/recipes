@@ -90,7 +90,7 @@ def test_add(arg, request, u1_s2, space_1, u1_s1):
         c = request.getfixturevalue(arg[0])
         random_unit_1 = get_random_unit(space_1, u1_s1)
         random_unit_2 = get_random_unit(space_1, u1_s1)
-        random_food_1 = get_random_unit(space_1, u1_s1)
+        random_food_1 = get_random_food(space_1, u1_s1)
         r = c.post(reverse(LIST_URL), {
             'food': {
                 'id': random_food_1.id,
@@ -113,6 +113,7 @@ def test_add(arg, request, u1_s2, space_1, u1_s1):
         assert r.status_code == arg[1]
         if r.status_code == 201:
             assert response['base_amount'] == 100
+            assert response['food']['id'] == random_food_1.id
             r = c.get(reverse(DETAIL_URL, args={response['id']}))
             assert r.status_code == 200
             r = u1_s2.get(reverse(DETAIL_URL, args={response['id']}))

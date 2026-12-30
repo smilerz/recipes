@@ -256,7 +256,7 @@ def test_add_duplicate(u1_s1, u1_s2, obj_1, obj_3):
 
 def test_delete(u1_s1, u1_s2, obj_1, obj_tree_1):
     with scopes_disabled():
-        assert Food.objects.count() == 4
+        before = Food.objects.count()
 
     r = u1_s2.delete(
         reverse(
@@ -266,7 +266,7 @@ def test_delete(u1_s1, u1_s2, obj_1, obj_tree_1):
     )
     assert r.status_code == 404
     with scopes_disabled():
-        assert Food.objects.count() == 4
+        assert Food.objects.count() == before
 
     # should delete self and child, leaving parent
     r = u1_s1.delete(
@@ -278,7 +278,7 @@ def test_delete(u1_s1, u1_s2, obj_1, obj_tree_1):
 
     assert r.status_code == 204
     with scopes_disabled():
-        assert Food.objects.count() == 2
+        assert Food.objects.count() == before - 2
         assert Food.find_problems() == ([], [], [], [], [])
 
 
