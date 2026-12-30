@@ -47,64 +47,42 @@ def test_list_space(obj_1, obj_2, a1_s1, a1_s2, space_2):
     assert json.loads(a1_s2.get(reverse(LIST_URL)).content)['count'] == 1
 
 
-@pytest.mark.parametrize("arg", [
-    ['a_u', 403],
-    ['g1_s1', 403],
-    ['u1_s1', 403],
-    ['a1_s1', 405],
-    ['g1_s2', 403],
-    ['u1_s2', 403],
-    ['a1_s2', 405],
+@pytest.mark.parametrize("client_name, expected", [
+    ('a_u', 403),
+    ('g1_s1', 403),
+    ('u1_s1', 403),
+    ('a1_s1', 405),
+    ('g1_s2', 403),
+    ('u1_s2', 403),
+    ('a1_s2', 405),
 ])
-def test_update(arg, request, obj_1):
-    c = request.getfixturevalue(arg[0])
-    r = c.patch(
-        reverse(
-            DETAIL_URL,
-            args={obj_1.id}
-        ),
-        {'msg': 'new'},
-        content_type='application/json'
-    )
-    assert r.status_code == arg[1]
+@pytest.mark.parametrize("verb", ['patch', 'put', 'post', 'delete'])
+def test_a_sync_log_cannot_be_written_through_the_api(client_name, expected, verb, request, obj_1):
+    """The sync log is read-only: whoever may open it gets 405 for every write verb, everyone else 403, and nothing changes."""
+    c = request.getfixturevalue(client_name)
+    url = reverse(LIST_URL) if verb == 'post' else reverse(DETAIL_URL, args=[obj_1.id])
+
+    r = getattr(c, verb)(url, {'msg': 'new'}, content_type='application/json') if verb != 'delete' else c.delete(url)
+
+    assert r.status_code == expected
     with scopes_disabled():
-        assert SyncLog.objects.get(pk=obj_1.pk).msg == obj_1.msg
+        assert list(SyncLog.objects.values_list('id', 'msg')) == [(obj_1.id, obj_1.msg)]
 
 
-@pytest.mark.parametrize("arg", [
-    ['a_u', 403],
-    ['g1_s1', 403],
-    ['u1_s1', 403],
-    ['a1_s1', 405],
-])
-def test_add(arg, request, a1_s2, obj_1):
-    c = request.getfixturevalue(arg[0])
-    r = c.post(
-        reverse(LIST_URL),
-        {'msg': 'test'},
-        content_type='application/json'
-    )
-    assert r.status_code == arg[1]
-    with scopes_disabled():
-        assert list(SyncLog.objects.values_list('id', flat=True)) == [obj_1.id]
+@pytest.mark.parametrize("client_name, expected", [('a_u', 403), ('g1_s1', 403), ('u1_s1', 403), ('a1_s1', 200), ('a1_s2', 404)])
+def test_retrieve(client_name, expected, request, obj_1):
+    c = request.getfixturevalue(client_name)
+
+    r = c.get(reverse(DETAIL_URL, args=[obj_1.id]))
+
+    assert r.status_code == expected
+    if expected == 200:
+        body = json.loads(r.content)
+        assert body['id'] == obj_1.id
+        assert body['status'] == str(obj_1.status)
 
 
-def test_delete(a1_s1, a1_s2, obj_1):
-    r = a1_s2.delete(
-        reverse(
-            DETAIL_URL,
-            args={obj_1.id}
-        )
-    )
-    assert r.status_code == 405
+def test_list_names_the_logs_of_the_space(obj_1, obj_2, a1_s1):
+    ids = [x['id'] for x in json.loads(a1_s1.get(reverse(LIST_URL)).content)['results']]
 
-    r = a1_s1.delete(
-        reverse(
-            DETAIL_URL,
-            args={obj_1.id}
-        )
-    )
-
-    assert r.status_code == 405
-    with scopes_disabled():
-        assert SyncLog.objects.filter(pk=obj_1.pk).exists()
+    assert sorted(ids) == sorted([obj_1.id, obj_2.id])

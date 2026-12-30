@@ -64,6 +64,17 @@ def test_update(arg, request, obj_1):
         content_type='application/json'
     )
     assert r.status_code == arg[1]
+    with scopes_disabled():
+        assert ImportLog.objects.get(pk=obj_1.pk).msg == ('new' if arg[1] == 200 else obj_1.msg)
+
+
+def test_create_stamps_the_creator_and_space_and_ignores_a_forged_creator(u1_s1, u2_s1, space_1):
+    r = u1_s1.post(reverse(LIST_URL), {'type': 'test', 'created_by': auth.get_user(u2_s1).id}, content_type='application/json')
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        log = ImportLog.objects.get(pk=json.loads(r.content)['id'])
+        assert (log.created_by, log.space) == (auth.get_user(u1_s1), space_1)
 
 
 def test_delete(u1_s1, u1_s2, obj_1):
