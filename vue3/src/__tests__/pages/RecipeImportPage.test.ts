@@ -517,6 +517,7 @@ describe('RecipeImportPage shared text, edge cases', () => {
     it.each([
         ['Try https://example.com/soup.', 'https://example.com/soup'],
         ['(see https://example.com/soup)', 'https://example.com/soup'],
+        ['https://en.wikipedia.org/wiki/Pho_(soup)', 'https://en.wikipedia.org/wiki/Pho_(soup)'],
         ['example.com/soup', 'example.com/soup'],
     ])('loads %s as %s', async (text, url) => {
         window.history.replaceState(null, '', '/?text=' + encodeURIComponent(text))

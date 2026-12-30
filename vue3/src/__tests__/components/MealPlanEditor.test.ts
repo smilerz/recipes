@@ -623,6 +623,54 @@ describe('MealPlanEditor', () => {
         })
     })
 
+    // the made entry left the section's choices, so on the next try the Shopping tab listed nothing for it
+    describe('after some prep entries were made and one was not', () => {
+        async function failOnce() {
+            // the section as it is afterwards: recipe 2 is made and no longer a choice, recipe 3 still is
+            prepMade = [3]
+            prepPending = {2: 4, 3: 2}
+            prepCommit.mockRejectedValueOnce(Object.assign(new Error('boom'), {touched: [makeMealPlan({id: 901, recipe: makeRecipeOverview({id: 2})})]}))
+            const w = mountEditor(makeMealPlan({id: 8, shopping: false}))
+            await flushPromises()
+            ;(w.vm as any).tab = 'shopping'
+            await flushPromises()
+            await (w.vm as any).ensurePlanSaved()
+            await flushPromises()
+            return w
+        }
+        const preview = (w: any) => w.findComponent('.stub-recipe-shopping-preview') as any
+
+        it('keeps offering the made one to the Shopping tab, with its servings', async () => {
+            const w = await failOnce()
+
+            expect(preview(w).props('madeRecipeIds')).toEqual([3, 2])
+            expect(preview(w).props('prepServings')[2]).toBe(4)
+            w.unmount()
+        })
+
+        it('lets go of it once the list is created', async () => {
+            const w = await failOnce()
+
+            preview(w).vm.$emit('created')
+            await flushPromises()
+
+            expect(preview(w).props('madeRecipeIds')).toEqual([3])
+            w.unmount()
+        })
+
+        it('does not add servings to it when Prep is pressed, and lets go of it when Prep is turned off', async () => {
+            const w = await failOnce()
+
+            preview(w).vm.$emit('make', 2, true)
+            expect(prepSetMake).not.toHaveBeenCalled()
+
+            preview(w).vm.$emit('make', 2, false)
+            await flushPromises()
+            expect(preview(w).props('madeRecipeIds')).toEqual([3])
+            w.unmount()
+        })
+    })
+
     describe('ensurePlanSaved', () => {
         // the Shopping tab went on to add its lists, leaving out what belonged to the entry that was not made
         it('returns nothing when a prep entry could not be made, keeping the ones that were', async () => {

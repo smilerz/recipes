@@ -123,3 +123,53 @@ describe('SupermarketEditor category order, dragged again while saving', () => {
         wrapper.unmount()
     })
 })
+
+describe('SupermarketEditor removing a category while the order is being saved', () => {
+    const relation = (id: number, order: number) => ({id, supermarket: 1, category: {id, name: `Category ${id}`}, order})
+
+    async function mountSorting() {
+        resetApiMock()
+        ;(apiMock as any).apiSupermarketCategoryList = vi.fn().mockResolvedValue({count: 0, results: []})
+        apiMock.apiSupermarketCategoryRelationUpdate = vi.fn()
+        apiMock.apiSupermarketCategoryRelationDestroy = vi.fn().mockResolvedValue(undefined)
+        apiMock.apiSupermarketRetrieve = vi.fn().mockResolvedValue({id: 1, name: 'Thing', categoryToSupermarket: []})
+        const wrapper = await mountInDialog(SupermarketEditor)
+        await flushPromises()
+        const relations = [relation(1, 0), relation(2, 1)]
+        ;(wrapper.vm as any).editingObjectSupermarketCategoriesRelations = [...relations]
+        return {wrapper, relations}
+    }
+
+    it('deletes after the saves that are on their way', async () => {
+        const {wrapper, relations} = await mountSorting()
+        let finishFirst: () => void = () => {}
+        apiMock.apiSupermarketCategoryRelationUpdate
+            .mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve({})))
+            .mockResolvedValue({})
+        ;(wrapper.vm as any).sortCategoryRelations()
+        await flushPromises()
+
+        ;(wrapper.vm as any).removeCategoryRelation(relations[1])
+        await flushPromises()
+        expect(apiMock.apiSupermarketCategoryRelationDestroy).not.toHaveBeenCalled()
+
+        finishFirst()
+        await flushPromises()
+        expect(apiMock.apiSupermarketCategoryRelationDestroy).toHaveBeenCalledWith({id: 2})
+        wrapper.unmount()
+    })
+
+    it('reads the server order after the delete when a save fails', async () => {
+        const {wrapper, relations} = await mountSorting()
+        apiMock.apiSupermarketCategoryRelationUpdate.mockRejectedValue(new Error('boom'))
+
+        ;(wrapper.vm as any).sortCategoryRelations()
+        ;(wrapper.vm as any).removeCategoryRelation(relations[1])
+        await flushPromises()
+
+        const [deleted] = apiMock.apiSupermarketCategoryRelationDestroy.mock.invocationCallOrder
+        const [reloaded] = apiMock.apiSupermarketRetrieve.mock.invocationCallOrder
+        expect(deleted).toBeLessThan(reloaded)
+        wrapper.unmount()
+    })
+})
