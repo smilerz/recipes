@@ -192,6 +192,8 @@ function runAnalyze() {
 }
 
 function reanalyze() {
+    // another policy is another import: the last report is not its result
+    report.value = null
     runAnalyze()
 }
 
