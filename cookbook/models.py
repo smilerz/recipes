@@ -1847,6 +1847,7 @@ class Automation(ExportModelOperationsMixin('automations'), models.Model, Permis
     FOOD_REPLACE = 'FOOD_REPLACE'
     UNIT_REPLACE = 'UNIT_REPLACE'
     NAME_REPLACE = 'NAME_REPLACE'
+    REGEX_TYPES = (DESCRIPTION_REPLACE, INSTRUCTION_REPLACE, FOOD_REPLACE, UNIT_REPLACE, NAME_REPLACE)  # the types whose param_1 and param_2 are regular expressions
 
     automation_types = (
         (FOOD_ALIAS, _('Food Alias')),

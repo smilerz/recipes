@@ -5,6 +5,7 @@ from decimal import Decimal
 from gettext import gettext as _
 from html import escape
 from smtplib import SMTPException
+import regex
 from drf_spectacular.utils import extend_schema_field
 
 from django.forms.models import model_to_dict
@@ -2319,6 +2320,19 @@ class ExportLogSerializer(serializers.ModelSerializer):
 
 
 class AutomationSerializer(serializers.ModelSerializer):
+
+    def validate(self, attrs):
+        # a regex rule that does not compile would only be skipped when it is applied: refuse it when it is saved
+        automation_type = attrs.get('type', getattr(self.instance, 'type', None))
+        if automation_type in Automation.REGEX_TYPES:
+            for field in ('param_1', 'param_2'):
+                pattern = attrs.get(field, getattr(self.instance, field, None))
+                if pattern:
+                    try:
+                        regex.compile(pattern)
+                    except regex.error as e:
+                        raise serializers.ValidationError({field: f'Invalid regular expression: {e}'})
+        return attrs
 
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
