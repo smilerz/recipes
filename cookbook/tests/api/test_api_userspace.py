@@ -2,7 +2,7 @@ import json
 
 import pytest
 from django.contrib import auth
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, User
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
@@ -58,6 +58,7 @@ def test_update(arg, request, space_1, u1_s1, a1_s1):
         space_1.save()
 
         user_space = auth.get_user(u1_s1).userspace_set.first()
+        admin_group = {'id': Group.objects.get(name='admin').id, 'name': 'admin'}
 
         c = request.getfixturevalue(arg[0])
         r = c.patch(
@@ -65,13 +66,13 @@ def test_update(arg, request, space_1, u1_s1, a1_s1):
                 DETAIL_URL,
                 args={user_space.id}
             ),
-            {'groups': [{'id': 3, 'name': 'admin'}]},
+            {'groups': [admin_group]},
             content_type='application/json'
         )
         response = json.loads(r.content)
         assert r.status_code == arg[1]
         if r.status_code == 200:
-            assert response['groups'] == [{'id': 3, 'name': 'admin'}]
+            assert response['groups'] == [admin_group]
 
 
 @pytest.mark.parametrize("arg", [
@@ -289,7 +290,6 @@ def test_batch_update_is_refused_to_someone_who_is_not_the_space_owner(a1_s1, u1
 
 
 def test_batch_update_group_set_replaces_the_groups_of_userspaces_of_this_space_only(u1_s1, u2_s1, u1_s2, space_1, space_2):
-    from django.contrib.auth.models import Group
     owner = auth.get_user(u1_s1)
     space_1.created_by = owner
     space_1.save()
