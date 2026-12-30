@@ -11267,7 +11267,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypeCreateRaw(requestParameters: ApiPropertyTypeCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PropertyType>> {
         if (requestParameters['propertyType'] == null) {
@@ -11302,7 +11302,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypeCreate(requestParameters: ApiPropertyTypeCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PropertyType> {
         const response = await this.apiPropertyTypeCreateRaw(requestParameters, initOverrides);
@@ -11347,7 +11347,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypeDestroyRaw(requestParameters: ApiPropertyTypeDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         if (requestParameters['id'] == null) {
@@ -11380,14 +11380,14 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypeDestroy(requestParameters: ApiPropertyTypeDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.apiPropertyTypeDestroyRaw(requestParameters, initOverrides);
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypeListRaw(requestParameters: ApiPropertyTypeListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PaginatedPropertyTypeList>> {
         const queryParameters: any = {};
@@ -11440,7 +11440,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypeList(requestParameters: ApiPropertyTypeListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PaginatedPropertyTypeList> {
         const response = await this.apiPropertyTypeListRaw(requestParameters, initOverrides);
@@ -11501,7 +11501,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypePartialUpdateRaw(requestParameters: ApiPropertyTypePartialUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PropertyType>> {
         if (requestParameters['id'] == null) {
@@ -11537,7 +11537,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypePartialUpdate(requestParameters: ApiPropertyTypePartialUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PropertyType> {
         const response = await this.apiPropertyTypePartialUpdateRaw(requestParameters, initOverrides);
@@ -11598,7 +11598,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypeRetrieveRaw(requestParameters: ApiPropertyTypeRetrieveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PropertyType>> {
         if (requestParameters['id'] == null) {
@@ -11631,7 +11631,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypeRetrieve(requestParameters: ApiPropertyTypeRetrieveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PropertyType> {
         const response = await this.apiPropertyTypeRetrieveRaw(requestParameters, initOverrides);
@@ -11639,7 +11639,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypeUpdateRaw(requestParameters: ApiPropertyTypeUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PropertyType>> {
         if (requestParameters['id'] == null) {
@@ -11682,7 +11682,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * logs request counts to redis cache total/per user/
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiPropertyTypeUpdate(requestParameters: ApiPropertyTypeUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PropertyType> {
         const response = await this.apiPropertyTypeUpdateRaw(requestParameters, initOverrides);
