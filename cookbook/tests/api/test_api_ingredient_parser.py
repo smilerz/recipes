@@ -53,3 +53,8 @@ def test_a_very_long_unit_is_cut_to_the_length_of_a_unit_name(u1_s1, space_1):
     assert r.status_code == 200
     with scopes_disabled():
         assert Unit.objects.filter(space=space_1, name__startswith='uuuu').exists()
+
+
+def test_the_same_very_long_unit_can_be_parsed_twice(u1_s1, space_1):
+    assert _parse(u1_s1, '2 ' + 'u' * 300 + ' zzlongunitfood').status_code == 200
+    assert _parse(u1_s1, '3 ' + 'u' * 300 + ' zzlongunitfood').status_code == 200
