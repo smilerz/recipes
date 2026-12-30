@@ -1,3 +1,4 @@
+import datetime
 import json
 
 import pytest
@@ -5,7 +6,7 @@ from django.contrib import auth
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import MealType
+from cookbook.models import MealPlan, MealType
 
 LIST_URL = 'api:mealtype-list'
 DETAIL_URL = 'api:mealtype-detail'
@@ -130,3 +131,28 @@ def test_delete(u1_s1, u1_s2, obj_1):
     assert r.status_code == 204
     with scopes_disabled():
         assert MealType.objects.count() == 0
+
+
+def test_time_color_and_order_are_stored_and_returned(u1_s1, obj_1):
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'time': '08:30:00', 'color': '#ff0000', 'order': 3}, content_type='application/json')
+
+    assert r.status_code == 200
+    stored = json.loads(u1_s1.get(reverse(DETAIL_URL, args=[obj_1.id])).content)
+    assert (stored['time'], stored['color'], stored['order']) == ('08:30:00', '#ff0000', 3)
+
+
+def test_deleting_a_meal_type_deletes_its_meal_plans_and_clears_the_default(u1_s1, obj_1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        plan = MealPlan.objects.create(title='plan', meal_type=obj_1, from_date=datetime.date.today(), to_date=datetime.date.today(), created_by=user, space=space_1)
+        preference = user.userpreference
+        preference.default_meal_type = obj_1
+        preference.save()
+
+    r = u1_s1.delete(reverse(DETAIL_URL, args=[obj_1.id]))
+
+    assert r.status_code == 204
+    with scopes_disabled():
+        assert not MealPlan.objects.filter(pk=plan.pk).exists()
+        preference.refresh_from_db()
+        assert preference.default_meal_type is None

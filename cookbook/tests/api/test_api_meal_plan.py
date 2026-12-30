@@ -244,8 +244,7 @@ def test_add(arg, request, u1_s2, recipe_1_s1, meal_type):
         'from_date': (timezone.localtime(timezone.now())).strftime("%Y-%m-%d"),
         'to_date': (timezone.localtime(timezone.now())).strftime("%Y-%m-%d"),
         'servings': 1,
-        'title': 'test',
-        'shared': []
+        'title': 'test'
     },
                content_type='application/json')
     response = json.loads(r.content)
