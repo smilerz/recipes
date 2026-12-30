@@ -454,3 +454,24 @@ def test_regex_rules_run_with_the_time_limit(use_cache, u1_s1, empty_rule_cache)
 def test_regex_rules_look_at_the_first_512_characters_of_the_address(source, applied, u1_s1, empty_rule_cache):
     _rule(u1_s1, source='X$', find='soup', replace='Stew')
     assert (_apply(u1_s1, 'Soup', _engine(u1_s1, source=source)) == 'Stew') is applied
+
+
+@pytest.mark.parametrize("rule_type,find,target,method,text,mine,theirs", [
+    (Automation.UNIT_ALIAS, 'tomato', 'Tomatoes', 'apply_unit_automation', 'tomato', 'tomato', 'Tomatoes'),
+    (Automation.FOOD_ALIAS, 'tomato', 'Tomatoes', 'apply_food_automation', 'tomato', 'tomato', 'Tomatoes'),
+    (Automation.TRANSPOSE_WORDS, 'second', 'first', 'apply_transpose_automation', 'second first', 'second first', 'first second'),
+])
+def test_the_cached_rules_of_one_space_are_not_used_by_another_space(rule_type, find, target, method, text, mine, theirs, u1_s1, u1_s2, empty_rule_cache):
+    """The cached rules are kept per space: after space 2 has filled the cache, space 1 must still see none of them."""
+    _alias(u1_s2, rule_type, find, target)
+    assert _call(u1_s2, _engine(u1_s2, use_cache=True), method, text) == theirs
+
+    assert _call(u1_s1, _engine(u1_s1, use_cache=True), method, text) == mine
+
+
+def test_the_cached_never_unit_rules_of_one_space_are_not_used_by_another_space(u1_s1, u1_s2, empty_rule_cache):
+    _alias(u1_s2, Automation.NEVER_UNIT, 'egg', '')
+    # a new list for every call: the rule moves the word by changing the list it is given
+    assert _call(u1_s2, _engine(u1_s2, use_cache=True), 'apply_never_unit_automation', [1, 'egg', 'white'])[1] is True
+
+    assert _call(u1_s1, _engine(u1_s1, use_cache=True), 'apply_never_unit_automation', [1, 'egg', 'white'])[1] is False

@@ -105,3 +105,46 @@ def test_delete(u1_s1, u1_s2, obj_1):
     assert r.status_code == 204
     with scopes_disabled():
         assert not Property.objects.filter(pk=obj_1.pk).exists()
+
+
+def _body(property_type, amount=5):
+    return {'property_amount': amount, 'property_type': {'id': property_type.id, 'name': property_type.name}}
+
+
+def test_add_refuses_an_amount_that_is_not_a_number(u1_s1, space_1):
+    with scopes_disabled():
+        pt = PropertyType.objects.create(name='mine', space=space_1)
+
+    r = u1_s1.post(reverse(LIST_URL), _body(pt, 'abc'), content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Property.objects.filter(space=space_1).exists()
+
+
+def test_add_needs_a_property_type(u1_s1, space_1):
+    r = u1_s1.post(reverse(LIST_URL), {'property_amount': 5}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Property.objects.filter(space=space_1).exists()
+
+
+def test_add_accepts_an_empty_amount(u1_s1, space_1):
+    with scopes_disabled():
+        pt = PropertyType.objects.create(name='mine', space=space_1)
+
+    r = u1_s1.post(reverse(LIST_URL), _body(pt, None), content_type='application/json')
+
+    assert r.status_code == 201
+    assert json.loads(r.content)['property_amount'] is None
+
+
+def test_add_puts_the_property_in_the_space_of_the_caller(u1_s1, space_1):
+    with scopes_disabled():
+        pt = PropertyType.objects.create(name='mine', space=space_1)
+
+    created = json.loads(u1_s1.post(reverse(LIST_URL), _body(pt), content_type='application/json').content)
+
+    with scopes_disabled():
+        assert Property.objects.get(id=created['id']).space_id == space_1.id
