@@ -1503,16 +1503,16 @@ class UnitConversionSerializer(WritableNestedModelSerializer, OpenDataModelMixin
 
     def create(self, validated_data):
         validated_data['space'] = validated_data.pop('space', self.context['request'].space)
-        try:
-            return UnitConversion.objects.get(
-                food__name__iexact=validated_data.get('food', {}).get('name', None),
-                base_unit__name__iexact=validated_data.get('base_unit', {}).get('name', None),
-                converted_unit__name__iexact=validated_data.get('converted_unit', {}).get('name', None),
-                space=validated_data['space']
-            )
-        except UnitConversion.DoesNotExist:
-            validated_data['created_by'] = self.context['request'].user
-            return super().create(validated_data)
+        existing = UnitConversion.objects.filter(
+            food__name__iexact=(validated_data.get('food') or {}).get('name', None),
+            base_unit__name__iexact=validated_data.get('base_unit', {}).get('name', None),
+            converted_unit__name__iexact=validated_data.get('converted_unit', {}).get('name', None),
+            space=validated_data['space']
+        ).first()
+        if existing:
+            return existing
+        validated_data['created_by'] = self.context['request'].user
+        return super().create(validated_data)
 
     class Meta:
         model = UnitConversion
