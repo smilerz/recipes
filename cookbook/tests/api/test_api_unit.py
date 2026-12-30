@@ -359,3 +359,21 @@ def test_merge_moves_the_preferred_unit_of_a_food_and_drops_the_conversions_of_t
         food.refresh_from_db()
         assert (food.preferred_unit_id, food.preferred_shopping_unit_id) == (obj_2.id, obj_2.id)
         assert list(UnitConversion.objects.filter(space=space_1).values_list('id', flat=True)) == [kept.id]
+
+
+def test_add_keeps_the_plural_name_that_was_sent(u1_s1, space_1):
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'pinch', 'plural_name': 'pinches'}, content_type='application/json')
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        unit = Unit.objects.get(id=json.loads(r.content)['id'])
+    assert (unit.name, unit.plural_name) == ('pinch', 'pinches')
+
+
+def test_update_without_a_name_changes_only_what_was_sent(u1_s1, obj_1):
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'description': 'a new description'}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        unit = Unit.objects.get(id=obj_1.id)
+    assert (unit.name, unit.description) == (obj_1.name, 'a new description')
