@@ -165,3 +165,18 @@ def test_a_food_alias_automation_renames_the_food_unless_automations_are_ignored
         parser = IngredientParser(request, False, ignore_automations=ignore_automations)
 
         assert parser.parse('2 zucchini') == (2, None, expected_food, '')
+
+
+@pytest.mark.parametrize('fraction, value', [('½', 0.5), ('⅓', 1 / 3), ('⅛', 0.125), ('⅒', 0.1)])
+def test_a_unicode_fraction_has_its_value(fraction, value, u1_s1):
+    parser, space = _parser(u1_s1)
+
+    assert parser.parse_fraction(fraction) == pytest.approx(value)
+
+
+@pytest.mark.parametrize('text', ['...', ',,,'])
+def test_a_line_of_only_symbols_is_refused_as_bad_input(text, u1_s1):
+    parser, space = _parser(u1_s1)
+
+    with scope(space=space), pytest.raises(ValueError):
+        parser.parse(text)
