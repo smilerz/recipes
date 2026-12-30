@@ -1238,3 +1238,36 @@ class TestSortOrders:
         (plain random), not a validation error."""
         req = make_search_request(u1_s1)
         assert len(self._random_ids(req, space_1, sort_order='random', seed='')) == 13
+
+
+# ========================== SORT ALLOW-LIST ==========================
+
+
+@pytest.mark.parametrize('key', ['name; DROP TABLE cookbook_recipe', 'password', '-id', 'created_by__password', '1', ''])
+def test_finalize_ordering_refuses_a_key_that_is_not_on_the_allow_list(key):
+    from cookbook.helper.recipe_search import _finalize_ordering
+
+    with pytest.raises(ValueError, match='Invalid sort key'):
+        _finalize_ordering([key])
+
+
+@pytest.mark.parametrize('key', ['-NAME', 'Created_At', '-Score'])
+def test_finalize_ordering_matches_the_allow_list_without_regard_to_case(key):
+    from cookbook.helper.recipe_search import _finalize_ordering
+
+    assert len(_finalize_ordering([key])) == 1
+
+
+def test_finalize_ordering_lets_an_expression_through_and_orders_names_without_regard_to_case():
+    from django.db.models import F
+    from django.db.models.functions import Lower
+
+    from cookbook.helper.recipe_search import _finalize_ordering
+
+    expression = F('pk').asc()
+
+    result = _finalize_ordering([expression, 'name', '-name'])
+
+    assert result[0] is expression
+    assert result[1] == Lower('name').asc()
+    assert result[2] == Lower('name').desc()
