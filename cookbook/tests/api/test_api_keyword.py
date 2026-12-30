@@ -501,3 +501,21 @@ def test_the_keyword_serializer_loads_the_ancestors_of_a_page_by_itself(space_1)
         by_id = {keyword.pk: keyword for keyword in page}
         assert (by_id[root.pk].parent, by_id[root.pk].full_name) == (None, 'prepare root')
         assert (by_id[child.pk].parent, by_id[child.pk].full_name) == (root.pk, 'prepare root > prepare child')
+
+
+def test_stats_with_recipe_counts_a_keyword_once_however_many_recipes_use_it(u1_s1, space_1):
+    baseline = get_stats(u1_s1)
+    with scopes_disabled():
+        keyword = KeywordFactory(space=space_1)
+        for _ in range(3):
+            Recipe.objects.create(name=str(uuid.uuid4()), created_by=auth.get_user(u1_s1), space=space_1, internal=True).keywords.add(keyword)
+
+    assert get_stats(u1_s1)['with_recipe'] == baseline['with_recipe'] + 1
+
+
+def test_a_keyword_cannot_be_moved_onto_itself(u1_s1, obj_1, obj_1_1):
+    r = u1_s1.put(reverse(MOVE_URL, args=[obj_1_1.id, obj_1_1.id]))
+
+    assert r.status_code == 403
+    with scopes_disabled():
+        assert Keyword.objects.get(pk=obj_1_1.id).get_parent().id == obj_1.id

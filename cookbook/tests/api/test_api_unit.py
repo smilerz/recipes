@@ -6,7 +6,7 @@ from django.contrib import auth
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
-from cookbook.models import Food, Ingredient, Recipe, ShoppingListEntry, Step, Unit
+from cookbook.models import Food, Ingredient, Recipe, ShoppingListEntry, Step, Unit, UnitConversion
 from cookbook.tests.factories import IngredientFactory, UnitFactory
 
 LIST_URL = 'api:unit-list'
@@ -334,3 +334,21 @@ def test_filter_has_recipe_false(obj_1, obj_2, recipe_with_unit_obj_1, u1_s1):
     ids = [u['id'] for u in response['results']]
     assert obj_1.id not in ids
     assert obj_2.id in ids
+
+
+def test_merge_moves_the_preferred_unit_of_a_food_and_drops_the_conversions_of_the_merged_unit(u1_s1, obj_1, obj_2, space_1):
+    """Merging a unit points the foods that prefer it at the target and loses every conversion that names it; other conversions stay."""
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        bystander = Unit.objects.create(name='bystander', space=space_1)
+        food = Food.objects.create(name='merge food', space=space_1, preferred_unit=obj_1, preferred_shopping_unit=obj_1)
+        UnitConversion.objects.create(base_unit=obj_1, base_amount=1, converted_unit=bystander, converted_amount=2, space=space_1, created_by=user)
+        UnitConversion.objects.create(base_unit=bystander, base_amount=1, converted_unit=obj_1, converted_amount=3, space=space_1, created_by=user)
+        kept = UnitConversion.objects.create(base_unit=bystander, base_amount=1, converted_unit=obj_2, converted_amount=4, space=space_1, created_by=user)
+
+    assert u1_s1.put(reverse(MERGE_URL, args=[obj_1.id, obj_2.id])).status_code == 200
+
+    with scopes_disabled():
+        food.refresh_from_db()
+        assert (food.preferred_unit_id, food.preferred_shopping_unit_id) == (obj_2.id, obj_2.id)
+        assert list(UnitConversion.objects.filter(space=space_1).values_list('id', flat=True)) == [kept.id]
