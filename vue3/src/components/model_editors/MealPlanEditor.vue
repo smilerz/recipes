@@ -169,13 +169,23 @@ function onMake(recipeId: number, make: boolean) {
     prepSection.value?.setMake(recipeId, make)
 }
 
-/** make the Prep section's choices real and show the entries it touched on the plan */
-async function applyPrepChoices(prep: InstanceType<typeof MealPlanPrepSection> | null) {
-    for (const entry of await prep?.commit() ?? []) {
+/** make the Prep section's choices real and show the entries it touched on the plan; false when not all of them could be made */
+async function applyPrepChoices(prep: InstanceType<typeof MealPlanPrepSection> | null): Promise<boolean> {
+    let touched: MealPlan[]
+    let complete = true
+    try {
+        touched = await prep?.commit() ?? []
+    } catch (err: any) {
+        // the section has said what went wrong
+        touched = err.touched ?? []
+        complete = false
+    }
+    for (const entry of touched) {
         if (!entry.id) continue
         useMealPlanStore().plans.set(entry.id, entry)
         if (entry.recipe?.id != undefined) preparedEntries.set(entry.recipe.id, entry)
     }
+    return complete
 }
 
 function onSave() {
@@ -225,15 +235,15 @@ function onAddShoppingToggle(val: boolean | null) {
 async function ensurePlanSaved(): Promise<MealPlan | undefined> {
     if (isUpdate()) {
         // the dish is already saved, but the prep entries that the Shopping tab is about to put lists on may not exist yet
-        await applyPrepChoices(prepSection.value)
-        return editingObj.value
+        return await applyPrepChoices(prepSection.value) ? editingObj.value : undefined
     }
     const prep = prepSection.value
     const obj = await saveObject()
     if (obj?.id) {
         useMealPlanStore().plans.set(obj.id, obj)
         // this save does not go through Save, and the Make choices would otherwise be lost if the dialog is closed after the commit
-        await applyPrepChoices(prep)
+        // nothing goes on a shopping list while an entry it belongs to is missing
+        if (!await applyPrepChoices(prep)) return undefined
     }
     return obj
 }
