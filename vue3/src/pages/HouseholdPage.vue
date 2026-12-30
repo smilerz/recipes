@@ -44,54 +44,57 @@ const householdName = ref("")
 /** the user is in a household: created just now, or before */
 const hasHousehold = computed(() => useUserPreferenceStore().activeUserSpace?.household != null)
 
-function createAndJoinHousehold() {
-    let api = new ApiApi()
-    let userSpace = useUserPreferenceStore().activeUserSpace
+async function createAndJoinHousehold() {
+    const api = new ApiApi()
+    const userSpace = useUserPreferenceStore().activeUserSpace
+    if (userSpace == null) return
 
     loading.value = true
-    if (userSpace != null) {
-        api.apiHouseholdCreate({household: {name: householdName.value}}).then(r => {
-            userSpace.household = r
+    try {
+        const household = await api.apiHouseholdCreate({household: {name: householdName.value}})
+        try {
+            await api.apiUserSpaceUpdate({id: userSpace.id!, userSpace: {...userSpace, household}})
+        } catch (err) {
+            // nobody could join it, so it does not stay behind
+            await api.apiHouseholdDestroy({id: household.id!}).catch(() => {})
+            throw err
+        }
+        userSpace.household = household
+        useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
+    } catch (err) {
+        useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
+        loading.value = false
+        return
+    }
 
-            api.apiUserSpaceUpdate({id: userSpace.id!, userSpace: userSpace}).then(r => {
-                useUserPreferenceStore().activeSpace.householdSetupCompleted = true
-                useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
+    await saveSetupCompleted().catch(() => {})
+    loading.value = false
+}
 
-
-                api.apiSpacePartialUpdate({id: useUserPreferenceStore().activeSpace.id!, patchedSpace: useUserPreferenceStore().activeSpace}).then(r => {
-                    useUserPreferenceStore().activeSpace = r
-                }).catch(err => {
-                    useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-                }).finally(() => {
-                    loading.value = false
-                })
-
-            }).catch(err => {
-                useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-                loading.value = false
-            })
-
-        }).catch(err => {
-            useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-            loading.value = false
+/** tell the server the setup is done; the store learns it from the answer, so a failed save leaves it undone */
+async function saveSetupCompleted() {
+    const api = new ApiApi()
+    try {
+        useUserPreferenceStore().activeSpace = await api.apiSpacePartialUpdate({
+            id: useUserPreferenceStore().activeSpace.id!,
+            patchedSpace: {...useUserPreferenceStore().activeSpace, householdSetupCompleted: true},
         })
+    } catch (err) {
+        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
+        throw err
     }
 }
 
-function skipHouseholdSetup() {
-    let api = new ApiApi()
-
-    useUserPreferenceStore().activeSpace.householdSetupCompleted = true
+async function skipHouseholdSetup() {
     loading.value = true
-
-    api.apiSpacePartialUpdate({id: useUserPreferenceStore().activeSpace.id!, patchedSpace: useUserPreferenceStore().activeSpace}).then(r => {
-        useUserPreferenceStore().activeSpace = r
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-    }).finally(() => {
-        loading.value = false
+    try {
+        await saveSetupCompleted()
         router.push({name: 'StartPage'})
-    })
+    } catch {
+        // said by saveSetupCompleted
+    } finally {
+        loading.value = false
+    }
 }
 
 
