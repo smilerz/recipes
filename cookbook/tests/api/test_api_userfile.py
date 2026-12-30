@@ -242,3 +242,30 @@ def test_replacing_the_file_of_a_userfile_checks_the_type_too(u1_s1, space_1, me
 
     assert r.status_code == 400
     assert 'file type is not allowed' in r.content.decode()
+
+
+@pytest.mark.parametrize('client_name, status', [('a_u', 403), ('g1_s1', 403), ('u1_s1', 200), ('a1_s1', 200)])
+def test_list_permission(client_name, status, request):
+    assert request.getfixturevalue(client_name).get(reverse(LIST_URL)).status_code == status
+
+
+def test_list_and_detail_show_only_the_files_of_the_space_of_the_caller(u1_s1, u1_s2, space_1, space_2, media):
+    with scopes_disabled():
+        mine = UserFile.objects.create(name='mine', file_size_kb=1, file=_make_file('mine.pdf'), created_by=auth.get_user(u1_s1), space=space_1)
+        theirs = UserFile.objects.create(name='theirs', file_size_kb=1, file=_make_file('theirs.pdf'), created_by=auth.get_user(u1_s2), space=space_2)
+
+    assert [f['id'] for f in json.loads(u1_s1.get(reverse(LIST_URL)).content)['results']] == [mine.id]
+    assert [f['id'] for f in json.loads(u1_s2.get(reverse(LIST_URL)).content)['results']] == [theirs.id]
+    assert u1_s1.get(reverse(DETAIL_URL, args=[theirs.id])).status_code == 404
+    assert u1_s1.delete(reverse(DETAIL_URL, args=[theirs.id])).status_code == 404
+    with scopes_disabled():
+        assert UserFile.objects.filter(id=theirs.id).exists()
+
+
+def test_a_file_nobody_uses_can_be_deleted(u1_s1, space_1, media):
+    with scopes_disabled():
+        file = UserFile.objects.create(name='spare', file_size_kb=1, file=_make_file('spare.pdf'), created_by=auth.get_user(u1_s1), space=space_1)
+
+    assert u1_s1.delete(reverse(DETAIL_URL, args=[file.id])).status_code == 204
+    with scopes_disabled():
+        assert not UserFile.objects.filter(id=file.id).exists()

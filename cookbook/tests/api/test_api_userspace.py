@@ -265,3 +265,62 @@ def test_only_the_space_owner_can_create_an_admin(space_1, a1_s1, a2_s1):
     with scopes_disabled():
         assert list(UserSpace.objects.get(user__username='newcook').groups.values_list('name', flat=True)) == ['user']
         assert list(UserSpace.objects.get(user__username='newadmin').groups.values_list('name', flat=True)) == ['admin']
+
+
+BATCH_URL = 'api:userspace-batch-update'
+
+
+def _put_batch(client, **data):
+    return client.put(reverse(BATCH_URL), data, content_type='application/json')
+
+
+def test_batch_update_is_refused_to_someone_who_is_not_the_space_owner(a1_s1, u1_s1, space_1):
+    from cookbook.tests.factories import HouseholdFactory
+    with scopes_disabled():
+        target = UserSpace.objects.get(user=auth.get_user(u1_s1), space=space_1)
+        household = HouseholdFactory(space=space_1)
+
+    r = _put_batch(a1_s1, user_spaces=[target.id], household=household.id)
+
+    assert r.status_code == 403
+    with scopes_disabled():
+        target.refresh_from_db()
+        assert target.household_id is None
+
+
+def test_batch_update_group_set_replaces_the_groups_of_userspaces_of_this_space_only(u1_s1, u2_s1, u1_s2, space_1, space_2):
+    from django.contrib.auth.models import Group
+    owner = auth.get_user(u1_s1)
+    space_1.created_by = owner
+    space_1.save()
+    guest = Group.objects.get(name='guest')
+    with scopes_disabled():
+        mine = UserSpace.objects.get(user=auth.get_user(u2_s1), space=space_1)
+        theirs = UserSpace.objects.get(user=auth.get_user(u1_s2), space=space_2)
+        before_theirs = set(theirs.groups.values_list('id', flat=True))
+
+    r = _put_batch(u1_s1, user_spaces=[mine.id, theirs.id], group_set=[guest.id])
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert set(mine.groups.values_list('id', flat=True)) == {guest.id}
+        assert set(theirs.groups.values_list('id', flat=True)) == before_theirs
+
+
+def test_batch_update_household_null_takes_the_userspace_out_of_its_household(u1_s1, space_1):
+    from cookbook.tests.factories import HouseholdFactory
+    user = auth.get_user(u1_s1)
+    space_1.created_by = user
+    space_1.save()
+    with scopes_disabled():
+        household = HouseholdFactory(space=space_1)
+        target = UserSpace.objects.get(user=user, space=space_1)
+        target.household = household
+        target.save()
+
+    r = _put_batch(u1_s1, user_spaces=[target.id], household=None)
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        target.refresh_from_db()
+        assert target.household_id is None

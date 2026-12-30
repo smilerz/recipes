@@ -79,3 +79,34 @@ def test_delete_household_referenced_by_inventory_location_is_blocked(u1_s1, spa
 
     # delete was blocked (not a 500 / partial); the household is still retrievable
     assert u1_s1.get(reverse(DETAIL_URL, args={hh.id})).status_code == 200
+
+
+def test_the_space_owner_can_create_rename_and_delete_a_household(a1_s1, space_1):
+    space_1.created_by = auth.get_user(a1_s1)
+    space_1.save()
+
+    created = a1_s1.post(reverse(LIST_URL), {'name': 'flat'}, content_type='application/json')
+    assert created.status_code == 201
+    household_id = json.loads(created.content)['id']
+
+    renamed = a1_s1.patch(reverse(DETAIL_URL, args=[household_id]), {'name': 'house'}, content_type='application/json')
+    assert renamed.status_code == 200
+    with scopes_disabled():
+        assert Household.objects.get(id=household_id).name == 'house'
+        assert Household.objects.get(id=household_id).space_id == space_1.id
+
+    assert a1_s1.delete(reverse(DETAIL_URL, args=[household_id])).status_code == 204
+    with scopes_disabled():
+        assert not Household.objects.filter(id=household_id).exists()
+
+
+def test_someone_who_is_not_the_space_owner_cannot_change_a_household(a1_s1, u1_s1, space_1):
+    with scopes_disabled():
+        household = Household.objects.create(name='fixed', space=space_1)
+
+    assert a1_s1.post(reverse(LIST_URL), {'name': 'new'}, content_type='application/json').status_code == 403
+    assert a1_s1.patch(reverse(DETAIL_URL, args=[household.id]), {'name': 'renamed'}, content_type='application/json').status_code == 403
+    assert u1_s1.delete(reverse(DETAIL_URL, args=[household.id])).status_code == 403
+    with scopes_disabled():
+        assert Household.objects.get(id=household.id).name == 'fixed'
+        assert Household.objects.filter(space=space_1).count() == 1
