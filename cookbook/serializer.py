@@ -1942,6 +1942,15 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
                 recipe = Recipe.objects.filter(pk=pk).first()
                 if recipe and not can_view_recipe(self.context['request'].user, recipe):
                     raise ValidationError({'recipe': [_('Invalid pk "{pk}" - object does not exist.').format(pk=pk)]})
+        if 'meal_type' in relations:
+            # a meal plan picks a meal type by its id; the other fields sent with it are never written to the meal type
+            pk = self._get_related_pk(self.get_initial()['meal_type'], MealType)
+            meal_type = MealType.objects.filter(pk=pk).first() if pk else None
+            if meal_type is None:
+                message = _('Invalid pk "{pk}" - object does not exist.').format(pk=pk) if pk else self.fields['meal_type'].error_messages['required']
+                raise ValidationError({'meal_type': [message]})
+            attrs[relations['meal_type'][1]] = meal_type
+            relations = {name: relation for name, relation in relations.items() if name != 'meal_type'}
         super().update_or_create_direct_relations(attrs, relations)
 
     def create(self, validated_data):
