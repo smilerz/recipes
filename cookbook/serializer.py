@@ -952,7 +952,7 @@ class UnitSerializer(UniqueFieldsMixin, RecipeCountMixin, OpenDataModelMixin):
         space = validated_data.pop('space', self.context['request'].space)
         if x := validated_data.get('name', None):
             validated_data['name'] = x.strip()
-        if x := validated_data.get('name', None):
+        if x := validated_data.get('plural_name', None):
             validated_data['plural_name'] = x.strip()
 
         if unit := Unit.objects.filter(
@@ -965,7 +965,8 @@ class UnitSerializer(UniqueFieldsMixin, RecipeCountMixin, OpenDataModelMixin):
         return obj
 
     def update(self, instance, validated_data):
-        validated_data['name'] = validated_data['name'].strip()
+        if name := validated_data.get('name', None):
+            validated_data['name'] = name.strip()
         if plural_name := validated_data.get('plural_name', None):
             validated_data['plural_name'] = plural_name.strip()
         return super(UnitSerializer, self).update(instance, validated_data)
@@ -1023,6 +1024,7 @@ class PropertyTypeSerializer(OpenDataModelMixin, WritableNestedModelSerializer, 
 
     def create(self, validated_data):
         validated_data['name'] = validated_data['name'].strip()
+        validated_data.pop('id', None)  # a type is found by its name in the space; an id from the client may be one of another space
         space = validated_data.pop('space', self.context['request'].space)
         obj, created = PropertyType.objects.get_or_create(name__iexact=validated_data['name'], space=space,
                                                           defaults=validated_data)
@@ -1294,8 +1296,13 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
 
     def validate_recipe(self, value):
         # a food is linked to a recipe the same way it is looked up on save, and only to one the user may see
-        if value and (recipe := Recipe.objects.filter(**value).first()) and not can_view_recipe(self.context['request'].user, recipe):
-            raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
+        if value:
+            matches = list(Recipe.objects.filter(**value)[:2])
+            if len(matches) != 1:  # none, or a name that more than one recipe has
+                raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=value.get('id')))
+            recipe = matches[0]
+            if not can_view_recipe(self.context['request'].user, recipe):
+                raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
         return value
 
     def create(self, validated_data):
@@ -1310,8 +1317,8 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
             sm_category = validated_data['supermarket_category']
             sc_name = sm_category.pop('name', None)
             validated_data['supermarket_category'], sc_created = SupermarketCategory.objects.get_or_create(
-                name=sc_name,
-                space=space, defaults=sm_category)
+                name__iexact=sc_name,
+                space=space, defaults={**sm_category, 'name': sc_name})
         onhand = validated_data.pop('food_onhand', None)
         if onhand is not None:
             self._onhand_household_or_raise()  # fail before creating the food if no household
@@ -1327,6 +1334,10 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
                 validated_data[unit_field] = Unit.objects.filter(name=nested['name'], space=space).first()
 
         properties = validated_data.pop('properties', None)
+        # a property type of another space is refused before the food is created
+        property_types = {p['property_type']['id']: PropertyType.objects.filter(id=p['property_type']['id'], space=space).first() for p in properties or []}
+        if any(property_type is None for property_type in property_types.values()):
+            raise ValidationError({'properties': [_('Invalid pk "{pk}" - object does not exist.').format(pk=pk) for pk, pt in property_types.items() if pt is None]})
 
         obj, created = Food.objects.get_or_create(name=name, plural_name=plural_name, space=space,
                                                   properties_food_unit=properties_food_unit,
@@ -1334,7 +1345,7 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
 
         if properties and len(properties) > 0:
             for p in properties:
-                obj.properties.add(Property.objects.create(property_type_id=p['property_type']['id'],
+                obj.properties.add(Property.objects.create(property_type=property_types[p['property_type']['id']],
                                                            property_amount=p['property_amount'], space=space))
 
         if onhand is not None:
@@ -1493,16 +1504,16 @@ class UnitConversionSerializer(WritableNestedModelSerializer, OpenDataModelMixin
 
     def create(self, validated_data):
         validated_data['space'] = validated_data.pop('space', self.context['request'].space)
-        try:
-            return UnitConversion.objects.get(
-                food__name__iexact=validated_data.get('food', {}).get('name', None),
-                base_unit__name__iexact=validated_data.get('base_unit', {}).get('name', None),
-                converted_unit__name__iexact=validated_data.get('converted_unit', {}).get('name', None),
-                space=validated_data['space']
-            )
-        except UnitConversion.DoesNotExist:
-            validated_data['created_by'] = self.context['request'].user
-            return super().create(validated_data)
+        existing = UnitConversion.objects.filter(
+            food__name__iexact=(validated_data.get('food') or {}).get('name', None),
+            base_unit__name__iexact=validated_data.get('base_unit', {}).get('name', None),
+            converted_unit__name__iexact=validated_data.get('converted_unit', {}).get('name', None),
+            space=validated_data['space']
+        ).first()
+        if existing:
+            return existing
+        validated_data['created_by'] = self.context['request'].user
+        return super().create(validated_data)
 
     class Meta:
         model = UnitConversion

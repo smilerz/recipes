@@ -412,6 +412,7 @@ class MergeMixin(ViewSetMixin):
                 with transaction.atomic():
                     # TODO these checks could be improved to merge existing properties and conversion in a smart way. For now it will just loose them to prevent duplicates
                     if isinstance(source, Food):
+                        source.carry_pantry_fields_to(target)
                         source.properties.all().delete()
                         source.properties.clear()
                         UnitConversion.objects.filter(food=source).delete()
@@ -486,7 +487,10 @@ class TreeMixin(MergeMixin, FuzzyFilterMixin):
                 if root == 0:
                     self.queryset = self.model.get_root_nodes()
                 else:
-                    self.queryset = self.model.objects.get(id=root).get_children()
+                    try:
+                        self.queryset = self.model.objects.get(id=root).get_children()
+                    except self.model.DoesNotExist:
+                        self.queryset = self.model.objects.none()
         elif tree:
             if tree.isnumeric():
                 try:
@@ -1572,7 +1576,7 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
 
         inventory_location = self.request.query_params.get('inventory_location', None)
         if inventory_location is not None:
-            qs = filter_by_int(qs, inventory_location, lambda number: qs.filter(inventoryentry__inventory_location_id=number, inventoryentry__amount__gt=0).distinct(), when_invalid='none')
+            qs = filter_by_int(qs, inventory_location, lambda number: qs.filter(inventoryentry__inventory_location_id=number, inventoryentry__amount__gt=0, inventoryentry__inventory_location__household=self._household).distinct(), when_invalid='none')
 
         qs = self._apply_tristate(qs, 'expired', Q(has_expired_status=True), Q(has_expired_status=False))
 
@@ -2932,7 +2936,7 @@ class UnitConversionViewSet(viewsets.ModelViewSet):
         enum=[m[0] for m in PropertyType.CHOICES])
     ]
 ))
-class PropertyTypeViewSet(FuzzyFilterMixin, DeleteRelationMixing):
+class PropertyTypeViewSet(ProtectedDestroyMixin, FuzzyFilterMixin, DeleteRelationMixing):
     queryset = PropertyType.objects
     model = PropertyType
     serializer_class = PropertyTypeSerializer
@@ -4306,7 +4310,7 @@ class ServerSettingsViewSet(viewsets.GenericViewSet):
 
 
 class IngredientParserView(viewsets.GenericViewSet):
-    permission_classes = [CustomIsGuest & CustomTokenHasReadWriteScope]
+    permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
 
     @extend_schema(request=IngredientParserRequestSerializer(many=False), responses=IngredientParserResponseSerializer(many=False))
     @decorators.action(detail=False, pagination_class=None, methods=['POST'])
@@ -4316,13 +4320,16 @@ class IngredientParserView(viewsets.GenericViewSet):
             response_obj = {'ingredient': None, 'ingredients': []}
             ingredient_parser = IngredientParser(request, False)
 
-            if 'ingredient' in serializer.validated_data and serializer.validated_data['ingredient'].strip():
-                response_obj['ingredient'] = ingredient_parser.parse_as_ingredient(serializer.validated_data['ingredient'])
+            try:
+                if 'ingredient' in serializer.validated_data and serializer.validated_data['ingredient'].strip():
+                    response_obj['ingredient'] = ingredient_parser.parse_as_ingredient(serializer.validated_data['ingredient'])
 
-            if 'ingredients' in serializer.validated_data:
-                for ing in serializer.validated_data['ingredients']:
-                    if ing.strip():
-                        response_obj['ingredients'].append(ingredient_parser.parse_as_ingredient(ing))
+                if 'ingredients' in serializer.validated_data:
+                    for ing in serializer.validated_data['ingredients']:
+                        if ing.strip():
+                            response_obj['ingredients'].append(ingredient_parser.parse_as_ingredient(ing))
+            except ValueError as e:  # the parser refuses a line it cannot read
+                return Response({'error': True, 'msg': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
             return Response(IngredientParserResponseSerializer(context={'request': request}).to_representation(response_obj))
 

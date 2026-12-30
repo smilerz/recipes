@@ -250,3 +250,22 @@ def test_query_never_lists_a_conversion_of_another_space(u1_s1, u1_s2, space_1, 
 
     assert _listed_ids(u1_s1, query='shared') == [mine.id]
     assert _listed_ids(u1_s2, query='shared') == [theirs.id]
+
+
+def test_add_without_a_food_makes_a_conversion_that_holds_for_every_food(u1_s1, space_1):
+    with scopes_disabled():
+        unit_1 = get_random_unit(space_1, u1_s1)
+        unit_2 = get_random_unit(space_1, u1_s1)
+
+    r = u1_s1.post(reverse(LIST_URL), {
+        'food': None,
+        'base_amount': 1000,
+        'base_unit': {'id': unit_1.id, 'name': unit_1.name},
+        'converted_amount': 1,
+        'converted_unit': {'id': unit_2.id, 'name': unit_2.name},
+    }, content_type='application/json')
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        made = UnitConversion.objects.get(id=json.loads(r.content)['id'])
+    assert (made.food, made.base_amount, made.converted_amount) == (None, 1000, 1)

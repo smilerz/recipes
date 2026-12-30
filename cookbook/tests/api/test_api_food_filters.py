@@ -10,7 +10,7 @@ from pytest_factoryboy import LazyFixture, register
 
 from cookbook.models import Food, Household, UserSpace
 from cookbook.tests.conftest import _forget_household_cache, _stock_food, _stock_food_other_household
-from cookbook.tests.factories import (FoodFactory, IngredientFactory, InventoryEntryFactory,
+from cookbook.tests.factories import (FoodFactory, HouseholdFactory, IngredientFactory, InventoryEntryFactory,
                                       InventoryLocationFactory, RecipeFactory, ShoppingListEntryFactory, StepFactory,
                                       SupermarketCategoryFactory)
 
@@ -743,11 +743,22 @@ def test_filter_has_inventory_no_duplicates(u1_s1, space_1):
 
 # ==================== inventory_location filter ====================
 
+def _household_of(user, space):
+    """The household of the user in the space, made if they have none: the location filter only matches locations of it."""
+    us = UserSpace.objects.get(user=user, space=space)
+    if us.household_id is None:
+        us.household = HouseholdFactory(space=space)
+        us.save()
+    _forget_household_cache()
+    return us.household
+
+
 def test_filter_inventory_location(u1_s1, space_1):
     user = auth.get_user(u1_s1)
     with scopes_disabled():
-        loc_a = InventoryLocationFactory(space=space_1, created_by=user)
-        loc_b = InventoryLocationFactory(space=space_1, created_by=user)
+        household = _household_of(user, space_1)
+        loc_a = InventoryLocationFactory(space=space_1, created_by=user, household=household)
+        loc_b = InventoryLocationFactory(space=space_1, created_by=user, household=household)
         food_a = FoodFactory(space=space_1)
         food_b = FoodFactory(space=space_1)
         InventoryEntryFactory(food=food_a, inventory_location=loc_a, space=space_1, created_by=user, amount=1)
@@ -763,7 +774,7 @@ def test_filter_inventory_location_zero_amount_excluded(u1_s1, space_1):
     """Entries with amount=0 at a location should be excluded."""
     user = auth.get_user(u1_s1)
     with scopes_disabled():
-        loc = InventoryLocationFactory(space=space_1, created_by=user)
+        loc = InventoryLocationFactory(space=space_1, created_by=user, household=_household_of(user, space_1))
         food = FoodFactory(space=space_1)
         InventoryEntryFactory(food=food, inventory_location=loc, space=space_1, created_by=user, amount=0)
 
@@ -775,7 +786,7 @@ def test_filter_inventory_location_no_duplicates(u1_s1, space_1):
     """Multiple entries at the same location should not cause duplicates."""
     user = auth.get_user(u1_s1)
     with scopes_disabled():
-        loc = InventoryLocationFactory(space=space_1, created_by=user)
+        loc = InventoryLocationFactory(space=space_1, created_by=user, household=_household_of(user, space_1))
         food = FoodFactory(space=space_1)
         InventoryEntryFactory(food=food, inventory_location=loc, space=space_1, created_by=user, amount=1)
         InventoryEntryFactory(food=food, inventory_location=loc, space=space_1, created_by=user, amount=2)

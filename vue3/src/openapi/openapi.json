@@ -6175,6 +6175,8 @@ paths:
   /api/property-type/:
     get:
       operationId: apiPropertyTypeList
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       parameters:
       - in: query
         name: category
@@ -6236,6 +6238,8 @@ paths:
           description: ''
     post:
       operationId: apiPropertyTypeCreate
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       tags:
       - api
       requestBody:
@@ -6262,6 +6266,8 @@ paths:
   /api/property-type/{id}/:
     get:
       operationId: apiPropertyTypeRetrieve
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       parameters:
       - in: path
         name: id
@@ -6282,6 +6288,8 @@ paths:
           description: ''
     put:
       operationId: apiPropertyTypeUpdate
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       parameters:
       - in: path
         name: id
@@ -6314,6 +6322,8 @@ paths:
           description: ''
     patch:
       operationId: apiPropertyTypePartialUpdate
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       parameters:
       - in: path
         name: id
@@ -6345,6 +6355,8 @@ paths:
           description: ''
     delete:
       operationId: apiPropertyTypeDestroy
+      description: Return a clean 403 instead of an unhandled 500 when a protected
+        FK blocks deletion.
       parameters:
       - in: path
         name: id

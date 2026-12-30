@@ -13,10 +13,10 @@ from django_scopes import scope, scopes_disabled
 from pytest_factoryboy import LazyFixture, register
 
 from cookbook.helper.permission_helper import invalidate_household_cache
-from cookbook.models import Food, Ingredient, InventoryEntry, Property, PropertyType, Recipe, ShoppingListEntry, Step, Household, Unit, UserSpace, UserFile
+from cookbook.models import Food, Ingredient, InventoryEntry, Property, PropertyType, Recipe, ShoppingListEntry, Step, Household, SupermarketCategory, Unit, UserSpace, UserFile
 from cookbook.serializer import FoodSerializer
 from cookbook.tests.conftest import _forget_household_cache, _stock_food, _stock_food_other_household
-from cookbook.tests.factories import (FoodFactory, IngredientFactory, InventoryEntryFactory,
+from cookbook.tests.factories import (FoodFactory, HouseholdFactory, IngredientFactory, InventoryEntryFactory,
                                       InventoryLocationFactory, RecipeFactory,
                                       ShoppingListEntryFactory,
                                       SupermarketCategoryFactory)
@@ -2088,3 +2088,83 @@ def test_creating_a_root_food_recovers_from_a_path_collision_inside_a_transactio
 
         assert created
         assert Food.objects.filter(id=food.id, name='recovered root').exists()
+
+
+def test_merge_through_the_api_carries_the_pantry_fields_to_a_target_that_has_none(u1_s1, space_1):
+    with scopes_disabled():
+        source = FoodFactory(space=space_1, shelf_life_days=14, shopping_amount=Decimal('3'))
+        empty_target = FoodFactory(space=space_1, shelf_life_days=None, shopping_amount=None)
+        other_source = FoodFactory(space=space_1, shelf_life_days=30, shopping_amount=Decimal('9'))
+        full_target = FoodFactory(space=space_1, shelf_life_days=5, shopping_amount=Decimal('2'))
+
+    assert u1_s1.put(reverse(MERGE_URL, args=[source.id, empty_target.id])).status_code == 200
+    assert u1_s1.put(reverse(MERGE_URL, args=[other_source.id, full_target.id])).status_code == 200
+
+    with scopes_disabled():
+        empty_target.refresh_from_db()
+        full_target.refresh_from_db()
+    assert (empty_target.shelf_life_days, empty_target.shopping_amount) == (14, Decimal('3'))
+    assert (full_target.shelf_life_days, full_target.shopping_amount) == (5, Decimal('2'))
+
+
+def test_filtering_by_a_location_of_another_household_finds_no_food(u1_s1, space_1):
+    with scopes_disabled():
+        mine = FoodFactory(space=space_1)
+        theirs = FoodFactory(space=space_1)
+        household = Household.objects.create(name='mine', space=space_1)
+        UserSpace.objects.filter(user=auth.get_user(u1_s1), space=space_1).update(household=household)
+        my_location = InventoryLocationFactory(space=space_1, household=household)
+        other_location = InventoryLocationFactory(space=space_1, household=HouseholdFactory(space=space_1))
+        InventoryEntryFactory(space=space_1, food=mine, inventory_location=my_location, amount=1)
+        InventoryEntryFactory(space=space_1, food=theirs, inventory_location=other_location, amount=1)
+    _forget_household_cache()
+
+    own = json.loads(u1_s1.get(reverse(LIST_URL), {'inventory_location': my_location.id}).content)['results']
+    foreign = json.loads(u1_s1.get(reverse(LIST_URL), {'inventory_location': other_location.id}).content)['results']
+
+    assert [f['id'] for f in own] == [mine.id]
+    assert foreign == []
+
+
+def test_a_food_cannot_be_created_with_a_property_type_of_another_space(u1_s1, space_1, space_2):
+    with scopes_disabled():
+        foreign = PropertyType.objects.create(name='foreign type', space=space_2)
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'created with a foreign type', 'properties': [{'property_type': {'id': foreign.id, 'name': foreign.name}, 'property_amount': 3}]},
+                   content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Property.objects.filter(property_type=foreign).exists()
+
+
+def test_a_food_created_with_a_recipe_that_does_not_exist_is_refused_not_a_500(u1_s1, space_1):
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'food with a missing recipe', 'recipe': {'id': 987654321, 'name': 'nothing'}}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Food.objects.filter(name='food with a missing recipe').exists()
+
+
+def test_a_food_created_with_a_category_name_in_other_letters_uses_the_existing_category(u1_s1, space_1):
+    with scopes_disabled():
+        existing = SupermarketCategory.objects.create(name='Dairy Shelf', space=space_1)
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'food in a shelf', 'supermarket_category': {'name': 'dairy shelf'}}, content_type='application/json')
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        assert Food.objects.get(id=json.loads(r.content)['id']).supermarket_category_id == existing.id
+        assert SupermarketCategory.objects.filter(space=space_1, name__iexact='dairy shelf').count() == 1
+
+
+def test_a_food_created_with_the_name_of_two_recipes_is_refused_not_a_500(u1_s1, space_1):
+    with scopes_disabled():
+        RecipeFactory.create(name='twin recipe', space=space_1, created_by=auth.get_user(u1_s1))
+        RecipeFactory.create(name='twin recipe', space=space_1, created_by=auth.get_user(u1_s1))
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'food of twins', 'recipe': {'name': 'twin recipe'}}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Food.objects.filter(name='food of twins').exists()

@@ -33,6 +33,7 @@ class IngredientParser:
         if not unit_name:
             return None
         if len(unit_name) > 0:
+            unit_name = unit_name[:Unit._meta.get_field('name').max_length]
             if not self.ignore_rules:
                 unit_name = self.automation.apply_unit_automation(unit_name)
 
@@ -62,9 +63,7 @@ class IngredientParser:
 
     def parse_fraction(self, x):
         if len(x) == 1 and 'fraction' in unicodedata.decomposition(x):
-            frac_split = unicodedata.decomposition(x[-1:]).split()
-            return (float((frac_split[1]).replace('003', ''))
-                    / float((frac_split[3]).replace('003', '')))
+            return unicodedata.numeric(x)  # the decomposition has one token per digit, so 1/10 would read as 1/1
         else:
             frac_split = x.split('/')
             if not len(frac_split) == 2:
@@ -178,6 +177,8 @@ class IngredientParser:
 
         # remove leading commas, dots and other symbols that typically do not occur at the start of an ingredient string
         ingredient = re.sub(r"^[,.\-_=+#*|\\/]+", "", ingredient)
+        if len(ingredient.strip()) == 0:
+            raise ValueError('string to parse has nothing but symbols')
 
         # "1 cup/240 ml flour" gives the same measurement twice, read it as "1 cup (240 ml) flour" so the second one lands in the note
         ingredient = re.sub(r'^(\s*[\d.,/]+)\s*([^\W\d_]+)/(\d+(?:[.,]\d+)?)\s*([^\W\d_]+)(?=\s|$)', r'\1 \2 (\3 \4)', ingredient)

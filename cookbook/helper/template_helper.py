@@ -15,6 +15,23 @@ from cookbook.helper.mdx_urlize import UrlizeExtension
 
 # what bleach.clean() allowed when called without arguments
 DEFAULT_ALLOWED_TAGS = {'a', 'abbr', 'acronym', 'b', 'blockquote', 'code', 'em', 'i', 'li', 'ol', 'strong', 'ul'}
+
+
+MAX_REPEAT_LENGTH = 10000  # longest string or list a step template may build by repeating one
+
+
+class LimitedSandboxedEnvironment(SandboxedEnvironment):
+    """sandbox that also refuses to build a huge string or list with the * operator (range() is capped by the sandbox itself)"""
+    intercepted_binops = frozenset(['*'])
+
+    def call_binop(self, context, operator, left, right):
+        if operator == '*':
+            for sequence, count in ((left, right), (right, left)):
+                if isinstance(sequence, (str, bytes, list, tuple)) and isinstance(count, int) and len(sequence) * count > MAX_REPEAT_LENGTH:
+                    raise SecurityError(f'repeating this {type(sequence).__name__} would make it longer than {MAX_REPEAT_LENGTH}')
+        return super().call_binop(context, operator, left, right)
+
+
 DEFAULT_ALLOWED_ATTRIBUTES = {'a': ['href', 'title'], 'abbr': ['title'], 'acronym': ['title']}
 ALLOWED_URL_SCHEMES = {'http', 'https', 'mailto'}
 
@@ -201,7 +218,7 @@ def render_instructions(step):  # TODO deduplicate markdown cleanup code
 
     # compile template
     try:
-        env = SandboxedEnvironment()
+        env = LimitedSandboxedEnvironment()
         instructions = env.from_string(instructions).render(ingredients=ingredients, scale=scale)
     except TemplateSyntaxError:
         return _('Could not parse template code.') + ' Error: Template Syntax broken'
