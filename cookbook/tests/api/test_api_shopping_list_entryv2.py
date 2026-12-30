@@ -744,3 +744,73 @@ def test_bulk_check_reaches_the_entries_of_a_member_of_the_household(u1_s1, u2_s
     assert _bulk(u1_s1, [housemates.id], checked=True).status_code == 200
 
     assert _fresh(housemates).checked is True
+
+
+def _food_payload(food, **changed):
+    return {'id': food.id, 'name': food.name, 'plural_name': food.plural_name, 'shopping_amount': food.shopping_amount,
+            'shelf_life_days': food.shelf_life_days} | changed
+
+
+@pytest.mark.parametrize('method', ['put', 'patch'])
+def test_saving_an_entry_does_not_rewrite_the_food_it_names(method, u1_s1, space_1):
+    owner = auth.get_user(u1_s1)
+    with scopes_disabled():
+        food = FoodFactory(space=space_1, name='shared food', plural_name='shared foods', shopping_amount=2, shelf_life_days=5)
+        entry = ShoppingListEntryFactory(food=food, space=space_1, created_by=owner, amount=1)
+    body = {'food': _food_payload(food, name='renamed', plural_name='renamed plural', shopping_amount=9, shelf_life_days=99), 'amount': 3}
+    if method == 'put':
+        body['unit'] = None
+
+    r = getattr(u1_s1, method)(reverse(DETAIL_URL, args=[entry.id]), body, content_type='application/json')
+
+    assert r.status_code == 200, r.content
+    with scopes_disabled():
+        food.refresh_from_db()
+        entry.refresh_from_db()
+    assert (food.name, food.plural_name, food.shopping_amount, food.shelf_life_days) == ('shared food', 'shared foods', 2, 5)
+    assert (entry.food_id, entry.amount) == (food.id, 3)
+
+
+def test_saving_an_entry_of_a_food_with_a_preferred_unit_does_not_fail(u1_s1, space_1):
+    from cookbook.models import Unit
+    owner = auth.get_user(u1_s1)
+    with scopes_disabled():
+        pack = Unit.objects.create(name='pack', space=space_1)
+        food = FoodFactory(space=space_1, preferred_shopping_unit=pack)
+        entry = ShoppingListEntryFactory(food=food, space=space_1, created_by=owner, amount=1)
+    body = {'food': _food_payload(food) | {'preferred_shopping_unit': {'id': pack.id, 'name': 'pack'}}, 'amount': 4}
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[entry.id]), body, content_type='application/json')
+
+    assert r.status_code == 200, r.content
+    with scopes_disabled():
+        entry.refresh_from_db()
+        food.refresh_from_db()
+    assert entry.amount == 4
+    assert food.preferred_shopping_unit_id == pack.id
+
+
+def test_an_entry_cannot_name_a_food_of_another_space(u1_s1, space_1, space_2):
+    owner = auth.get_user(u1_s1)
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+        foreign = FoodFactory(space=space_2, name='foreign food')
+        entry = ShoppingListEntryFactory(food=food, space=space_1, created_by=owner, amount=1)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[entry.id]), {'food': _food_payload(foreign)}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        entry.refresh_from_db()
+        foreign.refresh_from_db()
+    assert entry.food_id == food.id
+    assert foreign.name == 'foreign food'
+
+
+def test_an_entry_with_a_food_that_has_no_id_creates_the_food_by_name(u1_s1, space_1):
+    r = u1_s1.post(reverse(LIST_URL), {'food': {'name': 'a brand new food'}, 'amount': 2, 'unit': None}, content_type='application/json')
+
+    assert r.status_code == 201, r.content
+    with scopes_disabled():
+        entry = ShoppingListEntry.objects.get(pk=json.loads(r.content)['id'])
+        assert (entry.food.name, entry.food.space_id) == ('a brand new food', space_1.id)
