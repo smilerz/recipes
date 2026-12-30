@@ -1117,3 +1117,118 @@ def test_grouped_rejects_exclude_food_ids_that_are_not_numbers(u1_s1, space_1):
 
     assert r.status_code == 400
     assert 'exclude_food_ids' in r.content.decode()
+
+
+DETAIL_URL = 'api:inventoryentry-detail'
+OPEN_URL = 'api:inventoryentry-open'
+
+
+def _lot_of_another_household(space_1):
+    with scopes_disabled():
+        other = Household.objects.create(name='other', space=space_1)
+        return _lot(space_1, InventoryLocationFactory(space=space_1, household=other), FoodFactory(space=space_1))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('client_name, expected', [('a_u', 403), ('g1_s1', 403), ('u1_s1', 200)])
+@pytest.mark.parametrize('route', ['list', 'stock-up', 'draw-down'])
+def test_the_pantry_routes_need_a_user(route, client_name, expected, request, u1_s1, space_1):
+    """Only a user of the space may read or change the pantry: anonymous and guests get 403 on the list, stock-up and draw-down."""
+    _household_with_location(u1_s1, space_1)
+    c = request.getfixturevalue(client_name)
+    if route == 'list':
+        response = c.get(reverse(LIST_URL))
+    else:
+        response = c.post(reverse(STOCK_UP_URL if route == 'stock-up' else DRAW_DOWN_URL), {'items': []}, content_type='application/json')
+
+    assert response.status_code == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('client_name', ['a_u', 'g1_s1'])
+def test_a_guest_cannot_open_or_change_a_lot(client_name, request, u1_s1, space_1):
+    _, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        lot = _lot(space_1, loc, FoodFactory(space=space_1))
+    c = request.getfixturevalue(client_name)
+
+    assert c.post(reverse(OPEN_URL, args=[lot.id])).status_code == 403
+    assert c.patch(reverse(DETAIL_URL, args=[lot.id]), {'amount': 9}, content_type='application/json').status_code == 403
+    assert c.delete(reverse(DETAIL_URL, args=[lot.id])).status_code == 403
+    with scopes_disabled():
+        lot.refresh_from_db()
+        assert (lot.amount, lot.opened_at) == (1, None)
+
+
+@pytest.mark.django_db
+def test_a_lot_of_another_household_cannot_be_read_changed_opened_or_deleted(u1_s1, space_1):
+    _household_with_location(u1_s1, space_1)
+    theirs = _lot_of_another_household(space_1)
+
+    assert u1_s1.get(reverse(DETAIL_URL, args=[theirs.id])).status_code == 404
+    assert u1_s1.patch(reverse(DETAIL_URL, args=[theirs.id]), {'amount': 9}, content_type='application/json').status_code == 404
+    assert u1_s1.post(reverse(OPEN_URL, args=[theirs.id])).status_code == 404
+    assert u1_s1.delete(reverse(OPEN_URL, args=[theirs.id])).status_code == 404
+    assert u1_s1.delete(reverse(DETAIL_URL, args=[theirs.id])).status_code == 404
+    with scopes_disabled():
+        theirs.refresh_from_db()
+        assert (theirs.amount, theirs.opened_at) == (1, None)
+
+
+@pytest.mark.django_db
+def test_stock_up_skips_a_food_of_another_space(u1_s1, space_1, space_2):
+    """A food of another space is not stocked: the request goes through but creates nothing for it."""
+    _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        foreign = FoodFactory(space=space_2)
+
+    r = u1_s1.post(reverse(STOCK_UP_URL), {'items': [{'food': foreign.id, 'amount': 1}]}, content_type='application/json')
+
+    assert r.status_code == 200
+    assert r.json()['created'] == 0
+    with scopes_disabled():
+        assert not InventoryEntry.objects.filter(food=foreign).exists()
+
+
+@pytest.mark.django_db
+def test_a_lot_that_expires_today_is_not_expired_but_is_expiring_soon(u1_s1, space_1):
+    """The expired filter is strictly before today and the expiring-soon window includes today (the bounds the -1 and +5 day tests do not touch)."""
+    _, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        today_lot = _lot(space_1, loc, FoodFactory(space=space_1), expires=timezone.localdate())
+
+    assert get_result_ids(u1_s1.get(reverse(LIST_URL), {'expired': 'true'})) == []
+    assert get_result_ids(u1_s1.get(reverse(LIST_URL), {'expired': 'false'})) == [today_lot.id]
+    assert get_result_ids(u1_s1.get(reverse(LIST_URL), {'expiring_soon': 3})) == [today_lot.id]
+
+
+@pytest.mark.django_db
+def test_patching_the_amount_down_writes_a_log_with_both_amounts(u1_s1, space_1):
+    _, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        lot = _lot(space_1, loc, FoodFactory(space=space_1))
+        lot.amount = 5
+        lot.save()
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[lot.id]), {'amount': 2}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        log = InventoryLog.objects.get(entry=lot)
+        assert (log.booking_type, log.old_amount, log.new_amount) == (InventoryLog.B_REMOVE, 5, 2)
+
+
+@pytest.mark.django_db
+def test_patching_something_other_than_the_amount_or_location_writes_no_log(u1_s1, space_1):
+    _, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        lot = _lot(space_1, loc, FoodFactory(space=space_1))
+        unit = UnitFactory(space=space_1)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[lot.id]), {'unit': unit.id}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        lot.refresh_from_db()
+        assert lot.unit_id == unit.id
+        assert not InventoryLog.objects.filter(entry=lot).exists()
