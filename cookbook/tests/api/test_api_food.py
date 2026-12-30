@@ -2156,3 +2156,15 @@ def test_a_food_created_with_a_category_name_in_other_letters_uses_the_existing_
     with scopes_disabled():
         assert Food.objects.get(id=json.loads(r.content)['id']).supermarket_category_id == existing.id
         assert SupermarketCategory.objects.filter(space=space_1, name__iexact='dairy shelf').count() == 1
+
+
+def test_a_food_created_with_the_name_of_two_recipes_is_refused_not_a_500(u1_s1, space_1):
+    with scopes_disabled():
+        RecipeFactory.create(name='twin recipe', space=space_1, created_by=auth.get_user(u1_s1))
+        RecipeFactory.create(name='twin recipe', space=space_1, created_by=auth.get_user(u1_s1))
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'food of twins', 'recipe': {'name': 'twin recipe'}}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Food.objects.filter(name='food of twins').exists()
