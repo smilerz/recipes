@@ -133,3 +133,36 @@ describe('step_utils', () => {
         })
     })
 })
+
+describe('step_utils with a blank or missing instruction', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        settings.showStepIngredients = true
+    })
+
+    it.each(['\n', '  ', '', undefined])('keeps the step and its ingredients when splitting %j', (instruction) => {
+        const flour = {food: 'flour'}
+        const step: TestStep = {instruction, ingredients: [flour]}
+        const steps: TestStep[] = [step]
+
+        splitStep(steps, step, '\n')
+
+        expect(steps).toHaveLength(1)
+        expect(steps[0].ingredients).toEqual([flour])
+    })
+
+    it('keeps the name and time on the first of the parts', () => {
+        const step = {instruction: 'mix\nbake', ingredients: [], name: 'Dough', time: 20}
+        const steps: any[] = [step]
+
+        splitStep(steps, step, '\n')
+
+        expect(steps.map(s => [s.name, s.time])).toEqual([['Dough', 20], [undefined, 0]])
+    })
+
+    it('does not write "undefined" when merging into a step without an instruction', () => {
+        const merged = mergeStep({ingredients: []} as any, {instruction: 'bake', ingredients: []} as any)
+
+        expect(merged.instruction).toBe('bake')
+    })
+})

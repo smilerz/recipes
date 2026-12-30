@@ -390,13 +390,17 @@ async function createShoppingListRecipe(): Promise<boolean> {
         })
     })
 
+    // what this press has made, so a failure can take it back: a half-filled list would be added again by the next try
+    const made: number[] = []
     try {
         const slr = await api.apiShoppingListRecipeCreate({shoppingListRecipe: shoppingListRecipe})
+        made.push(slr.id!)
         await api.apiShoppingListRecipeBulkCreateEntriesCreate({id: slr.id!, shoppingListEntryBulkCreate: shoppingListEntries})
         for (const list of prepLists) {
             const prepEntry = props.prepEntryFor?.(list.recipeId)
             if (!prepEntry?.id || list.entries.length === 0) continue
             const prepSlr = await api.apiShoppingListRecipeCreate({shoppingListRecipe: {recipe: list.recipeId, servings: list.servings, mealplan: prepEntry.id} as ShoppingListRecipe})
+            made.push(prepSlr.id!)
             await api.apiShoppingListRecipeBulkCreateEntriesCreate({id: prepSlr.id!, shoppingListEntryBulkCreate: {entries: list.entries, shoppingListsIds} as ShoppingListEntryBulkCreate})
         }
         if (!props.quiet) useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
@@ -404,6 +408,9 @@ async function createShoppingListRecipe(): Promise<boolean> {
         return true
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
+        for (const id of made) {
+            await api.apiShoppingListRecipeDestroy({id}).catch(e => useMessageStore().addError(ErrorMessageType.DELETE_ERROR, e))
+        }
         return false
     } finally {
         loading.value = false

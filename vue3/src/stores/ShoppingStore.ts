@@ -34,6 +34,9 @@ import {DateTime} from "luxon";
 const _STORE_ID = "shopping_store"
 const UNDEFINED_CATEGORY = 'shopping_undefined_category'
 
+// how many pages of the list are asked for at once
+const PARALLEL_PAGES = 4
+
 export const useShoppingStore = defineStore(_STORE_ID, () => {
     let globalEntriesMap = ref(new Map<number, ShoppingListEntry>)
     let supermarketCategories = ref([] as SupermarketCategory[])
@@ -246,36 +249,35 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * recursively load shopping list entries from paginated api
      * @param requestParameters
      */
-    function recLoadShoppingListEntries(requestParameters: ApiShoppingListEntryListRequest) {
-        let api = new ApiApi()
-        return api.apiShoppingListEntryList(requestParameters).then((r) => {
-            let promises = [] as Promise<any>[]
-            let newMap = new Map<number, ShoppingListEntry>()
-            r.results.forEach((e) => {
-                newMap.set(e.id!, e)
-            })
+    async function recLoadShoppingListEntries(requestParameters: ApiShoppingListEntryListRequest) {
+        const api = new ApiApi()
+        const loadPage = async (page: number) => {
+            const r = await api.apiShoppingListEntryList({...requestParameters, page})
             // bulk assign to avoid unnecessary reactivity updates
-            globalEntriesMap.value = new Map([...globalEntriesMap.value, ...newMap])
+            globalEntriesMap.value = new Map([...globalEntriesMap.value, ...r.results.map(e => [e.id!, e] as const)])
+            return r
+        }
 
-            if (requestParameters.page == 1) {
-                if (r.next) {
-                    while (Math.ceil(r.count / requestParameters.pageSize!) > requestParameters.page) {
-                        requestParameters.page = requestParameters.page + 1
-                        promises.push(recLoadShoppingListEntries(requestParameters))
-                    }
+        try {
+            const first = await loadPage(1)
+            if (first.next) {
+                const pages = Math.ceil(first.count / requestParameters.pageSize!)
+                // a few at a time, not the whole list at once
+                for (let page = 2; page <= pages; page += PARALLEL_PAGES) {
+                    const results = await Promise.allSettled(Array.from({length: Math.min(PARALLEL_PAGES, pages - page + 1)}, (_, i) => loadPage(page + i)))
+                    // a failed page is reported, the others are still shown
+                    results.forEach(result => {
+                        if (result.status === 'rejected') useMessageStore().addError(ErrorMessageType.FETCH_ERROR, result.reason)
+                    })
                 }
-
-                Promise.allSettled(promises).then(() => {
-                    updateEntriesStructure()
-                    currentlyUpdating.value = false
-                    initialized.value = true
-                })
             }
-
-        }).catch((err) => {
-            currentlyUpdating.value = false
+            updateEntriesStructure()
+            initialized.value = true
+        } catch (err) {
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-        })
+        } finally {
+            currentlyUpdating.value = false
+        }
     }
 
     /**
@@ -469,16 +471,20 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * Do NOT call this method directly, always call using runSyncQueue method to prevent simultaneous runs
      * @private
      */
-    function _replaySyncQueue() {
+    async function _replaySyncQueue() {
+        // one run at a time, one request after another: what is ticked meanwhile is picked up when this run is done
+        if (syncQueueRunning.value) return
         if (navigator.onLine || document.location.href.includes('localhost')) {
-            let api = new ApiApi()
-            let promises: Promise<void>[] = []
+            const api = new ApiApi()
+            const updatedEntries = new Map<number, ShoppingListEntry>()
+            // an entry is found by itself when it is done: the queue changes while requests are on their way
+            const remove = (entry: IShoppingSyncQueueEntry) => itemCheckSyncQueue.value.splice(itemCheckSyncQueue.value.indexOf(entry), 1)
 
-            let updatedEntries = new Map<number, ShoppingListEntry>()
-            itemCheckSyncQueue.value.forEach((entry, index) => {
+            syncQueueRunning.value = true
+            for (const entry of [...itemCheckSyncQueue.value]) {
                 entry['status'] = ((entry['status'] === 'waiting_failed_before') ? 'syncing_failed_before' : 'syncing')
-                syncQueueRunning.value = true
-                let p = api.apiShoppingListEntryBulkCreate({shoppingListEntryBulk: entry}, {}).then((r) => {
+                try {
+                    const r = await api.apiShoppingListEntryBulkCreate({shoppingListEntryBulk: entry}, {})
                     entry.ids.forEach(id => {
                         let e = globalEntriesMap.value.get(id)
                         if (e) {
@@ -489,27 +495,25 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
                             updatedEntries.set(id, e)
                         }
                     })
-                    itemCheckSyncQueue.value.splice(index, 1)
-                }).catch((err) => {
+                    remove(entry)
+                } catch (err: any) {
                     if (err.name === "FetchError") {
                         entry['status'] = 'waiting_failed_before'
-                    } else {
-                        itemCheckSyncQueue.value.splice(index, 1)
-                        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
+                        break  // offline: the ones behind it wait for it, so they arrive in the order they were ticked
                     }
-                })
-                promises.push(p)
-            })
-
-            Promise.allSettled(promises).finally(() => {
-                globalEntriesMap.value = new Map([...globalEntriesMap.value, ...updatedEntries])
-                syncQueueRunning.value = false
-                //TODO proper function to splice/update structure as needed
-                //useShoppingStore().updateEntriesStructure()
-                if (itemCheckSyncQueue.value.length > 0) {
-                    runSyncQueue(500)
+                    remove(entry)
+                    useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
                 }
-            })
+            }
+
+            // only what is still there: an entry can be deleted while the queue is being sent
+            globalEntriesMap.value = new Map([...globalEntriesMap.value, ...[...updatedEntries].filter(([id]) => globalEntriesMap.value.has(id))])
+            syncQueueRunning.value = false
+            //TODO proper function to splice/update structure as needed
+            //useShoppingStore().updateEntriesStructure()
+            if (itemCheckSyncQueue.value.length > 0) {
+                runSyncQueue(500)
+            }
         } else {
             // try again if internet after a few seconds
             runSyncQueue(5000)

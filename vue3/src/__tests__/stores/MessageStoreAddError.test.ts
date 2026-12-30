@@ -80,3 +80,45 @@ describe('MessageStore addError with a failed API call', () => {
         expect(store.messages[0].showTimeout).toBe(7000)
     })
 })
+
+describe('MessageStore log size and error details', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        useMessageStore().deleteAllMessages()
+    })
+
+    // the log is kept in localStorage, which has a fixed quota
+    it('keeps only the newest 100 messages', () => {
+        const store = useMessageStore()
+        for (let i = 0; i < 150; i++) store.addMessage(MessageType.INFO, `message ${i}`)
+
+        expect(store.messages).toHaveLength(100)
+        expect(store.messages[99].msg.text).toBe('message 149')
+    })
+
+    it('names every nested field, also two beside each other', async () => {
+        const store = useMessageStore()
+        store.addError('CUSTOM_ERROR', failedResponse(() => Promise.resolve({recipe: {name: 'too long', time: 'not a number'}})))
+
+        await vi.waitFor(() => expect(store.messages).toHaveLength(1))
+        expect(store.messages[0].msg.text).toContain('    - recipe.name: too long\n')
+        expect(store.messages[0].msg.text).toContain('    - recipe.time: not a number\n')
+    })
+
+    it('shows the details when a field is null', async () => {
+        const store = useMessageStore()
+        store.addError('CUSTOM_ERROR', failedResponse(() => Promise.resolve({name: null, detail: 'Nope.'})))
+
+        await vi.waitFor(() => expect(store.messages).toHaveLength(1))
+        expect(store.messages[0].msg.text).toContain('    - detail: Nope.\n')
+    })
+
+    it('does not keep a message with many fields on screen for minutes', async () => {
+        const store = useMessageStore()
+        const body = Object.fromEntries(Array.from({length: 100}, (_, i) => [`f${i}`, ['Required.']]))
+        store.addError('CUSTOM_ERROR', failedResponse(() => Promise.resolve(body)))
+
+        await vi.waitFor(() => expect(store.messages).toHaveLength(1))
+        expect(store.messages[0].showTimeout).toBe(20000)
+    })
+})

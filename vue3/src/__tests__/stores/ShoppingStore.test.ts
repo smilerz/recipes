@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { watch, nextTick } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import { makeShoppingListEntry, makeFoodShopping, makeSupermarketCategory } from '@/__tests__/factories'
@@ -458,5 +459,124 @@ describe('ShoppingStore', () => {
             expect(a.shoppingLists!.map(l => l.id)).toEqual([5, 6])
             expect(b.shoppingLists!.map(l => l.id)).toEqual([5, 6])
         })
+    })
+})
+
+describe('ShoppingStore sync queue and paging', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+    })
+    afterEach(() => vi.useRealTimers())
+
+    const sentIds = () => apiMock.apiShoppingListEntryBulkCreate.mock.calls.map((c: any[]) => c[0].shoppingListEntryBulk.ids)
+
+    // the queue was cut by the position an entry had when it was sent, so a later one could be lost or stay and be sent again
+    it('sends each queued tick once and empties the queue', async () => {
+        vi.useFakeTimers()
+        apiMock.apiShoppingListEntryBulkCreate.mockResolvedValue({timestamp: new Date()})
+        const store = useShoppingStore()
+        store.setEntriesCheckedState([makeShoppingListEntry({id: 1})], true, false)
+        store.setEntriesCheckedState([makeShoppingListEntry({id: 2})], true, false)
+
+        await vi.advanceTimersByTimeAsync(2000)
+
+        expect(sentIds()).toEqual([[1], [2]])
+        expect(store.itemCheckSyncQueue).toHaveLength(0)
+    })
+
+    it('does not send again what is still on its way when more is ticked', async () => {
+        vi.useFakeTimers()
+        let finishFirst: () => void = () => {}
+        apiMock.apiShoppingListEntryBulkCreate
+            .mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve({timestamp: new Date()})))
+            .mockResolvedValue({timestamp: new Date()})
+        const store = useShoppingStore()
+        store.setEntriesCheckedState([makeShoppingListEntry({id: 1})], true, false)
+        await vi.advanceTimersByTimeAsync(200)
+        store.setEntriesCheckedState([makeShoppingListEntry({id: 4})], true, false)
+        await vi.advanceTimersByTimeAsync(200)
+
+        finishFirst()
+        await vi.advanceTimersByTimeAsync(2000)
+
+        expect(sentIds()).toEqual([[1], [4]])
+        expect(store.itemCheckSyncQueue).toHaveLength(0)
+    })
+
+    // the view shows placeholders until the list is initialized, so a failed later page must not hide the others
+    it('shows the pages that did load when another one fails', async () => {
+        const store = useShoppingStore()
+        apiMock.apiShoppingListEntryList.mockImplementation(async ({page}: any) => {
+            if (page === 2) throw new Error('boom')
+            return {results: [makeShoppingListEntry({id: page})], count: 150, next: page < 3 ? 'more' : null}
+        })
+        apiMock.apiSupermarketCategoryList.mockResolvedValue({results: []})
+        apiMock.apiSupermarketList.mockResolvedValue({results: []})
+
+        store.refreshFromAPI()
+        await flushPromises()
+
+        expect(store.initialized).toBe(true)
+        expect([...store.entries.keys()].sort()).toEqual([1, 3])
+    })
+
+    it('asks for at most four pages at once', async () => {
+        vi.useFakeTimers()
+        let open = 0
+        let most = 0
+        apiMock.apiShoppingListEntryList.mockImplementation(async ({page}: any) => {
+            most = Math.max(most, ++open)
+            await new Promise(resolve => setTimeout(resolve, 10))
+            open--
+            return {results: [makeShoppingListEntry({id: page})], count: 1000, next: page < 20 ? 'more' : null}
+        })
+        apiMock.apiSupermarketCategoryList.mockResolvedValue({results: []})
+        apiMock.apiSupermarketList.mockResolvedValue({results: []})
+        const store = useShoppingStore()
+
+        store.refreshFromAPI()
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(most).toBe(4)
+        expect(store.entries.size).toBe(20)
+    })
+
+    it('holds later ticks back while offline, so they arrive in order', async () => {
+        vi.useFakeTimers()
+        apiMock.apiShoppingListEntryBulkCreate
+            .mockRejectedValueOnce(Object.assign(new Error('offline'), {name: 'FetchError'}))
+            .mockResolvedValue({timestamp: new Date()})
+        const store = useShoppingStore()
+        store.setEntriesCheckedState([makeShoppingListEntry({id: 1})], true, false)
+        store.setEntriesCheckedState([makeShoppingListEntry({id: 2})], true, false)
+
+        await vi.advanceTimersByTimeAsync(200)
+        expect(sentIds()).toEqual([[1]])
+
+        await vi.advanceTimersByTimeAsync(2000)
+        expect(sentIds()).toEqual([[1], [1], [2]])
+        expect(store.itemCheckSyncQueue).toHaveLength(0)
+    })
+
+    it('does not bring back an entry deleted while the queue was being sent', async () => {
+        vi.useFakeTimers()
+        let finishSecond: () => void = () => {}
+        apiMock.apiShoppingListEntryBulkCreate
+            .mockResolvedValueOnce({timestamp: new Date()})
+            .mockImplementationOnce(() => new Promise<any>(resolve => finishSecond = () => resolve({timestamp: new Date()})))
+        apiMock.apiShoppingListEntryDestroy = vi.fn().mockResolvedValue(undefined)
+        const store = useShoppingStore()
+        const first = makeShoppingListEntry({id: 1})
+        store.setEntriesCheckedState([first], true, false)
+        store.setEntriesCheckedState([makeShoppingListEntry({id: 2})], true, false)
+        await vi.advanceTimersByTimeAsync(200)
+
+        store.deleteObject(first, false)
+        await vi.advanceTimersByTimeAsync(0)
+        finishSecond()
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect([...store.entries.keys()]).toEqual([2])
     })
 })

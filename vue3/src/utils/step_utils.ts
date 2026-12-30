@@ -13,17 +13,20 @@ interface StepLike {
  * @param step step to split
  * @param split_character character to use as a delimiter between steps
  */
-function splitStepObject<T extends StepLike>(step: T, split_character: string) {
-    let steps: T[] = []
-    if (step.instruction) {
-        step.instruction.split(split_character).forEach(part => {
-            if (part.trim() !== '') {
-                steps.push({instruction: part, ingredients: [], time: 0, showIngredientsTable: useUserPreferenceStore().userSettings.showStepIngredients!} as unknown as T)
-            }
-        })
-        steps[0].ingredients = step.ingredients // put all ingredients from the original step in the ingredients of the first step of the split step list
-    }
-    return steps
+function splitStepObject<T extends StepLike>(step: T, split_character: string): T[] {
+    const parts = (step.instruction ?? '').split(split_character).filter(part => part.trim() !== '')
+    // nothing to split: the step stays as it is, with its ingredients
+    if (parts.length === 0) return [step]
+
+    const {name, time} = step as T & {name?: string, time?: number}
+    return parts.map((part, index) => ({
+        instruction: part,
+        // the original step's ingredients, name and time go to the first of the new steps
+        ingredients: index === 0 ? step.ingredients : [],
+        time: index === 0 ? time ?? 0 : 0,
+        ...(index === 0 && name ? {name} : {}),
+        showIngredientsTable: useUserPreferenceStore().userSettings.showStepIngredients!,
+    }) as unknown as T)
 }
 
 /**
@@ -65,7 +68,7 @@ export function splitStep<T extends StepLike>(steps: T[], step: T, split_charact
  */
 export function mergeStep(step1: Step, step2: Step) {
     if (step2.instruction){
-        step1.instruction = step1.instruction + '\n' + step2.instruction
+        step1.instruction = [step1.instruction, step2.instruction].filter(Boolean).join('\n')
     }
     step1.ingredients = step1.ingredients.concat(step2.ingredients)
     return step1
