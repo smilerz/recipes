@@ -180,3 +180,41 @@ def test_invite_link_email_sent_false_when_no_email_provided(a1_s1, space_1, mai
     assert r.status_code == 201
     assert json.loads(r.content)['email_sent'] is False
     assert mailoutbox == []
+
+
+def test_list_leaves_out_used_links_unless_asked_and_filters_by_internal_note(a1_s1, u1_s1, space_1):
+    _make_owner(space_1, a1_s1)
+    with scopes_disabled():
+        fresh = InviteLink.objects.create(group_id=_guest_group_id(), created_by=auth.get_user(a1_s1), space=space_1, internal_note='for anna')
+        other = InviteLink.objects.create(group_id=_guest_group_id(), created_by=auth.get_user(a1_s1), space=space_1, internal_note='for bob')
+        used = InviteLink.objects.create(group_id=_guest_group_id(), created_by=auth.get_user(a1_s1), space=space_1, internal_note='for anna', used_by=auth.get_user(u1_s1))
+
+    def ids(**params):
+        return {r['id'] for r in json.loads(a1_s1.get(reverse(LIST_URL), params).content)['results']}
+
+    assert ids() == {fresh.id, other.id}
+    assert ids(used='true') == {fresh.id, other.id, used.id}
+    assert ids(internal_note='for anna') == {fresh.id}
+    assert ids(internal_note='for anna', used='true') == {fresh.id, used.id}
+
+
+def test_list_shows_only_the_links_of_the_space_of_the_caller(a1_s1, a1_s2, space_1, space_2):
+    _make_owner(space_1, a1_s1)
+    _make_owner(space_2, a1_s2)
+    with scopes_disabled():
+        mine = InviteLink.objects.create(group_id=_guest_group_id(), created_by=auth.get_user(a1_s1), space=space_1)
+        theirs = InviteLink.objects.create(group_id=_guest_group_id(), created_by=auth.get_user(a1_s2), space=space_2)
+
+    assert [r['id'] for r in json.loads(a1_s1.get(reverse(LIST_URL)).content)['results']] == [mine.id]
+    assert [r['id'] for r in json.loads(a1_s2.get(reverse(LIST_URL)).content)['results']] == [theirs.id]
+    assert a1_s1.get(reverse(DETAIL_URL, args=[theirs.id])).status_code == 404
+
+
+def test_add_refuses_a_group_that_does_not_exist(a1_s1, space_1):
+    _make_owner(space_1, a1_s1)
+
+    r = a1_s1.post(reverse(LIST_URL), {'group': {'id': 99999, 'name': 'nope'}}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not InviteLink.objects.filter(space=space_1).exists()
