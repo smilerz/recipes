@@ -2178,3 +2178,29 @@ def test_merge_and_move_with_a_target_that_is_no_number_answer_404_not_500(actio
     r = u1_s1.put(f'/api/food/{food.id}/{action}/abc/')
 
     assert r.status_code == 404
+
+
+def test_fdc_import_counts_a_nutrient_without_an_amount_as_zero(u1_s1, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+    response = SimpleNamespace(status_code=200, content=json.dumps({'foodNutrients': [{'nutrient': {'id': 1008}}, {'nutrient': {'id': 1003}, 'amount': 2}]}))
+
+    r, _ = _fdc_post(u1_s1, food, {'fdc_id': 5}, response)
+
+    assert r.status_code == 200
+    assert _amounts(food) == {'fdc energy': Decimal('0'), 'fdc protein': Decimal('2')}
+
+
+def test_fdc_import_with_data_that_cannot_be_read_keeps_the_old_properties(u1_s1, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+        food.properties.add(Property.objects.create(property_type=fdc_types['energy'], property_amount=999, space=space_1))
+    u1_s1.raise_request_exception = False
+
+    r, _ = _fdc_post(u1_s1, food, {'fdc_id': 5}, SimpleNamespace(status_code=200, content=json.dumps({'unexpected': True})))
+
+    assert r.status_code == 500
+    assert _amounts(food) == {'fdc energy': Decimal('999')}
+    with scopes_disabled():
+        food.refresh_from_db()
+        assert food.fdc_id != 5
