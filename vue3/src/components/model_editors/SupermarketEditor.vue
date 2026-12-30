@@ -171,8 +171,9 @@ function onCategoryRemoved(evt: any) {
     }
 }
 
-// one save after another, also across two drags
+// one change after another, also across two drags; a failed save drops the orders that were queued behind it
 let sortSaves: Promise<void> = Promise.resolve()
+let sortGeneration = 0
 
 function sortCategoryRelations(startIndex: number = 0) {
     if (preventSort.value) return
@@ -184,7 +185,8 @@ function sortCategoryRelations(startIndex: number = 0) {
             changed.push({...sc})
         }
     })
-    sortSaves = sortSaves.then(() => saveOrder(changed))
+    const generation = sortGeneration
+    sortSaves = sortSaves.then(() => generation === sortGeneration ? saveOrder(changed) : undefined)
 }
 
 async function saveOrder(relations: SupermarketCategoryRelation[]) {
@@ -195,10 +197,13 @@ async function saveOrder(relations: SupermarketCategoryRelation[]) {
         }
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
+        sortGeneration++
         // part of the new order may be saved: show what the server has
         await api.apiSupermarketRetrieve({id: editingObj.value.id!})
             .then(r => editingObjectSupermarketCategoriesRelations.value = r.categoryToSupermarket)
             .catch(e => useMessageStore().addError(ErrorMessageType.FETCH_ERROR, e))
+        // and what was dragged while it was loading was based on the old list
+        sortGeneration++
     }
 }
 
@@ -258,9 +263,11 @@ function removeCategoryRelation(sCR: SupermarketCategoryRelation) {
 
     // delete on server if ID is present (should always be)
     if (sCR.id) {
-        api.apiSupermarketCategoryRelationDestroy({id: sCR.id}).catch((err: any) => {
+        const id = sCR.id
+        // behind the saves on their way, which may still name this relation
+        sortSaves = sortSaves.then(() => api.apiSupermarketCategoryRelationDestroy({id}).catch((err: any) => {
             useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
-        })
+        }))
     }
 }
 
