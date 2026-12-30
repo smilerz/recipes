@@ -2109,6 +2109,18 @@ class ShoppingListEntrySerializer(WritableNestedModelSerializer):
             raise ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=mealplan_id))
         return mealplan_id
 
+    def update_or_create_direct_relations(self, attrs, relations):
+        if 'food' in relations:
+            # an entry names its food by id; the other fields sent with it (the shopping list sends back the food it was given) are never written to the food
+            pk = self._get_related_pk(self.get_initial()['food'], Food)
+            if pk:
+                food = Food.objects.filter(pk=pk).first()
+                if food is None:
+                    raise ValidationError({'food': [_('Invalid pk "{pk}" - object does not exist.').format(pk=pk)]})
+                attrs[relations['food'][1]] = food
+                relations = {name: relation for name, relation in relations.items() if name != 'food'}
+        super().update_or_create_direct_relations(attrs, relations)
+
     def get_fields(self, *args, **kwargs):
         fields = super().get_fields(*args, **kwargs)
 
