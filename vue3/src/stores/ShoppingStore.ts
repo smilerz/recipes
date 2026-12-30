@@ -264,14 +264,16 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
                 const pages = Math.ceil(first.count / requestParameters.pageSize!)
                 // a few at a time, not the whole list at once
                 for (let page = 2; page <= pages; page += PARALLEL_PAGES) {
-                    await Promise.all(Array.from({length: Math.min(PARALLEL_PAGES, pages - page + 1)}, (_, i) => loadPage(page + i)))
+                    const results = await Promise.allSettled(Array.from({length: Math.min(PARALLEL_PAGES, pages - page + 1)}, (_, i) => loadPage(page + i)))
+                    // a failed page is reported, the others are still shown
+                    results.forEach(result => {
+                        if (result.status === 'rejected') useMessageStore().addError(ErrorMessageType.FETCH_ERROR, result.reason)
+                    })
                 }
             }
             updateEntriesStructure()
             initialized.value = true
         } catch (err) {
-            // part of the list is not the list: show what there is, but do not call it loaded
-            updateEntriesStructure()
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
         } finally {
             currentlyUpdating.value = false
@@ -504,7 +506,8 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
                 }
             }
 
-            globalEntriesMap.value = new Map([...globalEntriesMap.value, ...updatedEntries])
+            // only what is still there: an entry can be deleted while the queue is being sent
+            globalEntriesMap.value = new Map([...globalEntriesMap.value, ...[...updatedEntries].filter(([id]) => globalEntriesMap.value.has(id))])
             syncQueueRunning.value = false
             //TODO proper function to splice/update structure as needed
             //useShoppingStore().updateEntriesStructure()
