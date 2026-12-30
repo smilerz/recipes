@@ -86,6 +86,11 @@ export class Message {
     }
 }
 
+// the log is kept in localStorage, which has a fixed quota
+const MAX_MESSAGES = 100
+// a snackbar stays longer the more it has to say, up to this
+const MAX_ERROR_TIMEOUT = 20000
+
 export const useMessageStore = defineStore('message_store', () => {
     let messages = useStorage('LOCAL_MESSAGES', [] as Message[])
     let snackbarQueue = ref([] as Message[])
@@ -106,6 +111,9 @@ export const useMessageStore = defineStore('message_store', () => {
         let message = new Message(type, msg, showTimeout, data, action)
 
         messages.value.push(message)
+        if (messages.value.length > MAX_MESSAGES) {
+            messages.value.splice(0, messages.value.length - MAX_MESSAGES)
+        }
         if (message.showTimeout > 0) {
             snackbarQueue.value.push(message)
         }
@@ -130,7 +138,7 @@ export const useMessageStore = defineStore('message_store', () => {
                     addMessage(MessageType.ERROR, {
                         title: `${t(errorType)} - ${data.response.statusText} (${data.response.status})`,
                         text: messageText
-                    } as StructuredMessage, 5000 + Object.keys(responseJson).length * 1500, responseJson)
+                    } as StructuredMessage, Math.min(5000 + Object.keys(responseJson ?? {}).length * 1500, MAX_ERROR_TIMEOUT), responseJson)
                 }).catch(() => {
                     // if response does not contain parsable JSON or parsing fails for some other reason show generic error
                     addMessage(MessageType.ERROR, {title: t(errorType), text: ''} as StructuredMessage, 7000, data)
@@ -179,15 +187,18 @@ export const useMessageStore = defineStore('message_store', () => {
 
     /**
      * recursively flatten any multi level object to a flat object with previously nested keys seperated by dots
+     * the entries of a list share the list's key
      * @param obj object to flatten
      * @param keyPrefix key prefix for recursive calls to build structure
      */
     function flattenObject(obj: any, keyPrefix = ''): Record<string, any> {
-        return Object.keys(obj).reduce((acc, key) => {
-            if (typeof obj[key] === 'object') {
-                Object.assign(acc, flattenObject(obj[key], (keyPrefix.length ? keyPrefix + '.' : '') + key))
+        return Object.keys(obj ?? {}).reduce((acc, key) => {
+            const value = obj[key]
+            const path = Array.isArray(obj) ? keyPrefix : (keyPrefix.length ? keyPrefix + '.' : '') + key
+            if (value !== null && typeof value === 'object') {
+                Object.assign(acc, flattenObject(value, (keyPrefix.length ? keyPrefix + '.' : '') + key))
             } else {
-                acc[keyPrefix] = obj[key]
+                acc[path] = path in acc ? `${acc[path]}, ${value}` : value
             }
             return acc;
         }, {} as Record<string, any>);
