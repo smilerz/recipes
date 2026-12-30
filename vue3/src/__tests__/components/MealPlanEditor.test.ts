@@ -672,6 +672,63 @@ describe('MealPlanEditor', () => {
         })
     })
 
+    // adding servings to a plan that is there went through: its list is rescaled with the plan, so nothing of it may be listed again
+    describe('after servings were added to an existing prep plan and another entry was not made', () => {
+        async function failOnce() {
+            // what the section reports before the save; the save takes recipe 2 out of it, as the section does
+            const planned = reactive([2])
+            const made = reactive([2, 3])
+            prepPlanned = planned
+            prepMade = made
+            prepPending = {3: 2}
+            prepCommit.mockImplementationOnce(async () => {
+                planned.splice(0)
+                made.splice(0, 1)
+                throw Object.assign(new Error('boom'), {touched: [makeMealPlan({id: 902, recipe: makeRecipeOverview({id: 2})})]})
+            })
+            const w = mountEditor(makeMealPlan({id: 8, shopping: false}))
+            await flushPromises()
+            ;(w.vm as any).tab = 'shopping'
+            await flushPromises()
+            await (w.vm as any).ensurePlanSaved()
+            await flushPromises()
+            return w
+        }
+        const preview = (w: any) => w.findComponent('.stub-recipe-shopping-preview') as any
+
+        it('keeps it made and locked, so none of it goes on a list', async () => {
+            const w = await failOnce()
+
+            expect(preview(w).props('madeRecipeIds')).toEqual([3, 2])
+            expect(preview(w).props('lockedRecipeIds')).toEqual([2])
+            expect(preview(w).props('prepServings')[2]).toBeUndefined()
+            w.unmount()
+        })
+
+        it('does not add the servings again when Prep is pressed', async () => {
+            const w = await failOnce()
+
+            preview(w).vm.$emit('make', 2, true)
+            preview(w).vm.$emit('make', 2, false)
+            await flushPromises()
+
+            expect(prepSetMake).not.toHaveBeenCalled()
+            expect(preview(w).props('lockedRecipeIds')).toEqual([2])
+            w.unmount()
+        })
+
+        it('lets go of it once the list is created', async () => {
+            const w = await failOnce()
+
+            preview(w).vm.$emit('created')
+            await flushPromises()
+
+            expect((w.vm as any).lockedRecipeIds).toEqual([])
+            expect((w.vm as any).madeRecipeIds).toEqual([3])
+            w.unmount()
+        })
+    })
+
     describe('ensurePlanSaved', () => {
         // the Shopping tab went on to add its lists, leaving out what belonged to the entry that was not made
         it('returns nothing when a prep entry could not be made, keeping the ones that were', async () => {

@@ -213,3 +213,25 @@ describe('ShoppingLineItemDialog - entry replaced by a sync during a save', () =
         w.unmount()
     })
 })
+
+describe('ShoppingLineItemDialog - refused save of an entry a sync has replaced', () => {
+    beforeEach(() => resetApiMock())
+
+    it('shows the server amount on the entry now on screen', async () => {
+        let refuse: () => void = () => {}
+        apiMock.apiShoppingListEntryPartialUpdate = vi.fn().mockImplementation(() => new Promise<any>((_, reject) => refuse = () => reject(new Error('boom'))))
+        apiMock.apiShoppingListEntryRetrieve = vi.fn().mockResolvedValue({id: 1, amount: 4})
+        const entry = (amount: number) => reactive(makeShoppingListEntry({id: 1, amount, ingredient: undefined}))
+        const w = mountDialog([entry(4)])
+        await flushPromises()
+        await w.findComponent(ScalableNumberInput).find('[data-test="scale-double"]').trigger('click')
+
+        const replaced = entry(10)
+        await w.setProps({shoppingListFood: {food: {id: 1, name: 'saffron bitters'}, entries: new Map([[1, replaced]])} as any})
+        refuse()
+        await flushPromises()
+
+        expect(replaced.amount).toBe(4)
+        w.unmount()
+    })
+})
