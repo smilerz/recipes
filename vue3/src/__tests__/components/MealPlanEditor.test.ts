@@ -654,7 +654,8 @@ describe('MealPlanEditor', () => {
             preview(w).vm.$emit('created')
             await flushPromises()
 
-            expect(preview(w).props('madeRecipeIds')).toEqual([3])
+            // the staging list is gone with the list made, so the editor is asked what it would hand it
+            expect((w.vm as any).madeRecipeIds).toEqual([3])
             w.unmount()
         })
 

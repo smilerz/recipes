@@ -93,8 +93,8 @@
                                                   :existing-entries="shoppingEntries"></recipe-shopping-preview>
                         <recipe-shopping-preview v-else-if="editingObj.recipe && !editingObj.shopping"
                                                   :recipe="editingObj.recipe" :meal-plan="editingObj" v-model:servings="editingObj.servings"
-                                                  :on-before-commit="ensurePlanSaved" :preloaded="prepSection?.loaded" :made-recipe-ids="prepSection?.madeRecipeIds ?? []"
-                                                  :locked-recipe-ids="prepSection?.plannedRecipeIds ?? []" :prep-servings="prepSection?.pendingServings ?? {}"
+                                                  :on-before-commit="ensurePlanSaved" :preloaded="prepSection?.loaded" :made-recipe-ids="madeRecipeIds"
+                                                  :locked-recipe-ids="prepSection?.plannedRecipeIds ?? []" :prep-servings="prepServings"
                                                   :prep-entry-for="prepEntryFor" @make="onMake"
                                                   v-model:dirty="shoppingChoices"
                                                   @created="onShoppingCreated"></recipe-shopping-preview>
@@ -164,13 +164,27 @@ function prepEntryFor(recipeId: number): MealPlan | undefined {
     return preparedEntries.get(recipeId)
 }
 
+// prep entries made by a save that then failed part-way, with their servings: the section no longer offers them as choices, but their
+// ingredients are not on a list yet, so the Shopping tab still treats their recipes as made
+const unlisted = ref<Record<number, number>>({})
+
+const madeRecipeIds = computed(() => [...new Set([...prepSection.value?.madeRecipeIds ?? [], ...Object.keys(unlisted.value).map(Number)])])
+const prepServings = computed(() => ({...unlisted.value, ...prepSection.value?.pendingServings}))
+
 /** the Shopping tab's Make answer is the Prep section's answer: one decision, set in either place */
 function onMake(recipeId: number, make: boolean) {
+    if (recipeId in unlisted.value) {
+        // its entry is there already: on adds nothing to it, off leaves it off the list
+        if (!make) delete unlisted.value[recipeId]
+        return
+    }
     prepSection.value?.setMake(recipeId, make)
 }
 
 /** make the Prep section's choices real and show the entries it touched on the plan; false when not all of them could be made */
 async function applyPrepChoices(prep: InstanceType<typeof MealPlanPrepSection> | null): Promise<boolean> {
+    // read now: the section drops each choice as its entry is made
+    const toCreate: Record<number, number> = {...prep?.pendingServings}
     let touched: MealPlan[]
     let complete = true
     try {
@@ -183,7 +197,10 @@ async function applyPrepChoices(prep: InstanceType<typeof MealPlanPrepSection> |
     for (const entry of touched) {
         if (!entry.id) continue
         useMealPlanStore().plans.set(entry.id, entry)
-        if (entry.recipe?.id != undefined) preparedEntries.set(entry.recipe.id, entry)
+        const recipeId = entry.recipe?.id
+        if (recipeId == undefined) continue
+        preparedEntries.set(recipeId, entry)
+        if (!complete && recipeId in toCreate) unlisted.value[recipeId] = toCreate[recipeId]!
     }
     return complete
 }
@@ -313,6 +330,7 @@ watch(() => [editingObjChanged.value, shoppingChoices.value], ([planChanged, cho
  * next tick's flush, so it must be reset after that flush, not synchronously here.
  */
 function onShoppingCreated() {
+    unlisted.value = {}
     const changed = editingObjChanged.value
     shoppingChoices.value = false
     // shopping is server-computed (readonly) on the generated type, but this is a deliberate
@@ -376,6 +394,7 @@ function initializeEditor() {
             })
         }, existingItemFunction: () => {
             addToShopping.value = false
+            unlisted.value = {}
             editingObj.value = structuredClone(toRaw(editingObj.value))
             if (editingObj.value.fromDate) {
                 mealPlanTime.value = DateTime.fromJSDate(editingObj.value.fromDate).toFormat('HH:mm')
