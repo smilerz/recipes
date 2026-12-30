@@ -48,7 +48,8 @@ describe('ModelListCreateButton', () => {
         const wrapper = mountButton()
         await wrapper.find('button').trigger('click')
 
-        wrapper.findComponent('.stub-dialog').vm.$emit('update:modelValue', false)
+        const dialog = wrapper.findComponent('.stub-dialog') as any
+        dialog.vm.$emit('update:modelValue', false)
         await wrapper.vm.$nextTick()
         expect(wrapper.find('.stub-dialog').attributes('data-open')).toBe('false')
 
