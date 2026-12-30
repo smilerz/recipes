@@ -2204,3 +2204,37 @@ def test_fdc_import_with_data_that_cannot_be_read_keeps_the_old_properties(u1_s1
     with scopes_disabled():
         food.refresh_from_db()
         assert food.fdc_id != 5
+
+
+def test_batch_update_parent_set_under_a_descendant_of_a_selected_food_answers_400_and_changes_nothing(u1_s1, space_1, cat_1):
+    root, child, grandchild = _three_level_tree(space_1)
+
+    r = _batch_put(u1_s1, foods=[root.id], parent_set=grandchild.id, category=cat_1.id)
+
+    assert r.status_code == 400
+    assert _parent_id(root) is None
+    assert _parent_id(grandchild) == child.id
+    with scopes_disabled():
+        assert Food.objects.get(id=root.id).supermarket_category_id != cat_1.id
+
+
+def test_batch_update_parent_set_to_a_selected_food_answers_400(u1_s1, space_1):
+    with scopes_disabled():
+        first = FoodFactory(space=space_1)
+        second = FoodFactory(space=space_1)
+
+    r = _batch_put(u1_s1, foods=[first.id, second.id], parent_set=second.id)
+
+    assert r.status_code == 400
+    assert _parent_id(first) is None
+    assert _parent_id(second) is None
+
+
+def test_batch_update_parent_set_with_an_id_that_does_not_exist_answers_400(u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+
+    r = _batch_put(u1_s1, foods=[food.id], parent_set=987654321)
+
+    assert r.status_code == 400
+    assert _parent_id(food) is None
