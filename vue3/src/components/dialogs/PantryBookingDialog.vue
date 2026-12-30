@@ -115,6 +115,7 @@ onMounted(() => {
  * save form depending on selected booking mode
  */
 function save() {
+    if (formLoading.value) return
     if (bookingMode.value == 'add') {
         addInventory()
     } else if (bookingMode.value == 'edit') {
