@@ -151,3 +151,18 @@ def test_merging_two_categories_that_one_supermarket_lists_keeps_one_entry(space
         assert not SupermarketCategory.objects.filter(id=source.id).exists()
         assert list(SupermarketCategoryRelation.objects.filter(supermarket=obj_1).values_list('category_id', flat=True)) == [target.id]
         assert Food.objects.get(id=food.id).supermarket_category_id == target.id
+
+
+def test_merging_two_categories_through_the_api_when_one_supermarket_lists_both(u1_s1, space_1, obj_1):
+    with scopes_disabled():
+        source = SupermarketCategory.objects.create(name='api merge source', space=space_1)
+        target = SupermarketCategory.objects.create(name='api merge target', space=space_1)
+        SupermarketCategoryRelation.objects.create(supermarket=obj_1, category=source, order=1)
+        SupermarketCategoryRelation.objects.create(supermarket=obj_1, category=target, order=2)
+
+    r = u1_s1.put(reverse('api:supermarketcategory-merge', args=[source.id, target.id]))
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert not SupermarketCategory.objects.filter(id=source.id).exists()
+        assert list(SupermarketCategoryRelation.objects.filter(supermarket=obj_1).values_list('category_id', flat=True)) == [target.id]
