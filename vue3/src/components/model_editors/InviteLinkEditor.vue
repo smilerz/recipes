@@ -65,7 +65,8 @@ function initializeEditor(){
         setupState(props.item, props.itemId, {
             newItemFunction: () => {
                 editingObj.value.validUntil = DateTime.now().plus({month: 1}).toJSDate()
-                editingObj.value.group = groups.value[0]
+                // the least privileged role, whatever order the server lists them in
+                editingObj.value.group = groups.value.find(g => g.name === 'guest') ?? groups.value[0]
             },
             itemDefaults: props.itemDefaults
         })
