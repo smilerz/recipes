@@ -486,7 +486,10 @@ class TreeMixin(MergeMixin, FuzzyFilterMixin):
                 if root == 0:
                     self.queryset = self.model.get_root_nodes()
                 else:
-                    self.queryset = self.model.objects.get(id=root).get_children()
+                    try:
+                        self.queryset = self.model.objects.get(id=root).get_children()
+                    except self.model.DoesNotExist:
+                        self.queryset = self.model.objects.none()
         elif tree:
             if tree.isnumeric():
                 try:
