@@ -903,7 +903,12 @@ class Food(ExportModelOperationsMixin('food'), TreeModel, PermissionModelMixin):
         # reassign inventory lots before delete — InventoryEntry.food is CASCADE, so the source's
         # lots would otherwise be silently deleted on merge (e.g. Open Data import dedup)
         InventoryEntry.objects.filter(food=self).update(food=target)
-        # carry the pantry fields over when the target has none, so a merge never drops them
+        self.carry_pantry_fields_to(target)
+        self.delete()
+        return target
+
+    def carry_pantry_fields_to(self, target):
+        """carry the pantry fields over when the target has none, so a merge never drops them"""
         target_dirty = False
         for field in ('shelf_life_days', 'shopping_amount', 'preferred_unit_id', 'preferred_shopping_unit_id'):
             if getattr(target, field) is None and getattr(self, field) is not None:
@@ -911,8 +916,6 @@ class Food(ExportModelOperationsMixin('food'), TreeModel, PermissionModelMixin):
                 target_dirty = True
         if target_dirty:
             target.save()
-        self.delete()
-        return target
 
     # MP_Tree move uses raw SQL to execute move, override behavior to force a save triggering post_save signal
     def move(self, *args, **kwargs):
