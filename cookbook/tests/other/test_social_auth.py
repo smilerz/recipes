@@ -242,6 +242,57 @@ def test_adapter_no_resolver_match(adapter):
     assert adapter.is_open_for_signup(request) is True
 
 
+# ---------------------- HEADLESS SIGNUP (the /_allauth/ API the app signs up through) -----------------------
+
+HEADLESS_SIGNUP_URLS = ['/_allauth/browser/v1/auth/signup', '/_allauth/app/v1/auth/signup']
+
+
+def _headless_signup(client, username, url=HEADLESS_SIGNUP_URLS[0]):
+    return client.post(url, {'username': username, 'email': f'{username}@example.com', 'email2': f'{username}@example.com', 'password': 'Zq7!hunter-two-9'}, content_type='application/json')
+
+
+@pytest.mark.parametrize('url', HEADLESS_SIGNUP_URLS)
+@override_settings(ENABLE_SIGNUP=False)
+def test_headless_signup_is_refused_when_signup_is_disabled(client, url):
+    response = _headless_signup(client, 'sneaky', url)
+
+    assert response.status_code == 403
+    assert not User.objects.filter(username='sneaky').exists()
+
+
+@pytest.mark.parametrize('url', HEADLESS_SIGNUP_URLS)
+@override_settings(ENABLE_SIGNUP=True)
+def test_headless_signup_works_when_signup_is_enabled(client, url):
+    response = _headless_signup(client, 'welcome', url)
+
+    assert response.status_code in (200, 401)  # 401 when the new account still has to confirm its email
+    assert User.objects.filter(username='welcome').exists()
+
+
+@override_settings(ENABLE_SIGNUP=False)
+def test_headless_signup_works_with_a_valid_invite_token(client, invite_link):
+    session = client.session
+    session['signup_token'] = str(invite_link.uuid)
+    session.save()
+
+    response = _headless_signup(client, 'invited')
+
+    assert response.status_code in (200, 401)
+    assert User.objects.filter(username='invited').exists()
+
+
+@pytest.mark.parametrize('view_name', ['headless:browser:account:signup', 'headless:app:account:signup', 'headless:browser:mfa:signup_webauthn', 'headless:app:mfa:signup_webauthn'])
+@override_settings(ENABLE_SIGNUP=False)
+def test_adapter_blocks_every_headless_signup_view_when_signup_is_disabled(adapter, view_name):
+    assert adapter.is_open_for_signup(_make_request(view_name)) is False
+
+
+@pytest.mark.parametrize('view_name', ['headless:browser:account:login', 'headless:browser:socialaccount:provider_signup'])
+@override_settings(ENABLE_SIGNUP=False)
+def test_adapter_leaves_the_other_headless_views_alone(adapter, view_name):
+    assert adapter.is_open_for_signup(_make_request(view_name)) is True
+
+
 # ---------------------- INVITE LINK VIEW TESTS -----------------------
 
 

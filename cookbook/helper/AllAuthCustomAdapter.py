@@ -27,8 +27,8 @@ class AllAuthCustomAdapter(DefaultAccountAdapter):
         if view_name == 'socialaccount_signup':
             return len(settings.SOCIAL_PROVIDERS) > 0
 
-        # Local signup form: require ENABLE_SIGNUP or a valid invite token
-        if view_name == 'account_signup':
+        # Local signup, on the page or through the headless API the app uses: require ENABLE_SIGNUP or a valid invite token
+        if view_name == 'account_signup' or (view_name.startswith('headless:') and view_name.rsplit(':', 1)[-1] in ('signup', 'signup_webauthn')):
             signup_token = False
             with scopes_disabled():
                 if 'signup_token' in request.session and InviteLink.objects.filter(
