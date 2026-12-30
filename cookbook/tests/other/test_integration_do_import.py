@@ -21,6 +21,9 @@ class _Stub(Integration):
         name = file if isinstance(file, str) else file.read().decode().strip()
         if name == 'boom':
             raise ValueError('cannot read this one')
+        if name == 'half':  # fails after the recipe was already created, like an importer that stops at its steps
+            Recipe.objects.create(name=name, created_by=self.request.user, space=self.request.space)
+            raise ValueError('cannot read the steps of this one')
         return Recipe.objects.create(name=name, created_by=self.request.user, space=self.request.space)
 
 
@@ -135,3 +138,17 @@ def test_a_zip_extension_on_a_file_that_is_no_zip_is_explained(run):
 
     assert 'expected a .zip file' in log.msg
     assert log.running is False
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('files', [
+    lambda: [{'name': 'recipes.json', 'file': io.BytesIO(b'soup\nhalf\nbread')}],
+    lambda: [{'name': 'export.zip', 'file': _zip(a='soup', b='half', c='bread')}],
+], ids=['text file', 'zip'])
+def test_a_recipe_that_fails_after_it_was_created_leaves_nothing_behind(run, files):
+    log, integration = run(files())
+
+    assert (log.total_recipes, log.imported_recipes) == (3, 2)
+    assert _recipe_names(integration) == ['bread', 'soup']
+    with scopes_disabled():
+        assert not Recipe.objects.filter(name='half').exists()
