@@ -95,12 +95,22 @@ describe('MealPlanView', () => {
         const entry = makeMealPlan({id: 31, shopping: true, recipe: makeRecipeOverview({id: 7})})
         useMealPlanStore().plans.set(31, entry)
         const createObject = vi.spyOn(useMealPlanStore(), 'createObject').mockResolvedValue(undefined as any)
+        const updateObject = vi.spyOn(useMealPlanStore(), 'updateObject').mockResolvedValue(undefined as any)
+        const originalFrom = entry.fromDate.getTime()
         ;(wrapper.vm as any).currentlyDraggedMealplan = {originalItem: {mealPlan: entry}}
 
         ;(wrapper.vm as any).dropCalendarItemOnDate(undefined, DateTime.now().plus({days: 3}).toJSDate(), {ctrlKey: true})
 
         expect(createObject).toHaveBeenCalledTimes(1)
         expect((createObject.mock.calls[0][0] as any).addshopping).toBeUndefined()
+        // a copy on the day it was dropped on, at the entry's own time; the entry itself stays where it was
+        const copy = createObject.mock.calls[0][0] as any
+        const target = DateTime.now().plus({days: 3})
+        expect(DateTime.fromJSDate(copy.fromDate).toISODate()).toBe(target.toISODate())
+        expect(DateTime.fromJSDate(copy.fromDate).toFormat('HH:mm:ss')).toBe(DateTime.fromMillis(originalFrom).toFormat('HH:mm:ss'))
+        expect(copy.recipe.id).toBe(7)
+        expect(entry.fromDate.getTime()).toBe(originalFrom)
+        expect(updateObject).not.toHaveBeenCalled()
     })
 
     it('shows the day list on a phone by default', async () => {
@@ -134,9 +144,14 @@ describe('MealPlanView', () => {
     })
 
     it('leaves loading to the day list, which loads the days it shows', async () => {
-        mountView()
+        const w = mountView()
         await flushPromises()
         expect(apiMock.apiMealPlanList).not.toHaveBeenCalled()
+
+        // the calendar does not load for itself, so the view does when it takes over
+        await w.find('[data-test="mealplan-view-calendar"]').trigger('click')
+        await flushPromises()
+        expect(apiMock.apiMealPlanList).toHaveBeenCalled()
     })
 
     it('switches from the list to the calendar with the toggle, and remembers it', async () => {

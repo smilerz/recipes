@@ -37,6 +37,9 @@ describe('HorizontalScrollRow', () => {
         expect(wrapper.findAll('.item')).toHaveLength(2)
         expect(wrapper.get('.horizontal-scroll-row__scroller').classes()).toContain('my-row')
         expect(wrapper.get('.horizontal-scroll-row__scroller').attributes('role')).toBe('toolbar')
+        // not on the outer element as well, which only carries the fades
+        expect(wrapper.classes()).not.toContain('my-row')
+        expect(wrapper.attributes('role')).toBeUndefined()
     })
 
     it('has no fade when everything fits', async () => {

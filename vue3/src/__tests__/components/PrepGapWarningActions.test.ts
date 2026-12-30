@@ -11,6 +11,7 @@ import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeFood, makeMealPlan, makeRecipeOverview} from '@/__tests__/factories'
 import PrepGapWarning from '@/components/display/PrepGapWarning.vue'
 import {useMealPlanStore} from '@/stores/MealPlanStore'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 const quickAdd = vi.fn()
 const addError = vi.fn()
@@ -43,14 +44,15 @@ describe('PrepGapWarning actions on the Missing line', () => {
     })
     afterEach(() => wrapper?.unmount())
 
-    function mountWarning(props: Record<string, unknown>) {
+    function mountWarning(props: Record<string, unknown>, {realMenu = false, attach = false} = {}) {
         const i18n = createI18n({
             legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false,
             messages: {en: {PrepNotPlanned: 'Not planned: {names}', MissingFoods: 'Missing: {names}', Add_to_Shopping: 'Add to Shopping', Add_to_Plan: 'Add to Plan', Add_to_Pantry: 'Add to Pantry', OnShoppingList: 'On the shopping list'}},
         })
         wrapper = mount(PrepGapWarning, {
             props,
-            global: {plugins: [i18n, pinia], stubs: {VMenu: {template: '<div class="menu-stub"><slot /></div>'}, AddToShoppingDialog: ShoppingStub, InventoryQuickAddDialog: InventoryStub}},
+            ...(realMenu || attach ? {attachTo: document.body} : {}),
+            global: {plugins: [i18n, pinia], stubs: {...(realMenu ? {} : {VMenu: {template: '<div class="menu-stub"><slot /></div>'}}), AddToShoppingDialog: ShoppingStub, InventoryQuickAddDialog: InventoryStub}},
         })
         return wrapper
     }
@@ -137,6 +139,7 @@ describe('PrepGapWarning actions on the Missing line', () => {
         const onRowClick = vi.fn()
         const w = mountWarning(missing)
         w.element.parentElement?.addEventListener('click', onRowClick)
+        w.element.addEventListener('click', onRowClick)  // the row: the template's comment makes w.element what holds the button
 
         await w.find('[data-test="missing-shop"]').trigger('click')
 
@@ -223,12 +226,19 @@ describe('PrepGapWarning actions on the Missing line', () => {
             expect(w.find('[data-test="prep-shop"]').attributes('aria-label')).toBe('Add to Shopping')
             expect(w.find('[data-test="prep-have"]').attributes('aria-label')).toBe('Add to Pantry')
             expect(w.find('[data-test="prep-plan"]').attributes('aria-label')).toBe('Add to Plan')
+            for (const name of ['shop', 'have', 'plan']) {
+                const button = w.get(`[data-test="prep-${name}"]`)
+                expect(button.attributes('title')).toBe(button.attributes('aria-label'))
+            }
+            expect(w.get('[data-test="prep-gap-line"]').findAll('button').map(b => b.attributes('data-test'))).toEqual(['prep-shop', 'prep-have', 'prep-plan'])
         })
 
         it('words the jar on the Missing line the same way', () => {
             const w = mountWarning({missing: ['Anchovy'], missingIds: [11], plan: dish})
 
             expect(w.find('[data-test="missing-have"]').attributes('aria-label')).toBe('Add to Pantry')
+            expect(w.find('[data-test="missing-have"]').attributes('title')).toBe('Add to Pantry')
+            expect(w.find('[data-test="missing-shop"]').attributes('aria-label')).toBe('Add to Shopping')
         })
 
         it('plans with the meal plan icon, so the plus is not mistaken for adding something else', () => {
@@ -243,11 +253,61 @@ describe('PrepGapWarning actions on the Missing line', () => {
             const onRowClick = vi.fn()
             const w = mountWarning(unplanned)
             w.element.parentElement?.addEventListener('click', onRowClick)
+            w.element.addEventListener('click', onRowClick)  // the row: the template's comment makes w.element what holds the button
 
             await w.find('[data-test="prep-have"]').trigger('click')
 
             expect(onRowClick).not.toHaveBeenCalled()
         })
+    })
+
+    it('lays a see-through scrim under the open warning, which takes the outside click', async () => {
+        const w = mountWarning({names: ['Simple syrup']}, {realMenu: true})
+
+        await flushPromises()  // the menu finds the button it belongs to after the mount
+        await w.get('button').trigger('click')
+        await new Promise(resolve => setTimeout(resolve, 0))
+        await flushPromises()
+
+        const scrim = document.body.querySelector('.v-overlay--active .v-overlay__scrim') as HTMLElement
+        expect(scrim).not.toBeNull()
+        expect(scrim.classList.contains('bg-transparent')).toBe(true)
+    })
+
+    it.each([['click', 'click'], ['Enter', 'keydown.enter']])('keeps %s on the warning itself away from the row around it', async (_name, event) => {
+        const w = mountWarning({names: ['Simple syrup']}, {attach: true})
+        const reached = vi.fn()
+        const button = w.get('button')
+        button.element.parentElement!.addEventListener(event.split('.')[0]!, reached)
+
+        await button.trigger(event)
+
+        expect(reached).not.toHaveBeenCalled()
+    })
+
+    it.each([
+        ['missing-have', {missing: ['Anchovy'], missingIds: [11], plan: dish}],
+        ['prep-have', {names: ['Simple syrup'], subs: [{id: 21, name: 'Simple syrup'}], plan: dish}],
+    ])('holds %s while the pantry dialog is open, and reports a failure', async (button, props) => {
+        apiMock.apiFoodList.mockResolvedValue({results: [makeFood({id: 121, name: 'Simple syrup'})]})
+        let fail: (err: Error) => void = () => {}
+        quickAdd.mockImplementation(() => new Promise((_resolve, reject) => { fail = reject }))
+        const w = mountWarning(props)
+        const pressed = () => w.get(`[data-test="${button}"]`)
+
+        await pressed().trigger('click')
+        await flushPromises()
+        expect(pressed().attributes('disabled')).toBeDefined()
+        expect(pressed().classes()).toContain('v-btn--loading')
+
+        const failure = new Error('offline')
+        fail(failure)
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.CREATE_ERROR, failure)
+        expect(pressed().attributes('disabled')).toBeUndefined()
+        expect(pressed().classes()).not.toContain('v-btn--loading')
+        expect(refresh).not.toHaveBeenCalled()
     })
 
     it('closes with a click outside without that click reaching what is under it (an invisible scrim)', () => {

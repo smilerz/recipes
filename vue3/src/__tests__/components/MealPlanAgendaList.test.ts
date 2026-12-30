@@ -27,7 +27,7 @@ import {SWIPE_END_DELAY} from '@/composables/useScrollChrome'
 
 const at = (iso: string) => DateTime.fromISO(iso).toJSDate()
 
-function mountList() {
+function mountList({realImage = false, errorHandler}: {realImage?: boolean, errorHandler?: (err: unknown) => void} = {}) {
     const pinia = createPinia()
     setActivePinia(pinia)
     const i18n = createI18n({
@@ -40,13 +40,14 @@ function mountList() {
     return mount(MealPlanAgendaList, {
         attachTo: document.body,
         global: {
+            ...(errorHandler ? {config: {errorHandler}} : {}),
             plugins: [pinia, i18n],
             // the picker itself is Vuetify's; here it only has to hand over a chosen date
             // the menu's content is teleported and only rendered while open; render it in place so its Today button can be reached
             stubs: {
                 VMenu: {name: 'VMenu', props: ['modelValue'], emits: ['update:modelValue'], template: '<div class="menu-stub" :data-open="String(modelValue)"><slot /></div>'},
                 // the real one needs a crop component and image; the list only decides where it goes, how big it is and that tapping it is not a lightbox
-                RecipeImage: {props: {recipe: Object, width: String, height: String, rounded: String, disableLightbox: Boolean}, template: '<div class="stub-recipe-image" :data-recipe="recipe?.id" :data-width="width" :data-height="height" :data-lightbox-disabled="String(disableLightbox)"/>'},
+                ...(realImage ? {} : {RecipeImage: {props: {recipe: Object, width: String, height: String, rounded: String, disableLightbox: Boolean}, template: '<div class="stub-recipe-image" :data-recipe="recipe?.id" :data-width="width" :data-height="height" :data-lightbox-disabled="String(disableLightbox)"/>'}}),
                 VDatePicker: {name: 'VDatePicker', props: ['modelValue'], emits: ['update:modelValue'], template: '<div class="date-picker-stub" />'},
             },
         },
@@ -94,6 +95,7 @@ describe('MealPlanAgendaList', () => {
         await flushPromises()
         const calls = (Element.prototype.scrollIntoView as any).mock.instances
         expect(calls.at(-1)).toBe(days(w)[0].element)
+        expect(Element.prototype.scrollIntoView).toHaveBeenLastCalledWith({block: 'start'})
     })
 
     it('puts Load previous before the first day and Load more after the last', async () => {
@@ -102,6 +104,8 @@ describe('MealPlanAgendaList', () => {
         const html = w.html()
         expect(html.indexOf('agenda-load-previous')).toBeLessThan(html.indexOf('agenda-day'))
         expect(html.lastIndexOf('agenda-load-more')).toBeGreaterThan(html.lastIndexOf('agenda-day'))
+        const content = w.get('.agenda-content').element
+        expect(Array.from(content.children).map(c => c.getAttribute('data-test'))).toEqual(['agenda-load-previous', 'agenda-day', 'agenda-day', 'agenda-day', 'agenda-load-more'])
     })
 
     it('Load more adds 7 days after the last and loads just those', async () => {
@@ -146,7 +150,8 @@ describe('MealPlanAgendaList', () => {
     })
 
     it('does not fail when the list is closed while the earlier days are still loading', async () => {
-        const w = mountList()
+        const errorHandler = vi.fn()
+        const w = mountList({errorHandler})
         await flushPromises()
         let finish: (page: unknown) => void = () => {}
         apiMock.apiMealPlanList.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
@@ -164,6 +169,8 @@ describe('MealPlanAgendaList', () => {
         }
 
         expect(unhandled).toEqual([])
+        // what a click handler throws after the await goes to the app's error handler, not to the process
+        expect(errorHandler).not.toHaveBeenCalled()
     })
 
     it('keeps the reader in place when earlier days are added above', async () => {
@@ -344,6 +351,8 @@ describe('MealPlanAgendaList', () => {
 
             expect(photo.attributes('data-width')).toBe(photo.attributes('data-height'))
             expect(photo.attributes('data-width')).toBeTruthy()
+            expect(photo.attributes('data-width')).toBe('56px')
+            expect(photo.attributes('data-height')).toBe('56px')
         })
 
         it('is not a lightbox, so tapping it opens the entry like the rest of the row', async () => {
@@ -353,6 +362,19 @@ describe('MealPlanAgendaList', () => {
 
             expect(entry.find('[data-test="agenda-entry-photo"]').attributes('data-lightbox-disabled')).toBe('true')
             await entry.find('[data-test="agenda-entry-photo"]').trigger('click')
+            expect(w.emitted('edit')).toHaveLength(1)
+        })
+
+        // the real image: one that could be enlarged is a button of its own with a lightbox behind it
+        it('has no lightbox of its own on a real photo, and a tap on it opens the entry', async () => {
+            const w = mountList({realImage: true})
+            await flushPromises()
+            const entry = await addEntry(w, {recipe: makeRecipeOverview({id: 7, name: 'Cider Margarita', image: '/media/margarita.jpg'})})
+            const photo = entry.get('[data-test="agenda-entry-photo"]')
+
+            expect(photo.attributes('role')).toBeUndefined()
+            expect(w.findComponent({name: 'ImageLightbox'}).exists()).toBe(false)
+            await photo.trigger('click')
             expect(w.emitted('edit')).toHaveLength(1)
         })
 
@@ -420,6 +442,8 @@ describe('MealPlanAgendaList', () => {
         const day = days(w)[0]
         expect(day.findAll('[data-test="agenda-entry"]')).toHaveLength(0)
         expect(day.text()).not.toMatch(/nothing|empty|no entries|planned/i)
+        expect(Array.from((day.element as Element).children).map(c => c.tagName)).toEqual(['HEADER'])
+        expect(day.text()).toBe(day.get('header').text())
     })
 
     it('reports the date when the add button of a day is tapped', async () => {

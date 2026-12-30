@@ -46,6 +46,7 @@ vi.mock('@vueuse/router', () => ({
 }))
 
 import MealPlanEditor from '@/components/model_editors/MealPlanEditor.vue'
+import ModelEditorBase from '@/components/model_editors/ModelEditorBase.vue'
 
 function mountEditor(item: any) {
     const pinia = createPinia()
@@ -62,7 +63,7 @@ function mountEditor(item: any) {
                     emits: ['save'],
                 },
                 ModelSelect: {template: '<div class="stub-model-select"/>'},
-                RecipeCard: {props: {showOpenButton: Boolean, linkTarget: String}, template: '<div class="stub-recipe-card" :data-open-button="String(showOpenButton)" :data-target="linkTarget"/>'},
+                RecipeCard: {props: {recipe: Object, servings: Number, showOpenButton: Boolean, linkTarget: String}, template: '<div class="stub-recipe-card" :data-open-button="String(showOpenButton)" :data-target="linkTarget"/>'},
                 ClosableHelpAlert: {template: '<div class="stub-help-alert"/>'},
                 RecipeShoppingPreview: {
                     props: {madeRecipeIds: Array, lockedRecipeIds: Array, prepServings: Object, prepEntryFor: Function}, emits: ['make', 'update:servings', 'update:dirty'],
@@ -99,13 +100,19 @@ describe('MealPlanEditor', () => {
 
     // the card itself is the link, so a separate book button beside the name is redundant
     it('shows the recipe card, which opens the recipe in a new tab, without a separate book button', async () => {
-        const w = mountEditor(makeMealPlan({recipe: makeRecipeOverview({id: 7})}))
+        // planned servings unlike the recipe's own, so it shows which of the two the card gets
+        const w = mountEditor(makeMealPlan({servings: 6, recipe: makeRecipeOverview({id: 7, servings: 4})}))
         await flushPromises()
 
         const card = w.find('.stub-recipe-card')
         expect(card.exists()).toBe(true)
         expect(card.attributes('data-open-button')).toBe('false')
         expect(card.attributes('data-target')).toBe('_blank')
+        // of the dish's recipe, at the servings planned
+        const props = (w.findComponent('.stub-recipe-card') as any).props()
+        expect(props.recipe.id).toBe(7)
+        expect(props.servings).toBe((w.vm as any).editingObj.servings)
+        expect(props.servings).toBe(6)
     })
 
     it('clearing the date (empty array, not null) does not corrupt fromDate and warns instead of crashing (#21)', async () => {
@@ -121,6 +128,8 @@ describe('MealPlanEditor', () => {
         await flushPromises()
 
         expect((w.vm as any).editingObj.fromDate, 'fromDate must not become undefined').toBeInstanceOf(Date)
+        expect((w.vm as any).editingObj.fromDate.toDateString()).toBe(new Date(2026, 4, 11).toDateString())
+        expect((w.vm as any).editingObj.toDate.toDateString()).toBe(new Date(2026, 4, 11).toDateString())
 
         const messageStore = useMessageStore()
         expect(messageStore.messages.some(m => m.msg.text === 'Missing Date'), 'should warn instead of silently corrupting the date').toBe(true)
@@ -144,6 +153,7 @@ describe('MealPlanEditor', () => {
         expect((apiMock as any).apiMealPlanUpdate).toHaveBeenCalled()
         const sentFromDate = ((apiMock as any).apiMealPlanUpdate as any).mock.calls[0][0].mealPlan.fromDate
         expect(sentFromDate).toBeInstanceOf(Date)
+        expect(sentFromDate.toDateString()).toBe(new Date(2026, 4, 11).toDateString())
 
         w.unmount()
     })
@@ -194,6 +204,9 @@ describe('MealPlanEditor', () => {
         await flushPromises()
 
         expect((w.vm as any).tab).toBe('plan')
+        // the tab is there for the list it has, not because of the tick
+        expect((w.vm as any).shoppingTabAvailable).toBe(false)
+        expect(w.findAll('.v-tab').map(t => t.text())).toEqual(['Meal_Plan', 'Shopping_list'])
 
         w.unmount()
     })
@@ -237,6 +250,8 @@ describe('MealPlanEditor', () => {
         await flushPromises()
 
         expect(w.find('.stub-help-alert').exists()).toBe(false)
+        expect(w.find('textarea').exists()).toBe(true)
+        expect(w.find('.v-alert').exists()).toBe(false)
 
         w.unmount()
     })
@@ -250,6 +265,8 @@ describe('MealPlanEditor', () => {
 
         const tabContent = w.find('.stub-recipe-shopping-preview').element.parentElement!
         expect(tabContent.querySelector('.stub-help-alert')).toBeNull()
+        expect(tabContent.querySelector('.v-alert')).toBeNull()
+        expect(tabContent.children).toHaveLength(1)  // the preview and nothing beside it
 
         w.unmount()
     })
@@ -802,6 +819,82 @@ describe('MealPlanEditor reads every shopping entry of the plan', () => {
         await flushPromises()
 
         expect((w.vm as any).shoppingEntries).toHaveLength(250)
+        w.unmount()
+    })
+})
+
+describe('MealPlanEditor meal type time', () => {
+    const supper = {id: 3, name: 'Supper', order: 1, time: '19:30:00'} as any
+    const clock = (date: Date) => [date.getHours(), date.getMinutes()]
+
+    it.each([
+        ['a new plan', null],
+        ['an existing plan', makeMealPlan({id: 8, fromDate: new Date(2026, 4, 11, 14, 45), toDate: new Date(2026, 4, 12, 14, 45)})],
+    ])('moves %s to the time of the meal type that is chosen', async (_name, item) => {
+        const w = mountEditor(item)
+        await flushPromises()
+
+        ;(w.vm as any).editingObj.mealType = supper
+        await flushPromises()
+
+        expect((w.vm as any).mealPlanTime).toBe('19:30')
+        expect(clock((w.vm as any).editingObj.fromDate)).toEqual([19, 30])
+        expect(clock((w.vm as any).editingObj.toDate)).toEqual([19, 30])
+        w.unmount()
+    })
+})
+
+// the base draws the buttons; what they do is what the editor hands it
+describe('MealPlanEditor wiring to ModelEditorBase', () => {
+    beforeEach(() => {
+        resetApiMock()
+        prepCommit.mockReset().mockResolvedValue([])
+        prepMade = []
+        prepPlanned = []
+        prepPending = {}
+    })
+
+    async function mounted() {
+        ;(apiMock as any).apiMealPlanUpdate = vi.fn().mockImplementation(async ({mealPlan}: any) => mealPlan)
+        ;(apiMock as any).apiMealPlanDestroy = vi.fn().mockResolvedValue({})
+        const w = mountEditor(makeMealPlan({id: 8}))
+        await flushPromises()
+        useMealPlanStore().plans.set(8, makeMealPlan({id: 8}))
+        return {w, base: w.findComponent(ModelEditorBase)}
+    }
+
+    it('saves when the base asks to', async () => {
+        const {w, base} = await mounted()
+
+        base.vm.$emit('save')
+        await flushPromises()
+
+        expect((apiMock as any).apiMealPlanUpdate).toHaveBeenCalledWith(expect.objectContaining({id: 8}))
+        expect((apiMock as any).apiMealPlanDestroy).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('deletes the plan, and takes it off the calendar, when the base asks to', async () => {
+        const {w, base} = await mounted()
+
+        base.vm.$emit('delete')
+        await flushPromises()
+
+        expect((apiMock as any).apiMealPlanDestroy).toHaveBeenCalledWith({id: 8})
+        expect(useMealPlanStore().plans.has(8)).toBe(false)
+        expect(w.emitted('delete')).toHaveLength(1)
+        expect((apiMock as any).apiMealPlanUpdate).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('tells its parent to close when the base asks to', async () => {
+        const {w, base} = await mounted()
+
+        base.vm.$emit('close')
+
+        expect(w.emitted('close')).toHaveLength(1)
+        expect(w.emitted('delete')).toBeUndefined()
+        expect((apiMock as any).apiMealPlanUpdate).not.toHaveBeenCalled()
         w.unmount()
     })
 })

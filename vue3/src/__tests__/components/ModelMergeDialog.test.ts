@@ -27,6 +27,7 @@ import ModelMergeDialog from '@/components/dialogs/ModelMergeDialog.vue'
 
 describe('ModelMergeDialog', () => {
     beforeEach(() => {
+        document.body.innerHTML = ''
         resetApiMock()
         apiMock.apiAutomationCreate = vi.fn().mockResolvedValue({})
     })
@@ -94,5 +95,32 @@ describe('ModelMergeDialog', () => {
 
         const rows = [...document.body.querySelectorAll('.v-list-item')].map(row => row.textContent?.trim())
         expect(rows).toEqual(['Butter', 'Margarine', '', '?'])
+        expect([...document.body.querySelectorAll('.v-list-item input[type="checkbox"]')].map(box => [box.getAttribute('aria-label')?.trim(), (box as HTMLInputElement).checked]))
+            .toEqual([['Butter', true], ['Margarine', true]])
+
+        wrapper.findComponent({name: 'ModelSelect'}).vm.$emit('update:modelValue', {id: 9, name: 'Ghee'})
+        await flushPromises()
+        expect([...document.body.querySelectorAll('.v-list-item')].at(-1)!.textContent?.trim()).toBe('Ghee')
+    })
+
+    it('merges each source into the target and marks only the one that failed', async () => {
+        const merge = vi.fn().mockRejectedValueOnce(new Error('in use')).mockResolvedValue({})
+        ;(apiMock as any).apiFoodMergeUpdate = merge
+        const wrapper = mountDialog([makeFood({id: 1, name: 'Butter'}), makeFood({id: 2, name: 'Margarine'})])
+        await openDialog(wrapper)
+        wrapper.findComponent({name: 'ModelSelect'}).vm.$emit('update:modelValue', {id: 9, name: 'Ghee'})
+        await flushPromises()
+
+        ;[...document.body.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Merge (2)')!.click()
+        await flushPromises()
+
+        expect(merge.mock.calls.map(c => [c[0].id, c[0].target])).toEqual([[1, 9], [2, 9]])
+        const [butter, margarine] = [...document.body.querySelectorAll('.v-list-item')]
+        expect(butter!.querySelector('.fa-xmark')).not.toBeNull()
+        expect(butter!.querySelector('.fa-check')).toBeNull()
+        expect(margarine!.querySelector('.fa-check')).not.toBeNull()
+        expect(margarine!.querySelector('.fa-xmark')).toBeNull()
+        expect(wrapper.emitted('change')).toHaveLength(1)
+        wrapper.unmount()
     })
 })

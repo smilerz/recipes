@@ -53,6 +53,7 @@ describe('MealPlanCalendarItem', () => {
         const w = mountItem(makeMealPlan({id: 4, shopping: true, recipe: makeRecipeOverview({id: 7, name: 'Daiquiri'})}), ['Simple syrup'])
 
         const corner = w.find('.calendar-corner-right')
+        expect(Array.from(corner.element.children).map(c => c.getAttribute('data-test'))).toEqual(['calendar-prep-gap', 'calendar-cart', 'calendar-entry-recipe'])
         expect(corner.find('[data-test="calendar-prep-gap"]').exists()).toBe(true)
         const html = corner.html()
         expect(html.indexOf('calendar-prep-gap')).toBeLessThan(html.indexOf('calendar-cart'))
@@ -64,6 +65,7 @@ describe('MealPlanCalendarItem', () => {
         const w = mountItem(makeMealPlan({id: 4, shopping: true, recipe: makeRecipeOverview({id: 7, name: 'Daiquiri'})}), ['Simple syrup'], false)
 
         expect(w.find('.title-wrap').classes()).toContain('title-wrap-compact-all')
+        expect(w.find('.title-wrap').classes().filter(c => c.startsWith('title-wrap-compact'))).toEqual(['title-wrap-compact-all'])
     })
 
     it('shows no warning when everything is planned', () => {
@@ -125,6 +127,17 @@ describe('MealPlanCalendarItem', () => {
 
             expect(w.find('.calendar-corner-right [data-test="calendar-cart"]').exists()).toBe(true)
             expect(w.find('.title-wrap').classes()).toContain('title-wrap-compact-both')
+            expect(w.find('.title-wrap').classes().filter(c => c.startsWith('title-wrap-compact'))).toEqual(['title-wrap-compact-both'])
+        })
+
+        it.each([
+            ['a one-row card with only the book leaves room for one', planned(), false, ['title-wrap-compact']],
+            ['a card with a bottom row leaves none', planned({shopping: true}), true, []],
+            ['a one-row card without a recipe leaves none', makeMealPlan({id: 4, shopping: true, recipe: undefined, title: 'Leftovers'}), false, []],
+        ])('%s', (_name, plan, detailed, expected) => {
+            const w = mountItem(plan, undefined, detailed)
+
+            expect(w.find('.title-wrap').classes().filter(c => c.startsWith('title-wrap-compact'))).toEqual(expected)
         })
 
         it('has no cart when the entry has no shopping list', () => {

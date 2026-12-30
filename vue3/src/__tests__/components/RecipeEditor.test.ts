@@ -307,3 +307,50 @@ describe('RecipeEditor - the order of the steps', () => {
     })
 })
 
+
+// the base draws the buttons; what they do is what the editor hands it
+describe('RecipeEditor wiring to ModelEditorBase', () => {
+    async function mounted() {
+        resetApiMock()
+        ;(apiMock as any).apiFoodList = vi.fn().mockResolvedValue({results: []})
+        ;(apiMock as any).apiRecipeUpdate = vi.fn().mockImplementation(async ({recipe}: any) => recipe)
+        ;(apiMock as any).apiRecipeDestroy = vi.fn().mockResolvedValue({})
+        const w = mountEditor(makeRecipe({id: 5, name: 'Sourdough Bread'}))
+        await flushPromises()
+        return {w, base: w.findComponent(ModelEditorBase)}
+    }
+
+    it('saves when the base asks to', async () => {
+        const {w, base} = await mounted()
+
+        base.vm.$emit('save')
+        await flushPromises()
+
+        expect((apiMock as any).apiRecipeUpdate).toHaveBeenCalledWith(expect.objectContaining({id: 5}))
+        expect((apiMock as any).apiRecipeDestroy).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('deletes when the base asks to', async () => {
+        const {w, base} = await mounted()
+
+        base.vm.$emit('delete')
+        await flushPromises()
+
+        expect((apiMock as any).apiRecipeDestroy).toHaveBeenCalledWith({id: 5})
+        expect(w.emitted('delete')).toHaveLength(1)
+        expect((apiMock as any).apiRecipeUpdate).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('tells its parent to close when the base asks to', async () => {
+        const {w, base} = await mounted()
+
+        base.vm.$emit('close')
+
+        expect(w.emitted('close')).toHaveLength(1)
+        expect(w.emitted('delete')).toBeUndefined()
+        expect((apiMock as any).apiRecipeUpdate).not.toHaveBeenCalled()
+        w.unmount()
+    })
+})

@@ -12,7 +12,10 @@ import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeMealPlan, makeRecipeOverview} from '@/__tests__/factories'
 import PrepGapWarning from '@/components/display/PrepGapWarning.vue'
 import {useMealPlanStore} from '@/stores/MealPlanStore'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
+const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
+vi.mock('@/stores/MessageStore', async (imp) => ({...(await imp<any>()), useMessageStore: () => ({addError})}))
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
 
 // stands in for the editor dialog: open through v-model, says what it was opened with, and can be saved or dismissed
@@ -36,6 +39,7 @@ describe('PrepGapWarning plus on the Not planned line', () => {
 
     beforeEach(() => {
         resetApiMock()
+        addError.mockReset()
         pinia = createPinia()
         setActivePinia(pinia)
         refresh = vi.fn().mockResolvedValue(undefined)
@@ -70,6 +74,12 @@ describe('PrepGapWarning plus on the Not planned line', () => {
         const w = mountWarning(unplanned)
 
         expect(w.find('[data-test="prep-plan"]').exists()).toBe(true)
+
+        // one plus for the line, however many sub-recipes it names, and on that line rather than the Missing one
+        wrapper!.unmount()
+        const both = mountWarning({...unplanned, missing: ['Anchovy'], missingIds: [11]})
+        const lines = both.findAll('[data-test="prep-gap-line"]')
+        expect(lines.map(line => line.findAll('[data-test="prep-plan"]').length)).toEqual([1, 0])
     })
 
     it('offers nothing to press when the sub-recipes are only named', () => {
@@ -144,10 +154,60 @@ describe('PrepGapWarning plus on the Not planned line', () => {
         expect(refresh).not.toHaveBeenCalled()
     })
 
+    it('reports a sub-recipe that cannot be fetched, opens no editor and can be pressed again', async () => {
+        const failure = new Error('offline')
+        apiMock.apiRecipeRetrieve = vi.fn().mockRejectedValue(failure)
+        const w = mountWarning(unplanned)
+
+        await w.find('[data-test="prep-plan"]').trigger('click')
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
+        expect(editor(w).exists()).toBe(false)
+        expect(w.get('[data-test="prep-plan"]').attributes('disabled')).toBeUndefined()
+        expect(refresh).not.toHaveBeenCalled()
+    })
+
+    it('still asks again for what was saved before a later sub-recipe could not be fetched', async () => {
+        const w = mountWarning(unplanned)
+        await w.find('[data-test="prep-plan"]').trigger('click')
+        await flushPromises()
+        apiMock.apiRecipeRetrieve = vi.fn().mockRejectedValue(new Error('offline'))
+
+        await save(w, 500)
+
+        expect(editor(w).exists()).toBe(false)
+        expect(refresh).toHaveBeenCalledTimes(1)
+    })
+
+    it('names a dish without a recipe by its title, and takes the sub-recipe\'s servings as they are', async () => {
+        const w = mountWarning({...unplanned, plan: {...dish, recipe: undefined, title: 'Leftovers night'}})
+
+        await w.find('[data-test="prep-plan"]').trigger('click')
+        await flushPromises()
+
+        expect(editor(w).props('itemDefaults')).toMatchObject({note: 'for Leftovers night 12/27', servings: 4})
+    })
+
+    it.each([
+        ['a sub-recipe without servings counts as one', undefined, 4, 0.5],
+        ['a dish recipe without servings is not scaled by', 3, 0, 3],
+        ['the amount is rounded to two places', 1, 3, 0.67],
+    ])('%s', async (_name, subServings, dishRecipeServings, expected) => {
+        apiMock.apiRecipeRetrieve = vi.fn().mockResolvedValue({id: 2, name: 'Simple syrup', servings: subServings})
+        const w = mountWarning({...unplanned, plan: {...dish, recipe: {...dish.recipe, servings: dishRecipeServings}}})
+
+        await w.find('[data-test="prep-plan"]').trigger('click')
+        await flushPromises()
+
+        expect(editor(w).props('itemDefaults').servings).toBe(expected)
+    })
+
     it('does not reach the row around it when pressed', async () => {
         const onRowClick = vi.fn()
         const w = mountWarning(unplanned)
         w.element.parentElement?.addEventListener('click', onRowClick)
+        w.element.addEventListener('click', onRowClick)  // the row: the template's comment makes w.element what holds the button
 
         await w.find('[data-test="prep-plan"]').trigger('click')
         await flushPromises()
