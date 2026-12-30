@@ -159,3 +159,11 @@ def test_filtering_by_a_lot_or_food_of_another_household_finds_nothing(u1_s1, tw
 
     assert get_result_ids(u1_s1.get(reverse(LIST_URL), {'entry_id': theirs.entry_id})) == []
     assert get_result_ids(u1_s1.get(reverse(LIST_URL), {'food_id': theirs.entry.food_id})) == []
+
+
+@pytest.mark.django_db
+def test_a_user_without_a_household_sees_no_bookings(u1_s1, two_households, space_1):
+    with scopes_disabled():
+        UserSpace.objects.filter(user=auth.get_user(u1_s1), space=space_1).update(household=None)
+
+    assert get_result_ids(u1_s1.get(reverse(LIST_URL))) == []
