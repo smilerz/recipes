@@ -53,8 +53,8 @@ def test_import_recipe_image_cross_space(space_1, space_2, u1_s1, u1_s2, recipe)
     """The created RecipeImage lands in the recipe's space, scoped away from
     other spaces."""
     request = type('R', (), {})()
-    request.space = space_1
-    request.user = auth.get_user(u1_s1)
+    request.space = space_2  # the request comes from another space than the recipe
+    request.user = auth.get_user(u1_s2)
 
     integration = Integration.__new__(Integration)
     integration.request = request

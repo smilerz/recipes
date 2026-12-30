@@ -1,6 +1,7 @@
 import json
 from unittest import mock
 
+import pytest
 from django.contrib import auth
 from django.urls import reverse
 from django_scopes import scopes_disabled
@@ -76,6 +77,25 @@ def test_app_export_by_custom_filter_leaves_out_private_recipes_of_other_users(u
 
     assert public.id in ids
     assert secret.id not in ids
+
+
+@pytest.mark.parametrize('mode', ['all', 'listed', 'custom_filter'])
+def test_app_export_leaves_out_recipes_that_are_not_internal(mode, u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        kept = RecipeFactory(space=space_1, created_by=user, internal=True)
+        linked = RecipeFactory(space=space_1, created_by=user, internal=False)
+        cf = CustomFilter.objects.create(name='everything', search='{}', created_by=user, space=space_1)
+    payload = {
+        'all': {'type': 'default', 'all': True},
+        'listed': {'type': 'default', 'recipes': [{'id': kept.id}, {'id': linked.id}]},
+        'custom_filter': {'type': 'default', 'custom_filter': {'id': cf.id, 'name': cf.name, 'search': '{}'}},
+    }[mode]
+
+    ids = _export_ids(u1_s1, payload)
+
+    assert kept.id in ids
+    assert linked.id not in ids
 
 
 def test_related_recipes_endpoint_leaves_out_private_step_recipe_of_other_users(u1_s1, u2_s1, space_1):
