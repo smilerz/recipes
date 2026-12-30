@@ -81,6 +81,7 @@ def test_ldjson_export_produces_valid_schema_structure(space_1, u1_s1):
         with scope(space=space_1):
             el = ExportLog.objects.create(type='LDJSON', created_by=user, space=space_1)
             files = integration.get_files_from_recipes([recipe], el, {})
+        expected_ingredients = sorted(flatten_ingredient(i) for step in recipe.steps.all() for i in step.ingredients.all())
 
     assert len(files) == 1
     filename, content = files[0]
@@ -90,7 +91,8 @@ def test_ldjson_export_produces_valid_schema_structure(space_1, u1_s1):
     assert data['@type'] == 'Recipe'
     assert data['name'] == 'LDJSON Recipe'
     assert data['description'] == 'A test recipe'
-    assert len(data['recipeIngredient']) > 0
+    assert expected_ingredients
+    assert sorted(data['recipeIngredient']) == expected_ingredients
     assert len(data['recipeInstructions']) == 1
     assert data['recipeInstructions'][0]['@type'] == 'HowToStep'
 
