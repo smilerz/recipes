@@ -533,3 +533,25 @@ def test_import_apply_writes_into_the_space_of_the_caller_only(u1_s1, space_1, s
     with scopes_disabled():
         assert Food.objects.filter(space=space_1, name='Carrot').exists()
         assert not Food.objects.filter(space=space_2, name='Carrot').exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('merge_policy', ['skip', 'fill_gaps', 'overwrite'])
+def test_apply_leaves_a_book_of_another_user_with_the_same_name_alone(merge_policy, space_1, u1_s1, u2_s1):
+    owner = auth.get_user(u1_s1)
+    importer = auth.get_user(u2_s1)
+    with scopes_disabled():
+        theirs = RecipeBook.objects.create(space=space_1, name='Baking', description='', created_by=owner)
+        recipe = RecipeFactory(space=space_1, name='Sourdough Bread')
+    export = _envelope(books=[{'name': 'Baking', 'description': 'imported', 'order': 0, 'entries': ['Sourdough Bread']}])
+
+    with scopes_disabled():
+        report = apply_portable_import(export, space_1, merge_policy=merge_policy, user=importer)
+        theirs.refresh_from_db()
+        own = RecipeBook.objects.get(space=space_1, name='Baking', created_by=importer)
+
+        assert theirs.description == ''
+        assert not RecipeBookEntry.objects.filter(book=theirs).exists()
+        assert own.id != theirs.id
+        assert list(RecipeBookEntry.objects.filter(book=own).values_list('recipe_id', flat=True)) == [recipe.id]
+    assert report['books'] == {'created': 1, 'merged': 0}
