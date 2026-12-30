@@ -2936,7 +2936,7 @@ class UnitConversionViewSet(viewsets.ModelViewSet):
         enum=[m[0] for m in PropertyType.CHOICES])
     ]
 ))
-class PropertyTypeViewSet(FuzzyFilterMixin, DeleteRelationMixing):
+class PropertyTypeViewSet(ProtectedDestroyMixin, FuzzyFilterMixin, DeleteRelationMixing):
     queryset = PropertyType.objects
     model = PropertyType
     serializer_class = PropertyTypeSerializer
