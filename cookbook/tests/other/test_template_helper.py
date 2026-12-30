@@ -440,3 +440,13 @@ def test_an_empty_instruction_gives_an_empty_result():
 
 def test_an_ingredient_without_an_amount_counts_as_zero():
     assert IngredientObject(MockIngredient(amount=None, food=APPLE, unit=SLICE)).numeric_amount == 0.0
+
+
+@pytest.mark.parametrize('instruction', ["{{ 'a' * 200000000 }}", "{{ [1, 2] * 200000000 }}"])
+def test_a_template_that_repeats_a_string_or_list_to_a_huge_size_is_refused(instruction):
+    from django.utils.translation import gettext as _
+    assert _render(instruction).startswith(_('Could not parse template code.') + ' Error: Security Error')
+
+
+def test_a_template_that_repeats_a_short_string_still_works():
+    assert _render("{{ 'ab' * 3 }}") == '<p>ababab</p>'
