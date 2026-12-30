@@ -1457,7 +1457,7 @@ class KeywordViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
         ],
     ),
 )
-class UnitViewSet(OrderingMixin, MergeMixin, FuzzyFilterMixin, DeleteRelationMixing):
+class UnitViewSet(ProtectedDestroyMixin, OrderingMixin, MergeMixin, FuzzyFilterMixin, DeleteRelationMixing):
     queryset = Unit.objects
     model = Unit
     serializer_class = UnitSerializer
