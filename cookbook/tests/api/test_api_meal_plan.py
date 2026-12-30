@@ -1202,3 +1202,86 @@ def test_a_meal_plan_can_be_moved_to_another_existing_meal_type(u1_s1, obj_1, sp
     assert r.status_code == 200
     obj_1.refresh_from_db()
     assert obj_1.meal_type_id == other.id
+
+
+def _put_in_households(space, *groups):
+    """Each group is a list of clients that share one household; clients in different groups are in different households."""
+    with scopes_disabled():
+        for index, group in enumerate(groups):
+            household = Household.objects.create(name=f'household {index}', space=space)
+            for client in group:
+                UserSpace.objects.filter(user=auth.get_user(client), space=space).update(household=household)
+        for user_space in UserSpace.objects.filter(space=space):
+            invalidate_household_cache(user_space)
+
+
+def test_a_household_member_can_change_and_delete_the_plan_of_another_member(obj_1, u1_s1, u2_s1, space_1):
+    _put_in_households(space_1, [u1_s1, u2_s1])
+
+    r = u2_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'title': 'by the housemate'}, content_type='application/json')
+
+    assert r.status_code == 200
+    obj_1.refresh_from_db()
+    assert obj_1.title == 'by the housemate'
+    assert u2_s1.delete(reverse(DETAIL_URL, args=[obj_1.id])).status_code == 204
+    with scopes_disabled():
+        assert not MealPlan.objects.filter(pk=obj_1.pk).exists()
+
+
+def test_a_user_of_another_household_cannot_change_or_delete_the_plan(obj_1, u1_s1, u2_s1, space_1):
+    _put_in_households(space_1, [u1_s1], [u2_s1])
+
+    assert u2_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'title': 'not theirs'}, content_type='application/json').status_code == 404
+    assert u2_s1.delete(reverse(DETAIL_URL, args=[obj_1.id])).status_code == 404
+    obj_1.refresh_from_db()
+    assert obj_1.title == ''
+
+
+def _ical_summaries(client):
+    r = client.get(reverse(ICAL_URL))
+    assert r.status_code == 200
+    return sorted(str(event.get('summary')) for event in Calendar.from_ical(r.getvalue().decode('UTF-8')).walk('VEVENT'))
+
+
+def test_the_ical_feed_leaves_out_the_plans_of_other_users(obj_1, u1_s1, u2_s1, u1_s2, space_1, space_2, recipe_1_s1):
+    with scopes_disabled():
+        elsewhere_type = MealType.objects.create(name='elsewhere', space=space_2, created_by=auth.get_user(u1_s2))
+        MealPlan.objects.create(space=space_2, meal_type=elsewhere_type, title='in another space', from_date=timezone.now(), to_date=timezone.now(), created_by=auth.get_user(u1_s2))
+        MealPlan.objects.create(space=space_1, meal_type=obj_1.meal_type, title='of another user', from_date=timezone.now(), to_date=timezone.now(), created_by=auth.get_user(u2_s1))
+
+    summaries = _ical_summaries(u1_s1)
+    assert len(summaries) == 1
+    assert obj_1.recipe.name in summaries[0]
+
+
+def test_a_plan_that_is_still_running_is_listed_for_a_window_that_starts_inside_it(u1_s1, space_1, recipe_1_s1, meal_type):
+    with scopes_disabled():
+        running = MealPlan.objects.create(recipe=recipe_1_s1, space=space_1, meal_type=meal_type, from_date=timezone.now() - timedelta(days=5),
+                                          to_date=timezone.now() + timedelta(days=5), created_by=auth.get_user(u1_s1))
+
+    assert running.id in _planned_ids(u1_s1, f'from_date={_day(0)}')
+    assert running.id not in _planned_ids(u1_s1, f'from_date={_day(6)}')
+
+
+def test_readiness_does_not_fail_on_a_plan_without_a_recipe(u1_s1, space_1, meal_type):
+    _household_of(u1_s1, space_1)
+    with scopes_disabled():
+        plan = MealPlan.objects.create(space=space_1, meal_type=meal_type, title='takeaway', from_date=timezone.now(), to_date=timezone.now(), created_by=auth.get_user(u1_s1))
+
+    missing, _ = _readiness(u1_s1)
+
+    assert plan.id not in missing
+
+
+def test_readiness_follows_the_date_window_and_includes_the_plans_of_the_household(u1_s1, u2_s1, space_1):
+    from cookbook.tests.factories import FoodFactory
+    _put_in_households(space_1, [u1_s1, u2_s1])
+    with scopes_disabled():
+        food = FoodFactory(name='rd window', space=space_1)
+    _, housemates_plan = _dish(space_1, auth.get_user(u2_s1), 'housemate dish', [food])
+
+    inside = json.loads(u1_s1.get(f'{reverse(READINESS_URL)}?from_date={_day(0)}&to_date={_day(2)}').content)['plans']
+    outside = json.loads(u1_s1.get(f'{reverse(READINESS_URL)}?from_date={_day(5)}&to_date={_day(9)}').content)['plans']
+
+    assert [p['id'] for p in inside] == [housemates_plan.id]
+    assert outside == []
