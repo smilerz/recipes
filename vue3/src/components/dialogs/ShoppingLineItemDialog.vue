@@ -200,17 +200,33 @@ function deleteAllEntries() {
     })
 }
 
+// entries with a save on its way, so quick clicks do not send saves that overtake each other
+const savingAmounts = new Set<number>()
+
 /**
  * update the amount for the given shopping list entry in the database
+ * one request at a time per entry; what was changed meanwhile is sent when it is done
  * @param entry
  */
-function updateEntryAmount(entry: ShoppingListEntry) {
-    let api = new ApiApi()
-    api.apiShoppingListEntryPartialUpdate({id: entry.id!, patchedShoppingListEntry: {amount: entry.amount} as PatchedShoppingListEntry}).then(r => {
+async function updateEntryAmount(entry: ShoppingListEntry) {
+    const id = entry.id!
+    if (savingAmounts.has(id)) return
+    savingAmounts.add(id)
+    const api = new ApiApi()
 
-    }).catch(err => {
+    try {
+        let sent: number
+        do {
+            sent = entry.amount
+            await api.apiShoppingListEntryPartialUpdate({id, patchedShoppingListEntry: {amount: sent} as PatchedShoppingListEntry})
+        } while (entry.amount !== sent)
+    } catch (err) {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-    })
+        // show what the server has, not the change that was not saved
+        await api.apiShoppingListEntryRetrieve({id}).then(r => entry.amount = r.amount).catch(() => {})
+    } finally {
+        savingAmounts.delete(id)
+    }
 }
 
 </script>
