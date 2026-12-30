@@ -4310,7 +4310,7 @@ class ServerSettingsViewSet(viewsets.GenericViewSet):
 
 
 class IngredientParserView(viewsets.GenericViewSet):
-    permission_classes = [CustomIsGuest & CustomTokenHasReadWriteScope]
+    permission_classes = [CustomIsUser & CustomTokenHasReadWriteScope]
 
     @extend_schema(request=IngredientParserRequestSerializer(many=False), responses=IngredientParserResponseSerializer(many=False))
     @decorators.action(detail=False, pagination_class=None, methods=['POST'])
