@@ -29,6 +29,10 @@ describe('PaginationBar', () => {
         const w = mountBar()
         expect(w.get('.chrome-bar').classes()).not.toContain('chrome-bar--on-background')
         expect(w.get('[data-test="pagination-bar"]').classes()).toEqual(expect.arrayContaining(['w-100', 'border-t']))
+
+        const inPlace = mountBar({pinned: false}).get('[data-test="pagination-bar"]').classes()
+        expect(inPlace).not.toContain('w-100')
+        expect(inPlace).not.toContain('border-t')
     })
 
     it('ends the range at the total on the last page', () => {
@@ -48,6 +52,35 @@ describe('PaginationBar', () => {
         const w = mountBar()
         await button(w, name).trigger('click')
         expect(w.emitted('update:page')![0]).toEqual([target])
+    })
+
+    // from the middle of the list, where each of the four leads somewhere different
+    it.each([
+        ['first', 1],
+        ['prev', 4],
+        ['next', 6],
+        ['last', 58],
+    ])('from page 5 the %s button goes to page %i', async (name, target) => {
+        const w = mountBar({page: 5})
+        await button(w, name).trigger('click')
+        expect(w.emitted('update:page')).toEqual([[target]])
+    })
+
+    it.each([0, -1])('counts everything as one page with %i items per page', perPage => {
+        const w = mountBar({page: 1, itemsPerPage: perPage})
+
+        expect(button(w, 'next').attributes('disabled')).toBeDefined()
+        expect(button(w, 'last').attributes('disabled')).toBeDefined()
+    })
+
+    // the list can shrink under the page being shown, or the page can come from the address
+    it.each([
+        ['prev', 99, 58],
+        ['next', -3, 1],
+    ])('keeps the %s button inside the pages there are (from page %i)', async (name, page, target) => {
+        const w = mountBar({page})
+        await button(w, name).trigger('click')
+        expect(w.emitted('update:page')).toEqual([[target]])
     })
 
     it('has no way back from the first page, nor forward from the last', () => {
@@ -73,6 +106,7 @@ describe('PaginationBar', () => {
     // a list with a settings panel has its page size there; a page without one gives the bar the size and the bar shows a small control
     it('has no page size control unless the page gives it the size', () => {
         expect(mountBar().find('[data-test="page-size"]').exists()).toBe(false)
+        expect(mountBar({pageSize: 50}).find('[data-test="page-size"]').exists()).toBe(true)
     })
 
     it('shows the size as a small control at the end of the bar, and reports a new one', () => {

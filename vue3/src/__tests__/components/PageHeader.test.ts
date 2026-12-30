@@ -46,6 +46,9 @@ describe('PageHeader', () => {
         expect(w.get('[data-test="page-title"]').text()).toContain('Foods')
         expect(w.text()).toContain('2851 foods')
         expect(w.find('.fa-carrot').exists()).toBe(true)
+        expect(w.get('[data-test="page-title"] .text-title-medium').text()).toBe('Foods')
+        expect(w.get('[data-test="page-title"] .text-body-small').text()).toBe('2851 foods')
+        expect(w.find('[data-test="page-title"] .fa-carrot').exists()).toBe(true)
     })
 
     // the pages with a button of their own in the phone's bottom bar are where you start from: there is nothing to go back to
@@ -70,6 +73,11 @@ describe('PageHeader', () => {
     it('puts the actions of the page next to the title', () => {
         const w = mountHeader({}, {actions: '<button class="my-action">New</button>'})
         expect(w.get('.my-action').text()).toBe('New')
+        // in the title's own row, after the title
+        const title = w.get('[data-test="page-title"]').element
+        const action = w.get('.my-action').element
+        expect(action.parentElement).toBe(title.parentElement)
+        expect(title.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
     it('replaces the title row where a page has something else to show, such as a selection bar', () => {
@@ -153,6 +161,9 @@ describe('PageHeader', () => {
     it('keeps what replaces the title row on the same band', () => {
         const w = mountHeader({}, {header: '<div class="my-tabs">tabs</div>'})
         expect(w.get('.v-card.border-b .my-tabs').text()).toBe('tabs')
+        expect(w.findAll('.v-card')).toHaveLength(1)
+        expect(w.find('[data-test="page-title"]').exists()).toBe(false)
+        expect(w.find('[data-test="page-back"]').exists()).toBe(false)
     })
 
     // one head everywhere: a band across the screen; with Back at the left the title sits at the right, without Back it leads
@@ -162,11 +173,18 @@ describe('PageHeader', () => {
         expect(w.get('[data-test="page-title"]').classes()).toContain('justify-end')
 
         expect(mountHeader({showBack: false}).get('[data-test="page-title"]').classes()).not.toContain('justify-end')
+        const row = w.get('[data-test="page-title"]').element.parentElement!
+        expect(row.firstElementChild!.getAttribute('data-test')).toBe('page-back')
+        expect(w.findAll('.v-card')).toHaveLength(1)
     })
 
     it('has room under the title row, in the same card, for what belongs to it', () => {
         const w = mountHeader({}, {extra: '<div class="my-extra">widget</div>'})
         expect(w.get('.v-card .my-extra').text()).toBe('widget')
+        const row = w.get('[data-test="page-title"]').element.parentElement!
+        const extra = w.get('.my-extra').element
+        expect(row.contains(extra)).toBe(false)
+        expect(row.compareDocumentPosition(extra) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
     // a page whose content below carries its own title (an editor) has only Back and its actions in the head

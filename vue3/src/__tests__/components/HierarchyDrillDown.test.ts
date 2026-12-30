@@ -45,12 +45,16 @@ describe('HierarchyDrillDown', () => {
         })
         expect(wrapper.find('.drill-title--tappable').exists()).toBe(true)
         expect(wrapper.text()).toContain('Fruits')
+        expect(wrapper.get('[data-testid="drill-back-btn"]').attributes('aria-label')).toBe('Back')
+        expect(wrapper.get('.drill-title').text()).toBe('Fruits')
     })
 
     it('hides back button at root level', () => {
         const wrapper = mountDrillDown({parent: null})
         expect(wrapper.text()).toContain('All')
         expect(wrapper.find('.drill-title--tappable').exists()).toBe(false)
+        expect(wrapper.find('[data-testid="drill-back-btn"]').exists()).toBe(false)
+        expect(wrapper.get('.drill-title').text()).toBe('All')
     })
 
     it('emits drillInto when parent item tapped', async () => {
@@ -85,7 +89,8 @@ describe('HierarchyDrillDown', () => {
         const backBtn = wrapper.find('[data-testid="drill-back-btn"]')
         expect(backBtn.exists()).toBe(true)
         await backBtn.trigger('click')
-        expect(wrapper.emitted('drillBack')).toBeTruthy()
+        expect(wrapper.emitted('drillBack')).toHaveLength(1)
+        expect(wrapper.emitted('selectParent')).toBeUndefined()
     })
 
     it('shows editing highlight on editing item', () => {
@@ -98,12 +103,22 @@ describe('HierarchyDrillDown', () => {
         expect(items[1].classes()).not.toContain('drill-item--editing')
     })
 
-    it('shows breadcrumbs when provided', () => {
+    it('shows breadcrumbs when provided', async () => {
         const crumbs: BreadcrumbItem[] = [{id: 1, name: 'Root'}, {id: 5, name: 'Fruits'}]
         const wrapper = mountDrillDown({breadcrumbs: crumbs})
         expect(wrapper.find('.drill-breadcrumbs').exists()).toBe(true)
         expect(wrapper.text()).toContain('Root')
         expect(wrapper.text()).toContain('Fruits')
+
+        const items = wrapper.findAll('.drill-crumb')
+        expect(items.map(c => c.text())).toEqual(['All', 'Root', 'Fruits'])
+        expect(items.map(c => c.classes().includes('drill-crumb--current'))).toEqual([false, false, true])
+
+        await items[2]!.trigger('click')
+        expect(wrapper.emitted('drillTo')).toBeUndefined()
+        await items[1]!.trigger('click')
+        await items[0]!.trigger('click')
+        expect(wrapper.emitted('drillTo')).toEqual([[1], [null]])
     })
 
     it('shows Load more when hasMore is true', () => {

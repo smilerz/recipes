@@ -32,6 +32,9 @@ describe('HierarchyTree', () => {
         })
         const rows = wrapper.findAll('.tree-row')
         expect(rows).toHaveLength(2)
+        expect(rows.map(r => r.get('.tree-name').text())).toEqual(['Root', 'Child'])
+        // only a node with children gets something to open it with
+        expect(rows.map(r => r.get('.tree-chevron').classes().includes('tree-chevron--leaf'))).toEqual([false, true])
     })
 
     it('applies editing class to the editing item', () => {

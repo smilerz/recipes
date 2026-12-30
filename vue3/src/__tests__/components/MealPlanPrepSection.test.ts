@@ -53,7 +53,7 @@ describe('MealPlanPrepSection', () => {
         const wrapper = mount(MealPlanPrepSection, {
             attachTo: document.body,
             props: {recipe: makeRecipeOverview({id: 1, name: 'Daiquiri'}), servings: 2, fromDate: DISH_DATE, mealType, dishName: 'Daiquiri', ...props},
-            global: {plugins: [pinia, i18n]},
+            global: {plugins: [pinia, i18n], stubs: {ModelEditDialog: {name: 'ModelEditDialog', props: ['model', 'itemId', 'modelValue'], emits: ['update:modelValue'], template: '<div/>'}}},
         })
         wrappers.push(wrapper)
         await flushPromises()
@@ -171,6 +171,11 @@ describe('MealPlanPrepSection', () => {
         await mountPrep()
 
         expect(document.body.textContent).toContain('Simple syrup')
+
+        wrappers.pop()!.unmount()
+        const wrapper = await mountPrep({related: [makeRecipe({id: 2, name: 'Simple syrup', servings: 4}), makeRecipe({id: 3, name: 'Lime cordial', servings: 2})]})
+        expect(wrapper.findAll('[data-test="prep-row"]').map(r => [r.attributes('data-recipe-id'), r.find('.flex-grow-1').text()]))
+            .toEqual([['2', 'Simple syrup'], ['3', 'Lime cordial']])
     })
 
     it('looks for the sub-recipe on the plan from today up to the dish\'s date', async () => {
@@ -285,6 +290,7 @@ describe('MealPlanPrepSection', () => {
 
             expect(button().textContent?.trim()).toBe('Prep')
             expect(button().getAttribute('aria-pressed')).toBe('false')
+            expect(row().querySelector('[data-test="prep-new-entry"]')).toBeNull()
         })
 
         it('turns on with the button, which then says Shop for a food that is a recipe', async () => {
@@ -350,6 +356,13 @@ describe('MealPlanPrepSection', () => {
             await flushPromises()
 
             expect(document.body.querySelector('[data-test="prep-help-text"]')).not.toBeNull()
+            expect(document.body.querySelector('[data-test="prep-help-text"]')!.textContent).toContain('PrepHelp')
+            expect(document.body.querySelector('[data-test="prep-help"]')!.getAttribute('aria-expanded')).toBe('true')
+
+            ;(document.body.querySelector('[data-test="prep-help"]') as HTMLElement).click()
+            await flushPromises()
+            expect(document.body.querySelector('[data-test="prep-help-text"]')).toBeNull()
+            expect(document.body.querySelector('[data-test="prep-help"]')!.getAttribute('aria-expanded')).toBe('false')
         })
     })
 
@@ -388,6 +401,9 @@ describe('MealPlanPrepSection', () => {
             expect(newPlan()).toBeNull()
             expect((wrapper.vm as any).madeRecipeIds).toEqual([])
             expect((wrapper.vm as any).plannedRecipeIds).toEqual([])
+            await (wrapper.vm as any).commit()
+            expect(apiMock.apiMealPlanCreate).not.toHaveBeenCalled()
+            expect(apiMock.apiMealPlanPartialUpdate).not.toHaveBeenCalled()
         })
 
         it('offers two choices once Prep is on, and starts on Increase this plan', async () => {
@@ -512,9 +528,22 @@ describe('MealPlanPrepSection', () => {
         })
 
         it('keeps Edit on each existing plan', async () => {
-            await mountPrep()
+            const wrapper = await mountPrep()
 
             expect(sectionRow().querySelector('[data-test="prep-edit"]')).not.toBeNull()
+
+            ;(sectionRow().querySelector('[data-test="prep-edit"]') as HTMLElement).click()
+            await flushPromises()
+            const editor = wrapper.findComponent({name: 'ModelEditDialog'})
+            expect(editor.props('model')).toBe('MealPlan')
+            expect(editor.props('itemId')).toBe(77)
+
+            // closing it asks for the plans again, since its own editor may have changed one
+            const asked = apiMock.apiMealPlanList.mock.calls.length
+            editor.vm.$emit('update:modelValue', false)
+            await flushPromises()
+            expect(wrapper.findComponent({name: 'ModelEditDialog'}).exists()).toBe(false)
+            expect(apiMock.apiMealPlanList.mock.calls.length).toBe(asked + 1)
         })
 
         it('does nothing when the existing batch is left as it is', async () => {

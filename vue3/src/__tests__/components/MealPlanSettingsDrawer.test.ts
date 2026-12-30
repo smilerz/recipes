@@ -53,12 +53,14 @@ describe('MealPlanSettingsDrawer', () => {
         const w = mountDrawer(true)
         await flushPromises()
         expect(w.find('.stub-device-settings').exists()).toBe(true)
+        expect(w.findAll('.v-list-subheader').map(h => h.text())).toEqual(['Calendar', 'Meal_Type'])
     })
 
     it('leaves the calendar settings out while the day list is showing, since they do not affect it', async () => {
         const w = mountDrawer(false)
         await flushPromises()
         expect(w.find('.stub-device-settings').exists()).toBe(false)
+        expect(w.findAll('.v-list-subheader').map(h => h.text())).toEqual(['Meal_Type'])
     })
 
     it.each([true, false])('always has the colour legend, the Auto Planner and the calendar export (calendar showing: %s)', async (showingCalendar) => {
@@ -67,6 +69,9 @@ describe('MealPlanSettingsDrawer', () => {
         expect(w.find('.stub-legend').exists()).toBe(true)
         expect(w.find('.stub-auto-plan').exists()).toBe(true)
         expect(w.find('.stub-ical').exists()).toBe(true)
+        // the planner opens from its own row
+        const planner = w.findAll('.v-list-item').find(item => item.text().includes('Auto planner'))
+        expect(planner!.find('.stub-auto-plan').exists()).toBe(true)
     })
 
     it('has a "Calendar feed" row, owned by the drawer, that opens the calendar feed dialog', async () => {
@@ -83,6 +88,8 @@ describe('MealPlanSettingsDrawer', () => {
         const w = mountDrawer(true)
         await flushPromises()
         expect(w.find('.stub-tabbed-drawer').attributes('data-tab-count')).toBe('1')
+        // the tab's key is the slot the settings are drawn in, and its label titles the phone's sheet
+        expect(w.findComponent({name: 'TabbedDrawer'}).props('tabs')).toEqual([{key: 'settings', label: 'Meal_Plan', icon: 'fa-solid fa-sliders'}])
     })
 
     it('remembers on the device whether it is pinned', async () => {

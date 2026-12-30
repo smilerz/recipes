@@ -32,6 +32,10 @@ describe('NumberScalerDialog', () => {
         expect(w.findComponent(ScalableNumberInput).exists()).toBe(true)
         expect(w.findAll('.fa-divide')).toHaveLength(1)  // not a second row of ÷2 / ×2 buttons
         expect(w.findAll('.fa-times')).toHaveLength(1)
+        expect(w.findAll('[data-test="scale-halve"]')).toHaveLength(1)
+        expect(w.findAll('[data-test="scale-double"]')).toHaveLength(1)
+        expect(w.get('[data-test="scale-halve"]').find('.fa-divide').exists()).toBe(true)
+        expect(w.get('[data-test="scale-double"]').find('.fa-times').exists()).toBe(true)
     })
 
     // the title used to default to the untranslated English "Number"
@@ -43,6 +47,11 @@ describe('NumberScalerDialog', () => {
 
     it('uses the title it is given', () => {
         expect(titleOf(mountDialog({title: 'Servings'}))).toBe('Servings')
+        wrapper!.unmount()
+        // and it is on screen, in the dialog's real header
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        wrapper = mount(NumberScalerDialog, {attachTo: document.body, props: {number: 4, title: 'Glasses'}, global: {plugins: [i18n], stubs: {VDialog: {template: '<div><slot /></div>'}}}})
+        expect(wrapper.get('.v-card-title').text()).toContain('Glasses')
     })
 
     it('starts at the number it is given', async () => {
@@ -50,6 +59,13 @@ describe('NumberScalerDialog', () => {
         await flushPromises()
 
         expect(w.find('input').element.value).toBe('6.00')
+        expect(w.findComponent(ScalableNumberInput).props('modelValue')).toBe(6)
+        expect(w.emitted('change')).toBeUndefined()
+
+        w.unmount()
+        const fraction = mountDialog({number: 2.3456})
+        await flushPromises()
+        expect(fraction.find('input').element.value).toBe('2.35')
     })
 
     it('doubling tells the parent the new number, and Save confirms it', async () => {

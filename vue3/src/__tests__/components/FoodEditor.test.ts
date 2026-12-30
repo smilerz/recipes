@@ -52,6 +52,7 @@ vi.mock('@vueuse/core', async (importOriginal) => {
 })
 
 import FoodEditor from '@/components/model_editors/FoodEditor.vue'
+import ModelEditorBase from '@/components/model_editors/ModelEditorBase.vue'
 import {EXPIRY_PRESET_DAYS} from '@/utils/pantry_utils'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 
@@ -354,6 +355,52 @@ describe('FoodEditor - deleting a unit conversion', () => {
         await pressDelete(w)
 
         expect(addError).toHaveBeenCalledWith(ErrorMessageType.DELETE_ERROR, failure)
+        w.unmount()
+    })
+})
+
+// the base draws the buttons; what they do is what the editor hands it
+describe('FoodEditor wiring to ModelEditorBase', () => {
+    async function mounted() {
+        resetApiMock()
+        ;(apiMock as any).apiFoodUpdate = vi.fn().mockImplementation(async ({food}: any) => food)
+        ;(apiMock as any).apiFoodDestroy = vi.fn().mockResolvedValue({})
+        const w = mountEditor(makeFood({id: 5, name: 'Chicken Breast'}))
+        await flushPromises()
+        return {w, base: w.findComponent(ModelEditorBase)}
+    }
+
+    it('saves when the base asks to', async () => {
+        const {w, base} = await mounted()
+
+        base.vm.$emit('save')
+        await flushPromises()
+
+        expect((apiMock as any).apiFoodUpdate).toHaveBeenCalledWith(expect.objectContaining({id: 5}))
+        expect((apiMock as any).apiFoodDestroy).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('deletes when the base asks to', async () => {
+        const {w, base} = await mounted()
+
+        base.vm.$emit('delete')
+        await flushPromises()
+
+        expect((apiMock as any).apiFoodDestroy).toHaveBeenCalledWith({id: 5})
+        expect(w.emitted('delete')).toHaveLength(1)
+        expect((apiMock as any).apiFoodUpdate).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('tells its parent to close when the base asks to', async () => {
+        const {w, base} = await mounted()
+
+        base.vm.$emit('close')
+
+        expect(w.emitted('close')).toHaveLength(1)
+        expect(w.emitted('delete')).toBeUndefined()
+        expect((apiMock as any).apiFoodUpdate).not.toHaveBeenCalled()
         w.unmount()
     })
 })

@@ -3,6 +3,7 @@ import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory, matchedRouteKey} from 'vue-router'
 import {computed, defineComponent, h} from 'vue'
+import {VTextField} from 'vuetify/components'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
@@ -68,12 +69,19 @@ describe('ModelEditorBase body', () => {
     it('puts the fields of an editor in a form in the card body', async () => {
         const w = await mountBase({}, {}, {slots: {default: fields}})
         expect(w.find('.v-card-text form .field').exists()).toBe(true)
+        expect(w.findAll('.field')).toHaveLength(1)
+        expect(w.find('.v-card-actions .field').exists()).toBe(false)
     })
 
     it('disables the form while the editor loads', async () => {
         const idle = await mountBase({loading: false}, {}, {slots: {default: fields}})
         expect(idle.findComponent({name: 'VForm'}).props('disabled')).toBe(false)
         expect((await mountBase({loading: true}, {}, {slots: {default: fields}})).findComponent({name: 'VForm'}).props('disabled')).toBe(true)
+
+        // and what the form holds really cannot be typed into
+        const real = {default: () => h(VTextField)}
+        expect((await mountBase({loading: false}, {}, {slots: real})).get('input').element.disabled).toBe(false)
+        expect((await mountBase({loading: true}, {}, {slots: real})).get('input').element.disabled).toBe(true)
     })
 
     it('leaves the whole body to an editor that fills the body slot', async () => {
@@ -89,12 +97,15 @@ describe('ModelEditorBase recipe edit', () => {
         expect(w.html().includes('v-card-actions'), 'action bar must render for recipes').toBe(true)
         const saveBtn = w.findAll('.v-btn').find(b => b.text().includes('Save'))
         expect(saveBtn, 'Save button must be present for recipes').toBeDefined()
+        expect(w.findAll('.v-card-actions .v-btn').map(b => b.text())).toEqual(['Delete', 'Save'])
     })
 
     // (on a page the footer is a bar over the content and takes no more room than its buttons need; a dialog's keeps its room)
     it('has a footer that takes no more room than its buttons on a page, not in a dialog', async () => {
         expect((await mountBase({dialog: false})).find('.v-card-actions').classes()).toContain('dialog-actions--compact')
         expect((await mountBase({dialog: true})).find('.v-card-actions').classes()).not.toContain('dialog-actions--compact')
+        expect((await mountBase({dialog: false})).findComponent({name: 'DialogActions'}).props('compact')).toBe(true)
+        expect((await mountBase({dialog: true})).findComponent({name: 'DialogActions'}).props('compact')).toBe(false)
     })
 })
 
@@ -208,6 +219,11 @@ describe('ModelEditorBase header and footer bars', () => {
         const w = await mountBase({dialog: false}, REAL_TITLE, {slots: toolbar})
 
         expect(w.get('.my-tabs').text()).toBe('tabs')
+        // under the title, above the fields
+        const follows = (a: string, b: string) => !!(w.get(a).element.compareDocumentPosition(w.get(b).element) & Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(follows('.v-card-title', '.my-tabs')).toBe(true)
+        expect(follows('.my-tabs', 'form')).toBe(true)
+        expect(w.findAll('.my-tabs')).toHaveLength(1)
     })
 
     it('collapses the action bar of a page on mobile while the page scrolls down, and brings it back on scrolling up', async () => {

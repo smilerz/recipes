@@ -58,9 +58,14 @@ describe('MealPlanMealTypeLegend', () => {
 
     it('loads the meal types once', async () => {
         apiMock.apiMealTypeList.mockResolvedValue({results: []})
-        mountLegend()
+        const w = mountLegend()
         await flushPromises()
         expect(apiMock.apiMealTypeList).toHaveBeenCalledTimes(1)
+        expect(apiMock.apiMealTypeList).toHaveBeenCalledWith({page: 1, pageSize: 200})
+        w.vm.$forceUpdate()
+        await flushPromises()
+        expect(apiMock.apiMealTypeList).toHaveBeenCalledTimes(1)
+        expect(w.findAll('[data-test="legend-item"]')).toHaveLength(0)
     })
 
     it('lists every meal type when they fill more than one page', async () => {
