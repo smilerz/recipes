@@ -1328,6 +1328,10 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
                 validated_data[unit_field] = Unit.objects.filter(name=nested['name'], space=space).first()
 
         properties = validated_data.pop('properties', None)
+        # a property type of another space is refused before anything is written
+        property_types = {p['property_type']['id']: PropertyType.objects.filter(id=p['property_type']['id'], space=space).first() for p in properties or []}
+        if any(property_type is None for property_type in property_types.values()):
+            raise ValidationError({'properties': [_('Invalid pk "{pk}" - object does not exist.').format(pk=pk) for pk, pt in property_types.items() if pt is None]})
 
         obj, created = Food.objects.get_or_create(name=name, plural_name=plural_name, space=space,
                                                   properties_food_unit=properties_food_unit,
@@ -1335,7 +1339,7 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
 
         if properties and len(properties) > 0:
             for p in properties:
-                obj.properties.add(Property.objects.create(property_type_id=p['property_type']['id'],
+                obj.properties.add(Property.objects.create(property_type=property_types[p['property_type']['id']],
                                                            property_amount=p['property_amount'], space=space))
 
         if onhand is not None:
