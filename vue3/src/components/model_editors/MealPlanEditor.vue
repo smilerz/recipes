@@ -94,7 +94,7 @@
                         <recipe-shopping-preview v-else-if="editingObj.recipe && !editingObj.shopping"
                                                   :recipe="editingObj.recipe" :meal-plan="editingObj" v-model:servings="editingObj.servings"
                                                   :on-before-commit="ensurePlanSaved" :preloaded="prepSection?.loaded" :made-recipe-ids="madeRecipeIds"
-                                                  :locked-recipe-ids="prepSection?.plannedRecipeIds ?? []" :prep-servings="prepServings"
+                                                  :locked-recipe-ids="lockedRecipeIds" :prep-servings="prepServings"
                                                   :prep-entry-for="prepEntryFor" @make="onMake"
                                                   v-model:dirty="shoppingChoices"
                                                   @created="onShoppingCreated"></recipe-shopping-preview>
@@ -164,15 +164,19 @@ function prepEntryFor(recipeId: number): MealPlan | undefined {
     return preparedEntries.get(recipeId)
 }
 
-// prep entries made by a save that then failed part-way, with their servings: the section no longer offers them as choices, but their
-// ingredients are not on a list yet, so the Shopping tab still treats their recipes as made
+// what a save that then failed part-way had already done: the section no longer offers it as a choice, and the Shopping tab has to
+// keep treating those recipes as made. New entries, with their servings, still need their ingredients on a list
 const unlisted = ref<Record<number, number>>({})
+// plans that servings were added to: their own lists are rescaled with them, so nothing of them is listed here
+const increased = ref<number[]>([])
 
-const madeRecipeIds = computed(() => [...new Set([...prepSection.value?.madeRecipeIds ?? [], ...Object.keys(unlisted.value).map(Number)])])
+const madeRecipeIds = computed(() => [...new Set([...prepSection.value?.madeRecipeIds ?? [], ...Object.keys(unlisted.value).map(Number), ...increased.value])])
+const lockedRecipeIds = computed(() => [...new Set([...prepSection.value?.plannedRecipeIds ?? [], ...increased.value])])
 const prepServings = computed(() => ({...unlisted.value, ...prepSection.value?.pendingServings}))
 
 /** the Shopping tab's Make answer is the Prep section's answer: one decision, set in either place */
 function onMake(recipeId: number, make: boolean) {
+    if (increased.value.includes(recipeId)) return  // the servings are added: asking again would add them twice
     if (recipeId in unlisted.value) {
         // its entry is there already: on adds nothing to it, off leaves it off the list
         if (!make) delete unlisted.value[recipeId]
@@ -185,6 +189,7 @@ function onMake(recipeId: number, make: boolean) {
 async function applyPrepChoices(prep: InstanceType<typeof MealPlanPrepSection> | null): Promise<boolean> {
     // read now: the section drops each choice as its entry is made
     const toCreate: Record<number, number> = {...prep?.pendingServings}
+    const toIncrease = [...prep?.plannedRecipeIds ?? []]
     let touched: MealPlan[]
     let complete = true
     try {
@@ -200,7 +205,9 @@ async function applyPrepChoices(prep: InstanceType<typeof MealPlanPrepSection> |
         const recipeId = entry.recipe?.id
         if (recipeId == undefined) continue
         preparedEntries.set(recipeId, entry)
-        if (!complete && recipeId in toCreate) unlisted.value[recipeId] = toCreate[recipeId]!
+        if (complete) continue
+        if (toIncrease.includes(recipeId)) increased.value.push(recipeId)
+        else if (recipeId in toCreate) unlisted.value[recipeId] = toCreate[recipeId]!
     }
     return complete
 }
@@ -331,6 +338,7 @@ watch(() => [editingObjChanged.value, shoppingChoices.value], ([planChanged, cho
  */
 function onShoppingCreated() {
     unlisted.value = {}
+    increased.value = []
     const changed = editingObjChanged.value
     shoppingChoices.value = false
     // shopping is server-computed (readonly) on the generated type, but this is a deliberate
@@ -395,6 +403,7 @@ function initializeEditor() {
         }, existingItemFunction: () => {
             addToShopping.value = false
             unlisted.value = {}
+            increased.value = []
             editingObj.value = structuredClone(toRaw(editingObj.value))
             if (editingObj.value.fromDate) {
                 mealPlanTime.value = DateTime.fromJSDate(editingObj.value.fromDate).toFormat('HH:mm')
