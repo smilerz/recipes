@@ -4089,7 +4089,9 @@ class AppExportView(APIView):
 
         serializer = ExportRequestSerializer(data=request.data, partial=True)
         if serializer.is_valid():
-            export_type = serializer.validated_data['type']
+            export_type = serializer.validated_data.get('type')
+            if not export_type:
+                return Response({'error': True, 'msg': {'type': [_('This field is required.')]}}, status=status.HTTP_400_BAD_REQUEST)
 
             # pyppeteer dependency removed — always reject PDF export
             if export_type == ImportExportBase.PDF:
@@ -4148,9 +4150,9 @@ class PortableDataExportView(APIView):
         from cookbook.helper.portable_data import build_portable_export
         export = build_portable_export(
             request.space,
-            include_foods=request.data.get('include_foods', True),
-            include_keywords=request.data.get('include_keywords', True),
-            include_books=request.data.get('include_books', True),
+            include_foods=str2bool(request.data.get('include_foods', True)),
+            include_keywords=str2bool(request.data.get('include_keywords', True)),
+            include_books=str2bool(request.data.get('include_books', True)),
             user=request.user,
         )
         return Response(export, status=status.HTTP_200_OK)
@@ -4304,33 +4306,37 @@ class ImportOpenData(APIView):
     @extend_schema(request=ImportOpenDataSerializer(many=False), responses=ImportOpenDataResponseSerializer(many=False))
     def post(self, request, *args, **kwargs):
         serializer = ImportOpenDataSerializer(data=request.data, partial=True)
-        if serializer.is_valid():
-            response = safe_request('GET',
-                                    f'https://raw.githubusercontent.com/TandoorRecipes/open-tandoor-data/main/build/{serializer.validated_data["selected_version"]}.json')  # TODO catch 404, timeout, ...
-            data = json.loads(response.content)
+        if not serializer.is_valid():
+            return Response({'error': True, 'msg': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        missing = [field for field in ('selected_version', 'selected_datatypes') if field not in serializer.validated_data]
+        if missing:
+            return Response({'error': True, 'msg': {field: [_('This field is required.')] for field in missing}}, status=status.HTTP_400_BAD_REQUEST)
+        response = safe_request('GET',
+                                f'https://raw.githubusercontent.com/TandoorRecipes/open-tandoor-data/main/build/{serializer.validated_data["selected_version"]}.json')  # TODO catch 404, timeout, ...
+        data = json.loads(response.content)
 
-            response_obj = {}
+        response_obj = {}
 
-            data_importer = OpenDataImporter(request, data, update_existing=serializer.validated_data.get('update_existing', True),
-                                             use_metric=serializer.validated_data.get('use_metric', True))
-            selected = serializer.validated_data['selected_datatypes']
+        data_importer = OpenDataImporter(request, data, update_existing=serializer.validated_data.get('update_existing', True),
+                                         use_metric=serializer.validated_data.get('use_metric', True))
+        selected = serializer.validated_data['selected_datatypes']
 
-            # all or nothing: a failure in one datatype leaves none of the others half imported
-            with transaction.atomic():
-                if 'unit' in selected:
-                    response_obj['unit'] = data_importer.import_units().to_dict()
-                if 'category' in selected:
-                    response_obj['category'] = data_importer.import_category().to_dict()
-                if 'property' in selected:
-                    response_obj['property'] = data_importer.import_property().to_dict()
-                if 'store' in selected:
-                    response_obj['store'] = data_importer.import_supermarket().to_dict()
-                if 'food' in selected:
-                    response_obj['food'] = data_importer.import_food().to_dict()
-                if 'conversion' in selected:
-                    response_obj['conversion'] = data_importer.import_conversion().to_dict()
+        # all or nothing: a failure in one datatype leaves none of the others half imported
+        with transaction.atomic():
+            if 'unit' in selected:
+                response_obj['unit'] = data_importer.import_units().to_dict()
+            if 'category' in selected:
+                response_obj['category'] = data_importer.import_category().to_dict()
+            if 'property' in selected:
+                response_obj['property'] = data_importer.import_property().to_dict()
+            if 'store' in selected:
+                response_obj['store'] = data_importer.import_supermarket().to_dict()
+            if 'food' in selected:
+                response_obj['food'] = data_importer.import_food().to_dict()
+            if 'conversion' in selected:
+                response_obj['conversion'] = data_importer.import_conversion().to_dict()
 
-            return Response(ImportOpenDataResponseSerializer(context={'request': request}).to_representation(response_obj))
+        return Response(ImportOpenDataResponseSerializer(context={'request': request}).to_representation(response_obj))
 
 
 # TODO implement schema
