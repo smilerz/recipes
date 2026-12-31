@@ -1345,13 +1345,17 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
         if recipe := validated_data.get('recipe', None):
             validated_data['recipe'] = Recipe.objects.get(**recipe)
 
+        def unit_named(name):
+            # a unit that is named and does not exist yet is made, like the units of an ingredient, so the field is not left empty
+            return Unit.objects.filter(name=name, space=space).first() or Unit.objects.create(name=name, space=space)
+
         if properties_food_unit := validated_data.pop('properties_food_unit', None):
-            properties_food_unit = Unit.objects.filter(name=properties_food_unit['name']).first()
+            properties_food_unit = unit_named(properties_food_unit['name'])
 
         # resolve the pantry unit FKs by name so they land in get_or_create's defaults as instances
         for unit_field in ('preferred_unit', 'preferred_shopping_unit'):
             if nested := validated_data.get(unit_field, None):
-                validated_data[unit_field] = Unit.objects.filter(name=nested['name'], space=space).first()
+                validated_data[unit_field] = unit_named(nested['name'])
 
         properties = validated_data.pop('properties', None)
         # a property type of another space is refused before the food is created
