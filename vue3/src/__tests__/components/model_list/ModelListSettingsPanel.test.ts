@@ -1,5 +1,5 @@
-import {describe, it, expect, beforeEach, vi} from 'vitest'
-import {mount} from '@vue/test-utils'
+import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
+import {flushPromises, mount} from '@vue/test-utils'
 import * as components from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
 import {createPinia, setActivePinia} from 'pinia'
@@ -11,6 +11,14 @@ vi.mock('vue-router', () => ({
 }))
 vi.mock('@vueuse/router', () => ({useRouteQuery: (_k: string, d: any) => ref(d)}))
 
+vi.mock('@/composables/useTouchDetect', async () => {
+    const {ref} = await import('vue')
+    const hasTouchInput = ref(false)
+    return {useTouchDetect: () => ({hasTouchInput})}
+})
+
+import {setTestDisplay} from '@/__tests__/testDisplay'
+import {useTouchDetect} from '@/composables/useTouchDetect'
 import ModelListSettingsPanel from '@/components/model_list/ModelListSettingsPanel.vue'
 import {MODEL_LIST_SETTINGS_KEY} from '@/composables/modellist/useModelListSettings'
 import type {Model} from '@/types/Models'
@@ -104,5 +112,125 @@ describe('ModelListSettingsPanel — items per page', () => {
 
         expect(w.find('[data-test="page-size-select"]').exists()).toBe(false)
         w.unmount()
+    })
+})
+
+describe('ModelListSettingsPanel switches, columns and pin', () => {
+    let wrapper: any
+
+    beforeEach(() => setActivePinia(createPinia()))
+    afterEach(() => {
+        wrapper?.unmount()
+        wrapper = undefined
+        setTestDisplay({})
+        useTouchDetect().hasTouchInput.value = false
+        document.body.innerHTML = ''
+    })
+
+    const listModel = {...MODEL, isTree: true, listSettings: {settingsKey: 'food', settingsPanel: true, treeEnabled: true, statsFooter: true, mobileList: true}}
+
+    function mountWith(props: Record<string, any> = {}) {
+        const settings = {
+            isPinned: ref(false), showStats: ref(false), showColumnHeaders: ref(true),
+            treeEnabled: ref(false), quickActionKeys: ref<string[]>([]), desktopSubtitleKeys: ref<string[]>([]),
+            mobileSubtitleKeys: ref<string[]>([]), swipeEnabled: ref(true), swipeLeftKeys: ref<string[]>([]),
+            swipeRightKeys: ref<string[]>([]), swipeHintDismissed: ref(false), includeChildren: ref(true),
+        }
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        wrapper = mount(ModelListSettingsPanel, {
+            props: {modelValue: true, model: listModel as any, actionDefs: ACTION_DEFS, ...props},
+            global: {
+                plugins: [createPinia(), i18n],
+                stubs: {VNavigationDrawer: {template: '<div><slot /></div>'}},
+                provide: {[MODEL_LIST_SETTINGS_KEY as unknown as string]: settings},
+            },
+        })
+        return settings
+    }
+
+    const switchFor = (label: string) => wrapper.findAll('.v-switch').find((s: any) => s.text() === label)!.get('input')
+    const chip = (text: string) => wrapper.findAll('.v-chip').find((c: any) => c.text() === text)!
+
+    it('turns stats and tree view on and column headers off, each its own setting', async () => {
+        setTestDisplay({mobileBreakpoint: 0})
+        const settings = mountWith({allColumns: [{key: 'numrecipe', title: 'Recipes'}]})
+
+        await switchFor('ShowStats').setValue(true)
+        expect([settings.showStats.value, settings.treeEnabled.value, settings.showColumnHeaders.value]).toEqual([true, false, true])
+        await switchFor('TreeView').setValue(true)
+        await switchFor('ShowColumnHeaders').setValue(false)
+        expect([settings.showStats.value, settings.treeEnabled.value, settings.showColumnHeaders.value]).toEqual([true, true, false])
+    })
+
+    it('has no stats or tree switch for a model without them', () => {
+        mountWith({model: MODEL})
+
+        expect(wrapper.findAll('.v-switch').map((s: any) => s.text())).toEqual([])
+    })
+
+    it('toggles the column that is ticked and sets its display mode, and never offers the name column', async () => {
+        setTestDisplay({mobileBreakpoint: 0})
+        const toggleColumn = vi.fn()
+        const setDisplayMode = vi.fn()
+        mountWith({
+            allColumns: [{key: 'name', title: 'Name'}, {key: 'numrecipe', title: 'Recipes'}, {key: 'shopping', title: 'Shopping', hasDisplayMode: true}],
+            isColumnVisible: (key: string) => key === 'shopping',
+            getDisplayMode: () => 'text',
+            toggleColumn, setDisplayMode,
+        })
+        const boxes = wrapper.findAll('input[type="checkbox"]').filter((b: any) => !b.element.closest('.v-switch'))
+
+        expect(boxes.map((b: any) => b.element.checked)).toEqual([false, true])
+        await boxes[0].setValue(true)
+        expect(toggleColumn.mock.calls).toEqual([['numrecipe']])
+
+        await wrapper.get('.v-btn-toggle .fa-icons').element.closest('button').click()
+        expect(setDisplayMode.mock.calls).toEqual([['shopping', 'icon']])
+    })
+
+    it('allows two subtitle columns on a desktop', async () => {
+        setTestDisplay({mobileBreakpoint: 0})
+        const settings = mountWith({allColumns: [{key: 'a', title: 'A'}, {key: 'b', title: 'B'}, {key: 'c', title: 'C'}]})
+
+        await chip('A').trigger('click')
+        await chip('B').trigger('click')
+        await chip('C').trigger('click')
+        expect(settings.desktopSubtitleKeys.value).toEqual(['a', 'b'])
+        expect(chip('C').classes()).toContain('v-chip--disabled')
+        await chip('A').trigger('click')
+        expect(settings.desktopSubtitleKeys.value).toEqual(['b'])
+        expect(settings.mobileSubtitleKeys.value).toEqual([])
+    })
+
+    it('pins and unpins the panel', async () => {
+        setTestDisplay({mobileBreakpoint: 0})
+        const settings = mountWith()
+
+        await wrapper.get('[aria-label="Pin"]').trigger('click')
+        expect(settings.isPinned.value).toBe(true)
+        await wrapper.get('[aria-label="Unpin"]').trigger('click')
+        expect(settings.isPinned.value).toBe(false)
+    })
+
+    // real clicks: the Add button opens the picker and its close button closes it without adding
+    it('opens the swipe picker from Add and closes it from its close button', async () => {
+        setTestDisplay({mobileBreakpoint: 99999})
+        useTouchDetect().hasTouchInput.value = true
+        const settings = mountWith({})
+        const i = () => (wrapper.vm as any).swipePickerOpen
+
+        const add = Array.from(document.body.querySelectorAll('button')).concat(wrapper.findAll('button').map((b: any) => b.element))
+            .find(b => b.textContent?.trim() === 'Add') as HTMLElement
+        add.click()
+        await flushPromises()
+        expect(i()).toBe(true)
+
+        const picker = Array.from(document.body.querySelectorAll('.v-overlay')).find(o => o.textContent?.includes('SelectAction') ? o.textContent.includes('Edit') : false)!
+        ;(picker.querySelector('.fa-xmark')!.closest('button') as HTMLElement).click()
+        await flushPromises()
+
+        expect(i()).toBe(false)
+        expect(settings.swipeRightKeys.value).toEqual([])
+        expect(settings.swipeLeftKeys.value).toEqual([])
     })
 })

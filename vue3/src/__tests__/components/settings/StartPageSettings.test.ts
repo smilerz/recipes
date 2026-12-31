@@ -7,7 +7,8 @@
  * handle/title/trash top-align consistently. This test fails if a rebase reverts
  * the card to `align-center` — caught at the cascade vitest step.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
@@ -26,6 +27,12 @@ vi.mock('@vueuse/core', async () => {
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn().mockResolvedValue(undefined) }), onBeforeRouteLeave: vi.fn(), onBeforeRouteUpdate: vi.fn() }))
 vi.mock('@vueuse/router', () => ({ useRouteQuery: () => ({ value: false }) }))
 
+const addError = vi.hoisted(() => vi.fn())
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError, addPreparedMessage: vi.fn()}),
+}))
+
 import StartPageSettings from '@/components/settings/StartPageSettings.vue'
 
 function mountSettings() {
@@ -33,9 +40,13 @@ function mountSettings() {
         if (store.$id === 'user_preference_store') {
             store.initCompleted = true
             store.userSettings = {
-                start_showMealPlan: false,
-                default_page: 'Home',
-                start_page_sections: [{ mode: 'recent', enabled: true, min_recipes: 10 }],
+                defaultPage: 'HOME',
+                startPageSections: [
+                    { mode: 'recent', enabled: true, min_recipes: 10 },
+                    { mode: 'keyword', enabled: true, min_recipes: 10 },
+                    { mode: 'rating', enabled: true, min_recipes: 10 },
+                    { mode: 'created_by', enabled: true, min_recipes: 10 },
+                ],
             } as any
         }
     }
@@ -79,9 +90,11 @@ describe('StartPageSettings — reset/delete use ActionConfirmDialog', () => {
 
         const openMock = vi.fn().mockResolvedValue(false)
         ;(wrapper.vm as any).confirmDialogRef = {open: openMock}
+        const before = (wrapper.vm as any).localSections.map((s: any) => s.mode)
         await (wrapper.vm as any).onResetClick()
 
         expect(openMock).toHaveBeenCalled()
+        expect((wrapper.vm as any).localSections.map((s: any) => s.mode)).toEqual(before)
         wrapper.unmount()
     })
 
@@ -180,5 +193,170 @@ describe('StartPageSettings — resolveFilterObjects resolves a section\'s saved
         const section = (wrapper.vm as any).localSections.find((s: any) => s.mode === 'food')
         expect(section._filterObj).toBeNull()
         wrapper.unmount()
+    })
+})
+
+describe('StartPageSettings through its buttons', () => {
+    const confirmOpen = vi.fn()
+    const ConfirmStub = {name: 'ActionConfirmDialog', methods: {open: (options: any) => confirmOpen(options)}, template: '<div/>'}
+    const DraggableStub = {name: 'VueDraggable', props: ['modelValue'], emits: ['update:modelValue'], template: '<div><slot /></div>'}
+    const ModelSelectStub = {name: 'ModelSelect', props: ['model', 'modelValue'], emits: ['update:modelValue'], template: '<div class="model-select-stub" />'}
+    let wrapper: any
+    let store: any
+    let update: any
+    beforeEach(() => {
+        resetApiMock()
+        confirmOpen.mockReset()
+        addError.mockReset()
+        apiMock.apiUserList = vi.fn().mockResolvedValue([])
+        apiMock.apiKeywordRetrieve = vi.fn().mockResolvedValue({id: 7, name: 'Dessert'})
+    })
+    afterEach(() => {
+        wrapper?.unmount()
+        vi.restoreAllMocks()
+    })
+
+    async function mountPage() {
+        const pinia = createPinia()
+        pinia.use(({store: s}) => {
+            if (s.$id === 'user_preference_store') {
+                s.initCompleted = true
+                s.userSettings = {
+                    defaultPage: 'HOME',
+                    startPageSections: [
+                        {mode: 'meal_plan', enabled: true},
+                        {mode: 'recent', enabled: true, min_recipes: 10},
+                        {mode: 'keyword', enabled: true, min_recipes: 5, filter_id: 7, randomize: false},
+                    ],
+                } as any
+            }
+        })
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        wrapper = mount(StartPageSettings, {
+            global: {plugins: [pinia, i18n], stubs: {ActionConfirmDialog: ConfirmStub, VueDraggable: DraggableStub, ModelSelect: ModelSelectStub}},
+        })
+        await flushPromises()
+        store = useUserPreferenceStore(pinia)
+        update = vi.spyOn(store, 'updateUserSettings').mockResolvedValue(undefined)
+    }
+
+    const button = (name: string) => wrapper.findAll('button').find((b: any) => b.text() === name || b.attributes('aria-label') === name)!
+    const titles = () => wrapper.findAll('.section-row .font-weight-medium').map((t: any) => t.text())
+    const saveDisabled = () => button('Save').attributes('disabled') !== undefined
+    const save = async () => {
+        await button('Save').trigger('click')
+        await flushPromises()
+        return store.userSettings.startPageSections
+    }
+    const recent = {mode: 'recent', enabled: true, min_recipes: 10}
+    const keyword = {mode: 'keyword', enabled: true, min_recipes: 5, filter_id: 7, randomize: false}
+    const meal = {mode: 'meal_plan', enabled: true}
+
+    it('can be saved only after a change, and only once per change', async () => {
+        await mountPage()
+        expect(saveDisabled()).toBe(true)
+
+        await wrapper.get('.v-switch input').setValue(false)
+        expect(saveDisabled()).toBe(false)
+        await save()
+
+        expect(update).toHaveBeenCalledTimes(1)
+        expect(saveDisabled()).toBe(true)
+    })
+
+    it('leaves the meal plan out of the saved sections when its switch is turned off', async () => {
+        await mountPage()
+
+        await wrapper.get('.v-switch input').setValue(false)
+
+        expect(await save()).toEqual([recent, keyword])
+        expect(store.userSettings.defaultPage).toBe('HOME')
+    })
+
+    it('saves the picked default page', async () => {
+        await mountPage()
+
+        wrapper.findAllComponents({name: 'VSelect'})[0].vm.$emit('update:modelValue', 'PLAN')
+        await flushPromises()
+        await save()
+
+        expect(store.userSettings.defaultPage).toBe('PLAN')
+    })
+
+    it('saves the newly picked filter in place of the stored one', async () => {
+        await mountPage()
+
+        wrapper.findComponent(ModelSelectStub).vm.$emit('update:modelValue', {id: 9, name: 'Soup'})
+        await flushPromises()
+
+        expect(await save()).toEqual([meal, recent, {...keyword, filter_id: 9}])
+    })
+
+    it('appends the chosen section and saves it', async () => {
+        await mountPage()
+        expect(button('add_section').attributes('disabled')).toBeDefined()
+
+        wrapper.findAllComponents({name: 'VSelect'}).at(-1)!.vm.$emit('update:modelValue', 'food')
+        await flushPromises()
+        await button('add_section').trigger('click')
+
+        expect(titles()).toEqual(['Recently_Viewed', 'Keyword', 'Food'])
+        expect(button('add_section').attributes('disabled')).toBeDefined()
+        expect(await save()).toEqual([meal, recent, keyword, {mode: 'food', enabled: true, min_recipes: 0, randomize: true}])
+    })
+
+    it('saves the order the sections were dragged into', async () => {
+        await mountPage()
+        const draggable = wrapper.findComponent(DraggableStub)
+
+        draggable.vm.$emit('update:modelValue', [...draggable.props('modelValue')].reverse())
+        await flushPromises()
+
+        expect(titles()).toEqual(['Keyword', 'Recently_Viewed'])
+        expect(await save()).toEqual([meal, keyword, recent])
+    })
+
+    it('deletes the section of the pressed button once confirmed, and keeps it when declined', async () => {
+        await mountPage()
+        const remove = () => wrapper.findAll('.section-row [aria-label="Delete"]')
+
+        confirmOpen.mockResolvedValue(false)
+        await remove()[0].trigger('click')
+        await flushPromises()
+        expect(titles()).toEqual(['Recently_Viewed', 'Keyword'])
+
+        confirmOpen.mockResolvedValue(true)
+        await remove()[1].trigger('click')
+        await flushPromises()
+        expect(titles()).toEqual(['Recently_Viewed'])
+        expect(confirmOpen).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps the sections and the meal plan switch when Reset is declined', async () => {
+        await mountPage()
+        await wrapper.get('.v-switch input').setValue(false)
+        confirmOpen.mockResolvedValue(false)
+
+        await button('Reset').trigger('click')
+        await flushPromises()
+
+        expect(confirmOpen).toHaveBeenCalledTimes(1)
+        expect(confirmOpen.mock.calls[0][0]).toMatchObject({message: 'confirm_reset_sections'})
+        expect(titles()).toEqual(['Recently_Viewed', 'Keyword'])
+        expect((wrapper.get('.v-switch input').element as HTMLInputElement).checked).toBe(false)
+    })
+
+    it('restores the default sections and the meal plan when Reset is confirmed', async () => {
+        await mountPage()
+        await wrapper.get('.v-switch input').setValue(false)
+        confirmOpen.mockResolvedValue(true)
+
+        await button('Reset').trigger('click')
+        await flushPromises()
+
+        expect((await save()).map((s: any) => [s.mode, s.min_recipes])).toEqual([
+            ['meal_plan', undefined], ['recent', 10], ['new', 10], ['keyword', 10], ['random', 0],
+            ['created_by', 10], ['rating', 10], ['keyword', 25], ['random', 25],
+        ])
     })
 })

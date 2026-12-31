@@ -130,3 +130,61 @@ describe('ApiSettings', () => {
         expect(w.find('[data-test="token-row"]').text()).toContain('Expired')
     })
 })
+
+describe('ApiSettings dialogs, help and failures', () => {
+    beforeEach(() => { resetApiMock(); addError.mockClear() })
+
+    const dialogs = (w: any) => w.findAllComponents({name: 'ModelEditDialog'})
+
+    it('reloads the list after a token was created', async () => {
+        const w = await mountPage([])
+        apiMock.apiAccessTokenList.mockResolvedValue([tokenOf(5, 'read')])
+        const create = dialogs(w)[0]
+        expect(create.props('model')).toBe('AccessToken')
+
+        create.vm.$emit('create')
+        await flushPromises()
+
+        expect(w.findAll('[data-test="token-row"]').map(r => r.find('code').text())).toEqual(['tda_5'])
+        w.unmount()
+    })
+
+    it('gives each row dialog its own token and reloads after a delete', async () => {
+        const w = await mountPage([tokenOf(1, 'read'), tokenOf(2, 'write')])
+        const rowDialogs = dialogs(w).slice(1)
+        expect(rowDialogs.map((d: any) => (d.props('item') as any).id)).toEqual([1, 2])
+        apiMock.apiAccessTokenList.mockResolvedValue([tokenOf(2, 'write')])
+
+        rowDialogs[0].vm.$emit('delete')
+        await flushPromises()
+
+        expect(w.findAll('[data-test="token-row"]').map(r => r.find('code').text())).toEqual(['tda_2'])
+        w.unmount()
+    })
+
+    it('says so when the tokens could not be loaded', async () => {
+        const failure = new Error('down')
+        apiMock.apiAccessTokenList.mockRejectedValue(failure)
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en}, missingWarn: false, fallbackWarn: false})
+        const w = mount(ApiSettings, {global: {plugins: [i18n], stubs: {ModelEditDialog: true, DatabaseLinkCol: true, LinkTokenDetails: LinkStub}}})
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([['FETCH_ERROR', failure]])
+        expect(w.findAll('[data-test="token-row"]')).toHaveLength(0)
+        w.unmount()
+    })
+
+    // the other half of "keeps the page short": the explanations exist, behind the button
+    it('shows the explanations once the help button is pressed', async () => {
+        const w = await mountPage([])
+        expect(document.body.textContent).not.toContain(en.TokenRotateHelp)
+
+        await w.get('[data-test="api-help"]').trigger('click')
+        await flushPromises()
+
+        expect(document.body.textContent).toContain(en.TokenRotateHelp)
+        expect(document.body.textContent).toContain(en.TokenScopeMealplanHelp)
+        w.unmount()
+        document.body.innerHTML = ''
+    })
+})

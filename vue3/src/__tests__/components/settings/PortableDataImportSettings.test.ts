@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { useMessageStore } from '@/stores/MessageStore'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
@@ -102,10 +103,14 @@ describe('PortableDataImportSettings', () => {
     it('surfaces API errors from analyze without crashing', async () => {
         apiMock.apiImportPortableDataCreate.mockRejectedValue(new Error('boom'))
 
+        localStorage.clear()
         const wrapper = mountSettings()
         await selectFile(wrapper, makeFile(ENVELOPE))
 
         expect(wrapper.find('[data-test="portable-import-continue"]').exists()).toBe(false)
+        const messages = useMessageStore().messages
+        expect(messages).toHaveLength(1)
+        expect(messages[0]).toMatchObject({type: 'error'})
     })
 })
 
@@ -114,6 +119,7 @@ describe('PortableDataImportSettings stepper header', () => {
         const wrapper = mountSettings()
         const items = wrapper.findAll('.v-stepper-item')
         expect(items.map(item => item.find('.v-stepper-item__avatar').text())).toEqual(['1', '2'])
+        expect(items.map(item => item.find('.v-stepper-item__title').text())).toEqual(['Upload', 'Confirm'])
     })
 })
 
@@ -182,5 +188,71 @@ describe('PortableDataImportSettings after another merge policy', () => {
 
         const applies = apiMock.apiImportPortableDataCreate.mock.calls.filter((c: any[]) => c[0].portableDataImportRequest.mode === 'apply')
         expect(applies.map((c: any[]) => c[0].portableDataImportRequest.mergePolicy)).toEqual(['fill_gaps', 'overwrite'])
+    })
+})
+
+describe('PortableDataImportSettings preview, policy and failed import', () => {
+    const analysis = {
+        foods: {new: ['a', 'b'], matching: ['c'], possible_match: ['d', 'e', 'f']},
+        keywords: {new: [], matching: [], possible_match: ['g']},
+        books: {new: [], matching: [], possible_match: []},
+        warnings: ['sharing is not imported'],
+    }
+    const applied = {foods: {created: 2, merged: 1}, keywords: {created: 3, merged: 4}, books: {created: 5, merged: 6}, warnings: ['one book skipped']}
+    let wrapper: any
+
+    // the message store keeps its messages in localStorage, across tests
+    beforeEach(() => { resetApiMock(); localStorage.clear() })
+    afterEach(() => { wrapper?.unmount(); localStorage.clear() })
+
+    const requests = () => apiMock.apiImportPortableDataCreate.mock.calls.map((c: any[]) => [c[0].portableDataImportRequest.mode, c[0].portableDataImportRequest.mergePolicy])
+    const click = async (testId: string) => {
+        await wrapper.get(`[data-test="${testId}"]`).trigger('click')
+        await flushPromises()
+    }
+
+    async function analyzed() {
+        apiMock.apiImportPortableDataCreate.mockResolvedValue(analysis)
+        wrapper = mountSettings()
+        await selectFile(wrapper, makeFile(ENVELOPE))
+    }
+
+    it('counts new, matching and possible matches in their own columns, with the warnings', async () => {
+        await analyzed()
+        const row = (cat: string) => wrapper.findAll(`[data-test="portable-import-summary-${cat}"] td`).map((td: any) => td.text())
+
+        expect(row('foods')).toEqual(['Foods', '2', '1', '3'])
+        expect(row('keywords')).toEqual(['Keywords', '0', '0', '1'])
+        expect(wrapper.get('[data-test="portable-import-warnings"]').text()).toBe('sharing is not imported')
+    })
+
+    it('analyzes again with the policy picked and imports with it', async () => {
+        await analyzed()
+
+        wrapper.findComponent('[data-test="portable-import-merge-policy"]').vm.$emit('update:modelValue', 'skip')
+        await flushPromises()
+        await click('portable-import-continue')
+        apiMock.apiImportPortableDataCreate.mockResolvedValue(applied)
+        await click('portable-import-commit')
+
+        expect(requests()).toEqual([['analyze', 'fill_gaps'], ['analyze', 'skip'], ['apply', 'skip']])
+        expect(wrapper.get('[data-test="portable-import-report"]').findAll('p').map((p: any) => p.text())).toEqual([
+            'Foods: Created 2, Merged 1', 'Keywords: Created 3, Merged 4', 'Books: Created 5, Merged 6',
+        ])
+        expect(wrapper.get('[data-test="portable-import-report-warnings"]').text()).toBe('one book skipped')
+    })
+
+    it('reports a failed import, shows no result and lets it be confirmed again', async () => {
+        await analyzed()
+        await click('portable-import-continue')
+        apiMock.apiImportPortableDataCreate.mockRejectedValue(new Error('boom'))
+
+        await click('portable-import-commit')
+
+        expect(useMessageStore().messages).toHaveLength(1)
+        expect(wrapper.find('[data-test="portable-import-report"]').exists()).toBe(false)
+        expect(wrapper.get('[data-test="portable-import-commit"]').classes()).not.toContain('v-btn--loading')
+        await click('portable-import-commit')
+        expect(requests().filter((r: string[]) => r[0] === 'apply')).toHaveLength(2)
     })
 })

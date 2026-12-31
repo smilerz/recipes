@@ -130,6 +130,7 @@ describe('useModelListColumns', () => {
             const {visibleHeaders} = useModelListColumns(model, t)
             void visibleHeaders.value
             expect(original.title).toBe('Name')
+            expect((visibleHeaders.value as any[])[0]).not.toBe(original)
         })
     })
 
@@ -176,6 +177,7 @@ describe('useModelListColumns', () => {
             const before = {...store.deviceSettings}
             const {toggleColumn} = useModelListColumns(model, t)
             toggleColumn('a')
+            expect({...store.deviceSettings}).toEqual(before)
             // Assert no persistence happened under any likely settingsKey
             expect(store.deviceSettings.food_hiddenColumns).toBeUndefined()
         })
@@ -278,5 +280,23 @@ describe('useModelListColumns', () => {
             const {isColumnVisible} = useModelListColumns(model, t)
             expect(isColumnVisible('name')).toBe(false)
         })
+    })
+})
+
+describe('useModelListColumns display modes of several columns', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        delete useUserPreferenceStore().deviceSettings.food_columnDisplayModes
+    })
+
+    it('keeps the other columns\' modes when one is set', () => {
+        const model = makeModel({settingsKey: 'food', headers: [{key: 'a', title: 'A'}, {key: 'b', title: 'B'}]})
+        const {setDisplayMode, getDisplayMode} = useModelListColumns(model, t)
+
+        setDisplayMode('a', 'text')
+        setDisplayMode('b', 'icon')
+
+        expect(useUserPreferenceStore().deviceSettings.food_columnDisplayModes).toEqual({a: 'text', b: 'icon'})
+        expect([getDisplayMode('a'), getDisplayMode('b')]).toEqual(['text', 'icon'])
     })
 })

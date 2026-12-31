@@ -4,7 +4,7 @@
  * Smoke test: mounts without error, renders the Appearance expansion
  * panel, and the theme v-select is bound to userSettings.theme.
  */
-import {describe, it, expect, vi, beforeEach} from 'vitest'
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -68,6 +68,7 @@ describe('CosmeticSettings', () => {
     it('renders the Appearance expansion panel', () => {
         const w = mountSettings()
         expect(w.html()).toContain('Appearance')
+        expect(w.findAll('.v-expansion-panel-title').map(t => t.text())).toEqual(['Appearance', 'Recipe_Display', 'Recipe_Card', 'context_menu'])
     })
 
     // the settings show a sample card next to the switches, so every badge it can show has to be on the sample
@@ -117,5 +118,63 @@ describe('CosmeticSettings', () => {
             await sampleCard(recipe)
             expect((recipe as any).makenow).toBe(false)
         })
+    })
+})
+
+describe('CosmeticSettings changes reach the save', () => {
+    let wrapper: any
+
+    beforeEach(() => resetApiMock())
+    afterEach(() => wrapper?.unmount())
+
+    async function mountForSave() {
+        apiMock.apiRecipeList = vi.fn().mockResolvedValue({results: [], count: 0})
+        wrapper = mountSettings()
+        await flushPromises()
+        const store = useUserPreferenceStore()
+        // loading from the server is what gives the Save button something to compare with
+        apiMock.apiUserPreferenceList.mockResolvedValue([{...makeUserPreference(), theme: 'CERULEAN', navBgColor: '#ddbf86'}])
+        apiMock.apiUnitList.mockResolvedValue({results: []})
+        await store.loadUserSettings()
+        await flushPromises()
+        const saved: any[] = []
+        vi.spyOn(store, 'updateUserSettings').mockImplementation(async () => { saved.push({...store.userSettings}) })
+        const save = () => wrapper.findAll('button').find((b: any) => b.text() === 'Save')!
+        return {store, saved, save}
+    }
+
+    const themeSelect = () => wrapper.findAllComponents({name: 'VSelect'}).find((s: any) => s.props('label') === 'Theme')!
+
+    it('shows the stored theme and saves the picked one', async () => {
+        const {store, saved, save} = await mountForSave()
+        expect(themeSelect().props('modelValue')).toBe('CERULEAN')
+        expect(store.userSettingsDirty).toBe(false)
+        expect(save().attributes('disabled')).toBeDefined()
+        expect((themeSelect().props('items') as any[]).map(i => i.value)).toEqual(['TANDOOR', 'TANDOOR_DARK', 'CERULEAN', 'FLATLY', 'DARKLY', 'SLATE'])
+
+        themeSelect().vm.$emit('update:modelValue', 'DARKLY')
+        await flushPromises()
+        await save().trigger('click')
+
+        expect(saved.map(s => s.theme)).toEqual(['DARKLY'])
+    })
+
+    it('saves the picked navigation colour, and Reset saves it empty', async () => {
+        const {saved, save} = await mountForSave()
+        const picker = wrapper.findComponent('.stub-color-picker')
+
+        picker.vm.$emit('update:modelValue', '#385f84')
+        await flushPromises()
+        await save().trigger('click')
+        await wrapper.findAll('button').find((b: any) => b.text() === 'Reset')!.trigger('click')
+        await save().trigger('click')
+
+        expect(saved.map(s => s.navBgColor)).toEqual(['#385f84', ''])
+    })
+
+    it('offers the language picker in the Appearance panel', async () => {
+        await mountForSave()
+
+        expect(wrapper.find('.v-expansion-panel-text .stub-language-select').exists()).toBe(true)
     })
 })
