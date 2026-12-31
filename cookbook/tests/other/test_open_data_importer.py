@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 from django_scopes import scopes_disabled
 
 from cookbook.helper.open_data_importer import OpenDataImporter
-from cookbook.models import Food, PropertyType, Supermarket, SupermarketCategory, Unit
+from cookbook.models import Food, PropertyType, Supermarket, SupermarketCategory, SupermarketCategoryRelation, Unit
 
 
 def _make_request(space, user=None):
@@ -497,7 +497,7 @@ def test_two_importers_do_not_share_one_slug_cache(space_1):
     first.slug_id_cache['unit'] = {'unit-gram': 1}
 
     assert second.slug_id_cache == {}
-    assert OpenDataImporter.slug_id_cache == {}
+    assert not hasattr(OpenDataImporter, 'slug_id_cache')  # no class level dict left to share
 
 
 @pytest.mark.django_db
@@ -538,7 +538,7 @@ def test_a_store_with_an_unknown_category_is_imported_with_the_categories_it_has
 
     with scopes_disabled():
         store = Supermarket.objects.get(space=space_1, name='Store X')
-        assert list(store.supermarketcategoryrelation_set.values_list('category__name', flat=True)) == ['Fruit']
+        assert list(SupermarketCategoryRelation.objects.filter(supermarket=store).values_list('category__name', flat=True)) == ['Fruit']
 
 
 def test_the_open_data_import_is_all_or_nothing(a1_s1, space_1):
