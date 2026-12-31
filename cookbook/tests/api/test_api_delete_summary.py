@@ -210,3 +210,36 @@ def test_cascading_references_cached_for_one_space_are_not_served_to_another(u1_
         Food.objects.filter(pk=food.pk).update(space=space_2)
 
     assert json.loads(u1_s2.get(url).content)['results'] == []
+
+
+def _sub_recipe_used_by_a_private_recipe(space, owner):
+    from cookbook.models import Step
+    with scopes_disabled():
+        sub = RecipeFactory(space=space, created_by=owner, private=False, name='shared sub recipe')
+        parent = RecipeFactory(space=space, created_by=owner, private=True, name='secret parent recipe')
+        step = Step.objects.create(space=space, instruction='x', step_recipe=sub)
+        parent.steps.add(step)
+    return sub, parent
+
+
+def test_a_private_recipe_using_a_sub_recipe_is_not_named_to_a_user_who_cannot_see_it(u1_s1, u2_s1, space_1):
+    sub, parent = _sub_recipe_used_by_a_private_recipe(space_1, auth.get_user(u1_s1))
+
+    owner = u1_s1.get(reverse('api:recipe-protecting', args=[sub.id]), {'cache': 'true'})  # fills the cache for everybody
+    other = u2_s1.get(reverse('api:recipe-protecting', args=[sub.id]), {'cache': 'true'})
+
+    assert 'secret parent recipe' in owner.content.decode()
+    assert 'secret parent recipe' not in other.content.decode()
+    assert json.loads(other.content)['count'] == 1  # it still says that something blocks the delete
+
+
+def test_the_refusal_to_delete_a_sub_recipe_does_not_name_a_private_recipe_of_someone_else(u2_s1, u1_s1, space_1):
+    sub, parent = _sub_recipe_used_by_a_private_recipe(space_1, auth.get_user(u2_s1))
+    with scopes_disabled():
+        sub.created_by = auth.get_user(u1_s1)
+        sub.save()
+
+    r = u1_s1.delete(reverse('api:recipe-detail', args=[sub.id]))
+
+    assert r.status_code == 403
+    assert 'secret parent recipe' not in r.content.decode()
