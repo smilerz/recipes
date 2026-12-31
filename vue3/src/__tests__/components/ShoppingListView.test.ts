@@ -921,8 +921,58 @@ describe('ShoppingListView', () => {
 
             expect(check).toHaveBeenCalledWith([entryA, entryB, entryC], true, true)
             expect((apiMock as any).apiInventoryEntryStockUpCreate).toHaveBeenCalledTimes(1)
-            expect((apiMock as any).apiInventoryEntryStockUpCreate).toHaveBeenCalledWith({stockUp: {items: [{food: 1, amount: 1}]}})
+            expect((apiMock as any).apiInventoryEntryStockUpCreate.mock.calls[0][0]).toStrictEqual({stockUp: {items: [{food: 1, unit: null, amount: 5}]}})
             w.unmount()
+        })
+
+        const gram = {id: 7, name: 'g'}
+        const piece = {id: 8, name: 'pc'}
+        const bought = (amount: number, unit: any = null, more: any = {}) => ({id: ++boughtId, amount, unit, checked: false, food: {id: 1}, ...more})
+        let boughtId = 100
+
+        async function itemsSentFor(lines: any[]) {
+            const w = await selectApplesAndBananas()
+            const send = vi.fn().mockResolvedValue({})
+            ;(apiMock as any).apiInventoryEntryStockUpCreate = send
+            ;(apiMock as any).apiShoppingListEntryBulkCreate = vi.fn().mockResolvedValue({timestamp: new Date()})
+            ;(w.vm as any).selectedLines = lines
+            await flushPromises()
+
+            await button(w, 'bought').trigger('click')
+            await flushPromises()
+
+            w.unmount()
+            return send.mock.calls[0][0].stockUp.items
+        }
+
+        it('Bought sends each unit of a food on its own, with the amounts of one unit added up', async () => {
+            const items = await itemsSentFor([line(1, 'apple', [bought(200, gram), bought(2, piece), bought(300, gram)])])
+
+            expect(items).toStrictEqual([{food: 1, unit: 7, amount: 500}, {food: 1, unit: 8, amount: 2}])
+        })
+
+        it('Bought reads an entry without an amount as the stock up dialog does: one of its unit, else the food\'s pack', async () => {
+            const banana = line(2, 'banana', [bought(0)])
+            Object.assign(banana.food, {shoppingAmount: 6, preferredShoppingUnit: piece})
+
+            const items = await itemsSentFor([line(1, 'apple', [bought(0, gram)]), banana])
+
+            expect(items).toStrictEqual([{food: 1, unit: 7, amount: 1}, {food: 2, unit: 8, amount: 6}])
+        })
+
+        it('Bought leaves out entries that were ticked off before, unless all of a food\'s entries were', async () => {
+            const items = await itemsSentFor([
+                line(1, 'apple', [bought(2, null, {checked: true}), bought(3)]),
+                line(2, 'banana', [bought(4, null, {checked: true, completedAt: new Date(2027, 0, 1)}), bought(5, null, {checked: true, completedAt: new Date(2027, 0, 2)})]),
+            ])
+
+            expect(items).toStrictEqual([{food: 1, unit: null, amount: 3}, {food: 2, unit: null, amount: 9}])
+        })
+
+        it('Bought sends no more than the four decimals the pantry takes', async () => {
+            const items = await itemsSentFor([line(1, 'apple', [bought(0.1), bought(0.2)])])
+
+            expect(items).toStrictEqual([{food: 1, unit: null, amount: 0.3}])
         })
 
         it('Bought does not call the pantry when every selected food is already in it', async () => {
@@ -1100,14 +1150,17 @@ describe('ShoppingListView with the real store', () => {
 
     it('Ignore saves the food as ignored', async () => {
         const update = vi.fn().mockResolvedValue({})
-        ;(apiMock as any).apiFoodUpdate = update
+        ;(apiMock as any).apiFoodPartialUpdate = update
+        const put = vi.fn().mockResolvedValue({})
+        ;(apiMock as any).apiFoodUpdate = put
         const w = await selectOne([entry(10, 2)])
 
         await w.findComponent(SelectionBar).get('[data-test="batch-ignore"]').trigger('click')
         await flushPromises()
 
         expect(update).toHaveBeenCalledTimes(1)
-        expect(update.mock.calls[0][0]).toMatchObject({id: 1, food: {name: 'apple', ignoreShopping: true}})
+        expect(update.mock.calls[0][0]).toStrictEqual({id: 1, patchedFood: {ignoreShopping: true}})
+        expect(put).not.toHaveBeenCalled()
         w.unmount()
     })
 

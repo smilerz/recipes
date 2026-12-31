@@ -338,7 +338,7 @@ describe('useInventoryEntryForm', () => {
             food: form.food.value, inventoryLocation: form.inventoryLocation.value, amount: form.amount.value,
             unit: form.unit.value, expires: form.expires.value, subLocation: form.subLocation.value,
         }).toEqual({
-            food: last.food, inventoryLocation: last.inventoryLocation, amount: 3, unit: last.unit, expires: last.expires, subLocation: 'Top Shelf',
+            food: last.food, inventoryLocation: last.inventoryLocation, amount: 3, unit: last.unit, expires: new Date(2027, 0, 1, 12), subLocation: 'Top Shelf',
         })
     })
 
@@ -480,6 +480,23 @@ describe('useInventoryEntryForm the day sent for a new entry, far from UTC', () 
         apiMock.apiInventoryEntryCreate.mockResolvedValue({id: 1})
         const form = useInventoryEntryForm((key: string) => key)
         form.expires.value = new Date(2027, 2, 9)
+
+        await form.addInventory()
+
+        expect(sent(apiMock.apiInventoryEntryCreate.mock.calls[0][0].inventoryEntry.expires)).toBe('2027-03-09')
+    })
+
+    it.each(zones)('is the day of the lot it was copied from in %s', async z => {
+        process.env.TZ = z
+        apiMock.apiInventoryEntryCreate.mockResolvedValue({id: 1})
+        const form = useInventoryEntryForm((key: string) => key)
+        // as the API delivers a date: UTC midnight
+        form.bookingConfirmEntry.value = {id: 9, expires: new Date('2027-03-09')} as any
+
+        form.copyConfirmEntry()
+
+        const shown = form.expires.value!
+        expect([shown.getFullYear(), shown.getMonth(), shown.getDate()]).toEqual([2027, 2, 9])
 
         await form.addInventory()
 

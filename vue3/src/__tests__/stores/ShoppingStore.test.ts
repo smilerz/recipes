@@ -727,8 +727,8 @@ describe('ShoppingStore syncing and food actions', () => {
         it('saves each food once as ignored and ticks its entries off; undo reverses both', async () => {
             vi.useFakeTimers()
             apiMock.apiShoppingListEntryBulkCreate.mockResolvedValue({timestamp: new Date()})
-            const saved: [number, boolean][] = []
-            apiMock.apiFoodUpdate.mockImplementation(async ({id, food}: any) => { saved.push([id, food.ignoreShopping]) })
+            const saved: [number, unknown][] = []
+            apiMock.apiFoodPartialUpdate.mockImplementation(async ({id, patchedFood}: any) => { saved.push([id, patchedFood]) })
             const store = useShoppingStore()
             const salt = makeFoodShopping({id: 10})
             const water = makeFoodShopping({id: 11})
@@ -740,26 +740,29 @@ describe('ShoppingStore syncing and food actions', () => {
 
             store.setFoodIgnoredState(entries, true, true)
 
-            expect(saved).toEqual([[10, true], [11, true]])
+            // only the flag: the food here is the shopping list's copy, which may be out of date
+            expect(saved).toStrictEqual([[10, {ignoreShopping: true}], [11, {ignoreShopping: true}]])
             expect(entries.map(e => e.checked)).toEqual([true, true, true])
             expect(store.undoStack.map(i => i.type)).toEqual(['IGNORE'])
 
             saved.length = 0
             store.undoChange()
 
-            expect(saved).toEqual([[10, false], [11, false]])
+            expect(saved).toStrictEqual([[10, {ignoreShopping: false}], [11, {ignoreShopping: false}]])
+            expect(apiMock.apiFoodUpdate).not.toHaveBeenCalled()
             expect(entries.map(e => e.checked)).toEqual([false, false, false])
             expect(store.undoStack).toHaveLength(0)
         })
 
         it('reports a food that could not be saved', async () => {
             vi.useFakeTimers()
-            apiMock.apiFoodUpdate.mockRejectedValue(new Error('boom'))
+            apiMock.apiFoodPartialUpdate.mockRejectedValue(new Error('boom'))
             const store = useShoppingStore()
 
             store.setFoodIgnoredState([makeShoppingListEntry({id: 1, food: makeFoodShopping({id: 10})})], true, false)
             await vi.advanceTimersByTimeAsync(0)
 
+            expect(apiMock.apiFoodPartialUpdate).toHaveBeenCalledTimes(1)
             expect(errors()).toEqual(['UPDATE_ERROR'])
         })
     })
