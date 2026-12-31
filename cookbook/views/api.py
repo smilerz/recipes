@@ -222,12 +222,17 @@ class DefaultPagination(PageNumberPagination):
     page_size_query_param = 'page_size'
     max_page_size = 200
 
+    def paginate_queryset(self, queryset, request, view=None):
+        # stamped before the rows are read: a row changed while reading is then found by the next sync from this timestamp
+        self._timestamp = timezone.now()
+        return super().paginate_queryset(queryset, request, view)
+
     def get_paginated_response(self, data):
         return Response({
             'count': self.page.paginator.count,
             'next': self.get_next_link(),
             'previous': self.get_previous_link(),
-            'timestamp': timezone.now().isoformat(),
+            'timestamp': getattr(self, '_timestamp', None) and self._timestamp.isoformat() or timezone.now().isoformat(),
             'results': data,
         })
 
