@@ -834,3 +834,25 @@ def test_list_with_an_autosync_value_that_is_no_number_is_still_listed(u1_s1, sp
 
     assert r.status_code == 200
     assert entry.id in [row['id'] for row in json.loads(r.content)['results']]
+
+
+def test_the_timestamp_of_a_list_is_taken_before_the_rows_are_read(u1_s1, space_1):
+    from datetime import datetime
+    from unittest import mock
+    from django.core.paginator import Paginator
+    _entry(space_1, u1_s1)
+    changed = {}
+    real_page = Paginator.page
+
+    def page_after_a_change(paginator, number):
+        # a row changes while the page is being read: the next sync from the timestamp must still find it
+        if 'entry' not in changed:
+            changed['entry'] = _entry(space_1, u1_s1)
+        return real_page(paginator, number)
+
+    with mock.patch.object(Paginator, 'page', page_after_a_change):
+        r = u1_s1.get(reverse(LIST_URL))
+
+    stamp = datetime.fromisoformat(json.loads(r.content)['timestamp'])
+    with scopes_disabled():
+        assert stamp <= ShoppingListEntry.objects.get(id=changed['entry'].id).updated_at
