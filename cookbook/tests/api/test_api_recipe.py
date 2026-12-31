@@ -1599,3 +1599,9 @@ def test_a_malformed_search_param_answers_exactly_400(query, u1_s1, recipe_1_s1)
     r = u1_s1.get(f'{reverse(LIST_URL)}?{query}')
 
     assert r.status_code == 400
+
+
+def test_a_member_of_the_space_with_a_bad_share_link_reads_the_recipe_by_normal_access(recipe_1_s1, u1_s1):
+    import uuid
+    assert u1_s1.get(reverse(DETAIL_URL, args=[recipe_1_s1.pk]) + f'?share={uuid.uuid4()}').status_code == 200
+    assert u1_s1.get(reverse(DETAIL_URL, args=[recipe_1_s1.pk]) + '?share=invalid-uuid').status_code == 200
