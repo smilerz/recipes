@@ -4160,7 +4160,7 @@ class PortableDataImportView(APIView):
     )
     def post(self, request, *args, **kwargs):
         from cookbook.helper.portable_data import FORMAT_VERSION
-        from cookbook.helper.portable_import import analyze_portable_import, apply_portable_import
+        from cookbook.helper.portable_import import MERGE_POLICIES, analyze_portable_import, apply_portable_import
 
         export = request.data.get('export')
         if not isinstance(export, dict) or export.get('tandoor_export_format') != FORMAT_VERSION:
@@ -4170,9 +4170,12 @@ class PortableDataImportView(APIView):
         if mode == 'analyze':
             report = analyze_portable_import(export, request.space, user=request.user)
         elif mode == 'apply':
+            merge_policy = request.data.get('merge_policy', 'fill_gaps')
+            if merge_policy not in MERGE_POLICIES:
+                return Response({'error': f"merge_policy must be one of {', '.join(MERGE_POLICIES)}"}, status=status.HTTP_400_BAD_REQUEST)
             report = apply_portable_import(
                 export, request.space,
-                merge_policy=request.data.get('merge_policy', 'fill_gaps'),
+                merge_policy=merge_policy,
                 user=request.user,
             )
         else:
@@ -4297,20 +4300,24 @@ class ImportOpenData(APIView):
 
             response_obj = {}
 
-            data_importer = OpenDataImporter(request, data, update_existing=serializer.validated_data["update_existing"], use_metric=serializer.validated_data["use_metric"])
+            data_importer = OpenDataImporter(request, data, update_existing=serializer.validated_data.get('update_existing', True),
+                                             use_metric=serializer.validated_data.get('use_metric', True))
+            selected = serializer.validated_data['selected_datatypes']
 
-            if 'unit' in serializer.validated_data['selected_datatypes']:
-                response_obj['unit'] = data_importer.import_units().to_dict()
-            if 'category' in serializer.validated_data['selected_datatypes']:
-                response_obj['category'] = data_importer.import_category().to_dict()
-            if 'property' in serializer.validated_data['selected_datatypes']:
-                response_obj['property'] = data_importer.import_property().to_dict()
-            if 'store' in serializer.validated_data['selected_datatypes']:
-                response_obj['store'] = data_importer.import_supermarket().to_dict()
-            if 'food' in serializer.validated_data['selected_datatypes']:
-                response_obj['food'] = data_importer.import_food().to_dict()
-            if 'conversion' in serializer.validated_data['selected_datatypes']:
-                response_obj['conversion'] = data_importer.import_conversion().to_dict()
+            # all or nothing: a failure in one datatype leaves none of the others half imported
+            with transaction.atomic():
+                if 'unit' in selected:
+                    response_obj['unit'] = data_importer.import_units().to_dict()
+                if 'category' in selected:
+                    response_obj['category'] = data_importer.import_category().to_dict()
+                if 'property' in selected:
+                    response_obj['property'] = data_importer.import_property().to_dict()
+                if 'store' in selected:
+                    response_obj['store'] = data_importer.import_supermarket().to_dict()
+                if 'food' in selected:
+                    response_obj['food'] = data_importer.import_food().to_dict()
+                if 'conversion' in selected:
+                    response_obj['conversion'] = data_importer.import_conversion().to_dict()
 
             return Response(ImportOpenDataResponseSerializer(context={'request': request}).to_representation(response_obj))
 

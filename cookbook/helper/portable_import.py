@@ -21,6 +21,8 @@ from cookbook.helper.HelperFunctions import is_web_address_or_empty
 from cookbook.models import (Food, FoodInheritField, FoodProperty, Keyword, Property, PropertyType,
                              Recipe, RecipeBook, RecipeBookEntry, SupermarketCategory)
 
+MERGE_POLICIES = ('fill_gaps', 'overwrite', 'skip')
+
 FOOD_SCALAR_FIELDS = (
     'description', 'url', 'ignore_shopping', 'substitute_siblings', 'substitute_children',
     'shelf_life_days', 'shelf_life_days_frozen', 'shelf_life_days_opened',
@@ -51,6 +53,8 @@ def _apply_field(instance, field, new_value, merge_policy):
     """Set `field` on `instance` per `merge_policy`; returns True if changed."""
     if merge_policy == 'skip':
         return False
+    if new_value is None and not instance._meta.get_field(field).null:
+        return False  # a column that cannot hold null keeps what it has
     current = getattr(instance, field)
     if merge_policy == 'overwrite':
         if current == new_value:
@@ -130,7 +134,7 @@ def _import_tree_model(entries, model, space, merge_policy, scalar_fields, extra
             need_extra = instance is None or merge_policy != 'skip'
             extra = extra_fields_fn(entry, space) if extra_fields_fn and need_extra else {}
             if instance is None:
-                fields = {f: _entry_value(entry, f) for f in scalar_fields}
+                fields = {f: v for f in scalar_fields if (v := _entry_value(entry, f)) is not None}  # a null leaves the model default
                 fields.update(extra)
                 if parent is not None:
                     instance = parent.add_child(name=entry['name'], space=space, **fields)
@@ -227,6 +231,8 @@ def _import_books(book_entries, space, merge_policy, warnings, user):
             if _apply_field(book, 'description', entry.get('description'), merge_policy):
                 book.save()
             merged += 1
+            if merge_policy == 'skip':
+                continue  # an existing book is left as it is, its recipes included
 
         for recipe_name in entry.get('entries', []):
             recipe = Recipe.objects.filter(space=space, name=recipe_name).first()
@@ -249,7 +255,10 @@ def apply_portable_import(export, space, *, merge_policy='fill_gaps', user=None)
 
     with transaction.atomic():
         food_entries = content.get('foods', [])
+        already_there = set(Food.objects.filter(space=space, name__in=[e['name'] for e in food_entries]).values_list('name', flat=True))
         food_result = _import_tree_model(food_entries, Food, space, merge_policy, FOOD_SCALAR_FIELDS, _food_extra_fields)
+        if merge_policy == 'skip':  # a food that was already there is left as it is, extras included
+            food_entries = [e for e in food_entries if e['name'] not in already_there]
         _resolve_food_substitutes(food_entries, space, warnings)
         _resolve_food_inherit_fields(food_entries, space, warnings)
         _resolve_food_properties(food_entries, space, warnings)

@@ -19,6 +19,7 @@ class Mealie1(Integration):
     integration for mealie past version 1.0
     """
 
+    @transaction.atomic  # all or nothing: a backup that fails part way leaves none of its foods, recipes or properties behind
     def get_recipe_from_file(self, file):
         mealie_database = json.loads(BytesIO(self.safe_read(file, 'database.json')).getvalue().decode("utf-8"))
         self.import_log.total_recipes = len(mealie_database['recipes'])
@@ -238,6 +239,7 @@ class Mealie1(Integration):
         self.import_log.msg += f"Importing {len(mealie_database["recipe_nutrition"])} properties...\n"
         self.import_log.save()
 
+        property_types_before = set(PropertyType.objects.filter(space=self.request.space).values_list('pk', flat=True))
         property_types_dict = {
             'calories': PropertyType.objects.get_or_create(name=_('Calories'), space=self.request.space, defaults={'unit': 'kcal', 'fdc_id': 1008})[0],
             'carbohydrate_content': PropertyType.objects.get_or_create(name=_('Carbohydrates'), space=self.request.space, defaults={'unit': 'g', 'fdc_id': 1005})[0],
@@ -273,8 +275,10 @@ class Mealie1(Integration):
             Recipe.properties.through.objects.bulk_create(recipe_properties_relation, ignore_conflicts=True)
             Property.objects.filter(id__in=property_ids).update(open_data_food_slug=None)
 
-        # delete unused property types
+        # delete the unused property types this import created, never one that was already there
         for pT in property_types_dict:
+            if property_types_dict[pT].pk in property_types_before:
+                continue
             try:
                 property_types_dict[pT].delete()
             except Exception:

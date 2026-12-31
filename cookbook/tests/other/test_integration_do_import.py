@@ -152,3 +152,35 @@ def test_a_recipe_that_fails_after_it_was_created_leaves_nothing_behind(run, fil
     assert _recipe_names(integration) == ['bread', 'soup']
     with scopes_disabled():
         assert not Recipe.objects.filter(name='half').exists()
+
+
+def _importer_request(u1_s1, space_1):
+    request = type('R', (), {})()
+    request.space, request.user = space_1, auth.get_user(u1_s1)
+    return request
+
+
+@pytest.mark.django_db
+def test_a_cookmate_recipe_with_ingredients_and_no_steps_keeps_its_ingredients(u1_s1, space_1):
+    from lxml import etree
+    from cookbook.integration.cookmate import Cookmate
+    xml = etree.fromstring('<recipe><title>Plain rice</title><ingredient><li>200 g rice</li><li>1 pinch salt</li></ingredient></recipe>')
+
+    with scope(space=space_1):
+        recipe = Cookmate(_importer_request(u1_s1, space_1), 'cookmate').get_recipe_from_file(xml)
+
+        assert recipe.steps.count() == 1
+        assert recipe.steps.first().ingredients.count() == 2
+
+
+@pytest.mark.django_db
+def test_a_rezeptsuite_recipe_with_ingredients_and_no_steps_keeps_its_ingredients(u1_s1, space_1):
+    from lxml import etree
+    from cookbook.integration.rezeptsuitede import Rezeptsuitede
+    xml = etree.fromstring('<recipe><head title="Plain rice"/><part><ingredient item="rice" unit="g" qty="200"/><ingredient item="salt" unit="pinch" qty="1"/></part></recipe>')
+
+    with scope(space=space_1):
+        recipe = Rezeptsuitede(_importer_request(u1_s1, space_1), 'rezeptsuite').get_recipe_from_file(xml)
+
+        assert recipe.steps.count() == 1
+        assert recipe.steps.first().ingredients.count() == 2

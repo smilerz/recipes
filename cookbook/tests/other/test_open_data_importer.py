@@ -6,13 +6,15 @@ Reproduction tests for open data importer bugs.
 #2972 - Inconsistent update behavior (fields not updated)
 #939  - MP Tree performance (not tested here - requires benchmarking)
 """
+import json
+
 import pytest
 from unittest.mock import MagicMock
 
 from django_scopes import scopes_disabled
 
 from cookbook.helper.open_data_importer import OpenDataImporter
-from cookbook.models import Food, PropertyType, SupermarketCategory, Unit
+from cookbook.models import Food, PropertyType, Supermarket, SupermarketCategory, SupermarketCategoryRelation, Unit
 
 
 def _make_request(space, user=None):
@@ -486,3 +488,87 @@ def test_importing_into_one_space_leaves_the_foods_of_another_space_alone(space_
         mine = Food.objects.get(space=space_1, open_data_slug='food-syrup-agave')
         assert mine.name == 'Agave nectar'
         assert Food.objects.filter(open_data_slug='food-syrup-agave').count() == 2
+
+
+def test_two_importers_do_not_share_one_slug_cache(space_1):
+    first = OpenDataImporter(_make_request(space_1), {})
+    second = OpenDataImporter(_make_request(space_1), {})
+
+    first.slug_id_cache['unit'] = {'unit-gram': 1}
+
+    assert second.slug_id_cache == {}
+    assert not hasattr(OpenDataImporter, 'slug_id_cache')  # no class level dict left to share
+
+
+@pytest.mark.django_db
+def test_a_food_with_a_property_type_that_was_not_imported_does_not_stop_the_other_foods(space_1):
+    foods = {
+        'food-a': _food_entry('Apple', properties={'food_amount': 100, 'food_unit': '', 'type_values': [{'property_type': 'property-unknown', 'property_value': 3}]}),
+        'food-b': _food_entry('Banana'),
+    }
+    importer = OpenDataImporter(_make_request(space_1), _make_open_data(foods=foods), update_existing=False)
+
+    _import_with_scopes_disabled(importer, 'import_food')
+
+    with scopes_disabled():
+        assert set(Food.objects.filter(space=space_1).values_list('name', flat=True)) == {'Apple', 'Banana'}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('fdc_id', ['n/a', 'abc', ' '])
+def test_a_food_with_a_non_numeric_fdc_id_is_imported_without_one(fdc_id, space_1):
+    importer = OpenDataImporter(_make_request(space_1), _make_open_data(foods={'food-a': _food_entry('Apple', fdc_id=fdc_id)}), update_existing=False)
+
+    _import_with_scopes_disabled(importer, 'import_food')
+
+    with scopes_disabled():
+        assert Food.objects.get(space=space_1, name='Apple').fdc_id is None
+
+
+@pytest.mark.django_db
+def test_a_store_with_an_unknown_category_is_imported_with_the_categories_it_has(space_1):
+    data = {
+        'category': {'cat-fruit': {'name': 'Fruit'}},
+        'store': {'store-x': {'name': 'Store X', 'categories': ['cat-fruit', 'cat-unknown']}},
+    }
+    importer = OpenDataImporter(_make_request(space_1), data, update_existing=False)
+    _import_with_scopes_disabled(importer, 'import_category')
+
+    _import_with_scopes_disabled(importer, 'import_supermarket')
+
+    with scopes_disabled():
+        store = Supermarket.objects.get(space=space_1, name='Store X')
+        assert list(SupermarketCategoryRelation.objects.filter(supermarket=store).values_list('category__name', flat=True)) == ['Fruit']
+
+
+def test_the_open_data_import_is_all_or_nothing(a1_s1, space_1):
+    from unittest.mock import patch
+    from django.urls import reverse
+    a1_s1.raise_request_exception = False
+    data = _make_open_data(units={'unit-gram': {'name': 'gram', 'plural_name': 'grams', 'base_unit': 'g'}}, foods={})
+    response = MagicMock()
+    response.content = json.dumps(data)
+
+    with patch('cookbook.views.api.safe_request', return_value=response), \
+            patch.object(OpenDataImporter, 'import_food', side_effect=RuntimeError('went wrong')):
+        r = a1_s1.post(reverse('api_import_open_data'), {'selected_version': 'en', 'selected_datatypes': ['unit', 'food'], 'update_existing': True, 'use_metric': True}, content_type='application/json')
+
+    assert r.status_code == 500
+    with scopes_disabled():
+        assert not Unit.objects.filter(space=space_1, open_data_slug='unit-gram').exists()
+
+
+def test_the_open_data_import_without_the_optional_flags_uses_their_defaults(a1_s1, space_1):
+    from unittest.mock import patch
+    from django.urls import reverse
+    a1_s1.raise_request_exception = False
+    data = _make_open_data(units={'unit-gram': {'name': 'gram', 'plural_name': 'grams', 'base_unit': 'g'}})
+    response = MagicMock()
+    response.content = json.dumps(data)
+
+    with patch('cookbook.views.api.safe_request', return_value=response):
+        r = a1_s1.post(reverse('api_import_open_data'), {'selected_version': 'en', 'selected_datatypes': ['unit']}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert Unit.objects.filter(space=space_1, open_data_slug='unit-gram').exists()

@@ -47,6 +47,7 @@ class Rezeptsuitede(Integration):
             ingredient_step = recipe.steps.first()
             if ingredient_step is None:
                 ingredient_step = Step.objects.create(space=self.request.space, instruction='')
+                recipe.steps.add(ingredient_step)
 
             for ingredient in recipe_xml.find('part').findall('ingredient'):
                 f = ingredient_parser.get_food(ingredient.attrib['item'])
