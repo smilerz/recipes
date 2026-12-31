@@ -308,11 +308,12 @@ def test_a_start_page_section_number_that_is_a_boolean_is_refused(extra, u1_s1):
     assert r.status_code == 400
 
 
-def test_server_settings_do_not_tell_an_anonymous_visitor_the_debug_flag_or_the_version(a_u, u1_s1, settings):
+def test_server_settings_do_not_tell_an_anonymous_visitor_the_debug_flag_or_the_version(a_u, u1_s1, settings, monkeypatch):
     settings.DEBUG = True
+    monkeypatch.setattr('cookbook.views.api.TANDOOR_VERSION', '9.9.9')
 
     anonymous = json.loads(a_u.get(reverse('api:server-settings-current')).content)
     signed_in = json.loads(u1_s1.get(reverse('api:server-settings-current')).content)
 
     assert anonymous['debug'] is False and not anonymous['version']
-    assert signed_in['debug'] is True and signed_in['version']
+    assert signed_in['debug'] is True and signed_in['version'] == '9.9.9'
