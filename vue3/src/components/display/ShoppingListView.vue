@@ -754,7 +754,8 @@ function batchUpdateCategories(category: SupermarketCategory) {
 function selectAll(category: IShoppingListCategory | undefined = undefined) {
     visibleItems.value.forEach(sLC => {
         if (category != undefined && sLC.name !== category.name) return
-        selectedLines.value = selectedLines.value.concat(Array.from(sLC.foods.values()))
+        const lines = Array.from(sLC.foods.values())
+        selectedLines.value = selectedLines.value.filter(selected => !lines.includes(selected)).concat(lines)
     })
 }
 

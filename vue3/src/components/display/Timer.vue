@@ -19,7 +19,7 @@ import {useI18n} from "vue-i18n";
 
 const emit = defineEmits(['stop'])
 
-import {computed, onMounted, ref} from "vue";
+import {computed, onBeforeUnmount, onMounted, ref, watch} from "vue";
 import {DateTime, Duration} from "luxon";
 
 const props = defineProps({
@@ -31,6 +31,25 @@ const {t} = useI18n()
 const initialDurationSeconds = ref(props.seconds)
 const durationSeconds = ref(initialDurationSeconds.value)
 const timerRunning = ref(true)
+
+// the time left is read from the clock, not counted in ticks: a hidden tab or a screen that is off gets few ticks or none
+let deadline = Date.now() + props.seconds * 1000 // when a running timer ends
+let pausedMs = 0 // what was left when it was paused
+
+const remainingMs = () => timerRunning.value ? Math.max(0, deadline - Date.now()) : pausedMs
+
+function setRemaining(ms: number) {
+    if (timerRunning.value) deadline = Date.now() + ms
+    else pausedMs = ms
+    durationSeconds.value = Math.ceil(ms / 1000)
+}
+
+// sync: the clock is read at the moment the button is pressed
+watch(timerRunning, running => {
+    if (running) deadline = Date.now() + pausedMs
+    else pausedMs = Math.max(0, deadline - Date.now())
+    durationSeconds.value = Math.ceil(remainingMs() / 1000)
+}, {flush: 'sync'})
 
 /**
  * Change timer color based on if the timer has time left or if its finished
@@ -49,17 +68,20 @@ const timerProgress = computed(() => {
     return (1 - (durationSeconds.value / initialDurationSeconds.value)) * 100
 })
 
+let interval: number | undefined
+
 /**
  * lifecycle hook onMounted
  * start interval running the timer
  */
 onMounted(() => {
-    setInterval(() => {
-        if (timerRunning.value && durationSeconds.value > 0) {
-            durationSeconds.value = durationSeconds.value - 1
-        }
-    }, 1000)
+    // several times a second, so a tick that comes a little early or late does not hold a second on screen for two
+    interval = window.setInterval(() => {
+        if (timerRunning.value) durationSeconds.value = Math.ceil(remainingMs() / 1000)
+    }, 250)
 })
+
+onBeforeUnmount(() => window.clearInterval(interval))
 
 /**
  * utility function to change the timer duration
@@ -67,7 +89,7 @@ onMounted(() => {
  * @param seconds number of seconds to change (positive to add time, negative to remove time)
  */
 function changeTimer(seconds: number) {
-    durationSeconds.value = Math.max(0, durationSeconds.value + seconds)
+    setRemaining(Math.max(0, remainingMs() + seconds * 1000))
     initialDurationSeconds.value = Math.max(0, initialDurationSeconds.value + seconds)
 }
 
@@ -75,18 +97,19 @@ function changeTimer(seconds: number) {
  * stops the timer emitting the stop event and resetting the time to time initially passed via prop so it can be started again
  */
 function stopTimer() {
-    durationSeconds.value = props.seconds
+    setRemaining(props.seconds * 1000)
     initialDurationSeconds.value = props.seconds
     emit('stop')
 }
 
 /**
-* formats a future time based on a duration in seconds from now
+* formats when the timer ends: its deadline while running, otherwise this many seconds from now
 * displays the time in "hh:mm" format and adds a "+Xd" suffix if the target day differs from today
 */
 function formatFinishTime(durationSeconds: number): string {
     const now = DateTime.now()
-    const target = now.plus({ seconds: durationSeconds })
+    // a running timer ends at its deadline, which may already be past; a paused one would end this long after now
+    const target = timerRunning.value ? DateTime.fromMillis(deadline) : now.plus({ seconds: durationSeconds })
     let timeString = target.toLocaleString(DateTime.TIME_SIMPLE)
     const daysDifference = Math.floor(
         target.startOf('day').diff(now.startOf('day'), 'days').days

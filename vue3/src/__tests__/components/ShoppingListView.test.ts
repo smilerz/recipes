@@ -581,6 +581,50 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
+        const selectedNames = (w: any) => w.vm.selectedLines.map((l: any) => l.food.name).sort()
+
+        it('select all after a partial selection selects every item once', async () => {
+            const w = await mountWithList()
+            const vm = w.vm as any
+            vm.selectEnabled = true
+            vm.selectedLines = [Array.from(useShoppingStore().entriesByGroup[0].foods.values())[0]]
+
+            vm.selectAll()
+            vm.selectAll()
+
+            expect(selectedNames(w)).toEqual(['apple', 'banana', 'milk'])
+            expect(vm.isAllSelected()).toBe(true)
+            w.unmount()
+        })
+
+        it('select all on a category twice selects its items once and keeps the others selected', async () => {
+            const w = await mountWithList()
+            const vm = w.vm as any
+            const [produce, dairy] = useShoppingStore().entriesByGroup
+            vm.selectAll(dairy)
+
+            vm.selectAll(produce)
+            vm.selectAll(produce)
+
+            expect(selectedNames(w)).toEqual(['apple', 'banana', 'milk'])
+            expect(vm.isAllSelected(produce)).toBe(true)
+            w.unmount()
+        })
+
+        // grouped by recipe or by who added it, one food has a line in each group, each with its own entries
+        it('select all keeps both lines of a food that is in two groups', async () => {
+            const w = await mountWithList()
+            const vm = w.vm as any
+            const group = (name: string, entryId: number) => ({name, foods: new Map([[1, {food: {id: 1, name: 'apple'}, entries: new Map([[entryId, {id: entryId}]])}]])})
+            useShoppingStore().entriesByGroup = [group('Pie', 10), group('Salad', 11)] as any
+
+            vm.selectAll()
+            vm.selectAll()
+
+            expect(vm.selectedLines.flatMap((l: any) => Array.from(l.entries.keys()))).toEqual([10, 11])
+            w.unmount()
+        })
+
         it('offers Filters and Settings in a drawer on the main list, with active filters as chips', async () => {
             const w = await mountWithList()
             const toolbar = w.findComponent(ListToolbar)
