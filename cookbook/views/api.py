@@ -2255,7 +2255,7 @@ class MealPlanViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
     def ical(self, request):
         from_date = self.request.query_params.get('from_date', timezone.now() - datetime.timedelta(days=90))
         to_date = self.request.query_params.get('to_date', timezone.now() + datetime.timedelta(days=360))
-        return meal_plans_to_ical(self.get_queryset(), f'meal_plan_{from_date}-{to_date}.ics')
+        return meal_plans_to_ical(self.get_queryset(), f'meal_plan_{from_date}-{to_date}.ics', user=request.user)
 
 
 class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
@@ -4522,7 +4522,7 @@ def share_link(request, pk):
         return JsonResponse({'error': 'sharing_disabled'}, status=403)
 
 
-def meal_plans_to_ical(queryset, filename):
+def meal_plans_to_ical(queryset, filename, user=None):
     cal = Calendar()
     cal.add('prodid', '-//Tandoor Recipes//')
     cal.add('version', '2.0')  # the iCalendar format version, not the app's
@@ -4540,7 +4540,9 @@ def meal_plans_to_ical(queryset, filename):
         event.add('dtstart', start_date_time)
         event.add('dtend', end_date_time)
 
-        event['summary'] = f'{p.meal_type.name}: {p.get_label()}'
+        # a recipe the user may not see (a housemate's private one) is not named in the feed
+        hidden = user is not None and p.recipe_id is not None and not can_view_recipe(user, p.recipe)
+        event['summary'] = p.meal_type.name if hidden else f'{p.meal_type.name}: {p.get_label()}'
         event['description'] = p.note
         cal.add_component(event)
 
