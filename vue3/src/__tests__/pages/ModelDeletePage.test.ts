@@ -5,6 +5,13 @@ import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { makeFood, makeGenericModelReference } from '@/__tests__/factories'
 import { mountPage } from '@/__tests__/pages/page-mount-helper'
 
+// the message store can only be created inside a component's setup
+const addError = vi.hoisted(() => vi.fn())
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError, addMessage: vi.fn(), addPreparedMessage: vi.fn()}),
+}))
+
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<any>()),
     ApiApi: class { constructor() { return apiMock } },
@@ -61,11 +68,14 @@ vi.mock('@vueuse/router', async () => {
 })
 
 import ModelDeletePage from '@/pages/ModelDeletePage.vue'
+import { ErrorMessageType } from '@/stores/MessageStore'
 import { ResponseError } from '@/openapi'
 
 describe('ModelDeletePage', () => {
     beforeEach(() => {
         resetApiMock()
+        // tooltips are teleported to the body and stay there after a test
+        document.body.innerHTML = ''
         mockGenericModel.model.name = 'Food'
         mockGenericModel.model.disableDelete = false
         mockGenericModel.model.isAdvancedDelete = true
@@ -90,11 +100,14 @@ describe('ModelDeletePage', () => {
     })
 
     it('loads relationship impact data on mount', async () => {
-        mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        mountPage(ModelDeletePage, { props: { model: 'Food', id: '12' } })
         await flushPromises()
         expect(mockGetDeleteProtecting).toHaveBeenCalled()
         expect(mockGetDeleteCascading).toHaveBeenCalled()
         expect(mockGetDeleteNulling).toHaveBeenCalled()
+        for (const load of [mockGetDeleteProtecting, mockGetDeleteCascading, mockGetDeleteNulling]) {
+            expect(load).toHaveBeenCalledWith({ id: 12, page: 1, pageSize: 50, cache: true })
+        }
     })
 
     // a footer belongs to the page: inside a section it only sticks while that section is on screen, and sits mid-page otherwise
@@ -105,6 +118,7 @@ describe('ModelDeletePage', () => {
 
         const bar = wrapper.get('[data-test="pagination-bar"]').element
         expect(bar.closest('.v-container, .v-row, .v-col')).toBeNull()
+        expect(wrapper.findAll('[data-test="pagination-bar"]')).toHaveLength(1)
     })
 
     // the page has no settings panel: the bar has the size, which is the page's own and applies to its lists
@@ -146,12 +160,23 @@ describe('ModelDeletePage', () => {
         const button = wrapper.find('[data-test="model-delete-button"]')
         expect(button.exists()).toBe(true)
         expect(button.attributes('disabled')).toBeUndefined()
+        expect(mockDestroy).not.toHaveBeenCalled()
+        await button.trigger('click')
+        await flushPromises()
+        expect(mockDestroy.mock.calls).toEqual([[1]])
     })
 
     it('shows merge option for mergeable models', async () => {
         const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
         await flushPromises()
         expect(wrapper.text()).toContain('Merge')
+        expect(wrapper.find('.stub-model-merge-dialog').exists()).toBe(true)
+
+        mockGenericModel.model.isMerge = false
+        const without = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        await flushPromises()
+        expect(without.find('.stub-model-merge-dialog').exists()).toBe(false)
+        expect(without.text()).not.toContain('Merge')
     })
 
     it('disables the delete button for models with disableDelete', async () => {
@@ -172,6 +197,7 @@ describe('ModelDeletePage', () => {
         // v-tooltip (eager) teleports its content to document.body, outside the wrapper's own tree.
         // The test i18n stub echoes translation keys rather than resolving them.
         expect(document.body.textContent).toContain('DeleteNotSupportedForModel')
+        expect(document.body.textContent).not.toContain('DeleteBlockedByRelations')
     })
 
     it('redirects to the model list after a successful delete when the model has a list route', async () => {
@@ -205,10 +231,12 @@ describe('ModelDeletePage', () => {
 
     it('explains why the delete button is disabled when blocked by protecting relations', async () => {
         mockGetDeleteProtecting.mockResolvedValue({ results: [makeGenericModelReference()], count: 1 })
-        mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
         await flushPromises()
 
         expect(document.body.textContent).toContain('DeleteBlockedByRelations')
+        expect(document.body.textContent).not.toContain('DeleteNotSupportedForModel')
+        expect(wrapper.get('[data-test="model-delete-button"]').classes()).toContain('v-btn--disabled')
     })
 
 
@@ -279,5 +307,62 @@ describe('ModelDeletePage', () => {
         await nameCell.trigger('click')
         await flushPromises()
         expect(nameCell.classes()).toContain('relation-name--expanded')
+    })
+})
+
+describe('ModelDeletePage failures and related links', () => {
+    beforeEach(() => {
+        resetApiMock()
+        document.body.innerHTML = ''
+        mockGenericModel.model.name = 'Food'
+        mockGenericModel.model.disableDelete = false
+        mockGenericModel.model.isAdvancedDelete = true
+        mockGenericModel.model.isMerge = true
+        mockRetrieve.mockReset().mockResolvedValue(makeFood({ id: 1, name: 'Butter' }))
+        mockDestroy.mockReset().mockResolvedValue(undefined)
+        mockGetDeleteProtecting.mockReset().mockResolvedValue({ results: [], count: 0 })
+        mockGetDeleteCascading.mockReset().mockResolvedValue({ results: [], count: 0 })
+        mockGetDeleteNulling.mockReset().mockResolvedValue({ results: [], count: 0 })
+    })
+
+    it('shows an error, not "not found", and no delete form when the object cannot be fetched', async () => {
+        mockRetrieve.mockReset().mockRejectedValue(new ResponseError({ status: 500 } as Response))
+        addError.mockReset()
+        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        await flushPromises()
+
+        const block = wrapper.get('[data-test="model-not-found"]')
+        expect(block.classes()).toContain('state-block--error')
+        expect(block.classes()).not.toContain('state-block--notfound')
+        expect(wrapper.find('[data-test="model-delete-button"]').exists()).toBe(false)
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, expect.anything())
+    })
+
+    it('reports a delete that fails and stays on the page', async () => {
+        const failure = new Error('refused')
+        mockDestroy.mockRejectedValue(failure)
+        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        await flushPromises()
+        addError.mockReset()
+        const pushSpy = vi.spyOn(wrapper.vm.$router, 'push')
+        const backSpy = vi.spyOn(wrapper.vm.$router, 'back')
+
+        await wrapper.get('[data-test="model-delete-button"]').trigger('click')
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.DELETE_ERROR, failure)
+        expect(pushSpy).not.toHaveBeenCalled()
+        expect(backSpy).not.toHaveBeenCalled()
+        expect(wrapper.get('[data-test="model-delete-button"]').classes()).not.toContain('v-btn--loading')
+    })
+
+    it('links a related object that has its own delete page to that page', async () => {
+        mockGetDeleteProtecting.mockResolvedValue({ results: [{ model: 'Recipe', id: 9, name: 'Soup' }], count: 1 })
+        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
+        await flushPromises()
+
+        const links = wrapper.findAll('tbody a')
+        expect(links.map(a => a.attributes('href'))).toEqual(['/delete/Recipe/9'])
+        expect(links[0].attributes('target')).toBe('_blank')
     })
 })

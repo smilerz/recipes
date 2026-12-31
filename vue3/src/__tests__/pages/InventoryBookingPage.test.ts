@@ -16,9 +16,11 @@ import {makeUserPreference} from '@/__tests__/factories'
 
 vi.mock('@vueuse/core', async (imp) => ({...(await imp<any>()), useStorage: (_k: string, d: any) => ref(d)}))
 const routeQueryStart: Record<string, any> = vi.hoisted(() => ({}))
+// the address's own query, read once when the page opens
+const addressQuery: Record<string, string> = vi.hoisted(() => ({}))
 vi.mock('@vueuse/router', () => ({useRouteQuery: (k: string, d: any) => ref(k in routeQueryStart ? routeQueryStart[k] : d)}))
 vi.mock('vue-router', () => ({
-    useRoute: () => ({query: {}}),
+    useRoute: () => ({query: addressQuery}),
     useRouter: () => ({push: vi.fn().mockResolvedValue(undefined)}),
 }))
 vi.mock('vue-i18n', async (importOriginal) => ({
@@ -28,6 +30,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
 
 import InventoryBookingPage from '@/pages/InventoryBookingPage.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 function mountPage() {
     const prePopulate: PiniaPlugin = ({store}) => {
@@ -61,6 +64,7 @@ describe('InventoryBookingPage', () => {
         setActivePinia(createPinia())
         resetApiMock()
         for (const k of Object.keys(routeQueryStart)) delete routeQueryStart[k]
+        for (const k of Object.keys(addressQuery)) delete addressQuery[k]
         apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 0} as any)
     })
 
@@ -326,6 +330,9 @@ describe('InventoryBookingPage', () => {
         await flushPromises()
 
         expect((w.vm as any).editTab).toBe('amount')
+        const book = w.get('[data-test="section-book"]')
+        expect(book.find('[data-test="consume-lot-btn"]').exists()).toBe(true)
+        expect(book.text()).not.toContain('SubLocation')
 
         w.unmount()
     })
@@ -391,7 +398,9 @@ describe('InventoryBookingPage', () => {
         ;(w.vm as any).loadItems({page: 1, itemsPerPage: 10})
         await flushPromises()
 
+        expect(w.find('tbody').text()).toContain('Peas')
         expect(w.find('tbody').text()).not.toContain('Invalid DateTime')
+        expect(w.find('tbody [data-test="expiry-chip"]').exists()).toBe(false)
 
         w.unmount()
     })
@@ -408,7 +417,10 @@ describe('InventoryBookingPage', () => {
         ;(w.vm as any).bookingMode = 'edit'
         await flushPromises()
 
+        const card = w.get('[data-test="section-book"] .v-card--variant-outlined')
+        expect(card.text()).toContain('Peas')
         expect(w.text()).not.toContain('Invalid DateTime')
+        expect(card.find('[data-test="expiry-chip"]').exists()).toBe(false)
 
         w.unmount()
     })
@@ -441,6 +453,10 @@ describe('InventoryBookingPage', () => {
         const w = mountPage()
         await flushPromises()
         expect(helpTexts(w)).toContain('InventoryBookingHelp')
+        // above the three sections, so it is there on each of them
+        const box = w.findAll('.stub-help-alert').filter(b => b.text() === 'InventoryBookingHelp')
+        expect(box).toHaveLength(1)
+        expect(box[0].element.closest('[data-test^="section-"]')).toBeNull()
 
         ;(w.vm as any).bookingMode = 'edit'
         await flushPromises()
@@ -565,6 +581,8 @@ describe('InventoryBookingPage', () => {
             expect(columnOf(w.get('[data-test="page-title"]').element)).toBe(true)
             expect(columnOf(w.get('.dialog-actions').element)).toBe(true)
             expect(columnOf(w.get('[data-test="section-book"] .v-card').element)).toBe(true)
+            expect(columnOf(w.get('[data-test="section-stock"] .v-card').element)).toBe(true)
+            expect(columnOf(w.findAll('.stub-help-alert')[0].element)).toBe(true)
         })
 
         it('asks for the page of the stock it shows', async () => {
@@ -608,6 +626,9 @@ describe('InventoryBookingPage', () => {
             const w = mountPage()
             await flushPromises()
             expect(w.find('.chrome-bar--top [aria-label="Pantry"]').exists()).toBe(false)
+            const top = w.get('.chrome-bar--top')
+            expect(top.text()).toContain('InventoryBooking')
+            expect(top.text()).not.toContain('Pantry')
         })
     })
 
@@ -621,5 +642,74 @@ describe('InventoryBookingPage', () => {
 
         expect(useMessageStore().messages.length).toBe(1)
         expect((w.vm as any).bookingMode).toBe('add')
+    })
+})
+
+describe('InventoryBookingPage opened from a link', () => {
+    beforeEach(() => {
+        localStorage.clear()
+        setActivePinia(createPinia())
+        resetApiMock()
+        for (const k of Object.keys(routeQueryStart)) delete routeQueryStart[k]
+        for (const k of Object.keys(addressQuery)) delete addressQuery[k]
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 0} as any)
+    })
+
+    const saveButton = (w: ReturnType<typeof mountPage>) => w.findAll('.chrome-bar--bottom button').find(b => b.text().includes('Save'))!
+
+    it('selects the food of food_id, and books it', async () => {
+        addressQuery.food_id = '42'
+        apiMock.apiFoodRetrieve.mockResolvedValue({id: 42, name: 'Rye'} as any)
+        apiMock.apiInventoryEntryCreate.mockReturnValue(new Promise(() => {}))
+
+        const w = mountPage()
+        await flushPromises()
+        await saveButton(w).trigger('click')
+
+        expect(apiMock.apiFoodRetrieve).toHaveBeenCalledWith({id: 42})
+        expect(apiMock.apiInventoryEntryList).toHaveBeenCalledWith(expect.objectContaining({foodId: 42, page: 1}))
+        expect(apiMock.apiInventoryEntryCreate.mock.calls[0][0].inventoryEntry.food).toEqual({id: 42, name: 'Rye'})
+        w.unmount()
+    })
+
+    it('fills the form with the lot of inventoryEntryId in Edit mode', async () => {
+        routeQueryStart.inventoryEntryId = '7'
+        routeQueryStart.bookingMode = 'edit'
+        apiMock.apiInventoryEntryRetrieve.mockResolvedValue({
+            id: 7, food: {id: 11, name: 'Lentils'}, unit: {id: 3, name: 'kg'}, amount: 4,
+            inventoryLocation: {id: 2, name: 'Shelf'}, expires: null, code: 'X', subLocation: '',
+        } as any)
+
+        const w = mountPage()
+        await flushPromises()
+
+        expect(apiMock.apiInventoryEntryRetrieve).toHaveBeenCalledWith({id: 7})
+        const book = w.get('[data-test="section-book"]')
+        expect(book.get('.v-card--variant-outlined').text()).toContain('Lentils')
+        expect(book.text()).toContain('InStock: 4 kg')
+        expect(apiMock.apiInventoryEntryList).toHaveBeenCalledWith(expect.objectContaining({foodId: 11}))
+        w.unmount()
+    })
+
+    it('reports a save that fails, offers no next step and lets Save be pressed again', async () => {
+        addressQuery.food_id = '42'
+        apiMock.apiFoodRetrieve.mockResolvedValue({id: 42, name: 'Rye'} as any)
+        const failure = new Error('rejected')
+        apiMock.apiInventoryEntryCreate.mockRejectedValue(failure)
+        const w = mountPage()
+        await flushPromises()
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+
+        await saveButton(w).trigger('click')
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.CREATE_ERROR, failure)
+        expect(w.findAllComponents({name: 'DialogShell'}).find(d => d.props('title') === 'Saved')!.props('modelValue')).toBe(false)
+        expect(saveButton(w).attributes('disabled')).toBeUndefined()
+        await saveButton(w).trigger('click')
+        await flushPromises()
+        expect(apiMock.apiInventoryEntryCreate).toHaveBeenCalledTimes(2)
+        expect(apiMock.apiInventoryEntryCreate.mock.calls[1][0].inventoryEntry.food).toEqual({id: 42, name: 'Rye'})
+        w.unmount()
     })
 })
