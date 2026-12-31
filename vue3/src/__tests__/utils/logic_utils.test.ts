@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
     isDelayed,
+    isEntryVisible,
     isSpaceAboveLimit,
     isSpaceAboveUserLimit,
     isSpaceAboveRecipeLimit,
@@ -143,5 +144,29 @@ describe('isShoppingCategoryVisible', () => {
 
         expect(log).not.toHaveBeenCalled()
         log.mockRestore()
+    })
+})
+
+describe('isEntryVisible with a shopping list selected', () => {
+    const settings = (selected: number[]) => ({
+        shopping_show_delayed_entries: true, shopping_show_checked_entries: true, shopping_selected_shopping_lists: selected,
+    } as unknown as DeviceSettings)
+
+    it.each([
+        ['one list', [3], false],
+        ['two lists', [3, 4], false],
+        ['no list', [-1], true],
+        ['no list or one list', [-1, 3], true],
+        ['nothing', [], true],
+    ])('treats an entry that names no lists as one without a list: %s selected', (_case, selected, visible) => {
+        expect(isEntryVisible(makeEntry({shoppingLists: undefined}), settings(selected))).toBe(visible)
+    })
+
+    it.each([
+        ['its list', [3], true],
+        ['another list', [4], false],
+        ['no list', [-1], false],
+    ])('shows an entry on a list when %s is selected', (_case, selected, visible) => {
+        expect(isEntryVisible(makeEntry({shoppingLists: [{id: 3, name: 'Party'}]}), settings(selected))).toBe(visible)
     })
 })

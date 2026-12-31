@@ -5,7 +5,7 @@ import type {TranslateFunc} from '@/composables/modellist/types'
 import {useInventoryActions} from '@/composables/useInventoryActions'
 import {ErrorMessageType, MessageType, PreparedMessage, type StructuredMessage, useMessageStore} from '@/stores/MessageStore'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
-import {apiDateToLocalNoon, expiryPatchValue} from '@/utils/pantry_utils'
+import {apiDateToLocalNoon, expiryPatchValue, pickedDayToApiDate} from '@/utils/pantry_utils'
 
 export interface UseInventoryEntryFormOptions {
     onAdded?: (entry: InventoryEntry) => void
@@ -91,18 +91,13 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
         const api = new ApiApi()
         formLoading.value = true
 
-        // set time to noon because ISO string conversion might shift dates instead of just cutting of time
-        if (expires.value) {
-            expires.value.setHours(12, 0, 0, 0)
-        }
-
         const newEntry = {
             food: food.value,
             inventoryLocation: inventoryLocation.value,
             subLocation: subLocation.value,
             amount: amount.value,
             unit: unit.value,
-            expires: expires.value,
+            expires: expires.value ? pickedDayToApiDate(expires.value) : undefined,
             code: code.value,
         } as InventoryEntry
 

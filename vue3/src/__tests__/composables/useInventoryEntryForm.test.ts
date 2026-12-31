@@ -5,7 +5,7 @@
  * button, location pre-population) each had to land twice. This composable is the single source
  * of that logic; each host wires its own post-save UX via the onAdded/onEdited/onNoChange options.
  */
-import {describe, it, expect, vi, beforeEach} from 'vitest'
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {createPinia, setActivePinia} from 'pinia'
 import {ref} from 'vue'
 import {flushPromises} from '@vue/test-utils'
@@ -456,5 +456,33 @@ describe('useInventoryEntryForm', () => {
             expect(onEdited).not.toHaveBeenCalled()
             expect(onSettled).toHaveBeenCalledTimes(1)
         })
+    })
+})
+
+describe('useInventoryEntryForm the day sent for a new entry, far from UTC', () => {
+    const zone = process.env.TZ
+    afterEach(() => {
+        if (zone === undefined) delete process.env.TZ
+        else process.env.TZ = zone
+    })
+    // UTC+14, UTC+13, UTC-12, UTC and one ordinary zone on each side
+    const zones = ['Pacific/Kiritimati', 'Pacific/Tongatapu', 'Etc/GMT+12', 'UTC', 'Asia/Tokyo', 'America/Chicago']
+    // the client writes a date as the first ten characters of toISOString()
+    const sent = (d: Date) => d.toISOString().substring(0, 10)
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+    })
+
+    it.each(zones)('is the picked day in %s', async z => {
+        process.env.TZ = z
+        apiMock.apiInventoryEntryCreate.mockResolvedValue({id: 1})
+        const form = useInventoryEntryForm((key: string) => key)
+        form.expires.value = new Date(2027, 2, 9)
+
+        await form.addInventory()
+
+        expect(sent(apiMock.apiInventoryEntryCreate.mock.calls[0][0].inventoryEntry.expires)).toBe('2027-03-09')
     })
 })

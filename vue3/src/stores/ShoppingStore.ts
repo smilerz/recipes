@@ -29,6 +29,8 @@ import {
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {isDelayed, isEntryVisible} from "@/utils/logic_utils";
+import {fetchAllPages} from "@/utils/paging_utils";
+import {useLatestRequest} from "@/composables/useLatestRequest";
 import {DateTime} from "luxon";
 
 const _STORE_ID = "shopping_store"
@@ -50,6 +52,11 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
     let autoSyncLastTimestamp = ref(new Date('1970-01-01'))
     let autoSyncHasFocus = ref(true)
     let autoSyncTimeoutId = ref(0)
+
+    // these lists are read page by page, an older load can finish after a newer one
+    const startCategoryLoad = useLatestRequest()
+    const startSupermarketLoad = useLatestRequest()
+    const startShoppingListLoad = useLatestRequest()
 
     let undoStack = ref([] as ShoppingOperationHistoryEntry[])
     let queueTimeoutId = ref(-1)
@@ -230,18 +237,21 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
 
             recLoadShoppingListEntries(requestParameters)
 
-            api.apiSupermarketCategoryList().then(r => {
-                supermarketCategories.value = r.results
-            }).catch((err) => {
-                useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-            })
-
-            api.apiSupermarketList().then(r => {
-                supermarkets.value = r.results
-            }).catch((err) => {
-                useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-            })
+            loadWholeList(startCategoryLoad, (page, pageSize) => api.apiSupermarketCategoryList({page, pageSize}), rows => supermarketCategories.value = rows)
+            loadWholeList(startSupermarketLoad, (page, pageSize) => api.apiSupermarketList({page, pageSize}), rows => supermarkets.value = rows)
         }
+    }
+
+    /**
+     * load every page of a list, unless a newer load of it has started meanwhile
+     */
+    function loadWholeList<T>(startRequest: () => () => boolean, fetchPage: (page: number, pageSize: number) => Promise<{count?: number, results?: T[]}>, assign: (rows: T[]) => void) {
+        const isLatest = startRequest()
+        fetchAllPages(fetchPage).then(rows => {
+            if (isLatest()) assign(rows)
+        }).catch(err => {
+            if (isLatest()) useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        })
     }
 
     /**
@@ -889,17 +899,11 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
     }
 
     /**
-     * load a list of supermarkets
+     * load the shopping lists
      */
     function loadShoppingLists() {
-        let api = new ApiApi()
-
-        api.apiShoppingListList().then(r => {
-            shoppingLists.value = r.results
-            // TODO recursive load
-        }).catch(err => {
-            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-        })
+        const api = new ApiApi()
+        loadWholeList(startShoppingListLoad, (page, pageSize) => api.apiShoppingListList({page, pageSize}), rows => shoppingLists.value = rows)
     }
 
     return {

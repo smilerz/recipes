@@ -1,4 +1,5 @@
 import {ApiApi, type InventoryEntry, type InventoryLocation, type PatchedInventoryEntry} from '@/openapi'
+import {pickedDayToApiDate} from '@/utils/pantry_utils'
 import {useShoppingActions} from '@/composables/useShoppingActions'
 import {settleAll} from '@/utils/utils'
 
@@ -35,10 +36,10 @@ export function usePantryBatchActions() {
         return {updated: ok, failed}
     }
 
-    /** Set (or, with null, clear) the expiry of every selected lot. The day is sent at local noon like the Add/Edit forms. */
+    /** Set (or, with null, clear) the expiry of every selected lot. The day is sent like the Add/Edit forms send it. */
     async function setLotsExpiry(lots: InventoryEntry[], date: Date | null): Promise<{updated: number, failed: number}> {
         const api = new ApiApi()
-        const expires = date ? new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12) : null
+        const expires = date ? pickedDayToApiDate(date) : null
         const {ok, failed} = await settleAll(lots, lot =>
             save(api, lot, {expires}))
         return {updated: ok, failed}

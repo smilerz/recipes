@@ -820,3 +820,91 @@ describe('ShoppingStore syncing and food actions', () => {
         })
     })
 })
+
+describe('ShoppingStore lists longer than one page', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiShoppingListEntryList.mockResolvedValue({results: [], count: 0, next: null})
+    })
+
+    // 201 rows in two pages, the size the server caps a page at
+    const pages = (name: string) => async ({page = 1}: any = {}) => ({
+        count: 201,
+        results: page === 1 ? Array.from({length: 200}, (_, i) => ({id: i + 1, name: `${name} ${i + 1}`})) : [{id: 201, name: `${name} 201`}],
+    })
+
+    it('loads every supermarket category and supermarket', async () => {
+        apiMock.apiSupermarketCategoryList.mockImplementation(pages('Category'))
+        apiMock.apiSupermarketList.mockImplementation(pages('Market'))
+        const store = useShoppingStore()
+
+        store.refreshFromAPI()
+        await flushPromises()
+
+        expect(store.supermarketCategories).toHaveLength(201)
+        expect(store.supermarkets).toHaveLength(201)
+    })
+
+    it('loads every shopping list', async () => {
+        apiMock.apiShoppingListList.mockImplementation(pages('List'))
+        const store = useShoppingStore()
+
+        store.loadShoppingLists()
+        await flushPromises()
+
+        expect(store.shoppingLists).toHaveLength(201)
+    })
+
+    it('keeps the answer of the newest load when an older one arrives after it', async () => {
+        const answers: ((r: any) => void)[] = []
+        const held = () => new Promise<any>(resolve => answers.push(resolve))
+        apiMock.apiShoppingListList.mockImplementation(held)
+        const store = useShoppingStore()
+
+        store.loadShoppingLists()
+        store.loadShoppingLists()
+        answers[1]({count: 1, results: [{id: 2, name: 'new'}]})
+        await flushPromises()
+        answers[0]({count: 1, results: [{id: 1, name: 'old'}]})
+        await flushPromises()
+
+        expect(store.shoppingLists.map(l => l.name)).toEqual(['new'])
+    })
+
+    it('keeps the categories and supermarkets of the newest refresh', async () => {
+        const categories: ((r: any) => void)[] = []
+        const markets: ((r: any) => void)[] = []
+        apiMock.apiSupermarketCategoryList.mockImplementation(() => new Promise<any>(resolve => categories.push(resolve)))
+        apiMock.apiSupermarketList.mockImplementation(() => new Promise<any>(resolve => markets.push(resolve)))
+        const store = useShoppingStore()
+
+        // the second refresh can start once the entries of the first are in, while its other answers are still out
+        store.refreshFromAPI()
+        await flushPromises()
+        store.refreshFromAPI()
+        await flushPromises()
+        for (const [index, name] of [[1, 'new'], [0, 'old']] as const) {
+            categories[index]({count: 1, results: [{id: 1, name}]})
+            markets[index]({count: 1, results: [{id: 1, name}]})
+            await flushPromises()
+        }
+
+        expect(store.supermarketCategories.map(c => c.name)).toEqual(['new'])
+        expect(store.supermarkets.map(s => s.name)).toEqual(['new'])
+    })
+
+    it('reports a later page that fails and keeps what was there', async () => {
+        const store = useShoppingStore()
+        apiMock.apiShoppingListList.mockResolvedValueOnce({count: 1, results: [{id: 1, name: 'Weekly'}]})
+        store.loadShoppingLists()
+        await flushPromises()
+        apiMock.apiShoppingListList.mockResolvedValueOnce({count: 201, results: [{id: 2, name: 'Other'}]}).mockRejectedValueOnce(new Error('boom'))
+
+        store.loadShoppingLists()
+        await flushPromises()
+
+        expect(store.shoppingLists.map(l => l.name)).toEqual(['Weekly'])
+        expect(useMessageStore().messages).toHaveLength(1)
+    })
+})

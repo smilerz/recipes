@@ -165,7 +165,8 @@ function shoppingListUpdate(shoppingLists: ShoppingList[]) {
     promises.push(useShoppingStore().updateEntryShoppingLists(Array.from(shoppingListFood.value.entries.values()), shoppingLists, true))
     if (useUserPreferenceStore().userSettings.shoppingUpdateFoodLists){
         shoppingListFood.value.food.shoppingLists = shoppingLists
-        promises.push(api.apiFoodUpdate({id: shoppingListFood.value.food.id!, food: shoppingListFood.value.food}).then(r => {
+        // only the lists: the rest of the food here is the shopping list's copy of it, which may be out of date
+        promises.push(api.apiFoodPartialUpdate({id: shoppingListFood.value.food.id!, patchedFood: {shoppingLists}}).then(r => {
 
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)

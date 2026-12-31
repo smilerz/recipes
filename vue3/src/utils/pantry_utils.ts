@@ -525,9 +525,19 @@ export function apiDateToLocalNoon(date: Date | null | undefined): Date | undefi
 }
 
 /**
+ * The Date to send for a picked (local) day: local noon, moved within the day where that is another day in UTC
+ * (13 or more hours ahead, or 12 behind), because the client writes only the UTC date.
+ */
+export function pickedDayToApiDate(day: Date): Date {
+    const noon = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12)
+    const utcStart = Date.UTC(day.getFullYear(), day.getMonth(), day.getDate())
+    return new Date(Math.min(Math.max(noon.getTime(), utcStart), utcStart + 24 * 60 * 60 * 1000 - 1))
+}
+
+/**
  * The `expires` to PATCH after editing a lot: undefined when the picked day is still the original
  * day (never resend it — that would defeat the backend's freeze/thaw recompute), null when a date
- * was cleared, otherwise the picked day at local noon.
+ * was cleared, otherwise the picked day (see pickedDayToApiDate).
  */
 export function expiryPatchValue(picked: Date | undefined, original: Date | null | undefined): Date | null | undefined {
     if (!picked) return original ? null : undefined
@@ -535,7 +545,7 @@ export function expiryPatchValue(picked: Date | undefined, original: Date | null
         && picked.getFullYear() === original.getUTCFullYear()
         && picked.getMonth() === original.getUTCMonth()
         && picked.getDate() === original.getUTCDate()
-    return sameDay ? undefined : new Date(picked.getFullYear(), picked.getMonth(), picked.getDate(), 12)
+    return sameDay ? undefined : pickedDayToApiDate(picked)
 }
 
 

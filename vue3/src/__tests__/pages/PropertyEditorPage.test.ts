@@ -12,6 +12,7 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ApiApi: class { constructor() { return apiMock } },
 }))
 
+import BtnCopy from '@/components/buttons/BtnCopy.vue'
 import PropertyEditorPage from '@/pages/PropertyEditorPage.vue'
 
 const PROTEIN = {id: 11, name: 'Protein', order: 1}
@@ -65,5 +66,38 @@ describe('PropertyEditorPage property values', () => {
 
         expect(apiMock.apiPropertyDestroy.mock.calls).toEqual([[{id: 72}]])
         expect(propertyCells(wrapper)).toEqual(['9.00', 'add', 'add'])
+    })
+})
+
+describe('PropertyEditorPage calculator', () => {
+    beforeEach(() => {
+        resetApiMock()
+        apiMock.apiPropertyTypeList = vi.fn().mockResolvedValue({results: []})
+    })
+
+    // the four fields in reading order: from amount, from total, the result, to total
+    const calculator = (wrapper: any): HTMLInputElement[] => wrapper.findAll('input[type="number"]').map((i: any) => i.element as HTMLInputElement)
+
+    it.each([
+        ['zero', '250', '0'],
+        ['empty', '250', ''],
+        ['zero with nothing to convert', '0', '0'],
+    ])('shows no result while the amount divided by is %s', async (_case, from, divisor) => {
+        window.history.replaceState({}, '', '/')
+        const wrapper = mountPage(PropertyEditorPage, {global: {stubs: {ModelSelect: true, ModelEditDialog: true, FdcSearchDialog: true}}})
+        await flushPromises()
+        const inputs = wrapper.findAll('input[type="number"]')
+        expect(calculator(wrapper).map(i => i.value)).toEqual(['250', '500', '50.00', '100'])
+
+        await inputs[0].setValue(from)
+        await inputs[1].setValue(divisor)
+
+        // the number field drops text such as Infinity itself, the copy button beside it does not
+        expect(calculator(wrapper)[2].value).toBe('')
+        expect(wrapper.findComponent(BtnCopy).props('copyValue')).toBe('')
+
+        await inputs[1].setValue('1000')
+        expect(calculator(wrapper)[2].value).toBe((Number(from) / 10).toFixed(2))
+        expect(wrapper.findComponent(BtnCopy).props('copyValue')).toBe((Number(from) / 10).toFixed(2))
     })
 })

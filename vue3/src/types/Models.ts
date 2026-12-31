@@ -967,7 +967,7 @@ export const TSpace = {
     ],
     actionDefs: [
         EDIT_ACTION,
-        {key: 'leave', labelKey: 'LeaveSpace', icon: 'fa-solid fa-arrow-right-from-bracket', group: 'Actions', isDanger: true, reloadAfterAction: true,
+        {key: 'leave', labelKey: 'LeaveSpace', icon: 'fa-solid fa-arrow-right-from-bracket', group: 'Actions', isDanger: true, requiresConfirmation: true, reloadAfterAction: true,
             visible: (item: any) => item.createdBy?.id !== useUserPreferenceStore().userSettings.user?.id,
             handler: async (item: any) => {
                 const api = new ApiApi()
