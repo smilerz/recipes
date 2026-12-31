@@ -1232,3 +1232,36 @@ def test_patching_something_other_than_the_amount_or_location_writes_no_log(u1_s
         lot.refresh_from_db()
         assert lot.unit_id == unit.id
         assert not InventoryLog.objects.filter(entry=lot).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('amount', [0, -3])
+def test_stock_up_with_an_amount_that_is_not_positive_is_refused_and_creates_no_lot(amount, u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        hh = Household.objects.create(name='h', space=space_1)
+        UserSpace.objects.filter(user=user, space=space_1).update(household=hh)
+        food = FoodFactory(space=space_1)
+
+    r = u1_s1.post(reverse(STOCK_UP_URL), {'items': [{'food': food.id, 'amount': amount}]}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not InventoryEntry.objects.filter(food=food).exists()
+
+
+@pytest.mark.django_db
+def test_draw_down_with_a_negative_target_is_refused_and_keeps_the_lots(u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        hh = Household.objects.create(name='h', space=space_1)
+        UserSpace.objects.filter(user=user, space=space_1).update(household=hh)
+        loc = InventoryLocationFactory(space=space_1, household=hh)
+        food = FoodFactory(space=space_1)
+        lot = InventoryEntryFactory(space=space_1, food=food, inventory_location=loc, amount=4)
+
+    r = u1_s1.post(reverse(DRAW_DOWN_URL), {'items': [{'food': food.id, 'amount': -1}]}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert InventoryEntry.objects.get(id=lot.id).amount == 4
