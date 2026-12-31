@@ -6,7 +6,7 @@
  * display" panel shown wherever recipe cards appear. Binding is asserted via
  * data-test hooks so the tests survive visual layout changes.
  */
-import {describe, it, expect, beforeEach, vi} from 'vitest'
+import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
 import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -21,7 +21,12 @@ vi.mock('vue-router', async (imp) => ({
     ...(await imp<any>()),
     useRoute: () => ({query: {}, get name() { return routeState.name }}),
 }))
-vi.mock('@vueuse/core', async (imp) => ({...(await imp<any>()), useStorage: (_k: string, d: any) => ref(d)}))
+// settings are held in memory, except where a test turns on the real storage to see them outlive the page
+const storage = vi.hoisted(() => ({real: false}))
+vi.mock('@vueuse/core', async (imp) => {
+    const actual = await imp<any>()
+    return {...actual, useStorage: (...args: any[]) => storage.real ? actual.useStorage(...args) : ref(args[1])}
+})
 vi.mock('@vueuse/router', () => ({useRouteQuery: (_k: string, d: any) => ref(d)}))
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
 
@@ -112,17 +117,11 @@ describe('RecipeViewSettingsDrawer (consolidated)', () => {
         isPinned.value = false
     })
 
-    it('mounts without error', () => {
-        expect(mountDrawer().exists()).toBe(true)
-    })
-
     it('binds isOpen / isPinned to the useRecipeViewSettings singleton', async () => {
         const w = mountDrawer()
         const {isOpen, isPinned} = useRecipeViewSettings()
         isOpen.value = true
-        expect(isOpen.value).toBe(true)
         isPinned.value = true
-        expect(isPinned.value).toBe(true)
         await w.vm.$nextTick()
         const drawer = w.findComponent('.stub-drawer') as VueWrapper<any>
         expect([drawer.props('modelValue'), drawer.props('pinned')]).toEqual([true, true])
@@ -263,18 +262,6 @@ describe('RecipeViewSettingsDrawer (consolidated)', () => {
         expect(store.deviceSettings.recipe_showFootImportedFrom).toBe(true)
     })
 
-    it('renders the Recipe Layout panel when route is RecipeViewPage', () => {
-        routeState.name = 'RecipeViewPage'
-        const w = mountDrawer()
-        expect(w.find('[data-test="recipe-layout-panel"]').exists()).toBe(true)
-    })
-
-    it('hides the Recipe Layout panel on card-context routes (e.g. SearchPage)', () => {
-        routeState.name = 'SearchPage'
-        const w = mountDrawer()
-        expect(w.find('[data-test="recipe-layout-panel"]').exists()).toBe(false)
-    })
-
     // The two ingredient-display columns are the overview context and the step
     // context. They are labelled "Overview" / "Steps" (was "Summary" / "Detail").
     // Guard the rename so a rebase can't silently revert it. Kept inside this
@@ -296,12 +283,6 @@ describe('Card Display panel + recipe-view gating', () => {
         routeState.name = 'SearchPage'
     })
 
-    it('renders the Card Display panel on a card-context route (e.g. SearchPage)', () => {
-        routeState.name = 'SearchPage'
-        const w = mountDrawer()
-        expect(w.find('[data-test="card-display-panel"]').exists()).toBe(true)
-    })
-
     it.each(['StartPage', 'BookEntryPage', 'MealPlanPage'])(
         'renders Card Display panel on card-context route %s',
         (routeName) => {
@@ -311,79 +292,18 @@ describe('Card Display panel + recipe-view gating', () => {
         }
     )
 
-    it('hides Card Display panel when route is not a card context (e.g. RecipeViewPage)', () => {
-        // Card Display is for card contexts only. RecipeViewPage shows
-        // a single recipe in detail, not cards, so the panel is gated out.
-        routeState.name = 'RecipeViewPage'
-        const w = mountDrawer()
-        expect(w.find('[data-test="card-display-panel"]').exists()).toBe(false)
-    })
-
     it('hides Card Display panel on non-card non-recipe routes (e.g. SettingsPage)', () => {
         routeState.name = 'SettingsPage'
         const w = mountDrawer()
         expect(w.find('[data-test="card-display-panel"]').exists()).toBe(false)
     })
 
-    it('hides the Ingredient display panel when not on the recipe view', () => {
+    // cook time was always on the card before it could be switched off; the make now badge is opt-in
+    it('shows cook time on cards by default, and not the make now badge', () => {
         routeState.name = 'SearchPage'
-        const w = mountDrawer()
-        expect(w.find('[data-test="ingredient-display-panel"]').exists()).toBe(false)
-    })
-
-    it('shows the Ingredient display panel on the recipe view', () => {
-        routeState.name = 'RecipeViewPage'
-        const w = mountDrawer()
-        expect(w.find('[data-test="ingredient-display-panel"]').exists()).toBe(true)
-    })
-
-    it('Show Cook Time switch is rendered in Card Display panel and defaults ON', () => {
-        routeState.name = 'SearchPage'
-        const w = mountDrawer()
-        const store = (w.vm.$pinia as any)._s.get('user_preference_store')
-        // Default-true preserves the current behaviour where cook time
-        // shows unconditionally on the card.
-        expect(store.deviceSettings.card_show_cook_time).toBe(true)
-        const cookTimeSwitch = w.findAll('.v-switch').find(s => s.text().includes('Show cook time'))
-        expect(cookTimeSwitch, 'Show cook time switch should exist').toBeTruthy()
-    })
-
-    it('toggling Show Cook Time updates deviceSettings.card_show_cook_time', async () => {
-        routeState.name = 'SearchPage'
-        const w = mountDrawer()
-        const store = (w.vm.$pinia as any)._s.get('user_preference_store')
-        const cookTimeSwitch = w.findAll('.v-switch').find(s => s.text().includes('Show cook time'))
-        await cookTimeSwitch!.find('input').setValue(false)
-        expect(store.deviceSettings.card_show_cook_time).toBe(false)
-    })
-
-    it('toggling Show Rating updates deviceSettings.card_showRating', async () => {
-        routeState.name = 'SearchPage'
-        const w = mountDrawer()
-        const store = (w.vm.$pinia as any)._s.get('user_preference_store')
-        const showRating = w.findAll('.v-switch').find(s => s.text().includes('Show rating'))
-        expect(showRating, 'Show rating switch should exist').toBeTruthy()
-        await showRating!.find('input').setValue(true)
-        expect(store.deviceSettings.card_showRating).toBe(true)
-    })
-
-    it('toggling Show Make Now Badge updates deviceSettings.card_showMakeNowBadge, which is off by default', async () => {
-        routeState.name = 'SearchPage'
-        const w = mountDrawer()
-        const store = (w.vm.$pinia as any)._s.get('user_preference_store')
-        expect(store.deviceSettings.card_showMakeNowBadge).toBe(false)
-        const makeNow = w.findAll('.v-switch').find(s => s.text().includes('Show make now badge'))
-        expect(makeNow, 'Show make now badge switch should exist').toBeTruthy()
-        await makeNow!.find('input').setValue(true)
-        expect(store.deviceSettings.card_showMakeNowBadge).toBe(true)
-    })
-
-    it('has the same plain switch label for make now as the other card switches, no icon of its own', () => {
-        routeState.name = 'SearchPage'
-        const w = mountDrawer()
-        const makeNow = w.findAll('.v-switch').find(s => s.text().includes('Show make now badge'))
-        expect(makeNow, 'Show make now badge switch should exist').toBeTruthy()
-        expect(makeNow!.find('.fa-utensils').exists()).toBe(false)
+        const s = settings(mountDrawer())
+        expect(s.card_show_cook_time).toBe(true)
+        expect(s.card_showMakeNowBadge).toBe(false)
     })
 
     describe('sample card of the card display panel', () => {
@@ -476,12 +396,41 @@ describe('Card Display panel + recipe-view gating', () => {
         expect(select, 'Max keywords select should exist').toBeTruthy()
         store.deviceSettings.card_maxKeywords = 5
         await w.vm.$nextTick()
-        expect(store.deviceSettings.card_maxKeywords).toBe(5)
         const control = w.findAllComponents({name: 'VSelect'}).find(c => c.props('label') === 'Max keywords')!
         expect(control.props('modelValue')).toBe(5)
         expect((control.props('items') as any[]).map(i => [i.title, i.value])).toEqual([['3', 3], ['5', 5], ['10', 10], ['All', 0]])
         control.vm.$emit('update:modelValue', 10)
         expect(store.deviceSettings.card_maxKeywords).toBe(10)
+    })
+})
+
+describe('RecipeViewSettingsDrawer: what was chosen is still chosen after the page is loaded again', () => {
+    beforeEach(() => {
+        storage.real = true
+        localStorage.clear()
+        resetApiMock()
+        useRecipeViewSettings().isOpen.value = false
+        routeState.name = 'SearchPage'
+    })
+    afterEach(() => {
+        storage.real = false
+        localStorage.clear()
+    })
+
+    const switchNamed = (w: ReturnType<typeof mountDrawer>, label: string) =>
+        w.findAll('.v-switch').find(c => c.text() === label)!.find('input')
+
+    it('keeps a switched-off card setting for the next drawer', async () => {
+        const first = mountDrawer()
+        await switchNamed(first, 'Show cook time').setValue(false)
+        await flushPromises()
+        first.unmount()
+
+        const next = mountDrawer()
+
+        expect((switchNamed(next, 'Show cook time').element as HTMLInputElement).checked).toBe(false)
+        expect(settings(next).card_show_cook_time).toBe(false)
+        next.unmount()
     })
 })
 

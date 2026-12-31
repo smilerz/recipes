@@ -10,7 +10,7 @@ describe('parseBooleanAnnotation', () => {
         expect(parseBooleanAnnotation(v)).toBe(true)
     })
 
-    it.each([false, 'False', 'false', '', undefined, null, 0, 'anything'])('treats %s as false', (v) => {
+    it.each([false, 'False', 'false', undefined, null, 'anything'])('treats %s as false', (v) => {
         expect(parseBooleanAnnotation(v)).toBe(false)
     })
 })

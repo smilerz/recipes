@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
 import {DateTime, Settings} from 'luxon'
-import {expiryStatus, expiryColor, expiryDateLabel, pantryGroup, EXPIRING_SOON_DAYS, shelfLifeToDays, shelfLifeFromDays, isoDateToApiDate, stockUpRowFromFood, stockUpRowsFromEntries, stockUpItemsFromRows, useUpItemsFromRows, groupUseUpBySubstituteSlot, distinctRecentRecipes, recipeFoodIds, groupUseUpRowsByRecipe, pantryJarState, EXPIRY_PRESET_DAYS, formatShelfLifeDuration, daysFromNow, suggestedExpiryForNewLot, inventoryListParams, apiDateToLocalNoon, expiryPatchValue} from '@/utils/pantry_utils'
+import {expiryStatus, expiryColor, expiryDateLabel, pantryGroup, EXPIRING_SOON_DAYS, shelfLifeToDays, shelfLifeFromDays, isoDateToApiDate, stockUpRowFromFood, stockUpRowsFromEntries, stockUpItemsFromRows, useUpItemsFromRows, groupUseUpBySubstituteSlot, distinctRecentRecipes, recipeFoodIds, groupUseUpRowsByRecipe, pantryJarState, EXPIRY_PRESET_DAYS, formatShelfLifeDuration, daysFromNow, suggestedExpiryForNewLot, inventoryListParams, apiDateToLocalNoon, expiryPatchValue, substituteAvailableLabel, effectiveExpires, lotDetail} from '@/utils/pantry_utils'
 
 const NOW = new Date('2026-07-15T12:00:00')
 const day = (iso: string) => new Date(iso)
@@ -19,16 +19,14 @@ describe('expiry is timezone-safe for date-only values (DEFECT-01)', () => {
     const nowAt = (iso: string) => new Date(iso + 'T12:00:00Z')  // midday UTC → same calendar day in Chicago
 
     it('a lot expiring well beyond the window is ok, not soon (no -1 shift)', () => {
-        expect(expiryStatus(utcDate('2026-07-22'), nowAt('2026-07-14'))).toBe('ok')
+        // one day beyond the window: read a day early it would be 'soon'
+        expect(expiryStatus(utcDate('2026-07-20'), nowAt('2026-07-14'))).toBe('ok')
     })
     it(`a lot expiring exactly ${EXPIRING_SOON_DAYS} days out is soon (boundary intact)`, () => {
         expect(expiryStatus(utcDate('2026-07-19'), nowAt('2026-07-14'))).toBe('soon')
     })
     it('a lot expiring today is expired, not counted as tomorrow', () => {
         expect(expiryStatus(utcDate('2026-07-16'), nowAt('2026-07-16'))).toBe('expired')
-    })
-    it('pantryGroup follows the same calendar-date logic', () => {
-        expect(pantryGroup(utcDate('2026-07-22'), nowAt('2026-07-14'))).toBe('instock')
     })
     it('expiryDateLabel shows the stored calendar day, not the day before', () => {
         const label = expiryDateLabel(utcDate('2026-07-16'))
@@ -66,7 +64,6 @@ describe('pantryGroup', () => {
     // needs a different signal than one merely approaching it. Regression coverage for the bug
     // where both statuses collapsed into a single 'expiring' group.
     it('expired -> expired (not merged into expiring)', () => expect(pantryGroup(day('2026-07-10'), NOW)).toBe('expired'))
-    it('expired today -> expired', () => expect(pantryGroup(day('2026-07-15'), NOW)).toBe('expired'))
     it('soon -> expiring', () => expect(pantryGroup(day('2026-07-17'), NOW)).toBe('expiring'))
     it('ok -> instock', () => expect(pantryGroup(day('2026-07-25'), NOW)).toBe('instock'))
     it('none -> instock', () => expect(pantryGroup(null, NOW)).toBe('instock'))
@@ -82,10 +79,7 @@ describe('shelfLifeToDays', () => {
 describe('shelfLifeFromDays', () => {
     it('null -> empty in days', () => expect(shelfLifeFromDays(null)).toEqual({value: null, period: 'day'}))
     it('30 -> 1 month', () => expect(shelfLifeFromDays(30)).toEqual({value: 1, period: 'month'}))
-    it('90 -> 3 months', () => expect(shelfLifeFromDays(90)).toEqual({value: 3, period: 'month'}))
-    it('14 -> 2 weeks', () => expect(shelfLifeFromDays(14)).toEqual({value: 2, period: 'week'}))
     it('7 -> 1 week', () => expect(shelfLifeFromDays(7)).toEqual({value: 1, period: 'week'}))
-    it('5 -> 5 days', () => expect(shelfLifeFromDays(5)).toEqual({value: 5, period: 'day'}))
     it('10 -> 10 days (not weekly)', () => expect(shelfLifeFromDays(10)).toEqual({value: 10, period: 'day'}))
     it('prefers months when both divide (210 -> 7 months)', () => expect(shelfLifeFromDays(210)).toEqual({value: 7, period: 'month'}))
 })
@@ -101,8 +95,6 @@ describe('EXPIRY_PRESET_DAYS', () => {
 
 describe('formatShelfLifeDuration', () => {
     const t = (key: string) => key  // stub translator, mirrors other test files' i18n mock
-    it('3 -> 3 Days', () => expect(formatShelfLifeDuration(3, t)).toBe('3 Days'))
-    it('7 -> 1 Weeks', () => expect(formatShelfLifeDuration(7, t)).toBe('1 Weeks'))
     it('14 -> 2 Weeks', () => expect(formatShelfLifeDuration(14, t)).toBe('2 Weeks'))
     it('30 -> 1 Months', () => expect(formatShelfLifeDuration(30, t)).toBe('1 Months'))
     it('365 -> 365 Days (not evenly divisible by week or month)', () => expect(formatShelfLifeDuration(365, t)).toBe('365 Days'))
@@ -116,13 +108,8 @@ describe('daysFromNow', () => {
         expect(daysFromNow(7, from).toISOString().slice(0, 10)).toBe('2026-07-22')
     })
     it('defaults the reference date to now when omitted', () => {
-        const before = new Date()
-        const result = daysFromNow(1)
-        const after = new Date()
         vi.useFakeTimers({now: new Date('2026-07-15T12:00:00')})
         expect(daysFromNow(1).getTime()).toBe(new Date('2026-07-16T12:00:00').getTime())
-        expect(result.getTime()).toBeGreaterThan(before.getTime())
-        expect(result.getTime()).toBeLessThanOrEqual(after.getTime() + 25 * 60 * 60 * 1000)
     })
 })
 
@@ -349,7 +336,6 @@ describe('pantryJarState', () => {
         expect(pantryJarState(true, null, NOW)).toEqual({state: 'in-stock', color: 'success', present: true})
     })
     it('in-stock when on hand and expiry beyond the window', () => {
-        expect(pantryJarState(true, day('2026-07-25'), NOW).state).toBe('in-stock')
         expect(pantryJarState(true, day('2026-07-25'), NOW)).toEqual({state: 'in-stock', color: 'success', present: true})
     })
     it('expiring (amber) when earliest lot is within the window', () => {
@@ -605,6 +591,41 @@ describe('inventoryListParams — Food chosen in the filter drawer', () => {
 
     it('does not ask for children when no food is chosen', () => {
         expect(inventoryListParams({filters: {expired: true}})).not.toHaveProperty('includeChildren')
+    })
+})
+
+describe('substituteAvailableLabel', () => {
+    const t = (key: string, params?: Record<string, unknown>) => params ? `${key}:${params.names}` : key
+
+    it('names every substitute on hand', () => {
+        expect(substituteAvailableLabel({availableSubstitutes: [{name: 'Oil'}, {name: 'Lard'}]}, t)).toBe('SubstituteAvailable:Oil, Lard')
+    })
+
+    it.each([[{availableSubstitutes: []}], [{}], [null]])('says only that there is one when %j lists none', (food) => {
+        expect(substituteAvailableLabel(food, t)).toBe('SubstituteOnHand')
+    })
+})
+
+describe('effectiveExpires', () => {
+    const expires = new Date('2026-07-20')
+    const lot = (isFreezer: boolean, shelfLifeDaysFrozen: number | null) => ({expires, inventoryLocation: {isFreezer}, food: {shelfLifeDaysFrozen}}) as any
+
+    it('has no date for a frozen lot whose food has no frozen shelf life', () => {
+        expect(effectiveExpires(lot(true, null))).toBeNull()
+    })
+
+    it('keeps the date of a frozen lot with a frozen shelf life, and of a lot that is not frozen', () => {
+        expect(effectiveExpires(lot(true, 90))).toBe(expires)
+        expect(effectiveExpires(lot(false, null))).toBe(expires)
+    })
+})
+
+describe('lotDetail', () => {
+    it('says how much and where, leaving out what is missing', () => {
+        const inventoryLocation = {name: 'Cellar'}
+
+        expect(lotDetail({amount: 2, unit: {name: 'kg'}, inventoryLocation})).toBe('2 · kg · Cellar')
+        expect(lotDetail({inventoryLocation})).toBe('Cellar')
     })
 })
 

@@ -49,19 +49,11 @@ describe('ApiSettings', () => {
         expect(rows[2].text()).toContain('Read, Write')
     })
 
-    it('does not repeat what a scope allows on every token: that is in the help', async () => {
+    it('keeps the page short: the long explanations are behind a help button, not on the page or on a token', async () => {
         const w = await mountPage([tokenOf(1, 'mealplan'), tokenOf(2, 'bookmarklet'), tokenOf(3, 'read write')])
 
-        for (const row of w.findAll('[data-test="token-row"]')) {
-            expect(row.text()).not.toContain(en.TokenScopeMealplanHelp)
-            expect(row.text()).not.toContain(en.TokenScopeBookmarkletHelp)
-        }
-    })
-
-    it('keeps the page short: the long explanations are behind a help button, not on the page', async () => {
-        const w = await mountPage([])
-
         expect(w.find('[data-test="api-help"]').exists()).toBe(true)
+        expect(w.text()).not.toContain(en.TokenScopeBookmarkletHelp)
         expect(w.text()).not.toContain('Authorization: Bearer')
         expect(w.text()).not.toContain(en.TokenScopeMealplanHelp)
         expect(w.text()).not.toContain(en.TokenRotateHelp)
@@ -110,12 +102,8 @@ describe('ApiSettings', () => {
         expect(rows[0].find('.stub-new-link').exists()).toBe(true)
         expect(rows[1].find('[data-test="old-link"]').text()).toContain('Old token')
         expect(rows[1].find('[data-test="old-link"]').text()).toMatch(/\d{4}/)
-    })
-
-    it('does not offer to rotate an old token that is being replaced', async () => {
-        const w = await mountPage([tokenOf(9, 'mealplan'), tokenOf(1, 'mealplan', {created: new Date(Date.now() - 9 * DAY), expires: new Date(Date.now() + 6 * DAY)})])
-
-        expect(w.findAll('[data-test="token-row"]')[1].find('.stub-new-link').exists()).toBe(false)
+        // the old one is already being replaced: nothing offers to rotate it again
+        expect(rows[1].find('.stub-new-link').exists()).toBe(false)
     })
 
     it('keeps the calendar feed and the bookmarklet apart: one of each is not an old link', async () => {

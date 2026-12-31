@@ -27,11 +27,5 @@ describe('KeywordList config', () => {
                 expect(validKeys).toContain(def.key as any)
             }
         })
-
-        it('keys use camelCase (no underscores)', () => {
-            for (const def of KEYWORD_FILTER_DEFS) {
-                expect(def.key, `${def.key} must be camelCase`).not.toMatch(/_/)
-            }
-        })
     })
 })

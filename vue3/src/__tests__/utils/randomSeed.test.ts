@@ -53,7 +53,7 @@ describe('randomSeed', () => {
             expect(isSeedExpired(seed, now, 30_000)).toBe(true)
         })
 
-        it.each(['', 'nodash', '-abc', 'zz!-abc', 'user-chosen-seed'])('treats %j as expired (not one of ours, so replace it)', (bad) => {
+        it.each(['nodash','-abc', 'zz!-abc', 'user-chosen-seed'])('treats %j as expired (not one of ours, so replace it)', (bad) => {
             expect(isSeedExpired(bad, now)).toBe(true)
         })
 

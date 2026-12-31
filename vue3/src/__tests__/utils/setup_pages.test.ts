@@ -32,4 +32,8 @@ describe('setupPageAfterStart', () => {
     it('sends someone who did not create the space nowhere, set up or not', () => {
         expect(setupPageAfterStart({...creator, spaceSetupCompleted: false, userId: 2})).toBeNull()
     })
+
+    it('sends nobody while neither the creator nor the user is known', () => {
+        expect(setupPageAfterStart({...creator, createdById: undefined, userId: undefined})).toBeNull()
+    })
 })

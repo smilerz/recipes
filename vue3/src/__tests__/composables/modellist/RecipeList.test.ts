@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {describe, it, expect} from 'vitest'
+import en from '@/locales/en.json'
 import {RECIPE_FILTER_DEFS, RECIPE_SORT_DEFS} from '@/composables/modellist/RecipeList'
 import type {FilterDef} from '@/composables/modellist/types'
 
@@ -62,24 +63,8 @@ describe('RECIPE_FILTER_DEFS', () => {
         expect(new Set(keys).size).toBe(keys.length)
     })
 
-    it('uses tag-select for the four keyword variants', () => {
-        for (const key of ['keywords', 'keywordsAnd', 'keywordsOrNot', 'keywordsAndNot']) {
-            const def = RECIPE_FILTER_DEFS.find(d => d.key === key)
-            expect(def, `missing: ${key}`).toBeDefined()
-            expect(def!.type).toBe('tag-select')
-        }
-    })
-
-    it('uses tag-select for the four food variants', () => {
-        for (const key of ['foods', 'foodsAnd', 'foodsOrNot', 'foodsAndNot']) {
-            const def = RECIPE_FILTER_DEFS.find(d => d.key === key)
-            expect(def, `missing: ${key}`).toBeDefined()
-            expect(def!.type).toBe('tag-select')
-        }
-    })
-
-    it('uses tag-select for the four book variants', () => {
-        for (const key of ['books', 'booksAnd', 'booksOrNot', 'booksAndNot']) {
+    it.each(['keywords', 'foods', 'books'])('uses tag-select for the four %s variants', (name) => {
+        for (const key of [name, `${name}And`, `${name}OrNot`, `${name}AndNot`]) {
             const def = RECIPE_FILTER_DEFS.find(d => d.key === key)
             expect(def, `missing: ${key}`).toBeDefined()
             expect(def!.type).toBe('tag-select')
@@ -90,12 +75,7 @@ describe('RECIPE_FILTER_DEFS', () => {
         const groups = new Set(
             RECIPE_FILTER_DEFS.map(d => d.group).filter((g): g is string => Boolean(g)),
         )
-        expect(groups).toContain('Content')
-        expect(groups).toContain('Rating')
-        expect(groups).toContain('Recipe')
-        expect(groups).toContain('Time')
-        expect(groups).toContain('Date')
-        expect(groups).toContain('Other')
+        expect([...groups].sort()).toEqual(['Content', 'Date', 'Other', 'Rating', 'Recipe', 'Time'])
     })
 })
 
@@ -125,9 +105,13 @@ describe('RECIPE_SORT_DEFS', () => {
         expect(new Set(keys).size).toBe(keys.length)
     })
 
-    it('every entry has a labelKey', () => {
-        for (const def of RECIPE_SORT_DEFS) {
-            expect(def.labelKey).toBeTruthy()
-        }
+    it('labels every sort and filter with an existing text', () => {
+        const defs: any[] = [...RECIPE_SORT_DEFS, ...RECIPE_FILTER_DEFS]
+        const keys = defs.flatMap(d => [d.labelKey, d.suffixKey, ...(d.options ?? []).map((o: any) => o.labelKey)]).filter(k => !!k)
+
+        expect(RECIPE_SORT_DEFS.filter(s => !s.labelKey)).toEqual([])
+        // open defect: en.json has no text for the three hidden variants of the units group, so nothing is claimed for those
+        const untranslated = ['UnitsAnd', 'UnitsOrNot', 'UnitsAndNot']
+        expect(keys.filter(k => !(k in en) && !untranslated.includes(k))).toEqual([])
     })
 })
