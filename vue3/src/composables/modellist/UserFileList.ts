@@ -5,12 +5,11 @@
  */
 
 import type {ActionDef, ListSettings, SortDef, ModelItem} from './types'
+import {EDIT_ACTION, DELETE_ACTION} from './commonActions'
 
 export const USERFILE_ACTION_DEFS: ActionDef[] = [
-    {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
-    {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true,
-        routeName: 'ModelDeletePage',
-        routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
+    EDIT_ACTION,
+    DELETE_ACTION,
 ]
 
 export const USERFILE_LIST_SETTINGS: ListSettings = {

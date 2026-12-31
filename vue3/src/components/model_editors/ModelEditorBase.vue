@@ -50,6 +50,7 @@ import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
 import DialogActions from "@/components/dialogs/DialogActions.vue";
 import {SCROLL_CHROME_SCROLLER_KEY} from "@/composables/useScrollChrome";
 import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
+import {discardChangesQuestion} from "@/composables/useLeaveGuard";
 import {EditorSupportedTypes, GenericModel} from "@/types/Models";
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
 import {onBeforeRouteLeave, useRouter} from "vue-router";
@@ -92,7 +93,7 @@ onBeforeUnmount(() => {
  */
 async function confirmLeave(): Promise<boolean> {
     if (!props.isChanged) return true
-    return !!(await confirmDialog.value?.open({title: t('Confirm'), message: t('WarnPageLeave'), confirmLabel: t('Confirm'), confirmColor: 'warning'}))
+    return !!(await confirmDialog.value?.open(discardChangesQuestion(t)))
 }
 
 /**

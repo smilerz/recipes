@@ -1,10 +1,10 @@
-import {unref} from 'vue'
 import type {ActionConfirmEntry} from '@/components/dialogs/ActionConfirmDialog.vue'
 import type {InventoryQuickAddResult} from '@/components/dialogs/InventoryQuickAddDialog.vue'
 import type {ActionConfirmDialogInstance, FoodRef, TranslateFunc} from '@/composables/modellist/types'
 import {ApiApi, type Food, type InventoryEntry, type InventoryLocation, type Unit} from '@/openapi'
 import {ErrorMessageType, MessageType, useMessageStore} from '@/stores/MessageStore'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+import {confirmRemoveEntries} from '@/composables/confirmRemoveEntries'
 import {amountWithUnit, expiryDateLabel, isoDateToApiDate} from '@/utils/pantry_utils'
 
 const api = new ApiApi()
@@ -50,6 +50,29 @@ export type InventoryQuickAddDialogInstance = {
     }) => Promise<{hasEntries: boolean}>
 }
 
+/** the household's locations for a dialog's select; says why and returns null when there is none to offer */
+async function loadInventoryLocations(t: TranslateFunc): Promise<InventoryLocationRef[] | null> {
+    let locations: InventoryLocationRef[]
+    try {
+        const result = await api.apiInventoryLocationList({pageSize: 100})
+        locations = (result.results ?? []).filter(l => l.id != null).map(l => ({
+            id: l.id!,
+            name: l.name,
+            household: {id: l.household.id!, name: l.household.name},
+            isFreezer: l.isFreezer ?? false,
+        }))
+    } catch (err) {
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        return null
+    }
+
+    if (locations.length === 0) {
+        useMessageStore().addError(ErrorMessageType.CREATE_ERROR, t('NoInventoryLocations'))
+        return null
+    }
+    return locations
+}
+
 export function useInventoryActions() {
     /**
      * Add a food to inventory at the given location.
@@ -89,24 +112,8 @@ export function useInventoryActions() {
         t: TranslateFunc,
         defaults?: {amount?: number, unit?: Unit | null},
     ): Promise<boolean> {
-        let locations: InventoryLocationRef[]
-        try {
-            const result = await api.apiInventoryLocationList({pageSize: 100})
-            locations = (result.results ?? []).filter(l => l.id != null).map(l => ({
-                id: l.id!,
-                name: l.name,
-                household: {id: l.household.id!, name: l.household.name},
-                isFreezer: l.isFreezer ?? false,
-            }))
-        } catch (err) {
-            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-            return false
-        }
-
-        if (locations.length === 0) {
-            useMessageStore().addError(ErrorMessageType.CREATE_ERROR, t('NoInventoryLocations'))
-            return false
-        }
+        const locations = await loadInventoryLocations(t)
+        if (!locations) return false
 
         const saved = getDefaultLocation()
         const dialogResult = await dialog.open({
@@ -147,44 +154,22 @@ export function useInventoryActions() {
      * Returns true if any entries were deleted.
      */
     async function removeFromInventory(food: FoodRef, confirmDialog: ActionConfirmDialogInstance, t: TranslateFunc): Promise<boolean> {
-        const confirmPromise = confirmDialog.open({
-            title: t('Confirm'),
+        const removal = await confirmRemoveEntries(confirmDialog, t, {
             message: t('RemoveFromInventoryConfirm', {name: food.name}),
-            loading: true,
-            selectable: true,
-            confirmLabel: t('Remove'),
-            confirmColor: 'warning',
-            confirmIcon: '$pantry',
+            icon: '$pantry',
+            load: async () => {
+                const result = await api.apiInventoryEntryList({foodId: food.id, pageSize: 100})
+                return (result.results ?? []).map((e: InventoryEntry) => {
+                    const text = amountWithUnit(e) || t('Pantry')
+                    const subtextParts: string[] = []
+                    if (e.inventoryLocation?.name) subtextParts.push(e.inventoryLocation.name)
+                    if (e.createdAt) subtextParts.push(new Date(e.createdAt).toLocaleString())
+                    return {id: e.id!, text, subtext: subtextParts.join(' · ') || undefined, icon: '$pantry'} as ActionConfirmEntry
+                })
+            },
+            destroy: id => api.apiInventoryEntryDestroy({id}),
         })
-
-        try {
-            const result = await api.apiInventoryEntryList({foodId: food.id, pageSize: 100})
-            const invEntries = result.results ?? []
-            const entries: ActionConfirmEntry[] = invEntries.map((e: InventoryEntry) => {
-                const text = amountWithUnit(e) || t('Pantry')
-                const subtextParts: string[] = []
-                if (e.inventoryLocation?.name) subtextParts.push(e.inventoryLocation.name)
-                if (e.createdAt) subtextParts.push(new Date(e.createdAt).toLocaleString())
-                return {id: e.id!, text, subtext: subtextParts.join(' · ') || undefined, icon: '$pantry'} as ActionConfirmEntry
-            })
-            confirmDialog.setEntries(entries)
-        } catch {
-            confirmDialog.setEntries([])
-        }
-
-        const confirmed = (await confirmPromise) ?? false
-        if (!confirmed) return false
-
-        // unref handles both raw arrays (template ref auto-unwrap) and ComputedRef
-        const idsToDelete = unref(confirmDialog.selectedEntryIds)
-        const results = await Promise.allSettled(
-            idsToDelete.map(id => api.apiInventoryEntryDestroy({id}))
-        )
-        const failures = results.filter(r => r.status === 'rejected')
-        if (failures.length > 0) {
-            useMessageStore().addError(ErrorMessageType.DELETE_ERROR, new Error(`Failed to remove ${failures.length} entries`))
-        }
-        return failures.length < idsToDelete.length
+        return !!removal && removal.failed < removal.selected
     }
 
     /**
@@ -198,24 +183,8 @@ export function useInventoryActions() {
         t: TranslateFunc,
         defaults?: {amount?: number, unit?: Unit | null},
     ): Promise<boolean> {
-        let locations: InventoryLocationRef[]
-        try {
-            const result = await api.apiInventoryLocationList({pageSize: 100})
-            locations = (result.results ?? []).filter(l => l.id != null).map(l => ({
-                id: l.id!,
-                name: l.name,
-                household: {id: l.household.id!, name: l.household.name},
-                isFreezer: l.isFreezer ?? false,
-            }))
-        } catch (err) {
-            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-            return false
-        }
-
-        if (locations.length === 0) {
-            useMessageStore().addError(ErrorMessageType.CREATE_ERROR, t('NoInventoryLocations'))
-            return false
-        }
+        const locations = await loadInventoryLocations(t)
+        if (!locations) return false
 
         const saved = getDefaultLocation()
         const result = await dialog.openManage({

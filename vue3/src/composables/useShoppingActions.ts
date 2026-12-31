@@ -1,9 +1,8 @@
-import {unref} from 'vue'
 import type {ActionConfirmEntry} from '@/components/dialogs/ActionConfirmDialog.vue'
 import type {ActionConfirmDialogInstance, FoodRef, TranslateFunc} from '@/composables/modellist/types'
 import {ApiApi, type FoodShopping, type Unit} from '@/openapi'
 import {amountWithUnit} from '@/utils/pantry_utils'
-import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
+import {confirmRemoveEntries} from '@/composables/confirmRemoveEntries'
 
 const api = new ApiApi()
 
@@ -26,52 +25,30 @@ export function useShoppingActions() {
     /**
      * Remove a food from the shopping list with selectable confirmation dialog.
      * Shows unchecked entries with checkboxes, deletes selected on confirm.
-     * Returns true if any entries were deleted.
+     * Returns true once the removal is confirmed, whether or not the deletes then succeed.
      */
     async function removeFromShopping(food: FoodRef, confirmDialog: ActionConfirmDialogInstance, t: TranslateFunc): Promise<boolean> {
-        const confirmPromise = confirmDialog.open({
-            title: t('Confirm'),
+        const removal = await confirmRemoveEntries(confirmDialog, t, {
             message: t('RemoveFromShoppingConfirm', {name: food.name}),
-            loading: true,
-            selectable: true,
-            confirmLabel: t('Remove'),
-            confirmColor: 'warning',
-            confirmIcon: 'fa-solid fa-cart-shopping',
+            icon: 'fa-solid fa-cart-shopping',
+            load: async () => {
+                const result = await api.apiShoppingListEntryList({food: food.id, pageSize: 100})
+                // API default returns unchecked + recently-checked; only show unchecked for removal
+                return (result.results ?? []).filter(e => !e.checked).map((e: any) => {
+                    const text = amountWithUnit(e) || t('Shopping')
+                    const subtextParts: string[] = []
+                    const recipeName = e.listRecipeData?.recipeData?.name
+                    if (recipeName) subtextParts.push(recipeName)
+                    if (e.createdBy?.displayName || e.createdBy?.username) {
+                        subtextParts.push(e.createdBy.displayName || e.createdBy.username)
+                    }
+                    if (e.createdAt) subtextParts.push(new Date(e.createdAt).toLocaleString())
+                    return {id: e.id, text, subtext: subtextParts.join(' · ') || undefined, icon: 'fa-solid fa-cart-shopping'} as ActionConfirmEntry
+                })
+            },
+            destroy: id => api.apiShoppingListEntryDestroy({id}),
         })
-
-        try {
-            const result = await api.apiShoppingListEntryList({food: food.id, pageSize: 100})
-            // API default returns unchecked + recently-checked; only show unchecked for removal
-            const foodEntries = (result.results ?? []).filter(e => !e.checked)
-            const entries: ActionConfirmEntry[] = foodEntries.map((e: any) => {
-                const text = amountWithUnit(e) || t('Shopping')
-                const subtextParts: string[] = []
-                const recipeName = e.listRecipeData?.recipeData?.name
-                if (recipeName) subtextParts.push(recipeName)
-                if (e.createdBy?.displayName || e.createdBy?.username) {
-                    subtextParts.push(e.createdBy.displayName || e.createdBy.username)
-                }
-                if (e.createdAt) subtextParts.push(new Date(e.createdAt).toLocaleString())
-                return {id: e.id, text, subtext: subtextParts.join(' · ') || undefined, icon: 'fa-solid fa-cart-shopping'} as ActionConfirmEntry
-            })
-            confirmDialog.setEntries(entries)
-        } catch {
-            confirmDialog.setEntries([])
-        }
-
-        const confirmed = (await confirmPromise) ?? false
-        if (!confirmed) return false
-
-        // unref handles both raw arrays (template ref auto-unwrap) and ComputedRef
-        const idsToDelete = unref(confirmDialog.selectedEntryIds)
-        const results = await Promise.allSettled(
-            idsToDelete.map(id => api.apiShoppingListEntryDestroy({id}))
-        )
-        const failures = results.filter(r => r.status === 'rejected')
-        if (failures.length > 0) {
-            useMessageStore().addError(ErrorMessageType.DELETE_ERROR, new Error(`Failed to remove ${failures.length} entries`))
-        }
-        return true
+        return !!removal
     }
 
     /**

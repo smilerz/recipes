@@ -8,6 +8,7 @@ import {useShoppingActions} from '@/composables/useShoppingActions'
 import {useInventoryActions} from '@/composables/useInventoryActions'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 import {parseBooleanAnnotation} from '@/utils/model_utils'
+import {EDIT_ACTION, DELETE_ACTION, MERGE_ACTION, MOVE_ACTION} from './commonActions'
 
 /** The backend annotates shopping_status via Exists() → CharField, yielding "True"/"False" strings. */
 function isOnShoppingList(item: ModelItem): boolean {
@@ -103,16 +104,11 @@ export const FOOD_ACTION_DEFS: ActionDef[] = [
     {key: 'recipe', labelKey: 'Recipe', icon: 'fa-solid fa-book', group: 'Actions',
         routeName: 'RecipeViewPage', routeParams: (item) => ({id: item.recipe.id}),
         visible: (item: ModelItem) => !!item.recipe},
-    {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item, modelName) => ({model: modelName, id: item.id})},
-    {key: 'merge', labelKey: 'Merge', icon: 'fa-solid fa-arrows-to-dot', group: 'Actions'},
-    {key: 'move', labelKey: 'Move', icon: 'fa-solid fa-arrow-right', group: 'Actions',
-        routeName: 'ModelEditPage',
-        routeParams: (item, modelName) => ({model: modelName, id: item.id}),
-        routeQuery: () => ({tab: 'hierarchy'})},
+    EDIT_ACTION,
+    MERGE_ACTION,
+    MOVE_ACTION,
     {key: 'ingredient-editor', labelKey: 'Ingredient Editor', icon: 'fa-solid fa-table-list', group: 'Actions', routeName: 'IngredientEditorPage', routeQuery: (item) => ({food_id: item.id})},
-    {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true,
-        routeName: 'ModelDeletePage',
-        routeParams: (item, modelName) => ({model: modelName, id: item.id})},
+    DELETE_ACTION,
 ]
 
 /**

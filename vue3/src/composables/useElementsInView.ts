@@ -1,5 +1,11 @@
 import {onBeforeUnmount, Ref, ref, watch} from 'vue'
 
+/** the rootMargin for an observer of what the reader sees: the window less what a bar covers at the top and at the bottom */
+export function insetMargin(inset?: () => {top: number, bottom: number}) {
+    const {top, bottom} = inset?.() ?? {top: 0, bottom: 0}
+    return `${-top}px 0px ${-bottom}px 0px`
+}
+
 /**
  * Whether any of some elements is on the screen at all (useCurrentStep says which one the reader is in; this says whether the reader is among
  * them). Where the browser cannot say, they count as in view, so what depends on it is there rather than never shown.
@@ -8,12 +14,6 @@ import {onBeforeUnmount, Ref, ref, watch} from 'vue'
  * @param inset the px at the top and at the bottom of the window that a bar covers: an element under the app bar is not one the reader sees.
  * It is read again when what it reads changes
  */
-/** the rootMargin for an observer of what the reader sees: the window less what a bar covers at the top and at the bottom */
-export function insetMargin(inset?: () => {top: number, bottom: number}) {
-    const {top, bottom} = inset?.() ?? {top: 0, bottom: 0}
-    return `${-top}px 0px ${-bottom}px 0px`
-}
-
 export function useElementsInView(elements: Readonly<Ref<(HTMLElement | null)[]>>, inset?: () => {top: number, bottom: number}) {
     const inView = ref(typeof IntersectionObserver === 'undefined')
 

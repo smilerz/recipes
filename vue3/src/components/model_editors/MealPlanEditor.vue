@@ -136,7 +136,7 @@ import type {ShoppingListEntry} from "@/openapi";
 const props = defineProps(modelEditorProps<MealPlan>())
 
 const emit = defineEmits(modelEditorEmits)
-const {setupState, deleteObject, saveObject, applyItemDefaults, loading, editingObj, editingObjChanged, editorBase, isUpdate} = useModelEditorFunctions<MealPlan>('MealPlan', emit)
+const {setupState, deleteObject, saveObject, applyItemDefaults, loading, editingObj, editingObjChanged, keepChangedState, editorBase, isUpdate} = useModelEditorFunctions<MealPlan>('MealPlan', emit)
 
 /**
  * watch prop changes and re-initialize editor
@@ -274,18 +274,16 @@ async function ensurePlanSaved(): Promise<MealPlan | undefined> {
 
 function applyTimeToEditingDates() {
     if (!mealPlanTime.value) return
-    let changed = editingObjChanged.value
     const [hours, minutes] = mealPlanTime.value.split(':').map(Number)
-    if (editingObj.value.fromDate) {
-        editingObj.value.fromDate = DateTime.fromJSDate(editingObj.value.fromDate)
-            .set({hour: hours, minute: minutes, second: 0, millisecond: 0}).toJSDate()
-    }
-    if (editingObj.value.toDate) {
-        editingObj.value.toDate = DateTime.fromJSDate(editingObj.value.toDate)
-            .set({hour: hours, minute: minutes, second: 0, millisecond: 0}).toJSDate()
-    }
-    nextTick(() => {
-        editingObjChanged.value = changed
+    keepChangedState(() => {
+        if (editingObj.value.fromDate) {
+            editingObj.value.fromDate = DateTime.fromJSDate(editingObj.value.fromDate)
+                .set({hour: hours, minute: minutes, second: 0, millisecond: 0}).toJSDate()
+        }
+        if (editingObj.value.toDate) {
+            editingObj.value.toDate = DateTime.fromJSDate(editingObj.value.toDate)
+                .set({hour: hours, minute: minutes, second: 0, millisecond: 0}).toJSDate()
+        }
     })
 }
 
@@ -333,24 +331,21 @@ watch(() => [editingObjChanged.value, shoppingChoices.value], ([planChanged, cho
 
 /**
  * the shopping preview already persisted the entries itself (independent of Save) - don't let
- * this nested mutation mark the whole plan as unsaved. editingObjChanged's watcher runs on the
- * next tick's flush, so it must be reset after that flush, not synchronously here.
+ * this nested mutation mark the whole plan as unsaved.
  */
 function onShoppingCreated() {
     unlisted.value = {}
     increased.value = []
-    const changed = editingObjChanged.value
-    shoppingChoices.value = false
-    // shopping is server-computed (readonly) on the generated type, but this is a deliberate
-    // local-cache sync after the preview dialog persisted the shopping list itself.
-    ;(editingObj.value as any).shopping = true
-    // the calendar reads the plan from the store, which still holds the pre-shopping copy
-    const mealPlanStore = useMealPlanStore()
-    const storedPlan = editingObj.value.id !== undefined ? mealPlanStore.plans.get(editingObj.value.id) : undefined
-    if (storedPlan) mealPlanStore.plans.set(storedPlan.id!, {...storedPlan, shopping: true})
-    loadShoppingEntries()
-    nextTick(() => {
-        editingObjChanged.value = changed
+    keepChangedState(() => {
+        shoppingChoices.value = false
+        // shopping is server-computed (readonly) on the generated type, but this is a deliberate
+        // local-cache sync after the preview dialog persisted the shopping list itself.
+        ;(editingObj.value as any).shopping = true
+        // the calendar reads the plan from the store, which still holds the pre-shopping copy
+        const mealPlanStore = useMealPlanStore()
+        const storedPlan = editingObj.value.id !== undefined ? mealPlanStore.plans.get(editingObj.value.id) : undefined
+        if (storedPlan) mealPlanStore.plans.set(storedPlan.id!, {...storedPlan, shopping: true})
+        loadShoppingEntries()
     })
 }
 

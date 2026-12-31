@@ -3,18 +3,17 @@
  */
 
 import type {FilterDef, ActionDef, StatDef, ListSettings, SortDef, ModelItem} from './types'
+import {EDIT_ACTION, DELETE_ACTION, MERGE_ACTION} from './commonActions'
 
 export const UNIT_FILTER_DEFS: FilterDef[] = [
     {key: 'hasRecipe', labelKey: 'UsedInRecipes', type: 'tristate', icon: 'fa-solid fa-utensils', group: 'Attributes'},
 ]
 
 export const UNIT_ACTION_DEFS: ActionDef[] = [
-    {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
+    EDIT_ACTION,
     {key: 'ingredient-editor', labelKey: 'Ingredient Editor', icon: 'fa-solid fa-table-list', group: 'Actions', routeName: 'IngredientEditorPage', routeQuery: (item: ModelItem) => ({unit_id: item.id})},
-    {key: 'merge', labelKey: 'Merge', icon: 'fa-solid fa-arrows-to-dot', group: 'Actions'},
-    {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true,
-        routeName: 'ModelDeletePage',
-        routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
+    MERGE_ACTION,
+    DELETE_ACTION,
 ]
 
 export const UNIT_STAT_DEFS: StatDef[] = [

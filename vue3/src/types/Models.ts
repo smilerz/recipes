@@ -115,7 +115,7 @@ export function registerModel(model: Model) {
 type GenericListRequestParameter = {
     page: number,
     pageSize: number,
-    query: string,
+    query?: string,
     [key: string]: any,
 }
 
@@ -308,6 +308,7 @@ import {COOKLOG_FILTER_DEFS, COOKLOG_ACTION_DEFS, COOKLOG_LIST_SETTINGS, COOKLOG
 import {VIEWLOG_LIST_SETTINGS, VIEWLOG_SORT_OPTIONS} from "@/composables/modellist/ViewLogList";
 import {USERFILE_ACTION_DEFS, USERFILE_LIST_SETTINGS, USERFILE_SORT_OPTIONS} from "@/composables/modellist/UserFileList";
 import {CUSTOMFILTER_FILTER_DEFS, CUSTOMFILTER_ACTION_DEFS, CUSTOMFILTER_LIST_SETTINGS, CUSTOMFILTER_SORT_OPTIONS} from "@/composables/modellist/CustomFilterList";
+import {EDIT_ACTION, DELETE_ACTION} from '@/composables/modellist/commonActions'
 
 export const TFood = {
     name: 'Food',
@@ -478,8 +479,8 @@ export const TMealType = {
         {title: 'Actions', key: 'action', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        EDIT_ACTION,
+        DELETE_ACTION,
     ],
 } as unknown as Model
 registerModel(TMealType)
@@ -626,8 +627,8 @@ export const TSupermarket = {
         {title: 'Actions', key: 'action', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        EDIT_ACTION,
+        DELETE_ACTION,
     ],
 } as unknown as Model
 registerModel(TSupermarket)
@@ -650,8 +651,8 @@ export const TSupermarketCategory = {
         {title: 'Actions', key: 'action', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        EDIT_ACTION,
+        DELETE_ACTION,
     ],
 } as unknown as Model
 registerModel(TSupermarketCategory)
@@ -716,8 +717,8 @@ export const TPropertyType = {
         {title: 'Actions', key: 'action', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        EDIT_ACTION,
+        DELETE_ACTION,
     ],
 } as unknown as Model
 registerModel(TPropertyType)
@@ -929,8 +930,8 @@ export const TUserSpace = {
             routeName: 'ModelListPage', routeParams: {model: 'InviteLink'}},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        EDIT_ACTION,
+        DELETE_ACTION,
     ],
 } as unknown as Model
 registerModel(TUserSpace)
@@ -980,7 +981,7 @@ export const TSpace = {
         {title: 'Actions', key: 'action', type: 'action-menu', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        EDIT_ACTION,
         {key: 'leave', labelKey: 'LeaveSpace', icon: 'fa-solid fa-arrow-right-from-bracket', group: 'Actions', isDanger: true, reloadAfterAction: true,
             visible: (item: any) => item.createdBy?.id !== useUserPreferenceStore().userSettings.user?.id,
             handler: async (item: any) => {
@@ -1036,8 +1037,8 @@ export const TInventoryLocation = {
         {title: 'Actions', key: 'action', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
-        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        EDIT_ACTION,
+        DELETE_ACTION,
     ],
 } as unknown as Model
 registerModel(TInventoryLocation)
@@ -1109,9 +1110,9 @@ export const TSync = {
         {title: 'Actions', key: 'action', type: 'action-menu', align: 'end'},
     ],
     actionDefs: [
-        {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item, modelName) => ({model: modelName, id: item.id})},
+        EDIT_ACTION,
         {key: 'sync-import', labelKey: 'Import', icon: 'fa-solid fa-rotate', group: 'Actions'},
-        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item, modelName) => ({model: modelName, id: item.id})},
+        DELETE_ACTION,
     ],
 } as Model
 registerModel(TSync)
@@ -1167,7 +1168,7 @@ export const TRecipeImport = {
                 await api.apiRecipeImportImportRecipeCreate({id: item.id, recipeImport: item as RecipeImport})
             },
         },
-        {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: (item: any, modelName: string) => ({model: modelName, id: item.id})},
+        DELETE_ACTION,
     ],
     headerActions: [
         {type: 'button', key: 'importAll', labelKey: 'ImportAll', icon: 'fa-solid fa-rotate', color: 'success',

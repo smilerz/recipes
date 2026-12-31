@@ -47,6 +47,7 @@ import {nextTick, computed, PropType, provide, ref, useAttrs, useSlots, watch} f
 import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
 import DialogActions from '@/components/dialogs/DialogActions.vue'
 import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
+import {discardChangesQuestion} from '@/composables/useLeaveGuard'
 import {useI18n} from 'vue-i18n'
 import {DIALOG_EDITS_KEY} from '@/composables/useDialogEdits'
 import {SCROLL_CHROME_PEEK_KEY, SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
@@ -133,7 +134,7 @@ async function closeOrAsk() {
 }
 
 async function askToDiscard() {
-    const discard = await discardDialog.value?.open({title: t('Confirm'), message: t('WarnPageLeave'), confirmLabel: t('Confirm'), confirmColor: 'warning'})
+    const discard = await discardDialog.value?.open(discardChangesQuestion(t))
     if (discard) dialog.value = false
 }
 

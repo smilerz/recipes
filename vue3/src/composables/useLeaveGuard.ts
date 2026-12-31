@@ -2,6 +2,11 @@ import {onBeforeUnmount, onMounted, ref} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate} from 'vue-router'
 import {useI18n} from 'vue-i18n'
 
+/** what the confirm dialog is given to ask whether input that was not saved may be thrown away */
+export function discardChangesQuestion(t: (key: string) => string) {
+    return {title: t('Confirm'), message: t('WarnPageLeave'), confirmLabel: t('Confirm'), confirmColor: 'warning'}
+}
+
 /**
  * Asks before input that was not saved is thrown away: on leaving the page, on moving to another item of the same page, and on closing the
  * tab. The host renders `<action-confirm-dialog ref="confirmDialog">`. `confirmLeave` asks the same question for any other way out.
@@ -12,7 +17,7 @@ export function useLeaveGuard(isDirty: () => boolean) {
 
     async function confirmLeave(): Promise<boolean> {
         if (!isDirty()) return true
-        return !!(await confirmDialog.value?.open({title: t('Confirm'), message: t('WarnPageLeave'), confirmLabel: t('Confirm'), confirmColor: 'warning'}))
+        return !!(await confirmDialog.value?.open(discardChangesQuestion(t)))
     }
 
     onBeforeRouteLeave(() => confirmLeave())

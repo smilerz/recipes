@@ -18,9 +18,9 @@
 <script setup lang="ts">
 
 import DateInput from '@/components/inputs/DateInput.vue'
-import {computed, onMounted, ref, watch} from "vue";
+import {computed, ref} from "vue";
 import {ApiApi, Group, InviteLink} from "@/openapi";
-import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore"
+import {MessageType, useMessageStore} from "@/stores/MessageStore"
 import {DateTime} from "luxon";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -35,46 +35,23 @@ const {t} = useI18n()
 const props = defineProps(modelEditorProps<InviteLink>())
 
 const emit = defineEmits(modelEditorEmits)
-const {setupState, saveObject: baseSaveObject, isUpdate, editingObj, editorBase} = useModelEditorFunctions<InviteLink>('InviteLink', emit)
+const {initialize, saveObject: baseSaveObject, isUpdate, editingObj, editorBase} = useModelEditorFunctions<InviteLink>('InviteLink', emit)
 const inviteBase = computed(() => ({...editorBase.value, onSave: saveObject}))
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
 
 // object specific data (for selects/display)
 const groups = ref([] as Group[])
 
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor(){
-     const api = new ApiApi()
-
-    api.apiGroupList().then(r => {
+initialize(props, {
+    newItemFunction: () => {
+        editingObj.value.validUntil = DateTime.now().plus({month: 1}).toJSDate()
+        // the least privileged role, whatever order the server lists them in
+        editingObj.value.group = groups.value.find(g => g.name === 'guest') ?? groups.value[0]
+    },
+}, {
+    before: () => new ApiApi().apiGroupList().then(r => {
         groups.value = r
-
-        setupState(props.item, props.itemId, {
-            newItemFunction: () => {
-                editingObj.value.validUntil = DateTime.now().plus({month: 1}).toJSDate()
-                // the least privileged role, whatever order the server lists them in
-                editingObj.value.group = groups.value.find(g => g.name === 'guest') ?? groups.value[0]
-            },
-            itemDefaults: props.itemDefaults
-        })
-
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    })
-}
+    }),
+})
 
 /**
  * returns url for invite link
