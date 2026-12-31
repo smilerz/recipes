@@ -951,6 +951,12 @@ describe('ShoppingListView', () => {
             expect(items).toStrictEqual([{food: 1, unit: 7, amount: 500}, {food: 1, unit: 8, amount: 2}])
         })
 
+        it('Bought counts in the history what went into the pantry, one for each unit of a food', async () => {
+            await itemsSentFor([line(1, 'apple', [bought(200, gram), bought(2, piece)])])
+
+            expect(useShoppingStore().undoStack.at(-1)!.count).toBe(2)
+        })
+
         it('Bought reads an entry without an amount as the stock up dialog does: one of its unit, else the food\'s pack', async () => {
             const banana = line(2, 'banana', [bought(0)])
             Object.assign(banana.food, {shoppingAmount: 6, preferredShoppingUnit: piece})
