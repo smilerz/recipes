@@ -13,6 +13,7 @@ const {addPreparedMessage, addError} = vi.hoisted(() => ({addPreparedMessage: vi
 vi.mock('@/stores/MessageStore', async (importOriginal) => ({...(await importOriginal<any>()), useMessageStore: () => ({addPreparedMessage, addError, addMessage: vi.fn()})}))
 
 import MealPlanShoppingDialog from '@/components/dialogs/MealPlanShoppingDialog.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 // stands in for the per-recipe review: records what it was given and what it was asked to commit
 const commits: number[] = []
@@ -99,6 +100,9 @@ describe('MealPlanShoppingDialog: what it lists', () => {
         expect(given[1].recipe.id).toBe(10)
         expect(given[1].quiet).toBe(true)
         expect(given[1].externalCommit).toBe(true)
+        // one review per entry with a recipe, each with its own entry and recipe
+        expect(Object.keys(given)).toEqual(['1', '2'])
+        expect([given[2].mealPlan.id, given[2].recipe.id, given[2].quiet, given[2].externalCommit]).toEqual([2, 20, true, true])
     })
 
     it('marks an entry that already has shopping and leaves it out unless switched on', async () => {
@@ -214,6 +218,15 @@ describe('MealPlanShoppingDialog: the merged view', () => {
         expect(meta).toContain('Dinner')
         expect(meta).toContain('4')
         expect(meta).not.toContain('Lasagna')
+
+        // every entry by its own recipe, meal and servings (the date before them is the reader's locale's)
+        apiMock.apiMealPlanList = vi.fn().mockResolvedValue({count: 2, results: [entry(5, 'Curry', {servings: 2, mealType: {id: 2, name: 'Lunch'}}), entry(6, 'Stew', {servings: 6})]})
+        const two = mountIt()
+        await flushPromises()
+        const panels = two.findAll('[data-test="mealplan-entry"]')
+        expect(panels.map(p => p.find('[data-test="entry-title"]').text())).toEqual(['Curry', 'Stew'])
+        const metas = panels.map(p => p.find('[data-test="entry-meta"]').text().split(' · ').slice(1))
+        expect(metas).toEqual([['Lunch', 'Servings: 2'], ['Dinner', 'Servings: 6']])
     })
 
     it('keeps the help boxes out of the by-recipe reviews', async () => {
@@ -223,6 +236,8 @@ describe('MealPlanShoppingDialog: the merged view', () => {
 
         expect(given[1].hideHelp).toBe(true)
         expect(given[2].hideHelp).toBe(true)
+        // nor does the dialog draw a help button of its own around them
+        expect(w.findAll('[data-test="by-recipe"] [data-test="prep-help"]')).toHaveLength(0)
     })
 
     it('lists each sub-recipe once on the Prep tab, with the recipes it is for', async () => {
@@ -364,5 +379,93 @@ describe('MealPlanShoppingDialog: the merged view', () => {
         await add(w)
 
         expect(commits).toEqual([1, 2])
+    })
+})
+
+describe('MealPlanShoppingDialog: loading the list', () => {
+    const deferred = () => {
+        let resolve: (v: any) => void = () => {}, reject: (e: unknown) => void = () => {}
+        const promise = new Promise<any>((res, rej) => { resolve = res; reject = rej })
+        return {promise, resolve, reject}
+    }
+    const page = (...results: any[]) => ({count: results.length, results})
+    const loading = (w: ReturnType<typeof mountIt>) => w.findComponent({name: 'DialogShell'}).props('loading')
+    const pickDates = async (w: ReturnType<typeof mountIt>, ...dates: Date[]) => {
+        w.findComponent(DateStub).vm.$emit('update:modelValue', dates)
+        await flushPromises()
+    }
+    const titles = (w: ReturnType<typeof mountIt>) => w.findAll('[data-test="entry-title"]').map(t => t.text())
+
+    it('keeps the answer for the dates chosen last, when an earlier one comes back after it', async () => {
+        const slow = deferred()
+        apiMock.apiMealPlanList = vi.fn().mockReturnValueOnce(slow.promise).mockResolvedValue(page(entry(2, 'Soup')))
+        const w = mountIt()
+        await flushPromises()
+        await pickDates(w, new Date(2026, 11, 24))
+        expect(titles(w)).toEqual(['Soup'])
+
+        slow.resolve(page(entry(1, 'Lasagna')))
+        await flushPromises()
+
+        expect(titles(w)).toEqual(['Soup'])
+    })
+
+    it('does not report an earlier failure, nor stop waiting, while the later answer is on its way', async () => {
+        const first = deferred(), second = deferred()
+        apiMock.apiMealPlanList = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+        const w = mountIt()
+        await flushPromises()
+        await pickDates(w, new Date(2026, 11, 24))
+
+        first.reject(new Error('stale'))
+        await flushPromises()
+        expect(addError).not.toHaveBeenCalled()
+        expect(loading(w)).toBe(true)
+
+        second.resolve(page(entry(2, 'Soup')))
+        await flushPromises()
+        expect(loading(w)).toBe(false)
+        expect(titles(w)).toEqual(['Soup'])
+    })
+
+    it('reports a list that could not be read, stops waiting and cannot add', async () => {
+        const failure = new Error('nope')
+        apiMock.apiMealPlanList = vi.fn().mockRejectedValue(failure)
+        const w = mountIt()
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+        expect(loading(w)).toBe(false)
+        expect(titles(w)).toEqual([])
+        expect(w.get('[data-test="add-to-shopping"]').attributes('disabled')).toBeDefined()
+    })
+
+    it('reads every page of the list, not only the first', async () => {
+        const all = Array.from({length: 250}, (_, i) => entry(i + 1, `Dish ${i + 1}`))
+        apiMock.apiMealPlanList = vi.fn().mockImplementation(async (p: any) => ({count: all.length, results: all.slice((p.page - 1) * p.pageSize, p.page * p.pageSize)}))
+        const w = mountIt()
+        await flushPromises()
+
+        expect(titles(w)).toHaveLength(250)
+        expect(titles(w).at(-1)).toBe('Dish 250')
+    })
+
+    it('empties the list, without asking the server, when the dates are cleared', async () => {
+        const w = mountIt()
+        await flushPromises()
+        apiMock.apiMealPlanList.mockClear()
+
+        await pickDates(w)
+
+        expect(titles(w)).toEqual([])
+        expect(w.find('[data-test="no-entries"]').exists()).toBe(true)
+        expect(apiMock.apiMealPlanList).not.toHaveBeenCalled()
+    })
+
+    it('hands the reviews an empty set of lists when none was chosen', async () => {
+        mountIt()
+        await flushPromises()
+
+        expect([given[1].hostLists, given[2].hostLists]).toEqual([[], []])
     })
 })

@@ -6,6 +6,7 @@ import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
+import {VSelect, VTextField} from 'vuetify/components'
 
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
@@ -103,5 +104,81 @@ describe('UserSpaceCreateUserDialog', () => {
         expect(wrapper.emitted('created')).toBeUndefined()
         expect(wrapper.emitted('update:modelValue')).toBeUndefined()
         expect(submit().disabled).toBe(false)
+    })
+})
+
+describe('UserSpaceCreateUserDialog: email, group and what is kept', () => {
+    beforeEach(() => {
+        resetApiMock()
+        apiMock.apiUserSpaceCreateUserCreate.mockResolvedValue({id: 9})
+        document.body.innerHTML = ''
+    })
+
+    const fill = async () => {
+        await type('[data-test="create-user-username"]', '  newcook ')
+        await type('[data-test="create-user-password"]', 'Tr0ub4dor-and-3-horses')
+    }
+    const sent = () => apiMock.apiUserSpaceCreateUserCreate.mock.calls[0]![0].userSpaceCreateUser
+    const valueOf = (field: string) => (document.querySelector(`[data-test="create-user-${field}"] input`) as HTMLInputElement).value
+
+    // an email field in a browser strips the spaces itself, so the value is handed to the field's model to see the dialog's own trim
+    const typeEmail = async (wrapper: ReturnType<typeof mountDialog>, value: string) => {
+        wrapper.findAllComponents(VTextField).find(f => f.props('label') === 'Email')!.vm.$emit('update:modelValue', value)
+        await flushPromises()
+    }
+
+    it('sends the username and the email without the spaces around them', async () => {
+        const wrapper = mountDialog()
+        await flushPromises()
+        await fill()
+        await typeEmail(wrapper, '  cook@example.org ')
+
+        submit().click()
+        await flushPromises()
+
+        expect([sent().username, sent().email]).toEqual(['newcook', 'cook@example.org'])
+    })
+
+    it('leaves out an email of only spaces', async () => {
+        const wrapper = mountDialog()
+        await flushPromises()
+        await fill()
+        await typeEmail(wrapper, '   ')
+
+        submit().click()
+        await flushPromises()
+
+        expect(sent()).not.toHaveProperty('email')
+    })
+
+    it('offers guest, user and admin, and sends the group that was chosen', async () => {
+        const wrapper = mountDialog()
+        await flushPromises()
+        await fill()
+        const select = wrapper.findComponent(VSelect)
+        expect(select.props('items')).toEqual([{title: 'Guest', value: 'guest'}, {title: 'User', value: 'user'}, {title: 'Admin', value: 'admin'}])
+
+        select.vm.$emit('update:modelValue', 'admin')
+        await flushPromises()
+        submit().click()
+        await flushPromises()
+
+        expect(sent().group).toBe('admin')
+    })
+
+    it('empties the password and the other fields when it is closed', async () => {
+        const wrapper = mountDialog()
+        await flushPromises()
+        await fill()
+        await type('[data-test="create-user-email"]', 'cook@example.org')
+        wrapper.findComponent(VSelect).vm.$emit('update:modelValue', 'admin')
+
+        await wrapper.setProps({modelValue: false})
+        await flushPromises()
+        await wrapper.setProps({modelValue: true})
+        await flushPromises()
+
+        expect([valueOf('password'), valueOf('username'), valueOf('email')]).toEqual(['', '', ''])
+        expect(wrapper.findComponent(VSelect).props('modelValue')).toBe('user')
     })
 })

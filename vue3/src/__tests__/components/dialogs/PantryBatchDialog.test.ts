@@ -103,3 +103,65 @@ describe('PantryBatchDialog — the list of lots', () => {
         expect(w.find('[data-test="batch-confirm"]').attributes('disabled')).toBeDefined()
     })
 })
+
+describe('PantryBatchDialog — some lots left out', () => {
+    const boxes = (w: ReturnType<typeof mountDialog>) => w.findAllComponents({name: 'VCheckboxBtn'})
+    const confirm = (w: ReturnType<typeof mountDialog>) => w.find('[data-test="batch-confirm"]')
+    const pickFridge = async (w: ReturnType<typeof mountDialog>) => {
+        w.findComponent({name: 'ModelSelect'}).vm.$emit('update:modelValue', {id: 2, name: 'Fridge'})
+        await flushPromises()
+    }
+    const untick = async (w: ReturnType<typeof mountDialog>, index: number) => {
+        boxes(w)[index]!.vm.$emit('update:modelValue', false)
+        await flushPromises()
+    }
+
+    it('can still save with one of two lots unticked, and says which one to leave alone', async () => {
+        const w = mountDialog('location')
+        await pickFridge(w)
+        await untick(w, 0)
+
+        expect(confirm(w).attributes('disabled')).toBeUndefined()
+        await confirm(w).trigger('click')
+
+        expect(w.emitted('update:excluded')!.at(-1)).toEqual([[1]])
+        expect(w.emitted('confirm')).toEqual([[{id: 2, name: 'Fridge'}]])
+    })
+
+    it('can still clear the expiry with one of two lots unticked, but not with both', async () => {
+        const w = mountDialog('expires')
+        const clear = () => w.find('[data-test="batch-clear"]').attributes('disabled')
+        await untick(w, 0)
+        expect(clear()).toBeUndefined()
+
+        await untick(w, 1)
+        expect(clear()).toBeDefined()
+    })
+
+    it('starts afresh when reopened: nothing picked and every lot ticked again', async () => {
+        const w = mountDialog('location')
+        await pickFridge(w)
+        await untick(w, 1)
+
+        await w.setProps({modelValue: false})
+        await w.setProps({modelValue: true})
+        await flushPromises()
+
+        expect(boxes(w).map(b => b.props('modelValue'))).toEqual([true, true])
+        expect(w.emitted('update:excluded')!.at(-1)).toEqual([[]])
+        expect(confirm(w).attributes('disabled')).toBeDefined()
+    })
+
+    it('forgets a picked date when reopened', async () => {
+        const w = mountDialog('expires')
+        w.findComponent({name: 'VDateInput'}).vm.$emit('update:modelValue', new Date(2027, 5, 15))
+        await flushPromises()
+        expect(confirm(w).attributes('disabled')).toBeUndefined()
+
+        await w.setProps({modelValue: false})
+        await w.setProps({modelValue: true})
+        await flushPromises()
+
+        expect(confirm(w).attributes('disabled')).toBeDefined()
+    })
+})

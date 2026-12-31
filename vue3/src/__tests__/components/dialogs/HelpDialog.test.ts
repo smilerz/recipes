@@ -5,8 +5,11 @@
  */
 import {describe, expect, it, vi} from 'vitest'
 import {defineComponent, h} from 'vue'
-import {mount} from '@vue/test-utils'
+import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
+import {createPinia} from 'pinia'
+import {VWindow} from 'vuetify/components'
+import {createTestRouter} from '@/__tests__/testRouter'
 // HelpDialog → HelpView → @/i18n.ts → virtual:locale-coverage, a Vite plugin that is not loaded in the vitest env
 vi.mock('@/i18n', () => ({SUPPORT_LOCALES: [{code: 'en', label: 'English'}], resolveLocale: (c: string) => c, localeCoverage: {en: 100}, LOCALE_MIN_COVERAGE: 0}))
 
@@ -29,6 +32,7 @@ describe('HelpDialog', () => {
         const w = mountDialog({modelValue: true})
 
         expect(w.text()).toContain('Help')
+        expect(w.get('.v-card-title .d-flex > .v-btn + span').text()).toBe('Help')
         expect(w.find('.help-view').exists()).toBe(true)
     })
 
@@ -41,12 +45,29 @@ describe('HelpDialog', () => {
         const w = mountDialog({modelValue: true, defaultSection: 'hierarchy'})
 
         expect(w.get('.help-view').attributes('data-section')).toBe('hierarchy')
+        expect(mountDialog({modelValue: true, defaultSection: 'books'}).get('.help-view').attributes('data-section')).toBe('books')
+        expect(mountDialog({modelValue: true}).get('.help-view').attributes('data-section')).toBe('undefined')
+    })
+
+    it('shows the help page of that section, and the start page when given none', async () => {
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const router = createTestRouter()
+        const shown = async (props: Record<string, unknown>) => {
+            const w = mount(HelpDialog, {props: {modelValue: true, ...props}, global: {plugins: [createPinia(), i18n, router], stubs: {VDialog: DialogStub, VNavigationDrawer: true, VLayout: {template: '<div><slot/></div>'}, VMain: {template: '<div><slot/></div>'}}}})
+            await flushPromises()
+            return w.findComponent(VWindow).props('modelValue')
+        }
+
+        expect(await shown({defaultSection: 'hierarchy'})).toBe('hierarchy')
+        expect(await shown({})).toBe('start')
     })
 
     it('uses the title it is given', () => {
         const w = mountDialog({modelValue: true, title: 'Help: Hierarchy'})
 
         expect(w.text()).toContain('Help: Hierarchy')
+        // the given title instead of the usual one, in the title's place
+        expect(w.get('.v-card-title .d-flex > .v-btn + span').text()).toBe('Help: Hierarchy')
     })
 
     it('shows and hides the help menu with the button in its header', async () => {

@@ -65,8 +65,13 @@ describe('MessageListDialog', () => {
         expect(list.text()).toContain('it broke')
         expect(list.text()).toContain('all fine')
 
+        // the deleting is the store's: what the dialog owes is to ask it, once, and only when pressed
+        const deleteAll = vi.spyOn(store, 'deleteAllMessages')
+        expect(deleteAll).not.toHaveBeenCalled()
         await buttonWithText(list, 'Delete_All')!.trigger('click')
         await flushPromises()
+        expect(deleteAll).toHaveBeenCalledTimes(1)
+        deleteAll.mockRestore()
 
         expect(store.messages).toHaveLength(0)
         expect(stubs(wrapper)[0].text()).not.toContain('it broke')
@@ -163,6 +168,11 @@ describe('MessageListDialog', () => {
         await flushPromises()
 
         expect(stubs(wrapper)[1].html()).toMatch(/to the shopping list<\/span>\s*<br[^>]*>/)
+        // the text is alone in its element, and the data alone in its own, under the Information label
+        const detail = stubs(wrapper)[1]
+        expect(detail.get('span.text-pre').text()).toBe('to the shopping list')
+        expect(JSON.parse(detail.get('pre').text())).toEqual({code: 7})
+        expect(detail.get('pre').element.previousElementSibling!.textContent).toBe('Information')
     })
 })
 

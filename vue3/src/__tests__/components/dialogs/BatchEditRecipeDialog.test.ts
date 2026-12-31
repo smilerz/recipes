@@ -11,6 +11,8 @@ const {addErrorMock} = vi.hoisted(() => ({addErrorMock: vi.fn()}))
 vi.mock('@/stores/MessageStore', async (imp) => ({...(await imp<any>()), useMessageStore: () => ({addError: addErrorMock})}))
 
 import BatchEditRecipeDialog from '@/components/dialogs/BatchEditRecipeDialog.vue'
+import {defineComponent, h} from 'vue'
+import {VSelect, VTextField} from 'vuetify/components'
 
 const RECIPE_1 = {id: 1, name: 'Soup'}
 const BOOK = {id: 9, name: 'Weeknight Dinners'}
@@ -51,5 +53,85 @@ describe('BatchEditRecipeDialog', () => {
         expect(apiMock.apiRecipeBatchUpdateUpdate).toHaveBeenCalledWith(
             expect.objectContaining({recipeBatchUpdate: expect.objectContaining({bookAdd: BOOK.id})})
         )
+    })
+})
+
+const OpenDialog = defineComponent({inheritAttrs: false, setup(_, {slots}) { return () => h('div', slots.default?.()) }})
+
+// the dialog rendered in place and opened, filled in through its own fields
+async function openDialog() {
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+    const wrapper = mount(BatchEditRecipeDialog, {
+        props: {items: [RECIPE_1] as any, modelValue: false},
+        global: {plugins: [i18n], stubs: {VDialog: OpenDialog, ModelSelect: {template: '<div class="model-select-stub" />'}}},
+    })
+    await wrapper.setProps({modelValue: true})
+    await flushPromises()
+    const servingsField = () => wrapper.findAllComponents(VTextField).find(f => f.props('label') === 'ServingsText')!
+    const type = (text: string) => servingsField().find('input[type="text"]').setValue(text)
+    const tick = (on: boolean) => servingsField().find('input[type="checkbox"]').setValue(on)
+    const ticked = () => (servingsField().find('input[type="checkbox"]').element as HTMLInputElement).checked
+    const select = (label: string) => wrapper.findAllComponents(VSelect).find(s => s.props('label') === label)!
+    const submit = async () => {
+        await wrapper.findAll('button').find(b => b.text() === 'Update')!.trigger('click')
+        await flushPromises()
+        return apiMock.apiRecipeBatchUpdateUpdate.mock.calls[0]![0].recipeBatchUpdate
+    }
+    return {wrapper, type, tick, ticked, select, submit}
+}
+
+describe('BatchEditRecipeDialog, servings text and yes/no options', () => {
+    beforeEach(() => {
+        resetApiMock()
+        apiMock.apiRecipeBatchUpdateUpdate.mockResolvedValue({})
+    })
+
+    it('leaves the servings text out when its box is not ticked', async () => {
+        const {ticked, submit} = await openDialog()
+        expect(ticked()).toBe(false)
+
+        const sent = await submit()
+
+        expect(sent.servingsText).toBeUndefined()
+        expect(sent.recipes).toEqual([1])
+    })
+
+    it('ticks the box as soon as a servings text is typed, and sends the text', async () => {
+        const {type, ticked, submit} = await openDialog()
+
+        await type('loaves')
+
+        expect(ticked()).toBe(true)
+        expect((await submit()).servingsText).toBe('loaves')
+    })
+
+    it('leaves a typed servings text out once the box is unticked again', async () => {
+        const {type, tick, submit} = await openDialog()
+        await type('loaves')
+
+        await tick(false)
+
+        expect((await submit()).servingsText).toBeUndefined()
+    })
+
+    it('sends an empty servings text, to clear it, when the box is ticked and nothing typed', async () => {
+        const {tick, submit} = await openDialog()
+
+        await tick(true)
+
+        expect((await submit()).servingsText).toBe('')
+    })
+
+    it('offers Yes and No for both yes/no options and sends each choice under its own field', async () => {
+        const {select, submit} = await openDialog()
+        for (const label of ['Private_Recipe', 'show_ingredient_overview']) {
+            expect(select(label).props('items')).toEqual([{value: true, title: 'Yes'}, {value: false, title: 'No'}])
+        }
+
+        select('Private_Recipe').vm.$emit('update:modelValue', false)
+        select('show_ingredient_overview').vm.$emit('update:modelValue', true)
+        const sent = await submit()
+
+        expect([sent._private, sent.showIngredientOverview]).toEqual([false, true])
     })
 })

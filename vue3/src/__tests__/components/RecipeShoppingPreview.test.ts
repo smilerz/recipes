@@ -741,6 +741,15 @@ describe('RecipeShoppingPreview', () => {
                 expect(document.body.querySelector('[data-test="prep-help"]')).not.toBeNull()
             })
 
+            it('leaves the help button out for a host that explains the review once', async () => {
+                setupMakePreview({hideHelp: true})
+                await flushPromises()
+
+                // there is something to prep, so only the host's word keeps the button away
+                expect(document.body.querySelector('[data-test="prep-row"]')).not.toBeNull()
+                expect(document.body.querySelector('[data-test="prep-help"]')).toBeNull()
+            })
+
             it('from the meal plan, hands the press up instead of keeping the answer', async () => {
                 const wrapper = setupMakePreview({madeRecipeIds: [], lockedRecipeIds: [], prepServings: {}})
                 await flushPromises()

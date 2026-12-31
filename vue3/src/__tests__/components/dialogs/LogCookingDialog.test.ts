@@ -6,6 +6,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
+import {VNumberInput, VRating} from 'vuetify/components'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
 vi.mock('@/openapi', async (importOriginal) => ({...(await importOriginal<any>()), ApiApi: class { constructor() { return apiMock } }}))
@@ -42,6 +43,21 @@ describe('LogCookingDialog', () => {
     it('draws its Save with the save icon', () => {
         const save = mountDialog().findAllComponents({name: 'VBtn'}).find(b => b.text() === 'Save')!
         expect(save.props('prependIcon')).toBe('$save')
+        // drawn before the label, and nothing after it
+        expect(save.find('.v-btn__prepend .v-icon').exists()).toBe(true)
+        expect(save.find('.v-btn__append').exists()).toBe(false)
+    })
+
+    it('sends the rating that was given, with the servings as stepped', async () => {
+        apiMock.apiCookLogCreate.mockResolvedValue({})
+        const wrapper = mountDialog()
+        wrapper.findComponent(VNumberInput).vm.$emit('update:modelValue', 6)
+        wrapper.findComponent(VRating).vm.$emit('update:modelValue', 3)
+
+        await button(wrapper, 'Save').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiCookLogCreate).toHaveBeenCalledWith({cookLog: {recipe: 7, servings: 6, rating: 3}})
     })
 
     it('saves the cook log for the recipe with its servings and no empty rating or comment', async () => {

@@ -19,6 +19,7 @@ vi.mock('@/stores/MessageStore', async (importOriginal) => ({
 vi.mock('@/composables/useDjangoUrls.ts', () => ({useDjangoUrls: () => ({getFullUrl: (path: string) => `https://tandoor.test${path}`})}))
 
 import MealPlanIcalDialog from '@/components/dialogs/MealPlanIcalDialog.vue'
+import en from '@/locales/en.json'
 
 const DAY = 24 * 60 * 60 * 1000
 const tokenOf = (id: number, over: Record<string, any> = {}) => ({id, scope: 'mealplan', token: `tda_${id}`, created: new Date(Date.now() - 5 * DAY), expires: new Date(Date.now() + 900 * DAY), ...over})
@@ -90,5 +91,15 @@ describe('MealPlanIcalDialog', () => {
         expect(addError).toHaveBeenCalled()
         expect((wrapper.find('input').element as HTMLInputElement).value).toContain('access_token=tda_1')
         error.mockRestore()
+    })
+
+    it('is titled "Calendar feed" and explains the feed, in the English a user reads', async () => {
+        apiMock.apiAccessTokenList.mockResolvedValue([tokenOf(1)])
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en}, missingWarn: false, fallbackWarn: false})
+        const wrapper = mount(MealPlanIcalDialog, {global: {plugins: [i18n], stubs: {VDialog: OpenDialog, LinkTokenDetails: DetailsStub, BtnCopy: true}}})
+        await flushPromises()
+
+        expect(wrapper.get('.v-card-title .text-truncate').text()).toBe('Calendar feed')
+        expect(wrapper.get('.v-card-text p').text()).toBe('Use the following URL to synchronize your meal plan with your calendar.')
     })
 })

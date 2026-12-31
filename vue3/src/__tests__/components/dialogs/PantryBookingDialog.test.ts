@@ -468,3 +468,80 @@ describe('PantryBookingDialog - Save pressed twice', () => {
         w.unmount()
     })
 })
+
+describe('PantryBookingDialog - what the dialog does around the form', () => {
+    const lot = (id: number, amount: number) => ({
+        id, food: {id: 1, name: 'Flour'}, unit: {id: 1, name: 'g'}, amount,
+        inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false}, expires: null, subLocation: '',
+    })
+    const pressSave = async () => {
+        const save = [...document.body.querySelectorAll('.chrome-bar--bottom .v-btn')].find(b => b.textContent?.trim() === 'Save') as HTMLElement
+        save.click()
+        await flushPromises()
+    }
+
+    beforeEach(() => {
+        resetApiMock()
+        document.body.innerHTML = ''
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: []})
+        apiMock.apiInventoryEntryRetrieve.mockImplementation(async ({id}: any) => lot(id, id === 7 ? 2 : 9))
+    })
+
+    it('Save in add mode creates a lot, reports the change and stays open for the next step', async () => {
+        apiMock.apiInventoryEntryCreate.mockResolvedValue(lot(9, 1))
+        const w = mountDialog(undefined as any, 'add')
+        await flushPromises()
+
+        await pressSave()
+
+        expect(apiMock.apiInventoryEntryCreate).toHaveBeenCalledTimes(1)
+        expect(apiMock.apiInventoryEntryPartialUpdate).not.toHaveBeenCalled()
+        expect(w.emitted('update')).toHaveLength(1)
+        expect(w.emitted('update:modelValue')).toBeUndefined()
+        w.unmount()
+    })
+
+    it('Save in edit mode patches the lot, not creating one, reports the change and closes', async () => {
+        apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue(lot(7, 5))
+        const w = mountDialog(7)
+        await flushPromises()
+        ;(w.vm as any).amount = 5
+
+        await pressSave()
+
+        expect(apiMock.apiInventoryEntryPartialUpdate.mock.calls).toEqual([[{id: 7, patchedInventoryEntry: {amount: 5}}]])
+        expect(apiMock.apiInventoryEntryCreate).not.toHaveBeenCalled()
+        expect(w.emitted('update')).toHaveLength(1)
+        expect(w.emitted('update:modelValue')).toEqual([[false]])
+        w.unmount()
+    })
+
+    it('Save with nothing changed closes without reporting a change', async () => {
+        const w = mountDialog(7)
+        await flushPromises()
+
+        await pressSave()
+
+        expect(w.emitted('update:modelValue')).toEqual([[false]])
+        expect(w.emitted('update')).toBeUndefined()
+        expect(apiMock.apiInventoryEntryPartialUpdate).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('reads the lot it is given each time it is opened again', async () => {
+        const w = mountDialog(7)
+        await flushPromises()
+        expect((w.vm as any).amount).toBe(2)
+        await w.setProps({modelValue: false})
+        await flushPromises()
+        apiMock.apiInventoryEntryRetrieve.mockClear()
+
+        await w.setProps({inventoryEntryId: 8})
+        await w.setProps({modelValue: true})
+        await flushPromises()
+
+        expect(apiMock.apiInventoryEntryRetrieve.mock.calls).toEqual([[{id: 8}]])
+        expect((w.vm as any).amount).toBe(9)
+        w.unmount()
+    })
+})

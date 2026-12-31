@@ -123,5 +123,8 @@ describe('AutoPlanDialog', () => {
         await flushPromises()
 
         expect(console.log).not.toHaveBeenCalled()
+        // it did plan: a Create that did nothing would be silent too
+        expect(apiMock.apiAutoPlanCreate).toHaveBeenCalledTimes(1)
+        expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
     })
 })
