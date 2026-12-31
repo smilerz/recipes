@@ -1340,6 +1340,8 @@ class SyncViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
     @extend_schema(responses=SyncLogSerializer(many=False))
     @decorators.action(detail=True, pagination_class=None, methods=['POST'], )
     def query_synced_folder(self, request, pk):
+        if request.space.demo or settings.HOSTED:  # the same guard as the sync page: a provider reads folders and accounts of the server
+            return Response({'error': True, 'msg': _('This feature is not yet available in the hosted version of tandoor!')}, status=status.HTTP_403_FORBIDDEN)
         sync = get_object_or_404(Sync, pk=pk, space=request.space)
 
         provider = STORAGE_PROVIDERS.get(sync.storage.method)
@@ -1379,9 +1381,9 @@ class RecipeImportViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=False, pagination_class=None, methods=['POST'], )
     def import_all(self, request):
-        imports = RecipeImport.objects.filter(space=request.space).all()
-        for new_recipe in imports:
-            new_recipe.convert_to_recipe(request.user)
+        with transaction.atomic():  # all or nothing: a failure leaves every found recipe still waiting to be imported
+            for new_recipe in RecipeImport.objects.filter(space=request.space).all():
+                new_recipe.convert_to_recipe(request.user)
 
         return Response({'msg': 'ok'}, status=status.HTTP_200_OK)
 
