@@ -716,8 +716,17 @@ class MealTypeSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
         validated_data['name'] = validated_data['name'].strip()
         space = validated_data.pop('space', self.context['request'].space)
         validated_data['created_by'] = self.context['request'].user
-        obj, created = MealType.objects.get_or_create(name__iexact=validated_data['name'], space=space, created_by=self.context['request'].user, defaults=validated_data)
+        # the name is unique in the space (not per member), so the lookup does not include who made it
+        obj, created = MealType.objects.get_or_create(name__iexact=validated_data['name'], space=space, defaults=validated_data)
         return obj
+
+    def validate_name(self, value):
+        # a rename to a name the space already has would break the unique constraint (a create with a taken name returns that meal type instead)
+        if self.instance is not None:
+            taken = MealType.objects.filter(name__iexact=value.strip(), space=self.context['request'].space).exclude(pk=self.instance.pk)
+            if taken.exists():
+                raise serializers.ValidationError(f'{value} already exists')
+        return value
 
     class Meta:
         list_serializer_class = SpaceFilterSerializer
