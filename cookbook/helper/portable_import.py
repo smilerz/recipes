@@ -231,6 +231,8 @@ def _import_books(book_entries, space, merge_policy, warnings, user):
             if _apply_field(book, 'description', entry.get('description'), merge_policy):
                 book.save()
             merged += 1
+            if merge_policy == 'skip':
+                continue  # an existing book is left as it is, its recipes included
 
         for recipe_name in entry.get('entries', []):
             recipe = Recipe.objects.filter(space=space, name=recipe_name).first()
