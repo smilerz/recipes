@@ -103,7 +103,7 @@ function stopTimer() {
 }
 
 /**
-* formats a future time based on a duration in seconds from now
+* formats when the timer ends: its deadline while running, otherwise this many seconds from now
 * displays the time in "hh:mm" format and adds a "+Xd" suffix if the target day differs from today
 */
 function formatFinishTime(durationSeconds: number): string {

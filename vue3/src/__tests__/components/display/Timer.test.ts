@@ -3,6 +3,7 @@ import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {nextTick} from 'vue'
 import {createI18n} from 'vue-i18n'
+import {Settings} from 'luxon'
 
 import Timer from '@/components/display/Timer.vue'
 
@@ -29,6 +30,9 @@ function sleep(ms: number) {
 async function press(w: Wrapper, icon: string) {
     await w.findAll('button').find(b => b.find('.' + icon).exists())!.trigger('click')
 }
+
+// the finish time is written the way the locale writes it
+Settings.defaultLocale = 'en-US'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
