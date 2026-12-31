@@ -646,6 +646,28 @@ describe('InventoryBookingPage', () => {
 })
 
 describe('InventoryBookingPage opened from a link', () => {
+    it('stays busy and says nothing when an older stock request fails while the newest is pending', async () => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 0} as any)
+        const w = mountPage()
+        await flushPromises()
+        const fail: Array<(e: any) => void> = []
+        apiMock.apiInventoryEntryList.mockImplementation((() => new Promise((_, reject) => fail.push(reject))) as any)
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+        const vm = w.vm as any
+
+        vm.loadItems({page: 1, itemsPerPage: 10})
+        vm.loadItems({page: 1, itemsPerPage: 10})
+        fail[0](new Error('late'))
+        await flushPromises()
+
+        expect(vm.tableLoading).toBe(true)
+        expect(addError).not.toHaveBeenCalled()
+        addError.mockRestore()
+        w.unmount()
+    })
+
     it('keeps the newest stock list when an older request answers after it', async () => {
         setActivePinia(createPinia())
         resetApiMock()

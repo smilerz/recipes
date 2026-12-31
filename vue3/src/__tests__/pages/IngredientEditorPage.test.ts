@@ -305,6 +305,23 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
         expect(vm.tableItemCount).toBe(1)
     })
 
+    it('stays busy and says nothing when an older list request fails while the newest is pending', async () => {
+        const wrapper = await mountFor({ food_id: '1' })
+        const fail: Array<(e: any) => void> = []
+        apiMock.apiIngredientList.mockImplementation(() => new Promise((_, reject) => fail.push(reject)))
+        const vm = wrapper.vm as any
+        addError.mockReset()
+
+        vm.loadItems({ page: 1, itemsPerPage: 50 })
+        vm.ingredientsLoading = true
+        vm.loadItems({ page: 1, itemsPerPage: 50 })
+        fail[0](new Error('late'))
+        await flushPromises()
+
+        expect(vm.ingredientsLoading).toBe(true)
+        expect(addError).not.toHaveBeenCalled()
+    })
+
     it('does not fill the table again when the filters are cleared before the list answers', async () => {
         const wrapper = await mountFor({ food_id: '1' })
         let answer: (r: any) => void = () => {}

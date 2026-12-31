@@ -32,7 +32,8 @@ vi.mock('@/composables/useInventoryActions', () => ({
     useInventoryActions: () => ({quickAddToInventory}),
 }))
 
-const {addFoodsToShopping, moveLots, setLotsExpiry, deleteLots, addMessage, selectAll, tableLoad} = vi.hoisted(() => ({
+const {addFoodsToShopping, moveLots, setLotsExpiry, deleteLots, addMessage, addError, selectAll, tableLoad} = vi.hoisted(() => ({
+    addError: vi.fn(),
     addFoodsToShopping: vi.fn(), moveLots: vi.fn(), setLotsExpiry: vi.fn(), deleteLots: vi.fn(), addMessage: vi.fn(), selectAll: vi.fn(), tableLoad: vi.fn(),
 }))
 vi.mock('@/composables/usePantryBatchActions', () => ({
@@ -40,7 +41,7 @@ vi.mock('@/composables/usePantryBatchActions', () => ({
 }))
 vi.mock('@/stores/MessageStore', async (imp) => ({
     ...(await imp<any>()),
-    useMessageStore: () => ({addMessage, addError: vi.fn()}),
+    useMessageStore: () => ({addMessage, addError}),
 }))
 
 import {VListItem} from 'vuetify/components'
@@ -498,6 +499,24 @@ describe('PantryPage — Food lives in the filter drawer', () => {
     })
 
     const filterBar = (w: any) => w.findComponent({name: 'PantryFilterBar'})
+
+    it('says nothing when the read of the food chosen before fails late', async () => {
+        const fail: Array<(e: any) => void> = []
+        apiMock.apiFoodRetrieve.mockImplementation((() => new Promise((_, reject) => fail.push(reject))) as any)
+        const w = mountPage()
+        await flushPromises()
+        addError.mockReset()
+
+        filterBar(w).vm.$emit('update', {query: '', filters: {foodId: 5}})
+        await flushPromises()
+        filterBar(w).vm.$emit('update', {query: '', filters: {foodId: 6}})
+        await flushPromises()
+        fail[0](new Error('late'))
+        await flushPromises()
+
+        expect(addError).not.toHaveBeenCalled()
+        w.unmount()
+    })
 
     // the food kept here is what Add books, so a late answer for the food chosen before must not replace it
     it.each([[{foodId: 6}, {id: 6, name: 'Sugar'}], [{}, undefined]])('ignores a late answer for the food chosen before (%j)', async (filters, expected) => {
