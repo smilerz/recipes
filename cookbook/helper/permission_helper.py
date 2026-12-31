@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import Http404, HttpResponseRedirect
 from django.urls import reverse_lazy
 from django.utils.translation import gettext as _
@@ -194,8 +194,7 @@ def share_link_valid(recipe, share):
         if link := ShareLink.objects.filter(recipe=recipe, uuid=share, abuse_blocked=False).first():
             if 0 < settings.SHARING_LIMIT < link.request_count and not link.space.no_sharing_limit:
                 return False
-            link.request_count += 1
-            link.save()
+            ShareLink.objects.filter(pk=link.pk).update(request_count=F('request_count') + 1)  # not link.save(): a block set meanwhile stays
             cache.set(CACHE_KEY, True, timeout=3)
             return True
         return False
