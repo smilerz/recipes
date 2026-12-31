@@ -356,7 +356,7 @@ describe('PantryPage — select mode and batch actions', () => {
         await flushPromises()
 
         expect(w.get('[data-test="batch-shopping"]').attributes('disabled')).toBeDefined()
-        expect(tableLoad).toHaveBeenCalled()
+        expect(tableLoad).toHaveBeenCalledTimes(1)
         w.unmount()
     })
 
@@ -379,7 +379,7 @@ describe('PantryPage — select mode and batch actions', () => {
         await flushPromises()
 
         expect(moveLots).toHaveBeenCalledWith(lots, {id: 3, name: 'Fridge'})
-        expect(tableLoad).toHaveBeenCalled()
+        expect(tableLoad).toHaveBeenCalledTimes(1)
         w.unmount()
     })
 
@@ -425,7 +425,7 @@ describe('PantryPage — select mode and batch actions', () => {
         expect(deleteLots).toHaveBeenCalledWith([lots[0]])
         expect(addMessage).toHaveBeenCalled()
         expect(addMessage.mock.calls).toEqual([['success', 'PantryBatchDeleted {"count":1}', 4000]])
-        expect(tableLoad).toHaveBeenCalled()
+        expect(tableLoad).toHaveBeenCalledTimes(1)
         w.unmount()
     })
 
@@ -558,7 +558,7 @@ describe('PantryPage — Food lives in the filter drawer', () => {
         w.findComponent({name: 'PantryBookingDialog'}).vm.$emit('update')
         await flushPromises()
 
-        expect(tableLoad).toHaveBeenCalled()
+        expect(tableLoad).toHaveBeenCalledTimes(1)
         expect(tableLoad).toHaveBeenCalledTimes(1)
         w.unmount()
     })

@@ -36,7 +36,7 @@ function mountEditor() {
 
 // the cells after Food, FDC id, amount and unit, one per property type: the value shown, or 'add' where the food has none
 function propertyCells(wrapper: any) {
-    return wrapper.findAll('tbody tr td').slice(4, -1).map((cell: any) => cell.find('input').exists() ? (cell.find('input').element as HTMLInputElement).value : 'add')
+    return wrapper.findAll('tbody tr td').slice(4, -1).map((cell: any) => cell.find('input').exists() ? (cell.find('input').element as HTMLInputElement).value : cell.find('button').exists() ? 'add' : '')
 }
 
 describe('PropertyEditorPage property values', () => {
