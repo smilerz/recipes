@@ -156,3 +156,24 @@ def test_deleting_a_meal_type_deletes_its_meal_plans_and_clears_the_default(u1_s
         assert not MealPlan.objects.filter(pk=plan.pk).exists()
         preference.refresh_from_db()
         assert preference.default_meal_type is None
+
+
+def test_add_with_a_name_another_member_already_uses_returns_that_meal_type(u2_s1, obj_1):
+    u2_s1.raise_request_exception = False
+
+    r = u2_s1.post(reverse(LIST_URL), {'name': 'test_1'}, content_type='application/json')
+
+    assert r.status_code in (200, 201)
+    assert json.loads(r.content)['id'] == obj_1.id
+    with scopes_disabled():
+        assert MealType.objects.filter(name='test_1').count() == 1
+
+
+def test_rename_to_a_name_that_is_taken_is_refused_and_keeps_the_name(u1_s1, obj_1, obj_2):
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_2.id]), {'name': 'test_1'}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert MealType.objects.get(id=obj_2.id).name == 'test_2'
