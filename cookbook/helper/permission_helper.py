@@ -1,9 +1,12 @@
+import uuid
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.db import transaction
 from django.db.models import F, Q
 from django.http import Http404, HttpResponseRedirect
 from django.urls import reverse_lazy
@@ -35,6 +38,10 @@ def get_allowed_groups(groups_required):
     return groups_allowed
 
 
+def permission_version_key(user):
+    return f'has_group_permission_version_{user.pk}'
+
+
 def has_group_permission(user, groups, no_cache=False):
     """
     Tests if a given user is member of a certain group (or any higher group)
@@ -49,7 +56,8 @@ def has_group_permission(user, groups, no_cache=False):
         return False
     groups_allowed = get_allowed_groups(groups)
 
-    CACHE_KEY = hash(('has_group_permission', (user.pk, user.username, user.email), groups_allowed))
+    # the version changes when the user switches space, so an answer given for the old space is not read again
+    CACHE_KEY = hash(('has_group_permission', (user.pk, user.username, user.email), groups_allowed, cache.get(permission_version_key(user), 0)))
     if not no_cache:
         cached_result = cache.get(CACHE_KEY, default=None)
         if cached_result is not None:
@@ -539,9 +547,11 @@ def switch_user_active_space(user, space):
     try:
         us = UserSpace.objects.get(space=space, user=user)
         if not us.active:
-            UserSpace.objects.filter(user=user).update(active=False)
-            us.active = True
-            us.save()
+            with transaction.atomic():
+                UserSpace.objects.filter(user=user).update(active=False)
+                us.active = True
+                us.save()
+            cache.set(permission_version_key(user), uuid.uuid4().hex, timeout=None)
             return us
         else:
             return us

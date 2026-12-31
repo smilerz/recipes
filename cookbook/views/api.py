@@ -836,7 +836,7 @@ class UserSpaceViewSet(viewsets.ModelViewSet):
     pagination_class = DefaultPagination
 
     def destroy(self, request, *args, **kwargs):
-        userspace = UserSpace.objects.get(pk=kwargs['pk'])
+        userspace = self.get_object()
         if userspace.space.created_by == userspace.user:
             # business-rule rejection, not a server error -> 403, not 500
             raise PermissionDenied('Cannot delete Space owner permission.')
@@ -4258,8 +4258,8 @@ def switch_active_space(request, space_id):
     """
     api endpoint to switch space function
     """
+    space = get_object_or_404(Space, id=space_id)
     try:
-        space = get_object_or_404(Space, id=space_id)
         user_space = switch_user_active_space(request.user, space)
         if user_space:
             return Response(UserSpaceSerializer().to_representation(instance=user_space), status=status.HTTP_200_OK)
