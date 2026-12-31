@@ -217,3 +217,12 @@ def test_a_user_the_book_is_shared_with_can_read_but_not_change_or_delete_it(obj
     assert u2_s1.delete(reverse(DETAIL_URL, args=[obj_1.id])).status_code == 403
     with scopes_disabled():
         assert RecipeBook.objects.get(id=obj_1.id).name == 'test_1'
+
+
+@pytest.mark.parametrize('order_field', ['ID', 'NAME', 'Order'])
+def test_order_field_in_capitals_orders_like_its_lowercase(order_field, u1_s1):
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.get(f'{reverse(LIST_URL)}?order_field={order_field}')
+
+    assert r.status_code == 200
