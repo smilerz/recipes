@@ -12,11 +12,7 @@ vi.mock('@vueuse/core', async () => {
 
 import MenuUserInfo from '@/components/display/MenuUserInfo.vue'
 
-// Regression coverage for the user-avatar feature that was dropped from
-// feature/photo-enhancements during the 2026-06-30 real-stacked rebuild
-// (same squash-drop that ate the RecipeImage gallery). The sidebar chip must
-// show the uploaded avatar image when one is set, and fall back to the
-// display-name initial otherwise.
+// The sidebar chip shows the uploaded avatar image when one is set, and falls back to the display-name initial otherwise.
 function mountMenu(image: unknown, displayName = 'Zoe') {
     const prePopulate: PiniaPlugin = ({ store }) => {
         if (store.$id === 'user_preference_store') {

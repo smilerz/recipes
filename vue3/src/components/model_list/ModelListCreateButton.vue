@@ -38,8 +38,7 @@ const emit = defineEmits<{ change: [] }>()
 
 // v-dialog's own activator="parent" default toggles open state on every click, so a
 // real double-click on this button opened the dialog on click 1 and immediately
-// closed it again on click 2 - net no-op, zero visible feedback (feat-list-shopping-
-// list-tc22). Controlling the open state explicitly means repeat clicks just set it
+// closed it again on click 2 - net no-op, zero visible feedback. Controlling the open state explicitly means repeat clicks just set it
 // true again instead of toggling.
 const dialogOpen = ref(false)
 

@@ -247,7 +247,6 @@ describe('ModelListSettingsPanel switches, columns and pin', () => {
         settings.swipeLeftKeys.value = ['edit', 'delete']
         await flushPromises()
         // the first column of buttons is the swipe to the right, the second the swipe to the left
-        // the first column of buttons is the swipe to the right, the second the swipe to the left
         const remove = wrapper.findAllComponents({name: 'VBtn'}).filter((b: any) => b.attributes('aria-label') === 'Remove')
 
         await remove[side === 'right' ? 0 : 2].trigger('click')
