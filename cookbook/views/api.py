@@ -898,6 +898,8 @@ class UserSpaceViewSet(viewsets.ModelViewSet):
         serializer = self.serializer_class(data=request.data, partial=True)
 
         if serializer.is_valid():
+            if 'user_spaces' not in serializer.validated_data:
+                return Response({'error': True, 'msg': {'user_spaces': [_('This field is required.')]}}, status=status.HTTP_400_BAD_REQUEST)
             user_spaces = UserSpace.objects.filter(id__in=serializer.validated_data['user_spaces'], space=self.request.space)
             safe_user_space_ids = UserSpace.objects.filter(id__in=serializer.validated_data['user_spaces'], space=self.request.space).values_list('id', flat=True)
 
@@ -1979,6 +1981,8 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
         serializer = self.serializer_class(data=request.data, partial=True)
 
         if serializer.is_valid():
+            if 'foods' not in serializer.validated_data:
+                return Response({'error': True, 'msg': {'foods': [_('This field is required.')]}}, status=status.HTTP_400_BAD_REQUEST)
             foods = Food.objects.filter(id__in=serializer.validated_data['foods'], space=self.request.space)
             safe_food_ids = Food.objects.filter(id__in=serializer.validated_data['foods'], space=self.request.space).values_list('id', flat=True)
 
@@ -2798,6 +2802,8 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
         serializer = self.serializer_class(data=request.data, partial=True)
 
         if serializer.is_valid():
+            if 'recipes' not in serializer.validated_data:
+                return Response({'error': True, 'msg': {'recipes': [_('This field is required.')]}}, status=status.HTTP_400_BAD_REQUEST)
             recipes = Recipe.objects.filter(id__in=serializer.validated_data['recipes'], space=self.request.space).filter(visible_recipes_q(self.request.user))
             safe_recipe_ids = recipes.values_list('id', flat=True)
 
@@ -2851,12 +2857,13 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
 
             if 'shared_set' in serializer.validated_data and len(serializer.validated_data['shared_set']) > 0:
                 shared_relation = []
-                Recipe.shared.through.objects.filter(recipe_id__in=owned_recipe_ids).delete()
                 safe_user_ids = users_in_space(request.space, serializer.validated_data['shared_set'])
-                for r in owned_recipes:
-                    for u in safe_user_ids:
-                        shared_relation.append(Recipe.shared.through(recipe_id=r.pk, user_id=u))
-                Recipe.shared.through.objects.bulk_create(shared_relation, ignore_conflicts=True, unique_fields=('recipe_id', 'user_id',))
+                if safe_user_ids:  # nothing is replaced when none of the given users belongs to the space
+                    Recipe.shared.through.objects.filter(recipe_id__in=owned_recipe_ids).delete()
+                    for r in owned_recipes:
+                        for u in safe_user_ids:
+                            shared_relation.append(Recipe.shared.through(recipe_id=r.pk, user_id=u))
+                    Recipe.shared.through.objects.bulk_create(shared_relation, ignore_conflicts=True, unique_fields=('recipe_id', 'user_id',))
 
             if 'shared_remove_all' in serializer.validated_data and serializer.validated_data['shared_remove_all']:
                 Recipe.shared.through.objects.filter(recipe_id__in=owned_recipe_ids).delete()
