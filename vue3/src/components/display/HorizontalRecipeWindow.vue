@@ -51,6 +51,7 @@ import {DateTime} from "luxon";
 import {useRouter} from "vue-router";
 import type {StartPageSectionMode} from "@/types/settings";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
+import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 
 const MODE_CONFIG: Record<StartPageSectionMode, { icon: string, label: string }> = {
     meal_plan: {icon: 'fa-solid fa-calendar-days', label: 'Meal_Plan'},
@@ -101,6 +102,8 @@ const useRandom = computed(() => props.randomize && RANDOMIZABLE_MODES.has(props
 
 const {t} = useI18n()
 const router = useRouter()
+// taken here, inside setup: the store cannot be created from the callback of a request
+const messageStore = useMessageStore()
 const {name} = useDisplay()
 
 const api = new ApiApi()
@@ -156,7 +159,7 @@ function loadEntitySection(requestParameters: ApiRecipeListRequest, isCurrent: (
             }
             queryParams.value = {[config.param]: r.id!}
             doRecipeRequest(requestParameters, isCurrent)
-        }).catch(() => { if (isCurrent()) loading.value = false })
+        }).catch((err) => failLoad(err, isCurrent))
     } else if (props.mode === 'keyword') {
         api.apiKeywordList({random: "true", limit: "1"}).then((r) => {
             if (r.count > 0) {
@@ -167,7 +170,7 @@ function loadEntitySection(requestParameters: ApiRecipeListRequest, isCurrent: (
             } else {
                 loading.value = false
             }
-        })
+        }).catch((err) => failLoad(err, isCurrent))
     } else if (props.mode === 'created_by') {
         api.apiUserList({}).then((r) => {
             if (r.length > 0) {
@@ -181,10 +184,20 @@ function loadEntitySection(requestParameters: ApiRecipeListRequest, isCurrent: (
             } else {
                 loading.value = false
             }
-        })
+        }).catch((err) => failLoad(err, isCurrent))
     } else {
         loading.value = false
     }
+}
+
+/**
+ * report a failed request and end the loading state, unless a newer run has taken over. Without recipes the
+ * section is then hidden, after a failed reload it keeps the ones it has
+ */
+function failLoad(err: unknown, isCurrent: () => boolean) {
+    if (!isCurrent()) return
+    loading.value = false
+    messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
 }
 
 function loadRecipes() {
@@ -239,7 +252,7 @@ requestParameters.random = 'true' as any
                     requestParameters.filter = props.filterId
                     queryParams.value = {}
                     doRecipeRequest(requestParameters, isCurrent)
-                }).catch(() => { if (isCurrent()) loading.value = false })
+                }).catch((err) => failLoad(err, isCurrent))
             } else {
                 console.debug(`[StartPage] saved_search section has no filterId, skipping`)
                 loading.value = false
@@ -291,8 +304,8 @@ function loadBooksSection(isCurrent: () => boolean) {
                 }
             }
             recipes.value = merged.slice(0, 16)
-        }).finally(() => { if (isCurrent()) loading.value = false })
-    }).catch(() => { if (isCurrent()) loading.value = false })
+        }).catch((err) => failLoad(err, isCurrent)).finally(() => { if (isCurrent()) loading.value = false })
+    }).catch((err) => failLoad(err, isCurrent))
 }
 
 /**
@@ -314,7 +327,7 @@ function doRecipeRequest(params: ApiRecipeListRequest, isCurrent: () => boolean)
         } else {
             recipes.value = r.results
         }
-    }).finally(() => {
+    }).catch((err) => failLoad(err, isCurrent)).finally(() => {
         if (isCurrent()) loading.value = false
     })
 }

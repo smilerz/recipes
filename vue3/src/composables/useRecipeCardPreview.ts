@@ -5,6 +5,7 @@
  */
 import {computed, ref} from "vue";
 import {ApiApi, type RecipeOverview} from "@/openapi";
+import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 
 /** keywords of the sample when the card is set to show all of them, which is no number to match */
 const KEYWORDS_FOR_ALL = 4
@@ -16,6 +17,8 @@ const KEYWORDS_FOR_ALL = 4
 export function useRecipeCardPreview(options: {maxKeywords: () => number, sampleKeyword?: string}) {
     const fetched = ref<RecipeOverview | null>(null)
     let requested = false
+    // taken here, inside setup: the store cannot be created from the callback of a request
+    const messageStore = useMessageStore()
 
     /**
      * the recipe with the keywords it is short of made up, so that the number selected shows on the card; a recipe
@@ -33,7 +36,8 @@ export function useRecipeCardPreview(options: {maxKeywords: () => number, sample
     })
 
     /**
-     * fetch the sample recipe, once; call it when the preview is about to be seen, not when the page loads
+     * fetch the sample recipe, once; call it when the preview is about to be seen, not when the page loads. After a
+     * request that failed the next call asks again
      */
     function loadPreview() {
         if (requested) return
@@ -57,7 +61,10 @@ export function useRecipeCardPreview(options: {maxKeywords: () => number, sample
                 }
                 fetched.value = recipe as RecipeOverview
             }
-        }).catch(() => {})
+        }).catch(err => {
+            requested = false
+            messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
+        })
     }
 
     return {previewRecipe, loadPreview}
