@@ -37,6 +37,7 @@ vi.mock('@vueuse/core', async () => {
 
 import { useShoppingStore } from '@/stores/ShoppingStore'
 import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
+import { useMessageStore } from '@/stores/MessageStore'
 
 describe('ShoppingStore', () => {
     beforeEach(() => {
@@ -146,12 +147,35 @@ describe('ShoppingStore', () => {
             const store = useShoppingStore()
             expect(store.hasFailedItems()).toBe(false)
         })
+
+        it('is true while the queue holds a tick that failed before, false for one only waiting', () => {
+            const store = useShoppingStore()
+            store.itemCheckSyncQueue.push({ids: [1], checked: true, status: 'waiting'})
+            expect(store.hasFailedItems()).toBe(false)
+
+            store.itemCheckSyncQueue.push({ids: [2], checked: true, status: 'waiting_failed_before'})
+            expect(store.hasFailedItems()).toBe(true)
+
+            store.itemCheckSyncQueue.splice(1, 1, {ids: [2], checked: true, status: 'syncing_failed_before'})
+            expect(store.hasFailedItems()).toBe(true)
+        })
     })
 
     describe('getFlatEntries', () => {
         it('returns empty array when no entries', () => {
             const store = useShoppingStore()
             expect(store.getFlatEntries()).toEqual([])
+        })
+
+        it('lists amount, unit name and food name of each entry shown, with empty text for no unit', () => {
+            const store = useShoppingStore()
+            const flour = makeFoodShopping({id: 1, name: 'Flour'})
+            const eggs = makeFoodShopping({id: 2, name: 'Eggs'})
+            store.entries.set(1, makeShoppingListEntry({id: 1, amount: 500, unit: {id: 1, name: 'g'} as any, food: flour}))
+            store.entries.set(2, makeShoppingListEntry({id: 2, amount: 3, unit: null as any, food: eggs}))
+            store.updateEntriesStructure()
+
+            expect(store.getFlatEntries()).toEqual([{amount: 500, unit: 'g', food: 'Flour'}, {amount: 3, unit: '', food: 'Eggs'}])
         })
     })
 
@@ -578,5 +602,210 @@ describe('ShoppingStore sync queue and paging', () => {
         await vi.advanceTimersByTimeAsync(0)
 
         expect([...store.entries.keys()]).toEqual([2])
+    })
+})
+
+describe('ShoppingStore syncing and food actions', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+    })
+    afterEach(() => vi.useRealTimers())
+
+    const shownCategories = (store: ReturnType<typeof useShoppingStore>) => store.entriesByGroup.map(c => c.name)
+    const errors = () => useMessageStore().messages.map(m => m.msg.title)
+
+    describe('autoSync', () => {
+        const since = new Date(Date.UTC(2026, 0, 1))
+        const answeredAt = new Date(Date.UTC(2026, 0, 2))
+
+        it('asks for what changed since the last time, merges it into the list and remembers when the server answered', async () => {
+            const store = useShoppingStore()
+            const food = makeFoodShopping({id: 5})
+            store.entries.set(1, makeShoppingListEntry({id: 1, amount: 1, food}))
+            store.entries.set(2, makeShoppingListEntry({id: 2, amount: 2, food}))
+            store.autoSyncLastTimestamp = since
+            apiMock.apiShoppingListEntryList.mockResolvedValue({
+                timestamp: answeredAt,
+                results: [makeShoppingListEntry({id: 2, amount: 7, food}), makeShoppingListEntry({id: 3, amount: 4, food})],
+            })
+
+            store.autoSync()
+            await flushPromises()
+
+            expect(apiMock.apiShoppingListEntryList.mock.calls).toEqual([[{updatedAfter: since}]])
+            expect([...store.entries.values()].map(e => [e.id, e.amount])).toEqual([[1, 1], [2, 7], [3, 4]])
+            expect(store.getFlatEntries().map(e => e.amount)).toEqual([1, 7, 4])
+            expect(store.autoSyncLastTimestamp).toEqual(answeredAt)
+            expect(store.currentlyUpdating).toBe(false)
+        })
+
+        it.each([
+            ['another load is running', (s: any) => { s.currentlyUpdating = true }],
+            ['the window has no focus', (s: any) => { s.autoSyncHasFocus = false }],
+            ['a tick is waiting after a failure', (s: any) => { s.itemCheckSyncQueue.push({ids: [1], checked: true, status: 'waiting_failed_before'}) }],
+        ])('asks nothing while %s', (_name, block) => {
+            const store = useShoppingStore()
+            apiMock.apiShoppingListEntryList.mockResolvedValue({timestamp: answeredAt, results: []})
+            block(store)
+
+            store.autoSync()
+
+            expect(apiMock.apiShoppingListEntryList).not.toHaveBeenCalled()
+        })
+
+        it('can run again after a failure, asking from the same time', async () => {
+            const store = useShoppingStore()
+            store.autoSyncLastTimestamp = since
+            apiMock.apiShoppingListEntryList
+                .mockRejectedValueOnce(new Error('boom'))
+                .mockResolvedValue({timestamp: answeredAt, results: []})
+
+            store.autoSync()
+            await flushPromises()
+            store.autoSync()
+            await flushPromises()
+
+            expect(apiMock.apiShoppingListEntryList.mock.calls).toEqual([[{updatedAfter: since}], [{updatedAfter: since}]])
+        })
+    })
+
+    describe('setEntriesCheckedState and the queue', () => {
+        it('sends all ids of one tick together, takes the server time, and undo sends the opposite', async () => {
+            vi.useFakeTimers()
+            const stamp = new Date(Date.UTC(2026, 0, 3))
+            apiMock.apiShoppingListEntryBulkCreate.mockResolvedValue({timestamp: stamp})
+            const store = useShoppingStore()
+            const a = makeShoppingListEntry({id: 1, checked: false})
+            const b = makeShoppingListEntry({id: 2, checked: false})
+            const sent = () => apiMock.apiShoppingListEntryBulkCreate.mock.calls.map((c: any[]) => [c[0].shoppingListEntryBulk.ids, c[0].shoppingListEntryBulk.checked])
+
+            store.setEntriesCheckedState([a, b], true, true)
+            expect([a.checked, b.checked]).toEqual([true, true])
+            expect(store.undoStack.map(i => i.type)).toEqual(['CHECKED'])
+            await vi.advanceTimersByTimeAsync(200)
+            expect(sent()).toEqual([[[1, 2], true]])
+            expect(store.entries.get(1)!.updatedAt).toEqual(stamp)
+
+            store.undoChange()
+            await vi.advanceTimersByTimeAsync(200)
+
+            expect(sent()).toEqual([[[1, 2], true], [[1, 2], false]])
+            expect([a.checked, b.checked]).toEqual([false, false])
+            expect(store.undoStack).toHaveLength(0)
+        })
+
+        it('drops a tick the server refuses, reports it, and still sends the next one', async () => {
+            vi.useFakeTimers()
+            apiMock.apiShoppingListEntryBulkCreate
+                .mockRejectedValueOnce(Object.assign(new Error('refused'), {name: 'ResponseError'}))
+                .mockResolvedValue({timestamp: new Date()})
+            const store = useShoppingStore()
+            store.setEntriesCheckedState([makeShoppingListEntry({id: 1})], true, false)
+            store.setEntriesCheckedState([makeShoppingListEntry({id: 2})], true, false)
+
+            await vi.advanceTimersByTimeAsync(2000)
+
+            expect(apiMock.apiShoppingListEntryBulkCreate.mock.calls.map((c: any[]) => c[0].shoppingListEntryBulk.ids)).toEqual([[1], [2]])
+            expect(store.itemCheckSyncQueue).toHaveLength(0)
+            expect(errors()).toEqual(['UPDATE_ERROR'])
+        })
+    })
+
+    describe('setFoodIgnoredState', () => {
+        it('saves each food once as ignored and ticks its entries off; undo reverses both', async () => {
+            vi.useFakeTimers()
+            apiMock.apiShoppingListEntryBulkCreate.mockResolvedValue({timestamp: new Date()})
+            const saved: [number, boolean][] = []
+            apiMock.apiFoodUpdate.mockImplementation(async ({id, food}: any) => { saved.push([id, food.ignoreShopping]) })
+            const store = useShoppingStore()
+            const salt = makeFoodShopping({id: 10})
+            const water = makeFoodShopping({id: 11})
+            const entries = [
+                makeShoppingListEntry({id: 1, food: salt, checked: false}),
+                makeShoppingListEntry({id: 2, food: salt, checked: false}),
+                makeShoppingListEntry({id: 3, food: water, checked: false}),
+            ]
+
+            store.setFoodIgnoredState(entries, true, true)
+
+            expect(saved).toEqual([[10, true], [11, true]])
+            expect(entries.map(e => e.checked)).toEqual([true, true, true])
+            expect(store.undoStack.map(i => i.type)).toEqual(['IGNORE'])
+
+            saved.length = 0
+            store.undoChange()
+
+            expect(saved).toEqual([[10, false], [11, false]])
+            expect(entries.map(e => e.checked)).toEqual([false, false, false])
+            expect(store.undoStack).toHaveLength(0)
+        })
+
+        it('reports a food that could not be saved', async () => {
+            vi.useFakeTimers()
+            apiMock.apiFoodUpdate.mockRejectedValue(new Error('boom'))
+            const store = useShoppingStore()
+
+            store.setFoodIgnoredState([makeShoppingListEntry({id: 1, food: makeFoodShopping({id: 10})})], true, false)
+            await vi.advanceTimersByTimeAsync(0)
+
+            expect(errors()).toEqual(['UPDATE_ERROR'])
+        })
+    })
+
+    describe('getAssociatedRecipes', () => {
+        it('lists each list recipe of the visible entries once', () => {
+            useUserPreferenceStore().deviceSettings.shopping_show_checked_entries = false
+            const store = useShoppingStore()
+            const soup = {id: 100, name: 'Soup'} as any
+            const cake = {id: 200, name: 'Cake'} as any
+            const pie = {id: 300, name: 'Pie'} as any
+            const add = (id: number, listRecipeData: any, checked = false) => store.entries.set(id, makeShoppingListEntry({id, checked, listRecipe: listRecipeData?.id, listRecipeData}))
+            add(1, soup)
+            add(2, soup)
+            add(3, undefined)
+            add(4, cake)
+            add(5, pie, true)
+
+            expect(store.getAssociatedRecipes()).toEqual([soup, cake])
+        })
+    })
+
+    describe('updateCategories', () => {
+        const baking = makeSupermarketCategory({id: 3, name: 'Baking'})
+
+        function lineWithEntry(store: ReturnType<typeof useShoppingStore>, id: number, foodId: number) {
+            const food = makeFoodShopping({id: foodId, supermarketCategory: makeSupermarketCategory({id: 1, name: 'Produce'})})
+            const entry = makeShoppingListEntry({id, food: {...food}})
+            store.entries.set(id, entry)
+            return {food, entries: new Map([[id, entry]])} as any
+        }
+
+        it('moves the foods and their entries to the category and saves them in one call', async () => {
+            apiMock.apiFoodBatchUpdateUpdate.mockResolvedValue({})
+            const store = useShoppingStore()
+            const lines = [lineWithEntry(store, 1, 10), lineWithEntry(store, 2, 11)]
+            store.updateEntriesStructure()
+            expect(shownCategories(store)).toEqual(['Produce'])
+
+            store.updateCategories(lines, baking)
+            await flushPromises()
+
+            expect(shownCategories(store)).toEqual(['Baking'])
+            expect(lines.map(l => l.food.supermarketCategory.id)).toEqual([3, 3])
+            expect(apiMock.apiFoodBatchUpdateUpdate.mock.calls).toEqual([[{foodBatchUpdate: {foods: [10, 11], category: 3}}]])
+            expect(store.undoStack).toHaveLength(0)
+            expect(useMessageStore().messages.map(m => m.type)).toEqual(['success'])
+        })
+
+        it('reports a failed save', async () => {
+            apiMock.apiFoodBatchUpdateUpdate.mockRejectedValue(new Error('boom'))
+            const store = useShoppingStore()
+
+            store.updateCategories([lineWithEntry(store, 1, 10)], baking)
+            await flushPromises()
+
+            expect(errors()).toEqual(['UPDATE_ERROR'])
+        })
     })
 })

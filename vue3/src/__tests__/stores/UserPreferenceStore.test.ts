@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
+import { flushPromises } from '@vue/test-utils'
 import { makeUserPreference, makeServerSettings, makeSpace, makeUserSpace, makeUser, makeGroup } from '@/__tests__/factories'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 
@@ -18,8 +19,9 @@ vi.mock('vuetify', async (importOriginal) => ({
     useTheme: () => ({ change: vi.fn() }),
 }))
 
+const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('vue-router', () => ({
-    useRouter: () => ({ push: vi.fn().mockResolvedValue(undefined) }),
+    useRouter: () => ({ push }),
 }))
 
 // Shared mutable ref so updateTheme's print-mode branch can be toggled per test.
@@ -36,12 +38,14 @@ vi.mock('@vueuse/core', async () => {
 })
 
 import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
+import { useMessageStore } from '@/stores/MessageStore'
 import vuetify from '@/vuetify'
 
 describe('UserPreferenceStore', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
         resetApiMock()
+        push.mockReset().mockResolvedValue(undefined)
     })
 
     // The roles the backend checks for admin-only actions: has_group_permission (the admin group, superusers always pass) and,
@@ -180,6 +184,76 @@ describe('UserPreferenceStore', () => {
             await store.loadUserSettings()
 
             expect(store.isAuthenticated).toBe(false)
+        })
+    })
+
+    describe('loadUserSettings failures', () => {
+        it('stays quiet and signed out on a 403', async () => {
+            const store = useUserPreferenceStore()
+            apiMock.apiUserPreferenceList.mockRejectedValue({response: {status: 403}})
+
+            await store.loadUserSettings()
+
+            expect(useMessageStore().messages).toHaveLength(0)
+            expect(store.isAuthenticated).toBe(false)
+        })
+
+        it.each([401, 500])('reports a %i as a fetch error', async (status) => {
+            const store = useUserPreferenceStore()
+            const failure = {response: {status}}
+            apiMock.apiUserPreferenceList.mockRejectedValue(failure)
+
+            await store.loadUserSettings()
+
+            expect(useMessageStore().messages.map(m => [m.msg.title, m.data])).toEqual([['FETCH_ERROR', failure]])
+            expect(store.isAuthenticated).toBe(false)
+        })
+    })
+
+    describe('switchSpace', () => {
+        const reload = vi.fn()
+        beforeEach(() => {
+            reload.mockReset()
+            vi.stubGlobal('location', {reload})
+        })
+        afterEach(() => vi.unstubAllGlobals())
+
+        it('switches, loads the new space, goes to the start page and only then reloads', async () => {
+            const store = useUserPreferenceStore()
+            const next = makeSpace({id: 7, name: 'Next'})
+            let loaded: () => void = () => {}
+            let arrived: () => void = () => {}
+            apiMock.apiSwitchActiveSpaceRetrieve.mockResolvedValue({})
+            apiMock.apiSpaceCurrentRetrieve.mockImplementation(() => new Promise(resolve => loaded = () => resolve(next)))
+            push.mockImplementation(() => new Promise<void>(resolve => arrived = resolve))
+
+            store.switchSpace(next)
+            await flushPromises()
+            expect(apiMock.apiSwitchActiveSpaceRetrieve.mock.calls).toEqual([[{spaceId: 7}]])
+            expect(push).not.toHaveBeenCalled()
+
+            loaded()
+            await flushPromises()
+            expect(store.activeSpace).toEqual(next)
+            expect(push.mock.calls).toEqual([[{name: 'StartPage'}]])
+            expect(reload).not.toHaveBeenCalled()
+
+            arrived()
+            await flushPromises()
+            expect(reload).toHaveBeenCalledTimes(1)
+        })
+
+        it('reports a refused switch and stays where it is', async () => {
+            const store = useUserPreferenceStore()
+            apiMock.apiSwitchActiveSpaceRetrieve.mockRejectedValue(new Error('no'))
+
+            store.switchSpace(makeSpace({id: 7}))
+            await flushPromises()
+
+            expect(useMessageStore().messages.map(m => m.msg.title)).toEqual(['FETCH_ERROR'])
+            expect(apiMock.apiSpaceCurrentRetrieve).not.toHaveBeenCalled()
+            expect(push).not.toHaveBeenCalled()
+            expect(reload).not.toHaveBeenCalled()
         })
     })
 
