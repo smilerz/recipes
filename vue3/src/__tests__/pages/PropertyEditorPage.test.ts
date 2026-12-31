@@ -1,0 +1,69 @@
+/**
+ * The property editor's table: one row per food of the recipe, one cell per property type, holding the food's own values.
+ * The Update dialog of the page is covered in PropertyEditorPage.dialog.test.ts.
+ */
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {flushPromises} from '@vue/test-utils'
+import {apiMock, resetApiMock} from '@/__tests__/api-mock'
+import {mountPage} from '@/__tests__/pages/page-mount-helper'
+
+vi.mock('@/openapi', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    ApiApi: class { constructor() { return apiMock } },
+}))
+
+import PropertyEditorPage from '@/pages/PropertyEditorPage.vue'
+
+const PROTEIN = {id: 11, name: 'Protein', order: 1}
+const FAT = {id: 12, name: 'Fat', order: 2}
+const SALT = {id: 13, name: 'Salt', order: 3}
+
+// Butter has a fat and a protein value, listed the other way round than the columns, and no salt value
+const recipe = () => ({
+    id: 3,
+    steps: [{
+        ingredients: [{
+            id: 1,
+            food: {id: 1, name: 'Butter', propertiesFoodAmount: 100, properties: [{id: 72, propertyType: FAT, propertyAmount: 81}, {id: 71, propertyType: PROTEIN, propertyAmount: 9}]},
+        }],
+    }],
+})
+
+function mountEditor() {
+    window.history.replaceState({}, '', '/?recipe=3')
+    return mountPage(PropertyEditorPage, {global: {stubs: {ModelSelect: true, ModelEditDialog: true, FdcSearchDialog: true}}})
+}
+
+// the cells after Food, FDC id, amount and unit, one per property type: the value shown, or 'add' where the food has none
+function propertyCells(wrapper: any) {
+    return wrapper.findAll('tbody tr td').slice(4, -1).map((cell: any) => cell.find('input').exists() ? (cell.find('input').element as HTMLInputElement).value : cell.find('button').exists() ? 'add' : '')
+}
+
+describe('PropertyEditorPage property values', () => {
+    beforeEach(() => {
+        resetApiMock()
+        apiMock.apiPropertyTypeList = vi.fn().mockResolvedValue({results: [PROTEIN, FAT, SALT]})
+        apiMock.apiPropertyDestroy = vi.fn().mockResolvedValue(undefined)
+        apiMock.apiRecipeRetrieve.mockResolvedValue(recipe())
+        apiMock.apiFoodPartialUpdate.mockResolvedValue({})
+    })
+    afterEach(() => window.history.replaceState({}, '', '/'))
+
+    it('puts each value the food already has under its own property type, and offers to add the missing one', async () => {
+        const wrapper = mountEditor()
+        await flushPromises()
+
+        expect(propertyCells(wrapper)).toEqual(['9.00', '81.00', 'add'])
+    })
+
+    it('deletes the property whose value is cleared and offers to add it again', async () => {
+        const wrapper = mountEditor()
+        await flushPromises()
+
+        await wrapper.findAll('tbody tr td')[5].get('[aria-label*="Clear"]').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiPropertyDestroy.mock.calls).toEqual([[{id: 72}]])
+        expect(propertyCells(wrapper)).toEqual(['9.00', 'add', 'add'])
+    })
+})

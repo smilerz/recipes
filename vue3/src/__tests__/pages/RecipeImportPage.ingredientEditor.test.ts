@@ -124,6 +124,40 @@ describe('RecipeImportPage Ingredient Editor dialog', () => {
         expect(dialog.findAll('.v-text-field').some((f: any) => f.text().includes('Unit'))).toBe(true)
     })
 
+    it('shows the ingredient whose own Edit entry was chosen', async () => {
+        const wrapper = mountFull()
+        const vm = wrapper.vm as any
+        vm.stepper = 'step_editor'
+        vm.importResponse = {recipe: {keywords: [], steps: [{instruction: 'chop', ingredients: [
+            {originalText: '1 onion', amount: 1, food: {name: 'onion'}, note: ''},
+            {originalText: '2 leeks', amount: 2, food: {name: 'leek'}, note: 'washed'},
+        ]}]}}
+        await flushPromises()
+        const row = wrapper.findAll('.v-list-item').find(item => item.text().includes('leek'))!
+        await row.get('.v-list-item__append button').trigger('click')
+        await flushPromises()
+
+        const edit = [...document.querySelectorAll<HTMLElement>('.v-overlay .v-list-item')].find(item => item.textContent!.includes('Edit'))!
+        edit.click()
+        await flushPromises()
+
+        const dialog = wrapper.findAll('.dialog-stub').find(d => d.text().includes('Ingredient Editor'))!
+        expect((inputOf(dialog, 'Original_Text').element as HTMLInputElement).value).toBe('2 leeks')
+        expect((inputOf(dialog, 'Food').element as HTMLInputElement).value).toBe('leek')
+        wrapper.unmount()
+    })
+
+    it('keeps what was typed when closed from Save', async () => {
+        const {vm, dialog} = await openEditor({originalText: '1 onion', amount: 1, food: {name: 'onion'}, note: ''})
+
+        await inputOf(dialog, 'Note').setValue('diced')
+        await dialog.findAll('button').find((b: any) => b.text() == 'Save')!.trigger('click')
+        await flushPromises()
+
+        expect(vm.dialog).toBe(false)
+        expect(vm.importResponse.recipe.steps[0].ingredients[0].note).toBe('diced')
+    })
+
     it('closes from Save', async () => {
         const {wrapper, dialog} = await openEditor({originalText: '1 onion', amount: 1, food: {name: 'onion'}, note: ''})
 

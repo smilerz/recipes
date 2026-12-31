@@ -13,7 +13,14 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ApiApi: class { constructor() { return apiMock } },
 }))
 
+const addError = vi.hoisted(() => vi.fn())
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError, addMessage: vi.fn()}),
+}))
+
 import PropertyEditorPage from '@/pages/PropertyEditorPage.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 const GRAM = {id: 5, name: 'gram'}
 
@@ -53,6 +60,7 @@ async function openUpdateDialog() {
 describe('PropertyEditorPage Update dialog', () => {
     beforeEach(() => {
         resetApiMock()
+        addError.mockReset()
         apiMock.apiPropertyTypeList = vi.fn()
         apiMock.apiPropertyTypeList.mockResolvedValue({results: []})
         apiMock.apiRecipeRetrieve.mockResolvedValue({id: 3, steps: [{ingredients: [ingredient(1, 'Butter'), ingredient(2, 'Flour')]}]})
@@ -103,8 +111,24 @@ describe('PropertyEditorPage Update dialog', () => {
         const {wrapper, dialog} = await openUpdateDialog()
 
         const buttons = dialog.findAll('.v-card-title .v-btn')
+        expect(buttons).toHaveLength(1)
         await buttons[buttons.length - 1].trigger('click')
 
         expect(wrapper.findAll('.dialog-stub').some(d => d.text().includes('Update_Existing_Data'))).toBe(false)
+        expect((wrapper.vm as any).dialog).toBe(false)
+        expect(apiMock.apiFoodPartialUpdate).not.toHaveBeenCalled()
+    })
+
+    it('reports each food the server refuses to update and stops showing them as loading', async () => {
+        const failure = new Error('refused')
+        apiMock.apiFoodPartialUpdate.mockRejectedValue(failure)
+        const {wrapper, dialog} = await openUpdateDialog()
+
+        await dialog.find('input[type="number"]').setValue('250')
+        await dialog.find('.v-text-field .v-btn').trigger('click')
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.UPDATE_ERROR, failure], [ErrorMessageType.UPDATE_ERROR, failure]])
+        expect([...(wrapper.vm as any).ingredients.values()].map((i: any) => i.loading)).toEqual([false, false])
     })
 })

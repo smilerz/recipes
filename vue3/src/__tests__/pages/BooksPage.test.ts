@@ -160,6 +160,32 @@ describe('BooksPage', () => {
         wrapper.unmount()
     })
 
+    it('reports a failed load as a fetch error, with the error itself', async () => {
+        const failure = new Error('server down')
+        apiMock.apiRecipeBookList.mockRejectedValue(failure)
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+        wrapper.unmount()
+    })
+
+    it('keeps the books already shown when loading the next page fails', async () => {
+        apiMock.apiRecipeBookList
+            .mockResolvedValueOnce({ results: [makeRecipeBook({ id: 1, name: 'Favorites' })], count: 120 })
+            .mockRejectedValueOnce(new Error('server down'))
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+
+        await wrapper.get('[data-test="page-next"]').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiRecipeBookList).toHaveBeenCalledTimes(2)
+        expect(wrapper.text()).toContain('Favorites')
+        expect(addError).toHaveBeenCalledTimes(1)
+        wrapper.unmount()
+    })
+
     it('says there is nothing when no book comes back, rather than showing a blank page', async () => {
         apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
         const wrapper = mountPage(BooksPage)

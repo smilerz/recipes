@@ -22,7 +22,8 @@ vi.mock('vue-router', () => ({
 }))
 vi.mock('vue-i18n', async (importOriginal) => ({
     ...(await importOriginal<typeof import('vue-i18n')>()),
-    useI18n: () => ({t: (key: string) => key}),
+    // the values put into a message are part of what it says, so they are kept after the key
+    useI18n: () => ({t: (key: string, values?: unknown) => values && typeof values === 'object' ? `${key} ${JSON.stringify(values)}` : key}),
 }))
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
 
@@ -61,7 +62,7 @@ function mountPage() {
                 'pantry-booking-dialog': {name: 'PantryBookingDialog', props: ['modelValue', 'bookingMode'], template: '<div/>'},
                 'stock-up-dialog': {template: '<div/>', methods: {open: vi.fn()}},
                 'use-up-dialog': {template: '<div/>', methods: {open: vi.fn()}},
-                'inventory-quick-add-dialog': {template: '<div/>'},
+                'inventory-quick-add-dialog': {name: 'InventoryQuickAddDialog', template: '<div/>'},
             },
         },
     })
@@ -216,7 +217,7 @@ describe('PantryPage', () => {
         const w = mountPage()
         await flushPromises()
 
-        ;(w.vm as any).food = {id: 5, name: 'Flour'}
+        ;(w.vm as any).food = {id: 5, name: 'Flour', shelfLifeDays: 30, shelfLifeDaysFrozen: 90, description: 'not passed on'}
         const loadSpy = vi.spyOn((w.vm as any).entryTable, 'load')
 
         ;(w.vm as any).quickAdd()
@@ -224,9 +225,11 @@ describe('PantryPage', () => {
 
         expect(quickAddToInventory).toHaveBeenCalledTimes(1)
         const [food, dialog, t] = quickAddToInventory.mock.calls[0]
-        expect(food).toEqual({id: 5, name: 'Flour'})
+        expect(food).toStrictEqual({id: 5, name: 'Flour', shelfLifeDays: 30, shelfLifeDaysFrozen: 90})
         expect(dialog).toBeTruthy()
+        expect(dialog).toBe(w.findComponent({name: 'InventoryQuickAddDialog'}).vm)
         expect(typeof t).toBe('function')
+        expect(t('Added', {count: 3})).toBe('Added {"count":3}')
         expect(loadSpy).toHaveBeenCalledTimes(1)
 
         w.unmount()
@@ -295,7 +298,7 @@ describe('PantryPage — select mode and batch actions', () => {
     })
 
     it('adds the selected lots\' foods to the shopping list and reports the result', async () => {
-        addFoodsToShopping.mockResolvedValue({added: 2, alreadyListed: 0, failed: 0})
+        addFoodsToShopping.mockResolvedValue({added: 2, alreadyListed: 1, failed: 0})
         const w = await mountInSelectMode()
 
         await w.find('[data-test="batch-shopping"]').trigger('click')
@@ -303,6 +306,44 @@ describe('PantryPage — select mode and batch actions', () => {
 
         expect(addFoodsToShopping).toHaveBeenCalledWith(lots)
         expect(addMessage).toHaveBeenCalled()
+        expect(addMessage.mock.calls).toEqual([['success', 'PantryBatchShopping {"added":2,"listed":1}', 4000]])
+        w.unmount()
+    })
+
+    // what was already on the list counts as done, so the warning says 4 done and 2 failed
+    it('counts the foods already listed as done in the warning of a partly failed shopping add', async () => {
+        addFoodsToShopping.mockResolvedValue({added: 1, alreadyListed: 3, failed: 2})
+        const w = await mountInSelectMode()
+
+        await w.find('[data-test="batch-shopping"]').trigger('click')
+        await flushPromises()
+
+        expect(addMessage.mock.calls).toEqual([['warning', 'PantryBatchPartial {"updated":4,"failed":2}', 4000]])
+        w.unmount()
+    })
+
+    it('warns, and never reports success, when no lot could be moved', async () => {
+        moveLots.mockResolvedValue({updated: 0, failed: 2})
+        const w = await mountInSelectMode()
+
+        await w.find('[data-test="batch-move"]').trigger('click')
+        w.findComponent({name: 'PantryBatchDialog'}).vm.$emit('confirm', {id: 3, name: 'Fridge'})
+        await flushPromises()
+
+        expect(addMessage.mock.calls).toEqual([['warning', 'PantryBatchPartial {"updated":0,"failed":2}', 4000]])
+        w.unmount()
+    })
+
+    it('clears the expiry of the selected lots when the dialog confirms no date', async () => {
+        setLotsExpiry.mockResolvedValue({updated: 2, failed: 0})
+        const w = await mountInSelectMode()
+
+        await w.find('[data-test="batch-expiry"]').trigger('click')
+        w.findComponent({name: 'PantryBatchDialog'}).vm.$emit('confirm', null)
+        await flushPromises()
+
+        expect(setLotsExpiry.mock.calls).toStrictEqual([[lots, null]])
+        expect(addMessage.mock.calls).toEqual([['success', 'PantryBatchUpdated {"count":2}', 4000]])
         w.unmount()
     })
 
@@ -315,7 +356,7 @@ describe('PantryPage — select mode and batch actions', () => {
         await flushPromises()
 
         expect(w.get('[data-test="batch-shopping"]').attributes('disabled')).toBeDefined()
-        expect(tableLoad).toHaveBeenCalled()
+        expect(tableLoad).toHaveBeenCalledTimes(1)
         w.unmount()
     })
 
@@ -345,7 +386,7 @@ describe('PantryPage — select mode and batch actions', () => {
         await flushPromises()
 
         expect(moveLots).toHaveBeenCalledWith(lots, {id: 3, name: 'Fridge'})
-        expect(tableLoad).toHaveBeenCalled()
+        expect(tableLoad).toHaveBeenCalledTimes(1)
         w.unmount()
     })
 
@@ -380,6 +421,7 @@ describe('PantryPage — select mode and batch actions', () => {
         await flushPromises()
 
         expect(addMessage.mock.calls[0][0]).toBe('warning')
+        expect(addMessage.mock.calls[0][1]).toBe('PantryBatchPartial {"updated":1,"failed":1}')
         w.unmount()
     })
 
@@ -396,7 +438,8 @@ describe('PantryPage — select mode and batch actions', () => {
 
         expect(deleteLots).toHaveBeenCalledWith([lots[0]])
         expect(addMessage).toHaveBeenCalled()
-        expect(tableLoad).toHaveBeenCalled()
+        expect(addMessage.mock.calls).toEqual([['success', 'PantryBatchDeleted {"count":1}', 4000]])
+        expect(tableLoad).toHaveBeenCalledTimes(1)
         w.unmount()
     })
 
@@ -430,12 +473,17 @@ describe('PantryPage — layout order', () => {
         resetApiMock()
     })
 
-    it('puts the toolbar (with the Food and Location pickers and Add) above the list', async () => {
+    it('puts the filter bar in the top bar, before the list, once the info panel is closed', async () => {
         const w = mountPage()
         await flushPromises()
+        await w.get('[data-test="description-toggle"]').trigger('click')
 
         const toolbar = w.findComponent({name: 'PantryFilterBar'}).element
         const table = w.findComponent({name: 'InventoryEntryTable'}).element
+
+        const topBar = w.get('.chrome-bar--top').element
+        expect(topBar.contains(toolbar)).toBe(true)
+        expect(topBar.contains(table)).toBe(false)
 
         expect(toolbar.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         w.unmount()
@@ -451,10 +499,12 @@ describe('PantryPage — Food lives in the filter drawer', () => {
 
     const filterBar = (w: any) => w.findComponent({name: 'PantryFilterBar'})
 
-    it('has no pickers of its own: Food, Location and Add all live in the toolbar', async () => {
+    it('has no pickers of its own beside the filter bar', async () => {
         const w = mountPage()
         await flushPromises()
 
+        expect(filterBar(w).exists()).toBe(true)
+        expect(w.findComponent({name: 'InventoryEntryTable'}).exists()).toBe(true)
         expect(w.findAllComponents({name: 'ModelSelect'})).toHaveLength(0)
         w.unmount()
     })
@@ -517,11 +567,13 @@ describe('PantryPage — Food lives in the filter drawer', () => {
         const w = mountPage()
         await flushPromises()
         await pressAdd(w)
+        tableLoad.mockClear()
 
         w.findComponent({name: 'PantryBookingDialog'}).vm.$emit('update')
         await flushPromises()
 
-        expect(tableLoad).toHaveBeenCalled()
+        expect(tableLoad).toHaveBeenCalledTimes(1)
+        expect(tableLoad).toHaveBeenCalledTimes(1)
         w.unmount()
     })
 })

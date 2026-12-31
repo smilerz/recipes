@@ -126,6 +126,13 @@ describe('ModelListPage', () => {
         const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
         await flushPromises()
         expect(wrapper.text()).toContain('Back')
+
+        const go = vi.spyOn(window.history, 'go').mockImplementation(() => {})
+        const back = wrapper.get('[data-test="page-back"]')
+        expect(back.text()).toBe('Back')
+        await back.trigger('click')
+        expect(go.mock.calls).toEqual([[-1]])
+        go.mockRestore()
     })
 
     it('stays in select mode after a batch dialog has done its work', async () => {
@@ -410,6 +417,12 @@ describe('ModelListPage', () => {
             const { stats, footer } = order(wrapper, '.stub-table')
             expect(stats).toBeGreaterThanOrEqual(0)
             expect(stats).toBeLessThan(footer)
+
+            // the order above is the stand-in's; what the page decides is that there is one card, ahead of its own paging bar
+            const cards = wrapper.findAll('.stub-model-list-stats-footer')
+            expect(cards).toHaveLength(1)
+            const pager = wrapper.get('[data-test="pagination-bar"]').element
+            expect(cards[0].element.compareDocumentPosition(pager) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         })
 
         it('is followed by the paging bar, which pages the table', async () => {
@@ -524,6 +537,11 @@ describe('ModelListPage', () => {
             await flushPromises()
 
             expect(wrapper.find('.chrome-bar--top .stub-model-list-filter-chips').exists()).toBe(false)
+
+            // with the description closed the head is pinned, so the bar is there for the chips to be in
+            await closeDescription(wrapper)
+            expect(wrapper.get('.chrome-bar--top').find('.stub-list-toolbar').exists()).toBe(true)
+            expect(wrapper.find('.stub-model-list-filter-chips').exists()).toBe(false)
         })
 
         it('collapses as one while the page scrolls down on a phone, and returns on the first scroll up', async () => {

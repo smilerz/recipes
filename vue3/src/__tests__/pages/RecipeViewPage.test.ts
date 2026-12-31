@@ -15,24 +15,27 @@ vi.mock('@vueuse/core', async () => {
     return {
         useStorage: (_key: string, defaultValue: any) => ref(defaultValue),
         useTitle: () => ref(''),
-        useUrlSearchParams: () => ({}),
+        useUrlSearchParams: () => urlParams.value,
     }
 })
 
 const printQuery = vi.hoisted(() => ({on: false}))
+const urlParams = vi.hoisted(() => ({value: {} as Record<string, string>}))
 vi.mock('@vueuse/router', async () => {
     const { ref } = await import('vue')
     return {useRouteQuery: (name: string) => ref(name === 'print' && printQuery.on)}
 })
 
 import RecipeViewPage from '@/pages/RecipeViewPage.vue'
-import { useMessageStore } from '@/stores/MessageStore'
+import { ErrorMessageType, useMessageStore } from '@/stores/MessageStore'
+import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
 
 describe('RecipeViewPage', () => {
     beforeEach(() => {
         resetApiMock()
         vi.useFakeTimers()
         printQuery.on = false
+        urlParams.value = {}
         vi.mocked(window.print).mockClear()
     })
 
@@ -71,6 +74,7 @@ describe('RecipeViewPage', () => {
         expect(apiMock.apiRecipeRetrieve).toHaveBeenCalledWith(
             expect.objectContaining({ id: '5' })
         )
+        expect(apiMock.apiRecipeRetrieve.mock.calls).toStrictEqual([[{ id: '5' }]])
     })
 
     it('does not create a view log when not authenticated', async () => {
@@ -115,5 +119,83 @@ describe('RecipeViewPage', () => {
 
         const messageStore = useMessageStore((wrapper.vm as any).$pinia)
         expect(messageStore.snackbarQueue).toEqual([])
+    })
+
+    // the sign-in state is set before the recipe arrives, which is when the page reads it
+    function mountSignedIn(id: string) {
+        const wrapper = mountRecipePage(id)
+        useUserPreferenceStore((wrapper.vm as any).$pinia).isAuthenticated = true
+        return wrapper
+    }
+
+    it('logs one view of the recipe asked for when signed in', async () => {
+        // the loaded recipe has another id, so the log shows which of the two it took
+        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 99 }))
+        apiMock.apiViewLogCreate.mockResolvedValue({})
+
+        mountSignedIn('3')
+        await flushPromises()
+
+        expect(apiMock.apiViewLogCreate.mock.calls).toStrictEqual([[{ viewLog: { recipe: 3 } }]])
+    })
+
+    it('sends the share code of a share link with the request', async () => {
+        urlParams.value = { share: 'abc-123' }
+        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 4 }))
+
+        mountRecipePage('4')
+        await flushPromises()
+
+        expect(apiMock.apiRecipeRetrieve.mock.calls).toStrictEqual([[{ id: '4', share: 'abc-123' }]])
+        expect(apiMock.apiViewLogCreate).not.toHaveBeenCalled()
+    })
+
+    it('sends the share code and logs the view for a signed-in user on a share link', async () => {
+        urlParams.value = { share: 'abc-123' }
+        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 4 }))
+        apiMock.apiViewLogCreate.mockResolvedValue({})
+
+        mountSignedIn('4')
+        await flushPromises()
+
+        expect(apiMock.apiRecipeRetrieve.mock.calls).toStrictEqual([[{ id: '4', share: 'abc-123' }]])
+        expect(apiMock.apiViewLogCreate.mock.calls).toStrictEqual([[{ viewLog: { recipe: 4 } }]])
+    })
+
+    it('loads and logs the other recipe when the id changes', async () => {
+        const first = makeRecipe({ id: 1, name: 'Cookies' })
+        const second = makeRecipe({ id: 2, name: 'Bread' })
+        apiMock.apiRecipeRetrieve.mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+        apiMock.apiViewLogCreate.mockResolvedValue({})
+        const wrapper = mountPage(RecipeViewPage, {
+            props: { id: '1' },
+            global: { stubs: { RecipeView: { name: 'RecipeView', props: ['modelValue'], template: '<div/>' } } },
+        })
+        useUserPreferenceStore((wrapper.vm as any).$pinia).isAuthenticated = true
+        await flushPromises()
+        const shown = () => wrapper.findComponent({ name: 'RecipeView' }).props('modelValue')
+        expect(shown()).toEqual(first)
+
+        await wrapper.setProps({ id: '2' })
+        await flushPromises()
+
+        expect(apiMock.apiRecipeRetrieve.mock.calls).toStrictEqual([[{ id: '1' }], [{ id: '2' }]])
+        expect(shown()).toEqual(second)
+        expect(apiMock.apiViewLogCreate.mock.calls).toStrictEqual([[{ viewLog: { recipe: 1 } }], [{ viewLog: { recipe: 2 } }]])
+    })
+
+    it('shows an error state and reports the error when the server fails', async () => {
+        const failure = { response: { status: 500 } }
+        apiMock.apiRecipeRetrieve.mockRejectedValue(failure)
+        const wrapper = mountSignedIn('7')
+        const addError = vi.spyOn(useMessageStore((wrapper.vm as any).$pinia), 'addError')
+
+        await flushPromises()
+
+        const block = wrapper.get('[data-test="recipe-not-found"]')
+        expect(block.classes()).toContain('state-block--error')
+        expect(wrapper.find('.stub-recipe-view').exists()).toBe(false)
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+        expect(apiMock.apiViewLogCreate).not.toHaveBeenCalled()
     })
 })
