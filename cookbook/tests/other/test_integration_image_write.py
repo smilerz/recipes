@@ -82,3 +82,18 @@ def test_import_recipe_image_second_not_primary(space_1, u1_s1, recipe):
         images = RecipeImage.objects.filter(recipe=recipe)
         assert images.count() == 2
         assert images.filter(is_primary=True).count() == 1
+
+
+def test_import_recipe_image_with_an_unreadable_image_leaves_the_recipe_without_one(space_1, u1_s1, recipe):
+    request = type('R', (), {})()
+    request.space = space_1
+    request.user = auth.get_user(u1_s1)
+    integration = Integration.__new__(Integration)
+    integration.request = request
+
+    with scope(space=space_1):
+        integration.import_recipe_image(recipe, BytesIO(b'this is not an image'), filetype='.png')
+
+    with scopes_disabled():
+        assert Recipe.objects.filter(pk=recipe.pk).exists()
+        assert not RecipeImage.objects.filter(recipe=recipe).exists()
