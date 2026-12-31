@@ -1957,6 +1957,14 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
 
     to_date = serializers.DateTimeField(required=False)
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # a household shares its meal plan, not the private recipes behind it: the plan stays, the recipe (and what shows of it) does not
+        request = self.context.get('request')
+        if request is not None and instance.recipe_id is not None and not can_view_recipe(request.user, instance.recipe):
+            data.update({'recipe': None, 'recipe_name': ''})
+        return data
+
     @extend_schema_field(str)
     def get_note_markdown(self, obj):
         return markdown(obj.note)

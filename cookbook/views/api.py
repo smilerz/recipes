@@ -2233,7 +2233,8 @@ class MealPlanViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
         """For the planned dishes in the range: the foods each is missing, the sub-recipes each dish has, and the sub-recipes whose food is on hand
         (so there is nothing to prepare). Never cached: it follows the pantry as it is now."""
         from cookbook.helper.food_availability_helper import missing_food_rows, prepared_recipe_ids
-        plans = [plan for plan in self.get_queryset() if plan.recipe_id]
+        # a plan whose recipe the user may not see (a housemate's private one) says nothing about its foods
+        plans = [plan for plan in self.get_queryset() if plan.recipe_id and can_view_recipe(request.user, plan.recipe)]
         recipe_ids = {plan.recipe_id for plan in plans}
         household = request_household(request)
         missing = missing_food_rows(recipe_ids, household)
