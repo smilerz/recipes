@@ -1,12 +1,4 @@
 import type {
-    AccessToken,
-    AiProvider,
-    AutoMealPlan,
-    Automation,
-    ConnectorConfig,
-    CookLog,
-    CustomFilter,
-    ExportLog,
     Food,
     FoodInheritField,
     FoodSimple,
@@ -14,50 +6,27 @@ import type {
     GenericModelReference,
     Group,
     Household,
-    ImportLog,
     Ingredient,
-    InventoryEntry,
-    InventoryLocation,
-    InventoryLog,
     InviteLink,
     Keyword,
     KeywordLabel,
-    Localization,
     MealPlan,
     MealType,
-    NutritionInformation,
-    Property,
-    PropertyType,
     Recipe,
     RecipeBook,
     RecipeBookEntry,
-    RecipeFlat,
-    RecipeImport,
     RecipeOverview,
-    RecipeSimple,
-    SearchFields,
-    SearchPreference,
     ServerSettings,
-    ShareLink,
-    ShoppingList,
     ShoppingListEntry,
     ShoppingListRecipe,
     Space,
     Step,
-    Storage,
-    Supermarket,
     SupermarketCategory,
-    SupermarketCategoryRelation,
-    Sync,
-    SyncLog,
     Unit,
-    UnitConversion,
     User,
-    UserFile,
     UserFileView,
     UserPreference,
     UserSpace,
-    ViewLog,
 } from '@/openapi'
 
 export function makeUser(overrides: Partial<User> = {}): User {
@@ -139,98 +108,11 @@ export function makeKeyword(overrides: Partial<Keyword> = {}): Keyword {
     }
 }
 
-export function makePropertyType(overrides: Partial<PropertyType> = {}): PropertyType {
-    return {
-        id: 1,
-        name: 'Calories',
-        unit: 'kcal',
-        description: '',
-        order: 0,
-        ...overrides,
-    }
-}
-
-export function makeProperty(overrides: Partial<Property> = {}): Property {
-    return {
-        id: 1,
-        propertyAmount: 100,
-        propertyType: makePropertyType(),
-        ...overrides,
-    }
-}
-
-export function makeNutritionInformation(overrides: Partial<NutritionInformation> = {}): NutritionInformation {
-    return {
-        id: 1,
-        carbohydrates: 0,
-        fats: 0,
-        proteins: 0,
-        calories: 0,
-        source: '',
-        ...overrides,
-    }
-}
-
 export function makeFoodInheritField(overrides: Partial<FoodInheritField> = {}): FoodInheritField {
     return {
         id: 1,
         name: 'Supermarket Category',
         field: 'supermarket_category',
-        ...overrides,
-    }
-}
-
-export function makeLocalization(overrides: Partial<Localization> = {}): Localization {
-    return {
-        code: 'en',
-        language: 'English',
-        ...overrides,
-    }
-}
-
-export function makeSearchFields(overrides: Partial<SearchFields> = {}): SearchFields {
-    return {
-        id: 1,
-        name: 'Name',
-        field: 'name',
-        ...overrides,
-    }
-}
-
-export function makeShoppingList(overrides: Partial<ShoppingList> = {}): ShoppingList {
-    return {
-        id: 1,
-        name: 'Weekly',
-        description: '',
-        color: '',
-        ...overrides,
-    }
-}
-
-export function makeRecipeFlat(overrides: Partial<RecipeFlat> = {}): RecipeFlat {
-    return {
-        id: 1,
-        name: 'Test Recipe',
-        image: null,
-        imageCropData: null,
-        ...overrides,
-    }
-}
-
-export function makeRecipeSimple(overrides: Partial<RecipeSimple> = {}): RecipeSimple {
-    return {
-        id: 1,
-        name: 'Test Recipe',
-        url: '',
-        ...overrides,
-    }
-}
-
-export function makeShareLink(overrides: Partial<ShareLink> = {}): ShareLink {
-    return {
-        pk: 1,
-        share: 'abc123',
-        link: '/view/recipe/1/abc123',
         ...overrides,
     }
 }
@@ -252,20 +134,6 @@ export function makeUserFileView(overrides: Partial<UserFileView> = {}): UserFil
         preview: '/media/test_preview.jpg',
         fileSizeKb: 100,
         cropData: null,
-        createdBy: makeUser(),
-        createdAt: new Date('2026-01-01'),
-        ...overrides,
-    }
-}
-
-export function makeUserFile(overrides: Partial<UserFile> = {}): UserFile {
-    return {
-        id: 1,
-        name: 'test.jpg',
-        file: '/media/test.jpg',
-        fileDownload: '/media/test.jpg',
-        preview: '/media/test_preview.jpg',
-        fileSizeKb: 100,
         createdBy: makeUser(),
         createdAt: new Date('2026-01-01'),
         ...overrides,
@@ -480,18 +348,6 @@ export function makeMealPlan(overrides: Partial<MealPlan> = {}): MealPlan {
     }
 }
 
-export function makeAutoMealPlan(overrides: Partial<AutoMealPlan> = {}): AutoMealPlan {
-    return {
-        startDate: new Date('2026-03-22'),
-        endDate: new Date('2026-03-28'),
-        mealTypeId: 1,
-        keywords: [],
-        servings: 4,
-        shared: [],
-        ...overrides,
-    }
-}
-
 export function makeShoppingListRecipe(overrides: Partial<ShoppingListRecipe> = {}): ShoppingListRecipe {
     return {
         id: 1,
@@ -521,49 +377,6 @@ export function makeShoppingListEntry(overrides: Partial<ShoppingListEntry> = {}
         createdBy: makeUser(),
         createdAt: new Date('2026-01-01'),
         updatedAt: new Date('2026-01-01'),
-        ...overrides,
-    }
-}
-
-export function makeInventoryLocation(overrides: Partial<InventoryLocation> = {}): InventoryLocation {
-    return {
-        id: 1,
-        name: 'Fridge',
-        isFreezer: false,
-        household: makeHousehold(),
-        ...overrides,
-    }
-}
-
-export function makeInventoryEntry(overrides: Partial<InventoryEntry> = {}): InventoryEntry {
-    return {
-        id: 1,
-        inventoryLocation: makeInventoryLocation(),
-        subLocation: '',
-        code: '',
-        food: makeFood(),
-        unit: makeUnit(),
-        amount: 1,
-        expires: undefined,
-        openedAt: null,
-        note: '',
-        label: 'Test Food - 1 g',
-        createdAt: new Date('2026-01-01'),
-        createdBy: 1,
-        ...overrides,
-    }
-}
-
-export function makeInventoryLog(overrides: Partial<InventoryLog> = {}): InventoryLog {
-    return {
-        id: 1,
-        entry: makeInventoryEntry(),
-        oldAmount: 0,
-        newAmount: 1,
-        oldInventoryLocation: makeInventoryLocation(),
-        newInventoryLocation: makeInventoryLocation(),
-        note: '',
-        createdAt: new Date('2026-01-01'),
         ...overrides,
     }
 }
@@ -623,20 +436,6 @@ export function makeSpace(overrides: Partial<Space> = {}): Space {
     }
 }
 
-export function makeSearchPreference(overrides: Partial<SearchPreference> = {}): SearchPreference {
-    return {
-        user: makeUser(),
-        lookup: true,
-        unaccent: [],
-        icontains: [],
-        istartswith: [],
-        trigram: [],
-        fulltext: [],
-        trigramThreshold: 0.1,
-        ...overrides,
-    }
-}
-
 export function makeUserPreference(overrides: Partial<UserPreference> = {}): UserPreference {
     return {
         user: makeUser(),
@@ -657,216 +456,6 @@ export function makeUserPreference(overrides: Partial<UserPreference> = {}): Use
         shoppingRecentDays: 7,
         csvDelim: ',',
         csvPrefix: '',
-        ...overrides,
-    }
-}
-
-export function makeCookLog(overrides: Partial<CookLog> = {}): CookLog {
-    return {
-        id: 1,
-        recipe: 1,
-        recipeName: 'Test Recipe',
-        servings: 4,
-        rating: undefined,
-        comment: '',
-        createdBy: makeUser(),
-        createdAt: new Date('2026-01-01'),
-        updatedAt: new Date('2026-01-01'),
-        ...overrides,
-    }
-}
-
-export function makeViewLog(overrides: Partial<ViewLog> = {}): ViewLog {
-    return {
-        id: 1,
-        recipe: 1,
-        recipeName: 'Test Recipe',
-        createdBy: 1,
-        createdAt: new Date('2026-01-01'),
-        ...overrides,
-    }
-}
-
-export function makeCustomFilter(overrides: Partial<CustomFilter> = {}): CustomFilter {
-    return {
-        id: 1,
-        name: 'Test Filter',
-        search: 'test',
-        shared: [],
-        createdBy: makeUser(),
-        ...overrides,
-    }
-}
-
-export function makeAccessToken(overrides: Partial<AccessToken> = {}): AccessToken {
-    return {
-        id: 1,
-        token: 'test-token-abc123',
-        expires: new Date('2027-01-01'),
-        scope: 'read write',
-        created: new Date('2026-01-01'),
-        updated: new Date('2026-01-01'),
-        ...overrides,
-    }
-}
-
-export function makeAiProvider(overrides: Partial<AiProvider> = {}): AiProvider {
-    return {
-        id: 1,
-        name: 'Test Provider',
-        description: '',
-        apiKey: '',
-        modelName: 'gpt-4',
-        url: '',
-        logCreditCost: false,
-        space: 1,
-        createdAt: new Date('2026-01-01'),
-        updatedAt: new Date('2026-01-01'),
-        ...overrides,
-    }
-}
-
-export function makeAutomation(overrides: Partial<Automation> = {}): Automation {
-    return {
-        id: 1,
-        type: 'FOOD_ALIAS' as any,
-        name: 'Test Automation',
-        description: '',
-        param1: '',
-        param2: '',
-        param3: '',
-        order: 0,
-        disabled: false,
-        createdBy: 1,
-        ...overrides,
-    }
-}
-
-export function makeConnectorConfig(overrides: Partial<ConnectorConfig> = {}): ConnectorConfig {
-    return {
-        id: 1,
-        name: 'Test Connector',
-        url: '',
-        token: '',
-        todoEntity: '',
-        enabled: true,
-        onShoppingListEntryCreatedEnabled: false,
-        onShoppingListEntryUpdatedEnabled: false,
-        onShoppingListEntryDeletedEnabled: false,
-        supportsDescriptionField: false,
-        createdBy: 1,
-        ...overrides,
-    }
-}
-
-export function makeStorage(overrides: Partial<Storage> = {}): Storage {
-    return {
-        id: 1,
-        name: 'Test Storage',
-        username: '',
-        password: '',
-        token: '',
-        url: '',
-        path: '',
-        createdBy: 1,
-        ...overrides,
-    }
-}
-
-export function makeSync(overrides: Partial<Sync> = {}): Sync {
-    return {
-        id: 1,
-        storage: makeStorage(),
-        path: '/',
-        active: true,
-        lastChecked: undefined,
-        createdAt: new Date('2026-01-01'),
-        updatedAt: new Date('2026-01-01'),
-        ...overrides,
-    }
-}
-
-export function makeSyncLog(overrides: Partial<SyncLog> = {}): SyncLog {
-    return {
-        id: 1,
-        sync: makeSync(),
-        status: 'success',
-        msg: '',
-        createdAt: new Date('2026-01-01'),
-        ...overrides,
-    }
-}
-
-export function makeSupermarket(overrides: Partial<Supermarket> = {}): Supermarket {
-    return {
-        id: 1,
-        name: 'Test Supermarket',
-        categoryToSupermarket: [],
-        ...overrides,
-    }
-}
-
-export function makeSupermarketCategoryRelation(overrides: Partial<SupermarketCategoryRelation> = {}): SupermarketCategoryRelation {
-    return {
-        id: 1,
-        category: makeSupermarketCategory(),
-        supermarket: 1,
-        order: 0,
-        ...overrides,
-    }
-}
-
-export function makeUnitConversion(overrides: Partial<UnitConversion> = {}): UnitConversion {
-    return {
-        id: 1,
-        name: 'g to kg',
-        baseAmount: 1000,
-        baseUnit: makeUnit({ name: 'g' }),
-        convertedAmount: 1,
-        convertedUnit: makeUnit({ id: 2, name: 'kg' }),
-        food: undefined,
-        openDataSlug: '',
-        ...overrides,
-    }
-}
-
-export function makeExportLog(overrides: Partial<ExportLog> = {}): ExportLog {
-    return {
-        id: 1,
-        type: 'default',
-        msg: '',
-        running: false,
-        totalRecipes: 0,
-        exportedRecipes: 0,
-        cacheDuration: 0,
-        possiblyNotExpired: false,
-        createdBy: 1,
-        createdAt: new Date('2026-01-01'),
-        ...overrides,
-    }
-}
-
-export function makeImportLog(overrides: Partial<ImportLog> = {}): ImportLog {
-    return {
-        id: 1,
-        type: 'default',
-        msg: '',
-        running: false,
-        keyword: makeKeyword(),
-        totalRecipes: 0,
-        importedRecipes: 0,
-        createdBy: 1,
-        createdAt: new Date('2026-01-01'),
-        ...overrides,
-    }
-}
-
-export function makeRecipeImport(overrides: Partial<RecipeImport> = {}): RecipeImport {
-    return {
-        id: 1,
-        name: 'Imported Recipe',
-        storage: makeStorage(),
-        createdAt: new Date('2026-01-01'),
         ...overrides,
     }
 }

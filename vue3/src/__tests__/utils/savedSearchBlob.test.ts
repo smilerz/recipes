@@ -32,6 +32,9 @@ describe('recognizedSearchKeys', () => {
             'unrated_only', 'rating_gte', 'rating_lte']) {
             expect(keys.has(k), `missing ${k}`).toBe(true)
         }
+        // nothing else: a key wrongly counted as known is dropped from a saved search on the next save
+        expect([...keys].sort()).toEqual(['query', 'version', 'sort_order', 'unrated_only', 'rating_gte', 'rating_lte', 'keywords', 'servings', 'servings_gte',
+            'servings_lte', 'cookedon', 'cookedon_gte', 'cookedon_lte', 'ratingGte', 'unrated', 'hasPhoto'].sort())
     })
 
     it('recognizes real derived keys from RECIPE_FILTER_DEFS (servings_gte, rating_gte alias)', () => {
@@ -129,5 +132,40 @@ describe('adversarial round-trip', () => {
         const a = JSON.stringify(buildSearchBlob({...base, ordering: 'name'}))
         const b = JSON.stringify(buildSearchBlob({...base, ordering: '-name'}))
         expect(a).not.toBe(b)
+    })
+})
+
+describe('the filter types of a saved search', () => {
+    const build = (state: Record<string, string>) => buildSearchBlob({defs: DEFS, query: '', ordering: '', includeSort: false, getFilter: mockGetFilter(state)})
+    const applied = (blob: Record<string, unknown>) => parseSearchBlob({defs: DEFS, blob}).applies
+
+    it('saves a date range as two dates, or one when a side is open', () => {
+        expect(build({cookedon: '2026-01-02~2026-03-04'})).toEqual({cookedon_gte: '2026-01-02', cookedon_lte: '2026-03-04', version: '2'})
+        expect(build({cookedon: '~2026-03-04'})).toEqual({cookedon_lte: '2026-03-04', version: '2'})
+    })
+
+    it('loads a date range, with null for the open side', () => {
+        expect(applied({cookedon_gte: '2026-01-02'})).toEqual([{key: 'cookedon', value: {gte: '2026-01-02', lte: null}}])
+    })
+
+    it('saves and loads a rating', () => {
+        expect(build({ratingGte: '0'})).toEqual({ratingGte: 0, version: '2'})
+        expect(applied({ratingGte: 0})).toEqual([{key: 'ratingGte', value: '0'}])
+    })
+
+    it('saves a switch or a yes/no filter as a boolean, for no as well as yes', () => {
+        expect(build({unrated: '1', hasPhoto: '0'})).toEqual({unrated: true, hasPhoto: false, version: '2'})
+    })
+
+    it.each([[true, '1'], ['true', '1'], [1, '1'], ['1', '1'], [false, '0'], ['false', '0'], [0, '0'], ['0', '0']])('loads a yes/no filter saved as %j as %s', (saved, value) => {
+        expect(applied({hasPhoto: saved})).toEqual([{key: 'hasPhoto', value}])
+    })
+
+    it('loads nothing for a yes/no filter saved as something else', () => {
+        expect(applied({hasPhoto: 'maybe'})).toEqual([])
+    })
+
+    it('loads the old names of the unrated switch and the upper rating', () => {
+        expect(applied({unrated_only: true, rating_lte: 4})).toEqual([{key: 'unrated', value: '1'}, {key: 'ratingLte', value: '4'}])
     })
 })

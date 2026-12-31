@@ -164,6 +164,105 @@ const EXCEPTIONS: Record<string, Record<string, string>> = {
     },
 }
 
+/**
+ * A violation of each rule and how often the rule counts it, and the nearest text that keeps the convention: a rule whose pattern stops
+ * matching would otherwise pass for ever. `path` is a file the rule has to look at, `ignored` one it leaves alone.
+ */
+const tpl = (body: string) => `<template>${body}</template>`
+const style = (body: string) => `<style scoped>${body}</style>`
+type Fixture = {bad: string, found: number, good: string, path?: string, ignored?: string}
+const FIXTURES: Record<string, Fixture> = {
+    'a Vuetify 3 typography class': {
+        bad: tpl('<p class="text-h1 text-h6 text-subtitle-2 text-body-1 text-caption text-overline"></p>'), found: 6,
+        good: tpl('<p class="text-body-large text-title-large my-text-h1 text-h7"></p>'),
+    },
+    'the table\'s own footer or items-per-page options': {
+        bad: tpl('<v-data-table-footer></v-data-table-footer><v-data-table :items-per-page-options="o"></v-data-table>'), found: 3,
+        good: tpl('<pagination-bar :items-per-page="n"></pagination-bar>'),
+    },
+    'a hex colour': {
+        bad: tpl('<v-icon color="#ff0000"></v-icon>') + style('a { color: #abc; }'), found: 2,
+        good: tpl('<v-color-picker :swatches="[[\'#ff0000\']]"></v-color-picker><a href="#top">#123</a>') + '<script>const c = \'#ff0000\'</script>',
+    },
+    'an rgb() or rgba() colour': {
+        bad: tpl('<div style="color: rgb(1, 2, 3)"></div>') + style('a { color: rgba( 0,0,0,.5); }'), found: 2,
+        good: style('a { color: rgba(var(--v-theme-primary), .5); }'),
+    },
+    'an ad-hoc font-size': {
+        bad: tpl('<span style="font-size: 9px"></span>') + style('a { font-size: 12px; }'), found: 2,
+        good: style('a { font-size: inherit; } b { font-size:unset; }') + tpl('<span class="text-body-large"></span>'),
+    },
+    'window.confirm': {bad: '<script>if (window.confirm(\'x\')) go()</script>', found: 1, good: '<script>confirm()</script>'},
+    'a Cancel button in a dialog shell': {
+        bad: tpl('<dialog-shell><v-btn>{{ t(\'Cancel\') }}</v-btn><v-btn>{{ $t(\'Cancel\') }}</v-btn></dialog-shell>'), found: 2,
+        good: tpl('<v-dialog><v-btn>{{ $t(\'Cancel\') }}</v-btn></v-dialog>'),
+    },
+    'a field with its own style': {
+        bad: tpl('<v-text-field variant="outlined"></v-text-field><v-select :flat="x"></v-select><model-select bg-color="red"></model-select><v-number-input :disabled="a > 1" flat></v-number-input>'), found: 4,
+        good: tpl('<v-btn variant="tonal"></v-btn><v-text-field data-variant="x" hide-details></v-text-field><!-- <v-select variant="plain"> -->'),
+    },
+    'a page head inside the page column': {
+        bad: tpl('<v-container><page-header></page-header></v-container>'), found: 1,
+        good: tpl('<page-header></page-header><v-container></v-container>'),
+    },
+    'an editor that wraps its own form': {
+        bad: tpl('<v-card-text>\n    <v-form></v-form></v-card-text>'), found: 1,
+        good: tpl('<v-card-text><v-text-field></v-text-field></v-card-text>'),
+        path: 'components/model_editors/FoodEditor.vue', ignored: 'components/model_editors/ModelEditorBase.vue',
+    },
+    'a tab strip written by hand': {
+        bad: tpl('<v-tabs v-model="tab"></v-tabs>'), found: 1,
+        good: tpl('<tab-strip><v-tabs-window></v-tabs-window></tab-strip>'),
+        path: 'pages/SearchPage.vue', ignored: 'components/common/TabStrip.vue',
+    },
+    'a page container with a width of its own': {
+        bad: tpl('<v-container fluid></v-container><v-container max-width="1"></v-container><v-container style="width: 1px"></v-container>'), found: 3,
+        good: tpl('<v-container class="pa-0"></v-container>'),
+        path: 'pages/SearchPage.vue', ignored: 'components/common/TabStrip.vue',
+    },
+    'a settings section with a Save button of its own': {
+        bad: tpl('<v-btn>{{ $t(\'Save\') }}</v-btn>'), found: 1,
+        good: tpl('<settings-save-bar @save="save"></settings-save-bar>'),
+        path: 'components/settings/ExportDataSettings.vue', ignored: 'components/settings/SettingsSaveBar.vue',
+    },
+    'a menu item that deletes and is not red': {
+        bad: tpl('<v-list-item prepend-icon="$delete" @click="a > b"></v-list-item>'), found: 1,
+        good: tpl('<v-list-item prepend-icon="$delete" class="text-error"></v-list-item><v-list-item prepend-icon="$delete" color="error"></v-list-item><v-list-item prepend-icon="$edit"></v-list-item>'),
+    },
+    'a class of a colour name that is gone': {
+        bad: tpl('<p class="text-save bg-create border-edit text-delete bg-cancel"></p>'), found: 5,
+        good: tpl('<p class="text-error bg-success text-edited"></p>'),
+    },
+    'an icon-only button without a name': {
+        bad: tpl('<v-btn icon="$edit"></v-btn><v-btn :icon="x" :disabled="a > 1" aria-label="y"></v-btn>'), found: 2,
+        good: tpl('<v-btn icon="$edit" title="Edit"></v-btn><v-btn :icon="x" :title="y"></v-btn><v-btn prepend-icon="$edit">Edit</v-btn>'),
+    },
+    'a loading spinner written by hand in a block': {
+        bad: tpl('<div class="text-center"><v-progress-circular></v-progress-circular></div><v-row class="justify-center"> <v-progress-circular/></v-row>'), found: 2,
+        good: tpl('<v-btn><v-progress-circular></v-progress-circular></v-btn>'),
+    },
+    'a raw v-pagination': {bad: tpl('<v-pagination :length="3"></v-pagination>'), found: 1, good: tpl('<pagination-bar></pagination-bar>')},
+}
+
+describe('each convention rule', () => {
+    it('has a fixture, and no fixture or exception is under a name no rule has', () => {
+        const names = STRICT.map(rule => rule.name)
+        expect(Object.keys(FIXTURES).sort()).toEqual([...names].sort())
+        expect(Object.keys(EXCEPTIONS).filter(name => !names.includes(name))).toEqual([])
+    })
+
+    it.each(STRICT.map(rule => [rule.name, rule] as const))('fires on %s, and not on text that keeps it', (name, rule) => {
+        const {bad, found, good, path, ignored} = FIXTURES[name]!
+        expect(rule.count(bad)).toBe(found)
+        expect(rule.count(good)).toBe(0)
+        expect(rule.files === undefined, 'a rule limited to some files says which in its fixture').toBe(path === undefined)
+        if (!rule.files) return
+        expect(rule.files.test(path!)).toBe(true)
+        expect(rule.files.test(ignored!)).toBe(false)
+        expect(Object.keys(sources).map(relative)).toContain(path)
+    })
+})
+
 describe('strict conventions', () => {
     for (const rule of STRICT) {
         it(`${rule.name}: none allowed`, () => {

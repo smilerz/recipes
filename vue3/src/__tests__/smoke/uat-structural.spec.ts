@@ -1,4 +1,5 @@
-import { test, expect } from './fixtures'
+import { test, expect, api } from './fixtures'
+import { keep } from './restore'
 
 /**
  * UAT: Structural / visual tests (Pass B overflow, Pass C components).
@@ -158,11 +159,19 @@ test.describe('Pass C — RecipeContextMenu', () => {
 test.describe('Pass C — ModelEditorBase Save & Close', () => {
     test.use({ viewport: { width: 1366, height: 768 } })
 
+    let restore: (() => Promise<void>) | undefined
+
+    test.afterEach(async () => {
+        await restore?.()
+        restore = undefined
+    })
+
     test('Save & Close fires PATCH before navigating away from food editor', async ({ authedPage }) => {
         const page = authedPage
 
         await page.goto('/edit/Food/61')
         await page.waitForSelector('main input[type=text]', { timeout: 10_000 })
+        restore = await keep((path, opts) => api(page, path, opts), '/api/food/61/', ['name'])
 
         // Make a trivial change
         const nameInput = page.locator('main input[type=text]').first()
@@ -179,23 +188,5 @@ test.describe('Pass C — ModelEditorBase Save & Close', () => {
 
         // PATCH should have fired
         expect(patchReq, 'Save & Close must send PATCH before navigating').not.toBeNull()
-
-        // Restore
-        if (patchReq) {
-            // Navigate completed; restore via API
-            await page.evaluate(async () => {
-                const csrf = document.cookie
-                    .split(';')
-                    .map((c) => c.trim())
-                    .find((c) => c.startsWith('csrftoken='))
-                    ?.split('=')[1]
-                await fetch('/api/food/61/', {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf ?? '' },
-                    body: JSON.stringify({ name: '7-Up' }),
-                    credentials: 'include',
-                })
-            })
-        }
     })
 })

@@ -50,3 +50,19 @@ describe('peekGap', () => {
         expect(peekGap(items(100, 100), 100)).toBe(0)
     })
 })
+
+describe('peekGap with nothing to widen', () => {
+    it('adds nothing to an empty row', () => {
+        expect(peekGap([], 300)).toBe(0)
+    })
+
+    // every item but the first starts too near the edge to be pushed past it
+    it('adds nothing when only the first item starts well inside the edge', () => {
+        expect(peekGap(items(20, 100), 30)).toBe(0)
+    })
+
+    // the last item well inside the edge ends at 300: three gaps before it make up the 16px it has to reach past
+    it('shares what the last item inside is short by among the gaps before it', () => {
+        expect(peekGap(items(100, 100, 50, 50, 100), 300)).toBeCloseTo(16 / 3)
+    })
+})

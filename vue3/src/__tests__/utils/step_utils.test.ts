@@ -39,6 +39,13 @@ describe('step_utils', () => {
             expect(steps[1].ingredients).toEqual([])
         })
 
+        it('keeps a step that has ingredients and no instruction', () => {
+            const salt = {food: 'salt'}
+            const steps: TestStep[] = [{instruction: 'one', ingredients: []}, {instruction: '', ingredients: [salt]}]
+            splitAllSteps(steps, '\n')
+            expect(steps.map(s => [s.instruction, s.ingredients])).toEqual([['one', []], ['', [salt]]])
+        })
+
         it('drops parts that are only whitespace', () => {
             const steps: TestStep[] = [{instruction: 'one\n\n  \ntwo', ingredients: []}]
             splitAllSteps(steps, '\n')

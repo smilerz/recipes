@@ -52,7 +52,10 @@ describe('icon vocabulary', () => {
     })
 
     it.each(Object.keys(EXCEPTIONS))('%s is still excused for a reason', path => {
-        expect(files.find(([p]) => p === path), `${path} does not exist: remove it from EXCEPTIONS`).toBeDefined()
+        const file = files.find(([p]) => p === path)
+        expect(file, `${path} does not exist: remove it from EXCEPTIONS`).toBeDefined()
+        const glyphs = [...Object.values(ALIASED), /\$add(?![\w-])/]
+        expect(glyphs.filter(glyph => file![1].match(glyph)).length, `${path} no longer has a glyph to excuse: remove it from EXCEPTIONS`).toBeGreaterThan(0)
         expect(EXCEPTIONS[path].length, `${path} is excused without a reason`).toBeGreaterThan(15)
     })
 })
