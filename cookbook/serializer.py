@@ -2020,7 +2020,25 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
 
         return super().create(validated_data)
 
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        start = attrs.get('from_date', getattr(self.instance, 'from_date', None))
+        end = attrs.get('to_date', getattr(self.instance, 'to_date', None))
+        if start is not None and end is not None and end < start:
+            raise serializers.ValidationError({'to_date': 'to_date cannot be before from_date'})
+        return attrs
+
     def update(self, obj, validated_data):
+        # a date without a time gets the default time on a change as it does on create
+        meal_type_obj = obj.meal_type
+        meal_type_data = self.context['request'].data.get('meal_type')
+        meal_type_id = meal_type_data.get('id') if isinstance(meal_type_data, dict) else meal_type_data
+        if meal_type_id:
+            meal_type_obj = MealType.objects.filter(pk=meal_type_id, space=self.context['request'].space).first() or meal_type_obj
+        for field in ('from_date', 'to_date'):
+            if validated_data.get(field) is not None:
+                validated_data[field] = self._apply_default_time(validated_data[field], meal_type_obj)
+
         if 'servings' in validated_data and (sr := ShoppingListRecipe.objects.filter(mealplan=obj.id).first()):
             SLR = RecipeShoppingEditor(user=obj.created_by, space=obj.space, id=sr.id)
             SLR.edit(mealplan=obj, servings=validated_data['servings'])
