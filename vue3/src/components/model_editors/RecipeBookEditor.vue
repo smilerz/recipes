@@ -89,7 +89,7 @@ const selectedRecipe = ref({} as Recipe)
 
 const tablePage = ref(1)
 const itemCount = ref(0)
-// counts the pages asked for, to tell whether the one on screen has been replaced
+// goes up when a page is asked for and again when it arrives, to tell whether the one on screen has been replaced
 let pagesRead = 0
 const pageSize = usePageSize('RecipeBook')
 
@@ -220,6 +220,7 @@ function loadRecipeBookEntries(options: VDataTableUpdateOptions) {
 
     pagesRead++
     api.apiRecipeBookEntryList({page: options.page, pageSize: options.itemsPerPage ?? pageSize.value, book: editingObj.value.id, makenowBadge: false}).then((r: any) => {
+        pagesRead++
         recipeBookEntries.value = r.results
         itemCount.value = r.count
     }).catch((err: any) => {
