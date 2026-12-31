@@ -509,6 +509,10 @@ describe('IngredientsTable marks, notes and menu', () => {
 
         expect(w.text()).toContain('finely minced')
         expect(ingredient.checked).toBe(false)
+
+        await w.findAll('tbody span').find(s => s.text().startsWith('—'))!.trigger('click')
+
+        expect(w.text()).not.toContain('finely minced')
     })
 
     it.each(layouts)('opens and closes the note bubble on a click, without ticking the line off (%s)', async (_layout, mobile) => {
