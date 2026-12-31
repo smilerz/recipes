@@ -106,7 +106,7 @@ const loading = ref(false)
 const saving = ref(false)
 const rows = ref<Row[]>([])
 const locations = ref<InventoryLocation[]>([])
-const {days, options, since} = useLookbackPeriod('stockUp')
+const {days, options, since, changePeriod} = useLookbackPeriod('stockUp')
 const PAGE_SIZE = 50
 const olderCount = ref(0) // completed entries inside the period that did not fit on the page
 const confirmDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
@@ -182,14 +182,13 @@ async function open() {
     await load()
 }
 
-async function onPeriodChange(newDays: number) {
-    if (newDays === days.value) return
-    if (!loading.value && editsSnapshot() !== loadedSnapshot.value) {
-        const discard = await confirmDialog.value!.open({title: t('LookBackChangeTitle'), message: t('LookBackChangeMessage'), confirmLabel: t('LookBackChangeConfirm')})
-        if (!discard) return
-    }
-    days.value = newDays
-    await load()
+function onPeriodChange(newDays: number) {
+    return changePeriod(newDays, {
+        t,
+        hasEdits: () => !loading.value && editsSnapshot() !== loadedSnapshot.value,
+        confirm: question => confirmDialog.value!.open(question),
+        reload: load,
+    })
 }
 
 async function load() {

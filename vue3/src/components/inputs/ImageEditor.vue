@@ -66,7 +66,7 @@ import type CropperType from "cropperjs"
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore"
 import {useI18n} from "vue-i18n"
 import CropImage from "@/components/display/CropImage.vue"
-import {snapCropEdges} from "@/utils/image_crop"
+import {centredSquare, constrainCropSelection, cropFromSelection, type CropSelection, type ImageBounds, initialCropSelection} from "@/utils/image_crop"
 import type {CropData} from "@/openapi"
 
 const previewContexts = [
@@ -151,35 +151,9 @@ async function onImageLoad() {
         selection.aspectRatio = 1
         fitToFrame.value = !!props.existingCropData?.['fit']
 
-        const crop = props.existingCropData
-        const cropX = crop?.x ?? 0
-        const cropY = crop?.y ?? 0
-        const cropW = crop?.width ?? 0
-        const cropH = crop?.height ?? 0
-        const isValidCrop = crop && cropW > 10 && cropH > 10
-
-        if (isValidCrop) {
-            // Use image bounds (not canvas) since crop data is stored as image percentages
-            const imgBounds = getImageBounds()
-            if (imgBounds && imgBounds.w > 0 && imgBounds.h > 0) {
-                const rawX = imgBounds.x + (cropX / 100) * imgBounds.w
-                const rawY = imgBounds.y + (cropY / 100) * imgBounds.h
-                const rawW = (cropW / 100) * imgBounds.w
-                const rawH = (cropH / 100) * imgBounds.h
-                // Enforce square: use smaller dimension, center within original crop
-                const size = Math.min(rawW, rawH)
-                const sx = rawX + (rawW - size) / 2
-                const sy = rawY + (rawH - size) / 2
-                selection.$change(sx, sy, size, size)
-            }
-        } else {
-            const imgBounds = getImageBounds()
-            if (imgBounds && imgBounds.w > 0 && imgBounds.h > 0) {
-                const size = Math.min(imgBounds.w, imgBounds.h)
-                const cx = imgBounds.x + (imgBounds.w - size) / 2
-                const cy = imgBounds.y + (imgBounds.h - size) / 2
-                selection.$change(cx, cy, size, size)
-            }
+        const imgBounds = getImageBounds()
+        if (imgBounds && imgBounds.w > 0 && imgBounds.h > 0) {
+            select(selection, initialCropSelection(props.existingCropData, imgBounds))
         }
 
         updateLivePreview()
@@ -187,13 +161,7 @@ async function onImageLoad() {
     })
 }
 
-/**
- * Poll the selection position via rAF. Cropperjs v2 dispatches change events
- * on the canvas element (not the selection), and the event detail doesn't
- * reliably bubble to Vue event listeners. Polling is cheap (~0.1ms per frame)
- * and guarantees the preview always reflects the current selection.
- */
-function getImageBounds(): {x: number, y: number, w: number, h: number} | null {
+function getImageBounds(): ImageBounds | null {
     const canvas = cropperInstance.value?.getCropperCanvas()
     const cropperImage = cropperInstance.value?.getCropperImage()
     if (!canvas || !cropperImage) return null
@@ -207,64 +175,26 @@ function getImageBounds(): {x: number, y: number, w: number, h: number} | null {
     }
 }
 
+function select(selection: {$change: (x: number, y: number, width: number, height: number) => unknown}, to: CropSelection) {
+    selection.$change(to.x, to.y, to.width, to.height)
+}
+
+/**
+ * Poll the selection position via rAF. Cropperjs v2 dispatches change events
+ * on the canvas element (not the selection), and the event detail doesn't
+ * reliably bubble to Vue event listeners. Polling is cheap (~0.1ms per frame)
+ * and guarantees the preview always reflects the current selection.
+ */
 function startSelectionObserver() {
     function tick() {
         const selection = cropperInstance.value?.getCropperSelection()
         if (!selection) return
 
-        // Constrain selection per item 10: square (already enforced by
-        // cropperjs aspectRatio=1) up to size = max(image.w, image.h).
-        // The selection may extend off the image on the SHORTER axis (so
-        // the saved crop has padding bars on that axis when displayed),
-        // but the LONGER axis must keep at least the image visible —
-        // never both axes overflowing simultaneously.
+        // cropperjs only keeps the selection square; the rest of the limits are ours
         const bounds = getImageBounds()
         if (bounds && bounds.w > 0 && bounds.h > 0) {
-            let {x, y, width, height} = selection
-            let changed = false
-            const maxSize = Math.max(bounds.w, bounds.h)
-            const minSize = Math.min(bounds.w, bounds.h)
-
-            // Floor at sane minimum
-            if (width < 10) { width = 10; changed = true }
-            if (height < 10) { height = 10; changed = true }
-
-            // Cap size at max(W, H) — selecting beyond that would
-            // overflow BOTH axes, which the spec forbids.
-            if (width > maxSize) { width = maxSize; changed = true }
-            if (height > maxSize) { height = maxSize; changed = true }
-
-            // Re-enforce square AFTER size cap
-            if (Math.abs(width - height) > 1) {
-                const squareSize = Math.min(width, height)
-                if (squareSize < width) x += (width - squareSize) / 2
-                if (squareSize < height) y += (height - squareSize) / 2
-                width = squareSize
-                height = squareSize
-                changed = true
-            }
-
-            // Position constraint: selection is allowed to extend off
-            // the image on the SHORTER axis (when width > minSize the
-            // square overflows that axis intentionally) but must keep
-            // image visible on the LONGER axis. For each axis: when
-            // selection ≤ image dim, clamp position so selection stays
-            // inside; when selection > image dim, leave position free
-            // (overflow rendered as padding bars by cropPreviewStyle).
-            const maxX = bounds.x + bounds.w
-            const maxY = bounds.y + bounds.h
-            if (width <= bounds.w) {
-                if (x < bounds.x) { x = bounds.x; changed = true }
-                if (x + width > maxX) { x = maxX - width; changed = true }
-            }
-            if (height <= bounds.h) {
-                if (y < bounds.y) { y = bounds.y; changed = true }
-                if (y + height > maxY) { y = maxY - height; changed = true }
-            }
-
-            if (changed) {
-                selection.$change(x, y, width, height)
-            }
+            const constrained = constrainCropSelection(selection, bounds)
+            if (constrained) select(selection, constrained)
         }
 
         const key = `${selection.x},${selection.y},${selection.width},${selection.height}`
@@ -304,10 +234,7 @@ function resetZoom() {
         requestAnimationFrame(() => {
             const imgBounds = getImageBounds()
             if (imgBounds && imgBounds.w > 0 && imgBounds.h > 0) {
-                const size = Math.min(imgBounds.w, imgBounds.h)
-                const cx = imgBounds.x + (imgBounds.w - size) / 2
-                const cy = imgBounds.y + (imgBounds.h - size) / 2
-                selection.$change(cx, cy, size, size)
+                select(selection, centredSquare(imgBounds))
             }
         })
     }
@@ -356,21 +283,7 @@ function extractCropData(): CropData | null {
     const bounds = getImageBounds()
     if (!bounds || bounds.w <= 0 || bounds.h <= 0) return null
 
-    // No clamp on x/y/width/height — item 10 allows the saved crop to
-    // exceed image bounds in one axis (negative x or y, or width/height
-    // > 100) so the rendered output has padding bars on that axis. The
-    // editor's startSelectionObserver enforces the "one axis only" rule
-    // at the source; clamping here would silently drop legitimate
-    // overflow values back to image bounds.
-    const round = (v: number) => Math.round(v * 100) / 100
-    // Per-edge magnetic snap: an imprecise drag to -1% reads as a clean 0, while a deliberate large
-    // overshoot (square crop of a wide image) is left alone (item 10 overflow preserved).
-    const snapped = snapCropEdges({
-        x: round(((selection.x - bounds.x) / bounds.w) * 100),
-        y: round(((selection.y - bounds.y) / bounds.h) * 100),
-        width: round((selection.width / bounds.w) * 100),
-        height: round((selection.height / bounds.h) * 100),
-    })
+    const snapped = cropFromSelection(selection, bounds)
     return {
         ...snapped,
         ...(fitToFrame.value ? {fit: true} : {}),

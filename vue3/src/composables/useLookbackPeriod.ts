@@ -1,4 +1,5 @@
 import {computed} from 'vue'
+import type {TranslateFunc} from '@/composables/modellist/types'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 
 export const LOOKBACK_PERIODS = [7, 30, 90]
@@ -36,5 +37,24 @@ export function useLookbackPeriod(scope: LookbackScope) {
         return new Date(now.getTime() - days.value * MS_PER_DAY)
     }
 
-    return {days, options, since}
+    /**
+     * Take another period and reload over it, asking first when that would throw away what was changed in the list.
+     * Picking the period already chosen does nothing.
+     */
+    async function changePeriod(newDays: number, list: {
+        t: TranslateFunc,
+        hasEdits: () => boolean,
+        confirm: (question: {title: string, message: string, confirmLabel: string}) => Promise<unknown>,
+        reload: () => Promise<void>,
+    }) {
+        if (newDays === days.value) return
+        if (list.hasEdits()) {
+            const discard = await list.confirm({title: list.t('LookBackChangeTitle'), message: list.t('LookBackChangeMessage'), confirmLabel: list.t('LookBackChangeConfirm')})
+            if (!discard) return
+        }
+        days.value = newDays
+        await list.reload()
+    }
+
+    return {days, options, since, changePeriod}
 }

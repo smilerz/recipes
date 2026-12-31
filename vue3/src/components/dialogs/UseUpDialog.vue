@@ -142,7 +142,7 @@ const restExcludedFoodIds = ref<number[]>([])
 const restPage = ref(1)
 const restCount = ref(0)
 const restPageSize = usePageSize('useUp')
-const {days, options, since} = useLookbackPeriod('useUp')
+const {days, options, since, changePeriod} = useLookbackPeriod('useUp')
 const confirmDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
 
 function rowChanged(row: Row): boolean {
@@ -222,11 +222,7 @@ function toggleConsumed(row: Row) {
  */
 async function open(opts?: {foodIds?: number[], title?: string}) {
     showDialog.value = true
-    loading.value = true
-    rows.value = []
-    resetRest()
-    showAll.value = false
-    skipShopping.value.clear()
+    startOver()
     scoped.value = opts?.foodIds != null
     title.value = opts?.title ?? t('UseUp')
     const api = new ApiApi()
@@ -303,18 +299,17 @@ async function loadRestPage(page: number) {
     }
 }
 
-async function onPeriodChange(newDays: number) {
-    if (newDays === days.value) return
-    if (!loading.value && changedCount.value > 0) {
-        const discard = await confirmDialog.value!.open({title: t('LookBackChangeTitle'), message: t('LookBackChangeMessage'), confirmLabel: t('LookBackChangeConfirm')})
-        if (!discard) return
-    }
-    days.value = newDays
+/** An empty, loading list with nothing expanded or switched off: what a new open and a new period start from. */
+function startOver() {
     loading.value = true
     rows.value = []
     resetRest()
     showAll.value = false
     skipShopping.value.clear()
+}
+
+async function reloadPantry() {
+    startOver()
     try {
         await loadPantry(new ApiApi())
     } catch (err) {
@@ -322,6 +317,15 @@ async function onPeriodChange(newDays: number) {
     } finally {
         loading.value = false
     }
+}
+
+function onPeriodChange(newDays: number) {
+    return changePeriod(newDays, {
+        t,
+        hasEdits: () => !loading.value && changedCount.value > 0,
+        confirm: question => confirmDialog.value!.open(question),
+        reload: reloadPantry,
+    })
 }
 
 /**

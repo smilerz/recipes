@@ -48,7 +48,8 @@
 <script setup lang="ts">
 
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
-import {computed, PropType, ref, watch} from "vue";
+import {PropType, ref, watch} from "vue";
+import {useBatchSelection} from "@/composables/useBatchSelection";
 import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromStringOrDefault} from "@/types/Models";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useI18n} from "vue-i18n";
@@ -66,35 +67,20 @@ const props = defineProps({
 const {t} = useI18n()
 
 const dialog = defineModel<boolean>({default: false})
-const loading = ref(false)
 const automate = ref(false)
 
 const genericModel = getGenericModelFromStringOrDefault(props.model, t)
 const target = ref<null | EditorSupportedTypes>(null)
 
-
-const sourceItems = ref<EditorSupportedTypes[]>([])
-const failedItems = ref<EditorSupportedTypes[]>([])
-const updatedItems = ref<EditorSupportedTypes[]>([])
+const {items: sourceItems, failedItems, updatedItems, excluded, chosen, loading, setIncluded, reset, runEach} = useBatchSelection<EditorSupportedTypes>()
 
 watch(dialog, (newValue, oldValue) => {
     if (!oldValue && newValue) {
-        sourceItems.value = JSON.parse(JSON.stringify(props.source))
+        reset(props.source)
         target.value = null
-        updatedItems.value = []
-        failedItems.value = []
         automate.value = false
-        excluded.value = []
     }
 })
-
-// unchecked items stay in the list and are left out of the merge
-const excluded = ref<number[]>([])
-const chosen = computed(() => sourceItems.value.filter(item => !excluded.value.includes(item.id!) && !updatedItems.value.includes(item)))
-
-function setIncluded(item: EditorSupportedTypes, included: boolean) {
-    excluded.value = included ? excluded.value.filter(id => id !== item.id) : [...excluded.value, item.id!]
-}
 
 /**
  * merge source into selected target, one after another: merges into one target sent together race each other on the server
@@ -103,18 +89,9 @@ async function mergeModel() {
     const api = new ApiApi()
 
     if (target.value == null) return
-    loading.value = true
     const mergeTarget: EditorSupportedTypes = target.value
 
-    for (const sourceItem of [...chosen.value]) {
-        try {
-            await genericModel.merge(sourceItem, mergeTarget)
-        } catch (err: any) {
-            failedItems.value.push(sourceItem)
-            continue
-        }
-        updatedItems.value.push(sourceItem)
-
+    await runEach(sourceItem => genericModel.merge(sourceItem, mergeTarget), async sourceItem => {
         if (automate.value && Object.prototype.hasOwnProperty.call(sourceItem, 'name') && Object.prototype.hasOwnProperty.call(mergeTarget, 'name')) {
             const automation = {
                 name: `${t('Merge')} ${(sourceItem as any).name} -> ${(mergeTarget as any).name}`.substring(0, 128),
@@ -126,9 +103,8 @@ async function mergeModel() {
                 useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
             })
         }
-    }
+    })
 
-    loading.value = false
     emit('change')
 }
 
