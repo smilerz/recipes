@@ -663,6 +663,10 @@ class DeleteRelationMixing(DeleteSummaryMixin):
     mixin to add custom API function for model delete dependency checking
     """
 
+    def relation_target(self, pk):
+        """the object the lists are asked for; a viewset narrows it to what the user may see"""
+        return self.queryset.filter(pk=pk, space=self.request.space).first()
+
     @extend_schema(responses=GenericModelReferenceSerializer(many=True), parameters=[
         OpenApiParameter(name='cache', description='If results can be cached or not', type=bool, default=True),
     ])
@@ -672,7 +676,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         get a paginated list of objects that are protecting the selected object form being deleted
         """
-        obj = self.queryset.filter(pk=pk, space=request.space).first()
+        obj = self.relation_target(pk)
         if obj:
             CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_PROTECTING_{obj.__class__.__name__}_{obj.pk}'
             cache = self.request.query_params.get('cache', "true") == "true"
@@ -696,7 +700,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         get a paginated list of objects that will be cascaded (deleted) when deleting the selected object
         """
-        obj = self.queryset.filter(pk=pk, space=request.space).first()
+        obj = self.relation_target(pk)
         if obj:
             CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_CASCADING_{obj.__class__.__name__}_{obj.pk}'
             cache = self.request.query_params.get('cache', "true") == "true"
@@ -720,7 +724,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         get a paginated list of objects where the selected object will be removed whe its deleted
         """
-        obj = self.queryset.filter(pk=pk, space=request.space).first()
+        obj = self.relation_target(pk)
         if obj:
             CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_NULLING_{obj.__class__.__name__}_{obj.pk}'
             cache = self.request.query_params.get('cache', "true") == "true"
@@ -2497,6 +2501,10 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
     pagination_class = RecipePagination
 
     # A recipe used as a step of another recipe, or linked to a food (a quick prep), is a part of that and is not deleted from under it.
+    def relation_target(self, pk):
+        # the step names and ingredient lines of a private recipe are for those who may see it
+        return self.queryset.filter(pk=pk, space=self.request.space).filter(visible_recipes_q(self.request.user)).first()
+
     @staticmethod
     def protected_of(collector, obj):
         using_steps = [o for o in collector.protected if isinstance(o, Step)]
