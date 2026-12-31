@@ -4449,6 +4449,8 @@ def get_external_file_link(request, pk):
             raise PermissionDenied()
 
     if not recipe.link:
+        if recipe.storage is None:
+            return JsonResponse({'msg': _('This recipe has no storage to link to.')}, status=400)
         recipe.link = get_recipe_provider(recipe).get_share_link(recipe)
         recipe.save()
 
