@@ -2,7 +2,6 @@
 import { describe, it, expect, vi} from 'vitest'
 import {
     getNestedProperty,
-    toNumberArray,
     stringToBool,
     boolOrUndefinedTransformer,
     numberOrUndefinedTransformer,
@@ -77,20 +76,6 @@ describe('getNestedProperty', () => {
 
     it('handles null object', () => {
         expect(getNestedProperty(null, 'a')).toBeUndefined()
-    })
-})
-
-describe('toNumberArray', () => {
-    it('converts a single string to a number array', () => {
-        expect(toNumberArray('5')).toEqual([5])
-    })
-
-    it('converts an array of strings to numbers', () => {
-        expect(toNumberArray(['1', '2', '3'])).toEqual([1, 2, 3])
-    })
-
-    it('handles NaN for non-numeric strings', () => {
-        expect(toNumberArray('abc')).toEqual([NaN])
     })
 })
 

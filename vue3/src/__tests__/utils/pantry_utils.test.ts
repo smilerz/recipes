@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
 import {DateTime, Settings} from 'luxon'
-import {expiryStatus, expiryColor, expiryDateLabel, pantryGroup, EXPIRING_SOON_DAYS, shelfLifeToDays, shelfLifeFromDays, isoDateToApiDate, stockUpRowFromFood, stockUpRowsFromEntries, stockUpItemsFromRows, useUpItemsFromRows, groupUseUpBySubstituteSlot, distinctRecentRecipes, foodRecipeUsageMap, recipeFoodIds, partitionUseUpRows, groupUseUpRowsByRecipe, pantryJarState, EXPIRY_PRESET_DAYS, formatShelfLifeDuration, daysFromNow, suggestedExpiryForNewLot, inventoryListParams, apiDateToLocalNoon, expiryPatchValue} from '@/utils/pantry_utils'
+import {expiryStatus, expiryColor, expiryDateLabel, pantryGroup, EXPIRING_SOON_DAYS, shelfLifeToDays, shelfLifeFromDays, isoDateToApiDate, stockUpRowFromFood, stockUpRowsFromEntries, stockUpItemsFromRows, useUpItemsFromRows, groupUseUpBySubstituteSlot, distinctRecentRecipes, recipeFoodIds, groupUseUpRowsByRecipe, pantryJarState, EXPIRY_PRESET_DAYS, formatShelfLifeDuration, daysFromNow, suggestedExpiryForNewLot, inventoryListParams, apiDateToLocalNoon, expiryPatchValue} from '@/utils/pantry_utils'
 
 const NOW = new Date('2026-07-15T12:00:00')
 const day = (iso: string) => new Date(iso)
@@ -478,28 +478,6 @@ describe('distinctRecentRecipes', () => {
     })
 })
 
-describe('foodRecipeUsageMap', () => {
-    it('reverses recipes→foods into food→recipe names', () => {
-        const map = foodRecipeUsageMap([
-            {name: 'Pancakes', foodIds: [1, 2]},
-            {name: 'Omelette', foodIds: [2, 3]},
-        ])
-        expect(map.get(1)).toEqual(['Pancakes'])
-        expect(map.get(2)).toEqual(['Pancakes', 'Omelette'])
-        expect(map.get(3)).toEqual(['Omelette'])
-    })
-
-    it('does not duplicate a recipe name for a food it uses twice', () => {
-        const map = foodRecipeUsageMap([{name: 'Pancakes', foodIds: [1, 1]}])
-        expect(map.get(1)).toEqual(['Pancakes'])
-    })
-
-    it('skips a nameless recipe so no food gets a blank "used in"', () => {
-        const map = foodRecipeUsageMap([{name: '', foodIds: [1]}, {name: 'Omelette', foodIds: [1]}])
-        expect(map.get(1)).toEqual(['Omelette'])
-    })
-})
-
 describe('recipeFoodIds', () => {
     it('collects distinct food ids across steps and ingredients', () => {
         const recipe = {steps: [
@@ -511,23 +489,6 @@ describe('recipeFoodIds', () => {
 
     it('is safe on a recipe with no steps (RecipeOverview)', () => {
         expect(recipeFoodIds({} as any)).toEqual([])
-    })
-})
-
-describe('partitionUseUpRows', () => {
-    const row = (foodId: number) => ({food: {id: foodId}, amount: 1, original: 1} as any)
-
-    it('splits rows whose food was recently cooked from the rest, attaching usedIn', () => {
-        const usage = new Map<number, string[]>([[1, ['Pancakes']], [2, ['Omelette']]])
-        const {recent, other} = partitionUseUpRows([row(1), row(3), row(2)], usage)
-        expect(recent.map(r => [r.food.id, r.usedIn])).toEqual([[1, ['Pancakes']], [2, ['Omelette']]])
-        expect(other.map(r => r.food.id)).toEqual([3])
-    })
-
-    it('puts everything in other when nothing was recently cooked (empty CookLog floor)', () => {
-        const {recent, other} = partitionUseUpRows([row(1), row(2)], new Map())
-        expect(recent).toHaveLength(0)
-        expect(other).toHaveLength(2)
     })
 })
 

@@ -1,4 +1,4 @@
-import type {FilterDef, SortDef, ListSettings} from './types'
+import type {FilterDef, SortDef} from './types'
 
 // Tag-group defs render as RecipeTagFilterGroup in the panel (With/Without + any/all)
 const KEYWORD_GROUP: FilterDef = {
@@ -113,10 +113,3 @@ export const RECIPE_SORT_DEFS: SortDef[] = [
     {key: 'lastviewed',   labelKey: 'LastViewed',    defaultDescending: true},
     {key: 'random',       labelKey: 'Random'},
 ]
-
-export const RECIPE_LIST_SETTINGS: ListSettings = {
-    settingsKey: 'search',
-    settingsPanel: true,
-    includeChildren: true,
-    filterVisibility: true,
-}

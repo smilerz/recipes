@@ -65,15 +65,6 @@ export function getNestedProperty(object: any, path: string): any {
 }
 
 /**
- * convert a string or an array of strings into an array of numbers
- * useful for query parameter transformation
- * @param param
- */
-export function toNumberArray(param: string | string[]): number[] {
-    return Array.isArray(param) ? param.map(Number) : [parseInt(param)];
-}
-
-/**
  * convert a string to a bool if its either "true" or "false", return undefined otherwise
  * @param param
  */

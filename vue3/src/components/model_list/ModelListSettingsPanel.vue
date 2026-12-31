@@ -17,20 +17,6 @@
         </template>
 
         <template #settings>
-            <!-- Include Children (for hierarchical keyword/food search) -->
-            <template v-if="includeChildrenAvailable">
-                <div class="px-4 py-1">
-                    <v-switch
-                        v-model="includeChildren"
-                        :label="$t('IncludeChildren')"
-                        color="primary"
-                        hide-details
-                        density="compact"
-                    />
-                </div>
-                <v-divider class="my-2" />
-            </template>
-
             <!-- Quick Actions -->
             <template v-if="actionDefs.length > 0">
                 <CollapsibleSection :label="$t('QuickActions')">
@@ -118,30 +104,6 @@
                         />
                     </div>
                 </CollapsibleSection>
-                <v-divider class="my-2" />
-            </template>
-
-            <!-- Filter visibility (grouped by filter section) -->
-            <template v-if="filterVisibilityAvailable && configurableFiltersByGroup.size > 0">
-                <template v-for="[group, defs] in configurableFiltersByGroup" :key="group">
-                    <CollapsibleSection :label="$t(group)">
-                        <div v-for="def in defs" :key="def.key" class="d-flex align-center px-4 py-1 ga-1">
-                            <span class="text-body-medium flex-grow-1">{{ $t(def.labelKey) }}</span>
-                            <v-btn-toggle density="compact" multiple>
-                                <v-btn
-                                    size="x-small"
-                                    :active="isInlineSelected(def.key)"
-                                    @click="toggleInline(def.key)"
-                                >{{ $t('Page') }}</v-btn>
-                                <v-btn
-                                    size="x-small"
-                                    :active="isDrawerSelected(def.key)"
-                                    @click="toggleDrawer(def.key)"
-                                >{{ $t('Panel') }}</v-btn>
-                            </v-btn-toggle>
-                        </div>
-                    </CollapsibleSection>
-                </template>
                 <v-divider class="my-2" />
             </template>
 
@@ -331,7 +293,6 @@ import type {Model, ModelTableHeaders} from '@/types/Models'
 import type {ActionDef, FilterDef, FilterValue} from '@/composables/modellist/types'
 import {MODEL_LIST_SETTINGS_KEY} from '@/composables/modellist/useModelListSettings'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
-import {useFilterPlacement} from '@/composables/useFilterPlacement'
 import {useTouchDetect} from '@/composables/useTouchDetect'
 import {toggleInList} from '@/utils/utils'
 import TabbedDrawer from '@/components/common/TabbedDrawer.vue'
@@ -408,13 +369,11 @@ const drawerTabs = computed(() => [
 // Settings from parent via provide/inject (single instance shared across page, mobile view, settings panel)
 const {isPinned, showStats, showColumnHeaders, treeEnabled, quickActionKeys,
     desktopSubtitleKeys, mobileSubtitleKeys, swipeEnabled, swipeLeftKeys,
-    swipeRightKeys, includeChildren} = inject(MODEL_LIST_SETTINGS_KEY)!
+    swipeRightKeys} = inject(MODEL_LIST_SETTINGS_KEY)!
 
 // Computed model flags
 const treeAvailable = computed(() => !!props.model.isTree && !!props.model.listSettings?.treeEnabled)
 const statsAvailable = computed(() => !!props.model.listSettings?.statsFooter)
-const includeChildrenAvailable = computed(() => !!props.model.listSettings?.includeChildren)
-const filterVisibilityAvailable = computed(() => !!props.model.listSettings?.filterVisibility)
 const hasMobileList = computed(() => !!props.model.listSettings?.mobileList)
 const toggleableColumns = computed(() => props.allColumns.filter(c => c.key !== 'name'))
 
@@ -448,10 +407,6 @@ function isMobileSubtitleSelected(key: string) {
 function toggleMobileSubtitle(key: string) {
     mobileSubtitleKeys.value = toggleInList(mobileSubtitleKeys.value, key, 2)
 }
-
-// Page Layout — per-filter inline/drawer visibility
-const {isInlineSelected, toggleInline, isDrawerSelected, toggleDrawer, configurableFiltersByGroup: makeConfigurable} = useFilterPlacement()
-const configurableFiltersByGroup = makeConfigurable(computed(() => props.groupedFilterDefs))
 
 // Swipe action management
 const swipePickerOpen = ref(false)
