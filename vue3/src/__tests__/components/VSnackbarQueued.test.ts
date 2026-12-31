@@ -58,7 +58,7 @@ describe('VSnackbarQueued', () => {
         expect(open()).toBe(false)
     })
 
-    it('Next goes on to the following message, which stays queued for its whole time', async () => {
+    it("Next goes on to the following message, which the previous message's timer does not remove", async () => {
         const store = setup()
         store.addMessage(MessageType.INFO, 'first', 10000, {a: 1})
         store.addMessage(MessageType.INFO, 'second', 10000, {a: 1})

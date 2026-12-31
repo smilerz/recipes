@@ -234,7 +234,7 @@ describe('MealPlanStore keeps what it loaded', () => {
         expect(ids(store)).toEqual([1])
         expect(useMessageStore().messages.map(m => [m.msg.title, m.data])).toEqual([['FETCH_ERROR', failure]])
 
-        // new Date objects: the same ones are never answered again after a failure (ledger c443)
+        // new Date objects: refreshFromAPI never answers the same Date objects again after a failure (ledger c443)
         await store[method](new Date(DEC10), new Date(DEC12))
         expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(2)
         expect(ids(store)).toEqual([2])

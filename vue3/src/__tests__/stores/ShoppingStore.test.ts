@@ -148,7 +148,7 @@ describe('ShoppingStore', () => {
             expect(store.hasFailedItems()).toBe(false)
         })
 
-        it('is true while the queue holds a tick that failed before, false for one only waiting', () => {
+        it('is true for a tick that failed before, while no run is in progress, false for one only waiting', () => {
             const store = useShoppingStore()
             store.itemCheckSyncQueue.push({ids: [1], checked: true, status: 'waiting'})
             expect(store.hasFailedItems()).toBe(false)
