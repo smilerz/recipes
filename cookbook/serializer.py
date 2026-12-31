@@ -1308,6 +1308,8 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
 
     def validate_properties(self, value):
         # the nested write loads a property by the id in the body: only the properties of this food may be named, not those of another food
+        if not hasattr(self, 'initial_data'):
+            return value  # a food nested in an ingredient: its properties are not written from there
         own_ids = set(self.instance.properties.values_list('id', flat=True)) if self.instance else set()
         for sent in self.initial_data.get('properties') or []:
             if isinstance(sent, dict) and sent.get('id') and sent['id'] not in own_ids:

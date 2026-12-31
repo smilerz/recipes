@@ -387,7 +387,7 @@ class MergeMixin(ViewSetMixin):
             content = {'error': True, 'msg': _(f'No {self.basename} with id {pk} exists')}
             return Response(content, status=status.HTTP_404_NOT_FOUND)
 
-        if not target.isdigit():
+        if not (target.isascii() and target.isdigit()):
             return Response({'error': True, 'msg': _(f'No {self.basename} with id {target} exists')}, status=status.HTTP_404_NOT_FOUND)
 
         if int(target) == source.id:
@@ -535,7 +535,7 @@ class TreeMixin(MergeMixin, FuzzyFilterMixin):
             content = {'error': True, 'msg': _(f'No {self.basename} with id {pk} exists')}
             return Response(content, status=status.HTTP_404_NOT_FOUND)
 
-        if not parent.isdigit():
+        if not (parent.isascii() and parent.isdigit()):
             return Response({'error': True, 'msg': _(f'No {self.basename} with id {parent} exists')}, status=status.HTTP_404_NOT_FOUND)
         parent = int(parent)
         # parent 0 is root of the tree
