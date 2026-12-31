@@ -1337,3 +1337,19 @@ def test_a_query_value_that_is_no_number_never_gives_a_500(url_name, query, u1_s
     r = u1_s1.get(f'{reverse(url_name)}?{query}')
 
     assert r.status_code < 500
+
+
+@pytest.mark.django_db
+def test_stock_up_with_an_unknown_unit_is_refused_and_creates_no_lot(u1_s1, space_1, space_2):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        hh = Household.objects.create(name='h', space=space_1)
+        UserSpace.objects.filter(user=user, space=space_1).update(household=hh)
+        good = FoodFactory(space=space_1)
+        foreign_unit = UnitFactory(space=space_2)
+
+    r = u1_s1.post(reverse(STOCK_UP_URL), {'items': [{'food': good.id, 'amount': 2}, {'food': good.id, 'amount': 1, 'unit': foreign_unit.id}]}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not InventoryEntry.objects.filter(food=good).exists()
