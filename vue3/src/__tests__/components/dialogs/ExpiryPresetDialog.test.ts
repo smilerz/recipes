@@ -31,7 +31,7 @@ describe('ExpiryPresetDialog', () => {
         const shown = [...items].map(item => [item.querySelector('.v-list-item-title')!.textContent!.trim(), item.querySelector('.v-list-item-subtitle')?.textContent?.trim()])
         expect(shown).toEqual([...FREEZER_CATEGORY_PRESETS.map(c => [c.labelKey, `${c.months} Months`]), ['Close', undefined]])
         expect(document.querySelector('.v-card-title .v-card-subtitle')!.textContent!.trim()).toBe('FreezerExpiryHelp')
-        expect(document.querySelector('.v-card-title .text-truncate')!.textContent).toContain('Freezer')
+        expect(document.querySelector('.v-card-title .text-truncate')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Freezer FreezerExpiryHelp')
         // the second row is poultry: nine months of thirty days
         ;(items[1] as HTMLElement).click()
         expect(w.emitted('select')).toEqual([[9 * 30]])

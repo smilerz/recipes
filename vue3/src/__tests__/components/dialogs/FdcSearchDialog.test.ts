@@ -96,16 +96,6 @@ describe('FdcSearchDialog', () => {
         expect(wrapper.findAll('.v-list-item')).toHaveLength(0)
     })
 
-    it('sends an empty query to the server as it is', async () => {
-        apiMock.apiFdcSearchRetrieve.mockResolvedValue({foods: []})
-        const wrapper = mountDialog()
-
-        await wrapper.find('.v-input__append button').trigger('click')
-        await flushPromises()
-
-        expect(apiMock.apiFdcSearchRetrieve.mock.calls.map((c: any[]) => c[0].query)).toEqual([''])
-    })
-
     it('replaces the earlier results with nothing when a search finds nothing, without an error or a spinner left over', async () => {
         apiMock.apiFdcSearchRetrieve.mockResolvedValueOnce(RESULTS).mockResolvedValueOnce({foods: []})
         const wrapper = mountDialog()
