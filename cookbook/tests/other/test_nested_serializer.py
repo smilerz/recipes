@@ -106,3 +106,20 @@ def test_nested_ids_of_another_space_change_nothing_in_the_other_space(nested, r
         foreign_food.refresh_from_db()
         assert (foreign_keyword.space_id, foreign_keyword.name) == (space_2.id, foreign_name)
         assert (foreign_food.space_id, foreign_food.name) == (space_2.id, foreign_food_name)
+
+
+@pytest.mark.parametrize('value', ['nan', 'inf', '-inf', 'NaN', float('nan'), float('inf'), 10 ** 400, True, False, [], {}, [1], None])
+def test_a_decimal_field_refuses_what_is_no_finite_number(value):
+    from rest_framework.exceptions import ValidationError
+
+    from cookbook.serializer import CustomDecimalField
+
+    with pytest.raises(ValidationError):
+        CustomDecimalField().run_validation(value)
+
+
+@pytest.mark.parametrize('value, expected', [(2, 2), (1.5, 1.5), ('1,5', 1.5), ('3', 3.0), ('', 0)])
+def test_a_decimal_field_still_takes_numbers_and_comma_decimals(value, expected):
+    from cookbook.serializer import CustomDecimalField
+
+    assert CustomDecimalField().run_validation(value) == expected

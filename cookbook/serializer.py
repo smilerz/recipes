@@ -1,3 +1,4 @@
+import math
 import traceback
 import uuid
 from datetime import timedelta
@@ -114,6 +115,8 @@ class WritableNestedModelSerializer(WNMS):
                     data[f] = model_to_dict(related, fields=required_fields)
             elif issubclass(self.fields[f].__class__, serializers.ListSerializer):
                 # if the field is a ListSerializer get dict values of PKs provided
+                if data[f] is None:
+                    raise ValidationError({f: 'This field may not be null.'})
                 if any(isinstance(x, int) for x in data[f]):
                     # only retrieve serializer required fields
                     required_fields = ['id'] + [field_name for field_name, field in self.fields[f].child.__class__().fields.items() if field.required]
@@ -222,15 +225,23 @@ class CustomDecimalField(serializers.Field):
         return round(value, 4).normalize()
 
     def to_internal_value(self, data):
-        if isinstance(data, int) or isinstance(data, float):
-            return data
-        elif isinstance(data, str):
+        # a number, or text that reads as one (a comma may be the decimal separator); nothing else, and nothing that is not finite
+        if isinstance(data, bool) or not isinstance(data, (int, float, str)):
+            raise ValidationError('A valid number is required')
+        if isinstance(data, str):
             if data == '':
                 return 0
             try:
-                return float(data.replace(',', '.'))
+                data = float(data.replace(',', '.'))
             except ValueError:
                 raise ValidationError('A valid number is required')
+        try:
+            finite = math.isfinite(data)
+        except OverflowError:  # an integer too large for a float
+            finite = False
+        if not finite:
+            raise ValidationError('A valid number is required')
+        return data
 
 
 @extend_schema_field(bool)
@@ -771,10 +782,10 @@ class UserPreferenceSerializer(WritableNestedModelSerializer):
             if not isinstance(entry["enabled"], bool):
                 raise ValidationError("enabled must be boolean")
             if "min_recipes" in entry:
-                if not isinstance(entry["min_recipes"], int) or entry["min_recipes"] < 0:
+                if not isinstance(entry["min_recipes"], int) or isinstance(entry["min_recipes"], bool) or entry["min_recipes"] < 0:
                     raise ValidationError("min_recipes must be a non-negative integer")
             if "filter_id" in entry:
-                if not isinstance(entry["filter_id"], int) or entry["filter_id"] < 1:
+                if not isinstance(entry["filter_id"], int) or isinstance(entry["filter_id"], bool) or entry["filter_id"] < 1:
                     raise ValidationError("filter_id must be a positive integer")
             if "randomize" in entry and not isinstance(entry["randomize"], bool):
                 raise ValidationError("randomize must be boolean")
@@ -1660,6 +1671,13 @@ class RecipeImageSerializer(serializers.ModelSerializer):
                 value[field] = min(2000, value[field])
         if 'rotate' in value and value['rotate'] not in (0, 90, 180, 270):
             raise ValidationError(_('crop_data rotate must be 0, 90, 180, or 270.'))
+
+    def validate_recipe(self, recipe):
+        # an image goes only onto a recipe the user may see: a housemate's private recipe is not theirs to add to
+        request = self.context.get('request')
+        if request is not None and not can_view_recipe(request.user, recipe):
+            raise ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
+        return recipe
 
     def create(self, validated_data):
         self.check_crop_data(validated_data)

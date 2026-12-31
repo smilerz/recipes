@@ -2373,3 +2373,14 @@ def test_shopping_action_with_a_unit_that_is_no_number_or_an_amount_that_is_not_
     assert r.status_code == 400
     with scopes_disabled():
         assert not ShoppingListEntry.objects.filter(food=food).exists()
+
+
+@pytest.mark.parametrize('field', ['properties', 'inherit_fields', 'substitute', 'child_inherit_fields', 'substitute_siblings'])
+def test_patch_with_a_null_list_field_is_a_400_never_a_500(field, u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.patch(reverse('api:food-detail', args=[food.id]), {field: None}, content_type='application/json')
+
+    assert r.status_code < 500

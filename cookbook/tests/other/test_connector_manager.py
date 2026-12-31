@@ -109,3 +109,26 @@ def test_add_ingredients_triggers_connector(mock_add_work, space_1, u1_s1, recip
     created_entries = call_args[0][1:]
     assert len(created_entries) == 3
     assert all(isinstance(e, ShoppingListEntry) for e in created_entries)
+
+
+def test_a_call_to_home_assistant_has_a_timeout():
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock, patch
+
+    from aiohttp import ClientTimeout
+
+    from cookbook.connectors.homeassistant import HomeAssistant
+
+    config = SimpleNamespace(token='t', url='http://ha.example/', todo_entity='todo.x', name='ha')
+    response = MagicMock()
+    response.json = MagicMock(return_value=asyncio.sleep(0, result={}))
+    context = MagicMock()
+    context.__aenter__.return_value = response
+    context.__aexit__.return_value = False
+
+    with patch('cookbook.connectors.homeassistant.request', return_value=context) as call:
+        asyncio.run(HomeAssistant(config).homeassistant_api_call('POST', 'api/x', {}))
+
+    timeout = call.call_args.kwargs.get('timeout')
+    assert isinstance(timeout, ClientTimeout) and timeout.total

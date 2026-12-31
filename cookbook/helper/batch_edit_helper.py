@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import QuerySet
 from django.utils.translation import gettext as _
 from rest_framework import status
@@ -46,6 +47,7 @@ def remove_all_from_relation(relation_model, base_field_name, base_ids):
     relation_model.objects.filter(**{f'{base_field_name}__in': base_ids}).delete()
 
 
+@transaction.atomic  # the old relations are removed and the new ones linked together, or neither
 def set_relation(relation_model, base_field_name, base_ids, related_field_name, related_ids):
     """
     replace the relations of the base objects, nothing is removed if none of the related ids exist in the current space

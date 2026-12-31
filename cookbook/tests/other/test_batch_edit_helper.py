@@ -174,3 +174,16 @@ def test_invalid_id_response_is_a_400_naming_the_field_and_the_id():
     assert response.status_code == 400
     assert list(response.data) == ['category']
     assert '42' in response.data['category'][0]
+
+
+@pytest.mark.django_db
+def test_set_relation_that_fails_while_linking_keeps_the_links_it_had(space_1, foods):
+    from unittest.mock import patch
+    with scope(space=space_1):
+        add_to_relation(THROUGH, 'from_food_id', [foods['base'].id], 'to_food_id', [foods['own'].id])
+
+        with patch('cookbook.helper.batch_edit_helper._link', side_effect=RuntimeError('went wrong')):
+            with pytest.raises(RuntimeError):
+                set_relation(THROUGH, 'from_food_id', [foods['base'].id], 'to_food_id', [foods['own'].id])
+
+    assert _links(foods['base']) == {foods['own'].id}

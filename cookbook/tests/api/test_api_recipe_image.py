@@ -407,3 +407,27 @@ def test_crop_data_clamps_abuse_magnitude(u1_s1, img_1):
                     content_type='application/json')
     assert r.status_code == 200, r.content
     assert json.loads(r.content)['crop_data']['x'] == 1000  # clamped to the abuse-guard cap
+
+
+def test_create_refused_for_a_private_recipe_the_user_cannot_see(u2_s1, img_1, recipe_1_s1):
+    _make_private(recipe_1_s1)
+    upload = SimpleUploadedFile('new.jpg', _jpeg_bytes(), content_type='image/jpeg')
+
+    r = u2_s1.post(reverse(LIST_URL), {'recipe': recipe_1_s1.id, 'file': upload})
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert list(RecipeImage.objects.filter(recipe=recipe_1_s1).values_list('id', flat=True)) == [img_1.id]
+
+
+def test_patch_cannot_move_an_image_onto_a_private_recipe_the_user_cannot_see(u2_s1, space_1, recipe_1_s1, recipe_2_s1):
+    with scopes_disabled():
+        mine = RecipeImage.objects.create(recipe=recipe_2_s1, file='recipes/mine.jpg', is_primary=False, order=0,
+                                          created_by=auth.get_user(u2_s1), space=space_1)
+    _make_private(recipe_1_s1)
+
+    r = u2_s1.patch(reverse(DETAIL_URL, args=[mine.id]), {'recipe': recipe_1_s1.id}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert RecipeImage.objects.get(id=mine.id).recipe_id == recipe_2_s1.id

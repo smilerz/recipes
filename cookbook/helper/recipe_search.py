@@ -43,8 +43,8 @@ def _finalize_ordering(orderby):
         # expressions cant come from user input so add them
         if not isinstance(key, str):
             result.append(key)
-        # check user input to be in allowed keys to prevent sql injection
-        elif key.lower() in ALLOWED_KEYS:
+        # check user input to be in allowed keys to prevent sql injection (the key is used as the allow-list matched it: in lowercase)
+        elif (key := key.lower()) in ALLOWED_KEYS:
             if key == 'name':
                 result.append(Lower('name').asc())
             elif key == '-name':
@@ -161,7 +161,7 @@ class SearchParams:
         _s = cls._scalar
 
         sort_order = _s(params, 'sort_order')
-        if sort_order in ('random', '-random'):
+        if isinstance(sort_order, str) and sort_order.lower() in ('random', '-random'):
             # random ordering has no meaningful direction; the frontend's sort-toggle
             # can still emit the descending form '-random'
             random = True
@@ -343,7 +343,7 @@ class RecipeSearch:
             qs = qs.annotate(_random_key=self._seeded_random_key(params.seed))
         if params.num_recent:
             qs = qs.with_recent(user, space, params.num_recent)
-        if params.new:
+        if params.new or _sort_includes(orderby, 'new_recipe'):
             qs = qs.with_new_flag()
 
         # Rating: unrated and rating_* are mutually exclusive — unrated forces
@@ -467,6 +467,9 @@ class RecipeSearch:
         # User-specified sort order
         if params.sort_order:
             user_order = params.sort_order if isinstance(params.sort_order, list) else [params.sort_order]
+            user_order = [o.lower() if isinstance(o, str) else o for o in user_order]  # the keys are matched in lowercase everywhere below
+            if not params.num_recent and any(s.lstrip('-').lower() == 'recent' for s in user_order if isinstance(s, str)):
+                raise ValueError('Sorting by recent needs num_recent')
             # score only works with postgres fulltext/trigram search
             has_scoring = _is_postgres() and params.query
             order += [s for s in user_order if s not in ('score', '-score') or has_scoring]

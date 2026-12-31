@@ -2641,8 +2641,12 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
             space=self.request.space).filter(
             visible_recipes_q(self.request.user))
 
-        search = RecipeSearch(self.request, self.request.GET)
-        self.queryset = search.get_queryset(self.queryset).with_rating(
+        try:
+            search = RecipeSearch(self.request, self.request.GET)
+            searched = search.get_queryset(self.queryset)
+        except (ValueError, ValidationError, InvalidOperation) as e:  # a parameter that is no number, no date or no sort key the search knows
+            raise DRFValidationError({'detail': f'A search parameter is not valid: {e}'})
+        self.queryset = searched.with_rating(
             self.request.user
         ).with_last_cooked(
             self.request.user, self.request.space
@@ -2774,7 +2778,7 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
     @decorators.action(detail=False, pagination_class=None, methods=['GET'], serializer_class=RecipeFlatSerializer, )
     def flat(self, request):
         # TODO limit fields retrieved but .values() kills image
-        qs = Recipe.objects.filter(space=request.space).filter(visible_recipes_q(self.request.user)).prefetch_related('images').all()
+        qs = Recipe.objects.filter(space=request.space).filter(visible_recipes_q(self.request.user)).distinct().prefetch_related('images').all()
 
         return Response(self.serializer_class(qs, many=True, context=self.get_serializer_context()).data)
 

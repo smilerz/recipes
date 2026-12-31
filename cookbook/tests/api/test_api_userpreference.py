@@ -295,3 +295,14 @@ def test_a_search_preference_is_created_when_the_default_search_fields_are_missi
         created = SearchPreference.objects.create(user=user)
 
         assert SearchPreference.objects.filter(pk=created.pk).exists()
+
+
+@pytest.mark.parametrize('extra', [{'min_recipes': True}, {'min_recipes': False}, {'filter_id': True}])
+def test_a_start_page_section_number_that_is_a_boolean_is_refused(extra, u1_s1):
+    r = u1_s1.patch(
+        reverse(DETAIL_URL, args={auth.get_user(u1_s1).id}),
+        {'start_page_sections': [{'mode': 'recent', 'enabled': True, **extra}]},
+        content_type='application/json'
+    )
+
+    assert r.status_code == 400
