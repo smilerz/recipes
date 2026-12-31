@@ -243,3 +243,14 @@ def test_get_or_create_of_a_food_does_not_return_the_food_of_another_space(space
         assert created is True
         assert mine.pk != other.pk and mine.space_id == space_1.id
         assert Food.objects.get_or_create(name='carrot ', space=space_1) == (mine, False)
+
+
+@pytest.mark.django_db
+def test_get_or_create_of_a_food_by_space_id_does_not_return_the_food_of_another_space(space_1, space_2):
+    with scopes_disabled():
+        other = Food.objects.create(name='Leek', space=space_2)
+
+        mine, created = Food.objects.get_or_create(name='Leek', space_id=space_1.id)
+
+        assert created is True
+        assert mine.pk != other.pk and mine.space_id == space_1.id
