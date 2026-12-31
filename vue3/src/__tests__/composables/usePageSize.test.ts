@@ -29,6 +29,22 @@ describe('usePageSize', () => {
 
         expect(usePageSize('Food').value).toBe(50)
         expect(unit.value).toBe(useUserPreferenceStore().deviceSettings.general_tableItemsPerPage)
+
+        // sizes that are not the default, and a second list that chooses after the first
+        food.value = 10
+        unit.value = 25
+
+        expect(usePageSize('Food').value).toBe(10)
+        expect(usePageSize('Unit').value).toBe(25)
+    })
+
+    it('has the fallback of a list that pages by another size, until a size is chosen on it', () => {
+        const log = usePageSize('CookLog', 25)
+        expect(log.value).toBe(25)
+
+        log.value = 100
+
+        expect(usePageSize('CookLog', 25).value).toBe(100)
     })
 
     it('offers 10, 25, 50 and 100', () => {

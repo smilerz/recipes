@@ -74,13 +74,54 @@ describe('useLinkToken', () => {
     it('shows when the token was created and when it expires', async () => {
         const created = new Date('2026-05-01T10:00:00Z')
         const expires = new Date('2031-05-01T10:00:00Z')
-        apiMock.apiAccessTokenList.mockResolvedValue([token(9, 'mealplan', {created, expires})])
+        apiMock.apiAccessTokenList.mockResolvedValue([
+            token(30, 'mealplan', {created: new Date('2025-02-02T10:00:00Z'), expires}),
+            token(9, 'mealplan', {created, expires}),
+            token(31, 'bookmarklet'),
+        ])
         const link = useLinkToken('mealplan')
 
         await link.load()
 
         expect(link.created.value).toEqual(created)
         expect(link.expires.value).toEqual(expires)
+
+        // after a rotation they are those of the new token
+        const next = token(32, 'mealplan', {created: new Date('2026-09-09T10:00:00Z'), expires: new Date('2031-09-09T10:00:00Z')})
+        apiMock.apiAccessTokenRotateCreate.mockResolvedValue(next)
+        await link.rotate(0)
+        expect([link.created.value, link.expires.value]).toEqual([next.created, next.expires])
+    })
+
+    it.each([
+        ['loading', (link: ReturnType<typeof useLinkToken>) => link.load(), 'apiAccessTokenList' as const, [token(33, 'mealplan')]],
+        ['rotating', (link: ReturnType<typeof useLinkToken>) => link.rotate(1), 'apiAccessTokenRotateCreate' as const, token(34, 'mealplan')],
+    ])('is loading while %s, and no longer afterwards', async (_name, act, method, answer) => {
+        let finish: () => void = () => {}
+        apiMock[method].mockReturnValue(new Promise(resolve => finish = () => resolve(answer)))
+        const link = useLinkToken('mealplan')
+        expect(link.loading.value).toBe(false)
+
+        const running = act(link)
+        expect(link.loading.value).toBe(true)
+        finish()
+        await running
+
+        expect(link.loading.value).toBe(false)
+    })
+
+    it('stops loading when the look-up fails, and asks again the next time', async () => {
+        apiMock.apiAccessTokenList.mockRejectedValueOnce(new Error('offline')).mockResolvedValue([token(35, 'mealplan')])
+        const link = useLinkToken('mealplan')
+
+        await expect(link.load()).rejects.toThrow('offline')
+
+        expect(link.loading.value).toBe(false)
+        expect(link.token.value).toBe('')
+        expect(apiMock.apiAccessTokenCreate).not.toHaveBeenCalled()
+
+        await link.load()
+        expect(link.token.value).toBe('tda_35')
     })
 
     it('rotating replaces the token and tells the server how long the old one keeps working', async () => {

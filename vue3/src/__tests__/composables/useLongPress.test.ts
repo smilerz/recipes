@@ -91,6 +91,22 @@ describe('useLongPress', () => {
         press.onPointerdown(down())
         vi.advanceTimersByTime(5000)
         expect(onLongPress).toHaveBeenCalledTimes(1)
+
+        // a second down before the delay is over starts the wait over: the first one does not fire on its own
+        press.onPointerdown(down())
+        vi.advanceTimersByTime(300)
+        press.onPointerdown(down())
+        vi.advanceTimersByTime(5000)
+        expect(onLongPress).toHaveBeenCalledTimes(2)
+    })
+
+    it('hides the context menu on the element after a long press with a mouse', () => {
+        const press = inScope(() => useLongPress(vi.fn()))
+        press.onPointerdown(down('mouse'))
+        vi.advanceTimersByTime(600)
+        const menu = { preventDefault: vi.fn() } as any
+        press.onContextmenu(menu)
+        expect(menu.preventDefault).toHaveBeenCalledTimes(1)
     })
 
     it('swallows the click that follows a long press so the recipe does not also open', () => {

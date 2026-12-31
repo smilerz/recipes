@@ -26,5 +26,14 @@ describe('usePageSpan', () => {
         mount(Page)
 
         expect(handed).toEqual({md: 8})
+
+        // the very object, on both sides: not a copy the page could drift from
+        const span = {lg: 6}
+        let injected: unknown
+        const Child = defineComponent({setup() { injected = injectPageSpan(); return () => h('div') }})
+        mount(defineComponent({setup() { handed = providePageSpan(span); return () => h(Child) }}))
+
+        expect(handed).toBe(span)
+        expect(injected).toBe(span)
     })
 })

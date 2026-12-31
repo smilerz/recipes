@@ -89,6 +89,7 @@ describe('markOutToList', () => {
 
         const action = addSpy.mock.calls.at(-1)![4] as {label: string, callback: () => Promise<void>}
         expect(action.label).toBeTruthy()
+        expect(action.label).toBe('Undo')
 
         apiMock.apiInventoryEntryPartialUpdate.mockClear()
         await action.callback()
@@ -179,6 +180,12 @@ describe('manageInventory', () => {
         expect(mockDialog.openManage).toHaveBeenCalledWith(
             expect.objectContaining({foodId: 42})
         )
+        expect(mockDialog.openManage).toHaveBeenCalledTimes(1)
+        expect(mockDialog.openManage.mock.calls[0]).toEqual([{
+            title: 'Pantry: Flour', foodId: 42, foodName: 'Flour',
+            locations: [{value: 1, label: 'Kitchen', household: {id: 1, name: 'Home'}, isFreezer: false}],
+            defaultLocationId: null, amount: 1, unit: null, shelfLifeDays: undefined, shelfLifeDaysFrozen: undefined,
+        }])
     })
 
     it('ICM-01: returns true when dialog reports hasEntries=true', async () => {
@@ -205,6 +212,13 @@ describe('manageInventory', () => {
         expect(mockDialog.openManage).toHaveBeenCalledWith(
             expect.objectContaining({foodName: 'Flour'})
         )
+
+        // the name is the food's, whichever food it is
+        await manageInventory({id: 7, name: 'Oats', shelfLifeDays: 30, shelfLifeDaysFrozen: 120}, mockDialog as any, (k: string) => k,
+            {amount: 3, unit: {id: 2, name: 'kg'} as any})
+        expect(mockDialog.openManage).toHaveBeenLastCalledWith(expect.objectContaining({
+            foodId: 7, foodName: 'Oats', title: 'Pantry: Oats', amount: 3, unit: {id: 2, name: 'kg'}, shelfLifeDays: 30, shelfLifeDaysFrozen: 120,
+        }))
     })
 
     it('ICM-02: forwards location household so manage-mode create sends inventory_location.household', async () => {
@@ -216,6 +230,17 @@ describe('manageInventory', () => {
         expect(arg.locations[0]).toEqual(
             expect.objectContaining({value: 1, household: {id: 1, name: 'Home'}})
         )
+
+        // each location keeps its own household and whether it is a freezer
+        apiMock.apiInventoryLocationList.mockResolvedValue({results: [
+            ...LOCATIONS,
+            {id: 2, name: 'Chest', isFreezer: true, household: {id: 9, name: 'Cabin'}},
+        ]})
+        await manageInventory({id: 42, name: 'Flour'}, mockDialog as any, (k: string) => k)
+        expect(mockDialog.openManage.mock.calls[1][0].locations).toEqual([
+            {value: 1, label: 'Kitchen', household: {id: 1, name: 'Home'}, isFreezer: false},
+            {value: 2, label: 'Chest', household: {id: 9, name: 'Cabin'}, isFreezer: true},
+        ])
     })
 })
 

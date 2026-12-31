@@ -55,6 +55,7 @@ describe('useCurrentStep', () => {
         expect(current.value).toBe(0)
         expect(observed).toEqual(elements.value)
         expect(options.rootMargin).toMatch(/^-\d+% 0px -\d+% 0px$/)
+        expect(options.rootMargin).toBe('-40% 0px -55% 0px')
     })
 
     it('is the step that crosses the band', async () => {
@@ -90,5 +91,38 @@ describe('useCurrentStep', () => {
 
         wrapper.unmount()
         expect(disconnect).toHaveBeenCalled()
+    })
+
+    it('leaves out a step that is not rendered', async () => {
+        const {elements} = mountCurrent(2)
+        await nextTick()
+        const [first, last] = [document.createElement('div'), document.createElement('div')]
+
+        elements.value = [first, null, last]
+        await nextTick()
+
+        expect(observed).toEqual([first, last])
+    })
+
+    it('keeps the current step when something that is not one of the steps crosses the band', async () => {
+        const {elements, current} = mountCurrent()
+        await nextTick()
+        callback([crossing(elements.value[2]!)])
+
+        callback([crossing(document.createElement('div'))])
+
+        expect(current.value).toBe(2)
+    })
+
+    it('stays on the first step, without an error, where the browser cannot watch', async () => {
+        vi.stubGlobal('IntersectionObserver', undefined)
+        let current!: ReturnType<typeof useCurrentStep>['current']
+        const elements = ref<(HTMLElement | null)[]>([document.createElement('div')])
+
+        // (a Vue error fails the test through the tracker in vitest.setup.dom.ts)
+        mount(defineComponent({setup() { current = useCurrentStep(elements).current; return () => h('span') }}))
+        await nextTick()
+
+        expect(current.value).toBe(0)
     })
 })

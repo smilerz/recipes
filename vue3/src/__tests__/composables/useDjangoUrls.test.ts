@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { useDjangoUrls } from '@/composables/useDjangoUrls'
 
 describe('useDjangoUrls', () => {
+    let base: HTMLBaseElement
+    afterEach(() => base.remove())
     beforeEach(() => {
         // jsdom defaults baseURI to 'about:blank' — set a realistic one
-        const base = document.createElement('base')
+        base = document.createElement('base')
         base.href = 'http://localhost:8000/'
         document.head.appendChild(base)
     })
@@ -37,6 +39,7 @@ describe('useDjangoUrls', () => {
             const result = getFullUrl('api/recipe')
             expect(result).toContain('http://')
             expect(result).toContain('/api/recipe/')
+            expect(result).toBe(`${window.location.origin}/api/recipe/`)
         })
     })
 
@@ -44,6 +47,17 @@ describe('useDjangoUrls', () => {
         it('reflects the document base URI without trailing slash', () => {
             const { basePath } = useDjangoUrls()
             expect(basePath).toBe('')
+        })
+    })
+
+    describe('on a sub path', () => {
+        it('puts the sub path in front of every url', () => {
+            base.href = 'http://localhost:8000/tandoor/'
+            const { basePath, getDjangoUrl, getFullUrl } = useDjangoUrls()
+
+            expect(basePath).toBe('/tandoor')
+            expect(getDjangoUrl('/api/recipe')).toBe('/tandoor/api/recipe/')
+            expect(getFullUrl('api/recipe', false)).toBe(`${window.location.origin}/tandoor/api/recipe`)
         })
     })
 })

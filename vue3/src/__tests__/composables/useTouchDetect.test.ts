@@ -83,4 +83,14 @@ describe('useTouchDetect', () => {
         listener!({matches: false} as any)
         expect(hasTouchInput.value).toBe(false)
     })
+
+    it('says there is no touch input where there is no window', async () => {
+        vi.stubGlobal('window', undefined)
+        try {
+            const {useTouchDetect} = await import('@/composables/useTouchDetect')
+            expect(useTouchDetect().hasTouchInput.value).toBe(false)
+        } finally {
+            vi.unstubAllGlobals()
+        }
+    })
 })
