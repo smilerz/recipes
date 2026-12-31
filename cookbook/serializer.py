@@ -2190,7 +2190,7 @@ class ShoppingListEntrySerializer(WritableNestedModelSerializer):
         fields = super().get_fields(*args, **kwargs)
 
         # autosync values are only needed for frequent 'checked' value updating
-        if self.context['request'] and bool(int(self.context['request'].query_params.get('autosync', False))):
+        if self.context['request'] and self.context['request'].query_params.get('autosync', '').isdigit() and bool(int(self.context['request'].query_params.get('autosync'))):
             for f in list(set(fields) - set(['id', 'checked', 'updated_at', ])):
                 del fields[f]
         return fields
@@ -2497,7 +2497,8 @@ class InventoryEntrySerializer(BatchPreparedMixin, SpacedModelSerializer, Writab
         text += f'{round(obj.amount, 2)}'
         if obj.unit:
             text += f' ({obj.unit})'
-        text += f' {obj.food.name}'
+        if obj.food:
+            text += f' {obj.food.name}'
         return text
 
     @transaction.atomic  # the lot, its expiry, its code and its first log are one change

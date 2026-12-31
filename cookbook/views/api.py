@@ -41,7 +41,7 @@ from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
+from django.utils.dateparse import parse_date, parse_datetime
 from django.utils.translation import gettext as _
 from django_scopes import scopes_disabled
 from drf_spectacular.types import OpenApiTypes
@@ -2169,16 +2169,29 @@ class MealPlanViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
         # only what this user can see
         return self.get_queryset()
 
+    def _date_param(self, name, default):
+        """a date in the query that is no date is a 400, not a 500"""
+        value = self.request.query_params.get(name, default)
+        if not isinstance(value, str):
+            return value
+        try:
+            parsed = parse_date(value) or parse_datetime(value)
+        except ValueError:
+            parsed = None
+        if parsed is None:
+            raise DRFValidationError({name: [f'{value} is not a date']})
+        return value
+
     def get_queryset(self):
         queryset = self.queryset.filter(Q(created_by=self.request.user) |
                                         Q(created_by_id__in=get_household_user_ids(self.request.user_space))).filter(
             space=self.request.space).distinct().all()
 
-        from_date = self.request.query_params.get('from_date', timezone.now() - datetime.timedelta(days=90))
+        from_date = self._date_param('from_date', timezone.now() - datetime.timedelta(days=90))
         if from_date is not None:
             queryset = queryset.filter(to_date__date__gte=from_date)
 
-        to_date = self.request.query_params.get('to_date', timezone.now() + datetime.timedelta(days=360))
+        to_date = self._date_param('to_date', timezone.now() + datetime.timedelta(days=360))
         if to_date is not None:
             queryset = queryset.filter(from_date__date__lte=to_date)
 
@@ -2700,6 +2713,11 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
         ingredients = request.data.get('ingredients', None)
 
         servings = request.data.get('servings', None)
+        if servings is not None and not isinstance(servings, (int, float)):
+            try:  # servings sent as text are numbers too
+                servings = float(servings)
+            except (TypeError, ValueError):
+                raise DRFValidationError({'servings': ['A number is needed']})
         list_recipe = request.data.get('list_recipe', None)
         mealplan = request.data.get('mealplan', None)
         mealplan_id = mealplan.get('id') if isinstance(mealplan, dict) else mealplan
