@@ -200,7 +200,7 @@ class StandardFilterModelViewSet(viewsets.ModelViewSet):
                 raise ParseError(_('Parameter updated_at incorrectly formatted'))
 
         limit = self.request.query_params.get('limit', None)
-        random = self.request.query_params.get('random', False)
+        random = str2bool(self.request.query_params.get('random', False))
         if limit is not None:
             try:
                 limit = int(limit)
@@ -364,7 +364,7 @@ class FuzzyFilterMixin(viewsets.ModelViewSet, ExtendedRecipeMixin):
                 raise ParseError(_('Parameter updated_at incorrectly formatted'))
 
         limit = self.request.query_params.get('limit', None)
-        random = self.request.query_params.get('random', False)
+        random = str2bool(self.request.query_params.get('random', False))
         if random:
             self.queryset = self.queryset.order_by("?")
         if limit is not None:
@@ -2070,7 +2070,8 @@ class RecipeBookViewSet(FuzzyFilterMixin, DeleteRelationMixing):
         order_field = self.request.GET.get('order_field')
         order_direction = self.request.GET.get('order_direction')
 
-        if not order_field or order_field.lower() not in ALLOWED_ORDER_FIELDS:
+        order_field = order_field.lower() if order_field else order_field
+        if not order_field or order_field not in ALLOWED_ORDER_FIELDS:
             order_field = 'order'
 
         primary_ordering = f"{'-' if order_direction == 'desc' else ''}{order_field}"
