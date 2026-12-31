@@ -2238,3 +2238,20 @@ def test_batch_update_parent_set_with_an_id_that_does_not_exist_answers_400(u1_s
 
     assert r.status_code == 400
     assert _parent_id(food) is None
+
+
+def test_resetting_the_inheritance_that_fails_part_way_keeps_the_links_it_had(a1_s1, space_1):
+    from cookbook.models import FoodInheritField
+    with scopes_disabled():
+        field = FoodInheritField.objects.get_or_create(field='reset_f', defaults={'name': 'reset_n'})[0]
+        food = FoodFactory(space=space_1)
+        food.inherit_fields.add(field)
+        space_1.food_inherit.add(field)
+    a1_s1.raise_request_exception = False
+
+    with mock.patch.object(Food.inherit_fields.through.objects, 'bulk_create', side_effect=RuntimeError('the database went away')):
+        r = a1_s1.post(reverse('api_reset_food_inheritance'))
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert list(Food.objects.get(id=food.id).inherit_fields.all()) == [field]
