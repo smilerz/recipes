@@ -1738,9 +1738,11 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
             amount = Decimal(str(amount))
         except (InvalidOperation, ValueError):
             raise ParseError({'error': 'Invalid amount — must be a numeric value'})
+        if not amount.is_finite():
+            raise ParseError({'error': 'Invalid amount — must be a numeric value'})
 
         if unit is not None:
-            unit = Unit.objects.filter(pk=unit, space=request.space).first()
+            unit = Unit.objects.filter(pk=id_or_nothing(unit), space=request.space).first()
             if unit is None:
                 return Response({'error': 'Unit not found in current space'}, status=status.HTTP_400_BAD_REQUEST)
 
