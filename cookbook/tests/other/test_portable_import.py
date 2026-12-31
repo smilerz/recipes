@@ -596,6 +596,33 @@ def test_import_apply_of_a_food_with_a_null_in_a_required_field_is_not_a_500(fie
     r = u1_s1.post(reverse(IMPORT_URL), {'mode': 'apply', 'export': _envelope(foods=[_food_export('Carrot', **{field: None})])},
                    content_type='application/json')
 
-    assert r.status_code in (200, 400)
+    assert r.status_code == 200
     with scopes_disabled():
-        assert Food.objects.filter(space=space_1, name='Carrot').exists() == (r.status_code == 200)
+        assert getattr(Food.objects.get(space=space_1, name='Carrot'), field) is not None  # the model default took the place of the null
+
+
+@pytest.mark.django_db
+def test_apply_skip_adds_no_recipe_to_an_existing_book_of_the_user(space_1, u1_s1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        book = RecipeBook.objects.create(space=space_1, name='Weeknights', created_by=user)
+        RecipeFactory(space=space_1, name='Soup')
+    export = _envelope(books=[{'name': 'Weeknights', 'description': '', 'order': 0, 'entries': ['Soup']}])
+
+    with scopes_disabled():
+        apply_portable_import(export, space_1, merge_policy='skip', user=user)
+
+        assert not RecipeBookEntry.objects.filter(book=book).exists()
+
+
+@pytest.mark.django_db
+def test_apply_skip_still_fills_a_new_book_with_its_recipes(space_1, u1_s1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        RecipeFactory(space=space_1, name='Soup')
+    export = _envelope(books=[{'name': 'Weeknights', 'description': '', 'order': 0, 'entries': ['Soup']}])
+
+    with scopes_disabled():
+        apply_portable_import(export, space_1, merge_policy='skip', user=user)
+
+        assert RecipeBookEntry.objects.filter(book__name='Weeknights', recipe__name='Soup').count() == 1
