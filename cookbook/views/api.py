@@ -4089,23 +4089,34 @@ class AppExportView(APIView):
 
         serializer = ExportRequestSerializer(data=request.data, partial=True)
         if serializer.is_valid():
+            export_type = serializer.validated_data['type']
+
+            # pyppeteer dependency removed — always reject PDF export
+            if export_type == ImportExportBase.PDF:
+                return JsonResponse({'error': _('PDF export is no longer available. Use your browser\'s print function (Ctrl+P) to save recipes as PDF.')}, status=status.HTTP_400_BAD_REQUEST)
+
+            integration = get_integration(request, export_type)
+            if integration is None:
+                return Response({'error': True, 'msg': _('This export type is not available.')}, status=status.HTTP_400_BAD_REQUEST)
+
             # a private recipe is exported only for those who may see it, whatever way the recipes were picked
             exportable = Recipe.objects.filter(space=request.space, internal=True).filter(visible_recipes_q(request.user)).distinct()
             if serializer.validated_data.get('all'):
                 recipes = exportable
             elif serializer.validated_data.get('custom_filter'):
-                search = RecipeSearch(request, filter=serializer.initial_data['custom_filter']['id'])
+                filter_id = id_or_nothing(serializer.initial_data['custom_filter'].get('id'))
+                if not CustomFilter.objects.filter(id=filter_id, space=request.space).filter(
+                        Q(created_by=request.user) | Q(shared=request.user) | Q(recipebook__shared=request.user)).exists():
+                    return invalid_id_response('custom_filter', serializer.initial_data['custom_filter'].get('id'))
+                search = RecipeSearch(request, filter=filter_id)
                 recipes = search.get_queryset(exportable)
             elif len(serializer.validated_data.get('recipes') or []) > 0:
-                recipes = exportable.filter(id__in=[item['id'] for item in serializer.initial_data['recipes']])
+                picked = [id_or_nothing(item.get('id')) if isinstance(item, dict) else -1 for item in serializer.initial_data['recipes']]
+                if -1 in picked:
+                    return Response({'error': True, 'msg': {'recipes': [_('Every recipe needs an id.')]}}, status=status.HTTP_400_BAD_REQUEST)
+                recipes = exportable.filter(id__in=picked)
             else:
                 recipes = Recipe.objects.none()
-
-            integration = get_integration(request, serializer.validated_data['type'])
-
-            # pyppeteer dependency removed — always reject PDF export
-            if serializer.validated_data['type'] == ImportExportBase.PDF:
-                return JsonResponse({'error': _('PDF export is no longer available. Use your browser\'s print function (Ctrl+P) to save recipes as PDF.')})
 
             el = ExportLog.objects.create(type=serializer.validated_data['type'], created_by=request.user, space=request.space)
 
