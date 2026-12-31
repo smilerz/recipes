@@ -102,6 +102,13 @@ describe('SourceImagePicker keyboard and assistive technology', () => {
         expect(w.emitted('update:modelValue')).toEqual([[['c.jpg']], [[]]])
     })
 
+    it('does not flip the card back and forth while Space is held down', async () => {
+        const w = held()
+        await cards(w)[0].trigger('keydown', {key: ' '})
+        await cards(w)[0].trigger('keydown', {key: ' ', repeat: true})
+        expect(w.emitted('update:modelValue')).toEqual([[['a.jpg']]])
+    })
+
     it.each(['Enter', ' '])('keeps the %j key from doing anything else, such as scrolling the page', (key) => {
         const w = mountPicker()
         const event = new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true})

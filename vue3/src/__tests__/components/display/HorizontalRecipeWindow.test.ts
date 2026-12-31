@@ -629,6 +629,18 @@ describe('HorizontalRecipeWindow — a request that fails', () => {
         expect(wrapper.find('h4').exists()).toBe(false)
     })
 
+    it.each<[StartPageSectionMode, string]>([
+        ['food', 'apiFoodRetrieve'],
+        ['saved_search', 'apiCustomFilterRetrieve'],
+        ['books', 'apiRecipeBookRetrieve'],
+    ])('%s: reports that %s failed', async (mode, call) => {
+        ;(apiMock as any)[call] = vi.fn().mockRejectedValue(offline)
+        mountSection({mode, filterId: 9})
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, offline]])
+    })
+
     it('a reload that fails keeps the recipes already shown', async () => {
         apiMock.apiRecipeList = vi.fn().mockResolvedValue({count: 1, results: [{id: 1, name: 'R'}]})
         const {wrapper, pinia} = mountSection({mode: 'rating'})
