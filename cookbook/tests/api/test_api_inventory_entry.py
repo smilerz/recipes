@@ -1265,3 +1265,19 @@ def test_draw_down_with_a_negative_target_is_refused_and_keeps_the_lots(u1_s1, s
     assert r.status_code == 400
     with scopes_disabled():
         assert InventoryEntry.objects.get(id=lot.id).amount == 4
+
+
+@pytest.mark.django_db
+def test_patching_the_amount_up_writes_an_add_log_with_both_amounts(u1_s1, space_1):
+    _, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        lot = _lot(space_1, loc, FoodFactory(space=space_1))
+        lot.amount = 2
+        lot.save()
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[lot.id]), {'amount': 5}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        log = InventoryLog.objects.get(entry=lot)
+        assert (log.booking_type, log.old_amount, log.new_amount) == (InventoryLog.B_ADD, 2, 5)
