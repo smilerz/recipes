@@ -699,7 +699,7 @@ class SpacedModelSerializer(serializers.ModelSerializer):
 class ShoppingListSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
 
     def create(self, validated_data):
-        validated_data['name'] = validated_data['name'].strip()
+        validated_data['name'] = validated_data.get('name', '').strip()
         space = validated_data.pop('space', self.context['request'].space)
         obj, created = ShoppingList.objects.get_or_create(name__iexact=validated_data['name'], space=space, defaults=validated_data)
         return obj
@@ -2239,7 +2239,7 @@ class ShoppingListEntryBulkCreateSerializer(serializers.Serializer):
 
 
 class ShoppingListEntryBulkSerializer(serializers.Serializer):
-    ids = serializers.ListField()
+    ids = serializers.ListField(child=serializers.IntegerField())
     checked = serializers.BooleanField(required=False, allow_null=True)
     timestamp = serializers.DateTimeField(read_only=True, required=False)
 
