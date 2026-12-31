@@ -71,7 +71,7 @@ function mountEditor(item: any, extraStubs: Record<string, any> = {}) {
                 PropertiesEditor: {template: '<div class="stub-properties-editor"/>'},
                 HierarchyEditor: {template: '<div class="stub-hierarchy-editor"/>'},
                 FdcSearchDialog: {template: '<div class="stub-fdc-dialog"/>'},
-                ModelEditDialog: {template: '<div class="stub-model-edit-dialog"/>'},
+                ModelEditDialog: {name: 'ModelEditDialog', template: '<div class="stub-model-edit-dialog"/>'},
                 ModelEditorBase: {template: '<div><slot name="toolbar" /><slot name="body"><slot /></slot></div>'},
                 ...extraStubs,
             },
@@ -355,6 +355,99 @@ describe('FoodEditor - deleting a unit conversion', () => {
         await pressDelete(w)
 
         expect(addError).toHaveBeenCalledWith(ErrorMessageType.DELETE_ERROR, failure)
+        w.unmount()
+    })
+
+    const second = {id: 22, food: {id: 5, name: 'Flour'}, baseAmount: 1, baseUnit: {id: 3, name: 'spoon'}, convertedAmount: 8, convertedUnit: {id: 2, name: 'g'}}
+
+    async function openTwo() {
+        ;(apiMock as any).apiUnitConversionList = vi.fn().mockResolvedValue({results: [conversion, second], count: 2})
+        const w = await openConversions()
+        const store = useMessageStore()
+        const addMessage = vi.spyOn(store, 'addMessage')
+        const addError = vi.spyOn(store, 'addError').mockImplementation(() => {})
+        return {w, addMessage, addError}
+    }
+
+    const ids = (w: ReturnType<typeof mountEditor>) => (w.vm as any).unitConversions.map((c: any) => c.id)
+    const undo = async (addMessage: any) => {
+        await addMessage.mock.calls.at(-1)![4].callback()
+        await flushPromises()
+    }
+
+    it('takes only the deleted conversion off the list', async () => {
+        ;(apiMock as any).apiUnitConversionDestroy = vi.fn().mockResolvedValue({})
+        const {w} = await openTwo()
+
+        await pressDelete(w)
+
+        expect(ids(w)).toEqual([22])
+        w.unmount()
+    })
+
+    it('takes only that conversion off the list when its edit dialog deletes it', async () => {
+        const {w} = await openTwo()
+
+        w.findComponent({name: 'ModelEditDialog'}).vm.$emit('delete')
+        await flushPromises()
+
+        expect(ids(w)).toEqual([22])
+        w.unmount()
+    })
+
+    it('offers Undo, which creates the conversion again where it was', async () => {
+        ;(apiMock as any).apiUnitConversionDestroy = vi.fn().mockResolvedValue({})
+        ;(apiMock as any).apiUnitConversionCreate = vi.fn().mockResolvedValue({...conversion, id: 31})
+        const {w, addMessage} = await openTwo()
+
+        await pressDelete(w)
+        expect(addMessage.mock.calls.map((c: any) => [c[1], c[4].label])).toEqual([[{title: 'Deleted', text: ''}, 'Undo']])
+
+        await undo(addMessage)
+
+        expect((apiMock as any).apiUnitConversionCreate.mock.calls).toEqual([[{unitConversion: {...conversion, id: undefined}}]])
+        expect(ids(w)).toEqual([31, 22])
+        w.unmount()
+    })
+
+    it('reports an Undo that fails and leaves the conversion off', async () => {
+        const failure = new Error('nope')
+        ;(apiMock as any).apiUnitConversionDestroy = vi.fn().mockResolvedValue({})
+        ;(apiMock as any).apiUnitConversionCreate = vi.fn().mockRejectedValue(failure)
+        const {w, addMessage, addError} = await openTwo()
+
+        await pressDelete(w)
+        await undo(addMessage)
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.CREATE_ERROR, failure)
+        expect(ids(w)).toEqual([22])
+        w.unmount()
+    })
+
+    it('puts a conversion the server would not delete back where it was, with no Undo', async () => {
+        ;(apiMock as any).apiUnitConversionDestroy = vi.fn().mockRejectedValue(new Error('nope'))
+        const {w, addMessage} = await openTwo()
+
+        await pressDelete(w)
+
+        expect(ids(w)).toEqual([21, 22])
+        expect(addMessage).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('removes a conversion that was never saved without asking the server or offering Undo', async () => {
+        ;(apiMock as any).apiUnitConversionDestroy = vi.fn().mockResolvedValue({})
+        const {w, addMessage} = await openTwo()
+        await w.findAll('button').find(b => b.text().includes('Add'))!.trigger('click')
+        await flushPromises()
+
+        const deletes = w.findAll('button').filter(b => b.find('.fa-trash-can, .fa-trash, .fa-trash-alt').exists())
+        await deletes.at(-1)!.trigger('click')
+        await flushPromises()
+
+        expect(ids(w)).toEqual([21, 22])
+        expect((apiMock as any).apiUnitConversionDestroy).not.toHaveBeenCalled()
+        expect(addMessage).not.toHaveBeenCalled()
         w.unmount()
     })
 })

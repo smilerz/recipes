@@ -1,4 +1,7 @@
-import {describe, it, expect, vi} from 'vitest'
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
+import {Settings} from 'luxon'
+import {TCookLog, TViewLog} from '@/types/Models'
+import {buildSubtitleParts} from '@/utils/utils'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory, RouterLink} from 'vue-router'
@@ -102,5 +105,34 @@ describe('ModelListCellRenderer — the other column types', () => {
     it('joins a list field by the named property, and follows a nested field', () => {
         expect(mountCell(header({joinField: 'name'}), {value: [{name: 'Salt'}, {name: 'Rum'}]}).text()).toBe('Salt, Rum')
         expect(mountCell(header({field: 'unit.name'}), {unit: {name: 'cup'}}).text()).toBe('cup')
+    })
+})
+
+describe('ModelListCellRenderer — when a history or cook log entry was created', () => {
+    const before = {locale: Settings.defaultLocale, zone: Settings.defaultZone}
+    beforeEach(() => {
+        Settings.defaultLocale = 'en-US'
+        Settings.defaultZone = 'America/Chicago'
+    })
+    afterEach(() => {
+        Settings.defaultLocale = before.locale
+        Settings.defaultZone = before.zone
+    })
+
+    const createdAt = new Date('2026-12-25T15:15:30Z')
+    const shown = '12/25/2026, 9:15 AM'
+    // luxon separates the time from AM/PM with a narrow no-break space
+    const plain = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+    it.each([['CookLog', TCookLog], ['ViewLog', TViewLog]])('%s shows a short local date and time, in the cell and the subtitle', (_name, model) => {
+        const header = model.tableHeaders.find(h => h.key === 'createdAt')!
+        expect(plain(mountCell(header, {id: 1, createdAt}).text())).toBe(shown)
+        expect(buildSubtitleParts({id: 1, createdAt}, [header], k => k).map(p => plain(p.text))).toEqual([shown])
+    })
+
+    it('shows nothing for an entry without a date', () => {
+        const header = TViewLog.tableHeaders.find(h => h.key === 'createdAt')!
+        expect(mountCell(header, {id: 1, createdAt: undefined}).text()).toBe('')
+        expect(buildSubtitleParts({id: 1}, [header], k => k)).toEqual([])
     })
 })

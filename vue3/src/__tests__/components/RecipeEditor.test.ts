@@ -10,7 +10,7 @@ import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import * as vuetifyComponents from 'vuetify/components'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
-import {makeRecipe, makeFood} from '@/__tests__/factories'
+import {makeRecipe, makeFood, makeStep, makeIngredient} from '@/__tests__/factories'
 import {defineComponent, h} from 'vue'
 
 vi.mock('@/openapi', async (importOriginal) => {
@@ -512,5 +512,36 @@ describe('RecipeEditor - working on the steps', () => {
         expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
         expect(steps().map(s => s.id)).toEqual([1, 2, 3])
         w.unmount()
+    })
+})
+
+describe('RecipeEditor scaling the recipe', () => {
+    beforeEach(() => {
+        resetApiMock()
+    })
+
+    async function scale(amounts: number[], ...targets: any[]) {
+        const item = makeRecipe({id: 5, servings: 2, steps: [makeStep({ingredients: amounts.map((amount, i) => makeIngredient({id: i + 1, amount}))})]})
+        const w = mountEditor(item, {NumberScalerDialog: {name: 'NumberScalerDialog', template: '<div/>'}})
+        await flushPromises()
+        for (const target of targets) {
+            w.findComponent({name: 'NumberScalerDialog'}).vm.$emit('confirm', target)
+            await flushPromises()
+        }
+        const recipe = (w.vm as any).editingObj
+        return {servings: recipe.servings, amounts: recipe.steps[0].ingredients.map((i: any) => i.amount)}
+    }
+
+    // the dialog's field can be emptied, or typed to zero or below, and saved
+    it.each([0, -2, null, NaN])('leaves the recipe as it is when the servings asked for are %s', async (target) => {
+        expect(await scale([100, 0.5], target)).toEqual({servings: 2, amounts: [100, 0.5]})
+    })
+
+    it('leaves no float noise in the amounts', async () => {
+        expect(await scale([0.1, 1.1], 6)).toEqual({servings: 6, amounts: [0.3, 3.3]})
+    })
+
+    it('comes back to the same amounts after scaling down and up again', async () => {
+        expect(await scale([1, 4], 3, 1, 2)).toEqual({servings: 2, amounts: [1, 4]})
     })
 })
