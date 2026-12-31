@@ -131,6 +131,26 @@ def test_share_link_valid_refuses_the_link_of_another_recipe(recipe_1_s1, recipe
         assert not share_link_valid(recipe_2_s1, link.uuid)
 
 
+def test_share_link_valid_counts_a_use_without_undoing_a_block_set_meanwhile(recipe_1_s1):
+    from django.db.models.query import QuerySet
+    link = _share_link(recipe_1_s1)
+    cache.clear()
+    real_first = QuerySet.first
+
+    def first_then_a_block_lands(queryset):
+        found = real_first(queryset)
+        if isinstance(found, ShareLink):  # the block is written after the link was read, before the use is counted
+            ShareLink.objects.filter(pk=found.pk).update(abuse_blocked=True)
+        return found
+
+    with scopes_disabled(), patch.object(QuerySet, 'first', first_then_a_block_lands):
+        assert share_link_valid(recipe_1_s1, link.uuid)
+
+    with scopes_disabled():
+        link.refresh_from_db()
+    assert (link.abuse_blocked, link.request_count) == (True, 1)
+
+
 def test_share_link_valid_refuses_a_link_that_is_blocked_for_abuse(recipe_1_s1):
     link = _share_link(recipe_1_s1, abuse_blocked=True)
     with scopes_disabled():
