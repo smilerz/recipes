@@ -2255,3 +2255,17 @@ def test_resetting_the_inheritance_that_fails_part_way_keeps_the_links_it_had(a1
     assert r.status_code == 400
     with scopes_disabled():
         assert list(Food.objects.get(id=food.id).inherit_fields.all()) == [field]
+
+
+def test_merge_through_the_api_gives_the_substitutes_of_the_source_to_the_target(u1_s1, space_1):
+    with scopes_disabled():
+        source = FoodFactory(space=space_1)
+        target = FoodFactory(space=space_1)
+        substitute = FoodFactory(space=space_1)
+        source.substitute.add(substitute, target)
+
+    assert u1_s1.put(reverse(MERGE_URL, args=[source.id, target.id])).status_code == 200
+
+    with scopes_disabled():
+        assert list(Food.objects.get(id=target.id).substitute.values_list('id', flat=True)) == [substitute.id]
+        assert Food.objects.get(id=substitute.id).substitute.filter(id=target.id).exists()
