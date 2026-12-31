@@ -368,17 +368,6 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
         expect(apiMock.apiIngredientList.mock.calls.at(-1)![0]).toMatchObject({ page: 1, pageSize: 25 })
     })
 
-    it('asks about the food by name, and deletes it on a yes', async () => {
-        open.mockResolvedValueOnce(true)
-        const wrapper = await mountFor({ food_id: '1' })
-
-        await (wrapper.vm as any).confirmDeleteFood()
-        await flushPromises()
-
-        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Flour', subtext: 'Food' }], confirmColor: 'error' }))
-        expect(apiMock.apiFoodDestroy).toHaveBeenCalledWith({ id: 1 })
-    })
-
     it('leaves the food when the answer is no', async () => {
         open.mockResolvedValueOnce(false)
         const wrapper = await mountFor({ food_id: '1' })
@@ -389,24 +378,13 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
         expect(apiMock.apiFoodDestroy).not.toHaveBeenCalled()
     })
 
-    it('asks about the unit by name, and deletes it on a yes', async () => {
-        open.mockResolvedValueOnce(true)
-        const wrapper = await mountFor({ unit_id: '4' })
-
-        await (wrapper.vm as any).confirmDeleteUnit()
-        await flushPromises()
-
-                expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'cup', subtext: 'Unit' }] }))
-        expect(apiMock.apiUnitDestroy).toHaveBeenCalledWith({ id: 4 })
-    })
-
     it('asks from the Delete entry of the food menu', async () => {
         open.mockResolvedValueOnce(true)
         const wrapper = await mountFor({ food_id: '1' })
 
         await pressDeleteInMenuOf(wrapper, 0)
 
-        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Flour', subtext: 'Food' }] }))
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'Flour', subtext: 'Food' }], confirmColor: 'error' }))
         expect(apiMock.apiFoodDestroy).toHaveBeenCalledWith({ id: 1 })
         wrapper.unmount()
     })

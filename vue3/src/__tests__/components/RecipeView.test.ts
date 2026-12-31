@@ -483,9 +483,10 @@ describe('photo edit icon overlay on the hero image (#10 follow-up)', () => {
 
         it('has none when no step has ingredients', async () => {
             setTestDisplay({ mobileBreakpoint: 9999 })
-            const w = mountAuthenticated()
+            const w = mountAuthenticated(makeRecipe({id: 1, servings: 4, steps: [makeStep({ingredients: []})]}))
             await flushPromises()
 
+            expect(w.find('.stub-step-view').exists()).toBe(true)
             expect(w.find('[data-test="step-ingredients-button"]').exists()).toBe(false)
         })
     })

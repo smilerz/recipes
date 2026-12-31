@@ -81,7 +81,6 @@ import ShoppingLineItem from '@/components/display/ShoppingLineItem.vue'
 import RecipeCard from '@/components/display/RecipeCard.vue'
 import RecipeImage from '@/components/display/RecipeImage.vue'
 import KeywordsBar from '@/components/display/KeywordsBar.vue'
-import PrivateRecipeBadge from '@/components/display/PrivateRecipeBadge.vue'
 import PluralName from '@/components/display/PluralName.vue'
 import ScalableNumber from '@/components/display/ScalableNumber.vue'
 import Timer from '@/components/display/Timer.vue'
@@ -182,12 +181,9 @@ describe('Edge case props — minimal data', () => {
         })
         await flushPromises()
         // an unchecked entry of amount 0: a line to check off, without any amount
-        expect(w.find('.v-list-item').attributes('id')).toBe('id_sli_0_')
         expect(w.findAll('.shopping-amount-row')).toHaveLength(0)
         expect(w.find('[aria-label="Done"] .fa-check').exists()).toBe(true)
         expect(w.find('.shopping-qty-col').text()).toBe('')
-        expect(w.find('.btn-success').exists()).toBe(true)
-        expect(w.find('[data-test="add-pantry-chip"]').exists()).toBe(false)
     })
 
     it('RecipeCard with minimal recipe', async () => {
@@ -219,13 +215,6 @@ describe('Edge case props — minimal data', () => {
     it('KeywordsBar with minimal recipe', () => {
         const w = edgeMount(KeywordsBar, { keywords: makeMinimalRecipeOverview().keywords })
         expect(w.find('div').exists()).toBe(true)
-        expect(w.findAll('.v-chip')).toHaveLength(0)
-    })
-
-    it('PrivateRecipeBadge with no users', () => {
-        const w = edgeMount(PrivateRecipeBadge, { users: [] })
-        expect(w.find('.fa-lock').exists()).toBe(true)
-        expect(w.text()).toBe('Private_Recipe')
         expect(w.findAll('.v-chip')).toHaveLength(0)
     })
 

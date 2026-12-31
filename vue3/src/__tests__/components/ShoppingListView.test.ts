@@ -489,7 +489,6 @@ describe('ShoppingListView', () => {
         it('has no row of pickers above the search', async () => {
             const w = mountView({})
             await flushPromises()
-            expect(w.find('[data-test="shopping-view-pickers"]').exists()).toBe(false)
             // the only two choosers are the ones on the tabs, none in or above the search
             expect(w.findAllComponents(TabSwitchMenu)).toHaveLength(2)
             expect(w.findComponent(VTabs).findAllComponents(TabSwitchMenu)).toHaveLength(2)

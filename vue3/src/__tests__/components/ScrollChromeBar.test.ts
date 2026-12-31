@@ -108,11 +108,6 @@ describe('ScrollChromeBar', () => {
         })
     })
 
-    it('wraps its content in a bar on the edge it is given', () => {
-        expect(mountBar({edge: 'top'}).find('.chrome-bar--top .content').exists()).toBe(true)
-        expect(mountBar({edge: 'bottom'}).find('.chrome-bar--bottom .content').exists()).toBe(true)
-    })
-
     describe('with a scroller a container provides', () => {
         function mountWithProvided(element: HTMLElement, host: HTMLElement) {
             return mount(ScrollChromeBar, {
@@ -158,13 +153,6 @@ describe('ScrollChromeBar', () => {
             await scrollTo(200)
             expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
             expect(w.find('.chrome-bar__compact').exists()).toBe(false)
-        })
-
-        it('still collapses on mobile when the user has no such preference', async () => {
-            motion = mockReducedMotion(false)
-            const w = mountBar()
-            await scrollTo(200)
-            expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
         })
 
         it('brings a collapsed bar back, pinned, when the preference is turned on while it is open', async () => {

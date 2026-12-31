@@ -60,6 +60,7 @@ vi.mock('@/openapi', async (imp) => ({
 
 import RecipeImportPage from '@/pages/RecipeImportPage.vue'
 import StepIngredientSorterDialog from '@/components/dialogs/StepIngredientSorterDialog.vue'
+import LinkTokenDetails from '@/components/display/LinkTokenDetails.vue'
 import {ErrorMessageType, MessageType, PreparedMessage} from '@/stores/MessageStore'
 
 function mountPage() {
@@ -91,15 +92,10 @@ function mountPageFull() {
 }
 
 describe('RecipeImportPage head', () => {
-    it('has the Import title and a Back button', () => {
-        const wrapper = mountPageFull()
-        expect(wrapper.get('[data-test="page-title"]').text()).toBe('Import')
-        expect(wrapper.find('[data-test="page-back"]').exists()).toBe(true)
-    })
-
-    it('goes back in the browser history when Back is pressed', async () => {
+    it('has the Import title, and goes back in the browser history when Back is pressed', async () => {
         const go = vi.spyOn(window.history, 'go').mockImplementation(() => {})
         const wrapper = mountPageFull()
+        expect(wrapper.get('[data-test="page-title"]').text()).toBe('Import')
 
         await wrapper.get('[data-test="page-back"]').trigger('click')
 
@@ -187,7 +183,7 @@ describe('RecipeImportPage bookmarklet step', () => {
         accessTokenListMock.mockResolvedValue([{id: 1, scope: 'bookmarklet', token: 'tda_bm1', created: new Date(), expires: new Date(Date.now() + 86400000)}])
         const wrapper = await openBookmarkletStep()
 
-        expect(wrapper.find('ol .v-btn').attributes('href')).toContain('tda_bm1')
+        expect(wrapper.find('ol .v-btn').attributes('href')).toContain('localStorage.setItem("token", "tda_bm1")')
         wrapper.unmount()
         accessTokenListMock.mockReset().mockResolvedValue([])
     })
@@ -202,14 +198,6 @@ describe('RecipeImportPage bookmarklet token', () => {
         accessTokenRotateMock.mockReset()
     })
     afterEach(() => { accessTokenListMock.mockReset().mockResolvedValue([]) })
-
-    it('puts the current bookmarklet token into the bookmark', async () => {
-        accessTokenListMock.mockResolvedValue([bookmarkToken(1)])
-        const {wrapper} = mountPage()
-        await flushPromises()
-
-        expect((wrapper.vm as any).bookmarkletContent).toContain('localStorage.setItem("token", "tda_1")')
-    })
 
     it('says so when the token could not be loaded', async () => {
         accessTokenListMock.mockRejectedValue(new Error('nope'))
@@ -226,13 +214,17 @@ describe('RecipeImportPage bookmarklet token', () => {
     it('puts the replacement into the bookmark once the token has been replaced', async () => {
         accessTokenListMock.mockResolvedValue([bookmarkToken(1)])
         accessTokenRotateMock.mockResolvedValue(bookmarkToken(2))
-        const {wrapper} = mountPage()
+        const wrapper = mountPageFull()
+        ;(wrapper.vm as any).importType = 'bookmarklet'
+        ;(wrapper.vm as any).stepper = 'bookmarklet'
         await flushPromises()
 
-        await (wrapper.vm as any).replaceBookmarkletToken(7)
+        wrapper.findComponent(LinkTokenDetails).vm.$emit('rotate', 7)
+        await flushPromises()
 
         expect(accessTokenRotateMock).toHaveBeenCalledWith({id: 1, accessTokenRotate: {graceDays: 7}})
-        expect((wrapper.vm as any).bookmarkletContent).toContain('localStorage.setItem("token", "tda_2")')
+        expect(wrapper.get('ol .v-btn').attributes('href')).toContain('localStorage.setItem("token", "tda_2")')
+        wrapper.unmount()
     })
 
     it('says so when the token could not be replaced, and keeps the current one', async () => {
@@ -289,11 +281,26 @@ describe('RecipeImportPage step split/merge (#12)', () => {
         expect(result[3].instruction).toBe('combine')
     })
 
-    it('mergeStep merges a step with the next one (merge-with-next)', async () => {
-        const {wrapper} = mountPage()
+    // the step editor, with the three steps of the fixture
+    async function openStepEditor() {
+        const wrapper = mountPageFull()
+        ;(wrapper.vm as any).stepper = 'step_editor'
         ;(wrapper.vm as any).importResponse = {recipe: {keywords: [], steps: stepsFixture()}}
-        const reactiveSteps = (wrapper.vm as any).importResponse.recipe.steps
-        ;(wrapper.vm as any).mergeStep(reactiveSteps[0])
+        await flushPromises()
+        return wrapper
+    }
+
+    // opens the menu of the step at the index and picks the entry
+    async function chooseInStepMenu(wrapper: ReturnType<typeof mountPageFull>, stepIndex: number, dataTest: string) {
+        // a step's menu button follows its number chip; its ingredients have menu buttons of their own
+        await wrapper.findAll('.v-chip + .v-btn.float-right')[stepIndex].trigger('click')
+        await flushPromises()
+        await wrapper.findAllComponents(components.VListItem).find(item => item.attributes('data-test') === dataTest)!.trigger('click')
+    }
+
+    it('merges a step with the next one from its Merge With Next menu entry', async () => {
+        const wrapper = await openStepEditor()
+        await chooseInStepMenu(wrapper, 0, 'merge-next')
 
         const result = (wrapper.vm as any).importResponse.recipe.steps
         expect(result).toHaveLength(2)
@@ -302,12 +309,9 @@ describe('RecipeImportPage step split/merge (#12)', () => {
         expect(result[1].instruction).toBe('combine')
     })
 
-    it('mergeStep called with the previous step achieves merge-with-previous', async () => {
-        const {wrapper} = mountPage()
-        ;(wrapper.vm as any).importResponse = {recipe: {keywords: [], steps: stepsFixture()}}
-        const reactiveSteps = (wrapper.vm as any).importResponse.recipe.steps
-        // merging step[2] ("combine") with its previous step is mergeStep(steps[1])
-        ;(wrapper.vm as any).mergeStep(reactiveSteps[1])
+    it('merges a step with the previous one from its Merge With Previous menu entry', async () => {
+        const wrapper = await openStepEditor()
+        await chooseInStepMenu(wrapper, 2, 'merge-previous')
 
         const result = (wrapper.vm as any).importResponse.recipe.steps
         expect(result).toHaveLength(2)

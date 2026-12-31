@@ -147,38 +147,10 @@ describe('RecipeContextMenu', () => {
     })
 
     describe('visibility config', () => {
-        it('shows default menu items', () => {
-            const w = mountMenu()
-            const text = w.text()
-            expect(text).toContain('Edit')
-            expect(text).toContain('Add to Plan')
-            expect(text).toContain('Add to Shopping')
-            expect(text).toContain('Property Editor')
-            expect(text).toContain('Share')
-            expect(text).toContain('Duplicate')
-            expect(text).toContain('Print')
-        })
-
-        it('hides new items by default', () => {
-            const w = mountMenu()
-            const text = w.text()
-            expect(text).not.toContain('Edit Books')
-            expect(text).not.toContain('Log Cooking')
-            expect(text).not.toContain('Edit Photo')
-            expect(text).not.toContain('Export')
-            expect(text).not.toContain('Delete')
-        })
-
-        it('hides items removed from card_visibleMenuItems', () => {
-            const w = mountMenu({
-                card_visibleMenuItems: ['edit', 'print'],
-            })
-            const text = w.text()
-            expect(text).toContain('Edit')
-            expect(text).toContain('Print')
-            expect(text).not.toContain('Add to Plan')
-            expect(text).not.toContain('Share')
-            expect(text).not.toContain('Duplicate')
+        // exact entries: a substring 'Edit' would also match 'Edit Books', and nothing off by default may appear
+        it('shows exactly the default menu items', () => {
+            expect(mountMenu().findAll('.v-list-item').map(i => i.text())).toEqual(
+                ['Edit', 'Preview', 'Add to Plan', 'Add to Shopping', 'Property Editor', 'Share', 'Duplicate', 'Print', 'Display Settings'])
         })
 
         it('shows new items when added to card_visibleMenuItems', () => {
@@ -245,15 +217,6 @@ describe('RecipeContextMenu', () => {
             expect(text).toContain('Edit')
             expect(text).toContain('Edit Books')
             expect(text).not.toContain('Log Cooking')
-            expect(text).toContain('Edit Photo')
-        })
-
-        it('shows card-only items when context is card', () => {
-            const w = mountMenu({
-                card_visibleMenuItems: ['edit', 'cooklog', 'photo'],
-            }, { context: 'card' })
-            const text = w.text()
-            expect(text).toContain('Log Cooking')
             expect(text).toContain('Edit Photo')
         })
     })

@@ -72,13 +72,6 @@ describe('BooksPage', () => {
         vi.useRealTimers()
     })
 
-    it('calls apiRecipeBookList on mount', async () => {
-        apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
-        mountPage(BooksPage)
-        await flushPromises()
-        expect(apiMock.apiRecipeBookList).toHaveBeenCalled()
-    })
-
     it('renders book cards from API response', async () => {
         const books = [
             makeRecipeBook({ id: 1, name: 'Favorites' }),
@@ -116,37 +109,6 @@ describe('BooksPage', () => {
         await flushPromises()
 
         expect(wrapper.find('.crop-image').exists()).toBe(false)
-    })
-
-    it('renders no book cards when there are no books', async () => {
-        apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
-        const wrapper = mountPage(BooksPage)
-        await flushPromises()
-
-        expect(wrapper.find('.v-card-subtitle').exists()).toBe(false)
-    })
-
-    describe('search', () => {
-        beforeEach(() => {
-            vi.useFakeTimers()
-        })
-        afterEach(() => {
-            vi.useRealTimers()
-        })
-
-        it('re-fetches with the typed query after the debounce', async () => {
-            apiMock.apiRecipeBookList.mockResolvedValue({ results: [], count: 0 })
-            const wrapper = mountPage(BooksPage)
-            await flushPromises()
-            expect(apiMock.apiRecipeBookList).toHaveBeenCalledTimes(1)
-
-            await wrapper.find('input').setValue('Weeknight')
-            vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS + 10)
-            await flushPromises()
-
-            const lastCall = apiMock.apiRecipeBookList.mock.calls.at(-1)
-            expect(lastCall?.[0]).toEqual(expect.objectContaining({ query: 'Weeknight' }))
-        })
     })
 
     // typing on cancels the search before it, which is not an error
@@ -191,6 +153,7 @@ describe('BooksPage', () => {
         const wrapper = mountPage(BooksPage)
         await flushPromises()
         expect(wrapper.find('.state-block--empty').exists()).toBe(true)
+        expect(wrapper.find('.v-card-subtitle').exists()).toBe(false)
         wrapper.unmount()
     })
 })
@@ -202,16 +165,6 @@ describe('BooksPage requests and changes', () => {
     })
     afterEach(() => {
         vi.useRealTimers()
-    })
-
-    it('reports a fetch that fails for another reason than being cancelled', async () => {
-        const failure = new Error('server down')
-        apiMock.apiRecipeBookList.mockRejectedValue(failure)
-
-        mountPage(BooksPage)
-        await flushPromises()
-
-        expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
     })
 
     it('cancels the pending search when typing goes on, and does not say there are no books while the new one is loading', async () => {

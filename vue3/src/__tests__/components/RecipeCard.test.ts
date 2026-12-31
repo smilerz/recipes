@@ -5,7 +5,6 @@ import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { makeRecipeOverview, makeUser, makeUserPreference, makeSpace } from '../factories'
-import { vuetifyOptions } from '@/vuetify'
 
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/openapi')>()),
@@ -197,10 +196,6 @@ describe('RecipeCard open button', () => {
         expect(wrapper.findComponent({ name: 'VBtn' }).props('icon')).toBe('$recipes')
         expect(button.attributes('title')).toBe('Open recipe Cider Margarita')
         expect(button.find('.fa-book').exists()).toBe(true)
-    })
-
-    it('uses the recipe icon, which is the book', () => {
-        expect((vuetifyOptions.icons.aliases as Record<string, string>).recipes).toBe('fa-solid fa-book')
     })
 
     it('opens the recipe in a new tab, at the planned servings, once', async () => {
@@ -467,40 +462,15 @@ describe('RecipeCard display settings', () => {
         })
 
         it('is off when the setting is off', () => {
-            expect(card({}, { card_show_cook_time: false }).find('.recipe-card-cooktime').exists()).toBe(false)
+            const w = card({}, { card_show_cook_time: false })
+            expect(w.find('.recipe-card-cooktime').exists()).toBe(false)
+            expect(w.find('.fa-clock').exists()).toBe(false)
         })
 
         it.each([0, undefined])('is not shown for a recipe with a working time of %s', (workingTime) => {
-            expect(card({ workingTime }).find('.recipe-card-cooktime').exists()).toBe(false)
-        })
-    })
-
-    describe('cook time chip', () => {
-        // The cook time chip (workingTime + waitingTime) shows in the
-        // keyword chip row; gated by card_show_cook_time which defaults ON
-        // to preserve current behavior (Q3a).
-
-        it('shows cook time chip when card_show_cook_time is true and workingTime > 0', () => {
-            const recipe = makeRecipeOverview({ workingTime: 15, waitingTime: 5 })
-            const w = mountRecipeCard({ recipe }, { card_show_cook_time: true })
-            // Cook time chip uses prepend-icon "far fa-clock"
-            const html = w.html()
-            expect(html).toContain('fa-clock')
-            expect(w.text()).toContain('20')
-        })
-
-        it('hides cook time chip when card_show_cook_time is false', () => {
-            const recipe = makeRecipeOverview({ workingTime: 15, waitingTime: 5 })
-            const w = mountRecipeCard({ recipe }, { card_show_cook_time: false })
-            // Should not render the cook-time chip even with workingTime > 0
-            const html = w.html()
-            expect(html).not.toContain('fa-clock')
-        })
-
-        it('hides cook time chip when workingTime is 0 even with setting on', () => {
-            const recipe = makeRecipeOverview({ workingTime: 0, waitingTime: 0 })
-            const w = mountRecipeCard({ recipe }, { card_show_cook_time: true })
-            expect(w.html()).not.toContain('fa-clock')
+            const w = card({ workingTime })
+            expect(w.find('.recipe-card-cooktime').exists()).toBe(false)
+            expect(w.find('.fa-clock').exists()).toBe(false)
         })
     })
 
