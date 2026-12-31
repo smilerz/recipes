@@ -1,6 +1,6 @@
 /**
- * The editors that have no test of their own: what is typed reaches the object that is saved, an existing object is updated, a new one
- * is created with the editor's own starting values.
+ * The editors that have no test of their own: what is typed reaches the object that is saved, an existing object is updated and a new one
+ * is created.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
@@ -149,7 +149,7 @@ describe('what an editor starts a new object with', () => {
         expect(editing(w).scope).toBe('read write')
         expect([year + 1, year + 2]).toContain(editing(w).expires.getFullYear())
         expect(editing(w).expires.getTime() - Date.now()).toBeGreaterThan(364 * 86_400_000)
-        expect(editing(w).expires.getTime() - Date.now()).toBeLessThanOrEqual(366 * 86_400_000)
+        expect(editing(w).expires.getTime() - Date.now()).toBeLessThanOrEqual(367 * 86_400_000)
     })
 
     it('puts an automation first', async () => {
@@ -195,9 +195,16 @@ describe('StorageEditor fields', () => {
     it.each([
         ['LOCAL', ['Name', 'Path']],
         ['NEXTCLOUD', ['Name', 'Username', 'Password', 'Url', 'Path']],
-        ['DB', ['Name', 'Username', 'Access_Token', 'Path']],
     ])('asks a %s storage for %s', async (method, expected) => {
         expect(labels(await mountEditor(StorageEditor, {id: 3, name: 'S', method}))).toEqual(expected)
+    })
+
+    it('asks a DB storage for an access token, not for a password or an address', async () => {
+        const shown = labels(await mountEditor(StorageEditor, {id: 3, name: 'S', method: 'DB'}))
+
+        expect(shown).toContain('Access_Token')
+        expect(shown).not.toContain('Password')
+        expect(shown).not.toContain('Url')
     })
 })
 

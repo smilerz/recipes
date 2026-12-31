@@ -47,7 +47,7 @@ describe('SortMenuButton', () => {
         // whichever way the button is drawn, its only icon is the arrow of the direction
         for (const iconOnly of [false, true]) {
             for (const descending of [false, true]) {
-                const icons = mountSort({iconOnly, descending, field: 'name'}).findAll('button > .v-btn__content > .v-icon, button > .v-btn__append > .v-icon')
+                const icons = mountSort({iconOnly, descending, field: 'name'}).findAll('button > .v-btn__prepend > .v-icon, button > .v-btn__content > .v-icon, button > .v-btn__append > .v-icon')
                 expect(icons).toHaveLength(1)
                 expect(icons[0]!.classes()).toContain(descending ? 'fa-arrow-down-short-wide' : 'fa-arrow-up-short-wide')
                 expect(icons[0]!.classes()).not.toContain('fa-sort')

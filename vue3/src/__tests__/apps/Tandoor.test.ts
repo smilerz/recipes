@@ -400,7 +400,7 @@ describe('Tandoor frame: user menu, banners and print view', () => {
         expect(onClick).toHaveBeenCalledTimes(1)
     })
 
-    it('tells a user of a full hosted free space to upgrade, and nobody else', async () => {
+    it('tells a signed-in user of a hosted free space to upgrade, and nobody else', async () => {
         const hostedFree = (store: any) => {
             store.serverSettings = { ...store.serverSettings, hosted: true }
             store.activeSpace.maxRecipes = 10
@@ -417,7 +417,7 @@ describe('Tandoor frame: user menu, banners and print view', () => {
         }
     })
 
-    it('says when the space is over a limit, and links to the space settings', async () => {
+    it('says when the space is over a limit, with a button for the space settings', async () => {
         const within = await mountFrame(store => Object.assign(store.activeSpace, { maxUsers: 2, userCount: 2 }))
         expect(bars(within).some(t => t.includes('SpaceLimitExceeded'))).toBe(false)
         mounted.splice(0).forEach(w => w.unmount())
@@ -432,7 +432,7 @@ describe('Tandoor frame: user menu, banners and print view', () => {
         expect(bars(wrapper).filter(t => t === 'Closed on Sunday')).toHaveLength(1)
     })
 
-    it.each([['a desktop', false], ['a phone', true]])('leaves only the page in print view on %s', async (_name, phone) => {
+    it.each([['a desktop', false], ['a phone', true]])('hides the menu bar, the space message, the drawer and the bottom bar in print view on %s', async (_name, phone) => {
         mobileRef.value = phone
         const frame = (w: ReturnType<typeof mountApp>) => ({
             bars: w.findAll('.v-app-bar').length,
