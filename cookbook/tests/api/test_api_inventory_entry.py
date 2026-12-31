@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django_scopes import scopes_disabled
 
-from cookbook.models import Food, Household, InventoryEntry, InventoryLog, UserSpace
+from cookbook.models import Food, Household, InventoryEntry, InventoryLocation, InventoryLog, UserSpace
 from cookbook.tests.factories import FoodFactory, InventoryEntryFactory, InventoryLocationFactory, ShoppingListEntryFactory, UnitFactory
 
 LIST_URL = 'api:inventoryentry-list'
@@ -1369,3 +1369,23 @@ def test_opening_a_lot_that_fails_while_recomputing_the_expiry_leaves_it_unopene
     with scopes_disabled():
         assert InventoryEntry.objects.get(id=lot.id).opened_at is None
         assert not InventoryLog.objects.filter(entry=lot, booking_type=InventoryLog.B_OPEN).exists()
+
+
+@pytest.mark.django_db
+def test_create_with_a_location_that_has_no_id_creates_neither_it_nor_a_lot(u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        hh = Household.objects.create(name='h', space=space_1)
+        UserSpace.objects.filter(user=user, space=space_1).update(household=hh)
+        loc = InventoryLocationFactory(space=space_1, household=hh)
+        food = FoodFactory(space=space_1)
+        locations, lots = InventoryLocation.objects.count(), InventoryEntry.objects.count()
+    body = _create_body(food, loc, hh)
+    body['inventory_location'] = {'name': 'made up by the request'}
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.post(reverse(LIST_URL), body, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert (InventoryLocation.objects.count(), InventoryEntry.objects.count()) == (locations, lots)
