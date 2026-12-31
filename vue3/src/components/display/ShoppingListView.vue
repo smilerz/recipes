@@ -747,11 +747,6 @@ function batchUpdateCategories(category: SupermarketCategory) {
     selectedLines.value = []
 }
 
-/** the same line, or an earlier copy of it from before the list was rebuilt; a food in two groups has two lines with their own entries */
-function isSameLine(a: IShoppingListFood, b: IShoppingListFood) {
-    return a === b || (a.food.id === b.food.id && Array.from(a.entries.keys()).some(id => b.entries.has(id)))
-}
-
 /**
  * select all entries or all entries of a given category
  * @param category
@@ -760,7 +755,7 @@ function selectAll(category: IShoppingListCategory | undefined = undefined) {
     visibleItems.value.forEach(sLC => {
         if (category != undefined && sLC.name !== category.name) return
         const lines = Array.from(sLC.foods.values())
-        selectedLines.value = selectedLines.value.filter(selected => !lines.some(line => isSameLine(selected, line))).concat(lines)
+        selectedLines.value = selectedLines.value.filter(selected => !lines.includes(selected)).concat(lines)
     })
 }
 

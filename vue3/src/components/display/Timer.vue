@@ -68,12 +68,12 @@ const timerProgress = computed(() => {
     return (1 - (durationSeconds.value / initialDurationSeconds.value)) * 100
 })
 
+let interval: number | undefined
+
 /**
  * lifecycle hook onMounted
  * start interval running the timer
  */
-let interval: number | undefined
-
 onMounted(() => {
     // several times a second, so a tick that comes a little early or late does not hold a second on screen for two
     interval = window.setInterval(() => {
@@ -108,7 +108,8 @@ function stopTimer() {
 */
 function formatFinishTime(durationSeconds: number): string {
     const now = DateTime.now()
-    const target = now.plus({ seconds: durationSeconds })
+    // a running timer ends at its deadline, which may already be past; a paused one would end this long after now
+    const target = timerRunning.value ? DateTime.fromMillis(deadline) : now.plus({ seconds: durationSeconds })
     let timeString = target.toLocaleString(DateTime.TIME_SIMPLE)
     const daysDifference = Math.floor(
         target.startOf('day').diff(now.startOf('day'), 'days').days
