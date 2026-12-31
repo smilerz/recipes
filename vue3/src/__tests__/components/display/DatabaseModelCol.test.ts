@@ -57,3 +57,13 @@ describe('DatabaseModelCol — link to the model list', () => {
         wrapper.unmount()
     })
 })
+
+describe('DatabaseModelCol — changing the model', () => {
+    it('shows and links the new model when the prop changes', async () => {
+        const wrapper = mountCol(false)
+        await wrapper.setProps({model: 'Food'} as any)
+        expect(wrapper.get('.v-card').attributes('href')).toBe('/list/Food')
+        expect(wrapper.text()).toContain('Food')
+        wrapper.unmount()
+    })
+})

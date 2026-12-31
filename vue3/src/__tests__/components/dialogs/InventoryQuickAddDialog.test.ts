@@ -397,3 +397,23 @@ describe('InventoryQuickAddDialog and unsaved input', () => {
         w.unmount()
     })
 })
+
+describe('InventoryQuickAddDialog manage-mode entry labels', () => {
+    beforeEach(() => { setActivePinia(createPinia()); resetApiMock() })
+
+    it('names each lot by amount, unit and location, leaving out what is missing', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [
+            {id: 1, amount: 2, unit: {name: 'kg'}, inventoryLocation: {name: 'Cellar'}},
+            {id: 2, amount: 0, unit: null, inventoryLocation: {name: 'Shelf'}},
+            {id: 3, amount: 3, unit: null, inventoryLocation: {}},
+        ]})
+        const wrapper = mountDialog()
+
+        void (wrapper.vm as any).openManage({title: 'Pantry: celery', foodId: 42, foodName: 'celery', locations: []})
+        await flushPromises()
+
+        const labels = [...document.querySelectorAll('.v-list-item-title')].map(e => e.textContent!.trim())
+        expect(labels).toEqual(['2 kg · Cellar', '· Shelf', '3'])
+        wrapper.unmount()
+    })
+})

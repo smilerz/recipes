@@ -192,3 +192,14 @@ describe('StepsOverview Structured / Summary toggle and panel', () => {
         expect(mountOverview(two(), {recipe_overviewExpanded: true}).findAllComponents(IngredientsTable)).toHaveLength(2)
     })
 })
+
+describe('StepsOverview without steps', () => {
+    beforeEach(() => setActivePinia(createPinia()))
+
+    it('gives each instance its own empty step list', () => {
+        const first = mountOverview(undefined as any)
+        const second = mountOverview(undefined as any)
+        expect(first.props('steps')).toEqual([])
+        expect(second.props('steps')).not.toBe(first.props('steps'))
+    })
+})
