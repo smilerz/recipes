@@ -534,56 +534,69 @@ import bookmarkletJs from '@/assets/bookmarklet_v3?url'
 import StepIngredientSorterDialog from "@/components/dialogs/StepIngredientSorterDialog.vue";
 import {mergeAllSteps, splitAllSteps, splitStep} from "@/utils/step_utils.ts";
 
-function doListImport() {
-    urlList.value = urlListImportInput.value.split('\n')
+/** the pause between two addresses of a list import */
+const LIST_IMPORT_PAUSE_MS = 500
+
+// Back can be pressed while a list is importing: Import must not start a second run over the first
+let listImportRunning = false
+
+/**
+ * import the listed addresses one after the other, stopping at the first that cannot be read
+ */
+async function doListImport() {
+    if (listImportRunning) return
+    listImportRunning = true
     loading.value = true
-    importFromUrlList()
-}
 
-function importFromUrlList() {
-    let api = new ApiApi()
-    let url = urlList.value.pop()
+    const api = new ApiApi()
+    const urls = urlListImportInput.value.split('\n').filter(url => url.trim() != '')
+    urlListImportInput.value = urls.join('\n')
+    let saved = 0
+    let stopped = false
 
-    if (url != undefined && url.trim() != '') {
+    for (const [index, url] of urls.entries()) {
+        if (index > 0) await new Promise(resolve => setTimeout(resolve, LIST_IMPORT_PAUSE_MS))
 
-        api.apiRecipeFromSourceCreate({recipeFromSource: {url: url}}).then(sourceResponse => {
-            if (sourceResponse.recipe) {
-                // SourceImportRecipe (the scrape-preview schema) structurally satisfies the
-                // recipe-create write shape - the one intentional looseness is
-                // ingredient.order allowing null (vs number|undefined on write), which the
-                // backend already defaults if omitted; this call has shipped as-is.
-                api.apiRecipeCreate({recipe: sourceResponse.recipe as unknown as Recipe}).then(recipe => {
-                    urlListImportedRecipes.value.push(recipe)
-                    // Attach the scraped image if there is one, then continue the
-                    // batch regardless of whether the image import succeeded.
-                    const next = () => setTimeout(importFromUrlList, 500)
-                    const imageUrl = sourceResponse.recipe?.imageUrl
-                    if (imageUrl) {
-                        createRecipeImageFromUrl(recipe.id!, imageUrl).then(next).catch(next)
-                    } else {
-                        next()
-                    }
-                }).catch(err => {
-                    setTimeout(importFromUrlList, 500)
-                }).finally(() => {
-                    loading.value = false
-                })
-            }
-        }).catch(err => {
-            if (err.response.status == 429) {
+        let source: RecipeFromSourceResponse
+        try {
+            source = await api.apiRecipeFromSourceCreate({recipeFromSource: {url}})
+            // a share link of this server is saved by the request itself
+            if (!source.recipe && source.recipeId == null) throw new Error(source.msg)
+        } catch (err: any) {
+            if (err?.response?.status == 429) {
                 useMessageStore().addPreparedMessage(PreparedMessage.RATE_LIMIT, err)
             } else {
                 useMessageStore().addMessage(MessageType.WARNING, t('ErrorUrlListImport'), 8000, url)
             }
-            urlListImportInput.value = url + '\n' + urlList.value.join('\n')
+            urlListImportInput.value = urls.slice(index).join('\n')
             stepper.value = 'url_list_input'
-        }).finally(() => {
+            stopped = true
+            break
+        }
 
-        })
-    } else {
-        useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
-        loading.value = false
+        if (!source.recipe) {
+            saved++
+            continue
+        }
+
+        try {
+            // SourceImportRecipe (the scrape-preview schema) structurally satisfies the
+            // recipe-create write shape - the one intentional looseness is
+            // ingredient.order allowing null (vs number|undefined on write), which the
+            // backend already defaults if omitted; this call has shipped as-is.
+            const recipe = await api.apiRecipeCreate({recipe: source.recipe as unknown as Recipe})
+            saved++
+            urlListImportedRecipes.value.push(recipe)
+            // Attach the scraped image if there is one; the batch goes on whether or not that succeeds.
+            if (source.recipe.imageUrl) await createRecipeImageFromUrl(recipe.id!, source.recipe.imageUrl).catch(() => {})
+        } catch (err) {
+            useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
+        }
     }
+
+    if (!stopped && saved > 0) useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
+    loading.value = false
+    listImportRunning = false
 }
 
 const params = useUrlSearchParams('history', {})
@@ -615,7 +628,6 @@ const loading = ref(false)
 const importUrl = ref("")
 
 const urlListImportInput = ref("")
-const urlList = ref([] as string[])
 const urlListImportedRecipes = ref([] as Recipe[])
 
 const sourceImportText = ref("")
@@ -821,7 +833,7 @@ function createRecipeFromImport() {
         loading.value = true
         importResponse.value.recipe.keywords = (importResponse.value.recipe.keywords ?? []).filter(k => k.importKeyword)
 
-        // see the SourceImportRecipe -> Recipe cast note in importFromUrlList() above
+        // see the SourceImportRecipe -> Recipe cast note in doListImport() above
         api.apiRecipeCreate({recipe: importResponse.value.recipe as unknown as Recipe}).then(recipe => {
             const navigate = () => {
                 creatingRecipe = false
@@ -992,7 +1004,7 @@ function resetImporter() {
 }
 
 // Exposed for testing the post-import image-attach flow.
-defineExpose({createRecipeFromImport, importFromUrlList, importResponse, selectedImages, editAfterImport, mergeStep, handleSplitStep, expandedStepNames, stepper})
+defineExpose({createRecipeFromImport, doListImport, importResponse, selectedImages, editAfterImport, mergeStep, handleSplitStep, expandedStepNames, stepper})
 
 </script>
 
