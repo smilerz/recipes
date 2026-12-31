@@ -1297,3 +1297,12 @@ def test_a_bookmarklet_import_without_a_url_has_a_printable_name(u1_s1, space_1)
         bookmarklet = BookmarkletImport.objects.create(html='<html></html>', url=None, created_by=auth.get_user(u1_s1), space=space_1)
 
         assert isinstance(str(bookmarklet), str)
+
+
+def test_normalize_string_of_a_very_long_run_of_spaces_takes_linear_time():
+    started = time.monotonic()
+
+    result = normalize_string('a' + ' ' * 150000 + 'b')
+
+    assert result == 'a b'
+    assert time.monotonic() - started < 2
