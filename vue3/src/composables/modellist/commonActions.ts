@@ -9,6 +9,8 @@ export const EDIT_ACTION: ActionDef = {key: 'edit', labelKey: 'Edit', icon: '$ed
 
 export const DELETE_ACTION: ActionDef = {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true, routeName: 'ModelDeletePage', routeParams: itemParams}
 
+export const EDIT_DELETE_ACTIONS: ActionDef[] = [EDIT_ACTION, DELETE_ACTION]
+
 /** carries no route or handler: the list page opens its merge dialog for it */
 export const MERGE_ACTION: ActionDef = {key: 'merge', labelKey: 'Merge', icon: 'fa-solid fa-arrows-to-dot', group: 'Actions'}
 

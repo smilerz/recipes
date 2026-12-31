@@ -527,6 +527,7 @@ import {useUrlSearchParams} from "@vueuse/core";
 import {INTEGRATIONS} from "@/utils/integration_utils";
 import {VFileUpload} from 'vuetify/components'
 import ImportLogViewer from "@/components/display/ImportLogViewer.vue";
+import {pollWhileRunning} from "@/composables/usePolling.ts";
 import LinkTokenDetails from "@/components/display/LinkTokenDetails.vue";
 import {useLinkToken} from "@/composables/useLinkToken";
 import {useDjangoUrls} from "@/composables/useDjangoUrls";
@@ -810,16 +811,9 @@ function appImport() {
 }
 
 function recLoadImportLog(importLogId: number) {
-    let api = new ApiApi()
-
-    api.apiImportLogRetrieve({id: importLogId}).then(r => {
+    pollWhileRunning(() => new ApiApi().apiImportLogRetrieve({id: importLogId}), r => {
         appImportLog.value = r
-        if (r.running) {
-            setTimeout(() => {
-                recLoadImportLog(importLogId)
-            }, 1000)
-        }
-    }).catch(err => {
+    }, err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
 }

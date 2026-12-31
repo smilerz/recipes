@@ -1,7 +1,6 @@
 import {ShoppingListEntry, Space} from "@/openapi";
 import {IShoppingListCategory, IShoppingListFood} from "@/types/Shopping";
 import {DeviceSettings} from "@/types/settings";
-import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 
 // -------------- SHOPPING RELATED ----------------------
 
@@ -67,12 +66,12 @@ export function isShoppingListFoodDelayed(slf: IShoppingListFood) {
 /**
  * determines if a category has entries that should be visible
  * @param category
+ * @param deviceSettings user device settings based on which entry visibility is controlled
  */
-export function isShoppingCategoryVisible(category: IShoppingListCategory) {
-    console.log('checking if category is visible')
+export function isShoppingCategoryVisible(category: IShoppingListCategory, deviceSettings: DeviceSettings) {
     let categoryVisible = false
     category.foods.forEach(food => {
-        if(isShoppingListFoodVisible(food, useUserPreferenceStore().deviceSettings)){
+        if(isShoppingListFoodVisible(food, deviceSettings)){
             categoryVisible = true
         }
     })

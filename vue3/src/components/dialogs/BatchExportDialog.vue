@@ -32,6 +32,7 @@ import {ApiApi, ExportLog, RecipeOverview, RecipeSimple} from '@/openapi'
 import {useDjangoUrls} from '@/composables/useDjangoUrls'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
+import {pollWhileRunning} from "@/composables/usePolling.ts";
 
 const props = defineProps({
     items: {type: Array as PropType<Array<RecipeOverview>>, required: true},
@@ -64,12 +65,9 @@ function doExport() {
 }
 
 function pollExportLog() {
-    const api = new ApiApi()
-    api.apiExportLogRetrieve({id: exportLog.value.id!}).then(r => {
+    pollWhileRunning(() => new ApiApi().apiExportLogRetrieve({id: exportLog.value.id!}), r => {
         exportLog.value = r
-        if (exportLog.value.running) {
-            setTimeout(() => pollExportLog(), 1000)
-        } else {
+        if (!r.running) {
             loading.value = false
         }
     })

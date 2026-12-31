@@ -129,7 +129,6 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
      * retrieve user settings from DB
      */
     function loadUserSettings() {
-        console.log('loading user settings from DB')
         let api = new ApiApi()
         return api.apiUserPreferenceList().then(r => {
             if (r.length == 1) {

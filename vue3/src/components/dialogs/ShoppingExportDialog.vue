@@ -77,7 +77,7 @@ const exportText = computed(() => {
     textArray.push(formatHeader())
 
     useShoppingStore().entriesByGroup.forEach(category => {
-        if (isShoppingCategoryVisible(category)) {
+        if (isShoppingCategoryVisible(category, useUserPreferenceStore().deviceSettings)) {
             if (category.name === useShoppingStore().UNDEFINED_CATEGORY) {
                 textArray.push(formatCategory(t('NoCategory')))
             } else {

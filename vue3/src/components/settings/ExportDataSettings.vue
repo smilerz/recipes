@@ -52,6 +52,7 @@ import {INTEGRATIONS} from "@/utils/integration_utils.ts";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {ApiApi, CustomFilter, ExportLog, Recipe, RecipeSimple} from "@/openapi";
 import {useDjangoUrls} from "@/composables/useDjangoUrls.ts";
+import {pollWhileRunning} from "@/composables/usePolling.ts";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 
 const exportType = ref('DEFAULT')
@@ -129,13 +130,9 @@ function downloadJson(data: object, filename: string) {
 }
 
 function recRefreshExportLog() {
-    let api = new ApiApi()
-
-    api.apiExportLogRetrieve({id: exportLog.value.id!}).then(r => {
+    pollWhileRunning(() => new ApiApi().apiExportLogRetrieve({id: exportLog.value.id!}), r => {
         exportLog.value = r
-        if (exportLog.value.running) {
-            setTimeout(() => recRefreshExportLog(), 1000)
-        } else {
+        if (!r.running) {
             loading.value = false
         }
     })

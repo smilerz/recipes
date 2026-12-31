@@ -1021,6 +1021,17 @@ describe('RecipeImportPage app import log', () => {
 
         expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
     })
+
+    it('says so, and stops asking, when the log cannot be read part way through', async () => {
+        const failure = new Error('gone')
+        importLogMock.mockResolvedValueOnce({running: true, msg: 'one'}).mockRejectedValue(failure)
+
+        await startImport()
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+        expect(importLogMock).toHaveBeenCalledTimes(2)
+    })
 })
 
 describe('RecipeImportPage source that cannot be loaded', () => {

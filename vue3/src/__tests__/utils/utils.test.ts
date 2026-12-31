@@ -143,6 +143,10 @@ describe('boolOrUndefinedTransformer', () => {
 })
 
 describe('numberOrUndefinedTransformer', () => {
+    it('takes back the number it read', () => {
+        expect(numberOrUndefinedTransformer.set(numberOrUndefinedTransformer.get('42'))).toBe('42')
+    })
+
     describe('get', () => {
         it('converts numeric string to number', () => {
             expect(numberOrUndefinedTransformer.get('42')).toBe(42)

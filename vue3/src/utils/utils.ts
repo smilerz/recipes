@@ -92,7 +92,7 @@ export const boolOrUndefinedTransformer = {
  */
 export const numberOrUndefinedTransformer = {
     get: (value: string | null | undefined) => ((value == null) ? undefined : Number(value)),
-    set: (value: string | null | undefined) => ((value == null) ? undefined : value.toString())
+    set: (value: number | string | null | undefined) => ((value == null) ? undefined : value.toString())
 }
 
 /** the list without `value` if it has it, otherwise with it added at the end while there are fewer than `max`; always a new list */

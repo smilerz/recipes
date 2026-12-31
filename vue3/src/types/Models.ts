@@ -308,7 +308,7 @@ import {COOKLOG_FILTER_DEFS, COOKLOG_ACTION_DEFS, COOKLOG_LIST_SETTINGS, COOKLOG
 import {VIEWLOG_LIST_SETTINGS, VIEWLOG_SORT_OPTIONS} from "@/composables/modellist/ViewLogList";
 import {USERFILE_ACTION_DEFS, USERFILE_LIST_SETTINGS, USERFILE_SORT_OPTIONS} from "@/composables/modellist/UserFileList";
 import {CUSTOMFILTER_FILTER_DEFS, CUSTOMFILTER_ACTION_DEFS, CUSTOMFILTER_LIST_SETTINGS, CUSTOMFILTER_SORT_OPTIONS} from "@/composables/modellist/CustomFilterList";
-import {EDIT_ACTION, DELETE_ACTION} from '@/composables/modellist/commonActions'
+import {EDIT_ACTION, DELETE_ACTION, EDIT_DELETE_ACTIONS} from '@/composables/modellist/commonActions'
 
 export const TFood = {
     name: 'Food',
@@ -478,10 +478,7 @@ export const TMealType = {
         {title: 'Name', key: 'name'},
         {title: 'Actions', key: 'action', align: 'end'},
     ],
-    actionDefs: [
-        EDIT_ACTION,
-        DELETE_ACTION,
-    ],
+    actionDefs: EDIT_DELETE_ACTIONS,
 } as unknown as Model
 registerModel(TMealType)
 
@@ -626,10 +623,7 @@ export const TSupermarket = {
         {title: 'Name', key: 'name'},
         {title: 'Actions', key: 'action', align: 'end'},
     ],
-    actionDefs: [
-        EDIT_ACTION,
-        DELETE_ACTION,
-    ],
+    actionDefs: EDIT_DELETE_ACTIONS,
 } as unknown as Model
 registerModel(TSupermarket)
 
@@ -650,10 +644,7 @@ export const TSupermarketCategory = {
         {title: 'Name', key: 'name'},
         {title: 'Actions', key: 'action', align: 'end'},
     ],
-    actionDefs: [
-        EDIT_ACTION,
-        DELETE_ACTION,
-    ],
+    actionDefs: EDIT_DELETE_ACTIONS,
 } as unknown as Model
 registerModel(TSupermarketCategory)
 
@@ -716,10 +707,7 @@ export const TPropertyType = {
         {title: 'Name', key: 'name'},
         {title: 'Actions', key: 'action', align: 'end'},
     ],
-    actionDefs: [
-        EDIT_ACTION,
-        DELETE_ACTION,
-    ],
+    actionDefs: EDIT_DELETE_ACTIONS,
 } as unknown as Model
 registerModel(TPropertyType)
 
@@ -929,10 +917,7 @@ export const TUserSpace = {
         {type: 'button', key: 'invites', labelKey: 'Invites', icon: 'fa-solid fa-link', requires: 'owner',
             routeName: 'ModelListPage', routeParams: {model: 'InviteLink'}},
     ],
-    actionDefs: [
-        EDIT_ACTION,
-        DELETE_ACTION,
-    ],
+    actionDefs: EDIT_DELETE_ACTIONS,
 } as unknown as Model
 registerModel(TUserSpace)
 
@@ -1036,10 +1021,7 @@ export const TInventoryLocation = {
         {title: 'Freezer', key: 'isFreezer'},
         {title: 'Actions', key: 'action', align: 'end'},
     ],
-    actionDefs: [
-        EDIT_ACTION,
-        DELETE_ACTION,
-    ],
+    actionDefs: EDIT_DELETE_ACTIONS,
 } as unknown as Model
 registerModel(TInventoryLocation)
 
@@ -1395,7 +1377,7 @@ export class GenericModel {
      */
     retrieve(id: number) {
         if (this.model.disableRetrieve) {
-            throw new Error('Cannot delete on this model!')
+            throw new Error('Cannot retrieve on this model!')
         } else {
             let retrieveRequestParams: any = {}
             retrieveRequestParams['id'] = id

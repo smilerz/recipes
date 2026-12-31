@@ -5,12 +5,9 @@
  */
 
 import type {ActionDef, ListSettings, SortDef, ModelItem} from './types'
-import {EDIT_ACTION, DELETE_ACTION} from './commonActions'
+import {EDIT_DELETE_ACTIONS} from './commonActions'
 
-export const USERFILE_ACTION_DEFS: ActionDef[] = [
-    EDIT_ACTION,
-    DELETE_ACTION,
-]
+export const USERFILE_ACTION_DEFS: ActionDef[] = EDIT_DELETE_ACTIONS
 
 export const USERFILE_LIST_SETTINGS: ListSettings = {
     settingsKey: 'userFile',
