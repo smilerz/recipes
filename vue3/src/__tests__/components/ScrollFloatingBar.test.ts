@@ -34,6 +34,9 @@ describe('ScrollFloatingBar', () => {
         const w = mountFloating()
 
         expect(w.get('.scroll-floating-slot .fab').text()).toBe('Ingredients')
+        // nothing is drawn around it: the slot holds the button and no bar
+        expect(w.get('.scroll-floating-slot').element.children).toHaveLength(1)
+        expect(w.find('.chrome-bar').exists()).toBe(false)
         w.unmount()
     })
 
@@ -61,6 +64,10 @@ describe('ScrollFloatingBar', () => {
 
         expect(w.find('.chrome-bar--collapsed').exists()).toBe(false)
         expect(w.find('.fab').exists()).toBe(true)
+        // it is in no bar that could take it away, and nothing moves or hides it
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        expect(w.get('.fab').isVisible()).toBe(true)
+        expect(w.get('.scroll-floating-slot').attributes('style')).toBeUndefined()
         w.unmount()
     })
 })

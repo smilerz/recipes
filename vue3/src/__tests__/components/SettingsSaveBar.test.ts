@@ -8,7 +8,8 @@ import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 
 const guards: Array<() => unknown> = []
-vi.mock('vue-router', () => ({onBeforeRouteLeave: (fn: () => unknown) => { guards.push(fn) }, onBeforeRouteUpdate: () => {}}))
+const updateGuards: Array<(to: {path: string}, from: {path: string}) => unknown> = []
+vi.mock('vue-router', () => ({onBeforeRouteLeave: (fn: () => unknown) => { guards.push(fn) }, onBeforeRouteUpdate: (fn: any) => { updateGuards.push(fn) }}))
 
 import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 
@@ -29,7 +30,7 @@ function mountBar(props: Record<string, unknown> = {}) {
 }
 
 describe('SettingsSaveBar', () => {
-    beforeEach(() => { guards.length = 0; answer = true })
+    beforeEach(() => { guards.length = 0; updateGuards.length = 0; answer = true })
 
     it('has Save disabled while there is nothing to save', () => {
         const w = mountBar()
@@ -48,6 +49,7 @@ describe('SettingsSaveBar', () => {
     it('has Save in a footer bar', () => {
         const w = mountBar({dirty: true})
         expect(w.find('.chrome-bar--bottom button').exists()).toBe(true)
+        expect(w.get('.chrome-bar--bottom button').text()).toBe('Save')
     })
 
     it('lets the page be left without asking when nothing changed', async () => {
@@ -61,6 +63,14 @@ describe('SettingsSaveBar', () => {
         expect(await guards[0]!()).toBe(false)
         answer = true
         expect(await guards[0]!()).toBe(true)
+    })
+
+    it('asks before moving to another address of the same page, not for a change of the query alone', async () => {
+        mountBar({dirty: true})
+        answer = false
+
+        expect(await updateGuards[0]!({path: '/settings/a'}, {path: '/settings/a'})).toBe(true)
+        expect(await updateGuards[0]!({path: '/settings/b'}, {path: '/settings/a'})).toBe(false)
     })
 
     it('warns when the browser tab is closed with unsaved changes, and not otherwise', () => {

@@ -26,3 +26,15 @@ describe('SettingsSectionHeader', () => {
         expect(w.get('.help').text()).toBe('?')
     })
 })
+
+describe('SettingsSectionHeader heading', () => {
+    it('is a second level heading that follows the title it is given, with the actions beside it', async () => {
+        const w = mount(SettingsSectionHeader, {props: {title: 'API'}, slots: {actions: '<button class="help">?</button>'}})
+
+        await w.setProps({title: 'Profile'})
+
+        const heading = w.get('h2')
+        expect(heading.text()).toBe('Profile')
+        expect(w.get('.help').element.parentElement).toBe(heading.element.parentElement)
+    })
+})

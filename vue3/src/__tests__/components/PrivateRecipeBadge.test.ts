@@ -30,4 +30,26 @@ describe('PrivateRecipeBadge', () => {
 
         expect(warn.mock.calls.filter(call => String(call[0]).includes('Prop type'))).toEqual([])
     })
+
+    it('names each user on their own chip, in the order given', () => {
+        const w = mountBadge({users: [{id: 1, displayName: 'Ana'}, {id: 2, displayName: 'Bo'}]})
+
+        expect(w.findAll('.v-chip').map(c => c.text())).toEqual(['Ana', 'Bo'])
+    })
+
+    it('leaves the words out and keeps the lock and the chips when showText is false', () => {
+        const w = mountBadge({showText: false, users: [{id: 1, displayName: 'Ana'}]})
+
+        expect(w.text()).not.toContain('Private recipe')
+        expect(w.find('.fa-lock').exists()).toBe(true)
+        expect(w.findAll('.v-chip')).toHaveLength(1)
+    })
+
+    it('shows the lock and the words, with no chip, when no users are given', () => {
+        const w = mountBadge()
+
+        expect(w.text()).toBe('Private recipe')
+        expect(w.find('.fa-lock').exists()).toBe(true)
+        expect(w.find('.v-chip').exists()).toBe(false)
+    })
 })

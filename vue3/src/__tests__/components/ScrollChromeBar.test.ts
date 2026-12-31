@@ -5,10 +5,11 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h, nextTick, ref} from 'vue'
 import {mount} from '@vue/test-utils'
-import {ignorePageScrolls, SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
+import {ignorePageScrolls, pageTopBars, SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
 import {createI18n} from 'vue-i18n'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 import {setTestDisplay} from '../testDisplay'
+import {readFileSync} from 'node:fs'
 import {mockReducedMotion} from '../reducedMotion'
 import {CONTENT, makePageScroller, makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
 
@@ -106,8 +107,6 @@ describe('ScrollChromeBar', () => {
         })
     })
 
-    // a bar that is only a floating button: nothing is drawn around it, and it has no small button to open it (it is what is hidden)
-
     it('wraps its content in a bar on the edge it is given', () => {
         expect(mountBar({edge: 'top'}).find('.chrome-bar--top .content').exists()).toBe(true)
         expect(mountBar({edge: 'bottom'}).find('.chrome-bar--bottom .content').exists()).toBe(true)
@@ -185,6 +184,8 @@ describe('ScrollChromeBar', () => {
         it('starts full, without the small button showing', () => {
             const w = mountBar()
             expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
+            expect(w.get('.chrome-bar__inner').attributes('style')).toBeUndefined()
+            expect(w.get('.chrome-bar__compact').classes()).not.toContain('scroll-peek--shown')
         })
 
         it('collapses while the content scrolls down and brings the bar back on scrolling up', async () => {
@@ -323,5 +324,37 @@ describe('a page that scrolls itself', () => {
 
         expect(w.get('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
         w.unmount()
+    })
+})
+
+describe('a bar that yields to another', () => {
+    beforeEach(() => {
+        setTestDisplay({mobileBreakpoint: 9999})
+        makePageScroller()
+    })
+
+    it('is not counted among the bars at the top of the page, and counts again once it stops yielding', async () => {
+        const before = pageTopBars.value
+        const w = mountBar({yields: true})
+        await nextTick()
+        expect(pageTopBars.value).toBe(before)
+
+        await w.setProps({yields: false})
+        expect(pageTopBars.value).toBe(before + 1)
+
+        w.unmount()
+        expect(pageTopBars.value).toBe(before)
+    })
+})
+
+// jsdom does not apply :has(:focus-visible), so the rule itself is what can be checked here
+describe('a bar with keyboard focus inside', () => {
+    it('has a style rule that shows it in full and lets it be used', () => {
+        const source = readFileSync('src/components/common/ScrollChromeBar.vue', 'utf8')
+        const rule = source.match(/\.chrome-bar \.chrome-bar__inner:has\(:focus-visible\) \{([^}]*)\}/)?.[1]
+
+        expect(rule).toContain('transform: none !important;')
+        expect(rule).toContain('visibility: visible;')
+        expect(rule).toContain('pointer-events: auto;')
     })
 })

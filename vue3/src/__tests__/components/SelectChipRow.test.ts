@@ -37,4 +37,14 @@ describe('List and Category choices as a menu row', () => {
         await w.setProps({ids: [5]})
         expect(w.text()).toContain('Weekly')
     })
+
+    it.each([false, true])('Category reports the category that was chosen (row: %s)', async (row) => {
+        const categories = [{id: 1, name: 'Dairy'}, {id: 2, name: 'Bakery'}]
+        const w = mount(CategorySelectChip, {props: {categories, row}, attachTo: document.body, global: {plugins, stubs: {...stubs, VMenu: {template: '<div class="menu"><slot /></div>'}}}})
+
+        await w.findAll('.menu .v-list-item')[1]!.trigger('click')
+
+        expect(w.emitted('update')).toEqual([[{id: 2, name: 'Bakery'}]])
+        w.unmount()
+    })
 })

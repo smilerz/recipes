@@ -154,4 +154,69 @@ describe('ScrollRevealBar', () => {
 
         expect(disconnect).toHaveBeenCalled()
     })
+
+    it('watches nothing and is not there while it is given no element', async () => {
+        callback = undefined as any
+        const w = mountBar(null)
+        await nextTick()
+
+        expect(callback).toBeUndefined()
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        w.unmount()
+    })
+
+    it('is not there where the browser has no IntersectionObserver', async () => {
+        vi.stubGlobal('IntersectionObserver', undefined)
+        const w = mountBar(document.createElement('div'))
+        await flushPromises()
+
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        w.unmount()
+    })
+
+    it('leaves the old element and watches the new one when it is given another', async () => {
+        const first = document.createElement('div')
+        const second = document.createElement('div')
+        const w = mountBar(first)
+        await nextTick()
+        callback([ABOVE])
+        await flushPromises()
+        disconnect.mockClear()
+
+        await w.setProps({target: second})
+        await flushPromises()
+
+        expect(disconnect).toHaveBeenCalledTimes(1)
+        expect(observed).toEqual([second])
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        w.unmount()
+    })
+
+    it.each([[40, true], [70, false]])('measures against the app bar when the observer gives no bounds: a bottom of %ipx', async (bottom, shown) => {
+        const main = document.createElement('main')
+        main.setAttribute('style', '--v-layout-top: 56px')
+        const head = document.createElement('div')
+        main.appendChild(head)
+        document.body.appendChild(main)
+        const w = mountBar(head)
+        await nextTick()
+
+        callback([{isIntersecting: false, boundingClientRect: {bottom}, rootBounds: null}])
+        await flushPromises()
+
+        expect(w.find('.chrome-bar').exists()).toBe(shown)
+        w.unmount()
+        main.remove()
+    })
+
+    it('paints the bar in the tone it is given', async () => {
+        const w = mountBar(document.createElement('div'))
+        await w.setProps({tone: 'background'})
+        await nextTick()
+        callback([ABOVE])
+        await flushPromises()
+
+        expect(w.get('.chrome-bar').classes()).toContain('chrome-bar--on-background')
+        w.unmount()
+    })
 })

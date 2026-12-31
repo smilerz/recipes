@@ -57,6 +57,9 @@ describe('RecipeQuickActionBar', () => {
         await flushPromises()
 
         expect(w.get('.stub-menu').attributes('data-context')).toBe('bar')
+        const menu = w.findComponent('.stub-menu') as any
+        expect(menu.props('recipe')).toMatchObject({id: 7, name: '100 Year Punch'})
+        expect(menu.props('servings')).toBe(4)
         expect(w.get('[data-test="quick-title"]').text()).toBe('100 Year Punch')
         w.unmount()
     })
@@ -82,6 +85,7 @@ describe('RecipeQuickActionBar', () => {
         ;(w.findComponent('.stub-menu') as any).vm.$emit('update:recipe', {id: 7, name: 'Renamed'})
 
         expect(w.emitted('update:recipe')![0]).toEqual([{id: 7, name: 'Renamed'}])
+        expect(w.emitted('update:recipe')).toHaveLength(1)
         w.unmount()
     })
 })

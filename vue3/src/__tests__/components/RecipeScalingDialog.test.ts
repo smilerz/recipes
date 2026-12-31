@@ -26,12 +26,16 @@ describe('RecipeScalingDialog', () => {
     // the shared number field is a v-number-input too, so the diameter is found by its label
     const diameterField = (w: ReturnType<typeof mount>) => w.findAllComponents({name: 'VNumberInput'}).find(c => c.props('label') === 'Diameter')!
 
-    it('uses the shared number field, with a single ÷ and ×', () => {
+    it('uses the shared number field, with a single ÷ and ×', async () => {
         const w = mountDialog()
 
         expect(w.findComponent(ScalableNumberInput).exists()).toBe(true)
         expect(w.findAll('.fa-divide')).toHaveLength(1)
         expect(w.findAll('.fa-times')).toHaveLength(1)
+        // and the single one of each works on the number
+        await flushPromises()
+        await w.find('[data-test="scale-halve"]').trigger('click')
+        expect(w.emitted('change')?.at(-1)).toEqual([2])
     })
 
     it('doubling tells the parent the new number, and Save confirms it', async () => {
@@ -83,6 +87,21 @@ describe('RecipeScalingDialog', () => {
 
         expect(diameterField(w).props('modelValue')).toBe(20)
         expect(w.emitted('change')?.at(-1)).toEqual([4])
+    })
+
+    it('counts a recipe without servings as one, for the diameter and for Reset', async () => {
+        const w = mountDialog({diameter: 20, diameterText: 'cm'}, 6)
+        await flushPromises()
+
+        await diameterField(w).vm.$emit('update:modelValue', 40)
+        expect(w.emitted('change')?.at(-1)).toEqual([4])
+
+        await button(w, 'Reset').trigger('click')
+        expect(w.emitted('change')?.at(-1)).toEqual([1])
+    })
+
+    it('has no diameter field for a diameter of zero', () => {
+        expect(mountDialog({servings: 4, diameter: 0, diameterText: 'cm'}).text()).not.toContain('Diameter')
     })
 
     // the wrapper must not bring a title of its own that hides the plain dialog's translated default

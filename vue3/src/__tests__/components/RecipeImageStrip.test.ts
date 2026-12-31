@@ -26,3 +26,14 @@ describe('RecipeImageStrip', () => {
         expect(w.emitted('open-lightbox')![0]).toEqual([2])
     })
 })
+
+describe('RecipeImageStrip thumbnail source', () => {
+    it('is the image\'s file address, and empty when the file is not an address', () => {
+        const w = mount(RecipeImageStrip, {
+            props: {images: [image(1, true), image(2), {...image(3), file: new Blob()}], heroIndex: 0},
+            global: {stubs: {VAvatar: {template: '<div class="thumb"><slot/></div>'}, VImg: {props: ['src'], template: '<i class="img" :data-src="src"/>'}}},
+        })
+
+        expect(w.findAll('.img').map(i => i.attributes('data-src'))).toEqual(['/media/2.jpg', ''])
+    })
+})

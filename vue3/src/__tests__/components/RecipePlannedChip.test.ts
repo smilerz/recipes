@@ -11,9 +11,10 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ApiApi: class { constructor() { return apiMock } },
 }))
 
+const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
 vi.mock('@/stores/MessageStore', async (importOriginal) => ({
     ...(await importOriginal<any>()),
-    useMessageStore: () => ({addError: vi.fn(), addPreparedMessage: vi.fn(), addMessage: vi.fn(), messages: [], snackbarQueue: []}),
+    useMessageStore: () => ({addError, addPreparedMessage: vi.fn(), addMessage: vi.fn(), messages: [], snackbarQueue: []}),
 }))
 
 import RecipePlannedChip from '@/components/display/RecipePlannedChip.vue'
@@ -24,6 +25,7 @@ describe('RecipePlannedChip', () => {
 
     beforeEach(() => {
         resetApiMock()
+        addError.mockClear()
         apiMock.apiMealPlanList = vi.fn().mockResolvedValue({results: []})
         wrappers = []
     })
@@ -113,5 +115,21 @@ describe('RecipePlannedChip', () => {
         await flushPromises()
 
         expect(apiMock.apiMealPlanList).toHaveBeenCalledWith(expect.objectContaining({recipe: ['8']}))
+    })
+
+    it('reports that the plan could not be read, and shows nothing', async () => {
+        const failure = new Error('offline')
+        apiMock.apiMealPlanList.mockRejectedValue(failure)
+        const wrapper = await mountChip()
+
+        expect(addError).toHaveBeenCalledWith('FETCH_ERROR', failure)
+        expect(wrapper.find('[data-test="recipe-planned"]').exists()).toBe(false)
+    })
+
+    it('does not ask for the plan of a recipe that has no id', async () => {
+        const wrapper = await mountChip({...makeRecipeOverview(), id: undefined} as any)
+
+        expect(apiMock.apiMealPlanList).not.toHaveBeenCalled()
+        expect(wrapper.find('[data-test="recipe-planned"]').exists()).toBe(false)
     })
 })
