@@ -141,3 +141,88 @@ export function snapCropEdges<T extends {x: number, y: number, width: number, he
     if (Math.abs(y + height - 100) <= threshold) { height = 100 - y } // bottom-> 100
     return {...crop, x, y, width, height}
 }
+
+/** Where the picture lies on the cropper's canvas, in pixels. */
+export type ImageBounds = {x: number, y: number, w: number, h: number}
+
+/** A crop selection on the cropper's canvas, in pixels. */
+export type CropSelection = {x: number, y: number, width: number, height: number}
+
+/** The largest square on the picture, in its middle. */
+export function centredSquare(bounds: ImageBounds): CropSelection {
+    const size = Math.min(bounds.w, bounds.h)
+    return {x: bounds.x + (bounds.w - size) / 2, y: bounds.y + (bounds.h - size) / 2, width: size, height: size}
+}
+
+/**
+ * The square the cropper opens with: the stored crop made square around its centre, or the largest centred square when there
+ * is no stored crop or it is too small to be one.
+ */
+export function initialCropSelection(crop: CropData | null | undefined, bounds: ImageBounds): CropSelection {
+    const cropW = crop?.width ?? 0
+    const cropH = crop?.height ?? 0
+    if (!crop || cropW <= 10 || cropH <= 10) return centredSquare(bounds)
+    // crop data is stored as percentages of the image, so it is laid on the image bounds (not the canvas)
+    const x = bounds.x + ((crop.x ?? 0) / 100) * bounds.w
+    const y = bounds.y + ((crop.y ?? 0) / 100) * bounds.h
+    const width = (cropW / 100) * bounds.w
+    const height = (cropH / 100) * bounds.h
+    const size = Math.min(width, height)
+    return {x: x + (width - size) / 2, y: y + (height - size) / 2, width: size, height: size}
+}
+
+/**
+ * The selection held to what a crop may be, or null when it already is: a square of at least 10px, at most the longer side of
+ * the picture (so it never overflows both axes), and inside the picture on every axis it fits on. On an axis it is longer than
+ * the picture its position is left alone; the overflow is shown as padding bars by cropPreviewStyle.
+ */
+export function constrainCropSelection(selection: CropSelection, bounds: ImageBounds): CropSelection | null {
+    let {x, y, width, height} = selection
+    let changed = false
+    const maxSize = Math.max(bounds.w, bounds.h)
+
+    // floor at a sane minimum
+    if (width < 10) { width = 10; changed = true }
+    if (height < 10) { height = 10; changed = true }
+
+    // cap at the longer side
+    if (width > maxSize) { width = maxSize; changed = true }
+    if (height > maxSize) { height = maxSize; changed = true }
+
+    // square again after the size cap
+    if (Math.abs(width - height) > 1) {
+        const squareSize = Math.min(width, height)
+        if (squareSize < width) x += (width - squareSize) / 2
+        if (squareSize < height) y += (height - squareSize) / 2
+        width = squareSize
+        height = squareSize
+        changed = true
+    }
+
+    const maxX = bounds.x + bounds.w
+    const maxY = bounds.y + bounds.h
+    if (width <= bounds.w) {
+        if (x < bounds.x) { x = bounds.x; changed = true }
+        if (x + width > maxX) { x = maxX - width; changed = true }
+    }
+    if (height <= bounds.h) {
+        if (y < bounds.y) { y = bounds.y; changed = true }
+        if (y + height > maxY) { y = maxY - height; changed = true }
+    }
+
+    return changed ? {x, y, width, height} : null
+}
+
+/**
+ * The selection as percentages of the picture. Nothing is clamped: a crop may exceed the picture on one axis (negative x or y, or
+ * a side over 100), which renders as padding bars. Edges within a little of the picture's edges snap to them.
+ */
+export function cropFromSelection(selection: CropSelection, bounds: ImageBounds): CropSelection {
+    const round = (v: number) => Math.round(v * 100) / 100
+    return snapCropEdges({
+        x: round(((selection.x - bounds.x) / bounds.w) * 100),
+        y: round(((selection.y - bounds.y) / bounds.h) * 100),
+        width: round((selection.width / bounds.w) * 100),
+        height: round((selection.height / bounds.h) * 100),
+    })
+}

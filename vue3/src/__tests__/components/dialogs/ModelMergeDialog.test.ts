@@ -1,7 +1,6 @@
 import {describe, it, expect, vi, afterEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {nextTick} from 'vue'
-import * as components from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
 import {makeFood} from '@/__tests__/factories'
 import ModelMergeDialog from '@/components/dialogs/ModelMergeDialog.vue'
@@ -113,5 +112,21 @@ describe('ModelMergeDialog', () => {
         finishFirst()
         await vi.waitFor(() => expect(vm.loading).toBe(false))
         expect(merge).toHaveBeenCalledTimes(2)
+    })
+})
+
+// Regression coverage (not test-first)
+describe('ModelMergeDialog, items left out', () => {
+    it('counts every item in again when reopened', async () => {
+        const wrapper = mountDialog()
+        const vm = wrapper.vm as any
+        await setOpen(wrapper, true)
+        vm.setIncluded(vm.sourceItems[0], false)
+        expect(vm.chosen).toHaveLength(0)
+
+        await setOpen(wrapper, false)
+        await setOpen(wrapper, true)
+
+        expect(vm.chosen.map((item: any) => item.name)).toEqual(['Milk'])
     })
 })

@@ -25,7 +25,6 @@
 <script setup lang="ts">
 
 import DialogShell from '@/components/dialogs/DialogShell.vue'
-import {ApiApi} from "@/openapi";
 import InventoryEntryFormFields from "@/components/inputs/InventoryEntryFormFields.vue";
 import InventoryEntryConfirmStep from "@/components/inputs/InventoryEntryConfirmStep.vue";
 import {useI18n} from "vue-i18n";
@@ -63,10 +62,10 @@ const form = useInventoryEntryForm(t, {
 })
 
 const {
-    formLoading, editTab, food, inventoryEntry, inventoryLocation, subLocation, code, amount, unit, expires,
+    editTab, food, inventoryEntry, inventoryLocation, subLocation, code, amount, unit, expires,
     entryOriginalAmount, entryOriginalUnit, amountChanged, commonUnits,
     bookingConfirmEntry, selectedCopyOptions,
-    loadCommonUnits, addInventory, editInventory, inventoryEntrySelected, resetForm, copyConfirmEntry,
+    loadCommonUnits, editInventory, resetForm, copyConfirmEntry, loadEntry,
 } = form
 
 const dialogTitle = computed(() => {
@@ -88,11 +87,7 @@ watch(dialog, (newValue, oldValue) => {
         bookingMode.value = props.bookingMode
 
         if (props.inventoryEntryId) {
-            let api = new ApiApi()
-            api.apiInventoryEntryRetrieve({id: props.inventoryEntryId}).then(r => {
-                inventoryEntry.value = r
-                inventoryEntrySelected()
-            })
+            loadEntry(props.inventoryEntryId)
         }
     }
 })
@@ -101,11 +96,7 @@ onMounted(() => {
     bookingMode.value = props.bookingMode
 
     if (props.inventoryEntryId) {
-        const api = new ApiApi()
-        api.apiInventoryEntryRetrieve({id: props.inventoryEntryId}).then(r => {
-            inventoryEntry.value = r
-            inventoryEntrySelected()
-        })
+        loadEntry(props.inventoryEntryId)
     }
 
     loadCommonUnits()
@@ -115,14 +106,8 @@ onMounted(() => {
  * save form depending on selected booking mode
  */
 function save() {
-    if (formLoading.value) return
-    if (bookingMode.value == 'add') {
-        addInventory()
-    } else if (bookingMode.value == 'edit') {
-        editInventory()
-    }
+    form.save(bookingMode.value)
 }
-
 
 </script>
 

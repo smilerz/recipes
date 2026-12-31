@@ -200,6 +200,28 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
         }
     }
 
+    /** Fetch a lot by id and fill the form with it. False when it could not be fetched, which is reported. */
+    function loadEntry(id: number): Promise<boolean> {
+        return new ApiApi().apiInventoryEntryRetrieve({id}).then(r => {
+            inventoryEntry.value = r
+            inventoryEntrySelected()
+            return true
+        }).catch(err => {
+            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+            return false
+        })
+    }
+
+    /** Save what the booking mode says; nothing while a save is still under way. */
+    function save(bookingMode: string) {
+        if (formLoading.value) return
+        if (bookingMode == 'add') {
+            addInventory()
+        } else if (bookingMode == 'edit') {
+            editInventory()
+        }
+    }
+
     /** Reset the form to its defaults. Food/Location are independently preserved on request, for a
      * caller offering "keep this field for the next entry" shortcuts after a successful Add.
      * A reset Location falls back to the sticky device default (shared with quick-add), not blank. */
@@ -256,6 +278,6 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
         formLoading, editTab, food, inventoryEntry, inventoryLocation, subLocation, code, amount, unit, expires,
         entryOriginalAmount, entryOriginalUnit, amountChanged, commonUnits,
         bookingConfirmEntry, copyOptions, selectedCopyOptions,
-        loadCommonUnits, addInventory, editInventory, inventoryEntrySelected, resetForm, copyConfirmEntry,
+        loadCommonUnits, addInventory, editInventory, inventoryEntrySelected, resetForm, copyConfirmEntry, loadEntry, save,
     }
 }

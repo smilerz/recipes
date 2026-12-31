@@ -42,13 +42,12 @@
 
 import {onBeforeUnmount, PropType, ref} from "vue";
 import {SEARCH_DEBOUNCE_MS} from "@/utils/utils";
-import {ApiApi, Food, FoodSimple,  ShoppingListEntry, ShoppingListRecipe, Unit} from "@/openapi";
+import {ApiApi, Food, FoodSimple,  ShoppingListEntry, Unit} from "@/openapi";
 import {useShoppingStore} from "@/stores/ShoppingStore";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 
 const props = defineProps({
-    shoppingListRecipe: {type: Object as PropType<ShoppingListRecipe>, required: false},
     mealPlanId: {type: Number, required: false},
     loading: {type: Boolean, required: false},
 })

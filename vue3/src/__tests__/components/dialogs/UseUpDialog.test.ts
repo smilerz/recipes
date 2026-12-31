@@ -895,3 +895,55 @@ describe('UseUpDialog failures and edge cases', () => {
         wrapper.unmount()
     })
 })
+
+// Regression coverage (not test-first): what a new period and a new open start over
+describe('UseUpDialog starting over', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        confirmMock.mockReset()
+        document.body.innerHTML = ''
+    })
+
+    async function dirtied() {
+        const wrapper = await openWith([{food: MILK, unit: GAL, amount: 1}])
+        const vm = wrapper.vm as any
+        vm.showAll = true
+        vm.toggleShopping(1)
+        return {wrapper, vm}
+    }
+
+    async function choose(wrapper: any, days: number) {
+        wrapper.findComponent({name: 'LookbackPeriodSelect'}).vm.$emit('update:modelValue', days)
+        await flushPromises()
+    }
+
+    it('forgets the expanded pantry and the switched-off foods on a new period', async () => {
+        const {wrapper, vm} = await dirtied()
+
+        await choose(wrapper, 30)
+
+        expect([vm.showAll, vm.skipShopping.size, vm.rows.length]).toEqual([false, 0, 1])
+    })
+
+    it('forgets them on a new open', async () => {
+        const {vm} = await dirtied()
+
+        await vm.open()
+
+        expect([vm.showAll, vm.skipShopping.size, vm.rows.length]).toEqual([false, 0, 1])
+    })
+
+    it('does nothing for the period already chosen, and asks with its own title, message and button otherwise', async () => {
+        const {wrapper, vm} = await dirtied()
+        vm.rows[0].amount = 0
+
+        await choose(wrapper, 7)
+        expect(confirmMock).not.toHaveBeenCalled()
+        expect(vm.showAll).toBe(true)
+
+        confirmMock.mockResolvedValue(false)
+        await choose(wrapper, 30)
+        expect(confirmMock.mock.calls).toEqual([[{title: 'LookBackChangeTitle', message: 'LookBackChangeMessage', confirmLabel: 'LookBackChangeConfirm'}]])
+    })
+})

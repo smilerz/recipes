@@ -107,3 +107,24 @@ describe('the addresses the app has', () => {
         expect(app.mount.mock.calls).toEqual([['#app']])
     })
 })
+
+describe('the developer test page', () => {
+    afterEach(() => vi.unstubAllEnvs())
+
+    /** the router main.ts builds in a development or a production build */
+    async function routerOf(dev: boolean): Promise<Router> {
+        vi.stubEnv('DEV', dev)
+        vi.resetModules()
+        app.used.length = 0
+        await import('@/apps/tandoor/main')
+        return app.used.find(plugin => plugin && typeof plugin.beforeEach === 'function')
+    }
+
+    it('has an address in a development build', async () => {
+        expect((await routerOf(true)).resolve('/test').name).toBe('view_test')
+    })
+
+    it('has no address in a production build', async () => {
+        expect((await routerOf(false)).resolve('/test').name).toBe('404Page')
+    })
+})

@@ -139,7 +139,7 @@ const props = defineProps<{
 
 const editingObj = defineModel<EditorSupportedTypes>({required: true})
 
-const t = useI18n()
+const {t} = useI18n()
 const {mobile} = useDisplay()
 
 const genericModel = computed(() => getGenericModelFromString(props.model, t))

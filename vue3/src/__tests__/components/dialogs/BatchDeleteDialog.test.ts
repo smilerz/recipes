@@ -134,3 +134,60 @@ describe('BatchDeleteDialog, order of requests', () => {
         destroy.mockRestore()
     })
 })
+
+// Regression coverage (not test-first): the dialog is mounted once and reused
+describe('BatchDeleteDialog, reopened', () => {
+    it('ticks every item again and shows no marks from the last run', async () => {
+        vi.spyOn(ApiApi.prototype, 'apiFoodDestroy').mockResolvedValueOnce(undefined as any).mockRejectedValueOnce(new Error('boom'))
+        const items = [makeFood({name: 'Milk', id: 1}), makeFood({name: 'Eggs', id: 2}), makeFood({name: 'Rye', id: 3})]
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const router = createTestRouter([{path: '/ingredient-editor', name: 'IngredientEditorPage', component: {template: '<div/>'}}])
+        const wrapper = mount(BatchDeleteDialog, {
+            props: {model: 'Food', items, modelValue: false},
+            global: {plugins: [i18n, router], stubs: {VDialog: {inheritAttrs: false, template: '<div class="dialog-stub"><slot /></div>'}}},
+        })
+        const vm = wrapper.vm as any
+        const boxes = () => wrapper.findAll('.v-list-item input[type="checkbox"]')
+        await wrapper.setProps({modelValue: true})
+        await flushPromises()
+        await boxes()[2]!.setValue(false)
+        await vm.deleteAll()
+        await flushPromises()
+        expect(wrapper.find('.v-list-item .fa-check').exists()).toBe(true)
+        expect(wrapper.find('.v-list-item .fa-xmark').exists()).toBe(true)
+
+        await wrapper.setProps({modelValue: false})
+        await wrapper.setProps({modelValue: true})
+        await flushPromises()
+
+        expect(boxes().map(b => (b.element as HTMLInputElement).checked)).toEqual([true, true, true])
+        expect(wrapper.find('.v-list-item .fa-check').exists()).toBe(false)
+        expect(wrapper.find('.v-list-item .fa-xmark').exists()).toBe(false)
+    })
+
+    it('counts a new untick as an unsaved change after a run that deleted something', async () => {
+        const destroy = vi.spyOn(ApiApi.prototype, 'apiFoodDestroy').mockResolvedValue(undefined as any)
+        const items = [makeFood({name: 'Milk', id: 1}), makeFood({name: 'Eggs', id: 2})]
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const wrapper = mount(BatchDeleteDialog, {
+            props: {model: 'Food', items, modelValue: false},
+            global: {plugins: [i18n], stubs: {VDialog: {inheritAttrs: false, template: '<div class="dialog-stub"><slot /></div>'}}},
+        })
+        const shell = () => wrapper.findComponent({name: 'DialogShell'})
+        const boxes = () => wrapper.findAll('.v-list-item input[type="checkbox"]')
+        await wrapper.setProps({modelValue: true})
+        await flushPromises()
+        await (wrapper.vm as any).deleteAll()
+        await flushPromises()
+
+        await wrapper.setProps({modelValue: false})
+        await wrapper.setProps({modelValue: true})
+        await flushPromises()
+        expect(shell().props('dirty')).toBe(false)
+
+        await boxes()[0]!.setValue(false)
+
+        expect(shell().props('dirty')).toBe(true)
+        destroy.mockRestore()
+    })
+})

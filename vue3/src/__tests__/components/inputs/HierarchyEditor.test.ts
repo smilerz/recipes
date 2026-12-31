@@ -286,3 +286,18 @@ describe('HierarchyEditor search and parent actions', () => {
         expect(w.find('.stub-controls').exists()).toBe(false)
     })
 })
+
+describe('HierarchyEditor model', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiFoodList = vi.fn().mockResolvedValue({results: [], count: 0})
+        apiMock.apiFoodRetrieve.mockResolvedValue({id: 1, name: 'Butter'})
+    })
+
+    it('is given the translate function, as every other caller gives it', () => {
+        const wrapper = mountEditor()
+
+        expect(typeof (wrapper.vm as any).genericModel.t).toBe('function')
+    })
+})

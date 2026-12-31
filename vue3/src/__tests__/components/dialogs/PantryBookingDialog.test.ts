@@ -659,3 +659,54 @@ describe('PantryBookingDialog - a save the server refuses, the unit alone, and t
         w.unmount()
     })
 })
+
+describe('PantryBookingDialog - the lot cannot be fetched', () => {
+    beforeEach(() => {
+        resetApiMock()
+        addErrorMock.mockClear()
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: []})
+    })
+
+    const lot = {id: 7, food: {id: 1, name: 'Peas'}, unit: null, amount: 3, inventoryLocation: {id: 1, name: 'Freezer'}, expires: undefined, subLocation: ''}
+
+    it('reports it when the dialog is created open', async () => {
+        const failure = new Error('gone')
+        apiMock.apiInventoryEntryRetrieve.mockRejectedValue(failure)
+
+        const w = mountDialog(7)
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([['FETCH_ERROR', failure]])
+        w.unmount()
+    })
+
+    it('reports it when the dialog is opened again', async () => {
+        apiMock.apiInventoryEntryRetrieve.mockResolvedValue(lot)
+        const w = mountDialog(7)
+        await flushPromises()
+        await w.setProps({modelValue: false})
+        const failure = new Error('gone')
+        apiMock.apiInventoryEntryRetrieve.mockRejectedValue(failure)
+
+        await w.setProps({modelValue: true})
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([['FETCH_ERROR', failure]])
+        w.unmount()
+    })
+
+    // regression coverage (not test-first)
+    it('fills the form again when the dialog is opened again', async () => {
+        apiMock.apiInventoryEntryRetrieve.mockResolvedValue(lot)
+        const w = mountDialog(7)
+        await flushPromises()
+        await w.setProps({modelValue: false})
+        expect((w.vm as any).food).toBeNull()
+
+        await w.setProps({modelValue: true})
+        await flushPromises()
+
+        expect([(w.vm as any).food?.name, (w.vm as any).amount]).toEqual(['Peas', 3])
+        w.unmount()
+    })
+})

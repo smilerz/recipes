@@ -235,7 +235,6 @@ function goToSelectedRecipe(index: number) {
     if (searchResult.type == 'link_advanced_search') {
         router.push({name: 'SearchPage', query: {'query': searchQuery.value}})
     } else {
-        console.log('going to', searchResult.recipeId)
         if (searchResult.recipeId != null) {
             router.push({name: 'RecipeViewPage', params: {'id': searchResult.recipeId}})
         }

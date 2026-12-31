@@ -74,6 +74,7 @@ import {computed, ref, watch} from "vue"
 import {VueDraggable} from "vue-draggable-plus"
 import type {CropData, RecipeImage as RecipeImageType} from "@/openapi"
 import {useFileApi} from "@/composables/useFileApi"
+import {useDeleteConfirm} from "@/composables/useDeleteConfirm"
 import {cropPosition, cropPreviewStyle} from "@/utils/image_crop"
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore"
 import ImageEditor from "@/components/inputs/ImageEditor.vue"
@@ -92,7 +93,7 @@ const localImages = defineModel<RecipeImageType[]>('images', {default: () => []}
 const {createRecipeImage, createRecipeImageFromUrl, scrapeSourceImages, updateRecipeImageCropData, deleteRecipeImage, patchRecipeImage} = useFileApi()
 const {t} = useI18n()
 
-const confirmDialogRef = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
+const {confirmDialog: confirmDialogRef, askDelete} = useDeleteConfirm()
 
 const uploading = ref(false)
 const showUpload = ref(false)
@@ -201,13 +202,7 @@ async function removeImage(idx: number) {
         localImages.value.splice(idx, 1)
         return
     }
-    const confirmed = await confirmDialogRef.value?.open({
-        title: t('Delete'),
-        confirmLabel: t('Delete'),
-        confirmColor: 'error',
-        confirmIcon: '$delete',
-    })
-    if (!confirmed) return
+    if (!await askDelete(t('Image'), imageName(img))) return
     try {
         await deleteRecipeImage(img.id)
         const wasPrimary = img.isPrimary

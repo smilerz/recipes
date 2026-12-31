@@ -126,6 +126,16 @@ export type InventoryQuickAddResult = {
 
 type LocationItem = {value: number, label: string, household?: {id: number, name: string}, isFreezer?: boolean}
 
+type OpenOptions = {
+    title: string,
+    locations: LocationItem[],
+    defaultLocationId?: number | null,
+    amount?: number,
+    unit?: Unit | null,
+    shelfLifeDays?: number | null,
+    shelfLifeDaysFrozen?: number | null,
+}
+
 const {t} = useI18n()
 
 const dialog = ref(false)
@@ -192,17 +202,8 @@ function entryLabel(entry: InventoryEntry): string {
     return [amountWithUnit(entry), location ? `· ${location}` : ''].filter(Boolean).join(' ')
 }
 
-// ── Quick-add mode ────────────────────────────────────────────────────────────
-
-function open(opts: {
-    title: string,
-    locations: LocationItem[],
-    defaultLocationId?: number | null,
-    amount?: number,
-    unit?: Unit | null,
-    shelfLifeDays?: number | null,
-    shelfLifeDaysFrozen?: number | null,
-}): Promise<InventoryQuickAddResult | null> {
+/** What both ways of opening put on the form before it shows. */
+function prefill(opts: OpenOptions) {
     title.value = opts.title
     locationItems.value = opts.locations
     selectedLocationId.value = opts.defaultLocationId ?? (opts.locations.length === 1 ? opts.locations[0].value : null)
@@ -211,6 +212,12 @@ function open(opts: {
     foodShelfLifeDays.value = opts.shelfLifeDays ?? null
     foodShelfLifeDaysFrozen.value = opts.shelfLifeDaysFrozen ?? null
     expires.value = seedExpires.value = seedExpiryForLocation(selectedLocationId.value)
+}
+
+// ── Quick-add mode ────────────────────────────────────────────────────────────
+
+function open(opts: OpenOptions): Promise<InventoryQuickAddResult | null> {
+    prefill(opts)
     isManageMode.value = false
     dialog.value = true
 
@@ -231,33 +238,10 @@ function confirm() {
     resolvePromise = null
 }
 
-function cancel() {
-    dialog.value = false
-    resolvePromise?.(null)
-    resolvePromise = null
-}
-
 // ── Manage mode ───────────────────────────────────────────────────────────────
 
-async function openManage(opts: {
-    title: string,
-    foodId: number,
-    foodName: string,
-    locations: LocationItem[],
-    defaultLocationId?: number | null,
-    amount?: number,
-    unit?: Unit | null,
-    shelfLifeDays?: number | null,
-    shelfLifeDaysFrozen?: number | null,
-}): Promise<{hasEntries: boolean}> {
-    title.value = opts.title
-    locationItems.value = opts.locations
-    selectedLocationId.value = opts.defaultLocationId ?? (opts.locations.length === 1 ? opts.locations[0].value : null)
-    amount.value = opts.amount ?? 1
-    selectedUnit.value = opts.unit ?? null
-    foodShelfLifeDays.value = opts.shelfLifeDays ?? null
-    foodShelfLifeDaysFrozen.value = opts.shelfLifeDaysFrozen ?? null
-    expires.value = seedExpires.value = seedExpiryForLocation(selectedLocationId.value)
+async function openManage(opts: OpenOptions & {foodId: number, foodName: string}): Promise<{hasEntries: boolean}> {
+    prefill(opts)
     isManageMode.value = true
     manageFoodId.value = opts.foodId
     manageFoodName.value = opts.foodName
@@ -286,15 +270,6 @@ async function openManage(opts: {
 
 function resolveCurrentState(): {hasEntries: boolean} {
     return {hasEntries: existingEntries.value.length > 0}
-}
-
-function closeManage() {
-    dialog.value = false
-    manageResolve?.(resolveCurrentState())
-    manageResolve = null
-    isManageMode.value = false
-    manageFoodId.value = null
-    manageFoodName.value = ''
 }
 
 async function handleDeleteEntry(entryId: number) {

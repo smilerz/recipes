@@ -46,6 +46,7 @@
 <script setup lang="ts">
 
 import {computed, onMounted, PropType, ref, watch} from "vue";
+import {useBatchSelection} from "@/composables/useBatchSelection";
 import {EditorSupportedModels, EditorSupportedTypes, GenericModel, getGenericModelFromString} from "@/types/Models.ts";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {useI18n} from "vue-i18n";
@@ -65,20 +66,11 @@ const props = defineProps({
 const {t} = useI18n()
 
 const dialog = defineModel<boolean>({default: false})
-const loading = ref(false)
 
 const genericModel = getGenericModelFromString(props.model, t) || getGenericModelFromString('Food', t) as GenericModel
 
-const itemsToDelete = ref<EditorSupportedTypes[]>([])
-const failedItems = ref<EditorSupportedTypes[]>([])
-const updatedItems = ref<EditorSupportedTypes[]>([])
-// unchecked items stay in the list and are left alone
-const excluded = ref<number[]>([])
-
-function setIncluded(item: EditorSupportedTypes, included: boolean) {
-    excluded.value = included ? excluded.value.filter(id => id !== item.id) : [...excluded.value, item.id!]
-}
-const chosen = computed(() => itemsToDelete.value.filter(item => !excluded.value.includes(item.id!) && !updatedItems.value.includes(item) && !isBlocked(item)))
+const {items: itemsToDelete, failedItems, updatedItems, excluded, chosen, loading, setIncluded, reset, runEach}
+    = useBatchSelection<EditorSupportedTypes>(item => !isBlocked(item))
 
 /** what each item would touch, by id; only the models with a delete check have it */
 const summaries = ref(new Map<number, DeleteSummary>())
@@ -108,8 +100,7 @@ function loadSummaries() {
 
 watch(dialog, (newValue, oldValue) => {
     if(!oldValue && newValue){
-        itemsToDelete.value = JSON.parse(JSON.stringify(props.items))
-        excluded.value = []
+        reset(props.items)
         affected.value = null
         loadSummaries()
     }
@@ -119,18 +110,7 @@ watch(dialog, (newValue, oldValue) => {
  * loop through the items and delete them, one after another: deletes of tree siblings sent together race each other on the server
  */
 async function deleteAll() {
-    loading.value = true
-
-    for (const item of [...chosen.value]) {
-        try {
-            await genericModel.destroy(item.id!)
-            updatedItems.value.push(item)
-        } catch (err: any) {
-            failedItems.value.push(item)
-        }
-    }
-
-    loading.value = false
+    await runEach(item => genericModel.destroy(item.id!))
     emit('change')
 }
 

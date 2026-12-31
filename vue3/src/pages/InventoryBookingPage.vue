@@ -197,7 +197,7 @@ const {
     formLoading, editTab, food, inventoryEntry, inventoryLocation, subLocation, code, amount, unit, expires,
     entryOriginalAmount, entryOriginalUnit, amountChanged, commonUnits,
     bookingConfirmEntry, selectedCopyOptions,
-    loadCommonUnits, addInventory, editInventory, inventoryEntrySelected, resetForm, copyConfirmEntry,
+    loadCommonUnits, addInventory, editInventory, inventoryEntrySelected, resetForm, copyConfirmEntry, loadEntry,
 } = form
 
 // table
@@ -228,15 +228,9 @@ watch([() => food.value, () => inventoryLocation.value], () => {
 
 onMounted(() => {
     if (inventoryEntryId.value) {
-        let api = new ApiApi()
-        api.apiInventoryEntryRetrieve({id: Number(inventoryEntryId.value)}).then(r => {
-            inventoryEntry.value = r
+        loadEntry(Number(inventoryEntryId.value)).then(loaded => {
             inventoryEntryId.value = undefined
-            inventoryEntrySelected()
-        }).catch(err => {
-            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-            inventoryEntryId.value = undefined
-            bookingMode.value = 'add'
+            if (!loaded) bookingMode.value = 'add'
         })
     }
 
@@ -247,12 +241,7 @@ onMounted(() => {
  * save form depending on selected booking mode
  */
 function save() {
-    if (formLoading.value) return
-    if (bookingMode.value == 'add') {
-        addInventory()
-    } else if (bookingMode.value == 'edit') {
-        editEntry()
-    }
+    form.save(bookingMode.value)
 }
 
 /** Thin wrapper kept only so existing tests can call `editEntry()` by name — the actual PATCH
