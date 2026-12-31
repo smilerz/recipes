@@ -36,9 +36,10 @@ def filter_by_int(queryset, raw, narrow, when_invalid='ignore'):
 
 
 def id_or_nothing(raw):
-    """An id taken from a query parameter. A value that is not a whole number gives 0, which no row has, so the filter finds nothing (instead of raising)."""
+    """An id taken from a query parameter. A value that is not a whole number gives -1, which no row has (and which is not falsy, so a
+    "was an id given" test still sees it), so the filter finds nothing instead of raising."""
     raw = str(raw)
-    return int(raw) if raw.isascii() and raw.isdigit() else 0
+    return int(raw) if raw.isascii() and raw.isdigit() else -1
 
 
 def ids_or_nothing(values):

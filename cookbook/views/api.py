@@ -2192,7 +2192,7 @@ class MealPlanViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
             parsed = None
         if parsed is None:
             raise DRFValidationError({name: [f'{value} is not a date']})
-        return value
+        return getattr(parsed, 'date', lambda: parsed)()  # the filters compare dates
 
     def get_queryset(self):
         queryset = self.queryset.filter(Q(created_by=self.request.user) |
