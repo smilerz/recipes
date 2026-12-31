@@ -324,6 +324,7 @@ describe('PantryPage — select mode and batch actions', () => {
 
         expect(w.find('[data-test="batch-shopping"]').attributes('disabled')).toBeDefined()
         for (const key of ['shopping', 'move', 'expiry', 'delete']) {
+            expect(w.get(`[data-test="batch-${key}"]`).attributes('disabled')).toBeDefined()
             await w.get(`[data-test="batch-${key}"]`).trigger('click')
         }
         await flushPromises()

@@ -453,7 +453,7 @@ describe('InventoryBookingPage', () => {
         const w = mountPage()
         await flushPromises()
         expect(helpTexts(w)).toContain('InventoryBookingHelp')
-        // above the three sections, so it is there on each of them
+        // outside the three sections, so it is there on each of them
         const box = w.findAll('.stub-help-alert').filter(b => b.text() === 'InventoryBookingHelp')
         expect(box).toHaveLength(1)
         expect(box[0].element.closest('[data-test^="section-"]')).toBeNull()

@@ -81,7 +81,7 @@ describe('IngredientEditorPage pickers', () => {
         await flushPromises()
 
         expect(wrapper.findAll('.stub-model-select').length).toBeGreaterThan(0)
-        // the food and the unit picker above the table each have one button, the menu (the pickers of the row have it too, from the stub)
+        // the food and the unit picker above the table each have one button, the menu; the first two pickers are those
         for (const picker of wrapper.findAll('.stub-model-select').slice(0, 2)) {
             expect(picker.findAll('button, a')).toHaveLength(1)
             expect(picker.find('button .fa-ellipsis-vertical').exists()).toBe(true)
