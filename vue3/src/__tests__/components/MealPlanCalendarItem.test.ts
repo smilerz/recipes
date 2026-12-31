@@ -109,6 +109,7 @@ describe('MealPlanCalendarItem', () => {
             const cart = w.find('.calendar-corner-right [data-test="calendar-cart"]')
 
             expect(cart.exists()).toBe(true)
+            expect(cart.classes()).toContain('fa-shopping-cart')
             expect(cart.classes()).toContain('text-medium-emphasis')
             expect(cart.classes()).not.toContain('fa-xs')
             const html = w.find('.calendar-corner-right').html()
