@@ -43,13 +43,6 @@ describe('ImageLightbox', () => {
         expect(document.body.querySelector('.lightbox-counter')).toBeNull()
     })
 
-    it('currentSrc pulls from images[currentIndex=0] on initial mount', async () => {
-        const w = mountLightbox({modelValue: true, images: ['/a.jpg', '/b.jpg', '/c.jpg']})
-        await flushPromises()
-        const vm = w.vm as any
-        expect(vm.currentSrc).toBe('/a.jpg')
-    })
-
     it('currentSrc falls back to legacy src when images[] is empty', async () => {
         const w = mountLightbox({modelValue: true, src: '/legacy.jpg'})
         await flushPromises()
@@ -86,6 +79,15 @@ describe('ImageLightbox', () => {
         await flushPromises()
         const vm = w.vm as any
         expect(vm.currentSrc).toBe('/c.jpg')
+    })
+
+    it('moves to a new startIndex given while it is open', async () => {
+        const w = mountLightbox({modelValue: true, images: ['/a.jpg', '/b.jpg', '/c.jpg']})
+        await flushPromises()
+
+        await w.setProps({startIndex: 1})
+
+        expect((w.vm as any).currentSrc).toBe('/b.jpg')
     })
 })
 

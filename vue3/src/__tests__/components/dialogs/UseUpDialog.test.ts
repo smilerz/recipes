@@ -33,6 +33,7 @@ vi.mock('@/composables/useShoppingActions', () => ({useShoppingActions: () => ({
 import UseUpDialog from '@/components/dialogs/UseUpDialog.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import {createTestRouter} from '@/__tests__/testRouter'
+import {setTestDisplay} from '@/__tests__/testDisplay'
 
 const GAL = {id: 7, name: 'gallon'}
 const CUP = {id: 8, name: 'cup'}
@@ -197,6 +198,7 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
     })
 
     it('UU-08: open({foodIds}) scopes rows to that recipe (no whole-pantry, no CookLog fetch)', async () => {
+        // the food lookup for substitutes is left on its failing default: it is best-effort, and the exact matches still show
         serveGroups([
             {food: MILK, unit: GAL, amount: 1},
             {food: BUTTER, unit: null, amount: 1},
@@ -209,26 +211,6 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
         expect(rows).toHaveLength(1)
         expect(rows[0].food.id).toBe(1)
         expect(apiMock.apiCookLogList).not.toHaveBeenCalled()
-    })
-
-    it('UU-09: default open groups recently-cooked foods under the recipe; the rest go behind the expander', async () => {
-        serveGroups([
-            {food: MILK, unit: GAL, amount: 1},    // used in Pancakes
-            {food: BUTTER, unit: null, amount: 1}, // not cooked -> behind the expander
-        ])
-        apiMock.apiCookLogList.mockResolvedValue({results: [{recipe: 10, recipeName: 'Pancakes'}]})
-        apiMock.apiRecipeRetrieve.mockResolvedValue({id: 10, name: 'Pancakes', steps: [{ingredients: [{food: {id: 1}}]}]})
-
-        const wrapper = mountDialog()
-        void (wrapper.vm as any).open()
-        await flushPromises()
-
-        expect((wrapper.vm as any).recipeOrder).toEqual(['Pancakes'])
-        expect((wrapper.vm as any).rows.find((r: any) => r.food.id === 1).recipe).toBe('Pancakes')
-        expect((wrapper.vm as any).rows.find((r: any) => r.food.id === 2).recipe).toBeUndefined()
-        const sections = (wrapper.vm as any).sections
-        expect(sections.find((s: any) => s.header === 'Pancakes').rows.map((r: any) => r.food.id)).toEqual([1])
-        expect(sections.find((s: any) => s.key === 'rest').expandable).toBe(1)  // BUTTER hidden until "show whole pantry"
     })
 
     it('UU-10: an empty CookLog shows the whole pantry directly (graceful floor)', async () => {
@@ -270,22 +252,6 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
         expect(rows).toHaveLength(1)
         expect(rows[0].food.id).toBe(3)
         expect(rows[0].substituteFor).toBe('Butter')
-    })
-
-    it('UU-14: an unmocked/failed food lookup degrades to exact-match only, no crash', async () => {
-        // apiFoodRetrieve is left on its default (rejecting) mock - mirrors UU-08's setup, proving
-        // the substitute lookup is best-effort and never blocks the existing exact-match path.
-        serveGroups([
-            {food: MILK, unit: GAL, amount: 1},
-            {food: BUTTER, unit: null, amount: 1},
-        ])
-        const wrapper = mountDialog()
-        void (wrapper.vm as any).open({foodIds: [1], title: 'Use up: Pancakes'})
-        await flushPromises()
-
-        const rows = (wrapper.vm as any).rows
-        expect(rows).toHaveLength(1)
-        expect(rows[0].food.id).toBe(1)
     })
 
     // Reported live: a real household can have dozens of mutually-substitutable foods on hand at
@@ -346,7 +312,7 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
         expect(rows[0].newUnit).toBeNull()
     })
 
-    it('UU-12: sections put the rest behind a collapsed expander, revealed by showAll', async () => {
+    it('UU-12: groups recently cooked foods under the recipe, the rest behind a collapsed expander revealed by showAll', async () => {
         serveGroups([
             {food: MILK, unit: GAL, amount: 1},    // recent
             {food: BUTTER, unit: null, amount: 1}, // rest
@@ -361,6 +327,9 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
         // two sections: recents (rendered) + rest (collapsed, exposing a count, no rows yet)
         let sections = (wrapper.vm as any).sections
         expect(sections).toHaveLength(2)
+        expect((wrapper.vm as any).recipeOrder).toEqual(['Pancakes'])
+        expect((wrapper.vm as any).rows.map((r: any) => [r.food.id, r.recipe])).toEqual([[1, 'Pancakes'], [2, undefined]])
+        expect([sections[0].header, sections[1].key]).toEqual(['Pancakes', 'rest'])
         expect(sections[0].rows.map((r: any) => r.food.id)).toEqual([1])
         expect(sections[1].expandable).toBe(1)
         expect(sections[1].rows).toHaveLength(0)
@@ -408,12 +377,8 @@ describe('UseUpDialog lookback period', () => {
         expect(call.ordering).toBe('-created_at')
         expect(daysAgo(call)).toBeGreaterThan(6)
         expect(daysAgo(call)).toBeLessThan(8)
-    })
-
-    it('UP-02: asks for a page of 100 so ten distinct recipes can be found', async () => {
-        await openPantry()
-
-        expect(apiMock.apiCookLogList.mock.calls[0][0].pageSize).toBe(100)
+        // a page large enough to find ten distinct recipes in
+        expect(call.pageSize).toBe(100)
     })
 
     it('UP-03: looks back over the period chosen on this device', async () => {
@@ -892,6 +857,22 @@ describe('UseUpDialog failures and edge cases', () => {
 
         const row = (wrapper.vm as any).rows[0]
         expect([row.food.name, row.amount, row.original]).toEqual(['Bacardi', 1, 1])
+        wrapper.unmount()
+    })
+})
+
+// Regression coverage (not test-first)
+describe('UseUpDialog on a phone', () => {
+    beforeEach(() => {
+        resetApiMock()
+        document.body.innerHTML = ''
+    })
+
+    it.each([[9999, true], [0, false]])('takes the whole screen only on a phone (mobile below %s px)', async (mobileBreakpoint, fullscreen) => {
+        setTestDisplay({mobileBreakpoint})
+        const wrapper = await openWith([{food: MILK, unit: GAL, amount: 1}])
+
+        expect(!!document.querySelector('.v-dialog--fullscreen')).toBe(fullscreen)
         wrapper.unmount()
     })
 })

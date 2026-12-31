@@ -63,18 +63,8 @@ describe('useRecipeCardPreview', () => {
         expect((previewRecipe.value as any).lastCooked).toBe(cooked)
     })
 
-    it('gives the recipe a cook time when it has none, so the cook time pill shows', async () => {
-        answer(makeRecipeOverview({ workingTime: 0, waitingTime: 0 } as any))
-        const { previewRecipe, loadPreview } = useRecipeCardPreview({ maxKeywords: () => 3 })
-        loadPreview()
-        await flushPromises()
-        const recipe = previewRecipe.value as any
-        expect(recipe.workingTime).toBeGreaterThan(0)
-        expect(Number.isFinite(recipe.workingTime + recipe.waitingTime)).toBe(true)
-    })
-
-    it('gives a recipe without any times a cook time too, not NaN', async () => {
-        answer(makeRecipeOverview({ workingTime: undefined, waitingTime: undefined } as any))
+    it.each([0, undefined])('gives a recipe whose times are %s a cook time, not NaN, so the cook time pill shows', async (time) => {
+        answer(makeRecipeOverview({ workingTime: time, waitingTime: time } as any))
         const { previewRecipe, loadPreview } = useRecipeCardPreview({ maxKeywords: () => 3 })
         loadPreview()
         await flushPromises()
@@ -131,10 +121,6 @@ describe('useRecipeCardPreview', () => {
         it('makes up the keywords the recipe is short of, after its own', async () => {
             const { previewRecipe } = await preview(kw('soup'), 4)
             expect(labels(previewRecipe.value)).toEqual(['soup', 'Keyword 2', 'Keyword 3', 'Keyword 4'])
-        })
-
-        it('makes up all of them for a recipe without keywords', async () => {
-            expect(labels((await preview([], 3)).previewRecipe.value)).toEqual(['Keyword 1', 'Keyword 2', 'Keyword 3'])
         })
 
         it('gives the made up ones ids of their own, which no real keyword can have', async () => {

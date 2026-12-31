@@ -57,7 +57,7 @@ describe('LinkTokenDetails', () => {
         expect(wrapper.find('[data-test="link-expires"]').exists()).toBe(false)
     })
 
-    it('offers replacing now, or keeping the old link for 1, 3 or 7 days, with 7 chosen', async () => {
+    it('asks in its own words, offering replacing now or keeping the old link for 1, 3 or 7 days', async () => {
         const {wrapper, calls} = mountDetails()
 
         await wrapper.find('[data-test="link-new"]').trigger('click')
@@ -71,13 +71,14 @@ describe('LinkTokenDetails', () => {
         }]])
     })
 
-    it('asks the parent to replace it, keeping the old link for the chosen days', async () => {
-        const {wrapper} = mountDetails(true, 3)
+    // 0 is replacing at once: a choice like any other, not to be taken for no choice
+    it.each([3, 0])('asks the parent to replace it, keeping the old link for the chosen %s days', async (days) => {
+        const {wrapper} = mountDetails(true, days)
 
         await wrapper.find('[data-test="link-new"]').trigger('click')
         await vi.waitFor(() => expect(wrapper.emitted('rotate')).toBeTruthy())
 
-        expect(wrapper.emitted('rotate')).toEqual([[3]])
+        expect(wrapper.emitted('rotate')).toEqual([[days]])
     })
 
     it('keeps the old link for 7 days unless another choice is made', async () => {
@@ -87,15 +88,6 @@ describe('LinkTokenDetails', () => {
         await vi.waitFor(() => expect(wrapper.emitted('rotate')).toBeTruthy())
 
         expect(wrapper.emitted('rotate')).toEqual([[7]])
-    })
-
-    it('replaces it at once when that is chosen', async () => {
-        const {wrapper} = mountDetails(true, 0)
-
-        await wrapper.find('[data-test="link-new"]').trigger('click')
-        await vi.waitFor(() => expect(wrapper.emitted('rotate')).toBeTruthy())
-
-        expect(wrapper.emitted('rotate')).toEqual([[0]])
     })
 
     it('does nothing when the replacement is not confirmed', async () => {

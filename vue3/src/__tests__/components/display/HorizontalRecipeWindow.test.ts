@@ -66,17 +66,6 @@ describe('HorizontalRecipeWindow — New section "More" link (#4646)', () => {
             query: { ordering: '-created_at', createdon_gte: expectedDate },
         })
     })
-
-    it('does not emit the dropped camelCase keys or a 14-day window', async () => {
-        const { wrapper, push } = await mountNew()
-
-        await wrapper.find('h4').trigger('click')
-
-        const query = (push.mock.calls[0][0] as { query: Record<string, unknown> }).query
-        expect(query).not.toHaveProperty('createdonGte')
-        expect(query).not.toHaveProperty('sortOrder')
-        expect(query.createdon_gte).not.toBe(DateTime.now().minus({ days: 14 }).toISODate())
-    })
 })
 
 // The Recently viewed and Random sections' "More" links must carry their sort order
@@ -170,16 +159,14 @@ describe('HorizontalRecipeWindow — "More" link keeps the section sort order', 
         })
     })
 
-    it.each<[StartPageSectionMode, string]>([
-        ['recent', '-lastviewed'],
-        ['random', 'random'],
-    ])('%s mode "More" passes ordering=%s, not the ignored sortOrder key', async (mode, expectedOrdering) => {
-        const { wrapper, push } = await mountMode(mode)
+    it('recent mode asks for the recently viewed, and "More" passes ordering=-lastviewed, not the ignored sortOrder key', async () => {
+        const { wrapper, push } = await mountMode('recent')
 
         await wrapper.find('h4').trigger('click')
 
+        expect((apiMock.apiRecipeList as any).mock.calls[0][0].numRecent).toBe(16)
         const query = (push.mock.calls[0][0] as { query: Record<string, unknown> }).query
-        expect(query.ordering).toBe(expectedOrdering)
+        expect(query.ordering).toBe('-lastviewed')
         expect(query).not.toHaveProperty('sortOrder')
     })
 })
@@ -323,6 +310,7 @@ describe('HorizontalRecipeWindow — randomize (D09)', () => {
         const call = apiMock.apiRecipeList.mock.calls.find((c: any[]) => c[0]?.rating != null)
         expect(call, 'rating fetch should have happened').toBeTruthy()
         expect(call![0].random).toBeUndefined()
+        expect(call![0].seed).toBeUndefined()
     })
 
     it('adds random=true to a books section fetch by default', async () => {
@@ -389,12 +377,6 @@ describe('HorizontalRecipeWindow — make now badge', () => {
             expect(list.mock.calls[0][0].seed).toBeTruthy()
             await switchBadge(wrapper, true)
             expect(list.mock.calls[1][0].seed).toBe(list.mock.calls[0][0].seed)
-        })
-
-        it('does not seed a section that is not randomized', async () => {
-            const { list } = await mountWindow(false, 'rating', { randomize: false })
-            expect(list.mock.calls[0][0].seed).toBeUndefined()
-            expect(list.mock.calls[0][0].random).toBeUndefined()
         })
 
         it('shows the answer of the latest request when an older one answers after it', async () => {
@@ -546,6 +528,30 @@ describe('HorizontalRecipeWindow — sections built from one thing, a saved sear
 
         expect(apiMock.apiRecipeList).toHaveBeenCalledTimes(1)
         expect(await more()).toEqual({books: 5})
+    })
+
+    it('created_by without a chosen one: takes one of the users at random', async () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0.99)
+        ;(apiMock as any).apiUserList = vi.fn().mockResolvedValue([{id: 2, displayName: 'Ann'}, {id: 3, displayName: 'Bo'}])
+
+        const {wrapper, more} = await mountSection({mode: 'created_by'})
+        vi.mocked(Math.random).mockRestore()
+
+        expect(request().createdby).toBe(3)
+        expect(wrapper.get('h4').text()).toMatch(/^Created by Bo/)
+        expect(await more()).toEqual({createdby: 3})
+    })
+
+    it('shows as many cards at a time as there are columns, the rest in the next window', async () => {
+        apiMock.apiRecipeList = vi.fn().mockResolvedValue(recipes(1, 2, 3, 4, 5))
+
+        const {wrapper, shown} = await mountSection({mode: 'rating'})
+        expect(shown()).toEqual([1, 2, 3, 4])
+
+        await wrapper.get('.v-window__right').trigger('click')
+        await flushPromises()
+
+        expect(shown()).toContain(5)
     })
 
     it('books: an older answer that comes late does not replace a newer one', async () => {

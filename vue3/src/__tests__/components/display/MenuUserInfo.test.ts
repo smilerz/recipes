@@ -38,6 +38,11 @@ describe('MenuUserInfo — sidebar avatar', () => {
         expect(vimg.props('src')).toBe('https://example.test/av.jpg')
     })
 
+    it('shows the part of the picture the user cropped to', () => {
+        const w = mountMenu({ preview: 'https://example.test/av.jpg', cropData: { x: 10, y: 20, width: 30, height: 40 } })
+        expect(w.findComponent({ name: 'VImg' }).props('position')).toBe('25% 40%')
+    })
+
     it('falls back to the display-name initial when no avatar image is set', () => {
         const w = mountMenu(null, 'Zoe')
         expect(w.findComponent({ name: 'VImg' }).exists()).toBe(false)

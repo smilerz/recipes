@@ -9,7 +9,7 @@
  */
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
+import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory} from 'vue-router'
 import {reactive, ref} from 'vue'
@@ -44,22 +44,24 @@ function makeIngredient(overrides: any = {}): any {
     }
 }
 
-function mountTable(ingredients: any[], context: 'overview' | 'step' = 'overview', showActions = false) {
-    const prePopulate: PiniaPlugin = ({store}) => {
-        if (store.$id === 'user_preference_store') {
-            store.userSettings = makeUserPreference() as any
-            // Force inline status on so the block renders
-            store.deviceSettings.recipe_overviewInlineStatus = true
-            store.deviceSettings.recipe_stepInlineStatus = true
-        }
-    }
+/** every mount of the table in this file: the display, the device settings, the user's preferences and the props are what differ */
+function mountWith(ingredients: any[], {mobile = false, settings = {}, prefs = {}, props = {}, attachTo = undefined as HTMLElement | undefined} = {}) {
     const pinia = createPinia()
-    pinia.use(prePopulate)
+    pinia.use(({store}) => {
+        if (store.$id === 'user_preference_store') {
+            store.userSettings = Object.assign(makeUserPreference() as any, prefs)
+            Object.assign(store.deviceSettings, settings)
+        }
+    })
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {SubstituteAvailable: 'i18n-sub[{names}]'}}, missingWarn: false, fallbackWarn: false})
-    setTestDisplay({mobileBreakpoint: 0})
-    const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
+    setTestDisplay({mobileBreakpoint: mobile ? 9999 : 0})
+    const router = createRouter({history: createMemoryHistory(), routes: [
+        {path: '/', component: {template: '<div/>'}},
+        {path: '/recipe/:id', name: 'RecipeViewPage', component: {template: '<div/>'}},
+    ]})
     return mount(IngredientsTable, {
-        props: {modelValue: ingredients, ingredientFactor: 1, showCheckbox: false, showActions, context},
+        attachTo,
+        props: {modelValue: ingredients, ingredientFactor: 1, ...props},
         global: {
             plugins: [pinia, i18n, router],
             stubs: {
@@ -67,6 +69,13 @@ function mountTable(ingredients: any[], context: 'overview' | 'step' = 'overview
             },
         },
     })
+}
+
+// forced on, so that the status block renders
+const INLINE_STATUS = {recipe_overviewInlineStatus: true, recipe_stepInlineStatus: true}
+
+function mountTable(ingredients: any[], context: 'overview' | 'step' = 'overview', showActions = false) {
+    return mountWith(ingredients, {settings: INLINE_STATUS, props: {showCheckbox: false, showActions, context}})
 }
 
 describe('IngredientsTable inline onhand / substitute', () => {
@@ -112,28 +121,17 @@ describe('IngredientsTable inline onhand / substitute', () => {
         // Names list is the onhand subset (Margarine only), not the full substitute M2M (which also contains Ghee)
         expect(html).toContain('Margarine')
         expect(html).not.toContain('Ghee')
+        // written beside the food, not only in the icon's label
+        expect(w.find('.text-body-small.text-medium-emphasis').text()).toBe('(Margarine)')
     })
 
     it('renders no icons and no names when nothing is onhand and no available substitute', () => {
         const ing = makeIngredient({food: {foodOnhand: false, availableSubstitutes: [], substituteOnhand: false, substitute: [{id: 2, name: 'Margarine'}]}})
         const w = mountTable([ing])
         const html = w.html()
-        expect(html).not.toContain('fa-clipboard-check')
+        expect(w.findComponent(PantryJarIndicator).exists()).toBe(false)
         expect(html).not.toContain('fa-right-left')
         expect(html).not.toContain('Margarine')
-    })
-
-    it('substitute names use availableSubstitutes not substitute when the lists differ', () => {
-        const ing = makeIngredient({food: {
-            foodOnhand: false,
-            substitute: [{id: 99, name: 'FullListName'}],
-            availableSubstitutes: [{id: 2, name: 'OnhandName'}],
-            substituteOnhand: true,
-        }})
-        const w = mountTable([ing])
-        const html = w.html()
-        expect(html).toContain('OnhandName')
-        expect(html).not.toContain('FullListName')
     })
 
     // Inline text shows a randomly-picked available substitute (not always the
@@ -164,16 +162,6 @@ describe('IngredientsTable inline onhand / substitute', () => {
         }
     })
 
-    it('inline substitute text with a single availableSubstitute renders that one name', () => {
-        const ing = makeIngredient({food: {
-            foodOnhand: false,
-            availableSubstitutes: [{id: 2, name: 'Solo'}],
-            substituteOnhand: true,
-        }})
-        const w = mountTable([ing])
-        expect(w.html()).toContain('Solo')
-    })
-
     // The substitute icon's aria-label must be localized (via $t), not a
     // hardcoded English string — guards the SubstituteAvailable i18n key.
     it('substitute icon aria-label is localized and lists the available substitutes', () => {
@@ -196,30 +184,10 @@ describe('IngredientsTable note truncation', () => {
         resetApiMock()
     })
 
-    function mountWithTruncate(ingredients: any[], truncateLen: number) {
-        const prePopulate: PiniaPlugin = ({store}) => {
-            if (store.$id === 'user_preference_store') {
-                store.userSettings = makeUserPreference() as any
-                store.deviceSettings.recipe_overviewInlineStatus = true
-                store.deviceSettings.recipe_stepInlineStatus = true
-                store.deviceSettings.recipe_overviewNotesDisplay = 'truncate'
-                store.deviceSettings.recipe_stepNotesDisplay = 'truncate'
-                store.deviceSettings.recipe_notesTruncateLength = truncateLen
-            }
-        }
-        const pinia = createPinia()
-        pinia.use(prePopulate)
-        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {SubstituteAvailable: 'i18n-sub[{names}]'}}, missingWarn: false, fallbackWarn: false})
-        setTestDisplay({mobileBreakpoint: 0})
-        const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
-        return mount(IngredientsTable, {
-            props: {modelValue: ingredients, ingredientFactor: 1, showCheckbox: false, showActions: false, context: 'overview'},
-            global: {
-                plugins: [pinia, i18n, router],
-                stubs: {IngredientContextMenu: {template: '<div class="stub-ctxmenu"/>'}},
-            },
-        })
-    }
+    const mountWithTruncate = (ingredients: any[], truncateLen: number) => mountWith(ingredients, {
+        settings: {...INLINE_STATUS, recipe_overviewNotesDisplay: 'truncate', recipe_stepNotesDisplay: 'truncate', recipe_notesTruncateLength: truncateLen},
+        props: {showCheckbox: false, showActions: false, context: 'overview'},
+    })
 
     it('truncate length shrinks by inline substitute text length so the row stays within the user budget', () => {
         const note = 'abcdefghijklmnopqrstuvwxyz0123456789' // 36 chars
@@ -268,27 +236,8 @@ describe('IngredientsTable mobile Option-C list layout', () => {
         sessionStorage.clear()
     })
 
-    function mountTableMobile(ingredients: any[], context: 'overview' | 'step' = 'step', extraProps: any = {}) {
-        const prePopulate: PiniaPlugin = ({store}) => {
-            if (store.$id === 'user_preference_store') {
-                store.userSettings = makeUserPreference() as any
-                store.deviceSettings.recipe_overviewInlineStatus = true
-                store.deviceSettings.recipe_stepInlineStatus = true
-            }
-        }
-        const pinia = createPinia()
-        pinia.use(prePopulate)
-        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {SubstituteAvailable: 'i18n-sub[{names}]'}}, missingWarn: false, fallbackWarn: false})
-        setTestDisplay({mobileBreakpoint: 9999})
-        const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
-        return mount(IngredientsTable, {
-            props: {modelValue: ingredients, ingredientFactor: 1, showCheckbox: true, showActions: true, context, ...extraProps},
-            global: {
-                plugins: [pinia, i18n, router],
-                stubs: {IngredientContextMenu: {template: '<div class="stub-ctxmenu"/>'}},
-            },
-        })
-    }
+    const mountTableMobile = (ingredients: any[], context: 'overview' | 'step' = 'step', extraProps: any = {}) =>
+        mountWith(ingredients, {mobile: true, settings: INLINE_STATUS, props: {showCheckbox: true, showActions: true, context, ...extraProps}})
 
     it('renders a v-list-item row (data-test=ingredient-item) on mobile, not a data table', () => {
         const w = mountTableMobile([makeIngredient()])
@@ -361,11 +310,6 @@ describe('IngredientsTable mobile Option-C list layout', () => {
         expect(mountTableMobile([ing]).find('[data-test="ingredient-substitute"]').exists()).toBe(false)
     })
 
-    it('no substitute chip when there are no substitutes', () => {
-        const w = mountTableMobile([makeIngredient()])
-        expect(w.find('[data-test="ingredient-substitute"]').exists()).toBe(false)
-    })
-
     it('truncate mode shows a trailing ellipsis and expands the note when clicked', async () => {
         const longNote = 'use the freshest bunch you can find, stems removed and finely minced'
         const w = mountTableMobile([makeIngredient({note: longNote})])
@@ -410,20 +354,8 @@ describe('IngredientsTable mobile Option-C list layout', () => {
 })
 
 describe('IngredientsTable showNotes on the desktop table', () => {
-    function mountDesktop(extraProps: any = {}) {
-        const prePopulate: PiniaPlugin = ({store}) => {
-            if (store.$id === 'user_preference_store') store.userSettings = makeUserPreference() as any
-        }
-        const pinia = createPinia()
-        pinia.use(prePopulate)
-        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-        setTestDisplay({mobileBreakpoint: 0})
-        const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
-        return mount(IngredientsTable, {
-            props: {modelValue: [makeIngredient({note: 'finely chopped'})], ingredientFactor: 1, showCheckbox: false, context: 'step', ...extraProps},
-            global: {plugins: [pinia, i18n, router], stubs: {IngredientContextMenu: {template: '<div class="stub-ctxmenu"/>'}}},
-        })
-    }
+    const mountDesktop = (extraProps: any = {}) =>
+        mountWith([makeIngredient({note: 'finely chopped'})], {props: {showCheckbox: false, context: 'step', ...extraProps}})
 
     async function withNotes(mode: string, extraProps: any = {}, printMode = false) {
         const w = mountDesktop(extraProps)
@@ -467,28 +399,9 @@ describe('IngredientsTable rows: amounts, links, header rows and ticking off', (
         sessionStorage.clear()
     })
 
-    function mountRows(ingredients: any[], {mobile = false, ingredientFactor = 1, showCheckbox = true} = {}) {
-        const pinia = createPinia()
-        pinia.use(({store}) => {
-            if (store.$id === 'user_preference_store') {
-                const prefs = makeUserPreference() as any
-                prefs.useFractions = false
-                store.userSettings = prefs
-            }
-        })
-        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
-        setTestDisplay({mobileBreakpoint: mobile ? 9999 : 0})
-        const router = createRouter({history: createMemoryHistory(), routes: [
-            {path: '/', component: {template: '<div/>'}},
-            {path: '/recipe/:id', name: 'RecipeViewPage', component: {template: '<div/>'}},
-        ]})
-        return mount(IngredientsTable, {
-            // a checkbox only reports a click while it is in the document
-            attachTo: document.body,
-            props: {modelValue: ingredients, ingredientFactor, showCheckbox},
-            global: {plugins: [pinia, i18n, router]},
-        })
-    }
+    // attached: a checkbox only reports a click while it is in the document
+    const mountRows = (ingredients: any[], {mobile = false, ingredientFactor = 1, showCheckbox = true} = {}) =>
+        mountWith(ingredients, {mobile, prefs: {useFractions: false}, props: {ingredientFactor, showCheckbox}, attachTo: document.body})
     const rows = (w: ReturnType<typeof mountRows>, mobile: boolean) => w.findAll(mobile ? '[data-test="ingredient-item"]' : 'tbody tr')
     const layouts = [['desktop', false], ['mobile', true]] as const
 
@@ -558,6 +471,67 @@ describe('IngredientsTable rows: amounts, links, header rows and ticking off', (
 
         expect(ingredient.checked).toBe(true)
         expect(reachedRow).not.toHaveBeenCalled()
+    })
+})
+
+// Regression coverage (not test-first): status marks, units, notes that open on a tap, and what the row menu reports
+describe('IngredientsTable marks, notes and menu', () => {
+    beforeEach(() => {
+        resetApiMock()
+        sessionStorage.clear()
+    })
+    afterEach(() => {
+        document.body.innerHTML = ''
+    })
+
+    const layouts = [['desktop', false], ['mobile', true]] as const
+    const marked = () => makeIngredient({food: {inInventory: 'True', shopping: 'True', ignoreShopping: true}})
+    const marks = (w: any) => [w.findComponent(PantryJarIndicator).exists(), w.find('[aria-label="Shopping"]').exists(), w.find('[aria-label="IgnoreShopping"]').exists()]
+
+    it.each(layouts)('marks a food in the pantry, on the shopping list and left off it, unless the status is switched off (%s)', (_layout, mobile) => {
+        const on = mountWith([marked()], {mobile, settings: INLINE_STATUS, props: {context: 'step'}})
+        expect(marks(on)).toEqual([true, true, true])
+
+        const off = mountWith([marked()], {mobile, settings: {recipe_stepInlineStatus: false}, props: {context: 'step'}})
+        expect(marks(off)).toEqual([false, false, false])
+    })
+
+    it.each(layouts)('writes the unit of an amount (%s)', (_layout, mobile) => {
+        expect(mountWith([makeIngredient({amount: 2})], {mobile}).text()).toContain('tbsp')
+    })
+
+    it('expands a shortened note on the desktop table when it is clicked, without ticking the line off', async () => {
+        const ingredient = reactive(makeIngredient({note: 'use the freshest bunch you can find, finely minced'}))
+        const w = mountWith([ingredient], {settings: {recipe_stepNotesDisplay: 'truncate', recipe_notesTruncateLength: 10}, props: {context: 'step'}})
+        expect(w.text()).not.toContain('finely minced')
+
+        await w.findAll('tbody span').find(s => s.text().startsWith('—'))!.trigger('click')
+
+        expect(w.text()).toContain('finely minced')
+        expect(ingredient.checked).toBe(false)
+    })
+
+    it.each(layouts)('opens and closes the note bubble on a click, without ticking the line off (%s)', async (_layout, mobile) => {
+        const ingredient = reactive(makeIngredient({note: 'finely minced'}))
+        const w = mountWith([ingredient], {mobile, settings: {recipe_stepNotesDisplay: 'bubble'}, props: {context: 'step'}, attachTo: document.body})
+        const tooltip = () => w.findComponent({name: 'VTooltip'}).props('modelValue')
+        expect(tooltip()).toBe(false)
+
+        await w.get('.fa-comment').trigger('click')
+        expect(tooltip()).toBe(true)
+        await w.get('.fa-comment').trigger('click')
+
+        expect(tooltip()).toBe(false)
+        expect(ingredient.checked).toBe(false)
+        w.unmount()
+    })
+
+    it.each(layouts)('passes on the factor the row menu scales by (%s)', (_layout, mobile) => {
+        const w = mountWith([makeIngredient()], {mobile, props: {showActions: true}})
+
+        w.findComponent({name: 'IngredientContextMenu'}).vm.$emit('scale', 2)
+
+        expect(w.emitted('scale')).toEqual([[2]])
     })
 })
 
