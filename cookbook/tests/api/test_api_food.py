@@ -2409,3 +2409,14 @@ def test_batch_moving_a_food_and_its_own_child_under_a_new_parent_keeps_the_tree
         assert grandchild.path.startswith(child.path)
         assert ancestor.get_parent().id == new_parent.id
         assert child.get_parent().id == new_parent.id
+
+
+def test_a_food_cannot_be_linked_to_the_private_recipe_of_someone_else(u1_s1, u2_s1, space_1):
+    with scopes_disabled():
+        private = RecipeFactory(space=space_1, created_by=auth.get_user(u2_s1), private=True, name='their secret recipe')
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'food of a secret', 'recipe': {'id': private.id, 'name': private.name}}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Food.objects.filter(name='food of a secret').exists()
