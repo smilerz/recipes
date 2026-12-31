@@ -337,7 +337,7 @@ function loadRecipeData() {
 function bulkEntry(entry: ShoppingDialogRecipeEntry) {
     return {
         amount: entry.amount * entryFactor(entry),
-        foodId: entry.food ? entry.food.id! : null,
+        foodId: entry.food?.id as number,
         unitId: entry.unit ? entry.unit.id! : null,
         ingredientId: entry.ingredient ? entry.ingredient.id! : null,
     }
