@@ -1,6 +1,7 @@
 import json
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest import mock
 
 import pytest
 from django.contrib import auth
@@ -1281,3 +1282,18 @@ def test_patching_the_amount_up_writes_an_add_log_with_both_amounts(u1_s1, space
     with scopes_disabled():
         log = InventoryLog.objects.get(entry=lot)
         assert (log.booking_type, log.old_amount, log.new_amount) == (InventoryLog.B_ADD, 2, 5)
+
+
+@pytest.mark.django_db
+def test_create_that_fails_while_finishing_the_lot_leaves_no_lot_behind(u1_s1, space_1):
+    hh, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+    u1_s1.raise_request_exception = False
+
+    with mock.patch('cookbook.helper.inventory_helper.finalize_new_inventory_entry', side_effect=RuntimeError('log failed')):
+        r = u1_s1.post(reverse(LIST_URL), _create_body(food, loc, hh), content_type='application/json')
+
+    assert r.status_code == 500
+    with scopes_disabled():
+        assert not InventoryEntry.objects.filter(food=food).exists()
