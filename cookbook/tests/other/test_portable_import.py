@@ -14,7 +14,7 @@ from django_scopes import scopes_disabled
 
 from cookbook.helper.portable_data import build_portable_export
 from cookbook.helper.portable_import import analyze_portable_import, apply_portable_import
-from cookbook.models import (Food, FoodProperty, Keyword, Property, PropertyType, RecipeBook, RecipeBookEntry,
+from cookbook.models import (Food, FoodInheritField, FoodProperty, Keyword, Property, PropertyType, RecipeBook, RecipeBookEntry,
                              SupermarketCategory)
 from cookbook.tests.factories import FoodFactory, KeywordFactory, RecipeFactory
 
@@ -555,3 +555,47 @@ def test_apply_leaves_a_book_of_another_user_with_the_same_name_alone(merge_poli
         assert own.id != theirs.id
         assert list(RecipeBookEntry.objects.filter(book=own).values_list('recipe_id', flat=True)) == [recipe.id]
     assert report['books'] == {'created': 1, 'merged': 0}
+
+
+@pytest.mark.django_db
+def test_apply_skip_does_not_attach_properties_substitutes_or_inherit_fields_to_an_existing_food(space_1):
+    with scopes_disabled():
+        carrot = FoodFactory(space=space_1, name='Carrot')
+        FoodFactory(space=space_1, name='Celery')
+        FoodInheritField.objects.get_or_create(field='ignore_shopping', defaults={'name': 'Ignore Shopping'})
+    export = _envelope(foods=[_food_export(
+        'Carrot', substitute=['Celery'], properties=[{'property_type': 'Fat', 'amount': 3}], inherit_fields=['ignore_shopping'])])
+
+    with scopes_disabled():
+        apply_portable_import(export, space_1, merge_policy='skip')
+        carrot.refresh_from_db()
+
+        assert carrot.substitute.count() == 0
+        assert FoodProperty.objects.filter(food=carrot).count() == 0
+        assert carrot.inherit_fields.count() == 0
+        assert not PropertyType.objects.filter(space=space_1, name='Fat').exists()
+
+
+@pytest.mark.parametrize('policy', ['bogus', '', None, 5])
+def test_import_apply_refuses_an_unknown_merge_policy(policy, u1_s1):
+    from django.urls import reverse
+
+    r = u1_s1.post(reverse(IMPORT_URL), {'mode': 'apply', 'export': _envelope(foods=[_food_export('Carrot')]), 'merge_policy': policy},
+                   content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Food.objects.filter(name='Carrot').exists()
+
+
+@pytest.mark.parametrize('field', ['ignore_shopping', 'substitute_siblings', 'substitute_children', 'description', 'url'])
+def test_import_apply_of_a_food_with_a_null_in_a_required_field_is_not_a_500(field, u1_s1, space_1):
+    from django.urls import reverse
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.post(reverse(IMPORT_URL), {'mode': 'apply', 'export': _envelope(foods=[_food_export('Carrot', **{field: None})])},
+                   content_type='application/json')
+
+    assert r.status_code in (200, 400)
+    with scopes_disabled():
+        assert Food.objects.filter(space=space_1, name='Carrot').exists() == (r.status_code == 200)
