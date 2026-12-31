@@ -3,7 +3,7 @@ from logging import Logger
 from typing import Dict, Tuple
 from urllib.parse import urljoin
 
-from aiohttp import request, ClientResponseError
+from aiohttp import ClientResponseError, ClientTimeout, request
 
 from cookbook.connectors.connector import Connector, ShoppingListEntryDTO
 from cookbook.models import ConnectorConfig
@@ -28,7 +28,7 @@ class HomeAssistant(Connector):
             "Authorization": f"Bearer {self._config.token}",
             "Content-Type": "application/json"
         }
-        async with request(method, urljoin(self._config.url, path), headers=headers, json=data) as response:
+        async with request(method, urljoin(self._config.url, path), headers=headers, json=data, timeout=ClientTimeout(total=10)) as response:
             response.raise_for_status()
             return await response.json()
 
