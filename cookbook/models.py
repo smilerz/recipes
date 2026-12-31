@@ -69,8 +69,9 @@ class TreeManager(MP_NodeManager):
     # model.Manager get_or_create() is not compatible with MP_Tree
     def get_or_create(self, *args, **kwargs):
         kwargs['name'] = kwargs['name'].strip()
-        if hasattr(self, 'space'):
-            if obj := self.filter(name__iexact=kwargs['name'], space=kwargs['space']).first():
+        if kwargs.get('space') is not None or kwargs.get('space_id') is not None:  # a lookup by name stays inside the given space
+            space_filter = {'space': kwargs['space']} if kwargs.get('space') is not None else {'space_id': kwargs['space_id']}
+            if obj := self.filter(name__iexact=kwargs['name'], **space_filter).first():
                 return obj, False
         else:
             if obj := self.filter(name__iexact=kwargs['name']).first():
@@ -1765,7 +1766,7 @@ class BookmarkletImport(ExportModelOperationsMixin('bookmarklet_import'), models
         ordering = ('pk',)
 
     def __str__(self):
-        return self.url
+        return self.url or ''
 
 
 # field names used to configure search behavior - all data populated during data migration

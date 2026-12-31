@@ -626,3 +626,28 @@ def test_apply_skip_still_fills_a_new_book_with_its_recipes(space_1, u1_s1):
         apply_portable_import(export, space_1, merge_policy='skip', user=user)
 
         assert RecipeBookEntry.objects.filter(book__name='Weeknights', recipe__name='Soup').count() == 1
+
+
+@pytest.mark.parametrize('merge_policy', ['fill_gaps', 'overwrite', 'skip'])
+def test_import_never_touches_another_space_when_the_names_collide(merge_policy, u1_s1, space_1, space_2):
+    from django.urls import reverse
+    with scopes_disabled():
+        theirs = Food.objects.create(name='Carrot', description='theirs', space=space_2)
+        their_keyword = Keyword.objects.create(name='Quick', description='theirs', space=space_2)
+        their_book = RecipeBook.objects.create(space=space_2, name='Weeknights', description='theirs', created_by=auth.get_user(u1_s1))
+        their_soup = RecipeFactory(space=space_2, name='Soup')
+    export = _envelope(
+        foods=[_food_export('Carrot', description='mine')],
+        keywords=[_keyword_export('Quick', description='mine')],
+        books=[{'name': 'Weeknights', 'description': 'mine', 'order': 0, 'entries': ['Soup']}],
+    )
+
+    r = u1_s1.post(reverse(IMPORT_URL), {'mode': 'apply', 'export': export, 'merge_policy': merge_policy}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        for obj in (theirs, their_keyword, their_book):
+            obj.refresh_from_db()
+        assert (theirs.description, their_keyword.description, their_book.description) == ('theirs', 'theirs', 'theirs')
+        assert not RecipeBookEntry.objects.filter(book=their_book, recipe=their_soup).exists()
+        assert Food.objects.filter(name='Carrot').count() == 2 and Food.objects.filter(space=space_1, name='Carrot').exists()

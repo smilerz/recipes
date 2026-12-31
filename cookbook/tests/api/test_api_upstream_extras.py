@@ -110,3 +110,23 @@ def test_ai_import_without_a_file_is_handled_with_a_message(u1_s1, space_1):
         r = u1_s1.post(reverse('api_ai_import'), {'ai_provider_id': provider.id, 'text': 'AI Soup: boil water'})
     assert r.status_code == 200, r.content[:300]
     assert json.loads(r.content)['recipe']['name'] == 'AI Soup'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('payload', [
+    {'type': 'bogus', 'all': True},
+    {'type': '', 'all': True},
+    {'type': 'pdf', 'all': True},
+    {'type': 'default', 'custom_filter': {'name': 'no id', 'search': '{}'}},
+    {'type': 'default', 'custom_filter': {'id': 99999999, 'name': 'not mine', 'search': '{}'}},
+    {'type': 'default', 'recipes': [{'name': 'no id'}]},
+])
+def test_app_export_that_cannot_be_started_answers_400_and_leaves_no_running_log(u1_s1, recipe_1_s1, payload):
+    u1_s1.raise_request_exception = False
+    with mock.patch('cookbook.views.api.threading.Thread') as thread:
+        r = u1_s1.post(reverse('api_export'), payload, content_type='application/json')
+
+    assert r.status_code == 400, r.content[:200]
+    assert thread.call_count == 0
+    with scopes_disabled():
+        assert not ExportLog.objects.filter(running=True).exists()
