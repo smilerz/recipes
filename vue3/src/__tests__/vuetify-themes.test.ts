@@ -32,6 +32,12 @@ describe('vuetify themes', () => {
         }
     })
 
+    it.each(NEW_THEMES)('%s is flagged dark exactly when its background is dark', (name) => {
+        const hex = themes[name].colors.background
+        const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+        expect((themes[name] as any).dark).toBe(0.2126 * r + 0.7152 * g + 0.0722 * b < 128)
+    })
+
     it('dark palettes are flagged dark for correct on-* contrast', () => {
         expect((themes.midnight as any).dark).toBe(true)
         expect((themes.slate as any).dark).toBe(true)

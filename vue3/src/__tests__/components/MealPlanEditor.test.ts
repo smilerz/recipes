@@ -397,6 +397,24 @@ describe('MealPlanEditor', () => {
         w.unmount()
     })
 
+    it('shows no Shopping tab after saving a new dish without Add to Shopping', async () => {
+        const created = makeMealPlan({id: 23, shopping: false})
+        ;(apiMock as any).apiMealPlanCreate = vi.fn().mockResolvedValue(created)
+        const w = mountEditor(null)
+        await flushPromises()
+        ;(w.vm as any).editingObj.recipe = created.recipe
+        ;(w.vm as any).editingObj.mealType = created.mealType
+        await flushPromises()
+
+        await w.find('.save-btn').trigger('click')
+        await flushPromises()
+
+        expect((apiMock as any).apiMealPlanCreate).toHaveBeenCalledTimes(1)
+        expect(w.findAll('.v-tab').map(t => t.text())).not.toContain('Shopping_list')
+
+        w.unmount()
+    })
+
     // The dialog's "created" event already persisted the shopping-list entries independently of
     // Save - the nested editingObj.shopping mutation shouldn't mark the whole plan as unsaved.
     it('creating the shopping list from the preview does not mark the plan as unsaved', async () => {

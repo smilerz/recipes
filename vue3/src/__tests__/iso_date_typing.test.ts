@@ -15,6 +15,10 @@ describe('parseIsoDate', () => {
         expect(parseIsoDate(text)).toBeNull()
     })
 
+    it.each(['x2026-12-20', '12026-12-20', '2026-12-201', 'on 2026-12-20'])('refuses a date with more around it: %s', (text) => {
+        expect(parseIsoDate(text)).toBeNull()
+    })
+
     it('accepts the last day of a leap February and refuses it in other years', () => {
         expect(parseIsoDate('2028-02-29')).toBeInstanceOf(Date)
         expect(parseIsoDate('2027-02-29')).toBeNull()

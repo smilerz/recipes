@@ -117,3 +117,13 @@ describe('isRandomOrder', () => {
         expect(isRandomOrder('')).toBe(false)
     })
 })
+
+describe('isSeedExpired at the end of the time to live', () => {
+    it('keeps a seed exactly that old and drops it a millisecond later', () => {
+        const minted = Date.UTC(2026, 9, 7, 12, 0, 0)
+        const seed = mintSeed(minted)
+
+        expect(isSeedExpired(seed, minted + SEED_TTL_MS)).toBe(false)
+        expect(isSeedExpired(seed, minted + SEED_TTL_MS + 1)).toBe(true)
+    })
+})

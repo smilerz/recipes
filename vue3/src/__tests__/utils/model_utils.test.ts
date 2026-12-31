@@ -30,3 +30,22 @@ describe('getRecipeIngredients', () => {
         expect(result.map(i => i.isHeader ? i.note : i.id)).toEqual(['Dough', 1, 'Step 2', 2])
     })
 })
+
+describe('getRecipeIngredients step headers that are not wanted', () => {
+    const flour = {id: 1}, egg = {id: 2}
+    const t = (key: string) => key
+    const headers = (steps: object[]) => getRecipeIngredients({steps} as any, t, {showStepHeaders: true}).filter(i => i.isHeader).map(i => i.note)
+    const other = {name: 'Other', showAsHeader: true, ingredients: [egg]}
+
+    it('has none for a step set not to show as a header', () => {
+        expect(headers([{name: 'Dough', showAsHeader: false, ingredients: [flour]}, other])).toEqual(['Other'])
+    })
+
+    it('has none for a recipe of one step', () => {
+        expect(headers([{name: 'Dough', showAsHeader: true, ingredients: [flour]}])).toEqual([])
+    })
+
+    it('has none for a step with no name and no ingredients, but one for a named step with none', () => {
+        expect(headers([{name: '', showAsHeader: true, ingredients: []}, {name: 'Rest', showAsHeader: true, ingredients: []}, other])).toEqual(['Rest', 'Other'])
+    })
+})

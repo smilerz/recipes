@@ -14,7 +14,8 @@ import {createI18n} from 'vue-i18n'
 import * as components from 'vuetify/components'
 import {createRouter, createMemoryHistory} from 'vue-router'
 
-const {createRecipeImageFromUrlMock, apiRecipeCreateMock, doAiImportMock, addErrorMock, accessTokenListMock, accessTokenRotateMock, doAppImportMock, fromSourceMock, addMessageMock, addPreparedMessageMock} = vi.hoisted(() => ({
+const {createRecipeImageFromUrlMock, apiRecipeCreateMock, doAiImportMock, addErrorMock, accessTokenListMock, accessTokenRotateMock, doAppImportMock, fromSourceMock, addMessageMock, addPreparedMessageMock, importLogMock} = vi.hoisted(() => ({
+    importLogMock: vi.fn(() => Promise.resolve({running: false, keyword: {id: 1}} as any)),
     addMessageMock: vi.fn(),
     addPreparedMessageMock: vi.fn(),
     doAppImportMock: vi.fn(),
@@ -48,7 +49,7 @@ vi.mock('@/openapi', async (imp) => ({
     ApiApi: class {
         apiRecipeCreate = apiRecipeCreateMock
         apiRecipeFromSourceCreate = fromSourceMock
-        apiImportLogRetrieve = vi.fn().mockResolvedValue({running: false, keyword: {id: 1}})
+        apiImportLogRetrieve = importLogMock
         apiAccessTokenList = accessTokenListMock
         apiAccessTokenCreate = vi.fn().mockResolvedValue({token: 'bm'})
         apiAccessTokenRotateCreate = accessTokenRotateMock
@@ -801,5 +802,139 @@ describe('RecipeImportPage URL list import', () => {
         expect([...requested()].sort()).toEqual(urls)
         expect(vm.urlListImportedRecipes.map((r: any) => r.name).sort()).toEqual([urls[0], urls[2]])
         w.unmount()
+    })
+})
+
+describe('RecipeImportPage URL import, as a user does it', () => {
+    let wrapper: ReturnType<typeof mountPageFull>
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        fromSourceMock.mockReset().mockResolvedValue({recipe: {name: 'Soup', steps: [], keywords: []}, images: [], duplicates: []})
+        apiRecipeCreateMock.mockReset().mockResolvedValue({id: 77})
+        createRecipeImageFromUrlMock.mockReset().mockResolvedValue({})
+    })
+
+    afterEach(() => wrapper.unmount())
+
+    const button = (text: string) => wrapper.findAll('button').filter(b => b.text() === text)
+    const press = async (text: string) => {
+        expect(button(text), `one ${text} button`).toHaveLength(1)
+        await button(text)[0]!.trigger('click')
+        await flushPromises()
+    }
+
+    it('takes a typed address through every step to the created recipe', async () => {
+        wrapper = mountPageFull()
+        const push = vi.spyOn((wrapper.vm as any).$router, 'push')
+
+        await press('Next')
+        expect(button('Load')[0]!.attributes('disabled')).toBeDefined()
+        await wrapper.get('input[type="text"]').setValue('https://example.com/soup')
+        await press('Load')
+        expect(fromSourceMock.mock.calls).toEqual([[{recipeFromSource: {url: 'https://example.com/soup'}}]])
+
+        // no images found, so the keywords come next
+        await press('Next')
+        await press('Next')
+        expect(apiRecipeCreateMock).not.toHaveBeenCalled()
+        await press('Import')
+
+        expect(apiRecipeCreateMock.mock.calls.map(c => c[0].recipe.name)).toEqual(['Soup'])
+        expect(push.mock.calls).toEqual([[{name: 'RecipeViewPage', params: {id: 77}}]])
+    })
+})
+
+describe('RecipeImportPage app import log', () => {
+    const file = new File(['x'], 'recipes.zip')
+    let wrapper: ReturnType<typeof mountPage>['wrapper']
+
+    beforeEach(() => {
+        vi.useFakeTimers()
+        doAppImportMock.mockReset().mockResolvedValue(3)
+        addErrorMock.mockReset()
+        importLogMock.mockReset()
+    })
+
+    afterEach(() => {
+        wrapper.unmount()
+        vi.useRealTimers()
+        importLogMock.mockReset().mockResolvedValue({running: false, keyword: {id: 1}})
+    })
+
+    async function startImport() {
+        wrapper = mountPage().wrapper
+        const vm = wrapper.vm as any
+        vm.importApp = 'PAPRIKA'
+        vm.appImportDuplicates = true
+        vm.appImportMealPlans = false
+        vm.appImportFiles = [file]
+        vm.appImport()
+        await flushPromises()
+        return vm
+    }
+
+    it('sends the files with the chosen options, then reads the log once a second until the import has finished', async () => {
+        importLogMock.mockResolvedValueOnce({running: true, msg: 'one'}).mockResolvedValueOnce({running: true, msg: 'two'}).mockResolvedValue({running: false, msg: 'done'})
+
+        const vm = await startImport()
+
+        expect(doAppImportMock.mock.calls).toEqual([[[file], 'PAPRIKA', true, false, true, false]])
+        expect(vm.stepper).toBe('import_log')
+        expect(importLogMock.mock.calls).toEqual([[{id: 3}]])
+        expect(vm.appImportLog.msg).toBe('one')
+
+        await vi.advanceTimersByTimeAsync(999)
+        expect(importLogMock).toHaveBeenCalledTimes(1)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(vm.appImportLog.msg).toBe('two')
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(importLogMock.mock.calls).toEqual([[{id: 3}], [{id: 3}], [{id: 3}]])
+        expect(vm.appImportLog.msg).toBe('done')
+        expect(addErrorMock).not.toHaveBeenCalled()
+    })
+
+    it('says so when the log cannot be read', async () => {
+        const failure = new Error('gone')
+        importLogMock.mockRejectedValue(failure)
+
+        await startImport()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+    })
+})
+
+describe('RecipeImportPage source that cannot be loaded', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        addErrorMock.mockReset()
+    })
+
+    async function load(body: object) {
+        fromSourceMock.mockReset().mockRejectedValue({response: {json: () => Promise.resolve(body)}})
+        const {wrapper} = mountPage()
+        const vm = wrapper.vm as any
+        vm.stepper = 'url'
+        vm.loadRecipeFromUrl({url: 'https://example.com/x'})
+        expect(vm.loading).toBe(true)
+        await flushPromises()
+        expect(vm.loading).toBe(false)
+        expect(vm.stepper).toBe('url')
+        return vm
+    }
+
+    it('keeps the reason the server gives for the import step to show', async () => {
+        const vm = await load({error: true, msg: 'No usable data'})
+
+        expect(vm.importResponse).toEqual({error: true, msg: 'No usable data'})
+        expect(addErrorMock).not.toHaveBeenCalled()
+    })
+
+    it('reports any other refusal as a fetch error', async () => {
+        const vm = await load({detail: 'nope'})
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, {detail: 'nope'}]])
+        expect(vm.importResponse).toEqual({})
     })
 })

@@ -51,6 +51,9 @@ describe('frac', () => {
         const result = frac(1 / 7, 8, false)
         // With max denominator 8, 1/7 approximates to 1/7 or nearby
         expect(result[2]).toBeLessThanOrEqual(8)
+        expect(result).toEqual([0, 1, 7])
+        // 3/16 is exact only with a denominator of 16; held to 8 the nearest is 1/5
+        expect(frac(3 / 16, 8, false)).toEqual([0, 1, 5])
     })
 
     it('handles 1/8', () => {

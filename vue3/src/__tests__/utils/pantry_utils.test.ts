@@ -1,5 +1,5 @@
 // @vitest-environment node
-import {describe, it, expect, beforeEach, afterEach} from 'vitest'
+import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
 import {DateTime, Settings} from 'luxon'
 import {expiryStatus, expiryColor, expiryDateLabel, pantryGroup, EXPIRING_SOON_DAYS, shelfLifeToDays, shelfLifeFromDays, isoDateToApiDate, stockUpRowFromFood, stockUpRowsFromEntries, stockUpItemsFromRows, useUpItemsFromRows, groupUseUpBySubstituteSlot, distinctRecentRecipes, foodRecipeUsageMap, recipeFoodIds, partitionUseUpRows, groupUseUpRowsByRecipe, pantryJarState, EXPIRY_PRESET_DAYS, formatShelfLifeDuration, daysFromNow, suggestedExpiryForNewLot, inventoryListParams, apiDateToLocalNoon, expiryPatchValue} from '@/utils/pantry_utils'
 
@@ -45,6 +45,13 @@ describe('expiryStatus', () => {
     it('soon within the window', () => expect(expiryStatus(day('2026-07-17'), NOW)).toBe('soon'))
     it(`soon at exactly ${EXPIRING_SOON_DAYS} days`, () => expect(expiryStatus(day('2026-07-20T00:00:00'), NOW)).toBe('soon'))
     it('ok beyond the window', () => expect(expiryStatus(day('2026-07-22'), NOW)).toBe('ok'))
+})
+
+// dates as the API sends them (UTC midnight), so the calendar day is the same whatever the time zone of the machine
+describe('expiryStatus of API dates at the edges', () => {
+    it.each([['2026-07-14', 'expired'], ['2026-07-16', 'soon'], ['2026-07-20', 'soon'], ['2026-07-21', 'ok']] as const)('%s seen on July 15 is %s', (date, status) => {
+        expect(expiryStatus(new Date(date), NOW)).toBe(status)
+    })
 })
 
 describe('expiryColor', () => {
@@ -102,21 +109,25 @@ describe('formatShelfLifeDuration', () => {
 })
 
 describe('daysFromNow', () => {
+    afterEach(() => { vi.useRealTimers() })
     it('adds the given number of days to the reference date', () => {
-        const from = new Date('2026-07-15T12:00:00')
+        // UTC noon: the UTC day read below is the same in any time zone
+        const from = new Date('2026-07-15T12:00:00Z')
         expect(daysFromNow(7, from).toISOString().slice(0, 10)).toBe('2026-07-22')
     })
     it('defaults the reference date to now when omitted', () => {
         const before = new Date()
         const result = daysFromNow(1)
         const after = new Date()
+        vi.useFakeTimers({now: new Date('2026-07-15T12:00:00')})
+        expect(daysFromNow(1).getTime()).toBe(new Date('2026-07-16T12:00:00').getTime())
         expect(result.getTime()).toBeGreaterThan(before.getTime())
         expect(result.getTime()).toBeLessThanOrEqual(after.getTime() + 25 * 60 * 60 * 1000)
     })
 })
 
 describe('suggestedExpiryForNewLot (#5: client-side mirror of the backend _suggest_expiry for a new unopened lot)', () => {
-    const from = new Date('2026-07-15T12:00:00')
+    const from = new Date('2026-07-15T12:00:00Z')
 
     it('uses the frozen number for a freezer location', () => {
         const food = {shelfLifeDays: 5, shelfLifeDaysFrozen: 90}
@@ -339,6 +350,7 @@ describe('pantryJarState', () => {
     })
     it('in-stock when on hand and expiry beyond the window', () => {
         expect(pantryJarState(true, day('2026-07-25'), NOW).state).toBe('in-stock')
+        expect(pantryJarState(true, day('2026-07-25'), NOW)).toEqual({state: 'in-stock', color: 'success', present: true})
     })
     it('expiring (amber) when earliest lot is within the window', () => {
         expect(pantryJarState(true, day('2026-07-17'), NOW)).toEqual({state: 'expiring', color: 'warning', present: true})
@@ -615,6 +627,10 @@ describe('editing an expiry date', () => {
         expect(expiryPatchValue(undefined, null)).toBeUndefined()
     })
 
+    it.each([[2027, 4, 5], [2028, 3, 5]])('patches the same day number of another month or year: %i-%i-%i', (y, m, d) => {
+        expect(expiryPatchValue(localDay(y, m, d), apiDate)).toEqual(localDay(y, m, d))
+    })
+
     it('patches a newly picked date when there was none', () => {
         const v = expiryPatchValue(localDay(2027, 3, 9), null) as Date
         expect(v.getDate()).toBe(9)
@@ -628,5 +644,23 @@ describe('inventoryListParams — Food chosen in the filter drawer', () => {
 
     it('does not ask for children when no food is chosen', () => {
         expect(inventoryListParams({filters: {expired: true}})).not.toHaveProperty('includeChildren')
+    })
+})
+
+describe('editing an expiry date thirteen hours ahead of UTC', () => {
+    const zone = process.env.TZ
+    beforeEach(() => { process.env.TZ = 'Pacific/Auckland' })
+    afterEach(() => {
+        if (zone === undefined) delete process.env.TZ
+        else process.env.TZ = zone
+    })
+
+    it('leaves the unchanged day alone', () => {
+        const original = new Date('2027-03-05')
+        const shown = apiDateToLocalNoon(original)!
+
+        expect(shown.getTimezoneOffset()).toBe(-13 * 60)
+        expect(shown.getDate()).toBe(5)
+        expect(expiryPatchValue(shown, original)).toBeUndefined()
     })
 })

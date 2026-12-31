@@ -1,4 +1,5 @@
 import { test, expect, api } from './fixtures'
+import { keep, ownPreferencePath, type Request } from './restore'
 
 /**
  * UAT: User preference settings tests (CS-series).
@@ -8,13 +9,24 @@ import { test, expect, api } from './fixtures'
  *   2. Changes the setting via the actual UI control
  *   3. Verifies the API received the correct value (network interception)
  *   4. Reloads and verifies the DOM reflects the new value
- *   5. Restores original value
+ *   5. afterEach writes the original value back, whether the test passed or not
+ *
+ * These change the signed-in account on a running server: run them by hand.
  */
 
 test.describe('Cosmetic settings — /settings/cosmetic', () => {
+    let restore: (() => Promise<void>) | undefined
+
     test.beforeEach(async ({ authedPage }) => {
         await authedPage.goto('/settings/cosmetic')
         await authedPage.waitForSelector('main', { timeout: 10_000 })
+        const request: Request = (path, opts) => api(authedPage, path, opts)
+        restore = await keep(request, await ownPreferencePath(request, 'user-preference'), ['theme', 'nav_show_logo', 'use_fractions'])
+    })
+
+    test.afterEach(async () => {
+        await restore?.()
+        restore = undefined
     })
 
     /**
@@ -40,12 +52,6 @@ test.describe('Cosmetic settings — /settings/cosmetic', () => {
         await page.waitForSelector('.v-application')
         const appClass = await page.locator('.v-application').getAttribute('class')
         expect(appClass).toContain('dark')
-
-        // Restore
-        await api(page, '/api/user-preference/2/', {
-            method: 'PATCH',
-            body: JSON.stringify({ theme: 'TANDOOR' }),
-        })
     })
 
     /**
@@ -74,12 +80,6 @@ test.describe('Cosmetic settings — /settings/cosmetic', () => {
         const logoLink = page.locator('.v-app-bar a').first()
         const logoWidth = await logoLink.evaluate((el) => el.getBoundingClientRect().width)
         expect(logoWidth).toBe(0)
-
-        // Restore
-        await api(page, '/api/user-preference/2/', {
-            method: 'PATCH',
-            body: JSON.stringify({ nav_show_logo: true }),
-        })
     })
 
     /**
@@ -107,19 +107,22 @@ test.describe('Cosmetic settings — /settings/cosmetic', () => {
         const bodyText = await page.locator('main').textContent()
         expect(bodyText).toContain('0.75')
         expect(bodyText).not.toContain('3⁄4')
-
-        // Restore
-        await api(page, '/api/user-preference/2/', {
-            method: 'PATCH',
-            body: JSON.stringify({ use_fractions: true }),
-        })
     })
 })
 
 test.describe('Search settings — /settings/search', () => {
+    let restore: (() => Promise<void>) | undefined
+
     test.beforeEach(async ({ authedPage }) => {
         await authedPage.goto('/settings/search')
         await authedPage.waitForSelector('main', { timeout: 10_000 })
+        const request: Request = (path, opts) => api(authedPage, path, opts)
+        restore = await keep(request, await ownPreferencePath(request, 'search-preference'), ['search'])
+    })
+
+    test.afterEach(async () => {
+        await restore?.()
+        restore = undefined
     })
 
     /**
@@ -146,11 +149,5 @@ test.describe('Search settings — /settings/search', () => {
         // With phrase mode, "chicken breast" should return fewer results than "chicken"
         const phraseResp = await api(page, '/api/recipe/?query=chicken+breast&page_size=1')
         expect(phraseResp.body.count).toBeLessThan(baseline)
-
-        // Restore
-        await api(page, '/api/search-preference/2/', {
-            method: 'PATCH',
-            body: JSON.stringify({ search: 'plain' }),
-        })
     })
 })

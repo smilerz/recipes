@@ -168,3 +168,20 @@ describe('numberOrUndefinedTransformer', () => {
         })
     })
 })
+
+describe('buildSubtitleParts values it shows or leaves out', () => {
+    const columns = [{key: 'shown', field: 'detail.value', title: 'Value', filterLink: {route: 'SearchPage', param: 'foods'}}]
+    const parts = (value: unknown) => buildSubtitleParts({id: 1, detail: {value}}, columns, t)
+
+    it('reads the field of a column, not its key, when it has one', () => {
+        expect(parts('text')).toEqual([{text: 'text'}])
+    })
+
+    it('shows a true flag with the title of the column and no link', () => {
+        expect(parts(true)).toEqual([{text: 'Value: true'}])
+    })
+
+    it.each(['', false, undefined])('leaves out %j', (value) => {
+        expect(parts(value)).toEqual([])
+    })
+})
