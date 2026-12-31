@@ -12,6 +12,7 @@ const API_METHODS = [
     'apiHouseholdCreate',
     'apiUserSpaceUpdate',
     'apiUserSpaceAllPersonalList',
+    'apiUserSpaceDestroy',
     'apiUserSpaceCreateUserCreate',
     'apiSpaceList',
     'apiSwitchActiveSpaceRetrieve',

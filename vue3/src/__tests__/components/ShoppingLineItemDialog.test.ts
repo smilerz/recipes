@@ -24,6 +24,7 @@ import ShoppingLineItemDialog from '@/components/dialogs/ShoppingLineItemDialog.
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 import ScalableNumberInput from '@/components/inputs/ScalableNumberInput.vue'
 import {useShoppingStore} from '@/stores/ShoppingStore'
+import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 
 function mountDialog(entries: any[]) {
@@ -323,6 +324,48 @@ describe('ShoppingLineItemDialog actions on the whole food', () => {
 
         expect(spy).toHaveBeenCalledWith({food: {id: 1, name: 'saffron bitters'}, unit: null, amount: 1}, false)
         expect([...(w.props('shoppingListFood') as any).entries.keys()]).toEqual([7, 99])
+        w.unmount()
+    })
+})
+
+describe('ShoppingLineItemDialog shopping lists of the food', () => {
+    beforeEach(() => {
+        resetApiMock()
+        document.body.innerHTML = ''
+    })
+
+    async function chooseLists() {
+        const w = mountDialog([makeShoppingListEntry({id: 7})])
+        vi.spyOn(useShoppingStore(), 'updateEntryShoppingLists').mockResolvedValue(undefined as any)
+        useUserPreferenceStore().userSettings.shoppingUpdateFoodLists = true
+        const lists = w.findAllComponents(ModelSelect).find(c => c.props('model') === 'ShoppingList')!
+        lists.vm.$emit('update:modelValue', [{id: 5, name: 'Party'}])
+        await flushPromises()
+        return w
+    }
+
+    it('saves only the lists to the food, so nothing else of it can be overwritten', async () => {
+        apiMock.apiFoodPartialUpdate.mockResolvedValue({})
+
+        const w = await chooseLists()
+
+        expect(apiMock.apiFoodPartialUpdate.mock.calls).toEqual([[{id: 1, patchedFood: {shoppingLists: [{id: 5, name: 'Party'}]}}]])
+        expect(apiMock.apiFoodUpdate).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('reports a food that could not be saved', async () => {
+        apiMock.apiFoodPartialUpdate.mockRejectedValue(new Error('boom'))
+        const errors = vi.fn()
+
+        const w = mountDialog([makeShoppingListEntry({id: 7})])
+        vi.spyOn(useShoppingStore(), 'updateEntryShoppingLists').mockResolvedValue(undefined as any)
+        vi.spyOn(useMessageStore(), 'addError').mockImplementation(errors)
+        useUserPreferenceStore().userSettings.shoppingUpdateFoodLists = true
+        w.findAllComponents(ModelSelect).find(c => c.props('model') === 'ShoppingList')!.vm.$emit('update:modelValue', [])
+        await flushPromises()
+
+        expect(errors).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, expect.any(Error))
         w.unmount()
     })
 })

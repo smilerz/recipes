@@ -173,3 +173,13 @@ describe('step_utils with a blank or missing instruction', () => {
         expect(merged.instruction).toBe('bake')
     })
 })
+
+describe('splitStep for a step that is not among the steps', () => {
+    it('leaves every step as it is', () => {
+        const steps = [{instruction: 'a'}, {instruction: 'b'}]
+
+        splitStep(steps, {instruction: 'c\nd'}, '\n')
+
+        expect(steps).toEqual([{instruction: 'a'}, {instruction: 'b'}])
+    })
+})

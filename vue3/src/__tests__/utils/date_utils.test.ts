@@ -76,3 +76,15 @@ describe('adjustDateRangeLength', () => {
         expect(result[result.length - 1]!.toISOString().slice(0, 10)).toBe('2026-03-04')
     })
 })
+
+describe('adjustDateRangeLength removing more days than the range has', () => {
+    it.each([-3, -5, -10])('keeps the first day when %i is asked of three days', modifier => {
+        const dates = [new Date('2026-03-01'), new Date('2026-03-02'), new Date('2026-03-03')]
+
+        const result = adjustDateRangeLength(dates, modifier)
+
+        expect(result.map(d => d.toISOString().slice(0, 10))).toEqual(['2026-03-01'])
+        // the meal plan editor relies on the range it passed being changed
+        expect(result).toBe(dates)
+    })
+})

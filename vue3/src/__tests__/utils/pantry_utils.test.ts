@@ -664,3 +664,25 @@ describe('editing an expiry date thirteen hours ahead of UTC', () => {
         expect(expiryPatchValue(shown, original)).toBeUndefined()
     })
 })
+
+describe('the day sent for an edited expiry, far from UTC', () => {
+    const zone = process.env.TZ
+    afterEach(() => {
+        if (zone === undefined) delete process.env.TZ
+        else process.env.TZ = zone
+    })
+    // UTC+14, UTC+13, UTC-12, UTC and one ordinary zone on each side
+    const zones = ['Pacific/Kiritimati', 'Pacific/Tongatapu', 'Etc/GMT+12', 'UTC', 'Asia/Tokyo', 'America/Chicago']
+    // the client writes a date as the first ten characters of toISOString()
+    const sent = (d: Date) => d.toISOString().substring(0, 10)
+
+    it.each(zones)('is the picked day in %s', z => {
+        process.env.TZ = z
+        const picked = new Date(2027, 2, 9)
+
+        const value = expiryPatchValue(picked, new Date('2027-03-05'))!
+
+        expect(sent(value)).toBe('2027-03-09')
+        expect([value.getFullYear(), value.getMonth(), value.getDate()]).toEqual([2027, 2, 9])
+    })
+})

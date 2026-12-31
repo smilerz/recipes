@@ -682,3 +682,55 @@ describe('ModelListPage row actions that need confirmation', () => {
         expect(handler).toHaveBeenCalledTimes(1)
     })
 })
+
+// leaving a space cannot be taken back without a new invite, so the row action asks first
+describe('ModelListPage leaving a space', () => {
+    const open = vi.fn()
+    const Confirm = defineComponent({ setup(_, { expose }) { expose({ open }); return () => h('span') } })
+    const ActionMenu = defineComponent({ name: 'ActionMenu', props: ['item'], emits: ['action'], template: '<div/>' })
+    const Table = defineComponent({
+        props: ['items'],
+        emits: ['update:options'],
+        mounted() { (this as any).$emit('update:options', { page: 1, itemsPerPage: 25 }) },
+        template: '<div><slot v-if="items[0]" name="item.action" :item="items[0]"/></div>',
+    })
+
+    beforeEach(() => {
+        resetApiMock()
+        open.mockReset()
+        for (const k of Object.keys(routeQueryOverrides)) delete routeQueryOverrides[k]
+        for (const k of Object.keys(routeQueryRefs)) delete routeQueryRefs[k]
+        treeViewEnabled = false
+        resolver.byRoute = false
+        apiMock.apiUserSpaceDestroy = vi.fn().mockResolvedValue(undefined)
+    })
+
+    afterEach(() => { delete (mockTreeModel.model as any).actionDefs })
+
+    async function leave(answer: boolean) {
+        const { TSpace } = await import('@/types/Models')
+        ;(mockTreeModel.model as any).actionDefs = (TSpace as any).actionDefs
+        mockList.mockReset().mockResolvedValue({ results: [{ id: 4, name: 'Family', createdBy: { id: 999 } }], count: 1 })
+        open.mockResolvedValue(answer)
+        const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs: { ModelListDataTable: Table, ActionMenu, ActionConfirmDialog: Confirm } } })
+        await flushPromises()
+        useUserPreferenceStore().userSpaces = [makeUserSpace({ id: 9, space: 4 })]
+        wrapper.findComponent(ActionMenu).vm.$emit('action', 'leave', wrapper.findComponent(ActionMenu).props('item'))
+        await flushPromises()
+        return wrapper
+    }
+
+    it('asks before leaving and keeps the membership on a no', async () => {
+        await leave(false)
+
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ confirmColor: 'error' }))
+        expect(apiMock.apiUserSpaceDestroy).not.toHaveBeenCalled()
+    })
+
+    it('leaves on a yes', async () => {
+        await leave(true)
+
+        expect(open).toHaveBeenCalledTimes(1)
+        expect(apiMock.apiUserSpaceDestroy.mock.calls).toEqual([[{ id: 9 }]])
+    })
+})
