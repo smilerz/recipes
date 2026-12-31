@@ -262,4 +262,48 @@ describe('MealPlanView', () => {
         expect(opened).toHaveLength(1)
         expect(opened[0].attributes('data-item-id')).toBe('5')
     })
+
+    describe('dragging an entry to another day', () => {
+        async function drag(entry: any, event: {ctrlKey: boolean} = {ctrlKey: false}) {
+            const wrapper = mountView('calendar')
+            await flushPromises()
+            if (entry) useMealPlanStore().plans.set(entry.id, entry)
+            const createObject = vi.spyOn(useMealPlanStore(), 'createObject').mockResolvedValue(undefined as any)
+            const updateObject = vi.spyOn(useMealPlanStore(), 'updateObject').mockResolvedValue(undefined as any)
+            ;(wrapper.vm as any).currentlyDraggedMealplan = {originalItem: {mealPlan: entry ?? {id: 99}}}
+            ;(wrapper.vm as any).dropCalendarItemOnDate(undefined, new Date(2026, 11, 14), event)
+            return {wrapper, createObject, updateObject}
+        }
+        const local = (date: Date) => DateTime.fromJSDate(date).toFormat('yyyy-MM-dd HH:mm:ss')
+
+        it('moves it there at its own time of day, and saves it', async () => {
+            const entry = makeMealPlan({id: 31, fromDate: new Date(2026, 11, 2, 18, 30), toDate: new Date(2026, 11, 2, 18, 30)})
+
+            const {wrapper, createObject, updateObject} = await drag(entry)
+
+            expect(createObject).not.toHaveBeenCalled()
+            expect(updateObject).toHaveBeenCalledTimes(1)
+            const saved = updateObject.mock.calls[0][0] as any
+            expect([saved.id, local(saved.fromDate), local(saved.toDate)]).toEqual([31, '2026-12-14 18:30:00', '2026-12-14 18:30:00'])
+            wrapper.unmount()
+        })
+
+        it('keeps the number of days of an entry that spans several', async () => {
+            const entry = makeMealPlan({id: 32, fromDate: new Date(2026, 11, 2, 12, 0), toDate: new Date(2026, 11, 4, 12, 0)})
+
+            const {wrapper, updateObject} = await drag(entry)
+
+            const saved = updateObject.mock.calls[0][0] as any
+            expect([local(saved.fromDate), local(saved.toDate)]).toEqual(['2026-12-14 12:00:00', '2026-12-16 12:00:00'])
+            wrapper.unmount()
+        })
+
+        it('does nothing for an entry the plan no longer holds', async () => {
+            const {wrapper, createObject, updateObject} = await drag(undefined)
+
+            expect(createObject).not.toHaveBeenCalled()
+            expect(updateObject).not.toHaveBeenCalled()
+            wrapper.unmount()
+        })
+    })
 })

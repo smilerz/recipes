@@ -140,3 +140,62 @@ describe('PropertyView detail dialog', () => {
         log.mockRestore()
     })
 })
+
+describe('PropertyView table: source, order and colours', () => {
+    const type = (id: number, name: string, order: number) => ({id, name, unit: 'g', order})
+    const calculated = (id: number, name: string, order: number, total: number) => ({id, name, unit: 'g', order, total_value: total, missing_value: false, food_values: []})
+    const both = () => recipe({
+        servings: 2,
+        foodProperties: {1: calculated(1, 'Zinc', 2, 8), 2: calculated(2, 'Iron', 1, 4)},
+        properties: [{propertyType: type(3, 'Salt', 2), propertyAmount: 5}, {propertyType: type(4, 'Carbs', 1), propertyAmount: 7}],
+    })
+
+    async function mountWith(model: any, ingredientFactor = 1) {
+        const wrapper = mountPage(PropertyView, {props: {modelValue: model, ingredientFactor}, global: {stubs: {VDialog: DialogStub, ModelEditDialog: true}}})
+        await flushPromises()
+        return wrapper
+    }
+    const table = (w: any) => w.findAll('tbody tr').map((tr: any) => tr.findAll('td').slice(0, 3).map((td: any) => td.text()))
+    const toggle = async (w: any, label: string) => {
+        await w.findAll('.v-btn-toggle .v-btn').find((b: any) => b.text() === label)!.trigger('click')
+        await flushPromises()
+    }
+
+    it('shows the calculated values first, in the order of their property types, and the recipe\'s own on the toggle', async () => {
+        const wrapper = await mountWith(both(), 3)
+        expect(table(wrapper)).toEqual([['Iron', '2 g', '12 g'], ['Zinc', '4 g', '24 g']])
+
+        await toggle(wrapper, 'Recipe')
+
+        expect(table(wrapper)).toEqual([['Carbs', '7 g', '42 g'], ['Salt', '5 g', '30 g']])
+        expect(wrapper.find('tbody button').exists()).toBe(false)
+
+        await toggle(wrapper, 'Food')
+        expect(table(wrapper)[0][0]).toBe('Iron')
+        wrapper.unmount()
+    })
+
+    it('starts on the recipe\'s own values when nothing can be calculated from the foods', async () => {
+        const model = both()
+        ;(model as any).foodProperties = {1: calculated(1, 'Zinc', 2, 0)}
+
+        const wrapper = await mountWith(model)
+
+        expect(table(wrapper).map((row: string[]) => row[0])).toEqual(['Carbs', 'Salt'])
+        wrapper.unmount()
+    })
+
+    it('colours a food\'s share by how large it is: above 80, above 50, above 30, else', async () => {
+        const shares = [81, 80, 51, 50, 31, 30]
+        const model = recipe({foodProperties: {1: {...calculated(1, 'Calories', 0, 100),
+            food_values: shares.map((value, i) => ({id: i, value, food: {id: i, name: `Food ${i}`}}))}}})
+        const wrapper = await mountWith(model)
+
+        await wrapper.find('tbody tr td:last-child button').trigger('click')
+        await flushPromises()
+
+        const rings = wrapper.findAllComponents({name: 'VProgressCircular'})
+        expect(rings.map(r => r.props('color'))).toEqual(['error', 'warning', 'warning', 'info', 'info', 'success'])
+        wrapper.unmount()
+    })
+})

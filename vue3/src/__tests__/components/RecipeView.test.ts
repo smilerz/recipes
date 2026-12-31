@@ -626,3 +626,82 @@ describe('RecipeView servings, rating and print view', () => {
         expect(w.find('.stub-step-view').exists()).toBe(true)
     })
 })
+
+describe('RecipeView footer cards', () => {
+    beforeEach(() => {
+        resetApiMock()
+        setTestDisplay({ mobileBreakpoint: 0 })
+    })
+
+    const ALL = { recipe_showFootCreatedBy: true, recipe_showFootCreatedDate: true, recipe_showFootUpdatedDate: true, recipe_showFootImportedFrom: true }
+
+    async function mountFooter(over: Record<string, any> = {}, settings: Record<string, boolean> = ALL, isAuthenticated = true) {
+        const pinia = createPinia()
+        pinia.use(({ store }) => {
+            if (store.$id === 'user_preference_store') {
+                store.userSettings = makeUserPreference() as any
+                store.activeSpace = makeSpace() as any
+                store.isAuthenticated = isAuthenticated
+                Object.assign(store.deviceSettings, settings)
+            }
+        })
+        const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false })
+        const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', name: 'SearchPage', component: { template: '<div/>' } }] })
+        const stubs: Record<string, any> = Object.fromEntries(['StepsOverview', 'RecipeActivity', 'RecipeContextMenu', 'RecipeImage', 'ExternalRecipeViewer',
+            'PropertyView', 'ModelSelect', 'RecipeScalingDialog', 'RecipePlannedChip', 'RecipeQuickActionBar', 'KeywordsBar', 'StepView'].map(name => [name, true]))
+        const recipe = makeRecipe({ id: 3, sourceUrl: 'https://example.test/soup', steps: [makeStep({ ingredients: [makeIngredient()] })], ...over })
+        const w = mount(RecipeView, { props: { modelValue: recipe, servings: undefined }, global: { plugins: [pinia, i18n, router], stubs } })
+        await flushPromises()
+        return w
+    }
+    const titles = (w: any) => w.find('[data-test="foot-card"]').findAll('.v-card-title').map((t: any) => t.text())
+
+    it('has a card for who created it, when, when it changed and where it came from', async () => {
+        const w = await mountFooter()
+
+        expect(titles(w)).toEqual(['CreatedBy', 'Created', 'Updated', 'Imported_From'])
+        w.unmount()
+    })
+
+    it('links the source address, in a new tab', async () => {
+        const w = await mountFooter()
+
+        const link = w.get('[data-test="foot-card"] a[target="_blank"]')
+        expect(link.attributes('href')).toBe('https://example.test/soup')
+        expect(link.text()).toBe('https://example.test/soup')
+        w.unmount()
+    })
+
+    it.each([
+        ['recipe_showFootCreatedBy', 'CreatedBy'],
+        ['recipe_showFootCreatedDate', 'Created'],
+        ['recipe_showFootUpdatedDate', 'Updated'],
+        ['recipe_showFootImportedFrom', 'Imported_From'],
+    ])('leaves a card out when its setting %s is off', async (setting, title) => {
+        const w = await mountFooter({}, { ...ALL, [setting]: false })
+
+        expect(titles(w)).toEqual(['CreatedBy', 'Created', 'Updated', 'Imported_From'].filter(t => t !== title))
+        w.unmount()
+    })
+
+    it('has no source card for a recipe that was not imported', async () => {
+        const w = await mountFooter({ sourceUrl: undefined })
+
+        expect(titles(w)).toEqual(['CreatedBy', 'Created', 'Updated'])
+        w.unmount()
+    })
+
+    it('has no footer at all when every card is off', async () => {
+        const w = await mountFooter({}, { recipe_showFootCreatedBy: false, recipe_showFootCreatedDate: false, recipe_showFootUpdatedDate: false, recipe_showFootImportedFrom: false })
+
+        expect(w.find('[data-test="foot-card"]').exists()).toBe(false)
+        w.unmount()
+    })
+
+    it.each([[true, 3], [false, 0]])('makes the creator and date cards links only for a signed-in user (%s)', async (signedIn, links) => {
+        const w = await mountFooter({ sourceUrl: undefined }, ALL, signedIn)
+
+        expect(w.get('[data-test="foot-card"]').findAll('a.v-card')).toHaveLength(links)
+        w.unmount()
+    })
+})

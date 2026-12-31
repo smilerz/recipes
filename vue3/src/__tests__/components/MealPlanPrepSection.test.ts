@@ -366,6 +366,27 @@ describe('MealPlanPrepSection', () => {
         })
     })
 
+    // the other prep call: adding servings to a plan that is there, which done twice would add them twice
+    it('after adding to a second plan failed, adds only to that one on the next try', async () => {
+        const plan = (id: number, recipeId: number, servings: number) => makeMealPlan({id, recipe: makeRecipeOverview({id: recipeId}), servings, note: '',
+            fromDate: new Date(2026, 10, 25, 12, 0)})
+        apiMock.apiMealPlanList.mockResolvedValue({results: [plan(77, 2, 8), plan(78, 3, 4)]})
+        const wrapper = await mountPrep({related: [makeRecipe({id: 2, name: 'Simple syrup', servings: 4}), makeRecipe({id: 3, name: 'Lime cordial', servings: 2})]})
+        ;(wrapper.vm as any).setMake(2, true)
+        ;(wrapper.vm as any).setMake(3, true)
+        const failure = new Error('boom')
+        addError.mockClear()
+        apiMock.apiMealPlanPartialUpdate.mockImplementationOnce(({id, patchedMealPlan}: any) => Promise.resolve({id, ...patchedMealPlan}))
+            .mockImplementationOnce(() => Promise.reject(failure))
+
+        await expect((wrapper.vm as any).commit()).rejects.toMatchObject({touched: [{id: 77}]})
+        await (wrapper.vm as any).commit()
+
+        expect(addError.mock.calls.map((c: any[]) => c[1])).toEqual([failure])
+        expect(apiMock.apiMealPlanPartialUpdate.mock.calls.map((c: any[]) => c[0].id)).toEqual([77, 78, 78])
+        expect(apiMock.apiMealPlanCreate).not.toHaveBeenCalled()
+    })
+
     describe('a sub-recipe that is already planned', () => {
         const planned = makeMealPlan({id: 77, recipe: makeRecipeOverview({id: 2, name: 'Simple syrup'}), servings: 8, note: 'for Pink Flag 11/27',
             fromDate: new Date(2026, 10, 25, 12, 0)})

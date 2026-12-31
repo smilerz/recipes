@@ -118,3 +118,77 @@ describe('StepsOverview merged overview forwards the ingredient menu', () => {
         expect(tables[0].props('showActions')).toBe(true)
     })
 })
+
+// Summary mode is what gets cooked from: one line for each food and unit, with the amounts added up.
+describe('StepsOverview merged summary adds up and sorts the ingredients', () => {
+    beforeEach(() => setActivePinia(createPinia()))
+
+    const gram = {id: 1, name: 'g'}
+    const cup = {id: 2, name: 'cup'}
+    const ing = (id: number, foodId: number, foodName: string, amount: number, unit: any = gram, over: Record<string, any> = {}) =>
+        ({id, amount, unit, food: {id: foodId, name: foodName}, isHeader: false, ...over})
+    const step = (id: number, ingredients: any[], over: Record<string, any> = {}) => ({id, name: `s${id}`, ingredients, ...over})
+    const merged = (steps: any[]) => mountOverview(steps, {recipe_mergeStepOverview: true}).getComponent(IngredientsTable).props('modelValue') as any[]
+    const lines = (steps: any[]) => merged(steps).map(i => [i.food.name, i.amount, i.unit?.name ?? null])
+
+    it('sums the same food and unit across steps and sub-recipes, and sorts by food name whatever the case', () => {
+        const steps = [
+            step(1, [ing(1, 10, 'sugar', 100), ing(2, 11, 'Flour', 200)]),
+            step(2, [ing(3, 10, 'sugar', 50), ing(4, 12, 'apple', 1, null)]),
+            step(3, [], {
+                stepRecipeScale: 2,
+                stepRecipeData: {id: 9, name: 'Sub', steps: [{id: 90, ingredients: [ing(5, 10, 'sugar', 5), ing(6, 12, 'apple', 2, null)]}]},
+            }),
+        ]
+
+        expect(lines(steps)).toEqual([['apple', 5, null], ['Flour', 200, 'g'], ['sugar', 160, 'g']])
+    })
+
+    it('keeps the same food in another unit on a line of its own', () => {
+        const steps = [step(1, [ing(1, 10, 'sugar', 100), ing(2, 10, 'sugar', 2, cup)]), step(2, [ing(3, 10, 'sugar', 1, cup)])]
+
+        expect(lines(steps)).toEqual([['sugar', 100, 'g'], ['sugar', 3, 'cup']])
+    })
+
+    it('leaves out headers and lines without a food in the recipe itself', () => {
+        const header = ing(2, 11, 'header food', 1, gram, {isHeader: true})
+        const steps = [step(1, [ing(1, 10, 'salt', 1), header, {id: 3, amount: 1, food: null, isHeader: false}], {
+            stepRecipeData: {id: 9, name: 'Sub', steps: [{id: 90, ingredients: [ing(4, 12, 'sub header', 1, gram, {isHeader: true}), ing(5, 13, 'yeast', 7)]}]},
+        })]
+
+        expect(lines(steps)).toEqual([['salt', 1, 'g'], ['yeast', 7, 'g']])
+    })
+
+    it('adds up on a copy, so the step keeps its own amount', () => {
+        const first = ing(1, 10, 'sugar', 100)
+        const steps = [step(1, [first]), step(2, [ing(2, 10, 'sugar', 50)])]
+
+        expect(merged(steps)[0].amount).toBe(150)
+        expect(first.amount).toBe(100)
+    })
+})
+
+describe('StepsOverview Structured / Summary toggle and panel', () => {
+    beforeEach(() => setActivePinia(createPinia()))
+
+    const two = () => [withFood(1, 'A'), withFood(2, 'B')]
+    const press = async (wrapper: ReturnType<typeof mountOverview>, label: string) => {
+        await wrapper.findAll('.v-btn-toggle .v-btn').find(b => b.text() === label)!.trigger('click')
+    }
+
+    it('switches between one table per step and one table for all', async () => {
+        const wrapper = mountOverview(two(), {recipe_mergeStepOverview: false})
+        expect(wrapper.findAllComponents(IngredientsTable)).toHaveLength(2)
+
+        await press(wrapper, 'Summary')
+        expect(wrapper.findAllComponents(IngredientsTable)).toHaveLength(1)
+
+        await press(wrapper, 'Structured')
+        expect(wrapper.findAllComponents(IngredientsTable)).toHaveLength(2)
+    })
+
+    it('starts closed, with no tables, unless the device setting says expanded', () => {
+        expect(mountOverview(two(), {recipe_overviewExpanded: false}).findAllComponents(IngredientsTable)).toHaveLength(0)
+        expect(mountOverview(two(), {recipe_overviewExpanded: true}).findAllComponents(IngredientsTable)).toHaveLength(2)
+    })
+})

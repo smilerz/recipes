@@ -209,3 +209,55 @@ describe('ShoppingLineItem button press', () => {
         wrapper.unmount()
     })
 })
+
+// what is left to buy is read off the amount column: one row for each unit, apart for bought and postponed
+describe('ShoppingLineItem amounts', () => {
+    const gram = {id: 1, name: 'g'}
+    const litre = {id: 2, name: 'l'}
+    const later = new Date(Date.now() + 86400000)
+    const more = (entries: Record<string, any>[]): [number, any][] =>
+        entries.map((e, i) => [i + 2, {id: i + 2, checked: false, food: {id: 1, name: 'Milk'}, ...e}])
+    const rows = (first: Record<string, any>, ...others: Record<string, any>[]) => {
+        const wrapper = mountItem(false, null, false, first, more(others))
+        const out = wrapper.findAll('.shopping-amount-row').map(r => ({
+            text: r.get('b').text().replace(/\s+/g, ' '),
+            muted: r.get('b > span').classes().includes('text-disabled'),
+            later: r.find('.fa-clock-rotate-left').exists(),
+        }))
+        wrapper.unmount()
+        return out
+    }
+    const row = (text: string, muted = false, later = false) => ({text, muted, later})
+
+    it('adds up the amounts of the same unit, and keeps other units and none apart', () => {
+        expect(rows({amount: 100, unit: gram}, {amount: 50, unit: gram}, {amount: 2, unit: litre}, {amount: 3, unit: null}, {amount: 4}))
+            .toEqual([row('150 g'), row('2 l'), row('7')])
+    })
+
+    it('keeps the bought part of a unit apart from what is still open', () => {
+        expect(rows({amount: 100, unit: gram}, {amount: 30, unit: gram, checked: true}, {amount: 20, unit: gram, checked: true}))
+            .toEqual([row('100 g'), row('50 g', true)])
+    })
+
+    it('keeps the postponed part apart, and marks it', () => {
+        expect(rows({amount: 100, unit: gram}, {amount: 30, unit: gram, delayUntil: later}, {amount: 5, unit: gram, delayUntil: new Date(2000, 0, 1)}))
+            .toEqual([row('105 g'), row('30 g', true, true)])
+    })
+
+    it('leaves out entries without an amount', () => {
+        expect(rows({amount: 0, unit: gram}, {amount: 2, unit: litre})).toEqual([row('2 l')])
+    })
+
+    it('counts a line as bought only when every entry is', async () => {
+        const wrapper = mountItem(false, null, true, {}, more([{amount: 1, checked: false}]))
+        const spy = vi.spyOn(useShoppingStore(), 'setEntriesCheckedState').mockImplementation(() => {})
+
+        expect(wrapper.find('[aria-label="Done"]').exists()).toBe(true)
+        expect(wrapper.find('[aria-label="Undo"]').exists()).toBe(false)
+        await wrapper.get('.v-btn').trigger('click')
+
+        expect(spy.mock.calls.map(c => [c[1], c[2]])).toEqual([[true, true]])
+        spy.mockRestore()
+        wrapper.unmount()
+    })
+})

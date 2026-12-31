@@ -55,4 +55,11 @@ describe('FoodStatusCues', () => {
         expect(jar(w).exists()).toBe(false)
         expect(cart(w).exists()).toBe(false)
     })
+
+    it('shows only the jar for a stocked food that a substitute would also cover', () => {
+        const w = mountCues({inInventory: 'True', shopping: 'False', substituteOnhand: true, availableSubstitutes: [{name: 'Honey'}]})
+        expect(jar(w).exists()).toBe(true)
+        expect(swap(w).exists()).toBe(false)
+        expect(w.text()).not.toContain('Honey')
+    })
 })

@@ -48,3 +48,39 @@ describe('MenuUserInfo — sidebar avatar', () => {
         expect(w.text()).toContain('Z')
     })
 })
+
+describe('MenuUserInfo — household line', () => {
+    function mountWithHousehold(household: {id: number, name: string} | null) {
+        const pinia = createPinia()
+        pinia.use(({store}) => {
+            if (store.$id === 'user_preference_store') {
+                const up = makeUserPreference() as any
+                up.user = {...up.user, id: 1, displayName: 'Zoe'}
+                store.userSettings = up
+                store.activeSpace = {...makeSpace(), name: 'Home space'}
+                store.userSpaces = [{id: 4, space: store.activeSpace.id, household}]
+            }
+        })
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {NoHousehold: 'No household'}}, missingWarn: false, fallbackWarn: false})
+        const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}, {path: '/list/:model', name: 'ModelListPage', component: {template: '<div/>'}}]})
+        const push = vi.spyOn(router, 'push').mockResolvedValue(undefined)
+        const w = mount(MenuUserInfo, {global: {plugins: [pinia, i18n, router]}})
+        return {w, push}
+    }
+    const subtitles = (w: any) => w.findAll('.v-list-item-subtitle')
+
+    it('names the space and the household', () => {
+        const {w} = mountWithHousehold({id: 2, name: 'Flat 3'})
+
+        expect(subtitles(w).map((s: any) => s.text())).toEqual(['Home space', 'Flat 3'])
+    })
+
+    it('says there is no household, and leads to the space members to set one', async () => {
+        const {w, push} = mountWithHousehold(null)
+        expect(subtitles(w).map((s: any) => s.text())).toEqual(['Home space', 'No household'])
+
+        await subtitles(w)[1].trigger('click')
+
+        expect(push.mock.calls).toEqual([[{name: 'ModelListPage', params: {model: 'UserSpace'}}]])
+    })
+})

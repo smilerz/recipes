@@ -66,6 +66,9 @@ describe('LinkTokenDetails', () => {
         expect(calls.setSelectOptions.mock.calls[0][0]).toEqual([
             {value: 0, label: 'Replace now'}, {value: 1, label: 'Keep 1 day'}, {value: 3, label: 'Keep 3 days'}, {value: 7, label: 'Keep 7 days'},
         ])
+        expect(calls.open.mock.calls).toEqual([[{
+            title: 'Rotate token', icon: 'fa-solid fa-arrows-rotate', message: 'Message', confirmLabel: 'Rotate token', confirmColor: 'info',
+        }]])
     })
 
     it('asks the parent to replace it, keeping the old link for the chosen days', async () => {

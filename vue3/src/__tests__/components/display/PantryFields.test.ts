@@ -59,4 +59,11 @@ describe('PantryFields — Food and Location on one line', () => {
         expect((mountFields({}, 1400).element as HTMLElement).style.maxWidth).toBe('560px')
         expect((mountFields({}, 600).element as HTMLElement).style.maxWidth).toBe('')
     })
+
+    it('picks a food by its id, clearable and searching from the start', () => {
+        const food = selects(mountFields())[0]
+
+        // the stub declares only model and value, so the rest arrives as attributes
+        expect(food.attributes()).toMatchObject({object: 'false', mode: 'single', 'can-clear': 'true', 'search-on-load': 'true'})
+    })
 })
