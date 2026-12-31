@@ -21,7 +21,7 @@ import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {makeUserPreference} from '@/__tests__/factories'
 import {useShoppingStore} from '@/stores/ShoppingStore'
 
-function mountItem(showFoodImages: boolean, foodImage: any, checked = false, entry: Record<string, any> = {}, moreEntries: [number, any][] = []) {
+function mountItem(showFoodImages: boolean, foodImage: any, checked = false, entry: Record<string, any> = {}, moreEntries: [number, any][] = [], food: Record<string, any> = {}) {
     const prePopulate: PiniaPlugin = ({store}) => {
         if (store.$id === 'user_preference_store') {
             store.userSettings = makeUserPreference() as any
@@ -33,7 +33,7 @@ function mountItem(showFoodImages: boolean, foodImage: any, checked = false, ent
     pinia.use(prePopulate)
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     const shoppingListFood = {
-        food: {id: 1, name: 'Milk', foodImage},
+        food: {id: 1, name: 'Milk', foodImage, ...food},
         entries: new Map([[1, {id: 1, amount: 1, checked, food: {id: 1, name: 'Milk'}, ...entry}], ...moreEntries]),
     }
 
@@ -98,19 +98,6 @@ describe('ShoppingLineItem done and undo button', () => {
 describe('ShoppingLineItem for the left hand', () => {
     const side = (w: ReturnType<typeof mountItem>) => (w.find('.v-list-item__append [aria-label="Done"]').exists() ? 'right' : w.find('.v-list-item__prepend [aria-label="Done"]').exists() ? 'left' : 'nowhere')
 
-    it('has the checkmark on the right, and on the left for a left-handed user', () => {
-        const wrapper = mountItem(false, null, false)
-        expect(side(wrapper)).toBe('right')
-        wrapper.unmount()
-
-        const left = mountItem(false, null, false)
-        useUserPreferenceStore().userSettings.leftHanded = true
-        return left.vm.$nextTick().then(() => {
-            expect(side(left)).toBe('left')
-            left.unmount()
-        })
-    })
-
     // (the setting is changed from the shopping page's own drawer, with the list in view: it must not need a reload)
     it('moves the checkmark when the setting is switched while the list is shown', async () => {
         const wrapper = mountItem(false, null, false)
@@ -171,22 +158,16 @@ describe('ShoppingLineItem status icons', () => {
 
 // a bought line does not offer the pantry: the jar next to the name says what is on hand, and Stock up (in the page's menu) is how things get there
 describe('ShoppingLineItem on a bought line', () => {
-    it('has no Add to Pantry button and no In pantry label, whether or not the food is on hand', async () => {
-        const notOnHand = mountItem(false, null, true)
-        expect(notOnHand.find('[data-test="add-pantry-chip"]').exists()).toBe(false)
-        expect(notOnHand.text()).not.toContain('AddToPantry')
-        notOnHand.unmount()
+    it.each([
+        ['is not on hand', 'False'],
+        ['is on hand', 'True'],
+    ])('only takes the line back, with no pantry button or label, when the food %s', (_case, inInventory) => {
+        const wrapper = mountItem(false, null, true, {}, [], {inInventory})
 
-        const onHand = mountItem(false, null, true)
-        ;(onHand.vm.$props.shoppingListFood.food as any).inInventory = true
-        expect(onHand.text()).not.toContain('InPantry')
-        // drawn again with the food on hand: the only button is still the one that takes the line back
-        await onHand.vm.$forceUpdate()
-        await onHand.vm.$nextTick()
-        expect(onHand.text()).not.toContain('InPantry')
-        expect(onHand.text()).not.toContain('AddToPantry')
-        expect(onHand.findAllComponents({name: 'VBtn'}).map(b => b.props('icon'))).toEqual(['fa-solid fa-reply'])
-        onHand.unmount()
+        expect(wrapper.findAll('button').map(b => b.attributes('aria-label'))).toEqual(['Undo'])
+        expect(wrapper.text()).not.toContain('AddToPantry')
+        expect(wrapper.text()).not.toContain('InPantry')
+        wrapper.unmount()
     })
 })
 

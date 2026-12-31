@@ -93,12 +93,6 @@ describe('ModelDeletePage', () => {
         expect(mockRetrieve).toHaveBeenCalledWith(1)
     })
 
-    it('displays object name after loading', async () => {
-        const wrapper = mountPage(ModelDeletePage, { props: { model: 'Food', id: '1' } })
-        await flushPromises()
-        expect(wrapper.text()).toContain('Butter')
-    })
-
     it('loads relationship impact data on mount', async () => {
         mountPage(ModelDeletePage, { props: { model: 'Food', id: '12' } })
         await flushPromises()

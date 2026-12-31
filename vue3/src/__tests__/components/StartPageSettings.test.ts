@@ -187,7 +187,9 @@ describe('StartPageSettings', () => {
     it('renders a ModelSelect for an entity-filter mode (keyword)', async () => {
         const { wrapper } = mountSettings([{ mode: 'keyword', enabled: true, min_recipes: 10 }])
         await flushPromises()
-        expect(wrapper.findAll('.stub-model-select')).toHaveLength(1)
+        const selects = wrapper.findAll('.stub-model-select')
+        expect(selects).toHaveLength(1)
+        expect(selects[0].attributes('data-model')).toBe('Keyword')
     })
 
     it('renders a User ModelSelect (not a v-select) for created_by', async () => {

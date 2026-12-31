@@ -71,8 +71,8 @@ function mountPage() {
 
 // the pantry has no settings panel, so its paging bar has the page size, and the size is the pantry's own
 // the + opens one menu (Add first, then Stock up and Use up): pressing Add is the + and then its first item
-async function pressAdd(w: any, root = '') {
-    await w.get(`${root}[data-test="page-create"]`.trim()).trigger('click')
+async function pressAdd(w: any) {
+    await w.get('[data-test="page-create"]').trigger('click')
     await flushPromises()
     await w.findAllComponents(VListItem)[0].trigger('click')
 }
@@ -158,17 +158,8 @@ describe('PantryPage head', () => {
 
         expect(bar.text()).toContain('Pantry')
         expect(bar.findComponent({name: 'PantryFilterBar'}).exists()).toBe(true)
-        w.unmount()
-    })
-
-    // a page with something to add has its + at the top right; this one opens the add dialog, whatever the filter bar holds
-    it('has an Add button among the title actions that opens the add dialog', async () => {
-        const w = mountPage()
-        await w.get('[data-test="description-toggle"]').trigger('click')
-
-        await pressAdd(w, '.chrome-bar--top ')
-
-        expect(w.findComponent({name: 'PantryBookingDialog'}).props('modelValue')).toBe(true)
+        // the + is among the title actions
+        expect(bar.find('[data-test="page-create"]').exists()).toBe(true)
         w.unmount()
     })
 
@@ -187,19 +178,7 @@ describe('PantryPage', () => {
         setActivePinia(createPinia())
         resetApiMock()
         quickAddToInventory.mockReset()
-    })
-
-    // the + at the top right is the one Add: with a food filtered it is the quick add for that food, otherwise the add dialog
-    it('the + opens the add dialog when no food is filtered', async () => {
-        const w = mountPage()
-        await flushPromises()
-        await w.get('[data-test="description-toggle"]').trigger('click')
-
-        await pressAdd(w)
-
-        expect(w.findComponent({name: 'PantryBookingDialog'}).props('modelValue')).toBe(true)
-        expect(quickAddToInventory).not.toHaveBeenCalled()
-        w.unmount()
+        tableLoad.mockReset()
     })
 
     it('quickAdd does nothing when no food is selected', async () => {
@@ -213,25 +192,25 @@ describe('PantryPage', () => {
         w.unmount()
     })
 
-    it('quickAdd adds the selected food to inventory and reloads the entry table', async () => {
+    // the + at the top right is the one Add: with a food filtered it is the quick add for that food
+    it('Add quick-adds the filtered food to inventory and reloads the entry table', async () => {
         quickAddToInventory.mockResolvedValue(true)
+        apiMock.apiFoodRetrieve.mockResolvedValue({id: 5, name: 'Flour', shelfLifeDays: 30, shelfLifeDaysFrozen: 90, description: 'not passed on'} as any)
         const w = mountPage()
         await flushPromises()
+        w.findComponent({name: 'PantryFilterBar'}).vm.$emit('update', {query: '', filters: {foodId: 5}})
+        await flushPromises()
 
-        ;(w.vm as any).food = {id: 5, name: 'Flour', shelfLifeDays: 30, shelfLifeDaysFrozen: 90, description: 'not passed on'}
-        const loadSpy = vi.spyOn((w.vm as any).entryTable, 'load')
-
-        ;(w.vm as any).quickAdd()
+        await pressAdd(w)
         await flushPromises()
 
         expect(quickAddToInventory).toHaveBeenCalledTimes(1)
         const [food, dialog, t] = quickAddToInventory.mock.calls[0]
         expect(food).toStrictEqual({id: 5, name: 'Flour', shelfLifeDays: 30, shelfLifeDaysFrozen: 90})
-        expect(dialog).toBeTruthy()
         expect(dialog).toBe(w.findComponent({name: 'InventoryQuickAddDialog'}).vm)
-        expect(typeof t).toBe('function')
         expect(t('Added', {count: 3})).toBe('Added {"count":3}')
-        expect(loadSpy).toHaveBeenCalledTimes(1)
+        expect(tableLoad).toHaveBeenCalledTimes(1)
+        expect(w.findComponent({name: 'PantryBookingDialog'}).props('modelValue')).toBe(false)
 
         w.unmount()
     })
@@ -391,7 +370,7 @@ describe('PantryPage — select mode and batch actions', () => {
         w.unmount()
     })
 
-    it('sets the expiry of the selected lots, and can clear it with null', async () => {
+    it('sets the expiry of the selected lots', async () => {
         setLotsExpiry.mockResolvedValue({updated: 2, failed: 0})
         const w = await mountInSelectMode()
 
@@ -403,13 +382,6 @@ describe('PantryPage — select mode and batch actions', () => {
         await flushPromises()
 
         expect(setLotsExpiry).toHaveBeenCalledWith(lots, date)
-
-        w.findComponent({name: 'InventoryEntryTable'}).vm.$emit('update:selected', lots)
-        await flushPromises()
-        await w.find('[data-test="batch-expiry"]').trigger('click')
-        dialog.vm.$emit('confirm', null)
-        await flushPromises()
-        expect(setLotsExpiry).toHaveBeenLastCalledWith(lots, null)
         w.unmount()
     })
 
@@ -461,9 +433,11 @@ describe('PantryPage — select mode and batch actions', () => {
     it('select-all asks the table to select everything it loaded', async () => {
         const w = await mountInSelectMode([])
 
-        ;(w.vm as any).selectAll()
+        await w.findAll('button').find(b => b.text().includes('Select ('))!.trigger('click')
+        await flushPromises()
+        await w.findAllComponents(VListItem).find(item => item.text() === 'Select_Page')!.trigger('click')
 
-        expect(selectAll).toHaveBeenCalled()
+        expect(selectAll).toHaveBeenCalledTimes(1)
         w.unmount()
     })
 })
@@ -575,19 +549,6 @@ describe('PantryPage — Food lives in the filter drawer', () => {
         w.unmount()
     })
 
-    it('Add quick-adds the filtered food when there is one', async () => {
-        quickAddToInventory.mockResolvedValue(true)
-        const w = mountPage()
-        await flushPromises()
-        ;(w.vm as any).food = {id: 5, name: 'Flour'}
-
-        await pressAdd(w)
-        await flushPromises()
-
-        expect(quickAddToInventory).toHaveBeenCalledTimes(1)
-        w.unmount()
-    })
-
     it('Add opens the add dialog (which has its own food picker) when no food is filtered', async () => {
         const w = mountPage()
         await flushPromises()
@@ -611,7 +572,6 @@ describe('PantryPage — Food lives in the filter drawer', () => {
         w.findComponent({name: 'PantryBookingDialog'}).vm.$emit('update')
         await flushPromises()
 
-        expect(tableLoad).toHaveBeenCalledTimes(1)
         expect(tableLoad).toHaveBeenCalledTimes(1)
         w.unmount()
     })

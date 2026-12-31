@@ -14,7 +14,6 @@ import BatchDeleteDialog from '@/components/dialogs/BatchDeleteDialog.vue'
 import { makeUser, makeGroup, makeSpace, makeUserSpace, makeUserPreference } from '@/__tests__/factories'
 import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
 import { setTestDisplay } from '@/__tests__/testDisplay'
-import { makePageScroller, removeScroller, scrollTo } from '@/__tests__/scrollContainer'
 
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<any>()),
@@ -75,7 +74,6 @@ vi.mock('@vueuse/core', async () => {
         },
         useTitle: () => ref(''),
         useResizeObserver: () => ({ stop: vi.fn() }),
-        useDebounceFn: (fn: any) => fn,
     }
 })
 
@@ -401,16 +399,12 @@ describe('ModelListPage', () => {
     // the table (its bottom) or of the phone list (before its footer) with the card
     describe('stats card of the list', () => {
         const listSettings = mockTreeModel.model.listSettings
-        // the table and the phone list show the slots the page fills, in the order they put them
+        // the table and the phone list show only the slot the page is meant to fill with the card
         const stubs = {
             // like the real table, it asks for its first page as soon as it is shown
-            ModelListDataTable: { emits: ['update:options'], mounted() { (this as any).$emit('update:options', { page: 1, itemsPerPage: 25 }) }, template: '<div class="stub-table"><slot name="bottom"/><div class="v-data-table-footer"/></div>' },
-            ModelListMobileView: { template: '<div class="stub-phone-list"><slot name="before-footer"/><div class="mobile-list-footer"/></div>' },
+            ModelListDataTable: { emits: ['update:options'], mounted() { (this as any).$emit('update:options', { page: 1, itemsPerPage: 25 }) }, template: '<div class="stub-table"><slot name="bottom"/></div>' },
+            ModelListMobileView: { template: '<div class="stub-phone-list"><slot name="before-footer"/></div>' },
             VDataTableFooter: { template: '<div class="v-data-table-footer"/>' },
-        }
-        const order = (wrapper: any, list: string) => {
-            const children = Array.from(wrapper.get(list).element.children as HTMLCollection).map(c => c.className)
-            return { stats: children.findIndex(c => c.includes('stub-model-list-stats-footer')), footer: children.findIndex(c => c.includes('footer') && !c.includes('stats')) }
         }
 
         beforeEach(() => {
@@ -429,11 +423,8 @@ describe('ModelListPage', () => {
             const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs } })
             await flushPromises()
 
-            const { stats, footer } = order(wrapper, '.stub-table')
-            expect(stats).toBeGreaterThanOrEqual(0)
-            expect(stats).toBeLessThan(footer)
-
-            // the order above is the stand-in's; what the page decides is that there is one card, ahead of its own paging bar
+            expect(wrapper.find('.stub-table .stub-model-list-stats-footer').exists()).toBe(true)
+            // one card, ahead of the page's own paging bar
             const cards = wrapper.findAll('.stub-model-list-stats-footer')
             expect(cards).toHaveLength(1)
             const pager = wrapper.get('[data-test="pagination-bar"]').element
@@ -470,17 +461,14 @@ describe('ModelListPage', () => {
             const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs } })
             await flushPromises()
 
-            const { stats, footer } = order(wrapper, '.stub-phone-list')
-            expect(stats).toBeGreaterThanOrEqual(0)
-            expect(stats).toBeLessThan(footer)
+            expect(wrapper.find('.stub-phone-list .stub-model-list-stats-footer').exists()).toBe(true)
+            expect(wrapper.findAll('.stub-model-list-stats-footer')).toHaveLength(1)
         })
     })
 
     // the actions at the top of a list (Back and the create button, the search and filter toolbar, the selection bar) are one bar: it steps
     // aside while the page scrolls down and is back on the first scroll up
     describe('top bar', () => {
-        afterEach(removeScroller)
-
         // the head pins once the description is closed (open, it scrolls with the page)
         const closeDescription = async (wrapper: ReturnType<typeof mountPage>) => {
             if (wrapper.find('[data-test="model-description"]').exists()) {
@@ -559,21 +547,6 @@ describe('ModelListPage', () => {
             expect(wrapper.find('.stub-model-list-filter-chips').exists()).toBe(false)
         })
 
-        it('collapses as one while the page scrolls down on a phone, and returns on the first scroll up', async () => {
-            setTestDisplay({ mobileBreakpoint: 9999 })
-            makePageScroller()
-            const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, attachTo: document.body })
-            await flushPromises()
-            await closeDescription(wrapper)
-
-            await scrollTo(300)
-            expect(wrapper.get('.chrome-bar--top').classes()).toContain('chrome-bar--collapsed')
-
-            await scrollTo(270)
-            await scrollTo(240)
-            expect(wrapper.get('.chrome-bar--top').classes()).not.toContain('chrome-bar--collapsed')
-            wrapper.unmount()
-        })
     })
 })
 

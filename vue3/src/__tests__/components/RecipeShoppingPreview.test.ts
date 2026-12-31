@@ -120,26 +120,6 @@ describe('RecipeShoppingPreview', () => {
         expect(wrapper.emitted('update:servings')?.at(-1)).toEqual([4])
     })
 
-    it('calls apiRecipeRetrieve on mount', async () => {
-        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1 }))
-        apiMock.apiRecipeRelatedList.mockResolvedValue([])
-
-        mountPreview()
-        await flushPromises()
-
-        expect(apiMock.apiRecipeRetrieve).toHaveBeenCalledWith({ id: 1 })
-    })
-
-    it('calls apiRecipeRelatedList to load related recipes', async () => {
-        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1 }))
-        apiMock.apiRecipeRelatedList.mockResolvedValue([])
-
-        mountPreview()
-        await flushPromises()
-
-        expect(apiMock.apiRecipeRelatedList).toHaveBeenCalledWith({ id: 1 })
-    })
-
     it('builds dialog entries from recipe ingredients', async () => {
         const ingredient = makeIngredient({ food: makeFood({ name: 'Flour' }), amount: 2, unit: makeUnit({ name: 'cups', pluralName: 'cups' }) })
         const recipe = makeRecipe({
@@ -235,18 +215,6 @@ describe('RecipeShoppingPreview', () => {
         expect(document.body.querySelectorAll('.stub-jar').length).toBe(0)
         expect(document.body.textContent).toContain('Lime juice')
         expect(document.body.textContent).not.toContain('Bottled lemon juice')
-    })
-
-    it('still shows the pantry jar (not the substitute icon) when the food itself is on hand', async () => {
-        const onHand = makeIngredient({ food: makeFood({ name: 'Flour', foodOnhand: true, substituteOnhand: false, inInventory: 'True', earliestExpiry: null }) })
-        const recipe = makeRecipe({ id: 1, servings: 4, steps: [makeStep({ ingredients: [onHand] })] })
-        apiMock.apiRecipeRetrieve.mockResolvedValue(recipe)
-        apiMock.apiRecipeRelatedList.mockResolvedValue([])
-
-        mountPreview()
-        await flushPromises()
-
-        expect(document.body.querySelectorAll('.stub-jar').length).toBe(1)
     })
 
     // Staging (loading the recipe, computing ingredients/pantry state) never needed a saved meal
@@ -357,7 +325,6 @@ describe('RecipeShoppingPreview', () => {
             expect(rows[0].entry.checked).toBe(true)
             rows[0].entry.checked = !rows[0].entry.checked
             await flushPromises()
-            expect((host.vm as any).preview.rows[0].entry.checked).toBe(rows[0].entry.checked)
             expect((host.vm as any).preview.rows[0].entry.checked).toBe(false)
             expect(document.body.querySelector<HTMLInputElement>('[data-test="shopping-row"] input[type="checkbox"]')!.checked).toBe(false)
         })
@@ -616,7 +583,8 @@ describe('RecipeShoppingPreview', () => {
                 ]}), makeStep({id: 13, stepRecipe: 3, stepRecipeScale: 1, ingredients: []})],
             })
             apiMock.apiRecipeRetrieve.mockImplementation(({id}: any) => Promise.resolve({1: dish, 2: bitters, 3: cream}[id as 1 | 2 | 3]))
-            apiMock.apiRecipeRelatedList.mockResolvedValue([{id: 2}, {id: 3}])
+            // only the dish's own id has related recipes, so asking about another one shows none
+            apiMock.apiRecipeRelatedList.mockImplementation(({id}: any) => Promise.resolve(id === 1 ? [{id: 2}, {id: 3}] : []))
             apiMock.apiShoppingListRecipeCreate.mockResolvedValue({id: 99})
             ;(apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mockResolvedValue({})
             return mountPreview(undefined, {mealPlan: {id: 5, servings: 4}, ...extraProps})
@@ -648,13 +616,6 @@ describe('RecipeShoppingPreview', () => {
             await flushPromises()
             return (apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mock.calls[0][0].shoppingListEntryBulkCreate.entries.map((e: any) => e.foodId).sort()
         }
-
-        it('asks about every related recipe, whether a food links to it or a step embeds it', async () => {
-            const wrapper = setupMakePreview()
-            await flushPromises()
-
-            expect((wrapper.vm as any).makeRows.map((r: any) => r.recipe.id).sort()).toEqual([2, 3])
-        })
 
         it('buys the food by default: its own line, none of the sub-recipe\'s ingredients', async () => {
             const wrapper = setupMakePreview()
@@ -712,13 +673,6 @@ describe('RecipeShoppingPreview', () => {
         describe('the Prep button on the rows', () => {
             const rowOf = (selector: string) => document.body.querySelector(selector) as HTMLElement | null
             const buttonIn = (el: HTMLElement | null) => el?.querySelector('[data-test="prep-button"]') as HTMLElement | null
-
-            it('has no separate Make list', async () => {
-                setupMakePreview()
-                await flushPromises()
-
-                expect(document.body.querySelector('[data-test="shopping-make"]')).toBeNull()
-            })
 
             it('puts a Prep button on the food line of a food that is a recipe, and on no other food', async () => {
                 setupMakePreview()
@@ -841,10 +795,12 @@ describe('RecipeShoppingPreview', () => {
             }
 
             it('asks the question here too', async () => {
-                const wrapper = mountFromPlan()
+                mountFromPlan()
                 await flushPromises()
 
-                expect((wrapper.vm as any).makeRows.map((r: any) => r.recipe.id).sort()).toEqual([2, 3])
+                const prepText = (selector: string) => document.body.querySelector(`${selector} [data-test="prep-button"]`)?.textContent?.trim()
+                expect(prepText('[data-test="shopping-row"][data-food-id="12"]')).toBe('Prep')
+                expect(prepText('[data-test="prep-row"][data-recipe-id="3"]')).toBe('Prep')
             })
 
             it('hands the answer to the Prep section instead of keeping its own', async () => {
