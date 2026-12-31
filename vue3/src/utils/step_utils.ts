@@ -54,6 +54,8 @@ export function splitAllSteps<T extends StepLike>(orig_steps: T[], split_charact
 export function splitStep<T extends StepLike>(steps: T[], step: T, split_character: string) {
     if (steps) {
         let old_index = steps.findIndex(x => x === step)
+        // splice(-1, ...) would replace the last step
+        if (old_index === -1) return
         let new_steps = splitStepObject(step, split_character)
         steps.splice(old_index, 1, ...new_steps)
     } else {

@@ -191,8 +191,10 @@ type IngredientLoading = Ingredient & { loading?: boolean, food: Food }
 
 const params = useUrlSearchParams('history', {})
 
+// empty while there is nothing to show, e.g. when the amount divided by is 0 or not typed yet
 const calculatorToNumerator = computed(() => {
-    return (calculatorFromNumerator.value / calculatorFromDenominator.value * calculatorToDenominator.value).toFixed(2)
+    const result = calculatorFromNumerator.value / calculatorFromDenominator.value * calculatorToDenominator.value
+    return Number.isFinite(result) ? result.toFixed(2) : ''
 })
 
 const dialog = ref(false)

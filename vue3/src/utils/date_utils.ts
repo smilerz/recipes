@@ -17,6 +17,8 @@ export function shiftDateRange(dateRange: Date[], dayModifier: number) {
 /**
  * adjust the length of a date range by either adding or removing the given number of days
  * when adding days to an empty date Range it starts with the current date
+ * removing never takes the first day away
+ * the given array is changed in place
  * @param dateRange array of dates
  * @param dayModifier number of days to modify array of dates with
  * @return dateRange sorted array of dates modified
@@ -24,7 +26,7 @@ export function shiftDateRange(dateRange: Date[], dayModifier: number) {
 export function adjustDateRangeLength(dateRange: Date[], dayModifier: number) {
     dateRange = dateRange.sort((a: Date, b: Date) => a.getTime() - b.getTime());
     if (dayModifier < 0 && dateRange.length > 1) {
-        dateRange.splice(dateRange.length - Math.abs(dayModifier), Math.abs(dayModifier))
+        dateRange.splice(Math.max(1, dateRange.length + dayModifier))
     } else {
         if (dateRange.length == 0) {
             dateRange.push(new Date())
