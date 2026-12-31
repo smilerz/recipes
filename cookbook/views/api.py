@@ -1165,6 +1165,8 @@ class InventoryEntryViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
                 if food is None:
                     continue
                 unit = Unit.objects.filter(id=item['unit'], space=request.space).first() if item['unit'] else None
+                if item['unit'] and unit is None:
+                    raise DRFValidationError({'unit': _('Invalid pk "{pk}" - object does not exist.').format(pk=item['unit'])})
                 location = None
                 if item['inventory_location']:
                     location = InventoryLocation.objects.filter(
