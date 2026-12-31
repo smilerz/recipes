@@ -10,6 +10,7 @@ import {createI18n} from 'vue-i18n'
 import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 import {setTestDisplay} from '../testDisplay'
 import {readFileSync} from 'node:fs'
+import {resolve} from 'node:path'
 import {mockReducedMotion} from '../reducedMotion'
 import {CONTENT, makePageScroller, makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
 
@@ -350,7 +351,7 @@ describe('a bar that yields to another', () => {
 // jsdom does not apply :has(:focus-visible), so the rule itself is what can be checked here
 describe('a bar with keyboard focus inside', () => {
     it('has a style rule that shows it in full and lets it be used', () => {
-        const source = readFileSync('src/components/common/ScrollChromeBar.vue', 'utf8')
+        const source = readFileSync(resolve(__dirname, '../../components/common/ScrollChromeBar.vue'), 'utf8')
         const rule = source.match(/\.chrome-bar \.chrome-bar__inner:has\(:focus-visible\) \{([^}]*)\}/)?.[1]
 
         expect(rule).toContain('transform: none !important;')

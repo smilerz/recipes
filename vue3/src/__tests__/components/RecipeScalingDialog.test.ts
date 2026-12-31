@@ -32,7 +32,7 @@ describe('RecipeScalingDialog', () => {
         expect(w.findComponent(ScalableNumberInput).exists()).toBe(true)
         expect(w.findAll('.fa-divide')).toHaveLength(1)
         expect(w.findAll('.fa-times')).toHaveLength(1)
-        // and the single one of each works on the number
+        // and ÷ works on the number
         await flushPromises()
         await w.find('[data-test="scale-halve"]').trigger('click')
         expect(w.emitted('change')?.at(-1)).toEqual([2])

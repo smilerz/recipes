@@ -47,6 +47,10 @@ describe('SearchSettings list search', () => {
         ;(w.vm as any).searchPreferences.lookupThreshold = 0.73
         await flushPromises()
         expect(w.get('[data-test="list-threshold"] input').element).toHaveProperty('value', '0.73')
+        // and what is typed there is what gets saved
+        await w.get('[data-test="list-threshold"] input').setValue('0.55')
+        await flushPromises()
+        expect((w.vm as any).searchPreferences.lookupThreshold).toBe(0.55)
         ;(w.vm as any).searchPreferences.lookup = false
         await flushPromises()
         expect(w.get('[data-test="list-threshold"] input').attributes('disabled')).toBeDefined()
@@ -78,6 +82,8 @@ describe('SearchSettings presets and saving', () => {
     })
 
     it('saves the precise preset for the signed in user: names by their start and part, ingredients by full text', async () => {
+        // nothing loaded is already what the preset sets, so each thing it changes shows
+        ;(apiMock as any).apiSearchPreferenceList.mockResolvedValue([{...prefs(), lookup: false, trigramThreshold: 0.5, unaccent: [NAME], trigram: [NAME]}])
         const w = await mountSettings()
 
         await w.findAll('button').filter(b => b.text() === 'Apply')[1]!.trigger('click')
