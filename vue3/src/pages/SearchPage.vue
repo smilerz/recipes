@@ -398,6 +398,7 @@
 </template>
 
 <script setup lang="ts">
+import {PAGE_SIZE_OPTIONS as PAGE_SIZES} from '@/composables/usePageSize'
 import StateBlock from "@/components/common/StateBlock.vue";
 import {computed, onMounted, ref, watch} from 'vue'
 import {useRouter, useRoute} from 'vue-router'
@@ -493,7 +494,6 @@ const seed = useRouteQuery<string>('seed', '')
 // The sort and its random seed come back with the filters; apply them now so the first fetch already uses them
 if (urlFilters.restoredExtras.ordering) ordering.value = urlFilters.restoredExtras.ordering
 if (urlFilters.restoredExtras.seed) seed.value = urlFilters.restoredExtras.seed
-const PAGE_SIZES = [10, 25, 50, 100]
 const page = useRouteQuery('page', 1, {transform: Number})
 const pageSize = useRouteQuery('pageSize', useUserPreferenceStore().deviceSettings.search_itemsPerPage, {transform: Number})
 

@@ -222,6 +222,7 @@
 </template>
 
 <script setup lang="ts">
+import {useLatestRequest} from '@/composables/useLatestRequest'
 import StateBlock from "@/components/common/StateBlock.vue";
 
 
@@ -650,7 +651,7 @@ function reloadAfterMutation() {
     loadStats()
 }
 
-let latestLoad = 0
+const startLoad = useLatestRequest()
 /** the address asks for a page the list does not have */
 
 /** `afterTask` — the reload after a delete or a merge, which steps back on its own if it emptied the page */
@@ -682,16 +683,16 @@ function loadItems(options: VDataTableUpdateOptions, afterTask = false) {
         pageSize: pageSize.value,
         ordering: effectiveOrdering,
     }
-    const load = ++latestLoad
+    const isLatest = startLoad()
     genericModel.value.list(listParams).then((r: any) => {
-        if (load !== latestLoad) return // a newer search or page is on its way: this answer is out of date
+        if (!isLatest()) return // a newer search or page is on its way: this answer is out of date
         rawItems.value = r.results
         itemCount.value = r.count
     }).finally(() => {
         // before the catch, so that the retry it may start keeps its own loading state
-        if (load === latestLoad) loading.value = false
+        if (isLatest()) loading.value = false
     }).catch((err: any) => {
-        if (load !== latestLoad) return
+        if (!isLatest()) return
         // the page number comes from the URL, so it can point past the end of the list (a bookmark, a reload, an emptied last page):
         // the first page is shown and the address corrected, and unless a task emptied the page it says so
         if (err?.response?.status === 404 && options.page > 1) {

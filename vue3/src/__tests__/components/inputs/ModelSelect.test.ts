@@ -1241,3 +1241,30 @@ describe('ModelSelect — Create from the keyboard (U5)', () => {
         expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     })
 })
+
+describe('ModelSelect answers out of order', () => {
+    afterEach(() => vi.useRealTimers())
+
+    it.each(['answers', 'fails'])('ignores a replaced search that %s late', async (how) => {
+        const sent: Record<string, {resolve: (r: any) => void, reject: (e: any) => void}> = {}
+        listSpy.mockReset().mockImplementation(({query}: any) => new Promise((resolve, reject) => sent[query] = {resolve, reject}))
+        addError.mockReset()
+        const {wrapper} = mountAutocomplete()
+        vi.useFakeTimers()
+        field(wrapper).vm.$emit('update:search', 'slow')
+        await vi.advanceTimersByTimeAsync(1000)
+        field(wrapper).vm.$emit('update:search', 'fast')
+        await vi.advanceTimersByTimeAsync(1000)
+
+        sent.fast.resolve(envelope([{id: 2, name: 'fast'}]))
+        await vi.advanceTimersByTimeAsync(0)
+        if (how === 'answers') sent.slow.resolve(envelope([{id: 1, name: 'slow'}]))
+        else sent.slow.reject(new Error('late'))
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(field(wrapper).props('items')!.map((i: any) => i.name)).toContain('fast')
+        expect(field(wrapper).props('items')!.map((i: any) => i.name)).not.toContain('slow')
+        expect(field(wrapper).props('loading')).toBeFalsy()
+        expect(addError).not.toHaveBeenCalled()
+    })
+})

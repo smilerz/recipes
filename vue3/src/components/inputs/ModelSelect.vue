@@ -72,6 +72,7 @@
 </template>
 
 <script lang="ts" setup>
+import {useLatestRequest} from '@/composables/useLatestRequest'
 import {useTightFieldIcons} from "@/composables/useTightFieldIcons"
 import {FIELD_ICONS_WIDTH, INLINE_FIELD_ICONS_WIDTH} from "@/utils/field_fit"
 import {menuPlacement} from "@/utils/menu_placement"
@@ -271,24 +272,24 @@ const listedAfterPinned = computed(() => {
 
 const displayedItems = computed(() => createItem.value ? [createItem.value, ...visibleItems.value] : [...pinnedBlock.value, ...listedAfterPinned.value])
 
-let latestRequest = 0
+const startRequest = useLatestRequest()
 
 async function fetchItems(query: string) {
-    const request = ++latestRequest
+    const isLatest = startRequest()
     loading.value = true
     try {
         const result = await modelClass.list({query: query, page: 1, pageSize: props.limit})
-        if (request !== latestRequest) return
+        if (!isLatest()) return
         fetchedItems.value = result.results
         if (query === '') browseItems.value = result.results
         hasMoreItems.value = !!result.next
     } catch (err: any) {
-        if (request !== latestRequest) return
+        if (!isLatest()) return
         fetchedItems.value = []
         hasMoreItems.value = false
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     } finally {
-        if (request === latestRequest) loading.value = false
+        if (isLatest()) loading.value = false
     }
 }
 

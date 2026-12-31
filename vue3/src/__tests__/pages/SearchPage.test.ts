@@ -604,6 +604,14 @@ describe('SearchPage (Phase 3 rewrite)', () => {
 
             expect(vm.pageSize).toBe(50)
         })
+
+        it('offers the same page sizes as the paging bars', async () => {
+            const {wrapper} = await mountSearchPage({}, 'grid')
+            ;(wrapper.vm as any).openSettingsPanel('settings')
+            await flushPromises()
+
+            expect((wrapper.findComponent('[data-test="page-size-select"]') as any).props('items')).toEqual([10, 25, 50, 100])
+        })
     })
 
     describe('settings panel default tab (UX Critical #1)', () => {

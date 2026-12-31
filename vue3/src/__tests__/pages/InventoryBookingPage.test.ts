@@ -646,6 +646,51 @@ describe('InventoryBookingPage', () => {
 })
 
 describe('InventoryBookingPage opened from a link', () => {
+    it('stays busy and says nothing when an older stock request fails while the newest is pending', async () => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 0} as any)
+        const w = mountPage()
+        await flushPromises()
+        const fail: Array<(e: any) => void> = []
+        apiMock.apiInventoryEntryList.mockImplementation((() => new Promise((_, reject) => fail.push(reject))) as any)
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+        const vm = w.vm as any
+
+        vm.loadItems({page: 1, itemsPerPage: 10})
+        vm.loadItems({page: 1, itemsPerPage: 10})
+        fail[0](new Error('late'))
+        await flushPromises()
+
+        expect(vm.tableLoading).toBe(true)
+        expect(addError).not.toHaveBeenCalled()
+        addError.mockRestore()
+        w.unmount()
+    })
+
+    it('keeps the newest stock list when an older request answers after it', async () => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 0} as any)
+        const w = mountPage()
+        await flushPromises()
+        const answers: Array<(r: any) => void> = []
+        apiMock.apiInventoryEntryList.mockImplementation((() => new Promise(resolve => answers.push(resolve))) as any)
+        const vm = w.vm as any
+
+        vm.loadItems({page: 1, itemsPerPage: 10})
+        vm.loadItems({page: 1, itemsPerPage: 10})
+        // the table asks again itself once it has the new page size, so "newest" is read after it has
+        await flushPromises()
+        answers.at(-1)!({results: [], count: 2})
+        await flushPromises()
+        answers[0]({results: [], count: 9})
+        await flushPromises()
+
+        expect(vm.itemCount).toBe(2)
+        w.unmount()
+    })
+
     beforeEach(() => {
         localStorage.clear()
         setActivePinia(createPinia())
