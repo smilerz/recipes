@@ -700,8 +700,9 @@ async function batchIgnore() {
 }
 
 /**
- * what was bought of the foods of these lines, read as the stock up dialog reads entries: those not ticked off before,
- * or all of a food's where every one already was. One trip, so the day an entry was ticked does not split it.
+ * what was bought of the foods of these lines; amounts and units are read as the stock up dialog reads them. Counted are
+ * the entries not ticked off before, or all of a food's where every one already was. One trip, so the day an entry was
+ * ticked does not split it.
  */
 function boughtItems(lines: IShoppingListFood[]) {
     const foods = new Map(lines.map(l => [l.food.id!, l.food]))
@@ -738,7 +739,7 @@ async function batchBought() {
                 if (e.food) (e.food as any).inInventory = 'True'
             })
         })
-        useShoppingStore().registerNote('PANTRY_ADD', toStock.length)
+        useShoppingStore().registerNote('PANTRY_ADD', items.length)
         useShoppingStore().updateEntriesStructure()
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
