@@ -22,7 +22,8 @@ import {installSelectionClickGuard} from "@/utils/selection_click_guard.ts";
 let routes: RouteRecordRaw[] = [
     {path: '/', component: () => import("@/pages/StartPage.vue"), name: 'StartPage'},
     {path: '/search', redirect: {name: 'StartPage'}},
-    {path: '/test', component: () => import("@/pages/TestPage.vue"), name: 'view_test'},
+    // a developer page: a production build has no address for it
+    ...(import.meta.env.DEV ? [{path: '/test', component: () => import("@/pages/TestPage.vue"), name: 'view_test'}] : []),
     {path: '/welcome', component: () => import("@/pages/WelcomePage.vue"), name: 'WelcomePage', meta: {title: 'Welcome'}},
     {path: '/household-setup', component: () => import("@/pages/HouseholdPage.vue"), name: 'HouseholdPage', meta: {title: 'Household'}},
     {path: '/help', component: () => import("@/pages/HelpPage.vue"), name: 'HelpPage', meta: {title: 'Help'}},

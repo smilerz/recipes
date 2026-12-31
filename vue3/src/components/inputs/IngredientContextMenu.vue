@@ -128,6 +128,10 @@ function parseFoodInventory(food: typeof props.ingredient.food): boolean {
     if (inv === 'True' || inv === 'true') return true
     return !!food?.foodOnhand
 }
+// the owner can hand over a changed food, or another one, while this menu is mounted
+watch(() => [props.ingredient.food?.id, parseFoodShopping(props.ingredient.food)], () => shoppingStatus.value = parseFoodShopping(props.ingredient.food))
+watch(() => [props.ingredient.food?.id, parseFoodInventory(props.ingredient.food)], () => inventoryStatus.value = parseFoodInventory(props.ingredient.food))
+
 const localIgnoreShopping = ref(false)
 const substitutesExpanded = ref(false)
 const allSubstitutes = ref<Array<{id: number, name: string}>>([])
