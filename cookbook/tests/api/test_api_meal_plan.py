@@ -1413,3 +1413,38 @@ def test_auto_plan_end_before_start_is_a_400_not_an_empty_200(u1_s1, meal_type, 
     assert r.status_code == 400
     with scopes_disabled():
         assert MealPlan.objects.count() == 0
+
+
+def test_auto_plan_saves_no_plan_when_sharing_it_fails(u1_s1, u2_s1, meal_type, recipe_1_s1):
+    from django.db.models import QuerySet
+    u1_s1.raise_request_exception = False
+    through = MealPlan.shared.through
+    real_bulk_create = QuerySet.bulk_create
+
+    def failing_for_the_share(self, objs, *args, **kwargs):
+        if self.model is through:
+            raise RuntimeError('went wrong')
+        return real_bulk_create(self, objs, *args, **kwargs)
+
+    with patch.object(QuerySet, 'bulk_create', failing_for_the_share):
+        r = u1_s1.post(
+            reverse(AUTO_PLAN_URL),
+            _auto_plan_payload(meal_type, shared=[{'id': auth.get_user(u2_s1).id}]),
+            content_type='application/json',
+        )
+
+    assert r.status_code == 500
+    with scopes_disabled():
+        assert MealPlan.objects.count() == 0
+
+
+def test_auto_plan_end_a_few_hours_before_the_start_is_a_400(u1_s1, meal_type, recipe_1_s1):
+    now = timezone.now()
+
+    r = u1_s1.post(
+        reverse(AUTO_PLAN_URL),
+        _auto_plan_payload(meal_type, start_date=now.isoformat(), end_date=(now - timedelta(hours=1)).isoformat()),
+        content_type='application/json',
+    )
+
+    assert r.status_code == 400

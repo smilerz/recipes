@@ -239,3 +239,15 @@ def test_add_keeps_the_date_until_which_the_link_is_valid(a1_s1, space_1):
     assert r.status_code == 201
     with scopes_disabled():
         assert str(InviteLink.objects.get(space=space_1).valid_until) == '2031-01-01'
+
+
+def test_random_false_does_not_randomise_a_limited_list(a1_s1, space_1):
+    _make_owner(space_1, a1_s1)
+    with scopes_disabled():
+        for _ in range(8):
+            InviteLink.objects.create(group_id=_guest_group_id(), created_by=auth.get_user(a1_s1), space=space_1)
+
+    for _ in range(6):
+        r = a1_s1.get(f'{reverse(LIST_URL)}?random=false&limit=8')
+        ids = [i['id'] for i in json.loads(r.content)['results']]
+        assert len(ids) == 8 and ids == sorted(ids)
