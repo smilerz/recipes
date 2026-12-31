@@ -1581,7 +1581,7 @@ def test_flat_lists_a_recipe_shared_with_several_users_once(u1_s1, u2_s1, g1_s1,
     assert ids.count(recipe_1_s1.id) == 1
 
 
-@pytest.mark.parametrize('key', ['TIMES_COOKED', '-TIMES_COOKED', 'SCORE', 'LASTVIEWED', '-LASTVIEWED', 'FAVORITE', 'NEW_RECIPE', 'RATING', 'LASTCOOKED', 'Name'])
+@pytest.mark.parametrize('key', ['TIMES_COOKED', '-TIMES_COOKED', 'SCORE', 'LASTVIEWED', '-LASTVIEWED', 'FAVORITE', 'NEW_RECIPE', 'RATING', 'LASTCOOKED', 'Name', 'RANDOM', '-RANDOM', 'Random'])
 def test_every_sort_key_works_in_capitals_too(key, u1_s1, recipe_1_s1):
     u1_s1.raise_request_exception = False
 
