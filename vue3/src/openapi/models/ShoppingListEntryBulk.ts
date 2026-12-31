@@ -21,10 +21,10 @@ import { mapValues } from '../runtime';
 export interface ShoppingListEntryBulk {
     /**
      * 
-     * @type {Array<any>}
+     * @type {Array<number>}
      * @memberof ShoppingListEntryBulk
      */
-    ids: Array<any>;
+    ids: Array<number>;
     /**
      * 
      * @type {boolean}
