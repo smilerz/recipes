@@ -1297,3 +1297,16 @@ def test_create_that_fails_while_finishing_the_lot_leaves_no_lot_behind(u1_s1, s
     assert r.status_code == 500
     with scopes_disabled():
         assert not InventoryEntry.objects.filter(food=food).exists()
+
+
+@pytest.mark.django_db
+def test_list_shows_a_lot_without_a_food(u1_s1, space_1):
+    hh, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        lot = InventoryEntry.objects.create(space=space_1, inventory_location=loc, food=None, amount=2, created_by=auth.get_user(u1_s1))
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.get(reverse(LIST_URL))
+
+    assert r.status_code == 200
+    assert lot.id in get_result_ids(r)

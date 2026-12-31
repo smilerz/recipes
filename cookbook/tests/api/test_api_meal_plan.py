@@ -1332,3 +1332,12 @@ def test_a_plan_that_ends_before_it_starts_is_refused(how, u1_s1, obj_1, recipe_
         r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), dates, content_type='application/json')
 
     assert r.status_code == 400
+
+
+@pytest.mark.parametrize('query', ['from_date=abc', 'to_date=not-a-date', 'from_date=2026-13-45'])
+def test_list_with_a_date_that_is_no_date_answers_400_not_500(query, u1_s1):
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.get(f'{reverse(LIST_URL)}?{query}')
+
+    assert r.status_code == 400

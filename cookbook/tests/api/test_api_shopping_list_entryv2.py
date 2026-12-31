@@ -824,3 +824,13 @@ def test_bulk_with_ids_that_are_no_numbers_is_refused_with_400(u1_s1, space_1):
 
     assert r.status_code == 400
     assert _fresh(entry).checked is False
+
+
+def test_list_with_an_autosync_value_that_is_no_number_is_still_listed(u1_s1, space_1):
+    entry = _entry(space_1, u1_s1)
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.get(reverse(LIST_URL) + '?autosync=abc')
+
+    assert r.status_code == 200
+    assert entry.id in [row['id'] for row in json.loads(r.content)['results']]
