@@ -14,14 +14,14 @@ from django.contrib import auth
 from django_scopes import scope, scopes_disabled
 
 from cookbook.integration.mealie1 import Mealie1
-from cookbook.models import Food, Household, ImportLog, InventoryEntry, UserSpace
+from cookbook.models import Food, Household, ImportLog, InventoryEntry, PropertyType, UserSpace
 
 
-def _make_mealie_zip(foods):
+def _make_mealie_zip(foods, recipes=None):
     database = {
         'categories': [], 'tags': [], 'multi_purpose_labels': [],
         'ingredient_foods': foods, 'ingredient_units': [],
-        'recipes': [], 'recipe_instructions': [], 'notes': [],
+        'recipes': recipes or [], 'recipe_instructions': [], 'notes': [],
         'recipes_ingredients': [], 'recipe_ingredient_ref_link': [],
         'recipes_to_categories': [], 'recipes_to_tags': [],
         'recipe_nutrition': [], 'recipe_comments': [], 'recipe_timeline_events': [],
@@ -34,7 +34,7 @@ def _make_mealie_zip(foods):
     return zipfile.ZipFile(buf)
 
 
-def _run_import(space, user, foods):
+def _run_import(space, user, foods, recipes=None):
     request = type('R', (), {})()
     request.space = space
     request.user = user
@@ -45,7 +45,7 @@ def _run_import(space, user, foods):
         integration.import_log = il
         integration.import_duplicates = False
         integration.nutrition_per_serving = False
-        integration.get_recipe_from_file(_make_mealie_zip(foods))
+        integration.get_recipe_from_file(_make_mealie_zip(foods, recipes))
         return integration
 
 
@@ -94,3 +94,27 @@ def test_offhand_food_no_warning(space_1, u1_s1):
         ])
 
         assert 'household' not in integration.import_log.msg.lower()
+
+
+@pytest.mark.django_db
+def test_a_backup_that_fails_part_way_leaves_nothing_behind(space_1, u1_s1):
+    user = auth.get_user(u1_s1)
+    foods = [{'id': 'f1', 'name': 'Flour', 'plural_name': 'Flour', 'description': '', 'label_id': None, 'on_hand': False}]
+
+    with pytest.raises(Exception):
+        _run_import(space_1, user, foods, recipes=[{'id': 'r1'}])
+
+    with scopes_disabled():
+        assert not Food.objects.filter(name='Flour', space=space_1).exists()
+
+
+@pytest.mark.django_db
+def test_importing_a_backup_keeps_the_unused_property_types_that_were_already_there(space_1, u1_s1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        PropertyType.objects.create(name='Fat', unit='g', space=space_1)
+
+    _run_import(space_1, user, [])
+
+    with scopes_disabled():
+        assert PropertyType.objects.filter(name='Fat', space=space_1).exists()
