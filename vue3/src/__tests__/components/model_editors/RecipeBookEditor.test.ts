@@ -356,6 +356,25 @@ describe('RecipeBookEditor removing the last recipe of a page', () => {
         expect(shown(vm)).toEqual([1, [3, 4], 4])
     })
 
+    it('shows the page as the server has it on an Undo when the next page arrived after the remove', async () => {
+        const vm = await openAt(1, [1, 2, 3, 4, 5])
+        vm.pageSize = 2
+        let arrive: () => void = () => {}
+        apiMock.apiRecipeBookEntryList.mockImplementationOnce(() => new Promise(resolve => {
+            arrive = () => resolve({results: [entry(4), entry(5)], count: 4})
+        }))
+
+        vm.removeRecipeFromBook(vm.recipeBookEntries[0])
+        vm.loadRecipeBookEntries({page: 2, itemsPerPage: 2})
+        await flushPromises()
+        arrive()
+        await flushPromises()
+        addMessageMock.mock.calls.at(-1)![4].callback()
+        await flushPromises()
+
+        expect(shown(vm)).toEqual([2, [4, 5], 5])
+    })
+
     it('shows the page as the server has it on an Undo from another page', async () => {
         const vm = await openAt(2, [1, 2, 3])
         vm.pageSize = 2
