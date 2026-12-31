@@ -112,10 +112,8 @@ describe('AutomationList config', () => {
             expect(keys).toContain('disabled')
         })
 
-        // NOTE: per-type automation stat chips were intentionally dropped
-        // (clutter — type is already a filter); statDefs.test.ts guards their
-        // absence. The old "per-type stat keys" test here was resurrected by
-        // photo-enhancements' squashed rebuild snapshot and has been removed.
+        // there are no per-type automation stat chips on purpose (clutter — type
+        // is already a filter); statDefs.test.ts guards their absence
     })
 
     describe('AUTOMATION_LIST_SETTINGS', () => {

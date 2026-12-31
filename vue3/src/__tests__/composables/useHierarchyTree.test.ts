@@ -837,3 +837,70 @@ describe('useHierarchyTree reload while an older load is on its way', () => {
         expect(t.flatTree.value.map(n => n.id)).toEqual([2])
     })
 })
+
+describe('useHierarchyTree walking up to the root', () => {
+    // nothing below the roots is loaded: each step up has to be fetched
+    const root = makeItem(1, 'Root', null, 1)
+    const mid = makeItem(2, 'Mid', 1, 1)
+    const leaf = {id: 3, parent: 2} as any
+    const children: Record<number, any[]> = {0: [root], 1: [mid], 2: [leaf], 3: []}
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        mockList.mockReset().mockImplementation(async ({root}: any) => ({results: children[root], next: null}))
+        mockRetrieve.mockReset().mockImplementation(async (id: number) => [root, mid, leaf].find(i => i.id === id))
+    })
+
+    const createTree = () => useHierarchyTree({model: computed(() => mockGenericModel as any), editingItem: computed(() => leaf)})
+    const listed = () => mockList.mock.calls.map(c => c[0].root).sort()
+
+    it('opens the drill-down at the parent of the item being edited, with every level above loaded', async () => {
+        const tree = createTree()
+
+        await tree.initDrill()
+
+        expect(listed()).toEqual([0, 1, 2])
+        expect(tree.drillParentId.value).toBe(2)
+        // an item without a name is shown by its number
+        expect(tree.drillItems.value).toEqual([{id: 3, name: '#3', parent: 2, numchild: 0, depth: 0, hasChildren: false, data: leaf}])
+        expect(tree.drillBreadcrumbs.value).toEqual([{id: 1, name: 'Root'}, {id: 2, name: 'Mid'}])
+    })
+
+    it('expands every level down to the item and its own', async () => {
+        const tree = createTree()
+
+        await tree.expandToItem(3)
+
+        expect(listed()).toEqual([0, 1, 2, 3])
+        expect([...tree.expandedIds.value].sort()).toEqual([1, 2, 3])
+        expect(tree.flatTree.value.map(n => [n.id, n.name, n.depth, n.hasChildren])).toEqual([[1, 'Root', 0, true], [2, 'Mid', 1, true], [3, '#3', 2, false]])
+    })
+
+    it.each(['initDrill', 'expandToItem'] as const)('%s goes as far up as it can when an ancestor cannot be read', async (method) => {
+        mockRetrieve.mockImplementation(async (id: number) => {
+            if (id === 2) throw new Error('gone')
+            return leaf
+        })
+        const tree = createTree()
+
+        await expect(method === 'initDrill' ? tree.initDrill() : tree.expandToItem(3)).resolves.toBeUndefined()
+
+        expect(listed()).toContain(2)
+        expect(listed()).not.toContain(1)
+    })
+
+    it('adds the next page under a parent after what is there, keeping the page size', async () => {
+        mockList.mockReset()
+            .mockResolvedValueOnce({results: [mid], next: 'more'})
+            .mockResolvedValueOnce({results: [leaf], next: null})
+        const tree = createTree()
+
+        await tree.loadChildren(1)
+        await tree.loadMoreChildren(1)
+        await tree.drillInto(1)
+
+        expect(mockList.mock.calls.map(c => c[0])).toEqual([{root: 1, page: 1, pageSize: 25}, {root: 1, page: 2, pageSize: 25}])
+        expect(tree.drillItems.value.map(i => i.id)).toEqual([2, 3])
+        expect(tree.drillHasMore.value).toBe(false)
+    })
+})

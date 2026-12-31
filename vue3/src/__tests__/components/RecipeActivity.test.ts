@@ -70,7 +70,7 @@ describe('RecipeActivity (E-10)', () => {
         w.unmount()
     })
 
-    // feat-recipe-id-tc93: a rapid double-click on Create fired two apiCookLogCreate
+    // a rapid double-click on Create fired two apiCookLogCreate
     // requests (confirmed via API oracle: 2 duplicate CookLog rows from one double-click)
     // because the button had no guard against a second call while the first was still
     // in flight.

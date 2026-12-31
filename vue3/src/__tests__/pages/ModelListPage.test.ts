@@ -262,7 +262,7 @@ describe('ModelListPage', () => {
         ).not.toContain(1)
     })
 
-    it('feat-list-food-tc34-tc44: the very first filter/ordering change ever is not swallowed by the shared skip-first guard', async () => {
+    it('the very first filter/ordering change ever is not swallowed by the shared skip-first guard', async () => {
         // Bug: watch([ordering, filterParams, treeActive]) unconditionally skips its
         // very first firing, on the assumption there's always an init-caused
         // treeActive false->true flip to absorb it harmlessly (see FOOD-01 above).

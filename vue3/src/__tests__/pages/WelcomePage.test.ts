@@ -100,7 +100,7 @@ describe('WelcomePage', () => {
         expect(wrapper.text()).toContain('testuser')
     })
 
-    // feat-welcome-tc07/tc08/tc09/tc10: clicking step-1 "Next" with no fields
+    // clicking step-1 "Next" with no fields
     // changed unconditionally PATCHed /api/space/{id}/, which 403s for non-admin
     // accounts and logs a console error on every normal wizard interaction - even
     // when there was nothing to save. Only PATCH when the space name actually changed.

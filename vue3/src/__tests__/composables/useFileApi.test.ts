@@ -312,4 +312,37 @@ describe('useFileApi recipe images, crop data and imports', () => {
 
         expect(api.fileApiLoading.value).toBe(false)
     })
+
+    describe('a refused request', () => {
+        const refused = () => global.fetch = vi.fn().mockResolvedValue({ok: false, status: 400, json: () => Promise.resolve({error: true, msg: 'no', import_id: 4})})
+        const file = new File(['x'], 'a.jpg')
+
+        it.each([
+            ['createOrUpdateUserFile', ['n', file]],
+            ['updateUserFileCropData', [1, {}]],
+            ['createRecipeImage', [1, file]],
+            ['patchRecipeImage', [1, {}]],
+            ['deleteRecipeImage', [1]],
+            ['createRecipeImageFromUrl', [1, 'http://x']],
+            ['scrapeSourceImages', ['http://x']],
+        ] as const)('%s throws a ResponseError and stops loading', async (name, args) => {
+            refused()
+            const api = useFileApi()
+
+            const request = (api[name] as any)(...args)
+            expect(api.fileApiLoading.value).toBe(true)
+            await expect(request).rejects.toBeInstanceOf(ResponseError)
+            expect(api.fileApiLoading.value).toBe(false)
+        })
+
+        // the two imports hand the answer on whatever its status: the pages read the error out of it
+        it('is handed on by the imports', async () => {
+            refused()
+            const api = useFileApi()
+
+            expect(await api.doAiImport(1, null, 'text')).toMatchObject({error: true, msg: 'no'})
+            expect(await api.doAppImport([file], 'SAFFRON', false)).toBe(4)
+            expect(api.fileApiLoading.value).toBe(false)
+        })
+    })
 })

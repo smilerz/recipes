@@ -516,6 +516,18 @@ describe('useInventoryActions remaining branches', () => {
         expect(addError.mock.calls[0]![0]).toBe(ErrorMessageType.DELETE_ERROR)
     })
 
+    it('asks in a warning, selectable and loading dialog', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: []})
+        const dialog = confirm(false)
+
+        await useInventoryActions().removeFromInventory(food, dialog, t)
+
+        expect(dialog.open.mock.calls).toEqual([[{
+            title: 'Confirm', message: 'RemoveFromInventoryConfirm', loading: true, selectable: true,
+            confirmLabel: 'Remove', confirmColor: 'warning', confirmIcon: '$pantry',
+        }]])
+    })
+
     it('removes nothing when nothing was selected', async () => {
         apiMock.apiInventoryEntryList.mockResolvedValue({results: [{id: 1}]})
 
