@@ -1,6 +1,6 @@
 import json
 from unittest.mock import MagicMock, patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs
 
 import pytest
@@ -90,6 +90,25 @@ class TestFieldValidation:
     def test_http_error_from_hcaptcha_is_a_validation_error(self):
         opener = MagicMock()
         opener.open.side_effect = HTTPError('https://hcaptcha.com/siteverify', 500, 'boom', {}, None)
+        with patch(OPENER, return_value=opener):
+            form = CaptchaForm(data={'h-captcha-response': 'tok'})
+            assert not form.is_valid()
+            assert form.errors['captcha'] == ['hCaptcha could not be verified.']
+
+    @pytest.mark.parametrize('failure', [URLError('no route'), TimeoutError('slow'), OSError('reset')])
+    def test_a_network_failure_is_a_validation_error(self, failure):
+        opener = MagicMock()
+        opener.open.side_effect = failure
+        with patch(OPENER, return_value=opener):
+            form = CaptchaForm(data={'h-captcha-response': 'tok'})
+            assert not form.is_valid()
+            assert form.errors['captcha'] == ['hCaptcha could not be verified.']
+
+    def test_an_answer_that_is_not_json_is_a_validation_error(self):
+        response = MagicMock()
+        response.read.return_value = b'<html>bad gateway</html>'
+        opener = MagicMock()
+        opener.open.return_value = response
         with patch(OPENER, return_value=opener):
             form = CaptchaForm(data={'h-captcha-response': 'tok'})
             assert not form.is_valid()
