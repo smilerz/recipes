@@ -1497,3 +1497,17 @@ def test_batch_update_that_fails_part_way_changes_nothing(u1_s1, space_1):
     with scopes_disabled():
         assert not Recipe.objects.get(id=recipe.id).keywords.filter(id=keyword.id).exists()
     assert _fresh_recipe(recipe).working_time == 5
+
+
+@pytest.mark.parametrize('action', ['protecting', 'cascading', 'nulling'])
+def test_the_delete_lists_of_a_private_recipe_are_empty_for_another_member(action, u1_s1, u2_s1, space_1):
+    with scopes_disabled():
+        owner = auth.get_user(u1_s1)
+        private = RecipeFactory(space=space_1, created_by=owner, private=True, steps__count=2)
+
+    mine = json.loads(u1_s1.get(reverse(f'api:recipe-{action}', args=[private.id]) + '?cache=false').content)
+    theirs = json.loads(u2_s1.get(reverse(f'api:recipe-{action}', args=[private.id]) + '?cache=false').content)
+
+    if action == 'cascading':
+        assert mine['count'] > 0  # the owner is shown the steps and ingredients, so the other member's empty answer is the privacy rule
+    assert theirs['count'] == 0
