@@ -238,6 +238,7 @@ describe('useUrlFilters (multi-param)', () => {
             clearAllFilters()
             await nextTick()
             expect(activeFilterCount.value).toBe(0)
+            expect(replacedQueries[replacedQueries.length - 1]).toEqual({})
         })
 
         it('preserves non-filter query params on setFilter', async () => {
@@ -716,5 +717,126 @@ describe('useUrlFilters persistKeys (sort order survives with the filters)', () 
         await settle()
         expect(window.sessionStorage.getItem('url_filters:/books')).toBeNull()
         expect(stored().extras).toEqual({ ordering: 'name' })
+    })
+})
+
+describe('useUrlFilters dropped values and other types', () => {
+    beforeEach(() => {
+        window.sessionStorage.clear()
+        mockQuery.value = {}
+        replacedQueries.length = 0
+        ;(mockRoute as any).path = '/search'
+    })
+
+    // each call's watchers are stopped after the test, so they do not react to a later one's query
+    const scopes: ReturnType<typeof effectScope>[] = []
+    afterEach(() => scopes.splice(0).forEach(s => s.stop()))
+    const params = (key: string, type: FilterDef['type'], value: string) => {
+        mockQuery.value = {[key]: value}
+        const scope = effectScope()
+        scopes.push(scope)
+        return scope.run(() => useUrlFilters(computed(() => makeDefs([{key, type}]))).filterParams.value)
+    }
+
+    it('drops the end of a range that is not a date or a number, and keeps the other', () => {
+        expect(params('cookedon', 'date-range', 'soon~2025-12-31')).toEqual({cookedonLte: new Date('2025-12-31')})
+        expect(params('cookedon', 'date-range', '2025-01-01~later')).toEqual({cookedonGte: new Date('2025-01-01')})
+        expect(params('rating', 'number-range', 'abc~5')).toEqual({ratingLte: 5})
+        expect(params('rating', 'number-range', '3~abc')).toEqual({ratingGte: 3})
+    })
+
+    it('drops a range without the ~ between its ends', () => {
+        expect(params('rating', 'number-range', '35')).toEqual({})
+    })
+
+    it('keeps tag-select values as text when one of them is not a number', () => {
+        expect(params('keywords', 'tag-select', '7,vegan')).toEqual({keywords: ['7', 'vegan']})
+        expect(params('keywords', 'tag-select', ',')).toEqual({})
+    })
+
+    it.each(['toggle', 'rating-half', 'rating-unrated'] as const)('sends a %s filter as a number, and drops one that is not', (type) => {
+        expect(params('f', type, '3.5')).toEqual({f: 3.5})
+        expect(params('f', type, 'yes')).toEqual({})
+    })
+})
+
+describe('useUrlFilters restore callback and unavailable storage', () => {
+    const KEY = 'url_filters:/search'
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+    let scope: EffectScope
+    const use = (options?: Parameters<typeof useUrlFilters>[1]) =>
+        scope.run(() => useUrlFilters(computed(() => makeDefs([{key: 'onHand', type: 'tristate'}])), options))!
+    const remember = (filters: Record<string, string>, extras: Record<string, string>) =>
+        window.sessionStorage.setItem(KEY, JSON.stringify({filters, extras, ts: Date.now()}))
+
+    beforeEach(() => {
+        window.sessionStorage.clear()
+        mockQuery.value = {}
+        replacedQueries.length = 0
+        ;(mockRoute as any).path = '/search'
+        scope = effectScope()
+    })
+    afterEach(() => {
+        scope.stop()
+        vi.restoreAllMocks()
+    })
+
+    it('tells the owner the remembered values when the page is opened bare again, not on the first load', async () => {
+        remember({}, {ordering: 'name'})
+        const onRestore = vi.fn()
+        use({persistKeys: ['ordering'], onRestore})
+        await settle()
+        expect(onRestore).not.toHaveBeenCalled()
+
+        mockQuery.value = {}
+        await settle()
+
+        expect(onRestore.mock.calls).toEqual([[{ordering: 'name'}]])
+    })
+
+    it('forgetExtras drops the whole entry when there is no filter to keep', async () => {
+        remember({}, {ordering: 'name'})
+        const {forgetExtras} = use({persistKeys: ['ordering']})
+
+        forgetExtras()
+
+        expect(window.sessionStorage.getItem(KEY)).toBeNull()
+    })
+
+    it('still filters and writes the URL when the browser storage refuses every call', async () => {
+        const refuse = () => {
+            throw new Error('denied')
+        }
+        const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(refuse)
+        const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(refuse)
+        const removeItem = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(refuse)
+
+        const {setFilter, filterParams, forgetExtras} = use()
+        setFilter('onHand', '1')
+        await settle()
+
+        expect(getItem).toHaveBeenCalled()
+        expect(setItem).toHaveBeenCalled()
+        expect(filterParams.value).toEqual({onHand: 1})
+        expect(replacedQueries[replacedQueries.length - 1]).toEqual({onHand: '1'})
+        expect(() => forgetExtras()).not.toThrow()
+        setFilter('onHand', undefined)
+        expect(() => forgetExtras()).not.toThrow()
+        expect(removeItem).toHaveBeenCalled()
+    })
+
+    it('neither reads nor writes storage for a route without a path', async () => {
+        ;(mockRoute as any).path = ''
+        const getItem = vi.spyOn(Storage.prototype, 'getItem')
+        const setItem = vi.spyOn(Storage.prototype, 'setItem')
+
+        const {setFilter, forgetExtras} = use()
+        setFilter('onHand', '1')
+        await settle()
+        forgetExtras()
+
+        expect(getItem).not.toHaveBeenCalled()
+        expect(setItem).not.toHaveBeenCalled()
+        expect(replacedQueries[replacedQueries.length - 1]).toEqual({onHand: '1'})
     })
 })

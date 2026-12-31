@@ -10,7 +10,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h, MaybeRefOrGetter, nextTick, ref} from 'vue'
 import {mount, VueWrapper} from '@vue/test-utils'
-import {pagePeek, resetScrollInput, SWIPE_END_DELAY, useScrollChrome} from '@/composables/useScrollChrome'
+import {ignorePageScrolls, pagePeek, resetScrollInput, showPageBars, SWIPE_END_DELAY, useScrollChrome} from '@/composables/useScrollChrome'
 import {CONTENT, FITS, makePageScroller, makeScroller, removeScroller, scrollerHost, scrollTo} from '../scrollContainer'
 
 /** the bar is 100px high: that is how far it has to move to be out of sight */
@@ -530,5 +530,101 @@ describe('useScrollChrome', () => {
         wrapper.unmount()
         await scrollTo(200)
         expect(chrome.hidden.value).toBe(0)
+    })
+
+    // hidden stays 0 after unmount whatever the listener does, so what the listener would read is watched instead
+    it('no longer measures the scroller once its last bar is unmounted', async () => {
+        const element = makeScroller()
+        const {wrapper} = mountChrome('top')
+        const read = vi.fn(() => 1000)
+        Object.defineProperty(element, 'scrollHeight', {configurable: true, get: read})
+        await scrollTo(100)
+        expect(read).toHaveBeenCalled()
+
+        wrapper.unmount()
+        read.mockClear()
+        await scrollTo(200)
+        expect(read).not.toHaveBeenCalled()
+    })
+})
+
+// what the app and the meal plan agenda call for the page as a whole
+describe('showPageBars and ignorePageScrolls', () => {
+    const mounted: VueWrapper[] = []
+    const hosts: HTMLElement[] = []
+    afterEach(() => {
+        mounted.splice(0).forEach(wrapper => wrapper.unmount())
+        hosts.splice(0).forEach(host => host.remove())
+    })
+
+    function mountPageBar() {
+        makePageScroller()
+        const host = document.createElement('div')
+        document.body.appendChild(host)
+        hosts.push(host)
+        let chrome!: ReturnType<typeof useScrollChrome>
+        mounted.push(mount(defineComponent({
+            setup() {
+                const root = ref<HTMLElement | null>(null)
+                chrome = useScrollChrome(root, 'top', true, undefined, TRAVEL)
+                return () => h('span', {ref: root})
+            },
+        }), {attachTo: host}))
+        return chrome
+    }
+
+    it('brings the bars of the page back', async () => {
+        const chrome = mountPageBar()
+        await scrollTo(200)
+        expect(chrome.collapsed.value).toBe(true)
+
+        showPageBars()
+
+        expect(chrome.collapsed.value).toBe(false)
+    })
+
+    it('has the bars of the page stay for a scroll the page makes itself', async () => {
+        const chrome = mountPageBar()
+
+        ignorePageScrolls()
+        await scrollTo(200)
+
+        expect(chrome.collapsed.value).toBe(false)
+    })
+
+    it('leaves the bars of a dialog alone', async () => {
+        makeScroller()
+        const {chrome, wrapper} = mountChrome('top')
+        mounted.push(wrapper)
+
+        ignorePageScrolls()
+        await scrollTo(200)
+        expect(chrome.collapsed.value).toBe(true)
+
+        showPageBars()
+        expect(chrome.collapsed.value).toBe(true)
+    })
+})
+
+describe('notches of the wheel', () => {
+    const wheel = (deltaY: number) => window.dispatchEvent(new WheelEvent('wheel', {deltaY}))
+
+    // three notches make a turn only when they follow each other: after a pause the count starts again
+    it('are counted afresh after a pause of 600ms', async () => {
+        makeScroller()
+        const {chrome, wrapper} = mountChrome('top')
+        await scrollTo(400)
+        stopScrolling()
+        wheel(-100)
+        await scrollTo(380)
+        wheel(-100)
+        await scrollTo(360)
+
+        vi.advanceTimersByTime(600)
+        wheel(-100)
+        await scrollTo(340)
+
+        expect(chrome.collapsed.value).toBe(true)
+        wrapper.unmount()
     })
 })

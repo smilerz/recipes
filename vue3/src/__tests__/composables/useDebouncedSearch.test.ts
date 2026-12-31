@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 
 // Mock @vueuse/router before importing the composable
@@ -7,6 +7,7 @@ vi.mock('@vueuse/router', () => ({
     useRouteQuery: vi.fn(() => ({ value: '' })),
 }))
 
+import { useRouteQuery } from '@vueuse/router'
 import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
 
 // the composable registers onUnmounted, so it runs inside a mounted component, as it does in the app; the hosts are unmounted after each test
@@ -196,5 +197,71 @@ describe('useDebouncedSearch', () => {
             vi.advanceTimersByTime(300)
             expect(debouncedValue.value).toBe('')
         })
+    })
+})
+
+describe('useDebouncedSearch with a route query key', () => {
+    let route: ReturnType<typeof ref<string>>
+    beforeEach(() => {
+        vi.useFakeTimers()
+        route = ref('soup')
+        vi.mocked(useRouteQuery).mockClear()
+        vi.mocked(useRouteQuery).mockReturnValueOnce(route as any)
+    })
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    const search = () => inComponent(() => useDebouncedSearch({routeQueryKey: 'query', debounce: 300, initialValue: 'unused'}))
+
+    it('starts from what the address says under that key', () => {
+        const {inputValue, debouncedValue} = search()
+
+        expect(useRouteQuery).toHaveBeenCalledWith('query', '')
+        expect([inputValue.value, debouncedValue.value]).toEqual(['soup', 'soup'])
+    })
+
+    it('writes what was typed to the address after the delay, not before', async () => {
+        const {inputValue} = search()
+
+        inputValue.value = 'bread'
+        await nextTick()
+        vi.advanceTimersByTime(299)
+        expect(route.value).toBe('soup')
+        vi.advanceTimersByTime(1)
+
+        expect(route.value).toBe('bread')
+    })
+
+    it('takes over an address changed by back or forward at once, dropping what was still to be searched', async () => {
+        const {inputValue, debouncedValue, signal} = search()
+        const running = signal.value
+        inputValue.value = 'half typed'
+        await nextTick()
+
+        route.value = 'stew'
+        await nextTick()
+
+        expect([inputValue.value, debouncedValue.value]).toEqual(['stew', 'stew'])
+        expect(running.aborted).toBe(true)
+        vi.advanceTimersByTime(300)
+        expect([debouncedValue.value, route.value]).toEqual(['stew', 'stew'])
+    })
+
+    it('empties the search when the key leaves the address', async () => {
+        const {inputValue, debouncedValue} = search()
+
+        route.value = undefined
+        await nextTick()
+
+        expect([inputValue.value, debouncedValue.value]).toEqual(['', ''])
+    })
+
+    it('clears the address on reset', () => {
+        const {reset} = search()
+
+        reset()
+
+        expect(route.value).toBe('')
     })
 })

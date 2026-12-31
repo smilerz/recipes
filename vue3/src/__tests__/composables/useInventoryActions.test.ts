@@ -23,7 +23,7 @@ vi.mock('@/openapi', async (importOriginal) => ({
 }))
 
 import {announcePantryAdd, useInventoryActions} from '@/composables/useInventoryActions'
-import {useMessageStore} from '@/stores/MessageStore'
+import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 
 const LOCATIONS = [{id: 1, name: 'Kitchen', household: {id: 1, name: 'Home'}}]
@@ -424,5 +424,134 @@ describe('quickAddToInventory', () => {
 
         expect(ok).toBe(false)
         expect(actions.getDefaultLocation()).not.toBeNull()
+    })
+})
+
+describe('useInventoryActions remaining branches', () => {
+    const t = (k: string) => k
+    const food = {id: 42, name: 'Flour'}
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+    })
+
+    it('sends the expiry of a direct add as UTC midnight of that day', async () => {
+        apiMock.apiInventoryEntryCreate.mockResolvedValue({id: 1})
+
+        await useInventoryActions().addToInventory(food, LOCATIONS[0]!, 2, null, '2027-03-04')
+
+        const entry = apiMock.apiInventoryEntryCreate.mock.calls[0]![0].inventoryEntry
+        expect(entry.expires.toISOString()).toBe('2027-03-04T00:00:00.000Z')
+    })
+
+    it('says so and does not open the manage dialog when the locations cannot be loaded', async () => {
+        const error = new Error('offline')
+        apiMock.apiInventoryLocationList.mockRejectedValue(error)
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+        const dialog = {openManage: vi.fn()}
+
+        expect(await useInventoryActions().manageInventory(food, dialog as any, t)).toBe(false)
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, error]])
+        expect(dialog.openManage).not.toHaveBeenCalled()
+    })
+
+    it('says so and does not open the manage dialog when there are no locations', async () => {
+        apiMock.apiInventoryLocationList.mockResolvedValue({results: []})
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+        const dialog = {openManage: vi.fn()}
+
+        expect(await useInventoryActions().manageInventory(food, dialog as any, t)).toBe(false)
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.CREATE_ERROR, 'NoInventoryLocations']])
+        expect(dialog.openManage).not.toHaveBeenCalled()
+    })
+
+    function confirm(answer: boolean | null, selected: number[] = []) {
+        return {open: vi.fn().mockResolvedValue(answer), setEntries: vi.fn(), selectedEntryIds: ref(selected)} as any
+    }
+
+    it('lists each lot with its amount, unit, location and date', async () => {
+        const createdAt = new Date(2026, 2, 3, 10, 30)
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [
+            {id: 1, amount: 2, unit: {name: 'kg'}, inventoryLocation: {name: 'Cellar'}, createdAt},
+            {id: 2, amount: 0},
+        ]})
+        const dialog = confirm(false)
+
+        await useInventoryActions().removeFromInventory(food, dialog, t)
+
+        expect(apiMock.apiInventoryEntryList).toHaveBeenCalledWith({foodId: 42, pageSize: 100})
+        expect(dialog.setEntries.mock.calls).toEqual([[[
+            {id: 1, text: '2 kg', subtext: `Cellar · ${createdAt.toLocaleString()}`, icon: '$pantry'},
+            {id: 2, text: 'Pantry', subtext: undefined, icon: '$pantry'},
+        ]]])
+    })
+
+    it('shows an empty list when the lots cannot be loaded', async () => {
+        apiMock.apiInventoryEntryList.mockRejectedValue(new Error('offline'))
+        const dialog = confirm(false)
+
+        await useInventoryActions().removeFromInventory(food, dialog, t)
+
+        expect(dialog.setEntries.mock.calls).toEqual([[[]]])
+    })
+
+    it.each([false, null])('removes nothing when the confirm dialog answers %s', async (answer) => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [{id: 1}]})
+
+        expect(await useInventoryActions().removeFromInventory(food, confirm(answer, [1]), t)).toBe(false)
+        expect(apiMock.apiInventoryEntryDestroy).not.toHaveBeenCalled()
+    })
+
+    it('deletes only the selected lots, and reports a delete error when one of them fails', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [{id: 1}, {id: 2}, {id: 3}]})
+        apiMock.apiInventoryEntryDestroy.mockRejectedValueOnce(new Error('boom')).mockResolvedValue({})
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+
+        const removed = await useInventoryActions().removeFromInventory(food, confirm(true, [1, 3]), t)
+
+        expect(removed).toBe(true)
+        expect(apiMock.apiInventoryEntryDestroy.mock.calls).toEqual([[{id: 1}], [{id: 3}]])
+        expect(addError).toHaveBeenCalledTimes(1)
+        expect(addError.mock.calls[0]![0]).toBe(ErrorMessageType.DELETE_ERROR)
+    })
+
+    it('removes nothing when nothing was selected', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [{id: 1}]})
+
+        expect(await useInventoryActions().removeFromInventory(food, confirm(true, []), t)).toBe(false)
+        expect(apiMock.apiInventoryEntryDestroy).not.toHaveBeenCalled()
+    })
+
+    it.each([[1, true], [0, false], [undefined, false]])('a count of %s means in the pantry = %s', async (count, has) => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({count, results: []})
+
+        expect(await useInventoryActions().checkInventoryStatus(42)).toBe(has)
+        expect(apiMock.apiInventoryEntryList).toHaveBeenCalledWith({foodId: 42, pageSize: 1})
+    })
+
+    it('answers not in the pantry when it cannot be asked', async () => {
+        apiMock.apiInventoryEntryList.mockRejectedValue(new Error('offline'))
+
+        await expect(useInventoryActions().checkInventoryStatus(42)).resolves.toBe(false)
+    })
+
+    it('reports an undo that fails, and still tells the page to reload', async () => {
+        apiMock.apiInventoryEntryPartialUpdate.mockResolvedValueOnce({})
+        apiMock.apiShoppingListEntryCreate.mockResolvedValue({id: 5})
+        const store = useMessageStore()
+        const addMessage = vi.spyOn(store, 'addMessage')
+        const addError = vi.spyOn(store, 'addError')
+        const onChange = vi.fn()
+        await useInventoryActions().markOutToList({id: 7, food, amount: 3}, t, onChange)
+        const action = addMessage.mock.calls.at(-1)![4] as unknown as {callback: () => Promise<void>}
+        const error = new Error('boom')
+        apiMock.apiInventoryEntryPartialUpdate.mockRejectedValueOnce(error)
+
+        await action.callback()
+
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.DELETE_ERROR, error]])
+        expect(apiMock.apiShoppingListEntryDestroy).not.toHaveBeenCalled()
+        expect(onChange).toHaveBeenCalledTimes(1)
     })
 })

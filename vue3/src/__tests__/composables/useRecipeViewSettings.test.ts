@@ -5,7 +5,7 @@
  * Code already ships — characterization tests locking in the singleton-
  * state contract (two refs shared across all call sites).
  */
-import {describe, expect, it, beforeEach} from 'vitest'
+import {describe, expect, it, beforeEach, afterEach, vi} from 'vitest'
 import {useRecipeViewSettings} from '@/composables/useRecipeViewSettings'
 
 describe('useRecipeViewSettings', () => {
@@ -36,5 +36,32 @@ describe('useRecipeViewSettings', () => {
         const b = useRecipeViewSettings()
         expect(a.isOpen).toBe(b.isOpen)
         expect(a.isPinned).toBe(b.isPinned)
+    })
+})
+
+describe('useRecipeViewSettings initial state and independence', () => {
+    afterEach(() => vi.resetModules())
+
+    // a fresh copy of the module: the refs above have been written to by then
+    it('starts closed and unpinned', async () => {
+        vi.resetModules()
+        const fresh = await import('@/composables/useRecipeViewSettings')
+        const {isRef} = await import('vue')
+        const {isOpen, isPinned} = fresh.useRecipeViewSettings()
+        expect([isRef(isOpen), isRef(isPinned)]).toEqual([true, true])
+        expect([isOpen.value, isPinned.value]).toEqual([false, false])
+    })
+
+    it('opens and pins independently of each other', () => {
+        const {isOpen, isPinned} = useRecipeViewSettings()
+        isOpen.value = false
+        isPinned.value = false
+
+        isOpen.value = true
+        expect([isOpen.value, isPinned.value]).toEqual([true, false])
+
+        isOpen.value = false
+        isPinned.value = true
+        expect([isOpen.value, isPinned.value]).toEqual([false, true])
     })
 })

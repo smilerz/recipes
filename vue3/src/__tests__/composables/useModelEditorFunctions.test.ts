@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { defineComponent, nextTick, reactive } from 'vue'
 import { mount } from '@vue/test-utils'
@@ -42,6 +42,7 @@ vi.mock('@vueuse/core', async () => {
 })
 
 import { useModelEditorFunctions } from '@/composables/useModelEditorFunctions'
+import { ErrorMessageType, useMessageStore } from '@/stores/MessageStore'
 
 function mountWithComposable() {
     let composableResult: ReturnType<typeof useModelEditorFunctions<Food>>
@@ -397,5 +398,146 @@ describe('useModelEditorFunctions', () => {
             expect(emit).toHaveBeenCalledWith('close')
             expect(composable.editingObjChanged.value).toBe(false)
         })
+    })
+})
+
+describe('useModelEditorFunctions hooks, failures and warnings', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiFoodRetrieve = vi.fn()
+        apiMock.apiFoodUpdate = vi.fn()
+        apiMock.apiFoodCreate = vi.fn()
+        apiMock.apiFoodDestroy = vi.fn()
+        window.onbeforeunload = null
+    })
+    afterEach(() => {
+        window.onbeforeunload = null
+        vi.restoreAllMocks()
+    })
+
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
+    it.each([['update', 'apiFoodUpdate', 1], ['create', 'apiFoodCreate', undefined]] as const)(
+        'waits for onBeforeSave before the %s, and for onAfterSave before it is done', async (_kind, method, id) => {
+            const order: string[] = []
+            let releaseBefore!: () => void
+            let releaseAfter!: () => void
+            apiMock[method].mockImplementation(() => {
+                order.push('api')
+                return Promise.resolve(makeFood({id: 1}))
+            })
+            const {composable} = mountWithComposable()
+            await composable.setupState(id ? makeFood({id}) : null, undefined, {
+                onBeforeSave: () => new Promise<void>(resolve => { order.push('before'); releaseBefore = resolve }),
+                onAfterSave: () => new Promise<void>(resolve => { order.push('after'); releaseAfter = resolve }),
+            })
+            let done = false
+
+            const saving = composable.saveObject().then(() => { done = true })
+            await settle()
+            expect(order).toEqual(['before'])
+            releaseBefore()
+            await settle()
+            expect(order).toEqual(['before', 'api', 'after'])
+            expect(done).toBe(false)
+            releaseAfter()
+            await saving
+
+            expect(done).toBe(true)
+        })
+
+    it.each([['update', 'apiFoodUpdate', 1, ErrorMessageType.UPDATE_ERROR], ['create', 'apiFoodCreate', undefined, ErrorMessageType.CREATE_ERROR]] as const)(
+        'reports a failed %s, keeps the object and does not run onAfterSave', async (_kind, method, id, type) => {
+            const error = new Error('refused')
+            apiMock[method].mockRejectedValue(error)
+            vi.spyOn(console, 'error').mockImplementation(() => {})
+            const onAfterSave = vi.fn()
+            const {composable, emit} = mountWithComposable()
+            await composable.setupState(id ? makeFood({id, name: 'Butter'}) : null, undefined, {onAfterSave})
+            const held = composable.editingObj.value
+            const addError = vi.spyOn(useMessageStore(), 'addError')
+
+            await composable.saveObject()?.catch(() => {})
+
+            expect(addError.mock.calls).toEqual([[type, error]])
+            expect(composable.editingObj.value).toBe(held)
+            expect(composable.loading.value).toBe(false)
+            expect(onAfterSave).not.toHaveBeenCalled()
+            expect(emit.mock.calls.filter(c => c[0] === 'save' || c[0] === 'create')).toEqual([])
+        })
+
+    it('reports a failed delete and keeps the object', async () => {
+        const error = new Error('protected')
+        apiMock.apiFoodDestroy.mockRejectedValue(error)
+        const {composable, emit} = mountWithComposable()
+        await composable.setupState(makeFood({id: 1, name: 'Butter'}), undefined)
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+
+        await composable.deleteObject()?.catch(() => {})
+
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.DELETE_ERROR, error]])
+        expect(composable.editingObj.value.name).toBe('Butter')
+        expect(composable.loading.value).toBe(false)
+        expect(emit.mock.calls.filter(c => c[0] === 'delete')).toEqual([])
+    })
+
+    it('reports a fetch that fails for another reason than a missing id, without filling in a new object', async () => {
+        const {ResponseError} = await import('@/openapi')
+        const error = new (ResponseError as any)({status: 500})
+        apiMock.apiFoodRetrieve.mockRejectedValue(error)
+        const {composable} = mountWithComposable()
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+
+        const result = await composable.setupState(null, '7', {itemDefaults: {name: 'Default'} as Food})
+
+        expect(apiMock.apiFoodRetrieve).toHaveBeenCalledWith({id: 7})
+        expect(result).toBeUndefined()
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, error]])
+        expect(composable.editingObj.value).toEqual({})
+        expect(composable.loading.value).toBe(false)
+    })
+
+    it('refuses to start a new object of a model that cannot be created', () => {
+        let composable!: ReturnType<typeof useModelEditorFunctions<any>>
+        const wrapper = mount(defineComponent({
+            setup() {
+                composable = useModelEditorFunctions<any>('CookLog', vi.fn())
+                return {}
+            },
+            template: '<div/>',
+        }))
+        const newItemFunction = vi.fn()
+
+        expect(() => composable.setupState(null, undefined, {newItemFunction})).toThrow('does not allow object creation')
+        expect(newItemFunction).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    it('asks before the tab is closed only once something was edited, and tells the parent of the change', async () => {
+        const {composable, emit, wrapper} = mountWithComposable()
+        await composable.setupState(makeFood({id: 1, name: 'Butter'}), undefined)
+        await nextTick()
+        const leave = () => {
+            const event = {} as any
+            const answer = (window.onbeforeunload as any)(event)
+            return [answer, event.returnValue]
+        }
+        expect(leave()).toEqual([undefined, undefined])
+        expect(emit.mock.calls.filter(c => c[0] === 'changedState')).toEqual([])
+
+        composable.editingObj.value.name = 'Cream'
+        await nextTick()
+        await nextTick()
+
+        const [answer, returnValue] = leave()
+        expect(answer).toBeTruthy()
+        expect(returnValue).toBeTruthy()
+        expect(emit.mock.calls.filter(c => c[0] === 'changedState')).toEqual([['changedState', true]])
+
+        composable.editorBase.value.onClose()
+        await nextTick()
+        expect(emit.mock.calls.filter(c => c[0] === 'changedState')).toEqual([['changedState', true], ['changedState', false]])
+        wrapper.unmount()
     })
 })
