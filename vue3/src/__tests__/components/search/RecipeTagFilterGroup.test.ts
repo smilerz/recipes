@@ -141,6 +141,9 @@ describe('RecipeTagFilterGroup', () => {
             })
             const selects = wrapper.findAllComponents(ModelSelectStub)
             expect(selects).toHaveLength(4)
+            // row order: with (any), without (any), with (all), without (all)
+            expect(selects.map(s => s.props('modelValue'))).toEqual([[1], [3], [2], [4]])
+            expect(wrapper.get('.v-badge__badge').text()).toBe('4')
         })
 
         it('Row 1 and Row 3 write to different keys', async () => {
@@ -150,6 +153,8 @@ describe('RecipeTagFilterGroup', () => {
             expect(selects.length).toBe(4)
             await selects[0].vm.$emit('update:modelValue', [7, 8])
             expect(setFilter).toHaveBeenCalledWith('keywords', [7, 8])
+            await selects[2].vm.$emit('update:modelValue', [11])
+            expect(setFilter).toHaveBeenLastCalledWith('keywordsAnd', [11])
         })
     })
 
@@ -208,6 +213,39 @@ describe('RecipeTagFilterGroup', () => {
             const {wrapper} = mountWidget({keywords: '1,2', keywordsOrNot: '3'})
             const badge = wrapper.find('.v-badge')
             expect(badge.text()).toContain('3')
+            expect(wrapper.get('.v-badge__badge').text()).toBe('3')
         })
     })
+})
+
+describe('RecipeTagFilterGroup rows in both layouts', () => {
+    for (const compact of [false, true]) {
+        const layout = compact ? 'compact' : 'wide'
+
+        it(`writes each of the four rows to its own key and clears an emptied one (${layout})`, async () => {
+            const {wrapper, state} = mountWidget({keywords: '1', keywordsAnd: '2', keywordsOrNot: '3', keywordsAndNot: '4'}, {compact})
+            const selects = wrapper.findAllComponents(ModelSelectStub)
+
+            for (const [i, id] of [[0, 11], [1, 12], [2, 13], [3, 14]]) selects[i].vm.$emit('update:modelValue', [id])
+            await nextTick()
+            expect(state.value).toEqual({keywords: '11', keywordsOrNot: '12', keywordsAnd: '13', keywordsAndNot: '14'})
+
+            selects[2].vm.$emit('update:modelValue', [])
+            selects[3].vm.$emit('update:modelValue', null)
+            await nextTick()
+            expect(state.value).toEqual({keywords: '11', keywordsOrNot: '12'})
+            wrapper.unmount()
+        })
+
+        it(`moves both without-keys when the second row switches to all, and keeps what the rows show (${layout})`, async () => {
+            const {wrapper, state} = mountWidget({keywords: '9', keywordsOrNot: '3', keywordsAndNot: '4'}, {compact})
+
+            await wrapper.findAll('.v-btn-toggle')[1].findAll('.v-btn')[1].trigger('click')
+
+            expect(state.value).toEqual({keywords: '9', keywordsAndNot: '3', keywordsOrNot: '4'})
+            const selects = wrapper.findAllComponents(ModelSelectStub)
+            expect([selects[1].props('modelValue'), selects[3].props('modelValue')]).toEqual([[3], [4]])
+            wrapper.unmount()
+        })
+    }
 })

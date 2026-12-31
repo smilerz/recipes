@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { computed, ref } from 'vue'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { computed, nextTick, ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 
 vi.mock('vue-i18n', () => ({
@@ -179,6 +179,8 @@ describe('useModelListTree', () => {
 
             const found = tree.updateCachedChild(10, 'shopping', true)
             expect(found).toBe(true)
+            const flat = tree.buildFlatList([makeItem(1, 'A', 2)])
+            expect(flat.map((n: any) => [n.id, n.shopping])).toEqual([[1, undefined], [10, true]])
         })
 
         it('returns false when item not in cache', () => {
@@ -217,5 +219,95 @@ describe('useModelListTree', () => {
             const flat = tree.buildFlatList([makeItem(1, 'A', 2)])
             expect(flat).toHaveLength(1) // no expanded children
         })
+    })
+})
+
+describe('useModelListTree failures, paging and mode changes', () => {
+    const fetchChildren = vi.fn()
+    const enabled = ref(true)
+    const model = computed(() => ({isTree: true, listSettings: {treeEnabled: true}}))
+    const makeTree = () => useModelListTree(model as any, fetchChildren, enabled as any)
+    const root = () => [makeItem(1, 'A', 2)]
+    const ids = (tree: any) => tree.buildFlatList(root()).map((n: any) => n.id)
+    let addError: any
+
+    beforeEach(async () => {
+        setActivePinia(createPinia())
+        fetchChildren.mockReset()
+        enabled.value = true
+        const {useMessageStore} = await import('@/stores/MessageStore')
+        addError = vi.spyOn(useMessageStore(), 'addError').mockImplementation(() => {})
+    })
+    afterEach(() => vi.restoreAllMocks())
+
+    it('fetches again on the next tap after a failed expand, and expands then', async () => {
+        const error = new Error('network')
+        fetchChildren.mockRejectedValueOnce(error).mockResolvedValueOnce({results: [makeItem(10, 'Child')], hasMore: false})
+        const tree = makeTree()
+
+        await tree.toggleExpand(1)
+        expect(tree.expandedIds.value.size).toBe(0)
+        expect(tree.loadingIds.value.size).toBe(0)
+        expect(addError.mock.calls).toEqual([['FETCH_ERROR', error]])
+        await tree.toggleExpand(1)
+
+        expect(fetchChildren.mock.calls).toEqual([[1, 1], [1, 1]])
+        expect(ids(tree)).toEqual([1, 10])
+    })
+
+    it('asks for the second and third page in turn and keeps the earlier ones', async () => {
+        fetchChildren
+            .mockResolvedValueOnce({results: [makeItem(10, 'a')], hasMore: true})
+            .mockResolvedValueOnce({results: [makeItem(11, 'b')], hasMore: true})
+            .mockResolvedValueOnce({results: [makeItem(12, 'c')], hasMore: false})
+        const tree = makeTree()
+
+        await tree.toggleExpand(1)
+        await tree.loadMoreChildren(1)
+        await tree.loadMoreChildren(1)
+
+        expect(fetchChildren.mock.calls).toEqual([[1, 1], [1, 2], [1, 3]])
+        expect(ids(tree)).toEqual([1, 10, 11, 12])
+    })
+
+    it('keeps the loaded children and the Load More row when the next page fails, and can retry it', async () => {
+        const error = new Error('network')
+        fetchChildren
+            .mockResolvedValueOnce({results: [makeItem(10, 'a')], hasMore: true})
+            .mockRejectedValueOnce(error)
+            .mockResolvedValueOnce({results: [makeItem(11, 'b')], hasMore: false})
+        const tree = makeTree()
+        await tree.toggleExpand(1)
+
+        await tree.loadMoreChildren(1)
+        expect(ids(tree)).toEqual([1, 10, -1])
+        expect(tree.loadingIds.value.size).toBe(0)
+        expect(addError.mock.calls).toEqual([['FETCH_ERROR', error]])
+        await tree.loadMoreChildren(1)
+
+        expect(fetchChildren.mock.calls.at(-1)).toEqual([1, 2])
+        expect(ids(tree)).toEqual([1, 10, 11])
+    })
+
+    it('asks only for roots while the tree is on', () => {
+        const tree = makeTree()
+        expect(tree.getTreeLoadParams()).toEqual({root: 0})
+        enabled.value = false
+        expect(tree.getTreeLoadParams()).toEqual({})
+    })
+
+    it('forgets what was expanded and loaded when the tree is switched off', async () => {
+        fetchChildren.mockResolvedValue({results: [makeItem(10, 'a')], hasMore: false})
+        const tree = makeTree()
+        await tree.toggleExpand(1)
+
+        enabled.value = false
+        await nextTick()
+        enabled.value = true
+        await nextTick()
+
+        expect(ids(tree)).toEqual([1])
+        await tree.toggleExpand(1)
+        expect(fetchChildren).toHaveBeenCalledTimes(2)
     })
 })

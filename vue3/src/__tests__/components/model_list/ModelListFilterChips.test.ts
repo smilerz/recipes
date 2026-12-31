@@ -66,6 +66,7 @@ describe('ModelListFilterChips', () => {
             const chip = wrapper.find('.v-chip')
             expect(chip.exists()).toBe(true)
             expect(chip.text()).toMatch(/Rating.*3.*5/)
+            expect(chip.text()).toBe('Rating: 3 → 5')
         })
 
         it('renders a chip for a text filter as "Label: value"', () => {
@@ -197,5 +198,87 @@ describe('ModelListFilterChips reset', () => {
     it('has Reset even when nothing is filtered but the search or the sort was changed', () => {
         const w = mountChips(defs, {}, {showReset: true})
         expect(w.find('[data-test="chips-reset"]').exists()).toBe(true)
+    })
+})
+
+describe('ModelListFilterChips chips', () => {
+    const rating: FilterDef = {key: 'rating', labelKey: 'Rating', type: 'number-range'}
+    const cookedon: FilterDef = {key: 'cookedon', labelKey: 'CookedOn', type: 'date-range'}
+
+    it('writes a range with one or two bounds', () => {
+        const label = (def: FilterDef, value: string) => {
+            const w = mountChips([def], {[def.key]: value})
+            const text = w.findAll('.v-chip')[0].text()
+            w.unmount()
+            return text
+        }
+
+        expect(label(rating, '3~5')).toBe('Rating: 3 → 5')
+        expect(label(rating, '3~')).toBe('Rating: ≥ 3')
+        expect(label(rating, '~5')).toBe('Rating: ≤ 5')
+        expect(label(cookedon, '2025-01-02~2025-03-04')).toBe('Cooked on: 2025-01-02 → 2025-03-04')
+    })
+
+    it('removes only its own filter from the close button', async () => {
+        const clearFilter = vi.fn()
+        const setFilter = vi.fn()
+        const w = mountChips([rating, cookedon], {rating: '3~5', cookedon: '2025-01-02~'}, {clearFilter, setFilter})
+
+        await w.findAll('.v-chip')[1].get('.v-chip__close').trigger('click')
+
+        expect(clearFilter.mock.calls).toEqual([['cookedon']])
+        expect(setFilter).not.toHaveBeenCalled()
+        expect(w.emitted('open-filters')).toBeUndefined()
+        w.unmount()
+    })
+
+    it('flips a tristate on click, in both directions', async () => {
+        const def: FilterDef = {key: 'onhand', labelKey: 'OnHand', type: 'tristate'}
+        for (const [value, flipped] of [['1', '0'], ['0', '1']]) {
+            const setFilter = vi.fn()
+            const w = mountChips([def], {onhand: value}, {setFilter})
+
+            await w.findAll('.v-chip')[0].trigger('click')
+
+            expect(setFilter.mock.calls).toEqual([['onhand', flipped]])
+            expect(w.emitted('open-filters')).toBeUndefined()
+            w.unmount()
+        }
+    })
+
+    it('opens the filter panel on a click on a range', async () => {
+        const setFilter = vi.fn()
+        const w = mountChips([rating], {rating: '3~5'}, {setFilter})
+
+        await w.findAll('.v-chip')[0].trigger('click')
+
+        expect(w.emitted('open-filters')).toHaveLength(1)
+        expect(setFilter).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('names a model other than User through retrieve()', async () => {
+        retrieveSpy.mockReset()
+        listSpy.mockReset()
+        retrieveSpy.mockResolvedValue({id: 7, name: 'Dairy'})
+        const w = mountChips([{key: 'category', labelKey: 'Category', type: 'model-select', modelName: 'SupermarketCategory' as any}], {category: '7'})
+        await flushPromises()
+
+        expect(retrieveSpy.mock.calls).toEqual([[7]])
+        expect(listSpy).not.toHaveBeenCalled()
+        expect(w.findAll('.v-chip')[0].text()).toBe('Category: Dairy')
+        w.unmount()
+    })
+
+    it('clears all filters once from Clear All', async () => {
+        const clearAllFilters = vi.fn()
+        const clearFilter = vi.fn()
+        const w = mountChips([rating], {rating: '3~5'}, {clearAllFilters, clearFilter})
+
+        await w.findAll('.v-chip').find(c => c.text() === 'Clear All')!.trigger('click')
+
+        expect(clearAllFilters).toHaveBeenCalledTimes(1)
+        expect(clearFilter).not.toHaveBeenCalled()
+        w.unmount()
     })
 })

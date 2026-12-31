@@ -74,3 +74,20 @@ describe('ModelListToolbar — mobile touch targets', () => {
         expect(iconButtons.length).toBeGreaterThan(0)
     })
 })
+
+// size classes say nothing about whether the large buttons do anything
+describe('ModelListToolbar — the large mobile buttons work', () => {
+    it('has Filters, Select, sort and Settings, and each plain button reports once', async () => {
+        mobileRef.value = true
+        const wrapper = mountToolbar()
+        const buttons = wrapper.findAll('.model-list-toolbar-carousel .v-btn')
+
+        expect(buttons.map(b => b.text().replace(/\d+$/, ''))).toEqual(['Filters', 'Select', 'Name', 'Settings'])
+        for (const i of [0, 1, 3]) await buttons[i].trigger('click')
+
+        expect(wrapper.emitted('open-filters')).toHaveLength(1)
+        expect(wrapper.emitted('toggle-select')).toHaveLength(1)
+        expect(wrapper.emitted('open-settings')).toHaveLength(1)
+        wrapper.unmount()
+    })
+})

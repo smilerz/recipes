@@ -6,7 +6,7 @@
  * (toggle via handler, toggle via optimistic-update + rollback, route
  * navigation, plain handler, fallback onAction). Labeled regression coverage.
  */
-import {describe, it, expect, vi, beforeEach} from 'vitest'
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {computed, ref} from 'vue'
 import {createPinia, setActivePinia} from 'pinia'
 
@@ -230,5 +230,109 @@ describe('useModelListActions', () => {
             expect(gmUpdate).not.toHaveBeenCalled()
             expect(routerPush).not.toHaveBeenCalled()
         })
+    })
+})
+
+describe('useModelListActions outcomes', () => {
+    let messages: any
+    let success: any
+    let failure: any
+
+    beforeEach(async () => {
+        setActivePinia(createPinia())
+        routerPush.mockReset()
+        messages = await import('@/stores/MessageStore')
+        const store = messages.useMessageStore()
+        success = vi.spyOn(store, 'addPreparedMessage').mockImplementation(() => {})
+        failure = vi.spyOn(store, 'addError').mockImplementation(() => {})
+    })
+    afterEach(() => vi.restoreAllMocks())
+
+    const toggle = {key: 't', labelKey: 'T', isToggle: true, toggleField: 'onhand'} as ActionDef
+
+    it('follows the model when its action defs change', () => {
+        const model = ref({actionDefs: [toggle]} as any)
+        const h = useModelListActions(computed(() => model.value), ref({} as any), ref('food'))
+        expect(h.actionDefs.value.map(a => a.key)).toEqual(['t'])
+        model.value = {actionDefs: [{key: 'other'}]}
+        expect(h.actionDefs.value.map(a => a.key)).toEqual(['other'])
+        model.value = undefined
+        expect(h.actionDefs.value).toEqual([])
+    })
+
+    it('reports success once after a saved toggle', async () => {
+        const {executeAction} = setup([toggle])
+        await executeAction('t', {id: 1, onhand: false} as any)
+        expect(success.mock.calls).toEqual([[messages.PreparedMessage.UPDATE_SUCCESS]])
+    })
+
+    it('reports success when a toggle handler changed the field', async () => {
+        const def = {...toggle, handler: async (item: ModelItem) => { item.onhand = true }}
+        const {executeAction, gmPartialUpdate} = setup([def])
+        await executeAction('t', {id: 1, onhand: false} as any)
+        expect(success.mock.calls).toEqual([[messages.PreparedMessage.UPDATE_SUCCESS]])
+        expect(gmPartialUpdate).not.toHaveBeenCalled()
+    })
+
+    it('tells the list about the flip and again about the rollback', async () => {
+        const seen: boolean[] = []
+        const {executeAction, gmPartialUpdate} = setup([toggle], {onToggleComplete: (item) => { seen.push(item.onhand) }})
+        const error = new Error('rejected')
+        gmPartialUpdate.mockRejectedValueOnce(error)
+
+        await executeAction('t', {id: 1, onhand: false} as any)
+
+        expect(seen).toEqual([true, false])
+        expect(failure.mock.calls).toEqual([[messages.ErrorMessageType.UPDATE_ERROR, error]])
+        expect(success).not.toHaveBeenCalled()
+    })
+
+    it('reports success after a plain handler, and only the error when it fails, without reloading', async () => {
+        const onReload = vi.fn()
+        const error = new Error('boom')
+        const handler = vi.fn().mockImplementationOnce(async (item: ModelItem) => { item.done = true }).mockRejectedValueOnce(error)
+        const {executeAction} = setup([{key: 'run', labelKey: 'R', handler, reloadAfterAction: true} as any], {onReload})
+
+        await executeAction('run', {id: 1} as any)
+        expect(success.mock.calls).toEqual([[messages.PreparedMessage.UPDATE_SUCCESS]])
+        expect(failure).not.toHaveBeenCalled()
+        expect(onReload).toHaveBeenCalledTimes(1)
+
+        await executeAction('run', {id: 1} as any)
+        expect(success).toHaveBeenCalledTimes(1)
+        expect(failure.mock.calls).toEqual([[messages.ErrorMessageType.UPDATE_ERROR, error]])
+        expect(onReload).toHaveBeenCalledTimes(1)
+    })
+
+    it('navigates rather than running the handler or onAction of an action that has a route', async () => {
+        const handler = vi.fn()
+        const onAction = vi.fn()
+        const {executeAction} = setup([{key: 'go', labelKey: 'G', routeName: 'SomePage', handler} as any], {onAction})
+
+        await executeAction('go', {id: 1} as any)
+
+        expect(routerPush).toHaveBeenCalledTimes(1)
+        expect(handler).not.toHaveBeenCalled()
+        expect(onAction).not.toHaveBeenCalled()
+    })
+
+    it('hands the page\'s dialog context and the generic model to toggle and plain handlers', async () => {
+        const context = {t: (k: string) => k, extraDialogs: {}} as any
+        const genericModel = {name: 'gm'} as any
+        const toggleHandler = vi.fn(async () => {})
+        const plainHandler = vi.fn(async () => {})
+        const actions = [{...toggle, handler: toggleHandler}, {key: 'run', labelKey: 'R', handler: plainHandler}]
+        const {executeAction} = useModelListActions(
+            computed(() => ({actionDefs: actions} as any)), ref(genericModel), ref('food'),
+            undefined, undefined, undefined, ref(context),
+        )
+        const item = {id: 1, onhand: false} as any
+
+        await executeAction('t', item)
+        await executeAction('run', item)
+
+        for (const handler of [toggleHandler, plainHandler]) {
+            expect(handler.mock.calls).toEqual([[item, genericModel, context]])
+        }
     })
 })
