@@ -55,6 +55,8 @@ describe('VClosableCardTitle', () => {
         it('puts the title in a bar pinned to the top, still with its close button', () => {
             const w = mountTitle({scrollAware: true})
             expect(w.get('.chrome-bar--top .v-card-title').text()).toContain('Edit food')
+            // nothing beside it either: an empty wrapper would leave blank space under the title
+            expect(w.get('.chrome-bar--top .v-card-title').element.parentElement!.children).toHaveLength(1)
             expect(w.find('.chrome-bar--top button').exists()).toBe(true)
             // without a toolbar the title is all the bar holds
             expect(w.get('.chrome-bar--top').text()).toBe('Edit food')
