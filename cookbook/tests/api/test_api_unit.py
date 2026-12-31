@@ -404,3 +404,14 @@ def test_merge_into_moves_the_unit_of_a_lot_to_the_target_unit(space_1):
         Unit.objects.get(id=source.id).merge_into(Unit.objects.get(id=target.id))
 
         assert InventoryEntry.objects.get(id=lot.id).unit_id == target.id
+
+
+def test_random_false_does_not_randomise_a_limited_list(u1_s1, space_1):
+    with scopes_disabled():
+        for name in ['unit f', 'unit b', 'unit e', 'unit a', 'unit d', 'unit c']:
+            UnitFactory(name=name, space=space_1)
+
+    for _ in range(6):
+        r = u1_s1.get(f'{reverse(LIST_URL)}?random=false&limit=6')
+        names = [u['name'] for u in json.loads(r.content)['results']]
+        assert names == sorted(names)

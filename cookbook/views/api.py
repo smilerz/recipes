@@ -200,7 +200,7 @@ class StandardFilterModelViewSet(viewsets.ModelViewSet):
                 raise ParseError(_('Parameter updated_at incorrectly formatted'))
 
         limit = self.request.query_params.get('limit', None)
-        random = self.request.query_params.get('random', False)
+        random = str2bool(self.request.query_params.get('random', False))
         if limit is not None:
             try:
                 limit = int(limit)
@@ -364,7 +364,7 @@ class FuzzyFilterMixin(viewsets.ModelViewSet, ExtendedRecipeMixin):
                 raise ParseError(_('Parameter updated_at incorrectly formatted'))
 
         limit = self.request.query_params.get('limit', None)
-        random = self.request.query_params.get('random', False)
+        random = str2bool(self.request.query_params.get('random', False))
         if random:
             self.queryset = self.queryset.order_by("?")
         if limit is not None:
@@ -683,7 +683,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         obj = self.relation_target(pk)
         if obj:
-            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_PROTECTING_{obj.__class__.__name__}_{obj.pk}'
+            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_{request.user.pk}_PROTECTING_{obj.__class__.__name__}_{obj.pk}'  # per user: what is listed depends on what the user may see
             cache = self.request.query_params.get('cache', "true") == "true"
             if caches['default'].has_key(CACHE_KEY) and cache:
                 return caches['default'].get(CACHE_KEY)
@@ -707,7 +707,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         obj = self.relation_target(pk)
         if obj:
-            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_CASCADING_{obj.__class__.__name__}_{obj.pk}'
+            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_{request.user.pk}_CASCADING_{obj.__class__.__name__}_{obj.pk}'  # per user: what is listed depends on what the user may see
             cache = self.request.query_params.get('cache', "true") == "true"
             if caches['default'].has_key(CACHE_KEY) and cache:
                 return caches['default'].get(CACHE_KEY)
@@ -731,7 +731,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         obj = self.relation_target(pk)
         if obj:
-            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_NULLING_{obj.__class__.__name__}_{obj.pk}'
+            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_{request.user.pk}_NULLING_{obj.__class__.__name__}_{obj.pk}'  # per user: what is listed depends on what the user may see
             cache = self.request.query_params.get('cache', "true") == "true"
             if caches['default'].has_key(CACHE_KEY) and cache:
                 return caches['default'].get(CACHE_KEY)
@@ -2070,7 +2070,8 @@ class RecipeBookViewSet(FuzzyFilterMixin, DeleteRelationMixing):
         order_field = self.request.GET.get('order_field')
         order_direction = self.request.GET.get('order_direction')
 
-        if not order_field or order_field.lower() not in ALLOWED_ORDER_FIELDS:
+        order_field = order_field.lower() if order_field else order_field
+        if not order_field or order_field not in ALLOWED_ORDER_FIELDS:
             order_field = 'order'
 
         primary_ordering = f"{'-' if order_direction == 'desc' else ''}{order_field}"
@@ -2274,8 +2275,10 @@ class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
             shared = serializer.get_initial().get('shared', None)
             shared_pks = list()
             if shared is not None:
-                for i in range(len(shared)):
-                    shared_pks.append(shared[i]['id'])
+                for entry in shared:
+                    if not isinstance(entry, dict) or 'id' not in entry:
+                        return Response({'error': True, 'msg': _('Every shared user needs an id.')}, status=status.HTTP_400_BAD_REQUEST)
+                    shared_pks.append(entry['id'])
                 shared_pks = users_in_space(request.space, shared_pks)
 
             meal_type = MealType.objects.filter(id=serializer.validated_data['meal_type_id'], space=request.space).first()
@@ -2287,6 +2290,8 @@ class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
             # and lost a day (2 days = 1 day 23 hours -> 2 plans instead of 3)
             utc = datetime.timezone.utc
             days = min((end_date.astimezone(utc) - start_date.astimezone(utc)).days + 1, 14)
+            if days < 1:
+                return Response({'error': True, 'msg': _('The end date is before the start date.')}, status=status.HTTP_400_BAD_REQUEST)
 
             recipes = Recipe.objects.filter(space=request.space, internal=True).filter(visible_recipes_q(request.user)).distinct()
 
@@ -2300,7 +2305,7 @@ class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
             recipes = recipes.values('id', 'name').distinct()
             meal_plans = list()
 
-            if len(recipes) == 0:
+            if not recipes.exists():
                 return Response(
                     {'error': True, 'msg': _('No recipes found.')},
                     status=status.HTTP_400_BAD_REQUEST
@@ -2326,10 +2331,11 @@ class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
                 m = MealPlan(**args)
                 meal_plans.append(m)
 
-            MealPlan.objects.bulk_create(meal_plans)
+            with transaction.atomic():
+                MealPlan.objects.bulk_create(meal_plans)
 
-            for m in meal_plans:
-                m.shared.set(shared_pks)
+                for m in meal_plans:
+                    m.shared.set(shared_pks)
 
             return Response(serializer.data)
 
@@ -2531,10 +2537,12 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
         # the step names and ingredient lines of a private recipe are for those who may see it
         return self.queryset.filter(pk=pk, space=self.request.space).filter(visible_recipes_q(self.request.user)).first()
 
-    @staticmethod
-    def protected_of(collector, obj):
+    def protected_of(self, collector, obj):
         using_steps = [o for o in collector.protected if isinstance(o, Step)]
         parents = list(Recipe.objects.filter(steps__in=using_steps).distinct().order_by('name'))
+        # a recipe the user may not see (someone's private one) still blocks the delete, but is not named
+        # each hidden one gets its own negative id, so a list of them has distinct keys and no id of a real recipe
+        parents = [p if can_view_recipe(self.request.user, p) else Recipe(pk=-(n + 1), name='A recipe you cannot see') for n, p in enumerate(parents)]
         orphaned = [step for step in using_steps if not step.recipe_set.exists()]
         others = [o for o in collector.protected if not isinstance(o, Step)]
         return parents + orphaned + others + list(Food.objects.filter(recipe=obj, space=obj.space).order_by('name'))
@@ -4344,8 +4352,9 @@ class ServerSettingsViewSet(viewsets.GenericViewSet):
         s['privacy_url'] = settings.PRIVACY_URL
         s['imprint_url'] = settings.IMPRINT_URL
         s['hosted'] = settings.HOSTED
-        s['debug'] = settings.DEBUG
-        s['version'] = TANDOOR_VERSION
+        # what only a signed-in user needs: an anonymous visitor (the share page) is not told the debug flag or the version
+        s['debug'] = settings.DEBUG if request.user.is_authenticated else False
+        s['version'] = TANDOOR_VERSION if request.user.is_authenticated else ''
         s['unauthenticated_theme_from_space'] = settings.UNAUTHENTICATED_THEME_FROM_SPACE
         s['force_theme_from_space'] = settings.FORCE_THEME_FROM_SPACE
 
@@ -4441,6 +4450,8 @@ def get_external_file_link(request, pk):
             raise PermissionDenied()
 
     if not recipe.link:
+        if recipe.storage is None:
+            return JsonResponse({'msg': _('This recipe has no storage to link to.')}, status=400)
         recipe.link = get_recipe_provider(recipe).get_share_link(recipe)
         recipe.save()
 

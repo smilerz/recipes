@@ -2384,3 +2384,28 @@ def test_patch_with_a_null_list_field_is_a_400_never_a_500(field, u1_s1, space_1
     r = u1_s1.patch(reverse('api:food-detail', args=[food.id]), {field: None}, content_type='application/json')
 
     assert r.status_code < 500
+
+
+def test_batch_moving_a_food_and_its_own_child_under_a_new_parent_keeps_the_tree_whole(u1_s1, space_1):
+    with scopes_disabled():
+        ancestor = Food.add_root(name='batch ancestor', space=space_1)
+        child = ancestor.add_child(name='batch child', space=space_1)
+        grandchild = child.add_child(name='batch grandchild', space=space_1)
+        new_parent = Food.add_root(name='batch new parent', space=space_1)
+
+    r = u1_s1.put(
+        reverse('api:food-batch-update'),
+        {'foods': [ancestor.id, child.id], 'parent_set': new_parent.id},
+        content_type='application/json',
+    )
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        new_parent.refresh_from_db()
+        ancestor.refresh_from_db()
+        child.refresh_from_db()
+        grandchild.refresh_from_db()
+        assert Food.find_problems() == ([], [], [], [], [])
+        assert grandchild.path.startswith(child.path)
+        assert ancestor.get_parent().id == new_parent.id
+        assert child.get_parent().id == new_parent.id
