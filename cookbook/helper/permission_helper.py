@@ -411,22 +411,25 @@ class CustomRecipePermission(permissions.BasePermission):
 
     def has_object_permission(self, request, view, obj):
         share = request.query_params.get('share', None)
+        space = request.space
+        if space is None and request.user.is_authenticated:  # a request with a share link runs without a space: a member is still a member
+            space = getattr(request.user.userspace_set.filter(active=True).select_related('space').first(), 'space', None)
         if share and request.method in SAFE_METHODS:  # a share link opens a recipe for reading, never for changing it
             if share_link_valid(obj, share):
                 return True
             # Invalid share link - check if user has normal access
             # If not, raise 404 to avoid leaking recipe existence
-            if obj.space != request.space:
+            if obj.space != space:
                 raise Http404()
             # User is in same space, fall through to normal permission check
         if obj.private:
             if obj.created_by == request.user:
-                return obj.space == request.space
+                return obj.space == space
             # someone it is shared with may read and edit it, deleting it is up to its owner
-            return request.user in obj.shared.all() and request.method != 'DELETE' and obj.space == request.space
+            return request.user in obj.shared.all() and request.method != 'DELETE' and obj.space == space
         else:
             return ((has_group_permission(request.user, ['guest']) and request.method in SAFE_METHODS)
-                    or has_group_permission(request.user, ['user'])) and obj.space == request.space
+                    or has_group_permission(request.user, ['user'])) and obj.space == space
 
 
 class CustomAiProviderPermission(permissions.BasePermission):
