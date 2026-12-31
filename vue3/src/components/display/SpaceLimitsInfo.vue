@@ -45,7 +45,7 @@ import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import AiCreditsCards from "@/components/display/AiCreditsCards.vue";
 
 const props = defineProps({
-    space: {type: {} as PropType<Space>, required: true},
+    space: {type: Object as PropType<Space>, required: true},
 })
 
 </script>

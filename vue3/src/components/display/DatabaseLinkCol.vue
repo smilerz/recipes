@@ -9,17 +9,14 @@
 
 <script setup lang="ts">
 
-import {computed, onBeforeMount, PropType, ref, watch} from "vue";
-import {useI18n} from "vue-i18n";
+import {computed, PropType} from "vue";
 import type { RouteLocationRaw } from 'vue-router';
-
-const {t} = useI18n()
 
 const props = defineProps({
     prependIcon: {type: String, default: ''},
     title: {type: String, default: ''},
     subtitle: {type: String, default: ''},
-    to: {type: {} as PropType<RouteLocationRaw>  },
+    to: {type: Object as PropType<RouteLocationRaw>  },
     href: {type: String, default: ''},
     cols: {type: Number, default: 12 },
     md: {type: Number, default: 6 },

@@ -5,7 +5,7 @@ import type {ActionConfirmDialogInstance, FoodRef, TranslateFunc} from '@/compos
 import {ApiApi, type Food, type InventoryEntry, type InventoryLocation, type Unit} from '@/openapi'
 import {ErrorMessageType, MessageType, useMessageStore} from '@/stores/MessageStore'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
-import {expiryDateLabel, isoDateToApiDate} from '@/utils/pantry_utils'
+import {amountWithUnit, expiryDateLabel, isoDateToApiDate} from '@/utils/pantry_utils'
 
 const api = new ApiApi()
 
@@ -161,10 +161,7 @@ export function useInventoryActions() {
             const result = await api.apiInventoryEntryList({foodId: food.id, pageSize: 100})
             const invEntries = result.results ?? []
             const entries: ActionConfirmEntry[] = invEntries.map((e: InventoryEntry) => {
-                const parts: string[] = []
-                if (e.amount) parts.push(String(e.amount))
-                if (e.unit?.name) parts.push(e.unit.name)
-                const text = parts.length > 0 ? parts.join(' ') : t('Pantry')
+                const text = amountWithUnit(e) || t('Pantry')
                 const subtextParts: string[] = []
                 if (e.inventoryLocation?.name) subtextParts.push(e.inventoryLocation.name)
                 if (e.createdAt) subtextParts.push(new Date(e.createdAt).toLocaleString())

@@ -10,8 +10,8 @@
 
 <script setup lang="ts">
 
-import {EditorSupportedModels, GenericModel, getGenericModelFromStringOrDefault} from "@/types/Models.ts";
-import {onBeforeMount, PropType, shallowRef, watch} from "vue";
+import {EditorSupportedModels, getGenericModelFromStringOrDefault} from "@/types/Models.ts";
+import {computed, PropType} from "vue";
 import {useI18n} from "vue-i18n";
 
 const {t} = useI18n()
@@ -27,20 +27,7 @@ const props = defineProps({
     },
 })
 
-const genericModel = shallowRef({} as GenericModel)
-
-watch(() => props.model, (newValue, oldValue) => {
-    if (newValue != oldValue) {
-        genericModel.value = getGenericModelFromStringOrDefault(props.model, t)
-    }
-})
-
-/**
- * select model class before mount because template renders before onMounted is called
- */
-onBeforeMount(() => {
-    genericModel.value = getGenericModelFromStringOrDefault(props.model, t)
-})
+const genericModel = computed(() => getGenericModelFromStringOrDefault(props.model, t))
 
 </script>
 

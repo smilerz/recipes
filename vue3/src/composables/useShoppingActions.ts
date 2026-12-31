@@ -2,6 +2,7 @@ import {unref} from 'vue'
 import type {ActionConfirmEntry} from '@/components/dialogs/ActionConfirmDialog.vue'
 import type {ActionConfirmDialogInstance, FoodRef, TranslateFunc} from '@/composables/modellist/types'
 import {ApiApi, type FoodShopping, type Unit} from '@/openapi'
+import {amountWithUnit} from '@/utils/pantry_utils'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 
 const api = new ApiApi()
@@ -43,10 +44,7 @@ export function useShoppingActions() {
             // API default returns unchecked + recently-checked; only show unchecked for removal
             const foodEntries = (result.results ?? []).filter(e => !e.checked)
             const entries: ActionConfirmEntry[] = foodEntries.map((e: any) => {
-                const parts: string[] = []
-                if (e.amount) parts.push(String(e.amount))
-                if (e.unit?.name) parts.push(e.unit.name)
-                const text = parts.length > 0 ? parts.join(' ') : t('Shopping')
+                const text = amountWithUnit(e) || t('Shopping')
                 const subtextParts: string[] = []
                 const recipeName = e.listRecipeData?.recipeData?.name
                 if (recipeName) subtextParts.push(recipeName)

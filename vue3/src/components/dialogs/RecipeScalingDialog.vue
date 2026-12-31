@@ -23,7 +23,7 @@ import NumberScalerDialog from "@/components/inputs/NumberScalerDialog.vue";
 const emit = defineEmits(['change', 'confirm'])
 
 const props = defineProps({
-    recipe: {type: {} as PropType<Recipe>, required: true},
+    recipe: {type: Object as PropType<Recipe>, required: true},
     number: {type: Number, default: 0},
     title: {type: String, default: ''},
     text: {type: String, default: ''},

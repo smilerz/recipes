@@ -76,7 +76,7 @@ const overviewPanel = ref(useUserPreferenceStore().deviceSettings.recipe_overvie
 const props = defineProps({
     steps: {
         type: Array as PropType<Array<Step>>,
-        default: [],
+        default: () => [],
     },
     ingredientFactor: {
         type: Number,

@@ -560,3 +560,35 @@ describe('IngredientsTable rows: amounts, links, header rows and ticking off', (
         expect(reachedRow).not.toHaveBeenCalled()
     })
 })
+
+describe('IngredientsTable substitute pick without usable session storage', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        sessionStorage.clear()
+    })
+
+    const food = {id: 77, availableSubstitutes: [{id: 2, name: 'Alpha'}, {id: 3, name: 'Beta'}], substituteOnhand: true}
+    const shown = (ing: any) => mountTable([ing]).find('.text-body-small.text-medium-emphasis').text()
+
+    afterEach(() => vi.restoreAllMocks())
+
+    it('picks afresh when the stored picks cannot be read', () => {
+        sessionStorage.setItem('ingredientsTable.substitutePick', '{not json')
+        vi.spyOn(Math, 'random').mockReturnValue(0.99)
+        expect(shown(makeIngredient({food}))).toContain('Beta')
+        expect(JSON.parse(sessionStorage.getItem('ingredientsTable.substitutePick')!)).toEqual({77: 3})
+    })
+
+    it('still shows a pick when it cannot be stored', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full') })
+        vi.spyOn(Math, 'random').mockReturnValue(0.99)
+        expect(shown(makeIngredient({food}))).toContain('Beta')
+    })
+
+    it('shows the first substitute of a food without an id, and stores nothing', () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0.99)
+        expect(shown(makeIngredient({food: {...food, id: undefined}}))).toContain('Alpha')
+        expect(sessionStorage.getItem('ingredientsTable.substitutePick')).toBeNull()
+    })
+})

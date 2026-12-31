@@ -115,7 +115,7 @@ import {ApiApi, type InventoryEntry, type Unit} from '@/openapi'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 import {fetchAllPages} from '@/utils/paging_utils'
 import {announcePantryAdd} from '@/composables/useInventoryActions'
-import {isoDateToApiDate, suggestedExpiryForNewLot} from '@/utils/pantry_utils'
+import {amountWithUnit, isoDateToApiDate, suggestedExpiryForNewLot} from '@/utils/pantry_utils'
 
 export type InventoryQuickAddResult = {
     locationId: number
@@ -188,11 +188,8 @@ const deletingId = ref<number | null>(null)
 let manageResolve: ((result: {hasEntries: boolean}) => void) | null = null
 
 function entryLabel(entry: InventoryEntry): string {
-    const parts: string[] = []
-    if (entry.amount) parts.push(String(entry.amount))
-    if (entry.unit?.name) parts.push(entry.unit.name)
-    if (entry.inventoryLocation?.name) parts.push(`· ${entry.inventoryLocation.name}`)
-    return parts.join(' ')
+    const location = entry.inventoryLocation?.name
+    return [amountWithUnit(entry), location ? `· ${location}` : ''].filter(Boolean).join(' ')
 }
 
 // ── Quick-add mode ────────────────────────────────────────────────────────────

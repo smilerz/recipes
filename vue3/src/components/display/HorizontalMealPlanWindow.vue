@@ -94,7 +94,6 @@ let numberOfCols = computed(() => {
 
 type MealPlanGridItem = {
     date: DateTime,
-    create_default_date: String,
     date_label: String,
     plan_entries: Array<MealPlan>,
 }
@@ -106,7 +105,6 @@ const meal_plan_grid = computed(() => {
         let grid_day_date = DateTime.now().plus({days: x})
         grid.push({
             date: grid_day_date,
-            create_default_date: grid_day_date.toISODate(), // improve meal plan edit modal to do formatting itself and accept dates
             date_label: grid_day_date.toLocaleString({
                 weekday: 'short',
                 month: '2-digit',

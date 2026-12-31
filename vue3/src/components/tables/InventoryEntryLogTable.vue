@@ -92,7 +92,7 @@ const {t} = useI18n()
 const {mobile} = useDisplay()
 
 const props = defineProps({
-    inventoryEntry: {type: {} as PropType<InventoryEntry>, required: false},
+    inventoryEntry: {type: Object as PropType<InventoryEntry>, required: false},
     updateTrigger: {type: Boolean, required: false},
 })
 
