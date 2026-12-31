@@ -16,7 +16,15 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ApiApi: class { constructor() { return apiMock } },
 }))
 
+const { addError } = vi.hoisted(() => ({ addError: vi.fn() }))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/stores/MessageStore')>()),
+    useMessageStore: () => ({ addError, addMessage: vi.fn(), addPreparedMessage: vi.fn() }),
+}))
+
 import HorizontalRecipeWindow from '@/components/display/HorizontalRecipeWindow.vue'
+import { ErrorMessageType } from '@/stores/MessageStore'
+import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
 
 // Regression coverage for issue #4646 — the homepage "New" section and its
 // "More" link surfaced different recipes. Root cause lived entirely in this
@@ -571,5 +579,85 @@ describe('HorizontalRecipeWindow — sections built from one thing, a saved sear
         await flushPromises()
 
         expect(shown()).toEqual([2])
+    })
+})
+
+describe('HorizontalRecipeWindow — a request that fails', () => {
+    let wrappers: any[] = []
+    const offline = new Error('offline')
+
+    beforeEach(() => {
+        resetApiMock()
+        sessionStorage.clear()
+        addError.mockClear()
+        wrappers = []
+    })
+
+    afterEach(() => wrappers.forEach(w => w.unmount()))
+
+    function mountSection(props: Record<string, unknown>) {
+        const pinia = createPinia()
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const router: Router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
+        const wrapper = mount(HorizontalRecipeWindow, {
+            props: {skeletons: 2, ...props} as any,
+            global: {plugins: [pinia, i18n, router], stubs: {RecipeCard: {template: '<div class="stub-card"/>'}}},
+        })
+        wrappers.push(wrapper)
+        return {wrapper, pinia}
+    }
+    const skeletons = (wrapper: any) => wrapper.findAllComponents({name: 'VSkeletonLoader'})
+
+    it.each<[StartPageSectionMode, string]>([
+        ['keyword', 'apiKeywordList'],
+        ['created_by', 'apiUserList'],
+        ['rating', 'apiRecipeList'],
+        ['books', 'apiRecipeList'],
+    ])('%s, %s fails: reports it, and the skeleton and the section go', async (mode, call) => {
+        apiMock.apiRecipeBookRetrieve = vi.fn().mockResolvedValue({id: 5, name: 'Book', filter: null})
+        let fail!: (e: Error) => void
+        ;(apiMock as any)[call] = vi.fn().mockReturnValue(new Promise((_, reject) => fail = reject))
+        const {wrapper} = mountSection({mode, filterId: mode === 'books' ? 5 : undefined})
+        await flushPromises()
+        expect(skeletons(wrapper)).toHaveLength(2)
+
+        fail(offline)
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, offline]])
+        expect(skeletons(wrapper)).toHaveLength(0)
+        expect(wrapper.find('h4').exists()).toBe(false)
+    })
+
+    it('a reload that fails keeps the recipes already shown', async () => {
+        apiMock.apiRecipeList = vi.fn().mockResolvedValue({count: 1, results: [{id: 1, name: 'R'}]})
+        const {wrapper, pinia} = mountSection({mode: 'rating'})
+        await flushPromises()
+
+        apiMock.apiRecipeList = vi.fn().mockRejectedValue(offline)
+        const settings = useUserPreferenceStore(pinia).deviceSettings
+        settings.card_showMakeNowBadge = !settings.card_showMakeNowBadge
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledTimes(1)
+        expect(wrapper.findAll('.stub-card')).toHaveLength(1)
+    })
+
+    it('an older request that fails after a newer one has started is not reported, and leaves the skeleton up', async () => {
+        let failFirst!: (e: Error) => void
+        apiMock.apiRecipeList = vi.fn()
+            .mockReturnValueOnce(new Promise((_, reject) => failFirst = reject))
+            .mockReturnValue(new Promise(() => {}))
+        const {wrapper, pinia} = mountSection({mode: 'rating'})
+        const settings = useUserPreferenceStore(pinia).deviceSettings
+        settings.card_showMakeNowBadge = !settings.card_showMakeNowBadge
+        await flushPromises()
+        expect(apiMock.apiRecipeList).toHaveBeenCalledTimes(2)
+
+        failFirst(offline)
+        await flushPromises()
+
+        expect(addError).not.toHaveBeenCalled()
+        expect(skeletons(wrapper)).toHaveLength(2)
     })
 })

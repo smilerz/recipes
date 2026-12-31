@@ -10,7 +10,7 @@ import {createI18n} from 'vue-i18n'
 import SourceImagePicker from '@/components/inputs/SourceImagePicker.vue'
 
 function mountPicker(props: any = {}) {
-    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Cover: 'Cover'}}, missingWarn: false, fallbackWarn: false})
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Cover: 'Cover', Image: 'Image'}}, missingWarn: false, fallbackWarn: false})
     return mount(SourceImagePicker, {
         props: {images: ['a.jpg', 'b.jpg', 'c.jpg'], modelValue: [], ...props},
         global: {plugins: [i18n]},
@@ -75,5 +75,47 @@ describe('SourceImagePicker edge cases', () => {
         await card().trigger('click')
         expect(card().find('.v-chip').exists()).toBe(false)
         expect(w.emitted('update:modelValue')).toEqual([[['c.jpg']], [[]]])
+    })
+})
+
+describe('SourceImagePicker keyboard and assistive technology', () => {
+    const held = (props: any = {}) => {
+        const w: any = mountPicker({modelValue: [], 'onUpdate:modelValue': (value: string[]) => w.setProps({modelValue: value}), ...props})
+        return w
+    }
+    const cards = (w: any) => w.findAll('.v-card')
+
+    it('puts every card in the tab order as a toggle button that says whether it is selected', async () => {
+        const w = held({modelValue: ['b.jpg']})
+        expect(cards(w).map((c: any) => c.attributes('tabindex'))).toEqual(['0', '0', '0'])
+        expect(cards(w).map((c: any) => c.attributes('role'))).toEqual(['button', 'button', 'button'])
+        expect(cards(w).map((c: any) => c.attributes('aria-pressed'))).toEqual(['false', 'true', 'false'])
+        await cards(w)[1].trigger('click')
+        expect(cards(w)[1].attributes('aria-pressed')).toBe('false')
+    })
+
+    it.each(['Enter', ' '])('the %j key selects and unselects the card', async (key) => {
+        const w = held()
+        await cards(w)[2].trigger('keydown', {key})
+        expect(cards(w)[2].attributes('aria-pressed')).toBe('true')
+        await cards(w)[2].trigger('keydown', {key})
+        expect(w.emitted('update:modelValue')).toEqual([[['c.jpg']], [[]]])
+    })
+
+    it.each(['Enter', ' '])('keeps the %j key from doing anything else, such as scrolling the page', (key) => {
+        const w = mountPicker()
+        const event = new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true})
+        cards(w)[0].element.dispatchEvent(event)
+        expect(event.defaultPrevented).toBe(true)
+    })
+
+    it('names each card after its image, and after the badge that gives its place', () => {
+        const w = mountPicker({modelValue: ['b.jpg', 'a.jpg'], showCoverBadge: true})
+        expect(cards(w).map((c: any) => c.attributes('aria-label'))).toEqual(['Image 1, 2', 'Image 2, Cover', 'Image 3'])
+    })
+
+    it('leaves the name without a place where no badge gives one', () => {
+        const w = mountPicker({modelValue: ['a.jpg']})
+        expect(cards(w)[0].attributes('aria-label')).toBe('Image 1')
     })
 })

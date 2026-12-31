@@ -9,12 +9,22 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ApiApi: class { constructor() { return apiMock } },
 }))
 
+const { addError } = vi.hoisted(() => ({ addError: vi.fn() }))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({ addError }),
+}))
+
 import { useRecipeCardPreview } from '@/composables/useRecipeCardPreview'
+import { ErrorMessageType } from '@/stores/MessageStore'
 
 const answer = (...recipes: any[]) => apiMock.apiRecipeList = vi.fn().mockResolvedValue({ results: recipes, count: recipes.length })
 
 describe('useRecipeCardPreview', () => {
-    beforeEach(() => resetApiMock())
+    beforeEach(() => {
+        resetApiMock()
+        addError.mockClear()
+    })
 
     it('has no recipe before it is loaded, and does not ask for one by itself', () => {
         answer(makeRecipeOverview())
@@ -105,6 +115,46 @@ describe('useRecipeCardPreview', () => {
         failing.loadPreview()
         await flushPromises()
         expect(failing.previewRecipe.value).toBeNull()
+    })
+
+    describe('a failed request', () => {
+        const offline = new Error('offline')
+        const fail = () => apiMock.apiRecipeList = vi.fn().mockRejectedValue(offline)
+
+        it('is reported to the user, and not tried again by itself', async () => {
+            fail()
+            const { loadPreview } = useRecipeCardPreview({ maxKeywords: () => 3 })
+            loadPreview()
+            await flushPromises()
+            expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, offline]])
+            expect(apiMock.apiRecipeList).toHaveBeenCalledTimes(1)
+        })
+
+        it('is tried again the next time the preview is loaded', async () => {
+            fail()
+            const { previewRecipe, loadPreview } = useRecipeCardPreview({ maxKeywords: () => 3 })
+            loadPreview()
+            await flushPromises()
+            answer(makeRecipeOverview({ name: 'Second try' } as any))
+            loadPreview()
+            await flushPromises()
+            expect(previewRecipe.value!.name).toBe('Second try')
+        })
+
+        it('is not doubled while the retry is under way, and the retry that succeeds is the last', async () => {
+            fail()
+            const { loadPreview } = useRecipeCardPreview({ maxKeywords: () => 3 })
+            loadPreview()
+            loadPreview()
+            expect(apiMock.apiRecipeList).toHaveBeenCalledTimes(1)
+            await flushPromises()
+            answer(makeRecipeOverview())
+            loadPreview()
+            loadPreview()
+            await flushPromises()
+            loadPreview()
+            expect(apiMock.apiRecipeList).toHaveBeenCalledTimes(1)
+        })
     })
 
     describe('keywords, so that the number selected for a card shows', () => {
