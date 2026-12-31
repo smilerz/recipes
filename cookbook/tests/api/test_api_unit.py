@@ -7,7 +7,7 @@ from django.urls import reverse
 from django_scopes import scopes_disabled
 
 from cookbook.models import Food, Ingredient, Recipe, ShoppingListEntry, Step, Unit, UnitConversion
-from cookbook.tests.factories import IngredientFactory, UnitFactory
+from cookbook.tests.factories import FoodFactory, IngredientFactory, UnitFactory
 
 LIST_URL = 'api:unit-list'
 DETAIL_URL = 'api:unit-detail'
@@ -377,3 +377,15 @@ def test_update_without_a_name_changes_only_what_was_sent(u1_s1, obj_1):
     with scopes_disabled():
         unit = Unit.objects.get(id=obj_1.id)
     assert (unit.name, unit.description) == (obj_1.name, 'a new description')
+
+
+def test_a_unit_that_a_food_uses_for_its_properties_cannot_be_deleted(u1_s1, space_1, obj_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1, properties_food_unit=obj_1)
+
+    r = u1_s1.delete(reverse(DETAIL_URL, args=[obj_1.id]))
+
+    assert r.status_code == 403
+    with scopes_disabled():
+        assert Unit.objects.filter(id=obj_1.id).exists()
+        assert Food.objects.get(id=food.id).properties_food_unit_id == obj_1.id

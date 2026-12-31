@@ -18621,7 +18621,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitCreateRaw(requestParameters: ApiUnitCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Unit>> {
         if (requestParameters['unit'] == null) {
@@ -18656,7 +18656,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitCreate(requestParameters: ApiUnitCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Unit> {
         const response = await this.apiUnitCreateRaw(requestParameters, initOverrides);
@@ -18701,7 +18701,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitDestroyRaw(requestParameters: ApiUnitDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         if (requestParameters['id'] == null) {
@@ -18734,14 +18734,14 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitDestroy(requestParameters: ApiUnitDestroyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.apiUnitDestroyRaw(requestParameters, initOverrides);
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitListRaw(requestParameters: ApiUnitListRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<PaginatedUnitList>> {
         const queryParameters: any = {};
@@ -18798,7 +18798,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitList(requestParameters: ApiUnitListRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<PaginatedUnitList> {
         const response = await this.apiUnitListRaw(requestParameters, initOverrides);
@@ -18806,7 +18806,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitMergeUpdateRaw(requestParameters: ApiUnitMergeUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Unit>> {
         if (requestParameters['id'] == null) {
@@ -18857,7 +18857,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitMergeUpdate(requestParameters: ApiUnitMergeUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Unit> {
         const response = await this.apiUnitMergeUpdateRaw(requestParameters, initOverrides);
@@ -18918,7 +18918,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitPartialUpdateRaw(requestParameters: ApiUnitPartialUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Unit>> {
         if (requestParameters['id'] == null) {
@@ -18954,7 +18954,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitPartialUpdate(requestParameters: ApiUnitPartialUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Unit> {
         const response = await this.apiUnitPartialUpdateRaw(requestParameters, initOverrides);
@@ -19015,7 +19015,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitRetrieveRaw(requestParameters: ApiUnitRetrieveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Unit>> {
         if (requestParameters['id'] == null) {
@@ -19048,7 +19048,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitRetrieve(requestParameters: ApiUnitRetrieveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Unit> {
         const response = await this.apiUnitRetrieveRaw(requestParameters, initOverrides);
@@ -19056,7 +19056,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitStatsRetrieveRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<UnitStats>> {
         const queryParameters: any = {};
@@ -19081,7 +19081,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitStatsRetrieve(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<UnitStats> {
         const response = await this.apiUnitStatsRetrieveRaw(initOverrides);
@@ -19089,7 +19089,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitUpdateRaw(requestParameters: ApiUnitUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Unit>> {
         if (requestParameters['id'] == null) {
@@ -19132,7 +19132,7 @@ export class ApiApi extends runtime.BaseAPI {
     }
 
     /**
-     * Applies a validated ``?ordering=`` query param against a per-viewset allow-list.  Subclasses declare up to three class attributes:  * ``ordering_lower_fields`` — {param: OrderBy} for case-insensitive (``Lower``) orderings. * ``ordering_field_map`` — {param: db_field} where the exposed param name differs from the   column (e.g. ``numrecipe`` -> ``recipe_count``, ``created_at`` -> ``pk``). * ``ordering_plain_fields`` — params that order by their own name as-is.  Any ``ordering`` value not in the union of these is ignored (no ordering applied). Ignored entirely while a ``query`` search is active, so relevance ordering wins (every consuming viewset\'s OpenAPI doc already documents this contract).
+     * Return a clean 403 instead of an unhandled 500 when a protected FK blocks deletion.
      */
     async apiUnitUpdate(requestParameters: ApiUnitUpdateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Unit> {
         const response = await this.apiUnitUpdateRaw(requestParameters, initOverrides);

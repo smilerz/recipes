@@ -387,6 +387,9 @@ class MergeMixin(ViewSetMixin):
             content = {'error': True, 'msg': _(f'No {self.basename} with id {pk} exists')}
             return Response(content, status=status.HTTP_404_NOT_FOUND)
 
+        if not (target.isascii() and target.isdigit()):
+            return Response({'error': True, 'msg': _(f'No {self.basename} with id {target} exists')}, status=status.HTTP_404_NOT_FOUND)
+
         if int(target) == source.id:
             content = {'error': True, 'msg': _('Cannot merge with the same object!')}
             return Response(content, status=status.HTTP_403_FORBIDDEN)
@@ -413,6 +416,7 @@ class MergeMixin(ViewSetMixin):
                     # TODO these checks could be improved to merge existing properties and conversion in a smart way. For now it will just loose them to prevent duplicates
                     if isinstance(source, Food):
                         source.carry_pantry_fields_to(target)
+                        source.carry_substitutes_to(target)
                         source.properties.all().delete()
                         source.properties.clear()
                         UnitConversion.objects.filter(food=source).delete()
@@ -531,6 +535,8 @@ class TreeMixin(MergeMixin, FuzzyFilterMixin):
             content = {'error': True, 'msg': _(f'No {self.basename} with id {pk} exists')}
             return Response(content, status=status.HTTP_404_NOT_FOUND)
 
+        if not (parent.isascii() and parent.isdigit()):
+            return Response({'error': True, 'msg': _(f'No {self.basename} with id {parent} exists')}, status=status.HTTP_404_NOT_FOUND)
         parent = int(parent)
         # parent 0 is root of the tree
         if parent == 0:
@@ -657,6 +663,10 @@ class DeleteRelationMixing(DeleteSummaryMixin):
     mixin to add custom API function for model delete dependency checking
     """
 
+    def relation_target(self, pk):
+        """the object the lists are asked for; a viewset narrows it to what the user may see"""
+        return self.queryset.filter(pk=pk, space=self.request.space).first()
+
     @extend_schema(responses=GenericModelReferenceSerializer(many=True), parameters=[
         OpenApiParameter(name='cache', description='If results can be cached or not', type=bool, default=True),
     ])
@@ -666,7 +676,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         get a paginated list of objects that are protecting the selected object form being deleted
         """
-        obj = self.queryset.filter(pk=pk, space=request.space).first()
+        obj = self.relation_target(pk)
         if obj:
             CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_PROTECTING_{obj.__class__.__name__}_{obj.pk}'
             cache = self.request.query_params.get('cache', "true") == "true"
@@ -690,7 +700,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         get a paginated list of objects that will be cascaded (deleted) when deleting the selected object
         """
-        obj = self.queryset.filter(pk=pk, space=request.space).first()
+        obj = self.relation_target(pk)
         if obj:
             CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_CASCADING_{obj.__class__.__name__}_{obj.pk}'
             cache = self.request.query_params.get('cache', "true") == "true"
@@ -714,7 +724,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         get a paginated list of objects where the selected object will be removed whe its deleted
         """
-        obj = self.queryset.filter(pk=pk, space=request.space).first()
+        obj = self.relation_target(pk)
         if obj:
             CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_NULLING_{obj.__class__.__name__}_{obj.pk}'
             cache = self.request.query_params.get('cache', "true") == "true"
@@ -1452,7 +1462,7 @@ class KeywordViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
         ],
     ),
 )
-class UnitViewSet(OrderingMixin, MergeMixin, FuzzyFilterMixin, DeleteRelationMixing):
+class UnitViewSet(ProtectedDestroyMixin, OrderingMixin, MergeMixin, FuzzyFilterMixin, DeleteRelationMixing):
     queryset = Unit.objects
     model = Unit
     serializer_class = UnitSerializer
@@ -1801,57 +1811,58 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
                 status=response.status_code,
                 json_dumps_params={'indent': 4})
 
-        food.properties_food_amount = 100
-
-        standard_unit = Unit.objects.filter(base_unit__iexact='g', space=self.request.space).first()
-        if not standard_unit:
-            standard_unit = Unit.objects.filter(name__iexact='g', space=self.request.space).first()
-            if not standard_unit:
-                standard_unit = Unit.objects.create(name='g', base_unit='g', space=self.request.space)
-            else:
-                standard_unit.base_unit = 'g'
-                standard_unit.save()
-
-        food.properties_food_unit = standard_unit
-        food.save()
-
         try:
-            data = json.loads(response.content)
+            # one transaction: data that cannot be read leaves the food and its properties as they were
+            with transaction.atomic():
+                food.properties_food_amount = 100
 
-            food_property_list = []
+                standard_unit = Unit.objects.filter(base_unit__iexact='g', space=self.request.space).first()
+                if not standard_unit:
+                    standard_unit = Unit.objects.filter(name__iexact='g', space=self.request.space).first()
+                    if not standard_unit:
+                        standard_unit = Unit.objects.create(name='g', base_unit='g', space=self.request.space)
+                    else:
+                        standard_unit.base_unit = 'g'
+                        standard_unit.save()
 
-            # delete all properties where the property type has a fdc_id as these should be overridden
-            for fp in food.properties.all():
-                if fp.property_type.fdc_id:
-                    fp.delete()
+                food.properties_food_unit = standard_unit
+                food.save()
+                data = json.loads(response.content)
 
-            for pt in PropertyType.objects.filter(space=request.space, fdc_id__gte=0).all():
-                if pt.fdc_id:
-                    property_found = False
-                    for fn in data['foodNutrients']:
-                        if fn['nutrient']['id'] == pt.fdc_id:
-                            property_found = True
+                food_property_list = []
+
+                # delete all properties where the property type has a fdc_id as these should be overridden
+                for fp in food.properties.all():
+                    if fp.property_type.fdc_id:
+                        fp.delete()
+
+                for pt in PropertyType.objects.filter(space=request.space, fdc_id__gte=0).all():
+                    if pt.fdc_id:
+                        property_found = False
+                        for fn in data['foodNutrients']:
+                            if fn['nutrient']['id'] == pt.fdc_id:
+                                property_found = True
+                                food_property_list.append(
+                                    Property(property_type_id=pt.id,
+                                             property_amount=max(0, round(fn.get('amount') or 0, 2)),
+                                             # sometimes FDC might return negative values which make no sense, set to 0
+                                             space=self.request.space,
+                                             ))
+                        if not property_found:
                             food_property_list.append(
-                                Property(property_type_id=pt.id,
-                                         property_amount=max(0, round(fn['amount'], 2)),
-                                         # sometimes FDC might return negative values which make no sense, set to 0
+                                Property(property_type_id=pt.id, property_amount=0,
+                                         # if field not in FDC data the food does not have that property
                                          space=self.request.space,
                                          ))
-                    if not property_found:
-                        food_property_list.append(
-                            Property(property_type_id=pt.id, property_amount=0,
-                                     # if field not in FDC data the food does not have that property
-                                     space=self.request.space,
-                                     ))
 
-            properties = Property.objects.bulk_create(food_property_list, unique_fields=('space', 'property_type',))
+                properties = Property.objects.bulk_create(food_property_list, unique_fields=('space', 'property_type',))
 
-            property_food_relation_list = []
-            for p in properties:
-                property_food_relation_list.append(Food.properties.through(food_id=food.id, property_id=p.pk))
+                property_food_relation_list = []
+                for p in properties:
+                    property_food_relation_list.append(Food.properties.through(food_id=food.id, property_id=p.pk))
 
-            FoodProperty.objects.bulk_create(property_food_relation_list, ignore_conflicts=True,
-                                             unique_fields=('food_id', 'property_id',))
+                FoodProperty.objects.bulk_create(property_food_relation_list, ignore_conflicts=True,
+                                                 unique_fields=('food_id', 'property_id',))
 
             return self.retrieve(request, pk)
         except Exception:
@@ -1966,6 +1977,13 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            parent_set = serializer.validated_data.get('parent_set', None)
+            parent_food = None
+            if parent_set is not None:
+                parent_food = Food.objects.filter(space=request.space, id=parent_set).first()
+                if parent_food is None:
+                    return invalid_id_response('parent_set', parent_set)
+
             if 'category' in serializer.validated_data:
                 category = serializer.validated_data['category']
                 if category is not None and not SupermarketCategory.objects.filter(id=category, space=request.space).exists():
@@ -2003,15 +2021,17 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
             else:
                 node_location = 'last'
 
-            if 'parent_remove' in serializer.validated_data and serializer.validated_data['parent_remove']:
-                for f in foods:
-                    f.move(Food.get_first_root_node(), f'{node_location}-sibling')
+            try:
+                if 'parent_remove' in serializer.validated_data and serializer.validated_data['parent_remove']:
+                    for f in foods:
+                        f.move(Food.get_first_root_node(), f'{node_location}-sibling')
 
-            if 'parent_set' in serializer.validated_data:
-                parent_food = Food.objects.filter(space=request.space, id=serializer.validated_data['parent_set']).first()
                 if parent_food:
                     for f in foods:
                         f.move(parent_food, f'{node_location}-child')
+            except (PathOverflow, InvalidMoveToDescendant, InvalidPosition):
+                transaction.set_rollback(True)  # the other changes of this batch are undone with the move
+                return Response({'error': True, 'msg': _('An error occurred attempting to move ') + f.name}, status=status.HTTP_400_BAD_REQUEST)
 
             return Response({}, 200)
 
@@ -2481,6 +2501,10 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
     pagination_class = RecipePagination
 
     # A recipe used as a step of another recipe, or linked to a food (a quick prep), is a part of that and is not deleted from under it.
+    def relation_target(self, pk):
+        # the step names and ingredient lines of a private recipe are for those who may see it
+        return self.queryset.filter(pk=pk, space=self.request.space).filter(visible_recipes_q(self.request.user)).first()
+
     @staticmethod
     def protected_of(collector, obj):
         using_steps = [o for o in collector.protected if isinstance(o, Step)]
@@ -2723,6 +2747,7 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
         return Response(self.serializer_class(qs, many=True, context=self.get_serializer_context()).data)
 
     @decorators.action(detail=False, methods=['PUT'], serializer_class=RecipeBatchUpdateSerializer)
+    @transaction.atomic
     def batch_update(self, request):
         serializer = self.serializer_class(data=request.data, partial=True)
 
@@ -2740,9 +2765,11 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
                 try:
                     book = RecipeBook.objects.get(id=serializer.validated_data['book_add'], space=self.request.space)
                 except RecipeBook.DoesNotExist:
+                    transaction.set_rollback(True)  # the keyword edits above are undone with the refused request
                     return Response({'book_add': [_('Recipe book not found.')]}, status=status.HTTP_400_BAD_REQUEST)
 
                 if book.get_owner() != self.request.user and self.request.user not in book.get_shared():
+                    transaction.set_rollback(True)
                     return Response({'book_add': [_('No permission to add recipes to this book.')]}, status=status.HTTP_403_FORBIDDEN)
 
                 existing_recipe_ids = set(RecipeBookEntry.objects.filter(
@@ -2918,7 +2945,7 @@ class UnitConversionViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         food_id = self.request.query_params.get('food_id', None)
         if food_id is not None:
-            self.queryset = self.queryset.filter(food_id=food_id)
+            self.queryset = filter_by_int(self.queryset, food_id, lambda number: self.queryset.filter(food_id=number), when_invalid='none')
 
         query = self.request.query_params.get('query', None)
         if query is not None:

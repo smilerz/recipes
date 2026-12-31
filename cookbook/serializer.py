@@ -5,6 +5,7 @@ from decimal import Decimal
 from gettext import gettext as _
 from html import escape
 from smtplib import SMTPException
+import regex
 from drf_spectacular.utils import extend_schema_field
 
 from django.forms.models import model_to_dict
@@ -997,6 +998,17 @@ class SupermarketCategorySerializer(UniqueFieldsMixin, WritableNestedModelSerial
 class SupermarketCategoryRelationSerializer(WritableNestedModelSerializer):
     category = SupermarketCategorySerializer()
 
+    def update(self, instance, validated_data):
+        # a reorder sends the category along: it is looked up by id, its fields are not written from this request
+        sent = validated_data.pop('category', None)
+        category_id = (self.initial_data.get('category') or {}).get('id') if sent is not None else None
+        if category_id is not None and category_id != instance.category_id:
+            category = SupermarketCategory.objects.filter(id=category_id, space=self.context['request'].space).first()
+            if category is None:
+                raise serializers.ValidationError({'category': [_('Invalid pk "{pk}" - object does not exist.').format(pk=category_id)]})
+            validated_data['category'] = category
+        return super().update(instance, validated_data)
+
     class Meta:
         model = SupermarketCategoryRelation
         fields = ('id', 'category', 'supermarket', 'order')
@@ -1294,6 +1306,16 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
     def validate_url(self, value):
         return web_address_or_empty(value, _('The website has to be a web address (http or https).'))
 
+    def validate_properties(self, value):
+        # the nested write loads a property by the id in the body: only the properties of this food may be named, not those of another food
+        if not hasattr(self, 'initial_data'):
+            return value  # a food nested in an ingredient: its properties are not written from there
+        own_ids = set(self.instance.properties.values_list('id', flat=True)) if self.instance else set()
+        for sent in self.initial_data.get('properties') or []:
+            if isinstance(sent, dict) and sent.get('id') and sent['id'] not in own_ids:
+                raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=sent['id']))
+        return value
+
     def validate_recipe(self, value):
         # a food is linked to a recipe the same way it is looked up on save, and only to one the user may see
         if value:
@@ -1325,13 +1347,17 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
         if recipe := validated_data.get('recipe', None):
             validated_data['recipe'] = Recipe.objects.get(**recipe)
 
+        def unit_named(name):
+            # a unit that is named and does not exist yet is made, like the units of an ingredient, so the field is not left empty
+            return Unit.objects.filter(name=name, space=space).first() or Unit.objects.create(name=name, space=space)
+
         if properties_food_unit := validated_data.pop('properties_food_unit', None):
-            properties_food_unit = Unit.objects.filter(name=properties_food_unit['name']).first()
+            properties_food_unit = unit_named(properties_food_unit['name'])
 
         # resolve the pantry unit FKs by name so they land in get_or_create's defaults as instances
         for unit_field in ('preferred_unit', 'preferred_shopping_unit'):
             if nested := validated_data.get(unit_field, None):
-                validated_data[unit_field] = Unit.objects.filter(name=nested['name'], space=space).first()
+                validated_data[unit_field] = unit_named(nested['name'])
 
         properties = validated_data.pop('properties', None)
         # a property type of another space is refused before the food is created
@@ -2319,6 +2345,19 @@ class ExportLogSerializer(serializers.ModelSerializer):
 
 
 class AutomationSerializer(serializers.ModelSerializer):
+
+    def validate(self, attrs):
+        # a regex rule that does not compile would only be skipped when it is applied: refuse it when it is saved
+        automation_type = attrs.get('type', getattr(self.instance, 'type', None))
+        if automation_type in Automation.REGEX_TYPES:
+            for field in ('param_1', 'param_2'):
+                pattern = attrs.get(field, getattr(self.instance, field, None))
+                if pattern:
+                    try:
+                        regex.compile(pattern)
+                    except regex.error as e:
+                        raise serializers.ValidationError({field: f'Invalid regular expression: {e}'})
+        return attrs
 
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
