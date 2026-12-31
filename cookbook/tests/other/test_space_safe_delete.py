@@ -46,3 +46,22 @@ def test_safe_delete_leaves_another_space_alone(u1_s1, u1_s2, space_1, space_2):
 
         assert Space.objects.filter(id=space_2.id).exists()
         assert _rows_left(space_2.id) == before
+
+
+@pytest.mark.django_db
+def test_safe_delete_that_fails_late_leaves_the_space_whole(u1_s1, space_1):
+    from unittest.mock import patch
+
+    from cookbook.models import CookLog, TelegramBot
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        recipe = RecipeFactory(space=space_1, created_by=user)
+        CookLog.objects.create(recipe=recipe, created_by=user, space=space_1)
+        before = _rows_left(space_1.id)
+
+        with patch.object(TelegramBot.objects, 'filter', side_effect=RuntimeError('late failure')):
+            with pytest.raises(RuntimeError):
+                space_1.safe_delete()
+
+        assert Space.objects.filter(id=space_1.id).exists()
+        assert _rows_left(space_1.id) == before

@@ -1402,3 +1402,19 @@ def test_a_food_id_that_is_no_number_lists_no_lot(query, u1_s1, space_1):
 
     assert r.status_code == 200
     assert r.json()['count'] == 0
+
+
+@pytest.mark.django_db
+def test_two_lots_with_an_empty_code_can_be_created(u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        hh = Household.objects.create(name='h', space=space_1)
+        UserSpace.objects.filter(user=user, space=space_1).update(household=hh)
+        loc = InventoryLocationFactory(space=space_1, household=hh)
+        food = FoodFactory(space=space_1)
+
+    first = u1_s1.post(reverse(LIST_URL), {**_create_body(food, loc, hh), 'code': ''}, content_type='application/json')
+    second = u1_s1.post(reverse(LIST_URL), {**_create_body(food, loc, hh), 'code': ''}, content_type='application/json')
+
+    assert first.status_code == 201
+    assert second.status_code == 201

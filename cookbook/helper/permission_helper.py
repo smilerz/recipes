@@ -1,9 +1,12 @@
+import uuid
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.db import transaction
 from django.db.models import F, Q
 from django.http import Http404, HttpResponseRedirect
 from django.urls import reverse_lazy
@@ -35,6 +38,10 @@ def get_allowed_groups(groups_required):
     return groups_allowed
 
 
+def permission_version_key(user):
+    return f'has_group_permission_version_{user.pk}'
+
+
 def has_group_permission(user, groups, no_cache=False):
     """
     Tests if a given user is member of a certain group (or any higher group)
@@ -49,7 +56,8 @@ def has_group_permission(user, groups, no_cache=False):
         return False
     groups_allowed = get_allowed_groups(groups)
 
-    CACHE_KEY = hash(('has_group_permission', (user.pk, user.username, user.email), groups_allowed))
+    # the version changes when the user switches space, so an answer given for the old space is not read again
+    CACHE_KEY = hash(('has_group_permission', (user.pk, user.username, user.email), groups_allowed, cache.get(permission_version_key(user), 0)))
     if not no_cache:
         cached_result = cache.get(CACHE_KEY, default=None)
         if cached_result is not None:
@@ -403,22 +411,25 @@ class CustomRecipePermission(permissions.BasePermission):
 
     def has_object_permission(self, request, view, obj):
         share = request.query_params.get('share', None)
+        space = request.space
+        if space is None and request.user.is_authenticated:  # a request with a share link runs without a space: a member is still a member
+            space = getattr(request.user.userspace_set.filter(active=True).select_related('space').first(), 'space', None)
         if share and request.method in SAFE_METHODS:  # a share link opens a recipe for reading, never for changing it
             if share_link_valid(obj, share):
                 return True
             # Invalid share link - check if user has normal access
             # If not, raise 404 to avoid leaking recipe existence
-            if obj.space != request.space:
+            if obj.space != space:
                 raise Http404()
             # User is in same space, fall through to normal permission check
         if obj.private:
             if obj.created_by == request.user:
-                return obj.space == request.space
+                return obj.space == space
             # someone it is shared with may read and edit it, deleting it is up to its owner
-            return request.user in obj.shared.all() and request.method != 'DELETE' and obj.space == request.space
+            return request.user in obj.shared.all() and request.method != 'DELETE' and obj.space == space
         else:
             return ((has_group_permission(request.user, ['guest']) and request.method in SAFE_METHODS)
-                    or has_group_permission(request.user, ['user'])) and obj.space == request.space
+                    or has_group_permission(request.user, ['user'])) and obj.space == space
 
 
 class CustomAiProviderPermission(permissions.BasePermission):
@@ -539,9 +550,11 @@ def switch_user_active_space(user, space):
     try:
         us = UserSpace.objects.get(space=space, user=user)
         if not us.active:
-            UserSpace.objects.filter(user=user).update(active=False)
-            us.active = True
-            us.save()
+            with transaction.atomic():
+                UserSpace.objects.filter(user=user).update(active=False)
+                us.active = True
+                us.save()
+            cache.set(permission_version_key(user), uuid.uuid4().hex, timeout=None)
             return us
         else:
             return us

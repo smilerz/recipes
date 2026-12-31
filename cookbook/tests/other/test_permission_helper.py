@@ -598,3 +598,18 @@ def test_switching_over_the_api_to_a_space_the_user_is_not_in_gives_404_and_keep
     assert r.status_code == 404
     with scopes_disabled():
         assert UserSpace.objects.get(user=auth.get_user(u1_s1), space=space_1).active
+
+
+def test_an_answer_about_group_permission_does_not_survive_a_switch_of_the_active_space(u1_s1, space_1, space_2):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        guest_here = UserSpace.objects.create(user=user, space=space_2, active=False)
+        guest_here.groups.add(Group.objects.get(name='guest'))
+    cache.clear()
+
+    assert has_group_permission(user, ('user',))
+    from cookbook.helper.permission_helper import switch_user_active_space
+    with scopes_disabled():
+        switch_user_active_space(user, space_2)
+
+    assert not has_group_permission(user, ('user',))

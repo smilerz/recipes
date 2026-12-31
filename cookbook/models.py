@@ -318,6 +318,7 @@ class Space(ExportModelOperationsMixin('space'), models.Model):
 
     internal_note = models.TextField(blank=True, null=True)
 
+    @transaction.atomic  # all or nothing: a failure late on leaves the space whole, not half deleted
     def safe_delete(self):
         """
         Safely deletes a space by deleting all objects belonging to the space first and then deleting the space itself
@@ -1834,7 +1835,7 @@ class UserFile(ExportModelOperationsMixin('user_files'), models.Model, Permissio
             return False
 
     def save(self, *args, **kwargs):
-        if hasattr(self.file, 'file') and isinstance(self.file.file, UploadedFile) or isinstance(self.file.file, InMemoryUploadedFile):
+        if self.file and isinstance(getattr(self.file, 'file', None), (UploadedFile, InMemoryUploadedFile)):
             self.file.name = f'{uuid.uuid4()}' + pathlib.Path(self.file.name).suffix
             self.file_size_kb = round(self.file.size / 1000)
         super(UserFile, self).save(*args, **kwargs)

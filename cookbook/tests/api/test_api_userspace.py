@@ -324,3 +324,13 @@ def test_batch_update_household_null_takes_the_userspace_out_of_its_household(u1
     with scopes_disabled():
         target.refresh_from_db()
         assert target.household_id is None
+
+
+def test_deleting_a_userspace_that_does_not_exist_answers_404(a1_s1):
+    a1_s1.raise_request_exception = False
+
+    assert a1_s1.delete(reverse(DETAIL_URL, args=[987654321])).status_code == 404
+
+
+def test_switching_to_a_space_that_does_not_exist_answers_404(u1_s1):
+    assert u1_s1.get(reverse('api_switch_active_space', args=[987654321])).status_code == 404
