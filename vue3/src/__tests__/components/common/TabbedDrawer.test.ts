@@ -4,8 +4,11 @@
  *  - pinnable gating: the pin button is shown by default but suppressed with
  *    :pinnable="false"
  */
-import {describe, it, expect, vi} from 'vitest'
-import {mount} from '@vue/test-utils'
+import {describe, it, expect, vi, afterEach} from 'vitest'
+import {VLayout} from 'vuetify/components'
+import {createMemoryHistory, createRouter} from 'vue-router'
+import {defineComponent} from 'vue'
+import {flushPromises, mount} from '@vue/test-utils'
 import * as components from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
 import {h, nextTick, ref} from 'vue'
@@ -142,5 +145,96 @@ describe('TabbedDrawer', () => {
         it('hides the pin button when pinnable is false', () => {
             expect(mountDrawer({pinned: false, pinnable: false}).find('[aria-label="Pin"]').exists()).toBe(false)
         })
+    })
+})
+
+// with the real side panel, drawer, tab strip and tab windows
+describe('TabbedDrawer as it is drawn', () => {
+    const mounted: {unmount: () => void}[] = []
+    afterEach(() => {
+        mounted.splice(0).forEach(w => w.unmount())
+        mobileRef.value = false
+        document.body.innerHTML = ''
+    })
+
+    const TABS = [{key: 'filters', label: 'Filters', icon: 'fa-solid fa-filter'}, {key: 'view', label: 'View', icon: 'fa-solid fa-eye'}]
+
+    async function mountReal(props: Record<string, any> = {}) {
+        const router = createRouter({history: createMemoryHistory(), routes: [{path: '/:p*', component: {template: '<div/>'}}]})
+        await router.push('/')
+        const events: Record<string, unknown[]> = {modelValue: [], activeTab: []}
+        const Host = defineComponent({
+            props: {inner: {type: Object, required: true}},
+            setup: (host) => () => h(VLayout, null, () => h(TabbedDrawer, {
+                modelValue: true, tabs: TABS, ...host.inner,
+                'onUpdate:modelValue': (v: boolean) => events.modelValue!.push(v),
+                'onUpdate:activeTab': (v: string) => events.activeTab!.push(v),
+            } as any, {
+                filters: () => h('p', 'filter body'),
+                view: () => h('p', 'view body'),
+                footer: ({activeTab}: any) => h('button', `apply ${activeTab}`),
+            })),
+        })
+        const w = mount(Host, {
+            props: {inner: props},
+            attachTo: document.body,
+            global: {plugins: [router, createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})]},
+        })
+        mounted.push(w)
+        await flushPromises()
+        const shown = () => Array.from(document.body.querySelectorAll('.v-window-item--active')).map(e => e.textContent?.trim())
+        const tabs = () => Array.from(document.body.querySelectorAll<HTMLElement>('.v-tab'))
+        return {w, router, events, shown, tabs}
+    }
+
+    it('has a tab for each entry and opens on the first one', async () => {
+        const {shown, tabs} = await mountReal()
+        expect(tabs().map(t => t.textContent?.trim().replace(/^fa.*? (?=[A-Z])/, ''))).toEqual(['Filters', 'View'])
+        expect(tabs().map(t => t.getAttribute('aria-selected'))).toEqual(['true', 'false'])
+        expect(shown()).toEqual(['filter body'])
+    })
+
+    it('shows the tab the page asks for, and reports the one clicked', async () => {
+        const {events, shown, tabs} = await mountReal({activeTab: 'view'})
+        expect(shown()).toEqual(['view body'])
+
+        tabs()[0]!.click()
+        await flushPromises()
+
+        expect(events.activeTab).toEqual(['filters'])
+    })
+
+    it('has no tab strip for a single tab', async () => {
+        const {tabs, shown} = await mountReal({tabs: [TABS[0]]})
+        expect(tabs()).toHaveLength(0)
+        expect(shown()).toEqual(['filter body'])
+    })
+
+    it('stays open through an unpin and a change of address', async () => {
+        const {w, router, events} = await mountReal({pinned: true})
+        await w.setProps({inner: {pinned: false}})
+        await flushPromises()
+        await router.push('/?makenow=1')
+        await flushPromises()
+
+        expect(document.body.querySelector('.v-navigation-drawer')!.classList).toContain('v-navigation-drawer--active')
+        expect(events.modelValue).not.toContain(false)
+    })
+
+    it('is a bottom sheet on a phone, titled by its one tab', async () => {
+        mobileRef.value = true
+        await mountReal({tabs: [TABS[1]]})
+        expect(document.body.querySelector('.v-navigation-drawer')).toBeNull()
+        expect(document.body.querySelector('.v-bottom-sheet .v-card-title')!.textContent?.trim()).toBe('View')
+        expect(document.body.querySelector('.v-bottom-sheet .v-window-item--active')!.textContent?.trim()).toBe('view body')
+    })
+
+    it('tells the footer which tab is showing', async () => {
+        mobileRef.value = true
+        await mountReal({activeTab: 'view'})
+        const buttons = Array.from(document.body.querySelectorAll('.v-bottom-sheet button')).map(b => b.textContent?.trim())
+        expect(buttons).toContain('apply view')
+        // two tabs are their own header: no single tab's name above them
+        expect(document.body.querySelector('.v-bottom-sheet .v-card-title .v-tabs')).not.toBeNull()
     })
 })

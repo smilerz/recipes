@@ -3,18 +3,19 @@
  *
  * Tests selected-count rendering + close/select-all/select-none emits.
  */
-import {describe, it, expect, beforeEach, vi} from 'vitest'
-import {mount} from '@vue/test-utils'
+import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
+import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory} from 'vue-router'
 
 import SelectionBar from '@/components/common/SelectionBar.vue'
 
-function mountBar(selectedCount = 0, extra: Record<string, unknown> = {}) {
+function mountBar(selectedCount = 0, extra: Record<string, unknown> = {}, attachTo?: HTMLElement) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
     return mount(SelectionBar, {
+        attachTo,
         props: {selectedCount, ...extra},
         global: {plugins: [createPinia(), i18n, router]},
     })
@@ -51,10 +52,33 @@ describe('SelectionBar', () => {
     })
 
     it('exposes select-all / select-none slots via the selection dropdown', async () => {
-        const w = mountBar(0)
+        const w = mountBar(0, {}, document.body)
         // The v-btn with "Select" text is the activator for the select menu.
         const selectBtn = w.findAll('.v-btn').find(b => b.text().includes('Select'))
         expect(selectBtn).toBeDefined()
+        await flushPromises()
+        await selectBtn!.trigger('click')
+        await flushPromises()
+        expect(Array.from(document.body.querySelectorAll('.v-overlay--active .v-list-item')).map(i => i.textContent?.trim())).toEqual(['Select_Page', 'None'])
+        w.unmount()
+    })
+
+    describe('the selection dropdown', () => {
+        afterEach(() => { document.body.innerHTML = '' })
+
+        it.each([['Select_Page', 'select-all', 'select-none'], ['None', 'select-none', 'select-all']])('%s emits %s', async (label, event, other) => {
+            const w = mountBar(1, {}, document.body)
+            await flushPromises()
+            await w.findAll('.v-btn').find(b => b.text().startsWith('Select'))!.trigger('click')
+            await flushPromises()
+
+            Array.from(document.body.querySelectorAll<HTMLElement>('.v-overlay--active .v-list-item')).find(i => i.textContent?.trim() === label)!.click()
+
+            expect(w.emitted(event)).toHaveLength(1)
+            expect(w.emitted(other)).toBeUndefined()
+            expect(w.emitted('close')).toBeUndefined()
+            w.unmount()
+        })
     })
 
     // the hosts used to write each action twice (a button for the desktop bar, a list item for the phone menu); they now give the list once

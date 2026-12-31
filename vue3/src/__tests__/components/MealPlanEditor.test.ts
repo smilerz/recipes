@@ -860,6 +860,7 @@ describe('MealPlanEditor wiring to ModelEditorBase', () => {
         const w = mountEditor(makeMealPlan({id: 8}))
         await flushPromises()
         useMealPlanStore().plans.set(8, makeMealPlan({id: 8}))
+        useMealPlanStore().plans.set(9, makeMealPlan({id: 9}))
         return {w, base: w.findComponent(ModelEditorBase)}
     }
 
@@ -882,6 +883,7 @@ describe('MealPlanEditor wiring to ModelEditorBase', () => {
 
         expect((apiMock as any).apiMealPlanDestroy).toHaveBeenCalledWith({id: 8})
         expect(useMealPlanStore().plans.has(8)).toBe(false)
+        expect([...useMealPlanStore().plans.keys()]).toEqual([9])
         expect(w.emitted('delete')).toHaveLength(1)
         expect((apiMock as any).apiMealPlanUpdate).not.toHaveBeenCalled()
         w.unmount()
