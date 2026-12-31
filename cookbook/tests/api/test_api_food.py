@@ -2323,3 +2323,20 @@ def test_merge_and_move_with_a_target_of_superscript_digits_answer_404_not_500(a
     r = u1_s1.put(f'/api/food/{food.id}/{action}/%C2%B2/')
 
     assert r.status_code == 404
+
+
+def test_merge_into_that_fails_part_way_changes_nothing(space_1):
+    with scopes_disabled():
+        source = FoodFactory(space=space_1)
+        target = FoodFactory(space=space_1)
+        ingredient = IngredientFactory(space=space_1, food=source)
+        substitute = FoodFactory(space=space_1)
+        source.substitute.add(substitute)
+
+    with scopes_disabled(), mock.patch.object(Food, 'carry_substitutes_to', side_effect=RuntimeError('went wrong')):
+        with pytest.raises(RuntimeError):
+            Food.objects.get(id=source.id).merge_into(Food.objects.get(id=target.id))
+
+    with scopes_disabled():
+        assert Food.objects.filter(id=source.id).exists()
+        assert Ingredient.objects.get(id=ingredient.id).food_id == source.id
