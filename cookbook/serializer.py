@@ -1,3 +1,4 @@
+import math
 import traceback
 import uuid
 from datetime import timedelta
@@ -222,15 +223,19 @@ class CustomDecimalField(serializers.Field):
         return round(value, 4).normalize()
 
     def to_internal_value(self, data):
-        if isinstance(data, int) or isinstance(data, float):
-            return data
-        elif isinstance(data, str):
+        # a number, or text that reads as one (a comma may be the decimal separator); nothing else, and nothing that is not finite
+        if isinstance(data, bool) or not isinstance(data, (int, float, str)):
+            raise ValidationError('A valid number is required')
+        if isinstance(data, str):
             if data == '':
                 return 0
             try:
-                return float(data.replace(',', '.'))
+                data = float(data.replace(',', '.'))
             except ValueError:
                 raise ValidationError('A valid number is required')
+        if not math.isfinite(data):
+            raise ValidationError('A valid number is required')
+        return data
 
 
 @extend_schema_field(bool)
