@@ -25,6 +25,7 @@ vi.mock('@/stores/MessageStore', async (importOriginal) => ({
 
 import HouseholdPage from '@/pages/HouseholdPage.vue'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 async function mountPage() {
     const pinia = createPinia()
@@ -110,6 +111,7 @@ describe('HouseholdPage', () => {
 describe('HouseholdPage when a request fails', () => {
     beforeEach(() => {
         resetApiMock()
+        addError.mockReset()
         apiMock.apiHouseholdCreate.mockResolvedValue(makeHousehold({id: 9, name: 'Home'}))
         apiMock.apiHouseholdDestroy = vi.fn().mockResolvedValue(undefined)
     })
@@ -125,6 +127,9 @@ describe('HouseholdPage when a request fails', () => {
         expect(apiMock.apiHouseholdDestroy).toHaveBeenCalledWith({id: 9})
         expect(store.activeUserSpace!.household).toBeNull()
         expect(button(wrapper, 'CreateAndJoin')).toBeTruthy()
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.CREATE_ERROR, expect.objectContaining({message: 'boom'}))
+        expect(button(wrapper, 'CreateAndJoin')!.classes()).not.toContain('v-btn--loading')
+        expect(apiMock.apiSpacePartialUpdate).not.toHaveBeenCalled()
     })
 
     it('does not mark the setup done when Skip cannot be saved', async () => {
@@ -136,5 +141,44 @@ describe('HouseholdPage when a request fails', () => {
 
         expect(store.activeSpace.householdSetupCompleted).toBe(false)
         expect(router.currentRoute.value.name).toBe('HouseholdPage')
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, expect.objectContaining({message: 'boom'}))
+        expect(button(wrapper, 'Skip')!.classes()).not.toContain('v-btn--loading')
+    })
+
+    it('leaves nothing behind when the household cannot be created', async () => {
+        const failure = new Error('no create')
+        apiMock.apiHouseholdCreate.mockRejectedValue(failure)
+        const {wrapper, store} = await mountPage()
+        await wrapper.get('input').setValue('Home')
+
+        await button(wrapper, 'CreateAndJoin')!.trigger('click')
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.CREATE_ERROR, failure)
+        expect(apiMock.apiUserSpaceUpdate).not.toHaveBeenCalled()
+        expect(apiMock.apiHouseholdDestroy).not.toHaveBeenCalled()
+        expect(apiMock.apiSpacePartialUpdate).not.toHaveBeenCalled()
+        expect(store.activeUserSpace!.household).toBeNull()
+        expect(button(wrapper, 'CreateAndJoin')!.classes()).not.toContain('v-btn--loading')
+    })
+
+    it('does not start loading, or create anything, when there is no user space', async () => {
+        const {wrapper, store} = await mountPage()
+        store.userSpaces = []
+        await wrapper.get('input').setValue('Home')
+
+        await button(wrapper, 'CreateAndJoin')!.trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiHouseholdCreate).not.toHaveBeenCalled()
+        expect(button(wrapper, 'CreateAndJoin')!.classes()).not.toContain('v-btn--loading')
+    })
+
+    it('does not offer Create and join for a name that is only spaces', async () => {
+        const {wrapper} = await mountPage()
+
+        await wrapper.get('input').setValue('   ')
+
+        expect(button(wrapper, 'CreateAndJoin')!.attributes('disabled')).toBeDefined()
     })
 })

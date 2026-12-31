@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { ref } from 'vue'
+import { ref, defineComponent, h } from 'vue'
 
 // the real store needs a component's setup to be created; the page only tells it about errors
 const {addError, addPreparedMessage} = vi.hoisted(() => ({addError: vi.fn(), addPreparedMessage: vi.fn()}))
@@ -47,11 +47,15 @@ const mockTreeModel = {
     getLabel: (obj: any) => obj?.name ?? '',
 }
 
+// the resolver stands in for the real one; with `byRoute` on, the model's name is the one the real resolver gives the string it is asked for
+const resolver = vi.hoisted(() => ({byRoute: false}))
 vi.mock('@/types/Models', async () => {
     const actual = await vi.importActual<any>('@/types/Models')
     return {
         ...actual,
-        getGenericModelFromString: () => mockTreeModel,
+        getGenericModelFromString: (name: string, t: any) => resolver.byRoute
+            ? {...mockTreeModel, model: {...mockTreeModel.model, name: actual.getGenericModelFromString(name, t).model.name}}
+            : mockTreeModel,
     }
 })
 
@@ -115,6 +119,7 @@ describe('ModelListPage', () => {
         for (const k of Object.keys(routeQueryOverrides)) delete routeQueryOverrides[k]
         for (const k of Object.keys(routeQueryRefs)) delete routeQueryRefs[k]
         treeViewEnabled = false
+        resolver.byRoute = false
     })
 
     it('renders back button', async () => {
@@ -163,6 +168,7 @@ describe('ModelListPage', () => {
     // The route string is whatever the URL says (/list/food as well as /list/Food); the model it resolves to is what decides
     // which batch dialog is rendered. A lowercase URL used to leave Batch Edit silently doing nothing.
     it.each(['Food', 'food', 'FOOD'])('renders the Batch Edit Food dialog for the route /list/%s', async (route) => {
+        resolver.byRoute = true
         const wrapper = mountPage(ModelListPage, { props: { model: route } })
         await flushPromises()
         expect(wrapper.find('.stub-batch-edit-food-dialog').exists()).toBe(true)
@@ -170,15 +176,11 @@ describe('ModelListPage', () => {
     })
 
     it.each(['UserSpace', 'userspace'])('renders the Batch Edit User Space dialog for the route /list/%s', async (route) => {
-        mockTreeModel.model.name = 'UserSpace'
-        try {
-            const wrapper = mountPage(ModelListPage, { props: { model: route } })
-            await flushPromises()
-            expect(wrapper.find('.stub-batch-edit-user-space-dialog').exists()).toBe(true)
-            expect(wrapper.find('.stub-batch-edit-food-dialog').exists()).toBe(false)
-        } finally {
-            mockTreeModel.model.name = 'Food'
-        }
+        resolver.byRoute = true
+        const wrapper = mountPage(ModelListPage, { props: { model: route } })
+        await flushPromises()
+        expect(wrapper.find('.stub-batch-edit-user-space-dialog').exists()).toBe(true)
+        expect(wrapper.find('.stub-batch-edit-food-dialog').exists()).toBe(false)
     })
 
     it('opens the create-user dialog from the UserSpace list header, and only there', async () => {
@@ -557,5 +559,111 @@ describe('ModelListPage', () => {
             expect(wrapper.get('.chrome-bar--top').classes()).not.toContain('chrome-bar--collapsed')
             wrapper.unmount()
         })
+    })
+})
+
+// a row action that asks for confirmation: which question, and what a yes and a no do
+describe('ModelListPage row actions that need confirmation', () => {
+    const open = vi.fn()
+    const Confirm = defineComponent({ setup(_, { expose }) { expose({ open }); return () => h('span') } })
+    const ActionMenu = defineComponent({ name: 'ActionMenu', props: ['item'], emits: ['action'], template: '<div/>' })
+    // shows the flag of the listed row, asks for the first page like the real table, and hands the page a copy of the row
+    const Table = defineComponent({
+        props: ['items'],
+        emits: ['update:options'],
+        mounted() { (this as any).$emit('update:options', { page: 1, itemsPerPage: 25 }) },
+        template: '<div><span class="flag">{{ items[0]?.onhand }}</span><slot v-if="items[0]" name="item.action" :item="{...items[0]}"/></div>',
+    })
+    const partialUpdate = vi.fn()
+
+    beforeEach(() => {
+        resetApiMock()
+        open.mockReset()
+        partialUpdate.mockReset().mockResolvedValue({})
+        addPreparedMessage.mockClear()
+        for (const k of Object.keys(routeQueryOverrides)) delete routeQueryOverrides[k]
+        for (const k of Object.keys(routeQueryRefs)) delete routeQueryRefs[k]
+        treeViewEnabled = false
+        resolver.byRoute = false
+        ;(mockTreeModel as any).partialUpdate = partialUpdate
+    })
+
+    afterEach(() => {
+        delete (mockTreeModel.model as any).actionDefs
+        delete (mockTreeModel as any).partialUpdate
+    })
+
+    async function run(action: Record<string, any>, onhand = false) {
+        ;(mockTreeModel.model as any).actionDefs = [{ key: 'act', labelKey: 'Act', icon: 'fa-solid fa-bolt', ...action }]
+        mockList.mockReset().mockResolvedValue({ results: [{ id: 4, name: 'Butter', onhand }], count: 1 })
+        const wrapper = mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs: { ModelListDataTable: Table, ActionMenu, ActionConfirmDialog: Confirm } } })
+        await flushPromises()
+        wrapper.findComponent(ActionMenu).vm.$emit('action', 'act', wrapper.findComponent(ActionMenu).props('item'))
+        await flushPromises()
+        return wrapper
+    }
+
+    const toggle = { isToggle: true, toggleField: 'onhand', requiresConfirmation: true }
+
+    it('leaves it to the confirmation handler to switch a toggle off, and shows the new state', async () => {
+        const confirmationHandler = vi.fn(async (item: any) => { item.onhand = false; return true })
+        const wrapper = await run({ ...toggle, confirmationHandler }, true)
+
+        expect(confirmationHandler).toHaveBeenCalledTimes(1)
+        expect(wrapper.get('.flag').text()).toBe('false')
+        expect(partialUpdate).not.toHaveBeenCalled()
+    })
+
+    it('leaves a toggle on when its confirmation handler says no', async () => {
+        const confirmationHandler = vi.fn(async () => false)
+        const wrapper = await run({ ...toggle, confirmationHandler }, true)
+
+        expect(confirmationHandler).toHaveBeenCalledTimes(1)
+        expect(wrapper.get('.flag').text()).toBe('true')
+        expect(partialUpdate).not.toHaveBeenCalled()
+    })
+
+    it('switches off a toggle that has no confirmation handler without asking', async () => {
+        await run({ ...toggle }, true)
+
+        expect(open).not.toHaveBeenCalled()
+        expect(partialUpdate).toHaveBeenCalledWith(4, { onhand: false })
+    })
+
+    it.each([[true, 1], [false, 0]])('switches a toggle on only if the activation question is answered yes (%s)', async (answer, updates) => {
+        const activationConfirmationHandler = vi.fn(async () => answer)
+        const confirmationHandler = vi.fn(async () => true)
+        await run({ ...toggle, activationConfirmationHandler, confirmationHandler }, false)
+
+        expect(activationConfirmationHandler).toHaveBeenCalledTimes(1)
+        expect(confirmationHandler).not.toHaveBeenCalled()
+        expect(partialUpdate.mock.calls).toEqual(updates ? [[4, { onhand: true }]] : [])
+    })
+
+    it.each([[true, 1], [false, 0]])('runs an action with its own question only on a yes (%s)', async (answer, runs) => {
+        const confirmationHandler = vi.fn(async () => answer)
+        const handler = vi.fn(async () => {})
+        await run({ requiresConfirmation: true, confirmationHandler, handler })
+
+        expect(confirmationHandler).toHaveBeenCalledTimes(1)
+        expect(open).not.toHaveBeenCalled()
+        expect(handler).toHaveBeenCalledTimes(runs)
+    })
+
+    it.each([[true, 1, true, 'error'], [false, 0, false, 'primary']])('asks the general question for an action without its own (answer %s)', async (answer, runs, isDanger, color) => {
+        open.mockResolvedValue(answer)
+        const handler = vi.fn(async () => {})
+        await run({ requiresConfirmation: true, isDanger, handler })
+
+        expect(open).toHaveBeenCalledWith({ title: 'Confirm', message: 'ConfirmAction', confirmLabel: 'Act', confirmColor: color, confirmIcon: 'fa-solid fa-bolt' })
+        expect(handler).toHaveBeenCalledTimes(runs)
+    })
+
+    it('runs an action that needs no confirmation without asking', async () => {
+        const handler = vi.fn(async () => {})
+        await run({ handler })
+
+        expect(open).not.toHaveBeenCalled()
+        expect(handler).toHaveBeenCalledTimes(1)
     })
 })

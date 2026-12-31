@@ -364,6 +364,13 @@ describe('PantryPage — select mode and batch actions', () => {
         const w = await mountInSelectMode([])
 
         expect(w.find('[data-test="batch-shopping"]').attributes('disabled')).toBeDefined()
+        for (const key of ['shopping', 'move', 'expiry', 'delete']) {
+            expect(w.get(`[data-test="batch-${key}"]`).attributes('disabled')).toBeDefined()
+            await w.get(`[data-test="batch-${key}"]`).trigger('click')
+        }
+        await flushPromises()
+        expect(addFoodsToShopping).not.toHaveBeenCalled()
+        expect(w.findComponent({name: 'PantryBatchDialog'}).props('modelValue')).toBe(false)
         w.unmount()
     })
 
@@ -395,6 +402,13 @@ describe('PantryPage — select mode and batch actions', () => {
         await flushPromises()
 
         expect(setLotsExpiry).toHaveBeenCalledWith(lots, date)
+
+        w.findComponent({name: 'InventoryEntryTable'}).vm.$emit('update:selected', lots)
+        await flushPromises()
+        await w.find('[data-test="batch-expiry"]').trigger('click')
+        dialog.vm.$emit('confirm', null)
+        await flushPromises()
+        expect(setLotsExpiry).toHaveBeenLastCalledWith(lots, null)
         w.unmount()
     })
 

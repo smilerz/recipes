@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { defineComponent } from 'vue'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { makeRecipeBook, makeUser, makeUserFileView } from '@/__tests__/factories'
 import { mountPage } from '@/__tests__/pages/page-mount-helper'
@@ -28,7 +29,7 @@ vi.mock('@vueuse/router', () => ({
 }))
 
 import BooksPage from '@/pages/BooksPage.vue'
-import { ErrorMessageType } from '@/stores/MessageStore'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 describe('BooksPage', () => {
     beforeEach(() => {
@@ -191,5 +192,66 @@ describe('BooksPage', () => {
         await flushPromises()
         expect(wrapper.find('.state-block--empty').exists()).toBe(true)
         wrapper.unmount()
+    })
+})
+
+describe('BooksPage requests and changes', () => {
+    beforeEach(() => {
+        resetApiMock()
+        addError.mockReset()
+    })
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    it('reports a fetch that fails for another reason than being cancelled', async () => {
+        const failure = new Error('server down')
+        apiMock.apiRecipeBookList.mockRejectedValue(failure)
+
+        mountPage(BooksPage)
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
+    })
+
+    it('cancels the pending search when typing goes on, and does not say there are no books while the new one is loading', async () => {
+        vi.useFakeTimers()
+        const signals: AbortSignal[] = []
+        apiMock.apiRecipeBookList.mockImplementation((_params: any, init: any) => new Promise((_resolve, reject) => {
+            signals.push(init.signal)
+            init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+        }))
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+
+        await wrapper.get('input').setValue('week')
+        await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS)
+        await flushPromises()
+
+        expect(signals).toHaveLength(2)
+        expect(signals[0].aborted).toBe(true)
+        expect(signals[1].aborted).toBe(false)
+        expect(addError).not.toHaveBeenCalled()
+        expect(wrapper.find('.state-block--empty').exists()).toBe(false)
+    })
+
+    const EditDialog = defineComponent({ name: 'ModelEditDialog', props: ['item', 'model'], emits: ['create', 'delete'], template: '<div/>' })
+
+    it('adds a card for a created book and takes away the card of a deleted one', async () => {
+        const first = makeRecipeBook({ id: 1, name: 'Favorites' })
+        const second = makeRecipeBook({ id: 2, name: 'Weeknights' })
+        apiMock.apiRecipeBookList.mockResolvedValue({ results: [first, second], count: 2 })
+        const wrapper = mountPage(BooksPage, { global: { stubs: { ModelEditDialog: EditDialog } } })
+        await flushPromises()
+        const titles = () => wrapper.findAll('.v-card-title').map(t => t.text())
+        const dialogs = () => wrapper.findAllComponents(EditDialog)
+
+        dialogs().find(d => !d.props('item'))!.vm.$emit('create', makeRecipeBook({ id: 3, name: 'Drinks' }))
+        await flushPromises()
+        expect(titles()).toEqual(['Favorites', 'Weeknights', 'Drinks'])
+
+        dialogs().find(d => d.props('item')?.id === 2)!.vm.$emit('delete', second)
+        await flushPromises()
+        expect(titles()).toEqual(['Favorites', 'Drinks'])
     })
 })

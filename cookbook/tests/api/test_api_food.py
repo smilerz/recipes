@@ -2168,3 +2168,158 @@ def test_a_food_created_with_the_name_of_two_recipes_is_refused_not_a_500(u1_s1,
     assert r.status_code == 400
     with scopes_disabled():
         assert not Food.objects.filter(name='food of twins').exists()
+
+
+@pytest.mark.parametrize('action', ['merge', 'move'])
+def test_merge_and_move_with_a_target_that_is_no_number_answer_404_not_500(action, u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+
+    r = u1_s1.put(f'/api/food/{food.id}/{action}/abc/')
+
+    assert r.status_code == 404
+
+
+def test_fdc_import_counts_a_nutrient_without_an_amount_as_zero(u1_s1, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+    response = SimpleNamespace(status_code=200, content=json.dumps({'foodNutrients': [{'nutrient': {'id': 1008}}, {'nutrient': {'id': 1003}, 'amount': 2}]}))
+
+    r, _ = _fdc_post(u1_s1, food, {'fdc_id': 5}, response)
+
+    assert r.status_code == 200
+    assert _amounts(food) == {'fdc energy': Decimal('0'), 'fdc protein': Decimal('2')}
+
+
+def test_fdc_import_with_data_that_cannot_be_read_keeps_the_old_properties(u1_s1, space_1, fdc_types):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+        food.properties.add(Property.objects.create(property_type=fdc_types['energy'], property_amount=999, space=space_1))
+    u1_s1.raise_request_exception = False
+
+    r, _ = _fdc_post(u1_s1, food, {'fdc_id': 5}, SimpleNamespace(status_code=200, content=json.dumps({'unexpected': True})))
+
+    assert r.status_code == 500
+    assert _amounts(food) == {'fdc energy': Decimal('999')}
+    with scopes_disabled():
+        food.refresh_from_db()
+        assert food.fdc_id != 5
+
+
+def test_batch_update_parent_set_under_a_descendant_of_a_selected_food_answers_400_and_changes_nothing(u1_s1, space_1, cat_1):
+    root, child, grandchild = _three_level_tree(space_1)
+
+    r = _batch_put(u1_s1, foods=[root.id], parent_set=grandchild.id, category=cat_1.id)
+
+    assert r.status_code == 400
+    assert _parent_id(root) is None
+    assert _parent_id(grandchild) == child.id
+    with scopes_disabled():
+        assert Food.objects.get(id=root.id).supermarket_category_id != cat_1.id
+
+
+def test_batch_update_parent_set_to_a_selected_food_answers_400(u1_s1, space_1):
+    with scopes_disabled():
+        first = FoodFactory(space=space_1)
+        second = FoodFactory(space=space_1)
+
+    r = _batch_put(u1_s1, foods=[first.id, second.id], parent_set=second.id)
+
+    assert r.status_code == 400
+    assert _parent_id(first) is None
+    assert _parent_id(second) is None
+
+
+def test_batch_update_parent_set_with_an_id_that_does_not_exist_answers_400(u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+
+    r = _batch_put(u1_s1, foods=[food.id], parent_set=987654321)
+
+    assert r.status_code == 400
+    assert _parent_id(food) is None
+
+
+def test_resetting_the_inheritance_that_fails_part_way_keeps_the_links_it_had(a1_s1, space_1):
+    from cookbook.models import FoodInheritField
+    with scopes_disabled():
+        field = FoodInheritField.objects.get_or_create(field='reset_f', defaults={'name': 'reset_n'})[0]
+        food = FoodFactory(space=space_1)
+        food.inherit_fields.add(field)
+        space_1.food_inherit.add(field)
+    a1_s1.raise_request_exception = False
+
+    with mock.patch.object(Food.inherit_fields.through.objects, 'bulk_create', side_effect=RuntimeError('the database went away')):
+        r = a1_s1.post(reverse('api_reset_food_inheritance'))
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert list(Food.objects.get(id=food.id).inherit_fields.all()) == [field]
+
+
+def test_merge_through_the_api_gives_the_substitutes_of_the_source_to_the_target(u1_s1, space_1):
+    with scopes_disabled():
+        source = FoodFactory(space=space_1)
+        target = FoodFactory(space=space_1)
+        substitute = FoodFactory(space=space_1)
+        source.substitute.add(substitute, target)
+
+    assert u1_s1.put(reverse(MERGE_URL, args=[source.id, target.id])).status_code == 200
+
+    with scopes_disabled():
+        assert list(Food.objects.get(id=target.id).substitute.values_list('id', flat=True)) == [substitute.id]
+        assert Food.objects.get(id=substitute.id).substitute.filter(id=target.id).exists()
+
+
+def test_patching_a_food_with_a_property_id_of_another_food_does_not_change_that_property(u1_s1, space_1):
+    with scopes_disabled():
+        property_type = PropertyType.objects.create(name='shared type', space=space_1)
+        mine = FoodFactory(space=space_1)
+        theirs = FoodFactory(space=space_1)
+        other_property = Property.objects.create(property_type=property_type, property_amount=5, space=space_1)
+        theirs.properties.add(other_property)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[mine.id]), {'properties': [{'id': other_property.id, 'property_type': {'id': property_type.id, 'name': property_type.name}, 'property_amount': 99}]},
+                    content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert Property.objects.get(id=other_property.id).property_amount == 5
+        assert list(theirs.properties.values_list('id', flat=True)) == [other_property.id]
+        assert mine.properties.count() == 0
+
+
+def test_patching_a_food_with_the_id_of_its_own_property_updates_it(u1_s1, space_1):
+    with scopes_disabled():
+        property_type = PropertyType.objects.create(name='own type', space=space_1)
+        food = FoodFactory(space=space_1)
+        own = Property.objects.create(property_type=property_type, property_amount=5, space=space_1)
+        food.properties.add(own)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[food.id]), {'properties': [{'id': own.id, 'property_type': {'id': property_type.id, 'name': property_type.name}, 'property_amount': 8}]},
+                    content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert Property.objects.get(id=own.id).property_amount == 8
+
+
+@pytest.mark.parametrize('field', ['properties_food_unit', 'preferred_unit', 'preferred_shopping_unit'])
+def test_a_food_created_with_a_unit_name_that_does_not_exist_yet_gets_that_unit(field, u1_s1, space_1):
+    r = u1_s1.post(reverse(LIST_URL), {'name': f'food with new {field}', field: {'name': 'zz brand new unit'}}, content_type='application/json')
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        unit = Unit.objects.get(space=space_1, name='zz brand new unit')
+        assert getattr(Food.objects.get(id=json.loads(r.content)['id']), f'{field}_id') == unit.id
+
+
+@pytest.mark.parametrize('action', ['merge', 'move'])
+def test_merge_and_move_with_a_target_of_superscript_digits_answer_404_not_500(action, u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.put(f'/api/food/{food.id}/{action}/%C2%B2/')
+
+    assert r.status_code == 404

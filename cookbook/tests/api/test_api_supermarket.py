@@ -166,3 +166,17 @@ def test_merging_two_categories_through_the_api_when_one_supermarket_lists_both(
     with scopes_disabled():
         assert not SupermarketCategory.objects.filter(id=source.id).exists()
         assert list(SupermarketCategoryRelation.objects.filter(supermarket=obj_1).values_list('category_id', flat=True)) == [target.id]
+
+
+def test_reordering_a_category_of_a_supermarket_does_not_rename_the_category(u1_s1, space_1, obj_1):
+    with scopes_disabled():
+        category = SupermarketCategory.objects.create(name='current name', space=space_1)
+        relation = SupermarketCategoryRelation.objects.create(supermarket=obj_1, category=category, order=1)
+
+    r = u1_s1.put(reverse('api:supermarketcategoryrelation-detail', args=[relation.id]),
+                  {'category': {'id': category.id, 'name': 'stale name'}, 'supermarket': obj_1.id, 'order': 3}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert SupermarketCategory.objects.get(id=category.id).name == 'current name'
+        assert SupermarketCategoryRelation.objects.get(id=relation.id).order == 3

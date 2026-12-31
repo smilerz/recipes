@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django_scopes import scopes_disabled
 
-from cookbook.models import Food, Ingredient, Recipe, ShareLink, Step, Storage, Unit, UserSpace
+from cookbook.models import Food, Ingredient, Keyword, Recipe, ShareLink, Step, Storage, Unit, UserSpace
 from cookbook.tests.conftest import get_random_json_recipe, validate_recipe
 from cookbook.tests.factories import CookLogFactory, HouseholdFactory, InventoryEntryFactory, InventoryLocationFactory, RecipeFactory
 
@@ -1469,3 +1469,63 @@ def test_a_recipe_that_fails_to_save_part_way_leaves_nothing_behind(u1_s1, space
     with scopes_disabled():
         assert (Recipe.objects.count(), Step.objects.count(), Ingredient.objects.count()) == before
         assert not Recipe.objects.filter(name='Half saved recipe').exists()
+
+
+def test_batch_update_that_is_refused_part_way_changes_nothing(u1_s1, space_1):
+    recipe = _batch_recipe(space_1, u1_s1, working_time=5)
+    with scopes_disabled():
+        keyword = Keyword.objects.create(name='batch atomic keyword', space=space_1)
+
+    r = _batch(u1_s1, [recipe], keywords_add=[keyword.id], working_time=50, book_add=987654321)
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Recipe.objects.get(id=recipe.id).keywords.filter(id=keyword.id).exists()
+    assert _fresh_recipe(recipe).working_time == 5
+
+
+def test_batch_update_that_fails_part_way_changes_nothing(u1_s1, space_1):
+    recipe = _batch_recipe(space_1, u1_s1, working_time=5)
+    with scopes_disabled():
+        keyword = Keyword.objects.create(name='batch crash keyword', space=space_1)
+    u1_s1.raise_request_exception = False
+
+    with mock.patch('cookbook.views.api.users_in_space', side_effect=RuntimeError('the database went away')):
+        r = _batch(u1_s1, [recipe], keywords_add=[keyword.id], working_time=50, shared_add=[auth.get_user(u1_s1).id])
+
+    assert r.status_code == 500
+    with scopes_disabled():
+        assert not Recipe.objects.get(id=recipe.id).keywords.filter(id=keyword.id).exists()
+    assert _fresh_recipe(recipe).working_time == 5
+
+
+@pytest.mark.parametrize('action', ['protecting', 'cascading', 'nulling'])
+def test_the_delete_lists_of_a_private_recipe_are_empty_for_another_member(action, u1_s1, u2_s1, space_1):
+    with scopes_disabled():
+        owner = auth.get_user(u1_s1)
+        private = RecipeFactory(space=space_1, created_by=owner, private=True, steps__count=2)
+
+    mine = json.loads(u1_s1.get(reverse(f'api:recipe-{action}', args=[private.id]) + '?cache=false').content)
+    theirs = json.loads(u2_s1.get(reverse(f'api:recipe-{action}', args=[private.id]) + '?cache=false').content)
+
+    if action == 'cascading':
+        assert mine['count'] > 0  # the owner is shown the steps and ingredients, so the other member's empty answer is the privacy rule
+    assert theirs['count'] == 0
+
+
+def test_a_recipe_sent_back_with_the_properties_of_its_ingredient_foods_is_saved(u1_s1, space_1):
+    """the foods of the ingredients come back with their properties, so a client that sends the recipe back carries them"""
+    from cookbook.models import Property, PropertyType
+
+    with scopes_disabled():
+        unit = Unit.objects.create(name='gram', base_unit='g', space=space_1)
+        prop_type = PropertyType.objects.create(name='Calories', unit='kcal', space=space_1)
+        food = Food.objects.create(name='Food with a property', space=space_1, properties_food_amount=100, properties_food_unit=unit)
+        food_property = Property.objects.create(property_type=prop_type, property_amount=50, space=space_1)
+        food.properties.add(food_property)
+    sent = {'id': food.id, 'name': food.name, 'properties': [{'id': food_property.id, 'property_type': {'id': prop_type.id, 'name': prop_type.name}, 'property_amount': 50}]}
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'sent back', 'steps': [{'instruction': 'Mix', 'ingredients': [{'food': sent, 'unit': {'name': 'gram'}, 'amount': 100}]}]},
+                   content_type='application/json')
+
+    assert r.status_code == 201

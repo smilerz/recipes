@@ -76,10 +76,18 @@ def _tree_substitute_filter(household, *, tree_field, tree_q):
     available = _is_available(household)
     ignorable = Q(ignore_shopping=True, recipe__isnull=True)
     related_available = Food.objects.filter(tree_q).filter(available)
+    # exclude() over a multi-valued relation matches the amount and the household on different lots, so the lots are asked for in a subquery
+    unavailable = Food.objects.all()
+    if household is not None:
+        direct_stock = Exists(_household_lots(household))
+        substitute_stock = Exists(Food.substitute.through.objects.filter(
+            from_food_id=OuterRef('pk'),
+            to_food__inventoryentry__amount__gt=0,
+            to_food__inventoryentry__inventory_location__household=household,
+        ))
+        unavailable = unavailable.exclude(direct_stock).exclude(substitute_stock)
     return (
-        Food.objects.exclude(
-            available | _substitute_available(household) | ignorable
-        )
+        unavailable.exclude(ignorable)
         .exclude(depth=1, numchild=0)
         .filter(**{tree_field: True})
         .annotate(has_available_relative=Exists(related_available))
