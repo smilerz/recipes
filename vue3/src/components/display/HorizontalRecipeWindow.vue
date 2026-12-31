@@ -51,6 +51,7 @@ import {DateTime} from "luxon";
 import {useRouter} from "vue-router";
 import type {StartPageSectionMode} from "@/types/settings";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
+import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 
 const MODE_CONFIG: Record<StartPageSectionMode, { icon: string, label: string }> = {
     meal_plan: {icon: 'fa-solid fa-calendar-days', label: 'Meal_Plan'},
@@ -167,7 +168,7 @@ function loadEntitySection(requestParameters: ApiRecipeListRequest, isCurrent: (
             } else {
                 loading.value = false
             }
-        })
+        }).catch((err) => failLoad(err, isCurrent))
     } else if (props.mode === 'created_by') {
         api.apiUserList({}).then((r) => {
             if (r.length > 0) {
@@ -181,10 +182,20 @@ function loadEntitySection(requestParameters: ApiRecipeListRequest, isCurrent: (
             } else {
                 loading.value = false
             }
-        })
+        }).catch((err) => failLoad(err, isCurrent))
     } else {
         loading.value = false
     }
+}
+
+/**
+ * report a failed request and end the loading state, unless a newer run has taken over. Without recipes the
+ * section is then hidden, after a failed reload it keeps the ones it has
+ */
+function failLoad(err: unknown, isCurrent: () => boolean) {
+    if (!isCurrent()) return
+    loading.value = false
+    useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
 }
 
 function loadRecipes() {
@@ -291,7 +302,7 @@ function loadBooksSection(isCurrent: () => boolean) {
                 }
             }
             recipes.value = merged.slice(0, 16)
-        }).finally(() => { if (isCurrent()) loading.value = false })
+        }).catch((err) => failLoad(err, isCurrent)).finally(() => { if (isCurrent()) loading.value = false })
     }).catch(() => { if (isCurrent()) loading.value = false })
 }
 
@@ -314,7 +325,7 @@ function doRecipeRequest(params: ApiRecipeListRequest, isCurrent: () => boolean)
         } else {
             recipes.value = r.results
         }
-    }).finally(() => {
+    }).catch((err) => failLoad(err, isCurrent)).finally(() => {
         if (isCurrent()) loading.value = false
     })
 }
