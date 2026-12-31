@@ -108,7 +108,7 @@ def test_nested_ids_of_another_space_change_nothing_in_the_other_space(nested, r
         assert (foreign_food.space_id, foreign_food.name) == (space_2.id, foreign_food_name)
 
 
-@pytest.mark.parametrize('value', ['nan', 'inf', '-inf', 'NaN', float('nan'), float('inf'), True, False, [], {}, [1], None])
+@pytest.mark.parametrize('value', ['nan', 'inf', '-inf', 'NaN', float('nan'), float('inf'), 10 ** 400, True, False, [], {}, [1], None])
 def test_a_decimal_field_refuses_what_is_no_finite_number(value):
     from rest_framework.exceptions import ValidationError
 

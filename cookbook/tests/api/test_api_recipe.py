@@ -1579,3 +1579,23 @@ def test_flat_lists_a_recipe_shared_with_several_users_once(u1_s1, u2_s1, g1_s1,
 
     ids = [row['id'] for row in json.loads(r.content)]
     assert ids.count(recipe_1_s1.id) == 1
+
+
+@pytest.mark.parametrize('key', ['TIMES_COOKED', '-TIMES_COOKED', 'SCORE', 'LASTVIEWED', '-LASTVIEWED', 'FAVORITE', 'NEW_RECIPE', 'RATING', 'LASTCOOKED', 'Name'])
+def test_every_sort_key_works_in_capitals_too(key, u1_s1, recipe_1_s1):
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.get(f'{reverse(LIST_URL)}?sort_order={key}')
+
+    assert r.status_code == 200
+
+
+@pytest.mark.parametrize('query', [
+    'num_recent=abc', 'working_time_gte=abc', 'working_time_lte=abc', 'waiting_time_gte=abc', 'waiting_time_lte=abc',
+    'servings_gte=abc', 'servings_lte=abc', 'total_time_gte=abc', 'total_time_lte=abc', 'rating=abc', 'createdon=abc',
+    'viewedon_gte=abc', 'cookedon_gte=abc', 'plannedon_gte=abc', 'sort_order=recent',
+])
+def test_a_malformed_search_param_answers_exactly_400(query, u1_s1, recipe_1_s1):
+    r = u1_s1.get(f'{reverse(LIST_URL)}?{query}')
+
+    assert r.status_code == 400
