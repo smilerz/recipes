@@ -6,6 +6,8 @@ import {describe, expect, it} from 'vitest'
 import {defineComponent, h} from 'vue'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
+import {VDialog} from 'vuetify/components'
+import {setTestDisplay} from '@/__tests__/testDisplay'
 import StepIngredientSorterDialog from '@/components/dialogs/StepIngredientSorterDialog.vue'
 
 // the real VDialog teleports its content; this one renders it in place
@@ -87,5 +89,45 @@ describe('StepIngredientSorterDialog', () => {
         await button(wrapper, 'Close').trigger('click')
 
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
+    })
+})
+
+describe('StepIngredientSorterDialog, moving up, step names and phones', () => {
+    it('moves the ingredient up one place, renumbers the step, and stays open', async () => {
+        const {wrapper, recipe} = await mountDialog(2)
+
+        await button(wrapper, 'Up').trigger('click')
+
+        expect(names(recipe.steps[0].ingredients)).toEqual(['Flour', 'Milk', 'Eggs'])
+        expect(recipe.steps[0].ingredients.map(i => i.order)).toEqual([0, 1, 2])
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    })
+
+    it('writes the name of a step after its number, and only the number where there is none', async () => {
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const steps = [{name: 'Dough', ingredients: [ing('Flour')]}, {ingredients: []}, {name: 'Filling', ingredients: []}]
+        const wrapper = mount(StepIngredientSorterDialog, {
+            props: {modelValue: true, step: steps[0] as any, recipe: {steps} as any, stepIndex: 0, ingredientIndex: 0},
+            global: {plugins: [i18n], stubs: {VDialog: OpenDialog}},
+        })
+
+        const stepButtons = wrapper.findAll('button').map(b => b.text().replace(/\s+/g, ' ')).filter(t => /^\d/.test(t))
+        expect(stepButtons).toEqual(['1 Dough', '2', '3 Filling'])
+    })
+
+    it.each([
+        ['a phone', {mobileBreakpoint: 9999}, true, '100vw'],
+        ['a desktop', {mobileBreakpoint: 0}, false, '25vw'],
+    ])('on %s the dialog fills the screen or not to match', async (_name, display, fullscreen, width) => {
+        setTestDisplay(display)
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const steps = [{ingredients: [ing('Flour')]}]
+        const wrapper = mount(StepIngredientSorterDialog, {
+            props: {modelValue: false, step: steps[0] as any, recipe: {steps} as any, stepIndex: 0, ingredientIndex: 0},
+            global: {plugins: [i18n]},
+        })
+
+        const dialog = wrapper.findComponent(VDialog)
+        expect([dialog.props('fullscreen'), dialog.props('maxWidth')]).toEqual([fullscreen, width])
     })
 })

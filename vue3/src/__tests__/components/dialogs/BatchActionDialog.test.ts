@@ -117,6 +117,7 @@ describe('BatchActionDialog', () => {
         const wrapper = mountDialog({submit, submitLabel: 'Add'})
 
         expect(button(wrapper, 'Update')).toBeUndefined()
+        expect(button(wrapper, 'Add')).toBeDefined()
         await button(wrapper, 'Cancel').trigger('click')
 
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])

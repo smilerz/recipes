@@ -148,6 +148,13 @@ describe('InventoryQuickAddDialog expiry field (FR-C2/FR-D6 gap + DEC-4 freezer)
         await flushPromises()
 
         expect(document.querySelector('input[type="date"]')).toBeTruthy()
+        // editable: it takes what is typed
+        const field = document.querySelector('input[type="date"]') as HTMLInputElement
+        expect([field.disabled, field.readOnly]).toEqual([false, false])
+        field.value = '2031-02-03'
+        field.dispatchEvent(new Event('input'))
+        await flushPromises()
+        expect((w.vm as any).expires).toBe('2031-02-03')
         w.unmount()
     })
 
@@ -194,6 +201,8 @@ describe('InventoryQuickAddDialog expiry preview (#5: pre-populate/highlight ins
     beforeEach(() => setActivePinia(createPinia()))
 
     it('QA-EXP-04: seeds expires from the plain shelf life for a non-freezer default location', async () => {
+        vi.useFakeTimers({toFake: ['Date']})
+        vi.setSystemTime(new Date(2026, 0, 15, 12))
         const w = mountDialog()
         void (w.vm as any).open({
             title: 'Add',
@@ -206,10 +215,15 @@ describe('InventoryQuickAddDialog expiry preview (#5: pre-populate/highlight ins
 
         const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement
         expect(dateInput.value).not.toBe('')
+        // today plus the 7 days, not the 90 of the freezer
+        expect(dateInput.value).toBe('2026-01-22')
+        vi.useRealTimers()
         w.unmount()
     })
 
     it('QA-EXP-05: switching to a freezer location re-seeds expires from the frozen number', async () => {
+        vi.useFakeTimers({toFake: ['Date']})
+        vi.setSystemTime(new Date(2026, 0, 15, 12))
         const w = mountDialog()
         void (w.vm as any).open({
             title: 'Add',
@@ -226,6 +240,10 @@ describe('InventoryQuickAddDialog expiry preview (#5: pre-populate/highlight ins
 
         expect((w.vm as any).expires).not.toBe(pantrySeed)
         expect((w.vm as any).expires).not.toBeNull()
+        // today plus 7 before the switch, today plus 90 after it, and the field shows it
+        expect([pantrySeed, (w.vm as any).expires]).toEqual(['2026-01-22', '2026-04-15'])
+        expect((document.querySelector('input[type="date"]') as HTMLInputElement).value).toBe('2026-04-15')
+        vi.useRealTimers()
         w.unmount()
     })
 
@@ -274,19 +292,37 @@ describe('InventoryQuickAddDialog expiry preview (#5: pre-populate/highlight ins
 describe('InventoryQuickAddDialog open() API', () => {
     beforeEach(() => setActivePinia(createPinia()))
 
-    it('exposes open() as the imperative API', () => {
+    it('exposes open() as the imperative API', async () => {
+        document.body.innerHTML = ''
         const w = mountDialog()
         expect(typeof (w.vm as any).open).toBe('function')
+        expect(document.querySelector('input[type="date"]')).toBeNull()
+
+        void (w.vm as any).open({title: 'Add', locations: [{value: 1, label: 'Pantry'}]})
+        await flushPromises()
+
+        // calling it is what shows the form
+        expect(document.querySelector('input[type="date"]')).not.toBeNull()
         w.unmount()
     })
 
-    it('open() returns a pending Promise', () => {
+    it('open() returns a pending Promise', async () => {
+        document.body.innerHTML = ''
         const w = mountDialog()
         const p = (w.vm as any).open({
             title: 'Add',
             locations: [{value: 1, label: 'Pantry'}],
         })
         expect(p).toBeInstanceOf(Promise)
+        const settled = vi.fn()
+        p.then(settled)
+        await flushPromises()
+        expect(settled).not.toHaveBeenCalled()
+
+        // Cancel is what settles it, with nothing
+        ;([...document.querySelectorAll('.v-btn')].find(b => b.textContent?.trim() === 'Cancel') as HTMLElement).click()
+        await flushPromises()
+        expect(settled.mock.calls).toEqual([[null]])
         w.unmount()
     })
 
@@ -323,9 +359,12 @@ describe('InventoryQuickAddDialog reads every lot of the food', () => {
 describe('InventoryQuickAddDialog and unsaved input', () => {
     beforeEach(() => { setActivePinia(createPinia()); resetApiMock() })
     const asked = () => document.querySelector('.v-overlay-container')?.textContent?.includes('Discard') ?? false
+    const settled = vi.fn()
     const openAdd = async () => {
+        document.body.innerHTML = ''
+        settled.mockClear()
         const w = mountDialog()
-        void (w.vm as any).open({title: 'Add', locations: [{value: 3, label: 'Pantry'}], defaultLocationId: 3})
+        void (w.vm as any).open({title: 'Add', locations: [{value: 3, label: 'Pantry'}], defaultLocationId: 3}).then(settled)
         await flushPromises()
         return w
     }
@@ -337,6 +376,9 @@ describe('InventoryQuickAddDialog and unsaved input', () => {
         await flushPromises()
 
         expect(w.findComponent({name: 'ActionConfirmDialog'}).exists()).toBe(false)
+        // closed: the caller is answered with nothing, and no question is on screen
+        expect(settled.mock.calls).toEqual([[null]])
+        expect(document.body.textContent).not.toContain('WarnPageLeave')
         w.unmount()
     })
 
@@ -349,6 +391,9 @@ describe('InventoryQuickAddDialog and unsaved input', () => {
         await flushPromises()
 
         expect(w.findComponent({name: 'ActionConfirmDialog'}).exists()).toBe(true)
+        // the question is on screen and the dialog has not answered its caller
+        expect(document.body.textContent).toContain('WarnPageLeave')
+        expect(settled).not.toHaveBeenCalled()
         w.unmount()
     })
 })

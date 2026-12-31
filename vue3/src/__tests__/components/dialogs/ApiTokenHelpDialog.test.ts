@@ -38,6 +38,11 @@ describe('ApiTokenHelpDialog', () => {
         await flushPromises()
 
         expect(document.body.textContent).toContain('Authorization: Bearer TOKEN')
+        // the bare header first, then a whole request that carries it
+        expect([...document.querySelectorAll('pre code')].map(c => c.textContent)).toEqual([
+            'Authorization: Bearer TOKEN',
+            "curl -X GET http://your.domain.com/api/recipe/ -H 'Authorization: Bearer TOKEN'",
+        ])
         w.unmount()
     })
 
@@ -52,6 +57,17 @@ describe('ApiTokenHelpDialog', () => {
             expect(shown).toContain(en[key])
             expect(shown).toContain(en[`${key}Help` as keyof typeof en])
         }
+        // each scope sits in one row with its own explanation, not with another's
+        const rows = [...document.querySelectorAll('.v-list-item')].map(row => [
+            row.querySelector('.v-list-item-title')!.textContent!.trim(),
+            row.querySelector('.text-wrap')!.textContent!.trim(),
+        ])
+        expect(rows).toEqual([
+            [en.TokenScopeRead, en.TokenScopeReadHelp],
+            [en.TokenScopeWrite, en.TokenScopeWriteHelp],
+            [en.TokenScopeBookmarklet, en.TokenScopeBookmarkletHelp],
+            [en.TokenScopeMealplan, en.TokenScopeMealplanHelp],
+        ])
         w.unmount()
     })
 
@@ -62,6 +78,9 @@ describe('ApiTokenHelpDialog', () => {
         await flushPromises()
 
         expect(document.body.textContent).toContain(en.TokenRotateHelp)
+        // it follows the list of scopes, as its own paragraph
+        const afterScopes = document.querySelector('.v-list')!.nextElementSibling!
+        expect([afterScopes.tagName, afterScopes.textContent]).toEqual(['P', en.TokenRotateHelp])
         w.unmount()
     })
 })

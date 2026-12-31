@@ -5,7 +5,7 @@
  * with the raw days value, so callers that don't want a Date (FoodEditor's shelf-life rows) can
  * consume the selection directly.
  */
-import {describe, it, expect} from 'vitest'
+import {describe, it, expect, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import {FREEZER_CATEGORY_PRESETS} from '@/utils/pantry_utils'
@@ -27,6 +27,14 @@ describe('ExpiryPresetDialog', () => {
         const items = document.body.querySelectorAll('.v-list-item')
         // +1 for the trailing Close item
         expect(items.length).toBe(FREEZER_CATEGORY_PRESETS.length + 1)
+        // the freezer categories, in their order, each with how long it keeps
+        const shown = [...items].map(item => [item.querySelector('.v-list-item-title')!.textContent!.trim(), item.querySelector('.v-list-item-subtitle')?.textContent?.trim()])
+        expect(shown).toEqual([...FREEZER_CATEGORY_PRESETS.map(c => [c.labelKey, `${c.months} Months`]), ['Close', undefined]])
+        expect(document.querySelector('.v-card-title .v-card-subtitle')!.textContent!.trim()).toBe('FreezerExpiryHelp')
+        expect(document.querySelector('.v-card-title .text-truncate')!.textContent).toContain('Freezer')
+        // the second row is poultry: nine months of thirty days
+        ;(items[1] as HTMLElement).click()
+        expect(w.emitted('select')).toEqual([[9 * 30]])
         w.unmount()
     })
 
@@ -54,6 +62,8 @@ describe('ExpiryPresetDialog', () => {
     })
 
     it('clicking a preset still writes v-model:date, unchanged, for existing freezer-expiry callers', () => {
+        vi.useFakeTimers({toFake: ['Date']})
+        vi.setSystemTime(new Date(2026, 0, 15, 12))
         const w = mountDialog({presets: [{label: '3 Days', days: 3}]})
         const items = document.body.querySelectorAll('.v-list-item')
         ;(items[0] as HTMLElement).click()
@@ -61,6 +71,9 @@ describe('ExpiryPresetDialog', () => {
         const dateEmissions = w.emitted('update:date')
         const emittedDate = dateEmissions?.[dateEmissions.length - 1]?.[0] as Date
         expect(emittedDate).toBeInstanceOf(Date)
+        // that many days from today
+        expect(emittedDate.getTime()).toBe(new Date(2026, 0, 18, 12).getTime())
+        vi.useRealTimers()
         w.unmount()
     })
 
@@ -68,6 +81,9 @@ describe('ExpiryPresetDialog', () => {
         const w = mountDialog({title: 'Unopened', subtitle: 'Pick a duration', presets: []})
         expect(document.body.textContent).toContain('Unopened')
         expect(document.body.textContent).toContain('Pick a duration')
+        // each in its own place in the header
+        expect(document.querySelector('.v-card-title .v-card-subtitle')!.textContent!.trim()).toBe('Pick a duration')
+        expect(document.querySelector('.v-card-title .text-truncate')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Unopened Pick a duration')
         w.unmount()
     })
 })

@@ -11,6 +11,11 @@ const {addErrorMock} = vi.hoisted(() => ({addErrorMock: vi.fn()}))
 vi.mock('@/stores/MessageStore', async (imp) => ({...(await imp<any>()), useMessageStore: () => ({addError: addErrorMock, addPreparedMessage: vi.fn()})}))
 
 import BatchAddToMealPlanDialog from '@/components/dialogs/BatchAddToMealPlanDialog.vue'
+import DateInput from '@/components/inputs/DateInput.vue'
+import ModelSelect from '@/components/inputs/ModelSelect.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
+import {defineComponent, h} from 'vue'
+import {createPinia} from 'pinia'
 
 const RECIPE_1 = {id: 1, name: 'Soup', servings: 4}
 const RECIPE_2 = {id: 2, name: 'Salad', servings: 2}
@@ -22,8 +27,8 @@ function mountDialog() {
         attachTo: document.body,
         props: {items: [RECIPE_1, RECIPE_2] as any, modelValue: false},
         global: {
-            plugins: [i18n],
-            stubs: {ModelSelect: {template: '<div class="model-select-stub" />'}},
+            plugins: [createPinia(), i18n],
+            stubs: {ModelSelect:{template: '<div class="model-select-stub" />'}},
         },
     })
 }
@@ -33,9 +38,66 @@ function clickButton(text: string) {
     btn?.click()
 }
 
+const OpenDialog = defineComponent({inheritAttrs: false, setup(_, {slots}) { return () => h('div', slots.default?.()) }})
+
+// the dialog rendered in place, filled in through its fields as the user does
+function mountOpen() {
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+    const wrapper = mount(BatchAddToMealPlanDialog, {
+        props: {items: [RECIPE_1, RECIPE_2] as any, modelValue: true},
+        global: {plugins: [createPinia(), i18n], stubs: {VDialog: OpenDialog,ModelSelect: {template: '<div class="model-select-stub" />'}, VDateInput: {template: '<div/>'}}},
+    })
+    const submit = () => wrapper.findAll('button').find(b => b.text() === 'Add')!
+    const pickDate = async (date: Date | null) => { wrapper.findComponent(DateInput).vm.$emit('update:modelValue', date); await flushPromises() }
+    const pickMealType = async (mealType: unknown) => { wrapper.findComponent(ModelSelect).vm.$emit('update:modelValue', mealType); await flushPromises() }
+    return {wrapper, submit, pickDate, pickMealType}
+}
+
+describe('BatchAddToMealPlanDialog, submit rule and failure', () => {
+    beforeEach(() => {
+        resetApiMock()
+        addErrorMock.mockClear()
+        apiMock.apiMealPlanCreate.mockResolvedValue({})
+    })
+
+    it('cannot be submitted without both a date and a meal type', async () => {
+        const {submit, pickDate, pickMealType} = mountOpen()
+        const disabled = () => submit().attributes('disabled') !== undefined
+        expect(disabled()).toBe(true)
+
+        await pickDate(new Date(2026, 8, 1))
+        expect(disabled()).toBe(true)
+
+        await pickDate(null)
+        await pickMealType(DINNER)
+        expect(disabled()).toBe(true)
+
+        await pickDate(new Date(2026, 8, 1))
+        expect(disabled()).toBe(false)
+    })
+
+    it('reports a failed add as a create error, stays open and reports no change', async () => {
+        const failure = new Error('boom')
+        apiMock.apiMealPlanCreate.mockRejectedValue(failure)
+        const {wrapper, submit, pickDate, pickMealType} = mountOpen()
+        await pickDate(new Date(2026, 8, 1))
+        await pickMealType(DINNER)
+
+        await submit().trigger('click')
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.CREATE_ERROR, failure]])
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+        expect(wrapper.emitted('change')).toBeUndefined()
+        // the first recipe failed, so the second was not tried
+        expect(apiMock.apiMealPlanCreate).toHaveBeenCalledTimes(1)
+    })
+})
+
 describe('BatchAddToMealPlanDialog', () => {
     beforeEach(() => {
         resetApiMock()
+        addErrorMock.mockClear()
         apiMock.apiMealPlanCreate.mockResolvedValue({})
     })
 
@@ -50,6 +112,7 @@ describe('BatchAddToMealPlanDialog', () => {
         await flushPromises()
 
         expect(apiMock.apiMealPlanCreate).toHaveBeenCalledTimes(2)
+        expect(addErrorMock).not.toHaveBeenCalled()
         const calls = (apiMock.apiMealPlanCreate as any).mock.calls
         expect(calls[0][0].mealPlan.recipe).toEqual(RECIPE_1)
         expect(calls[0][0].mealPlan.servings).toBe(4)

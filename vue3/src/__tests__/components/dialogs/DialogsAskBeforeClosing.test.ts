@@ -44,6 +44,17 @@ const close = async (w: Mounted) => {
 }
 // the shell asks by calling open() on its confirm dialog, which exists only while the dialog holds input
 const asked = (_w: Mounted) => opened.mock.calls.length > 0
+/** what the dialog told its owner about being open; undefined while it has not tried to close */
+const closed = (w: Mounted) => w.emitted('update:modelValue')
+/** on a dialog that holds input: No leaves it open, Yes on the next try closes it */
+async function answersNoThenYes(w: Mounted) {
+    await close(w)
+    expect(closed(w)).toBeUndefined()
+    opened.mockResolvedValueOnce(true)
+    await close(w)
+    expect(opened).toHaveBeenCalledTimes(2)
+    expect(closed(w)).toEqual([[false]])
+}
 
 describe('LogCookingDialog', () => {
     const mountIt = () => mountPage(LogCookingDialog, {props: {recipe: {id: 7, name: 'Soup', servings: 4} as any, modelValue: true}, global: {stubs: STUBS}})
@@ -53,6 +64,7 @@ describe('LogCookingDialog', () => {
         await flushPromises()
         await close(w)
         expect(asked(w)).toBe(false)
+        expect(closed(w)).toEqual([[false]])
     })
 
     it('asks after the servings were stepped', async () => {
@@ -69,6 +81,13 @@ describe('LogCookingDialog', () => {
         w.findComponent(VRating).vm.$emit('update:modelValue', 4)
         await close(w)
         expect(asked(w)).toBe(true)
+    })
+
+    it('stays open on No and closes on Yes', async () => {
+        const w = mountIt()
+        await flushPromises()
+        await w.get('textarea').setValue('good')
+        await answersNoThenYes(w)
     })
 
     it('asks after a comment was typed', async () => {
@@ -88,6 +107,14 @@ describe('UserSpaceCreateUserDialog', () => {
         await flushPromises()
         await close(w)
         expect(asked(w)).toBe(false)
+        expect(closed(w)).toEqual([[false]])
+    })
+
+    it('stays open on No and closes on Yes', async () => {
+        const w = mountIt()
+        await flushPromises()
+        await w.get('[data-test="create-user-username"] input').setValue('sam')
+        await answersNoThenYes(w)
     })
 
     it('asks after a username was typed', async () => {
@@ -123,6 +150,14 @@ describe('ModelMergeDialog', () => {
         await flushPromises()
         await close(w)
         expect(asked(w)).toBe(false)
+        expect(closed(w)).toEqual([[false]])
+    })
+
+    it('stays open on No and closes on Yes', async () => {
+        const w = await mountIt()
+        await flushPromises()
+        await w.get('.stub-pick').trigger('click')
+        await answersNoThenYes(w)
     })
 
     it('asks after a target was picked', async () => {
@@ -151,6 +186,14 @@ describe('PantryBatchDialog', () => {
         await flushPromises()
         await close(w)
         expect(asked(w)).toBe(false)
+        expect(closed(w)).toEqual([[false]])
+    })
+
+    it('stays open on No and closes on Yes', async () => {
+        const w = mountIt('location')
+        await flushPromises()
+        await w.get('.stub-pick').trigger('click')
+        await answersNoThenYes(w)
     })
 
     it('asks after a location was picked', async () => {
@@ -189,6 +232,14 @@ describe('BatchAddToMealPlanDialog', () => {
         await flushPromises()
         await close(w)
         expect(asked(w)).toBe(false)
+        expect(closed(w)).toEqual([[false]])
+    })
+
+    it('stays open on No and closes on Yes', async () => {
+        const w = mountIt()
+        await flushPromises()
+        await w.findAll('.stub-pick')[0].trigger('click')
+        await answersNoThenYes(w)
     })
 
     it('asks after a date was picked', async () => {

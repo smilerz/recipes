@@ -79,14 +79,36 @@ describe('BatchDeleteDialog, open', () => {
         vm.loading = true
         await nextTick()
         expect(wrapper.findAll('.v-list-item')[0].find('.fa-spin').exists()).toBe(true)
+
+        // and from the button itself: a second opening, deleting for real with a server that has not answered yet
+        const destroy = vi.spyOn(ApiApi.prototype, 'apiFoodDestroy').mockReturnValue(new Promise<any>(() => {}))
+        const real = mountOpen()
+        await nextTick()
+        const spinners = () => real.wrapper.findAll('.v-list-item').map(row => row.find('.fa-spin').exists())
+        expect(spinners()).toEqual([false, false])
+
+        await real.wrapper.findAll('.chrome-bar--bottom .v-btn').find(b => b.text().startsWith('Delete'))!.trigger('click')
+
+        expect(spinners()).toEqual([true, true])
+        destroy.mockRestore()
     })
 })
 
 describe('BatchDeleteDialog', () => {
     // the names are in the list once: not again in a subtitle
-    it('does not repeat the names in a subtitle', () => {
+    it('does not repeat the names in a subtitle', async () => {
         const wrapper = mountDialog()
         expect(wrapper.findComponent({name: 'DialogShell'}).props('subTitle')).toBeFalsy()
+
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const open = mount(BatchDeleteDialog, {
+            props: {model: 'Food', items: [makeFood({name: 'Milk', id: 1}), makeFood({name: 'Eggs', id: 2})], modelValue: false},
+            global: {plugins: [i18n], stubs: {VDialog: {inheritAttrs: false, template: '<div><slot /></div>'}}},
+        })
+        await open.setProps({modelValue: true})
+        await flushPromises()
+
+        expect([open.text().split('Milk').length - 1, open.text().split('Eggs').length - 1]).toEqual([1, 1])
     })
 })
 

@@ -6,6 +6,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
+import {VTextField} from 'vuetify/components'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
 vi.mock('@/openapi', async (importOriginal) => ({...(await importOriginal<any>()), ApiApi: class { constructor() { return apiMock } }}))
@@ -93,5 +94,28 @@ describe('FdcSearchDialog', () => {
 
         expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
         expect(wrapper.findAll('.v-list-item')).toHaveLength(0)
+    })
+
+    it('sends an empty query to the server as it is', async () => {
+        apiMock.apiFdcSearchRetrieve.mockResolvedValue({foods: []})
+        const wrapper = mountDialog()
+
+        await wrapper.find('.v-input__append button').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiFdcSearchRetrieve.mock.calls.map((c: any[]) => c[0].query)).toEqual([''])
+    })
+
+    it('replaces the earlier results with nothing when a search finds nothing, without an error or a spinner left over', async () => {
+        apiMock.apiFdcSearchRetrieve.mockResolvedValueOnce(RESULTS).mockResolvedValueOnce({foods: []})
+        const wrapper = mountDialog()
+        await search(wrapper, 'tomato')
+        expect(wrapper.findAll('.v-list-item')).toHaveLength(2)
+
+        await search(wrapper, 'zzz')
+
+        expect(wrapper.findAll('.v-list-item')).toHaveLength(0)
+        expect(addError).not.toHaveBeenCalled()
+        expect(wrapper.findComponent(VTextField).props('loading')).toBe(false)
     })
 })
