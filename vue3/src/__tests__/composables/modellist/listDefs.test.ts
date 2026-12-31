@@ -71,12 +71,17 @@ describe('list definitions of single models', () => {
         expect(sorts(TUserFile)).toEqual(['name', '-file_size_kb', '-created_at'])
     })
 
-    it('filters automations, cook logs and saved searches by what their list requests take', () => {
+    // the automation list request takes no `disabled`: that filter does nothing, the open defect noted in AutomationList.test.ts
+    it('gives automations, cook logs and saved searches these filters', () => {
         const filters = (model: Model) => (model.filterDefs ?? []).map(d => [d.key, d.type, d.modelName])
 
         expect(filters(TAutomation)).toEqual([['type', 'select', undefined], ['disabled', 'tristate', undefined]])
         expect(filters(TCookLog)).toEqual([['recipe', 'model-select', 'Recipe']])
         expect(filters(TCustomFilter)).toEqual([['type', 'select', undefined]])
+    })
+
+    it('lets a food be toggled for shopping, ignored and in the pantry', () => {
+        expect((TFood.actionDefs ?? []).filter(a => a.isToggle).map(a => a.key)).toEqual(['shopping', 'ignore', 'pantry'])
     })
 
     const actions = (model: Model) => (model.actionDefs ?? []).map(a => [a.key, a.routeName, a.routeQuery?.({id: 7} as any)])
