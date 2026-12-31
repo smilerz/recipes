@@ -418,6 +418,7 @@ import {useModelListSettings} from "@/composables/modellist/useModelListSettings
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
 import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 import {parseBooleanAnnotation} from "@/utils/model_utils";
+import {stockUpRowsFromEntries} from "@/utils/pantry_utils";
 
 const {t} = useI18n()
 
@@ -699,6 +700,21 @@ async function batchIgnore() {
 }
 
 /**
+ * what was bought of the foods of these lines, read as the stock up dialog reads entries: those not ticked off before,
+ * or all of a food's where every one already was. One trip, so the day an entry was ticked does not split it.
+ */
+function boughtItems(lines: IShoppingListFood[]) {
+    const foods = new Map(lines.map(l => [l.food.id!, l.food]))
+    const bought = Array.from(foods.keys()).flatMap(id => {
+        const all = lines.filter(l => l.food.id === id).flatMap(l => Array.from(l.entries.values()))
+        const open = all.filter(e => !e.checked)
+        return (open.length ? open : all).map(e => ({food: {id}, amount: e.amount, unit: e.unit}))
+    })
+    // the pantry takes four decimals and no amount of 0
+    return stockUpRowsFromEntries(bought, id => foods.get(id)).map(r => ({food: r.food.id!, unit: r.unit?.id ?? null, amount: Math.round(r.amount * 10000) / 10000 || 1}))
+}
+
+/**
  * the shopping trip is done for these foods: check their entries off and put the ones that are not in the
  * pantry yet there (one request, the backend picks the default location) - the batch version of the
  * check-off "add to pantry" affordance on a single line
@@ -706,13 +722,15 @@ async function batchIgnore() {
 async function batchBought() {
     const entries = [...selectedEntries.value]
     if (entries.length === 0) return
+    const toStock = selectedLines.value.filter(l => l.food.id != null && !parseBooleanAnnotation(l.food.inInventory))
+    // read before the check-off, which changes what counts as ticked off before
+    const items = boughtItems(toStock)
     // checking off is undoable; adding to the pantry is a separate note in the history that is not (undo never removes inventory)
     useShoppingStore().setEntriesCheckedState(entries, true, true)
-    const toStock = selectedLines.value.filter(l => l.food.id != null && !parseBooleanAnnotation(l.food.inInventory))
     selectedLines.value = []
     if (toStock.length === 0) return
     try {
-        await new ApiApi().apiInventoryEntryStockUpCreate({stockUp: {items: toStock.map(l => ({food: l.food.id!, amount: 1}))}})
+        await new ApiApi().apiInventoryEntryStockUpCreate({stockUp: {items}})
         // show the pantry jar on those lines right away
         toStock.forEach(l => {
             (l.food as any).inInventory = 'True'
