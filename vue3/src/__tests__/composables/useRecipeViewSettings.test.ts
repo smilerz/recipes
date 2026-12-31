@@ -46,7 +46,9 @@ describe('useRecipeViewSettings initial state and independence', () => {
     it('starts closed and unpinned', async () => {
         vi.resetModules()
         const fresh = await import('@/composables/useRecipeViewSettings')
+        const {isRef} = await import('vue')
         const {isOpen, isPinned} = fresh.useRecipeViewSettings()
+        expect([isRef(isOpen), isRef(isPinned)]).toEqual([true, true])
         expect([isOpen.value, isPinned.value]).toEqual([false, false])
     })
 

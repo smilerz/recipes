@@ -728,9 +728,14 @@ describe('useUrlFilters dropped values and other types', () => {
         ;(mockRoute as any).path = '/search'
     })
 
+    // each call's watchers are stopped after the test, so they do not react to a later one's query
+    const scopes: ReturnType<typeof effectScope>[] = []
+    afterEach(() => scopes.splice(0).forEach(s => s.stop()))
     const params = (key: string, type: FilterDef['type'], value: string) => {
         mockQuery.value = {[key]: value}
-        return useUrlFilters(computed(() => makeDefs([{key, type}]))).filterParams.value
+        const scope = effectScope()
+        scopes.push(scope)
+        return scope.run(() => useUrlFilters(computed(() => makeDefs([{key, type}]))).filterParams.value)
     }
 
     it('drops the end of a range that is not a date or a number, and keeps the other', () => {

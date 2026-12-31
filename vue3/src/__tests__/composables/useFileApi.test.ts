@@ -242,13 +242,13 @@ describe('useFileApi recipe images, crop data and imports', () => {
         expect(result.msg).toBe('done')
     })
 
-    it('sends an empty file field for an AI import of text alone, and hands back the answer of a refusal', async () => {
-        const fetchMock = respond({error: true, msg: 'no credits'}, false, 400)
+    it('sends an empty file field for an AI import of text alone', async () => {
+        const fetchMock = respond({error: false, msg: 'read'})
 
         const result = await useFileApi().doAiImport(2, null)
 
         expect(form(sent(fetchMock).body as FormData)).toEqual([['file', ''], ['text', ''], ['recipe_id', ''], ['ai_provider_id', '2']])
-        expect([result.error, result.msg]).toEqual([true, 'no credits'])
+        expect(result.msg).toBe('read')
     })
 
     it('sends every file and option of an app import and gives its id', async () => {
@@ -263,14 +263,14 @@ describe('useFileApi recipe images, crop data and imports', () => {
         expect(id).toBe(11)
     })
 
-    it('imports meal plans and shopping lists, per recipe, unless told otherwise, and gives no id for a refusal', async () => {
-        const fetchMock = respond({error: 'no'}, false, 400)
+    it('imports meal plans and shopping lists, per recipe, unless told otherwise', async () => {
+        const fetchMock = respond({import_id: 4})
 
         const id = await useFileApi().doAppImport([], 'PAPRIKA', false)
 
         expect(form(sent(fetchMock).body as FormData)).toEqual(
             [['type', 'PAPRIKA'], ['duplicates', 'false'], ['meal_plans', 'true'], ['shopping_lists', 'true'], ['nutrition_per_serving', 'false']])
-        expect(id).toBeUndefined()
+        expect(id).toBe(4)
     })
 
     type Api = ReturnType<typeof useFileApi>

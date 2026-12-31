@@ -60,7 +60,7 @@ describe('useSwipeGesture', () => {
         it('onTouchMove is a no-op when disabled', () => {
             const g = inScope(() => useSwipeGesture(ref(true), ref(2), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
-            // Flip the enabled ref between start and move
+            // an instance that never saw the start ignores the move
             const g2 = inScope(() => useSwipeGesture(ref(false), ref(2), ref(2)))
             g2.onTouchMove(touch(200, 0), 1)
             expect(g2.isSwiping(1)).toBe(false)

@@ -458,7 +458,7 @@ describe('useModelEditorFunctions hooks, failures and warnings', () => {
             const held = composable.editingObj.value
             const addError = vi.spyOn(useMessageStore(), 'addError')
 
-            await composable.saveObject()
+            await composable.saveObject()?.catch(() => {})
 
             expect(addError.mock.calls).toEqual([[type, error]])
             expect(composable.editingObj.value).toBe(held)
@@ -474,7 +474,7 @@ describe('useModelEditorFunctions hooks, failures and warnings', () => {
         await composable.setupState(makeFood({id: 1, name: 'Butter'}), undefined)
         const addError = vi.spyOn(useMessageStore(), 'addError')
 
-        await composable.deleteObject()
+        await composable.deleteObject()?.catch(() => {})
 
         expect(addError.mock.calls).toEqual([[ErrorMessageType.DELETE_ERROR, error]])
         expect(composable.editingObj.value.name).toBe('Butter')
