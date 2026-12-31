@@ -773,12 +773,14 @@ class Unit(ExportModelOperationsMixin('unit'), models.Model, PermissionModelMixi
     def merge_into(self, target):
         super().merge_into(target)
 
-        Ingredient.objects.filter(unit=self).update(unit=target)
-        ShoppingListEntry.objects.filter(unit=self).update(unit=target)
-        Food.objects.filter(properties_food_unit=self).update(properties_food_unit=target)
-        Food.objects.filter(preferred_unit=self).update(preferred_unit=target)
-        Food.objects.filter(preferred_shopping_unit=self).update(preferred_shopping_unit=target)
-        self.delete()
+        with transaction.atomic():  # a failure part way does not leave some rows on the target and the unit still there
+            Ingredient.objects.filter(unit=self).update(unit=target)
+            ShoppingListEntry.objects.filter(unit=self).update(unit=target)
+            InventoryEntry.objects.filter(unit=self).update(unit=target)
+            Food.objects.filter(properties_food_unit=self).update(properties_food_unit=target)
+            Food.objects.filter(preferred_unit=self).update(preferred_unit=target)
+            Food.objects.filter(preferred_shopping_unit=self).update(preferred_shopping_unit=target)
+            self.delete()
         return target
 
     def __str__(self):
