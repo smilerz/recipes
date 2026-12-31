@@ -4152,9 +4152,9 @@ class PortableDataExportView(APIView):
         from cookbook.helper.portable_data import build_portable_export
         export = build_portable_export(
             request.space,
-            include_foods=str2bool(request.data.get('include_foods', True)),
-            include_keywords=str2bool(request.data.get('include_keywords', True)),
-            include_books=str2bool(request.data.get('include_books', True)),
+            include_foods=str2bool(str(request.data.get('include_foods', True))),
+            include_keywords=str2bool(str(request.data.get('include_keywords', True))),
+            include_books=str2bool(str(request.data.get('include_books', True))),
             user=request.user,
         )
         return Response(export, status=status.HTTP_200_OK)
@@ -4307,12 +4307,9 @@ class ImportOpenData(APIView):
 
     @extend_schema(request=ImportOpenDataSerializer(many=False), responses=ImportOpenDataResponseSerializer(many=False))
     def post(self, request, *args, **kwargs):
-        serializer = ImportOpenDataSerializer(data=request.data, partial=True)
+        serializer = ImportOpenDataSerializer(data=request.data)
         if not serializer.is_valid():
             return Response({'error': True, 'msg': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
-        missing = [field for field in ('selected_version', 'selected_datatypes') if field not in serializer.validated_data]
-        if missing:
-            return Response({'error': True, 'msg': {field: [_('This field is required.')] for field in missing}}, status=status.HTTP_400_BAD_REQUEST)
         response = safe_request('GET',
                                 f'https://raw.githubusercontent.com/TandoorRecipes/open-tandoor-data/main/build/{serializer.validated_data["selected_version"]}.json')  # TODO catch 404, timeout, ...
         data = json.loads(response.content)

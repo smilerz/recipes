@@ -217,7 +217,7 @@ def test_import_analyze_counts_a_book_of_another_user_as_new(u1_s1, u2_s1, space
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('flag', ['false', 'False', '0', 'no'])
+@pytest.mark.parametrize('flag', ['false', 'False', '0', 'no', 0, False])
 def test_export_reads_a_flag_sent_as_text(flag, u1_s1, space_1):
     with scopes_disabled():
         FoodFactory(space=space_1, name='Carrot')
