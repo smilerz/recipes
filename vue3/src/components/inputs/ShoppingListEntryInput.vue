@@ -65,7 +65,8 @@ const loading = ref(false)
  */
 function addIngredient(amount: number, unit: Unit | null, food: Food|FoodSimple | null) {
     let sle = {
-        amount: Math.max(amount, 1),
+        // text without a number is parsed as 0: that is one of it
+        amount: amount > 0 ? amount : 1,
         unit: unit,
         food: food,
         shoppingLists: useShoppingStore().shoppingLists.filter(sl => useUserPreferenceStore().deviceSettings.shopping_selected_shopping_lists.includes(sl.id!))
