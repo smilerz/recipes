@@ -2397,7 +2397,7 @@ class InventoryLocationSerializer(UniqueFieldsMixin, SpacedModelSerializer, Writ
 class StockUpItemSerializer(serializers.Serializer):
     """One row of a bulk stock-up request (FR-F5)."""
     food = serializers.IntegerField()
-    amount = serializers.DecimalField(max_digits=16, decimal_places=4, required=False, default=1)
+    amount = serializers.DecimalField(max_digits=16, decimal_places=4, required=False, default=1, min_value=Decimal('0.0001'))
     unit = serializers.IntegerField(required=False, allow_null=True, default=None)
     inventory_location = serializers.IntegerField(required=False, allow_null=True, default=None)
     expires = serializers.DateField(required=False, allow_null=True, default=None)
@@ -2415,7 +2415,7 @@ class DrawDownItemSerializer(serializers.Serializer):
     to unit-less lots). ``new_unit`` re-declares the remainder in a different unit (DEC-3:
     "started with 1 gallon, now have 1 cup")."""
     food = serializers.IntegerField()
-    amount = serializers.DecimalField(max_digits=16, decimal_places=4)
+    amount = serializers.DecimalField(max_digits=16, decimal_places=4, min_value=0)
     unit = serializers.IntegerField(required=False, allow_null=True)
     new_unit = serializers.IntegerField(required=False, allow_null=True, default=None)
 
