@@ -683,7 +683,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         obj = self.relation_target(pk)
         if obj:
-            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_PROTECTING_{obj.__class__.__name__}_{obj.pk}'
+            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_{request.user.pk}_PROTECTING_{obj.__class__.__name__}_{obj.pk}'  # per user: what is listed depends on what the user may see
             cache = self.request.query_params.get('cache', "true") == "true"
             if caches['default'].has_key(CACHE_KEY) and cache:
                 return caches['default'].get(CACHE_KEY)
@@ -707,7 +707,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         obj = self.relation_target(pk)
         if obj:
-            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_CASCADING_{obj.__class__.__name__}_{obj.pk}'
+            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_{request.user.pk}_CASCADING_{obj.__class__.__name__}_{obj.pk}'  # per user: what is listed depends on what the user may see
             cache = self.request.query_params.get('cache', "true") == "true"
             if caches['default'].has_key(CACHE_KEY) and cache:
                 return caches['default'].get(CACHE_KEY)
@@ -731,7 +731,7 @@ class DeleteRelationMixing(DeleteSummaryMixin):
         """
         obj = self.relation_target(pk)
         if obj:
-            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_NULLING_{obj.__class__.__name__}_{obj.pk}'
+            CACHE_KEY = f'DELETE_COLLECTOR_{request.space.pk}_{request.user.pk}_NULLING_{obj.__class__.__name__}_{obj.pk}'  # per user: what is listed depends on what the user may see
             cache = self.request.query_params.get('cache', "true") == "true"
             if caches['default'].has_key(CACHE_KEY) and cache:
                 return caches['default'].get(CACHE_KEY)
@@ -2531,10 +2531,11 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
         # the step names and ingredient lines of a private recipe are for those who may see it
         return self.queryset.filter(pk=pk, space=self.request.space).filter(visible_recipes_q(self.request.user)).first()
 
-    @staticmethod
-    def protected_of(collector, obj):
+    def protected_of(self, collector, obj):
         using_steps = [o for o in collector.protected if isinstance(o, Step)]
         parents = list(Recipe.objects.filter(steps__in=using_steps).distinct().order_by('name'))
+        # a recipe the user may not see (someone's private one) still blocks the delete, but is not named
+        parents = [p if can_view_recipe(self.request.user, p) else Recipe(name='A recipe you cannot see') for p in parents]
         orphaned = [step for step in using_steps if not step.recipe_set.exists()]
         others = [o for o in collector.protected if not isinstance(o, Step)]
         return parents + orphaned + others + list(Food.objects.filter(recipe=obj, space=obj.space).order_by('name'))
