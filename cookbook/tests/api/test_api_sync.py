@@ -223,3 +223,38 @@ def test_add_refuses_a_storage_of_another_space(a1_s1, a1_s2, space_2):
     with scopes_disabled():
         assert not Sync.objects.filter(storage=foreign).exists()
         assert Storage.objects.get(pk=foreign.pk).space_id == space_2.id
+
+
+def test_query_synced_folder_is_refused_on_a_hosted_instance(a1_s1, obj_1):
+    with scopes_disabled():
+        obj_1.storage.method = Storage.LOCAL
+        obj_1.storage.save()
+    with patch('cookbook.views.api.settings.HOSTED', True), patch('cookbook.views.api.Local.import_all', return_value=False) as local:
+        r = a1_s1.post(reverse('api:sync-query-synced-folder', args=[obj_1.id]))
+
+    assert r.status_code == 403
+    assert local.call_count == 0
+
+
+def test_import_all_of_found_recipes_is_all_or_nothing(a1_s1, obj_1, space_1):
+    from cookbook.models import Recipe, RecipeImport
+    with scopes_disabled():
+        for name in ('first', 'second'):
+            RecipeImport.objects.create(name=name, storage=obj_1.storage, file_uid=name, file_path=f'/{name}', space=space_1)
+    real = RecipeImport.convert_to_recipe
+    calls = []
+
+    def second_one_fails(self, user):
+        calls.append(self.name)
+        if len(calls) == 2:
+            raise RuntimeError('cannot convert')
+        return real(self, user)
+
+    a1_s1.raise_request_exception = False
+    with patch.object(RecipeImport, 'convert_to_recipe', second_one_fails):
+        r = a1_s1.post(reverse('api:recipeimport-import-all'))
+
+    assert r.status_code == 500
+    with scopes_disabled():
+        assert RecipeImport.objects.filter(space=space_1).count() == 2
+        assert not Recipe.objects.filter(space=space_1, file_uid__in=['first', 'second']).exists()

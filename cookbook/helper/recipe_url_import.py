@@ -545,8 +545,8 @@ def normalize_string(string):
     extractor.feed(string.replace(BLOCK_BREAK, ''))
     extractor.close()
     text = ''.join(extractor.parts).replace('\xa0', ' ').replace('\t', ' ')
-    text = re.sub(f'(?: *{BLOCK_BREAK})+ *', '\n', text)
-    text = re.sub(' +', ' ', text)
+    text = re.sub(' +', ' ', text)  # first, so the next pattern never has to scan a long run of spaces again and again
+    text = re.sub(f'(?: ?{BLOCK_BREAK})+ ?', '\n', text)
     text = re.sub(r' ?\n ?', '\n', text)
     text = re.sub(r'\n\s*\n', '\n\n', text)
     return text.strip()

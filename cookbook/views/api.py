@@ -1340,6 +1340,8 @@ class SyncViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
     @extend_schema(responses=SyncLogSerializer(many=False))
     @decorators.action(detail=True, pagination_class=None, methods=['POST'], )
     def query_synced_folder(self, request, pk):
+        if request.space.demo or settings.HOSTED:  # the same guard as the sync page: a provider reads folders and accounts of the server
+            return Response({'error': True, 'msg': _('This feature is not yet available in the hosted version of tandoor!')}, status=status.HTTP_403_FORBIDDEN)
         sync = get_object_or_404(Sync, pk=pk, space=request.space)
 
         provider = STORAGE_PROVIDERS.get(sync.storage.method)
@@ -1379,9 +1381,9 @@ class RecipeImportViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=False, pagination_class=None, methods=['POST'], )
     def import_all(self, request):
-        imports = RecipeImport.objects.filter(space=request.space).all()
-        for new_recipe in imports:
-            new_recipe.convert_to_recipe(request.user)
+        with transaction.atomic():  # all or nothing: a failure leaves every found recipe still waiting to be imported
+            for new_recipe in RecipeImport.objects.filter(space=request.space).all():
+                new_recipe.convert_to_recipe(request.user)
 
         return Response({'msg': 'ok'}, status=status.HTTP_200_OK)
 
@@ -3709,11 +3711,11 @@ class RecipeUrlImportView(APIView):
                         if image_url := recipe_json.get('image'):
                             filetype = pathlib.Path(image_url.split('?')[0]).suffix
                             try:
-                                image = File(handle_image(request,
-                                                          File(io.BytesIO(safe_request('GET', image_url).content), name='image'),
-                                                          filetype=filetype),
-                                             name=f'{uuid.uuid4()}_{recipe.pk}.{filetype}')
-                                set_primary_recipe_image(recipe, image, request=request)
+                                handled = handle_image(request, File(io.BytesIO(safe_request('GET', image_url).content), name='image'), filetype=filetype)
+                                if handled is None:
+                                    print('recipe import: the image of the shared recipe could not be read, saved the recipe without it')
+                                else:
+                                    set_primary_recipe_image(recipe, File(handled, name=f'{uuid.uuid4()}_{recipe.pk}.{filetype}'), request=request)
                             except requests.exceptions.RequestException:
                                 print('recipe import: the image of the shared recipe could not be loaded, saved the recipe without it')
                         response['recipe_id'] = recipe.pk
@@ -4089,7 +4091,9 @@ class AppExportView(APIView):
 
         serializer = ExportRequestSerializer(data=request.data, partial=True)
         if serializer.is_valid():
-            export_type = serializer.validated_data['type']
+            export_type = serializer.validated_data.get('type')
+            if not export_type:
+                return Response({'error': True, 'msg': {'type': [_('This field is required.')]}}, status=status.HTTP_400_BAD_REQUEST)
 
             # pyppeteer dependency removed — always reject PDF export
             if export_type == ImportExportBase.PDF:
@@ -4148,9 +4152,9 @@ class PortableDataExportView(APIView):
         from cookbook.helper.portable_data import build_portable_export
         export = build_portable_export(
             request.space,
-            include_foods=request.data.get('include_foods', True),
-            include_keywords=request.data.get('include_keywords', True),
-            include_books=request.data.get('include_books', True),
+            include_foods=str2bool(str(request.data.get('include_foods', True))),
+            include_keywords=str2bool(str(request.data.get('include_keywords', True))),
+            include_books=str2bool(str(request.data.get('include_books', True))),
             user=request.user,
         )
         return Response(export, status=status.HTTP_200_OK)
@@ -4303,34 +4307,35 @@ class ImportOpenData(APIView):
 
     @extend_schema(request=ImportOpenDataSerializer(many=False), responses=ImportOpenDataResponseSerializer(many=False))
     def post(self, request, *args, **kwargs):
-        serializer = ImportOpenDataSerializer(data=request.data, partial=True)
-        if serializer.is_valid():
-            response = safe_request('GET',
-                                    f'https://raw.githubusercontent.com/TandoorRecipes/open-tandoor-data/main/build/{serializer.validated_data["selected_version"]}.json')  # TODO catch 404, timeout, ...
-            data = json.loads(response.content)
+        serializer = ImportOpenDataSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response({'error': True, 'msg': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        response = safe_request('GET',
+                                f'https://raw.githubusercontent.com/TandoorRecipes/open-tandoor-data/main/build/{serializer.validated_data["selected_version"]}.json')  # TODO catch 404, timeout, ...
+        data = json.loads(response.content)
 
-            response_obj = {}
+        response_obj = {}
 
-            data_importer = OpenDataImporter(request, data, update_existing=serializer.validated_data.get('update_existing', True),
-                                             use_metric=serializer.validated_data.get('use_metric', True))
-            selected = serializer.validated_data['selected_datatypes']
+        data_importer = OpenDataImporter(request, data, update_existing=serializer.validated_data.get('update_existing', True),
+                                         use_metric=serializer.validated_data.get('use_metric', True))
+        selected = serializer.validated_data['selected_datatypes']
 
-            # all or nothing: a failure in one datatype leaves none of the others half imported
-            with transaction.atomic():
-                if 'unit' in selected:
-                    response_obj['unit'] = data_importer.import_units().to_dict()
-                if 'category' in selected:
-                    response_obj['category'] = data_importer.import_category().to_dict()
-                if 'property' in selected:
-                    response_obj['property'] = data_importer.import_property().to_dict()
-                if 'store' in selected:
-                    response_obj['store'] = data_importer.import_supermarket().to_dict()
-                if 'food' in selected:
-                    response_obj['food'] = data_importer.import_food().to_dict()
-                if 'conversion' in selected:
-                    response_obj['conversion'] = data_importer.import_conversion().to_dict()
+        # all or nothing: a failure in one datatype leaves none of the others half imported
+        with transaction.atomic():
+            if 'unit' in selected:
+                response_obj['unit'] = data_importer.import_units().to_dict()
+            if 'category' in selected:
+                response_obj['category'] = data_importer.import_category().to_dict()
+            if 'property' in selected:
+                response_obj['property'] = data_importer.import_property().to_dict()
+            if 'store' in selected:
+                response_obj['store'] = data_importer.import_supermarket().to_dict()
+            if 'food' in selected:
+                response_obj['food'] = data_importer.import_food().to_dict()
+            if 'conversion' in selected:
+                response_obj['conversion'] = data_importer.import_conversion().to_dict()
 
-            return Response(ImportOpenDataResponseSerializer(context={'request': request}).to_representation(response_obj))
+        return Response(ImportOpenDataResponseSerializer(context={'request': request}).to_representation(response_obj))
 
 
 # TODO implement schema

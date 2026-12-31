@@ -1297,3 +1297,22 @@ def test_a_bookmarklet_import_without_a_url_has_a_printable_name(u1_s1, space_1)
         bookmarklet = BookmarkletImport.objects.create(html='<html></html>', url=None, created_by=auth.get_user(u1_s1), space=space_1)
 
         assert isinstance(str(bookmarklet), str)
+
+
+def test_normalize_string_of_a_very_long_run_of_spaces_takes_linear_time():
+    started = time.monotonic()
+
+    result = normalize_string('a' + ' ' * 150000 + 'b')
+
+    assert result == 'a b'
+    assert time.monotonic() - started < 2
+
+
+def test_import_saves_a_shared_recipe_whose_image_is_not_an_image(u1_s1, recipe_1_s1):
+    shared = _shared_recipe(u1_s1, recipe_1_s1, 'https://t.example/media/pic.png')
+    u1_s1.raise_request_exception = False
+    with patch('cookbook.views.api.safe_request', side_effect=[MagicMock(json=lambda: shared), MagicMock(content=b'this is not an image')]):
+        response = post_import(u1_s1, url=f'https://t.example/recipe/12/?share={SHARE_UUID}')
+
+    assert response.status_code == 200
+    assert _saved_recipe(response).image_primary_flags == []
