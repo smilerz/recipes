@@ -1,6 +1,5 @@
 import inspect
 import json
-from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
@@ -55,10 +54,9 @@ class hCaptchaField(forms.Field):
         request = Request(getattr(settings, 'HCAPTCHA_VERIFY_URL', 'https://hcaptcha.com/siteverify'), post_data)
         try:
             response = opener.open(request, timeout=getattr(settings, 'HCAPTCHA_TIMEOUT', 5))
-        except HTTPError:
+            response_data = json.loads(response.read().decode("utf-8"))
+        except (OSError, ValueError):  # HTTP errors, an unreachable or slow hCaptcha (URLError, TimeoutError) and an answer that is not JSON
             raise forms.ValidationError(self.error_messages['error_hcaptcha'], code='error_hcaptcha')
-
-        response_data = json.loads(response.read().decode("utf-8"))
 
         if not response_data.get('success'):
             raise forms.ValidationError(self.error_messages['invalid_hcaptcha'], code='invalid_hcaptcha')

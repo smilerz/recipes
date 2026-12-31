@@ -318,6 +318,7 @@ class Space(ExportModelOperationsMixin('space'), models.Model):
 
     internal_note = models.TextField(blank=True, null=True)
 
+    @transaction.atomic  # all or nothing: a failure late on leaves the space whole, not half deleted
     def safe_delete(self):
         """
         Safely deletes a space by deleting all objects belonging to the space first and then deleting the space itself
