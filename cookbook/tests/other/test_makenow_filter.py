@@ -3,6 +3,7 @@ import pytest
 from django.contrib import auth
 from django_scopes import scope
 
+from cookbook.helper.food_availability_helper import children_substitute_filter
 from cookbook.helper.recipe_search import RecipeSearch
 from cookbook.models import Food, Ingredient, InventoryEntry, InventoryLocation, Recipe, UserSpace
 from cookbook.tests.factories import (FoodFactory, HouseholdFactory, InventoryEntryFactory,
@@ -207,3 +208,16 @@ def test_what_can_be_made_is_not_counted_as_stocked(space_1, household, user1):
 
         assert made.id in resolved_food_ids({made.id}, household)
         assert made.id not in resolved_food_ids({made.id}, household, include_makeable=False)
+
+
+def test_a_food_with_an_empty_lot_here_and_stock_in_another_household_still_has_its_stocked_child_as_a_substitute(user1, household, space_1):
+    with scope(space=space_1):
+        other_household = HouseholdFactory(space=space_1)
+        parent = FoodFactory.create(space=space_1, substitute_children=True)
+        child = FoodFactory.create(space=space_1)
+        child.move(parent, node_location)
+        _stock(child, household, space_1, user1)
+        InventoryEntryFactory(space=space_1, food=parent, inventory_location=_location(household, space_1), amount=0)
+        InventoryEntryFactory(space=space_1, food=parent, inventory_location=_location(other_household, space_1), amount=3)
+
+        assert parent.id in list(children_substitute_filter(household).values_list('id', flat=True))
