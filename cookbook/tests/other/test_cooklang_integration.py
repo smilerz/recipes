@@ -6,6 +6,7 @@ from django_scopes import scope
 
 from cookbook.helper.cooklang_parser import Recipe
 from cookbook.integration.cooklang import Cooklang
+from cookbook.models import Ingredient, Unit
 
 
 # ---------------------------------------------------Helper Functions---------------------------------------------------
@@ -219,3 +220,16 @@ def test_cooklang_integration(u1_s1):
             assert len(line) == len(step_ingredients_info)
             assert line == step_ingredients_info
             i += 1
+
+
+def test_an_ingredient_without_a_unit_is_imported_without_creating_a_unit_with_an_empty_name(u1_s1):
+    space, request = request_generator(u1_s1)
+    buffer = BytesIO(b'Crack @eggs{2} into a bowl and add @salt{1%tsp}.\n')
+    buffer.name = 'Eggs.cook'
+
+    with scope(space=space):
+        recipe = Cooklang(request, 'export').get_recipe_from_file(buffer)
+        eggs = Ingredient.objects.get(step__recipe=recipe, food__name='eggs')
+
+        assert eggs.unit is None
+        assert not Unit.objects.filter(space=space, name='').exists()
