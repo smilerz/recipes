@@ -738,7 +738,7 @@ describe('ShoppingListView', () => {
 
             expect(w.findComponent(ListToolbar).text()).not.toContain('Reset')
             expect(w.find('.stub-filter-chips').exists()).toBe(false)
-            // the search field itself clears the search
+            // an emptied search shows every item again
             expect(w.findAll('.stub-shopping-line-item').length).toBe(1)
             w.findComponent(ListToolbar).vm.$emit('update:query', '')
             await flushPromises()
@@ -1000,7 +1000,7 @@ describe('ShoppingListView', () => {
     })
 })
 
-// the batch actions run through the real store, down to what is sent to the server; then the sync and a failed load
+// Double and Ignore run through the real store, down to what is sent to the server; then the sync and a failed load
 describe('ShoppingListView with the real store', () => {
     const originalWidth = window.innerWidth
     beforeEach(() => {

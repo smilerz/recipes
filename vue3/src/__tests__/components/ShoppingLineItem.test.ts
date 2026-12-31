@@ -25,7 +25,7 @@ import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {makeUserPreference} from '@/__tests__/factories'
 import {useShoppingStore} from '@/stores/ShoppingStore'
 
-function mountItem(showFoodImages: boolean, foodImage: any, checked = false, entry: Record<string, any> = {}) {
+function mountItem(showFoodImages: boolean, foodImage: any, checked = false, entry: Record<string, any> = {}, moreEntries: [number, any][] = []) {
     const prePopulate: PiniaPlugin = ({store}) => {
         if (store.$id === 'user_preference_store') {
             store.userSettings = makeUserPreference() as any
@@ -38,7 +38,7 @@ function mountItem(showFoodImages: boolean, foodImage: any, checked = false, ent
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     const shoppingListFood = {
         food: {id: 1, name: 'Milk', foodImage},
-        entries: new Map([[1, {id: 1, amount: 1, checked, food: {id: 1, name: 'Milk'}, ...entry}]]),
+        entries: new Map([[1, {id: 1, amount: 1, checked, food: {id: 1, name: 'Milk'}, ...entry}], ...moreEntries]),
     }
 
     return mount(ShoppingLineItem, {
@@ -199,12 +199,13 @@ describe('ShoppingLineItem button press', () => {
         ['checks an open line off', false, true],
         ['takes a bought line back', true, false],
     ])('%s, for every entry and with undo', async (_case, checked, sent) => {
-        const wrapper = mountItem(false, null, checked as boolean)
+        const second = {id: 2, amount: 3, checked, food: {id: 1, name: 'Milk'}}
+        const wrapper = mountItem(false, null, checked as boolean, undefined, [[2, second]])
         const spy = vi.spyOn(useShoppingStore(), 'setEntriesCheckedState').mockImplementation(() => {})
 
         await wrapper.get('.v-btn').trigger('click')
 
-        expect(spy).toHaveBeenCalledWith([expect.objectContaining({id: 1, checked})], sent, true)
+        expect(spy).toHaveBeenCalledWith([expect.objectContaining({id: 1, checked}), expect.objectContaining({id: 2, checked})], sent, true)
         wrapper.unmount()
     })
 })
