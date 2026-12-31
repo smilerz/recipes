@@ -1310,3 +1310,25 @@ def test_a_plan_that_starts_inside_the_window_and_ends_after_it_is_listed(u1_s1,
 
     assert long_plan.id in _planned_ids(u1_s1, f'from_date={_day(0)}&to_date={_day(3)}')
     assert long_plan.id not in _planned_ids(u1_s1, f'from_date={_day(-6)}&to_date={_day(0)}')
+
+
+def test_update_date_only_gets_noon_default(u1_s1, obj_1):
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'from_date': '2026-06-16', 'to_date': '2026-06-16'}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        mp = MealPlan.objects.get(pk=obj_1.id)
+    assert (timezone.localtime(mp.from_date).hour, timezone.localtime(mp.to_date).hour) == (12, 12)
+
+
+@pytest.mark.parametrize('how', ['create', 'update'])
+def test_a_plan_that_ends_before_it_starts_is_refused(how, u1_s1, obj_1, recipe_1_s1, meal_type):
+    dates = {'from_date': '2026-06-20T12:00:00', 'to_date': '2026-06-18T12:00:00'}
+    if how == 'create':
+        r = u1_s1.post(reverse(LIST_URL), {'recipe': {'id': recipe_1_s1.id, 'name': recipe_1_s1.name, 'keywords': []},
+                                           'meal_type': {'id': meal_type.id, 'name': meal_type.name}, 'servings': 1, 'title': 'backwards', 'shared': [], **dates},
+                       content_type='application/json')
+    else:
+        r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), dates, content_type='application/json')
+
+    assert r.status_code == 400
