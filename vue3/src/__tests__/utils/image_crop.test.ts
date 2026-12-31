@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
-import { cropPosition, cropPreviewStyle, shouldFitFrame, snapCropEdges } from '@/utils/image_crop'
+import { centredSquare, constrainCropSelection, cropFromSelection, cropPosition, cropPreviewStyle, initialCropSelection, shouldFitFrame, snapCropEdges } from '@/utils/image_crop'
 
 describe('cropPosition', () => {
     it('returns undefined for null', () => {
@@ -213,5 +213,44 @@ describe('snapCropEdges (per-edge magnetic snap)', () => {
     it('leaves an in-bounds crop untouched', () => {
         const r = snapCropEdges({ x: 20, y: 20, width: 50, height: 50 }, 1.5)
         expect(r).toEqual({ x: 20, y: 20, width: 50, height: 50 })
+    })
+})
+
+// the picture sits 10px in and 20px down on the canvas, 200 wide and 100 high
+const BOUNDS = { x: 10, y: 20, w: 200, h: 100 }
+
+describe('centredSquare', () => {
+    it('is the largest square, in the middle of the picture', () => {
+        expect(centredSquare(BOUNDS)).toEqual({ x: 60, y: 20, width: 100, height: 100 })
+    })
+})
+
+describe('initialCropSelection', () => {
+    it('lays the stored percentages on the picture and squares them around their centre', () => {
+        expect(initialCropSelection({ x: 10, y: 20, width: 40, height: 50 }, BOUNDS)).toEqual({ x: 45, y: 40, width: 50, height: 50 })
+    })
+
+    it.each([null, { x: 1, y: 1, width: 10, height: 50 }])('takes the centred square for %j', (crop) => {
+        expect(initialCropSelection(crop, BOUNDS)).toEqual(centredSquare(BOUNDS))
+    })
+})
+
+describe('constrainCropSelection', () => {
+    it('leaves a selection that is already a crop', () => {
+        expect(constrainCropSelection({ x: 50, y: 30, width: 40, height: 40 }, BOUNDS)).toBeNull()
+    })
+
+    it('raises a tiny one to 10px and pulls it inside the picture', () => {
+        expect(constrainCropSelection({ x: 0, y: 200, width: 4, height: 4 }, BOUNDS)).toEqual({ x: 10, y: 110, width: 10, height: 10 })
+    })
+
+    it('caps at the longer side and does not move it on the axis it overflows', () => {
+        expect(constrainCropSelection({ x: 10, y: -30, width: 300, height: 300 }, BOUNDS)).toEqual({ x: 10, y: -30, width: 200, height: 200 })
+    })
+})
+
+describe('cropFromSelection', () => {
+    it('gives percentages of the picture, past its edge where the selection is', () => {
+        expect(cropFromSelection({ x: 60, y: -30, width: 100, height: 200 }, BOUNDS)).toEqual({ x: 25, y: -50, width: 50, height: 200 })
     })
 })
