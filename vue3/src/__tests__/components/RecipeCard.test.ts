@@ -31,6 +31,7 @@ vi.mock('@/utils/cookie', () => ({
 }))
 
 import RecipeCard from '@/components/display/RecipeCard.vue'
+import recipeDefaultImage from '@/assets/recipe_no_image.svg'
 
 function mountRecipeCard(props: Record<string, any> = {}, deviceOverrides: Record<string, any> = {}, extraStubs: Record<string, any> = {}) {
     const prePopulate: PiniaPlugin = ({ store }) => {
@@ -600,5 +601,51 @@ describe('RecipeCard display settings', () => {
             await w.find('.font-weight-bold').trigger('click')
             expect(push).not.toHaveBeenCalled()
         })
+    })
+})
+
+describe('RecipeCard last cooked, at the edges', () => {
+    const lastCookedText = (lastCooked: Date) =>
+        mountRecipeCard({ recipe: makeRecipeOverview({ lastCooked }) }, { card_showLastCooked: true, card_showAuthor: false }).get('.recipe-card-last-cooked').text()
+
+    it.each([
+        [30, '1 months ago'], [359, '11 months ago'], [365, '1 years ago'], [800, '2 years ago'],
+    ])('a recipe cooked %i days ago', (days, text) => {
+        expect(lastCookedText(new Date(Date.now() - days * 86400000 - 3600000))).toBe(text)
+    })
+
+    it('says nothing for a date that cannot be read', () => {
+        expect(lastCookedText(new Date('not a date'))).toBe('')
+    })
+})
+
+describe('RecipeCard with a creator of null', () => {
+    it('still says when it was last cooked, with an empty author', () => {
+        const lastCooked = new Date(Date.now() - 3 * 86400000 - 3600000)
+        const w = mountRecipeCard({ recipe: makeRecipeOverview({ createdBy: null as any, lastCooked }) }, { card_showAuthor: true, card_showLastCooked: true })
+
+        expect(w.get('.recipe-card-author').text()).toBe('')
+        expect(w.get('.recipe-card-last-cooked').text()).toBe('3 days ago')
+    })
+})
+
+describe('RecipeCard without a picture', () => {
+    const picture = (image: string | undefined) =>
+        mountRecipeCard({ recipe: makeRecipeOverview({ image }) }, {}, { RecipeImage: false, ImageLightbox: true })
+
+    it('shows the placeholder picture for a recipe that has none', () => {
+        const w = picture(undefined)
+
+        expect(w.findComponent({ name: 'VImg' }).props('src')).toBe(recipeDefaultImage)
+        expect(w.find('.crop-image').exists()).toBe(false)
+        w.unmount()
+    })
+
+    it('shows the recipe\'s own picture when it has one', () => {
+        const w = picture('/media/stew.jpg')
+
+        expect(w.findComponent({ name: 'CropImage' }).props('src')).toBe('/media/stew.jpg')
+        expect(w.findComponent({ name: 'VImg' }).exists()).toBe(false)
+        w.unmount()
     })
 })

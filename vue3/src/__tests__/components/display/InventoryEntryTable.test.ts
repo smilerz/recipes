@@ -19,6 +19,8 @@ vi.mock('@/stores/MessageStore', async (imp) => ({
 }))
 
 import InventoryEntryTable from '@/components/display/InventoryEntryTable.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
+import {setTestDisplay} from '@/__tests__/testDisplay'
 
 function entry(over: Record<string, any>) {
     return {
@@ -695,5 +697,95 @@ describe('InventoryEntryTable — sortable column titles', () => {
     it('has no sort button of its own any more', async () => {
         const wrapper = await mountLots()
         expect(wrapper.find('button .fa-arrow-up-short-wide, button .fa-arrow-down-short-wide').exists()).toBe(false)
+    })
+})
+
+describe('InventoryEntryTable — sections, phone layout, history and failed open', () => {
+    beforeEach(() => {
+        resetApiMock()
+        addErrorMock.mockClear()
+        setTestDisplay(undefined)
+    })
+
+    // a fixed day, so that which section a lot lands in does not depend on when the tests run
+    const lots = () => [
+        entry({id: 1, food: {id: 10, name: 'Rice', shelfLifeDaysOpened: 5}, expires: new Date(Date.UTC(2099, 0, 1))}),
+        entry({id: 2, food: {id: 11, name: 'Yogurt', shelfLifeDaysOpened: 5}, expires: new Date(Date.UTC(2000, 0, 1))}),
+    ]
+    async function mountTable(results: any[] = lots()) {
+        apiMock.apiInventoryEntryList.mockResolvedValue({results, count: results.length})
+        const wrapper = mountPage(InventoryEntryTable)
+        await flushPromises()
+        return wrapper
+    }
+    const sections = (w: any) => w.findAll('.mb-6').map((s: any) => [s.get('.text-uppercase').text(), s.findAll('tbody tr td:first-child').map((td: any) => td.text())])
+
+    it('lists each lot under its own section title, the expired one first', async () => {
+        const wrapper = await mountTable()
+
+        expect(sections(wrapper)).toEqual([['Expired', ['Yogurt']], ['InStock', ['Rice']]])
+        wrapper.unmount()
+    })
+
+    it('has a plain Actions column title that does not sort', async () => {
+        const wrapper = await mountTable()
+        const actions = wrapper.findAll('thead th').filter((th: any) => th.text() === 'Actions')
+        expect(actions).toHaveLength(2)
+
+        await actions[0].trigger('click')
+        await flushPromises()
+
+        expect(wrapper.emitted('update:sortField')).toBeUndefined()
+        expect(actions[0].find('button').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('shows the lots as a list on a phone, with an Actions button on each', async () => {
+        setTestDisplay({mobileBreakpoint: 9999})
+        const wrapper = await mountTable()
+
+        expect(wrapper.find('table').exists()).toBe(false)
+        expect(wrapper.findAll('.mb-6 .v-list-item [aria-label="Actions"]')).toHaveLength(2)
+        expect(wrapper.text()).toContain('1 Yogurt')
+        wrapper.unmount()
+    })
+
+    it('opens the history of the lot whose History button was pressed', async () => {
+        ;(apiMock as any).apiInventoryLogList = vi.fn().mockResolvedValue({results: [], count: 0})
+        const wrapper = await mountTable()
+        const log = () => wrapper.findComponent({name: 'InventoryEntryLogDialog'})
+        expect(log().props('modelValue')).toBe(false)
+
+        await wrapper.get('tbody button[title="History"]').trigger('click')
+        await flushPromises()
+
+        expect(log().props('modelValue')).toBe(true)
+        expect(log().props('inventoryEntry')).toMatchObject({id: 2})
+        wrapper.unmount()
+    })
+
+    it('reports a lot that could not be opened, and leaves it unopened', async () => {
+        const failure = new Error('offline')
+        ;(apiMock as any).apiInventoryEntryOpenCreate = vi.fn().mockRejectedValue(failure)
+        const wrapper = await mountTable()
+
+        await wrapper.get('[data-test="open-lot-2"]').trigger('click')
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.UPDATE_ERROR, failure]])
+        expect(wrapper.find('[data-test="opened-chip-2"]').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('reports an un-open that failed', async () => {
+        const failure = new Error('offline')
+        ;(apiMock as any).apiInventoryEntryOpenDestroy = vi.fn().mockRejectedValue(failure)
+        const wrapper = await mountTable([entry({id: 3, openedAt: new Date(Date.UTC(2026, 0, 5))})])
+
+        await wrapper.get('[data-test="opened-chip-3"] .v-chip__close').trigger('click')
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.UPDATE_ERROR, failure]])
+        wrapper.unmount()
     })
 })

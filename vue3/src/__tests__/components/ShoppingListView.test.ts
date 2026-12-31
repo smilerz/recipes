@@ -1038,6 +1038,22 @@ describe('ShoppingListView with the real store', () => {
         w.unmount()
     })
 
+    it('Bought ticks every selected entry off and sends them to the server as checked', async () => {
+        const send = vi.fn().mockResolvedValue({timestamp: new Date()})
+        ;(apiMock as any).apiShoppingListEntryBulkCreate = send
+        ;(apiMock as any).apiInventoryEntryStockUpCreate = vi.fn().mockResolvedValue({})
+        const entries = [entry(10, 2), entry(11, 3)]
+        const w = await selectOne(entries)
+
+        await w.findComponent(SelectionBar).get('[data-test="batch-bought"]').trigger('click')
+
+        expect(entries.map(e => e.checked)).toEqual([true, true])
+        expect(useShoppingStore().undoStack.filter(i => i.type === 'CHECKED')).toHaveLength(1)
+        await vi.waitFor(() => expect(send).toHaveBeenCalled())
+        expect(send.mock.calls.map((c: any[]) => [c[0].shoppingListEntryBulk.ids, c[0].shoppingListEntryBulk.checked])).toEqual([[[10, 11], true]])
+        w.unmount()
+    })
+
     it('Ignore saves the food as ignored', async () => {
         const update = vi.fn().mockResolvedValue({})
         ;(apiMock as any).apiFoodUpdate = update

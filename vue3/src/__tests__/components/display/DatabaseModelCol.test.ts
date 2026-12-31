@@ -42,3 +42,18 @@ describe('DatabaseModelCol — disabled prop (C4)', () => {
         wrapper.unmount()
     })
 })
+
+describe('DatabaseModelCol — link to the model list', () => {
+    it('links an enabled card to the list of its model', () => {
+        const wrapper = mountCol(false)
+        expect(wrapper.get('.v-card').attributes('href')).toBe('/list/UserSpace')
+        wrapper.unmount()
+    })
+
+    it('gives a disabled card no link to follow', () => {
+        const wrapper = mountCol(true)
+        expect(wrapper.get('.v-card').attributes('href')).toBeUndefined()
+        expect(wrapper.find('a').exists()).toBe(false)
+        wrapper.unmount()
+    })
+})

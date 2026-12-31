@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
@@ -410,5 +410,175 @@ describe('HorizontalRecipeWindow — make now badge', () => {
             await flushPromises()
             expect(wrapper.findAll('.stub-card')).toHaveLength(1)
         })
+    })
+})
+
+describe('HorizontalRecipeWindow — sections built from one thing, a saved search or a book', () => {
+    let wrappers: any[] = []
+
+    beforeEach(() => {
+        resetApiMock()
+        sessionStorage.clear()
+        wrappers = []
+    })
+
+    afterEach(() => wrappers.forEach(w => w.unmount()))
+
+    const recipes = (...ids: number[]) => ({count: ids.length, results: ids.map(id => ({id, name: `Recipe ${id}`}))})
+
+    async function mountSection(props: Record<string, unknown>) {
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {CreatedBy: 'Created by'}}, missingWarn: false, fallbackWarn: false})
+        const router: Router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}, {path: '/advanced-search', name: 'SearchPage', component: {template: '<div/>'}}]})
+        const push = vi.spyOn(router, 'push')
+        const wrapper = mount(HorizontalRecipeWindow, {
+            props: props as any,
+            global: {plugins: [createPinia(), i18n, router], stubs: {RecipeCard: {props: ['recipe'], template: '<div class="stub-card" :data-id="recipe.id"/>'}}},
+        })
+        wrappers.push(wrapper)
+        await flushPromises()
+        const more = async () => {
+            await wrapper.find('h4').trigger('click')
+            return (push.mock.calls.at(-1)![0] as any).query
+        }
+        const shown = () => wrapper.findAll('.stub-card').map(c => Number(c.attributes('data-id')))
+        return {wrapper, more, shown}
+    }
+    const request = () => (apiMock.apiRecipeList as any).mock.calls[0][0]
+
+    beforeEach(() => {
+        apiMock.apiRecipeList = vi.fn().mockResolvedValue(recipes(1))
+    })
+
+    it.each<[StartPageSectionMode, string, string, string, unknown]>([
+        ['keyword', 'apiKeywordRetrieve', 'label', 'keywords', [7]],
+        ['food', 'apiFoodRetrieve', 'name', 'foods', [7]],
+        ['created_by', 'apiUserRetrieve', 'displayName', 'createdby', 7],
+    ])('%s: titles the section with its %s result, asks for its recipes and passes it to "More"', async (mode, retrieve, field, param, sent) => {
+        ;(apiMock as any)[retrieve] = vi.fn().mockResolvedValue({id: 7, [field]: 'Chosen'})
+
+        const {wrapper, more} = await mountSection({mode, filterId: 7})
+
+        expect((apiMock as any)[retrieve].mock.calls).toEqual([[{id: 7}]])
+        expect(request()[param]).toEqual(sent)
+        expect(wrapper.get('h4').text()).toMatch(/^Chosen/)
+        expect(await more()).toEqual({[param]: 7})
+    })
+
+    it('keyword without a chosen one: takes one at random', async () => {
+        apiMock.apiKeywordList = vi.fn().mockResolvedValue({count: 1, results: [{id: 3, label: 'Vegan'}]})
+
+        const {wrapper, more} = await mountSection({mode: 'keyword'})
+
+        expect(apiMock.apiKeywordList.mock.calls).toEqual([[{random: 'true', limit: '1'}]])
+        expect(request().keywords).toEqual([3])
+        expect(wrapper.get('h4').text()).toMatch(/^Vegan/)
+        expect(await more()).toEqual({keywords: 3})
+    })
+
+    it('keyword without any keyword to take: shows nothing and asks for no recipes', async () => {
+        apiMock.apiKeywordList = vi.fn().mockResolvedValue({count: 0, results: []})
+
+        const {wrapper} = await mountSection({mode: 'keyword', skeletons: 2})
+
+        expect(apiMock.apiRecipeList).not.toHaveBeenCalled()
+        expect(wrapper.find('h4').exists()).toBe(false)
+    })
+
+    it('created_by without a chosen one: takes one of the users and names them', async () => {
+        const random = vi.spyOn(Math, 'random').mockReturnValue(0.99)
+        try {
+            ;(apiMock as any).apiUserList = vi.fn().mockResolvedValue([{id: 1, displayName: 'Ann'}, {id: 2, displayName: 'Bo'}])
+
+            const {wrapper, more} = await mountSection({mode: 'created_by'})
+
+            expect(request().createdby).toBe(2)
+            expect(wrapper.get('h4').text()).toMatch(/^Created by Bo/)
+            expect(await more()).toEqual({createdby: 2})
+        } finally {
+            random.mockRestore()
+        }
+    })
+
+    it('saved_search: asks with the filter, under its name, in a random order', async () => {
+        ;(apiMock as any).apiCustomFilterRetrieve = vi.fn().mockResolvedValue({id: 4, name: 'Weeknight'})
+
+        const {wrapper} = await mountSection({mode: 'saved_search', filterId: 4})
+
+        expect((apiMock as any).apiCustomFilterRetrieve.mock.calls).toEqual([[{id: 4}]])
+        expect(request()).toMatchObject({filter: 4, pageSize: 16, random: 'true'})
+        expect(request().seed).toBeTruthy()
+        expect(wrapper.get('h4').text()).toMatch(/^Weeknight/)
+    })
+
+    it.each<StartPageSectionMode>(['saved_search', 'books'])('%s without a filterId: shows nothing and asks for no recipes', async (mode) => {
+        const {wrapper} = await mountSection({mode, skeletons: 2})
+
+        expect(apiMock.apiRecipeList).not.toHaveBeenCalled()
+        expect(wrapper.find('h4').exists()).toBe(false)
+        expect(wrapper.find('.v-skeleton-loader').exists()).toBe(false)
+    })
+
+    it.each([[undefined, 4], [2, 2]])('rating (filterId %s): asks for that rating or better', async (filterId, rating) => {
+        const {more} = await mountSection({mode: 'rating', filterId})
+
+        expect(request().rating).toBe(rating)
+        expect(await more()).toEqual({ratingGte: rating})
+    })
+
+    it.each<[StartPageSectionMode, string]>([
+        ['food', 'apiFoodRetrieve'],
+        ['saved_search', 'apiCustomFilterRetrieve'],
+        ['books', 'apiRecipeBookRetrieve'],
+    ])('%s: takes the skeletons away when what it is built from cannot be fetched', async (mode, retrieve) => {
+        let fail: (e: Error) => void = () => {}
+        ;(apiMock as any)[retrieve] = vi.fn(() => new Promise((_resolve, reject) => { fail = reject }))
+        const {wrapper} = await mountSection({mode, filterId: 9, skeletons: 2})
+        expect(wrapper.findAll('.v-skeleton-loader')).toHaveLength(2)
+
+        fail(new Error('offline'))
+        await flushPromises()
+
+        expect(wrapper.find('.v-skeleton-loader').exists()).toBe(false)
+        expect(apiMock.apiRecipeList).not.toHaveBeenCalled()
+    })
+
+    it('books: lists a recipe that is both entered and found by the filter once, and stops at 16', async () => {
+        ;(apiMock as any).apiRecipeBookRetrieve = vi.fn().mockResolvedValue({id: 5, name: 'Book', filter: {id: 9}})
+        const range = (from: number, to: number) => Array.from({length: to - from + 1}, (_v, i) => from + i)
+        apiMock.apiRecipeList = vi.fn().mockImplementation(({filter}: any) => Promise.resolve(filter ? recipes(...range(8, 20)) : recipes(...range(1, 10))))
+
+        const {wrapper, more} = await mountSection({mode: 'books', filterId: 5})
+
+        // the carousel only renders the window on screen, so the whole list is read from the component
+        expect((wrapper.vm as any).recipes.map((r: any) => r.id)).toEqual(range(1, 16))
+        expect(await more()).toEqual({filter: 9})
+    })
+
+    it('books without a saved search: "More" lists the entries of the book', async () => {
+        ;(apiMock as any).apiRecipeBookRetrieve = vi.fn().mockResolvedValue({id: 5, name: 'Book', filter: null})
+
+        const {more} = await mountSection({mode: 'books', filterId: 5})
+
+        expect(apiMock.apiRecipeList).toHaveBeenCalledTimes(1)
+        expect(await more()).toEqual({books: 5})
+    })
+
+    it('books: an older answer that comes late does not replace a newer one', async () => {
+        ;(apiMock as any).apiRecipeBookRetrieve = vi.fn().mockResolvedValue({id: 5, name: 'Book', filter: null})
+        const pending: Array<(v: unknown) => void> = []
+        apiMock.apiRecipeList = vi.fn(() => new Promise(resolve => { pending.push(resolve) })) as any
+        const {wrapper, shown} = await mountSection({mode: 'books', filterId: 5})
+
+        ;(wrapper.vm.$pinia as any)._s.get('user_preference_store').deviceSettings.card_showMakeNowBadge =
+            !(wrapper.vm.$pinia as any)._s.get('user_preference_store').deviceSettings.card_showMakeNowBadge
+        await flushPromises()
+        expect(pending).toHaveLength(2)
+
+        pending[1](recipes(2))
+        await flushPromises()
+        pending[0](recipes(1))
+        await flushPromises()
+
+        expect(shown()).toEqual([2])
     })
 })

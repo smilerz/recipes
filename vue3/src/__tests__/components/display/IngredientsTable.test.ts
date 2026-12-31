@@ -7,7 +7,7 @@
  * alongside the green onhand icon). Names source is food.availableSubstitutes
  * (the onhand subset), not the full substitute M2M list.
  */
-import {describe, it, expect, vi, beforeEach} from 'vitest'
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -454,5 +454,109 @@ describe('IngredientsTable showNotes on the desktop table', () => {
 
     it('print mode shows no note either when showNotes is false', async () => {
         expect((await withNotes('bubble', {showNotes: false}, true)).text()).not.toContain('finely chopped')
+    })
+})
+
+describe('IngredientsTable rows: amounts, links, header rows and ticking off', () => {
+    afterEach(() => {
+        document.body.innerHTML = ''
+    })
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        sessionStorage.clear()
+    })
+
+    function mountRows(ingredients: any[], {mobile = false, ingredientFactor = 1, showCheckbox = true} = {}) {
+        const pinia = createPinia()
+        pinia.use(({store}) => {
+            if (store.$id === 'user_preference_store') {
+                const prefs = makeUserPreference() as any
+                prefs.useFractions = false
+                store.userSettings = prefs
+            }
+        })
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        setTestDisplay({mobileBreakpoint: mobile ? 9999 : 0})
+        const router = createRouter({history: createMemoryHistory(), routes: [
+            {path: '/', component: {template: '<div/>'}},
+            {path: '/recipe/:id', name: 'RecipeViewPage', component: {template: '<div/>'}},
+        ]})
+        return mount(IngredientsTable, {
+            // a checkbox only reports a click while it is in the document
+            attachTo: document.body,
+            props: {modelValue: ingredients, ingredientFactor, showCheckbox},
+            global: {plugins: [pinia, i18n, router]},
+        })
+    }
+    const rows = (w: ReturnType<typeof mountRows>, mobile: boolean) => w.findAll(mobile ? '[data-test="ingredient-item"]' : 'tbody tr')
+    const layouts = [['desktop', false], ['mobile', true]] as const
+
+    it.each(layouts)('multiplies the amount by the ingredient factor (%s)', (_layout, mobile) => {
+        const row = rows(mountRows([makeIngredient({amount: 2})], {mobile, ingredientFactor: 3, showCheckbox: false}), mobile)[0]
+
+        expect(row.text()).toContain('6')
+        expect(row.text()).not.toContain('2')
+    })
+
+    it.each(layouts)('shows neither amount nor unit for a line without an amount (%s)', (_layout, mobile) => {
+        const w = mountRows([makeIngredient({id: 1, amount: 4, noAmount: true}), makeIngredient({id: 2, amount: 0})], {mobile, showCheckbox: false})
+
+        expect(rows(w, mobile)).toHaveLength(2)
+        for (const row of rows(w, mobile)) {
+            expect(row.text()).toBe('Butter')
+        }
+    })
+
+    it('shows a header line as its note alone, across the table', () => {
+        const w = mountRows([makeIngredient({isHeader: true, note: 'For the sauce'})])
+
+        const cells = w.findAll('tbody td')
+        expect(cells).toHaveLength(1)
+        expect(cells[0].text()).toBe('For the sauce')
+        expect(cells[0].attributes('colspan')).toBe('5')
+        expect(w.find('input[type="checkbox"]').exists()).toBe(false)
+    })
+
+    it.each(layouts)('links a food to its recipe, else to its web page in a new tab (%s)', (_layout, mobile) => {
+        const w = mountRows([
+            makeIngredient({id: 1, food: {id: 1, name: 'Stock', recipe: {id: 5}, url: 'https://example.test/stock'}}),
+            makeIngredient({id: 2, food: {id: 2, name: 'Miso', url: 'https://example.test/miso'}}),
+            makeIngredient({id: 3, food: {id: 3, name: 'Salt'}}),
+        ], {mobile})
+
+        const links = w.findAll('a[href]')
+        expect(links.map(a => [a.text(), a.attributes('href'), a.attributes('target')])).toEqual([
+            ['Stock', '/recipe/5', undefined],
+            ['Miso', 'https://example.test/miso', '_blank'],
+        ])
+    })
+
+    it.each(layouts)('ticks the line off and on again when its row is clicked (%s)', async (_layout, mobile) => {
+        const ingredient = reactive(makeIngredient())
+        const w = mountRows([ingredient], {mobile})
+        const box = () => w.get('input[type="checkbox"]').element as HTMLInputElement
+        expect(box().checked).toBe(false)
+
+        await rows(w, mobile)[0].trigger('click')
+        expect(ingredient.checked).toBe(true)
+        expect(box().checked).toBe(true)
+
+        await rows(w, mobile)[0].trigger('click')
+        expect(ingredient.checked).toBe(false)
+        expect(box().checked).toBe(false)
+    })
+
+    // jsdom sets the box after the click has been handled, so a row that also took the click would not show in the ticked state here
+    it('ticks a line from its checkbox on a phone, keeping the click away from the row', async () => {
+        const ingredient = reactive(makeIngredient())
+        const w = mountRows([ingredient], {mobile: true})
+        const reachedRow = vi.fn()
+        rows(w, true)[0].element.addEventListener('click', reachedRow)
+
+        await w.get('input[type="checkbox"]').trigger('click')
+
+        expect(ingredient.checked).toBe(true)
+        expect(reachedRow).not.toHaveBeenCalled()
     })
 })

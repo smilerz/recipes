@@ -1,4 +1,4 @@
-import {describe, it, expect} from 'vitest'
+import {describe, it, expect, afterEach, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 
@@ -54,5 +54,25 @@ describe('PantryJarIndicator', () => {
     it('accepts an ISO date string for the earliest expiry', () => {
         const w = mountJar({inInventory: true, earliestExpiry: daysFromNow(-2).toISOString().slice(0, 10)})
         expect(icon(w).props('color')).toBe('error')
+    })
+})
+
+// the date of a lot is a calendar day; "today" is the viewer's day
+describe('PantryJarIndicator at the edges of the expiring window', () => {
+    afterEach(() => vi.useRealTimers())
+
+    it.each([
+        ['2026-05-09', 'error', 'In pantry — expired'],
+        ['2026-05-10', 'error', 'In pantry — expired'],
+        ['2026-05-11', 'warning', 'In pantry — expiring soon'],
+        ['2026-05-15', 'warning', 'In pantry — expiring soon'],
+        ['2026-05-16', 'success', 'On hand'],
+    ])('seen on 10 May, a lot dated %s is %s', (date, color, label) => {
+        vi.useFakeTimers({toFake: ['Date'], now: new Date(2026, 4, 10, 12, 0)})
+
+        const w = mountJar({inInventory: true, earliestExpiry: date})
+
+        expect(icon(w).props('color')).toBe(color)
+        expect(icon(w).attributes('aria-label')).toBe(label)
     })
 })

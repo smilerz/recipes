@@ -7,6 +7,7 @@ import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import LotSummary from '@/components/display/LotSummary.vue'
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
+import {expiryDateLabel} from '@/utils/pantry_utils'
 
 const lot = (over: Record<string, unknown> = {}) => ({
     id: 7, amount: 2, unit: {id: 1, name: 'bottle'}, food: {id: 1, name: 'Gin'}, code: 'ABC', subLocation: 'Top shelf',
@@ -53,5 +54,21 @@ describe('LotSummary', () => {
         const w = mountLot({openedAt}, {unopenable: true})
         await w.get('[data-test="opened-chip-7"] .v-chip__close').trigger('click')
         expect(w.emitted('unopen')).toHaveLength(1)
+    })
+})
+
+describe('LotSummary dates', () => {
+    it('writes the day the lot was opened', () => {
+        const openedAt = new Date(Date.UTC(2026, 0, 5))
+
+        const chip = mountLot({openedAt}).get('[data-test="opened-chip-7"]')
+
+        expect(chip.text()).toBe(`Opened ${expiryDateLabel(openedAt)}`)
+    })
+
+    it('hands the expiry chip the day it is to be judged against', () => {
+        const now = new Date(2029, 11, 30)
+
+        expect(mountLot({}, {now}).findComponent(ExpiryChip).props('now')).toEqual(now)
     })
 })

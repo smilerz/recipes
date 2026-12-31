@@ -10,13 +10,14 @@ vi.mock('vue-router', async (importOriginal) => ({
 }))
 
 // useUrlFilters reads/writes the URL; the bar only cares about the params it exposes.
-const state = vi.hoisted(() => ({filterParams: null as any, setFilter: null as any, clearFilter: null as any, getFilter: null as any}))
+const state = vi.hoisted(() => ({filterParams: null as any, setFilter: null as any, clearFilter: null as any, getFilter: null as any, clearAllFilters: null as any}))
 vi.mock('@/composables/useUrlFilters', async () => {
     const {ref, computed} = await import('vue')
     state.filterParams = ref({})
     state.setFilter = vi.fn()
     state.clearFilter = vi.fn()
     state.getFilter = vi.fn()
+    state.clearAllFilters = vi.fn()
     return {
         useUrlFilters: () => ({
             filterDefs: computed(() => []),
@@ -26,7 +27,7 @@ vi.mock('@/composables/useUrlFilters', async () => {
             getFilter: state.getFilter,
             setFilter: state.setFilter,
             clearFilter: state.clearFilter,
-            clearAllFilters: vi.fn(),
+            clearAllFilters: state.clearAllFilters,
         }),
     }
 })
@@ -283,5 +284,54 @@ describe('PantryFilterBar', () => {
             expect(target.querySelector('.stub-drawer')).not.toBeNull()
             expect(wrapper.find('.stub-drawer').exists()).toBe(false)
         })
+    })
+})
+
+describe('PantryFilterBar chip row and phone fields', () => {
+    const originalWidth = window.innerWidth
+
+    beforeEach(() => {
+        state.filterParams.value = {expired: true}
+        state.setFilter.mockClear()
+        state.clearAllFilters.mockClear()
+        state.getFilter.mockReset()
+        routeState.query = {}
+    })
+
+    afterEach(() => {
+        window.innerWidth = originalWidth
+    })
+
+    const chips = (w: any) => w.findComponent('.stub-model-list-filter-chips')
+
+    it('clears every filter from the Reset of the chip row', async () => {
+        const wrapper = mountBar()
+        await flushPromises()
+
+        chips(wrapper).vm.$emit('reset')
+
+        expect(state.clearAllFilters).toHaveBeenCalledTimes(1)
+        wrapper.unmount()
+    })
+
+    it('opens the filter drawer from the chip row', async () => {
+        const wrapper = mountBar()
+        await flushPromises()
+
+        chips(wrapper).vm.$emit('open-filters')
+        await flushPromises()
+
+        expect(wrapper.findComponent({name: 'TabbedDrawer'}).props('modelValue')).toBe(true)
+        wrapper.unmount()
+    })
+
+    it('sets the Food filter from the fields under the toolbar on a phone', async () => {
+        const wrapper = mountBar({}, 600)
+        await flushPromises()
+
+        wrapper.findComponent({name: 'PantryFields'}).vm.$emit('update:food-id', 9)
+
+        expect(state.setFilter.mock.calls).toEqual([['foodId', '9']])
+        wrapper.unmount()
     })
 })
