@@ -2708,12 +2708,13 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
         SLR = RecipeShoppingEditor(request.user, request.space, id=list_recipe, recipe=obj, mealplan=mealplan,
                                    servings=servings)
 
-        if servings and servings <= 0:
-            result = SLR.delete()
-        elif list_recipe:
-            result = SLR.edit(servings=servings, ingredients=ingredients)
-        else:
-            result = SLR.create(servings=servings, ingredients=ingredients)
+        with transaction.atomic():  # the list recipe and its entries are one change: a failure part way leaves nothing behind
+            if servings and servings <= 0:
+                result = SLR.delete()
+            elif list_recipe:
+                result = SLR.edit(servings=servings, ingredients=ingredients)
+            else:
+                result = SLR.create(servings=servings, ingredients=ingredients)
 
         if not result:
             content = {'msg': ('An error occurred')}
