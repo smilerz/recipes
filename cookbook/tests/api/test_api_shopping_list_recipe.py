@@ -174,3 +174,15 @@ def test_create_refuses_a_meal_plan_of_another_user(u1_s1, u2_s1, space_1):
 
     assert r.status_code == 400
     assert 'U2-PRIVATE-NOTE' not in r.content.decode()
+
+
+def test_update_servings_of_a_list_recipe_without_any_entries_changes_the_servings(u1_s1, space_1, recipe_1_s1):
+    with scopes_disabled():
+        empty = ShoppingListRecipe.objects.create(recipe=recipe_1_s1, servings=1, space=space_1, created_by=auth.get_user(u1_s1))
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args={empty.id}), {'servings': 3}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert ShoppingListRecipe.objects.get(id=empty.id).servings == 3
