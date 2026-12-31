@@ -1306,3 +1306,13 @@ def test_normalize_string_of_a_very_long_run_of_spaces_takes_linear_time():
 
     assert result == 'a b'
     assert time.monotonic() - started < 2
+
+
+def test_import_saves_a_shared_recipe_whose_image_is_not_an_image(u1_s1, recipe_1_s1):
+    shared = _shared_recipe(u1_s1, recipe_1_s1, 'https://t.example/media/pic.png')
+    u1_s1.raise_request_exception = False
+    with patch('cookbook.views.api.safe_request', side_effect=[MagicMock(json=lambda: shared), MagicMock(content=b'this is not an image')]):
+        response = post_import(u1_s1, url=f'https://t.example/recipe/12/?share={SHARE_UUID}')
+
+    assert response.status_code == 200
+    assert _saved_recipe(response).image_primary_flags == []
