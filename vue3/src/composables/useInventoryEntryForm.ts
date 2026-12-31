@@ -260,7 +260,7 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
             unit.value = bookingConfirmEntry.value.unit
         }
         if (selectedCopyOptions.value.includes('expires')) {
-            expires.value = bookingConfirmEntry.value.expires ?? undefined
+            expires.value = apiDateToLocalNoon(bookingConfirmEntry.value.expires)
         }
         if (selectedCopyOptions.value.includes('subLocation')) {
             subLocation.value = bookingConfirmEntry.value.subLocation ?? undefined

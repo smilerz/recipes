@@ -2,7 +2,6 @@ import {acceptHMRUpdate, defineStore} from "pinia"
 import {
     ApiApi,
     ApiShoppingListEntryListRequest,
-    Food,
     FoodBatchUpdate,
     FoodShopping,
     Recipe,
@@ -590,11 +589,8 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
         setEntriesCheckedState(entries, ignored, false)
 
         foods.forEach(food => {
-            (food as any).ignoreShopping = ignored
-            // FoodShopping is a lighter shopping-list-context view of the same Food row (both
-            // require only `name`) - apiFoodUpdate's payload type wants the full Food shape, but
-            // this update only ever touches ignoreShopping, so the narrower shape is safe here.
-            api.apiFoodUpdate({food: food as unknown as Food, id: food.id!}).catch(err => {
+            // only the flag: the food here is the shopping list's copy of it, which may be out of date
+            api.apiFoodPartialUpdate({id: food.id!, patchedFood: {ignoreShopping: ignored}}).catch(err => {
                 useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
             })
         })
