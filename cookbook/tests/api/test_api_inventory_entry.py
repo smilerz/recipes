@@ -1353,3 +1353,19 @@ def test_stock_up_with_an_unknown_unit_is_refused_and_creates_no_lot(u1_s1, spac
     assert r.status_code == 400
     with scopes_disabled():
         assert not InventoryEntry.objects.filter(food=good).exists()
+
+
+@pytest.mark.django_db
+def test_opening_a_lot_that_fails_while_recomputing_the_expiry_leaves_it_unopened(u1_s1, space_1):
+    _, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        lot = _lot(space_1, loc, FoodFactory(space=space_1))
+    u1_s1.raise_request_exception = False
+
+    with mock.patch('cookbook.helper.inventory_helper.recompute_lot_expiry', side_effect=RuntimeError('went wrong')):
+        r = u1_s1.post(reverse(OPEN_URL, args=[lot.id]))
+
+    assert r.status_code == 500
+    with scopes_disabled():
+        assert InventoryEntry.objects.get(id=lot.id).opened_at is None
+        assert not InventoryLog.objects.filter(entry=lot, booking_type=InventoryLog.B_OPEN).exists()
