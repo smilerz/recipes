@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django_scopes import scopes_disabled
 
-from cookbook.models import Food, Ingredient, Recipe, ShareLink, Step, Storage, Unit, UserSpace
+from cookbook.models import Food, Ingredient, Keyword, Recipe, ShareLink, Step, Storage, Unit, UserSpace
 from cookbook.tests.conftest import get_random_json_recipe, validate_recipe
 from cookbook.tests.factories import CookLogFactory, HouseholdFactory, InventoryEntryFactory, InventoryLocationFactory, RecipeFactory
 
@@ -1469,3 +1469,31 @@ def test_a_recipe_that_fails_to_save_part_way_leaves_nothing_behind(u1_s1, space
     with scopes_disabled():
         assert (Recipe.objects.count(), Step.objects.count(), Ingredient.objects.count()) == before
         assert not Recipe.objects.filter(name='Half saved recipe').exists()
+
+
+def test_batch_update_that_is_refused_part_way_changes_nothing(u1_s1, space_1):
+    recipe = _batch_recipe(space_1, u1_s1, working_time=5)
+    with scopes_disabled():
+        keyword = Keyword.objects.create(name='batch atomic keyword', space=space_1)
+
+    r = _batch(u1_s1, [recipe], keywords_add=[keyword.id], working_time=50, book_add=987654321)
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Recipe.objects.get(id=recipe.id).keywords.filter(id=keyword.id).exists()
+    assert _fresh_recipe(recipe).working_time == 5
+
+
+def test_batch_update_that_fails_part_way_changes_nothing(u1_s1, space_1):
+    recipe = _batch_recipe(space_1, u1_s1, working_time=5)
+    with scopes_disabled():
+        keyword = Keyword.objects.create(name='batch crash keyword', space=space_1)
+    u1_s1.raise_request_exception = False
+
+    with mock.patch('cookbook.views.api.users_in_space', side_effect=RuntimeError('the database went away')):
+        r = _batch(u1_s1, [recipe], keywords_add=[keyword.id], working_time=50, shared_add=[auth.get_user(u1_s1).id])
+
+    assert r.status_code == 500
+    with scopes_disabled():
+        assert not Recipe.objects.get(id=recipe.id).keywords.filter(id=keyword.id).exists()
+    assert _fresh_recipe(recipe).working_time == 5
