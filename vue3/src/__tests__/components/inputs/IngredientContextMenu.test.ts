@@ -420,3 +420,33 @@ describe('IngredientContextMenu menu rows', () => {
         expect(w.get('.v-btn').attributes('style')).toContain('--v-theme-success')
     })
 })
+
+describe('IngredientContextMenu follows the food it is given', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        document.body.innerHTML = ''
+    })
+
+    const tickedRow = (title: string) => [...document.body.querySelectorAll('.v-list-item')].find(row => row.textContent?.trim() === title)!.querySelector('.fa-check') !== null
+
+    it.each([
+        ['Shopping', {shopping: 'True'}],
+        ['Pantry', {inInventory: 'True'}],
+        ['Pantry', {foodOnhand: true}],
+    ])('ticks and unticks the %s row when the food changes to %o and back', async (title, change) => {
+        const w = mountMenu()
+        ;(w.vm as any).menuOpen = true
+        await flushPromises()
+        expect(tickedRow(title)).toBe(false)
+
+        await w.setProps({ingredient: {...INGREDIENT, food: {...INGREDIENT.food, ...change}}})
+        await flushPromises()
+        expect(tickedRow(title)).toBe(true)
+
+        await w.setProps({ingredient: INGREDIENT})
+        await flushPromises()
+        expect(tickedRow(title)).toBe(false)
+        w.unmount()
+    })
+})

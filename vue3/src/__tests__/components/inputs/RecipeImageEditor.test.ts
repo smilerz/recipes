@@ -316,3 +316,20 @@ describe('RecipeImageEditor failures and removal', () => {
         expect(imgs).toHaveLength(2)
     })
 })
+
+describe('RecipeImageEditor delete question', () => {
+    beforeEach(() => setActivePinia(createPinia()))
+
+    it('names the picture it is about to delete', async () => {
+        const w = mountEditor([{id: 1, file: '/media/a.jpg', isPrimary: true, order: 0}, {id: 2, file: '/media/b.jpg', isPrimary: false, order: 1}])
+        const open = vi.fn().mockResolvedValue(false)
+        ;(w.vm as any).confirmDialogRef = {open}
+
+        await (w.vm as any).removeImage(1)
+
+        expect(open.mock.calls).toEqual([[{
+            title: 'Delete', message: 'DeleteConfirmQuestion', entries: [{text: 'b.jpg', subtext: 'Image'}],
+            confirmLabel: 'Delete', confirmColor: 'error', confirmIcon: '$delete',
+        }]])
+    })
+})

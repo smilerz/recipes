@@ -326,6 +326,38 @@ describe('StockUpDialog lookback period', () => {
     })
 })
 
+// Regression coverage (not test-first)
+describe('StockUpDialog period change, the question and the unchanged period', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiInventoryLocationList.mockResolvedValue({results: []})
+        apiMock.apiShoppingListEntryList.mockResolvedValue({count: 1, results: [{food: {id: 1, name: 'Milk'}, amount: 2, unit: null, checked: true}]})
+        confirmMock.mockReset()
+        document.body.innerHTML = ''
+    })
+
+    async function choose(wrapper: any, days: number) {
+        wrapper.findComponent({name: 'LookbackPeriodSelect'}).vm.$emit('update:modelValue', days)
+        await flushPromises()
+    }
+
+    it('does nothing for the period already chosen, and asks with its own title, message and button otherwise', async () => {
+        const wrapper = mountDialog({shoppingRecentDays: 7})
+        void (wrapper.vm as any).open()
+        await flushPromises()
+        ;(wrapper.vm as any).rows[0].checked = false
+
+        await choose(wrapper, 7)
+        expect(confirmMock).not.toHaveBeenCalled()
+        expect(apiMock.apiShoppingListEntryList).toHaveBeenCalledTimes(1)
+
+        confirmMock.mockResolvedValue(false)
+        await choose(wrapper, 30)
+        expect(confirmMock.mock.calls).toEqual([[{title: 'LookBackChangeTitle', message: 'LookBackChangeMessage', confirmLabel: 'LookBackChangeConfirm'}]])
+    })
+})
+
 describe('StockUpDialog reads every inventory location', () => {
     beforeEach(() => {
         setActivePinia(createPinia())

@@ -287,3 +287,41 @@ describe('GlobalSearchDialog results and keyboard', () => {
         expect(event.defaultPrevented).toBe(false)
     })
 })
+
+describe('GlobalSearchDialog, opening a result', () => {
+    beforeEach(() => {
+        vi.useFakeTimers()
+        resetApiMock()
+        apiMock.apiRecipeList = vi.fn().mockResolvedValue({results: [], count: 0})
+        apiMock.apiRecipeFlatList = vi.fn().mockResolvedValue([{id: 3, name: 'Goulash'}])
+    })
+    afterEach(() => {
+        vi.useRealTimers()
+        vi.restoreAllMocks()
+    })
+
+    it('goes to the recipe without writing to the console', async () => {
+        const router = createRouter({history: createMemoryHistory(), routes: [
+            {path: '/', component: {template: '<div/>'}},
+            {path: '/recipe/:id', name: 'RecipeViewPage', component: {template: '<div/>'}},
+            {path: '/advanced-search', name: 'SearchPage', component: {template: '<div/>'}},
+        ]})
+        const wrapper = mount(GlobalSearchDialog, {
+            global: {
+                plugins: [createPinia(), createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false}), router],
+                stubs: {VDialog: {template: '<div><slot/></div>'}, VClosableCardTitle: true},
+            },
+        })
+        ;(wrapper.vm as any).dialog = true
+        ;(wrapper.vm as any).searchQuery = 'goul'
+        await vi.advanceTimersByTimeAsync(2000)
+        await flushPromises()
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+        ;(wrapper.vm as any).goToSelectedRecipe((wrapper.vm as any).searchResults.findIndex((result: any) => result.recipeId === 3))
+        await flushPromises()
+
+        expect(router.currentRoute.value.fullPath).toBe('/recipe/3')
+        expect(log).not.toHaveBeenCalled()
+    })
+})

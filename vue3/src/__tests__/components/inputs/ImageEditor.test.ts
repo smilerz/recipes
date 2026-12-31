@@ -223,3 +223,76 @@ describe('ImageEditor picking, pasting and cropping a file', () => {
         expect(centerSpy.mock.calls).toEqual([['contain']])
     })
 })
+
+// Regression coverage (not test-first): the limits the crop square is held to, on a 200x100 picture at the top left of the canvas
+describe('ImageEditor crop geometry', () => {
+    let w: ReturnType<typeof mountEditor>
+    let frames: FrameRequestCallback[]
+    const selection = {x: 0, y: 0, width: 0, height: 0, $change(x: number, y: number, width: number, height: number) {
+        Object.assign(this, {x, y, width, height})
+    }}
+    const current = () => [selection.x, selection.y, selection.width, selection.height]
+    const nextFrame = () => frames.splice(0).forEach(callback => callback(0))
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        frames = []
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
+        vi.stubGlobal('cancelAnimationFrame', () => {})
+        const box = (width: number, height: number) => ({getBoundingClientRect: () => ({left: 0, top: 0, width, height})})
+        Cropper.mockReset().mockImplementation(function () {
+            return {
+                getCropperCanvas: () => box(200, 100),
+                getCropperImage: () => ({...box(200, 100), $ready: () => Promise.resolve(), $center: vi.fn()}),
+                getCropperSelection: () => selection,
+                destroy: vi.fn(),
+            }
+        })
+    })
+    afterEach(() => {
+        w.unmount()
+        vi.unstubAllGlobals()
+    })
+
+    async function loaded(existingCropData: Record<string, number> | null = null) {
+        w = mountEditor({imageSrc: 'http://x/a.jpg', existingCropData})
+        await w.find('img.cropper-image').trigger('load')
+        await flushPromises()
+    }
+
+    it.each([
+        ['too small to be a crop', {x: 5, y: 5, width: 10, height: 50}, [50, 0, 100, 100]],
+        ['wider than it is high', {x: 0, y: 0, width: 50, height: 50}, [25, 0, 50, 50]],
+        ['higher than it is wide', {x: 0, y: 0, width: 25, height: 80}, [0, 15, 50, 50]],
+    ])('starts from a stored crop that is %s', async (_name, crop, expected) => {
+        await loaded(crop)
+
+        expect(current()).toEqual(expected)
+    })
+
+    it.each([
+        ['grows a tiny square and keeps it on the picture', [-50, -50, 5, 5], [0, 0, 10, 10]],
+        ['caps a square at the longer side, leaving it free over the shorter one', [40, -60, 500, 500], [0, -60, 200, 200]],
+        ['makes a rectangle square around its centre', [10, 10, 80, 40], [30, 10, 40, 40]],
+        ['pulls a square back from the far edges', [190, 90, 20, 20], [180, 80, 20, 20]],
+        ['holds only the longer side when the square is higher than the picture', [120, -20, 150, 150], [50, -20, 150, 150]],
+        ['leaves a square within half a pixel of square alone', [10, 10, 50, 50.5], [10, 10, 50, 50.5]],
+    ])('%s', async (_name, [x, y, width, height], expected) => {
+        await loaded()
+        Object.assign(selection, {x, y, width, height})
+
+        nextFrame()
+
+        expect(current()).toEqual(expected)
+    })
+
+    it('selects the largest centred square again on reset', async () => {
+        await loaded()
+        Object.assign(selection, {x: 0, y: 0, width: 20, height: 20})
+
+        await w.get('[aria-label="Reset"]').trigger('click')
+        nextFrame()
+
+        expect(current()).toEqual([50, 0, 100, 100])
+    })
+})

@@ -28,6 +28,7 @@ const {addErrorMock} = vi.hoisted(() => ({addErrorMock: vi.fn()}))
 vi.mock('@/stores/MessageStore', async (imp) => ({...(await imp<any>()), useMessageStore: () => ({addError: addErrorMock})}))
 
 import InventoryQuickAddDialog from '@/components/dialogs/InventoryQuickAddDialog.vue'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 
 function mountDialog() {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
@@ -416,4 +417,60 @@ describe('InventoryQuickAddDialog manage-mode entry labels', () => {
         expect(labels).toEqual(['2 kg · Cellar', '· Shelf', '3'])
         wrapper.unmount()
     })
+})
+
+// Regression coverage (not test-first): both ways of opening fill the form from the same options
+describe('InventoryQuickAddDialog fills the form from what it is opened with', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: []})
+        apiMock.apiInventoryEntryCreate.mockResolvedValue({id: 99})
+        document.body.innerHTML = ''
+    })
+
+    const LOCATIONS = [{value: 1, label: 'Pantry'}, {value: 2, label: 'Cellar'}]
+    const UNIT = {id: 3, name: 'g'}
+
+    const given = {title: 'Flour', foodId: 42, foodName: 'flour', locations: LOCATIONS, defaultLocationId: 2, amount: 4, unit: UNIT, shelfLifeDays: 5}
+    const only = {title: 'Salt', foodId: 43, foodName: 'salt', locations: [LOCATIONS[0]]}
+    const inFiveDays = () => {
+        const d = new Date()
+        d.setDate(d.getDate() + 5)
+        return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-')
+    }
+    const dateField = () => (document.querySelector('input[type="date"]') as HTMLInputElement).value
+
+    it.each([['open', given, {locationId: 2, amount: 4, unit: UNIT}], ['open', only, {locationId: 1, amount: 1, unit: null}]] as const)(
+        '%s() starts the form on the options and resolves with them', async (_method, options, expected) => {
+            const w = mountDialog()
+            const result = (w.vm as any).open(options)
+            await flushPromises()
+            const expires = 'shelfLifeDays' in options ? inFiveDays() : ''
+            expect(w.findComponent(DialogShell).props('title')).toBe(options.title)
+            expect(dateField()).toBe(expires)
+
+            clickAdd()
+
+            await expect(result).resolves.toEqual({...expected, expires: expires || null})
+            w.unmount()
+        })
+
+    it.each([[given, {locationId: 2, amount: 4, unit: UNIT}], [only, {locationId: 1, amount: 1, unit: null}]] as const)(
+        'openManage() starts the form on the options and adds with them (%#)', async (options, expected) => {
+            const w = mountDialog()
+            void (w.vm as any).openManage(options)
+            await flushPromises()
+            const expires = 'shelfLifeDays' in options ? inFiveDays() : ''
+            expect(w.findComponent(DialogShell).props('title')).toBe(options.title)
+            expect(dateField()).toBe(expires)
+
+            clickAdd()
+            await flushPromises()
+
+            const sent = apiMock.apiInventoryEntryCreate.mock.calls[0][0].inventoryEntry
+            expect([sent.inventoryLocation.id, sent.amount, sent.unit, sent.food.id]).toEqual([expected.locationId, expected.amount, expected.unit, options.foodId])
+            expect(sent.expires?.toISOString().slice(0, 10) ?? null).toBe(expires || null)
+            w.unmount()
+        })
 })
