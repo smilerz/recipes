@@ -8,7 +8,9 @@ generates vue3/src/__tests__/factories.generated.ts with:
   - makeMinimal*()  — only required fields, optionals undefined
   - makeEdgeCase*() — nulls where nullable, empty arrays, 0 for numbers
 
-Run after regenerating the OpenAPI client:
+Only the factories a test imports from that file (and the nested ones those call) are written.
+
+Run after regenerating the OpenAPI client, or to add a factory: import it in the test first, then
   conda run -n tandoor python generate_api_client.py
   python vue3/scripts/generate-test-factories.py
 """
@@ -21,14 +23,11 @@ from collections import OrderedDict
 
 SCHEMA_PATH = Path(__file__).parent.parent / "src" / "openapi" / "openapi.json"
 OUTPUT_PATH = Path(__file__).parent.parent / "src" / "__tests__" / "factories.generated.ts"
+TESTS_PATH = OUTPUT_PATH.parent
 MODELS_INDEX_PATH = Path(__file__).parent.parent / "src" / "openapi" / "models" / "index.ts"
 
 # Models to skip (wrappers, not directly useful as test data)
 SKIP_PREFIXES = ("Patched", "Paginated")
-# Models used by the frontend (generate only these to keep output focused)
-# Empty = generate all
-ONLY_MODELS = set()
-
 
 def load_schema():
     with open(SCHEMA_PATH) as f:
@@ -216,6 +215,33 @@ def generate_factory(name: str, schema: dict, schemas: dict, mode: str) -> list[
     return lines
 
 
+def imported_factory_names() -> set[str]:
+    """Factory names the tests import from the generated file."""
+    names = set()
+    for path in TESTS_PATH.rglob("*.ts"):
+        if path.name == OUTPUT_PATH.name:
+            continue
+        for block in re.findall(r"""import\s*\{([^}]*)\}\s*from\s*['"][^'"]*factories\.generated['"]""", path.read_text()):
+            names.update(name.strip() for name in block.split(",") if name.strip())
+    return names
+
+
+def select_factories(factories: dict[str, list[str]], wanted: set[str]) -> set[str]:
+    """The wanted factories plus every factory they call."""
+    unknown = wanted - factories.keys()
+    if unknown:
+        print(f"No such factory: {', '.join(sorted(unknown))}", file=sys.stderr)
+        sys.exit(1)
+    used = set()
+    pending = list(wanted)
+    while pending:
+        name = pending.pop()
+        if name not in used:
+            used.add(name)
+            pending.extend(re.findall(r"(make\w+)\(\)", "\n".join(factories[name][1:])))
+    return used
+
+
 def generate_all(schema_data: dict) -> str:
     schemas = schema_data["components"]["schemas"]
     exported_names = load_exported_model_names()
@@ -228,8 +254,6 @@ def generate_all(schema_data: dict) -> str:
             continue
         if any(k.startswith(p) for p in SKIP_PREFIXES):
             continue
-        if ONLY_MODELS and k not in ONLY_MODELS:
-            continue
         if not v.get("properties"):
             continue
         if k not in exported_names:
@@ -238,8 +262,18 @@ def generate_all(schema_data: dict) -> str:
             continue
         models[k] = v
 
+    factories = {}
+    owners = {}
+    for name, schema in models.items():
+        for mode in ("happy", "minimal", "edge"):
+            factory_lines = generate_factory(name, schema, schemas, mode)
+            prefix = {"happy": "make", "minimal": "makeMinimal", "edge": "makeEdgeCase"}[mode]
+            factories[f"{prefix}{name}"] = factory_lines
+            owners[f"{prefix}{name}"] = name
+    used = select_factories(factories, imported_factory_names())
+
     # Build import list
-    model_names = list(models.keys())
+    model_names = [name for name in models if any(owners[factory] == name for factory in used)]
 
     lines = []
     lines.append("/**")
@@ -247,7 +281,9 @@ def generate_all(schema_data: dict) -> str:
     lines.append(" * Do not edit manually — regenerate with:")
     lines.append(" *   python vue3/scripts/generate-test-factories.py")
     lines.append(" *")
-    lines.append(" * Three variants per model:")
+    lines.append(" * Only what a test imports (and the nested factories those call) is written.")
+    lines.append(" *")
+    lines.append(" * Up to three variants per model:")
     lines.append(" *   make*()         — happy path defaults for all fields")
     lines.append(" *   makeMinimal*()  — only required fields")
     lines.append(" *   makeEdgeCase*() — nulls, empty arrays, zeros")
@@ -269,9 +305,8 @@ def generate_all(schema_data: dict) -> str:
     lines.append("")
 
     # Generate factories
-    for name, schema in models.items():
-        for mode in ("happy", "minimal", "edge"):
-            factory_lines = generate_factory(name, schema, schemas, mode)
+    for factory, factory_lines in factories.items():
+        if factory in used:
             lines.extend(factory_lines)
 
     return "\n".join(lines) + "\n"
@@ -289,15 +324,8 @@ def main():
     with open(OUTPUT_PATH, "w") as f:
         f.write(output)
 
-    # Count what was generated
-    happy = output.count("export function make")
-    minimal = output.count("export function makeMinimal")
-    edge = output.count("export function makeEdgeCase")
-    total = happy + minimal + edge
-    models = happy - minimal  # happy includes makeMinimal prefix matches
-
     print(f"Generated {OUTPUT_PATH}")
-    print(f"  {happy - minimal - edge} models × 3 variants = {total} factory functions")
+    print(f"  {output.count('export function ')} factory functions")
 
 
 if __name__ == "__main__":

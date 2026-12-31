@@ -31,10 +31,8 @@ self.addEventListener('install', async (event) => {
 setCatchHandler(async ({request}) => {
     switch (request.destination) {
         case 'document':
-            console.log('Triggered fallback HTML')
             return caches.open(OFFLINE_CACHE_NAME).then((cache) => cache.match(OFFLINE_PAGE_URL)).then((r) => r ?? Response.error())
         default:
-            console.log('Triggered response ERROR')
             return Response.error();
     }
 });
@@ -111,14 +109,14 @@ registerRoute(
 addEventListener('message', (event) => {
     if (event.data.type === 'BGSYNC_REPLAY_REQUESTS') {
         queue.replayRequests().then((r) => {
-            event.ports[0].postMessage('REPLAY_SUCCESS SW');
+            event.ports[0]?.postMessage('REPLAY_SUCCESS SW');
         }).catch((err) => {
-            event.ports[0].postMessage('REPLAY_FAILURE');
+            event.ports[0]?.postMessage('REPLAY_FAILURE');
         });
     }
     if (event.data.type === 'BGSYNC_COUNT_QUEUE') {
         queue.getAll().then((r) => {
-            event.ports[0].postMessage(r.length);
+            event.ports[0]?.postMessage(r.length);
         })
     }
 });

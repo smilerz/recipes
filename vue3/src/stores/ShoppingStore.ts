@@ -68,7 +68,6 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
         entriesByGroup.value = getEntriesStructure()
 
         if (selectedMealPlan.value != undefined) {
-            console.log("updateEntriesStructure for meal plan " + selectedMealPlan.value)
             entriesByGroupMealPlan.value = getEntriesStructure(selectedMealPlan.value)
         }
     }

@@ -484,8 +484,6 @@ export function pantryJarState(inInventory: boolean, earliestExpiry: Date | null
 }
 
 
-/** Every pantry lot in one call — the grouped view does its own sectioning, no server pagination. */
-
 /**
  * List-request params for the pantry table. A picked food or a search query also pulls in child
  * foods (picking/typing a category finds what is under it, like the recipe search); filters come
