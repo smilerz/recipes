@@ -40,10 +40,10 @@ describe('expiry is timezone-safe for date-only values (DEFECT-01)', () => {
 
 describe('expiryStatus', () => {
     it('none when no date', () => expect(expiryStatus(null, NOW)).toBe('none'))
-    it('expired today', () => expect(expiryStatus(day('2026-07-15T00:00:00'), NOW)).toBe('expired'))
+    it('expired today', () => expect(expiryStatus(day('2026-07-15'), NOW)).toBe('expired'))
     it('expired in the past', () => expect(expiryStatus(day('2026-07-10'), NOW)).toBe('expired'))
     it('soon within the window', () => expect(expiryStatus(day('2026-07-17'), NOW)).toBe('soon'))
-    it(`soon at exactly ${EXPIRING_SOON_DAYS} days`, () => expect(expiryStatus(day('2026-07-20T00:00:00'), NOW)).toBe('soon'))
+    it(`soon at exactly ${EXPIRING_SOON_DAYS} days`, () => expect(expiryStatus(day('2026-07-20'), NOW)).toBe('soon'))
     it('ok beyond the window', () => expect(expiryStatus(day('2026-07-22'), NOW)).toBe('ok'))
 })
 
@@ -66,7 +66,7 @@ describe('pantryGroup', () => {
     // needs a different signal than one merely approaching it. Regression coverage for the bug
     // where both statuses collapsed into a single 'expiring' group.
     it('expired -> expired (not merged into expiring)', () => expect(pantryGroup(day('2026-07-10'), NOW)).toBe('expired'))
-    it('expired today -> expired', () => expect(pantryGroup(day('2026-07-15T00:00:00'), NOW)).toBe('expired'))
+    it('expired today -> expired', () => expect(pantryGroup(day('2026-07-15'), NOW)).toBe('expired'))
     it('soon -> expiring', () => expect(pantryGroup(day('2026-07-17'), NOW)).toBe('expiring'))
     it('ok -> instock', () => expect(pantryGroup(day('2026-07-25'), NOW)).toBe('instock'))
     it('none -> instock', () => expect(pantryGroup(null, NOW)).toBe('instock'))

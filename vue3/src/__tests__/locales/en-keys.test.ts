@@ -24,7 +24,9 @@ describe('English locale', () => {
     it('has an entry for every literal translation key used in the app', () => {
         const keys = en as Record<string, unknown>
         const missing: string[] = []
-        for (const file of sourceFiles(SRC)) {
+        const files = sourceFiles(SRC)
+        expect(files.length, 'no source files found').toBeGreaterThan(100)
+        for (const file of files) {
             readFileSync(file, 'utf-8').split('\n').forEach((line, i) => {
                 for (const match of [...line.matchAll(T_CALL), ...line.matchAll(GLOBAL_T_CALL)]) {
                     if (!match[1].includes(' ') && !(match[1] in keys)) missing.push(`${match[1]}  (${relative(SRC, file)}:${i + 1})`)

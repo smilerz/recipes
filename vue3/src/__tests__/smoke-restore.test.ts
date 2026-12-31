@@ -22,6 +22,10 @@ describe('smoke test restore', () => {
         await expect(keep(answering({status: 403, body: {}}), '/api/food/1/', ['name'])).rejects.toThrow('GET /api/food/1/ answered 403')
     })
 
+    it('stops before the test when a named field is not in the answer', async () => {
+        await expect(keep(answering({status: 200, body: {name: 'x'}}), '/api/food/1/', ['name', 'nmae'])).rejects.toThrow('GET /api/food/1/ has no field nmae')
+    })
+
     it('says so when the values could not be written back', async () => {
         const restore = await keep(answering({status: 200, body: {name: 'x'}}, {status: 500, body: null}), '/api/food/1/', ['name'])
 

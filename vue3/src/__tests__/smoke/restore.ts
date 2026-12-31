@@ -13,6 +13,9 @@ async function send(request: Request, path: string, opts?: {method?: string, bod
  */
 export async function keep(request: Request, path: string, fields: string[]): Promise<() => Promise<void>> {
     const record = await send(request, path)
+    // a field the answer lacks would be left out of the write, so the change would stay without a word
+    const unknown = fields.filter(field => !(field in record))
+    if (unknown.length) throw new Error(`GET ${path} has no field ${unknown.join(', ')}`)
     const original = Object.fromEntries(fields.map(field => [field, record[field]]))
     return async () => {
         await send(request, path, {method: 'PATCH', body: JSON.stringify(original)})

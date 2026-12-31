@@ -21,7 +21,6 @@ import type {
     ShoppingListRecipe,
     Space,
     Step,
-    Supermarket,
     SupermarketCategory,
     Unit,
     User,
