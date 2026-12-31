@@ -2738,6 +2738,7 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
         return Response(self.serializer_class(qs, many=True, context=self.get_serializer_context()).data)
 
     @decorators.action(detail=False, methods=['PUT'], serializer_class=RecipeBatchUpdateSerializer)
+    @transaction.atomic
     def batch_update(self, request):
         serializer = self.serializer_class(data=request.data, partial=True)
 
@@ -2755,9 +2756,11 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
                 try:
                     book = RecipeBook.objects.get(id=serializer.validated_data['book_add'], space=self.request.space)
                 except RecipeBook.DoesNotExist:
+                    transaction.set_rollback(True)  # the keyword edits above are undone with the refused request
                     return Response({'book_add': [_('Recipe book not found.')]}, status=status.HTTP_400_BAD_REQUEST)
 
                 if book.get_owner() != self.request.user and self.request.user not in book.get_shared():
+                    transaction.set_rollback(True)
                     return Response({'book_add': [_('No permission to add recipes to this book.')]}, status=status.HTTP_403_FORBIDDEN)
 
                 existing_recipe_ids = set(RecipeBookEntry.objects.filter(
