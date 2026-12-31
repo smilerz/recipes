@@ -1529,3 +1529,17 @@ def test_a_recipe_sent_back_with_the_properties_of_its_ingredient_foods_is_saved
                    content_type='application/json')
 
     assert r.status_code == 201
+
+
+def test_a_recipe_sent_back_with_the_substitutes_of_its_ingredient_foods_is_saved(u1_s1, space_1):
+    with scopes_disabled():
+        unit = Unit.objects.create(name='gram', base_unit='g', space=space_1)
+        food = Food.objects.create(name='Food with a substitute', space=space_1, properties_food_unit=unit)
+        other = Food.objects.create(name='Its substitute', space=space_1)
+        food.substitute.add(other)
+    sent = {'id': food.id, 'name': food.name, 'substitute': [{'id': other.id, 'name': other.name}]}
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'sent back with substitutes', 'steps': [{'instruction': 'Mix', 'ingredients': [{'food': sent, 'unit': {'name': 'gram'}, 'amount': 100}]}]},
+                   content_type='application/json')
+
+    assert r.status_code == 201

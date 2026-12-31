@@ -814,3 +814,13 @@ def test_an_entry_with_a_food_that_has_no_id_creates_the_food_by_name(u1_s1, spa
     with scopes_disabled():
         entry = ShoppingListEntry.objects.get(pk=json.loads(r.content)['id'])
         assert (entry.food.name, entry.food.space_id) == ('a brand new food', space_1.id)
+
+
+def test_bulk_with_ids_that_are_no_numbers_is_refused_with_400(u1_s1, space_1):
+    entry = _entry(space_1, u1_s1, checked=False, completed_at=None)
+    u1_s1.raise_request_exception = False
+
+    r = _bulk(u1_s1, ['x', entry.id], checked=True)
+
+    assert r.status_code == 400
+    assert _fresh(entry).checked is False

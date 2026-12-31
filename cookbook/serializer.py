@@ -8,6 +8,7 @@ from smtplib import SMTPException
 import regex
 from drf_spectacular.utils import extend_schema_field
 
+from django.db import transaction
 from django.forms.models import model_to_dict
 from django.contrib.auth.models import AnonymousUser, Group, User
 from django.contrib.auth.password_validation import validate_password
@@ -699,7 +700,7 @@ class SpacedModelSerializer(serializers.ModelSerializer):
 class ShoppingListSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
 
     def create(self, validated_data):
-        validated_data['name'] = validated_data['name'].strip()
+        validated_data['name'] = validated_data.get('name', '').strip()
         space = validated_data.pop('space', self.context['request'].space)
         obj, created = ShoppingList.objects.get_or_create(name__iexact=validated_data['name'], space=space, defaults=validated_data)
         return obj
@@ -716,8 +717,17 @@ class MealTypeSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
         validated_data['name'] = validated_data['name'].strip()
         space = validated_data.pop('space', self.context['request'].space)
         validated_data['created_by'] = self.context['request'].user
-        obj, created = MealType.objects.get_or_create(name__iexact=validated_data['name'], space=space, created_by=self.context['request'].user, defaults=validated_data)
+        # the name is unique in the space (not per member), so the lookup does not include who made it
+        obj, created = MealType.objects.get_or_create(name__iexact=validated_data['name'], space=space, defaults=validated_data)
         return obj
+
+    def validate_name(self, value):
+        # a rename to a name the space already has would break the unique constraint (a create with a taken name returns that meal type instead)
+        if self.instance is not None:
+            taken = MealType.objects.filter(name__iexact=value.strip(), space=self.context['request'].space).exclude(pk=self.instance.pk)
+            if taken.exists():
+                raise serializers.ValidationError(f'{value} already exists')
+        return value
 
     class Meta:
         list_serializer_class = SpaceFilterSerializer
@@ -1173,7 +1183,7 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
     def validate_substitute(self, value):
         """A substitute is a food that already exists in the space; nothing here creates one (it would have no space)."""
         request = self.context.get('request')
-        sent = (self.initial_data.get('substitute') or []) if request is not None else []
+        sent = (self.initial_data.get('substitute') or []) if request is not None and hasattr(self, 'initial_data') else []  # a nested food has no initial_data
         ids = {item.get('id') if isinstance(item, dict) else item for item in sent} - {None}
         if ids and Food.objects.filter(id__in=ids, space=request.space).count() != len(ids):
             raise ValidationError(_('A substitute has to be an existing food of your space.'))
@@ -2011,7 +2021,25 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
 
         return super().create(validated_data)
 
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        start = attrs.get('from_date', getattr(self.instance, 'from_date', None))
+        end = attrs.get('to_date', getattr(self.instance, 'to_date', None))
+        if start is not None and end is not None and end < start:
+            raise serializers.ValidationError({'to_date': 'to_date cannot be before from_date'})
+        return attrs
+
     def update(self, obj, validated_data):
+        # a date without a time gets the default time on a change as it does on create
+        meal_type_obj = obj.meal_type
+        meal_type_data = self.context['request'].data.get('meal_type')
+        meal_type_id = meal_type_data.get('id') if isinstance(meal_type_data, dict) else meal_type_data
+        if meal_type_id:
+            meal_type_obj = MealType.objects.filter(pk=meal_type_id, space=self.context['request'].space).first() or meal_type_obj
+        for field in ('from_date', 'to_date'):
+            if validated_data.get(field) is not None:
+                validated_data[field] = self._apply_default_time(validated_data[field], meal_type_obj)
+
         if 'servings' in validated_data and (sr := ShoppingListRecipe.objects.filter(mealplan=obj.id).first()):
             SLR = RecipeShoppingEditor(user=obj.created_by, space=obj.space, id=sr.id)
             SLR.edit(mealplan=obj, servings=validated_data['servings'])
@@ -2239,7 +2267,7 @@ class ShoppingListEntryBulkCreateSerializer(serializers.Serializer):
 
 
 class ShoppingListEntryBulkSerializer(serializers.Serializer):
-    ids = serializers.ListField()
+    ids = serializers.ListField(child=serializers.IntegerField())
     checked = serializers.BooleanField(required=False, allow_null=True)
     timestamp = serializers.DateTimeField(read_only=True, required=False)
 
@@ -2397,7 +2425,7 @@ class InventoryLocationSerializer(UniqueFieldsMixin, SpacedModelSerializer, Writ
 class StockUpItemSerializer(serializers.Serializer):
     """One row of a bulk stock-up request (FR-F5)."""
     food = serializers.IntegerField()
-    amount = serializers.DecimalField(max_digits=16, decimal_places=4, required=False, default=1)
+    amount = serializers.DecimalField(max_digits=16, decimal_places=4, required=False, default=1, min_value=Decimal('0.0001'))
     unit = serializers.IntegerField(required=False, allow_null=True, default=None)
     inventory_location = serializers.IntegerField(required=False, allow_null=True, default=None)
     expires = serializers.DateField(required=False, allow_null=True, default=None)
@@ -2415,7 +2443,7 @@ class DrawDownItemSerializer(serializers.Serializer):
     to unit-less lots). ``new_unit`` re-declares the remainder in a different unit (DEC-3:
     "started with 1 gallon, now have 1 cup")."""
     food = serializers.IntegerField()
-    amount = serializers.DecimalField(max_digits=16, decimal_places=4)
+    amount = serializers.DecimalField(max_digits=16, decimal_places=4, min_value=0)
     unit = serializers.IntegerField(required=False, allow_null=True)
     new_unit = serializers.IntegerField(required=False, allow_null=True, default=None)
 
@@ -2472,6 +2500,7 @@ class InventoryEntrySerializer(BatchPreparedMixin, SpacedModelSerializer, Writab
         text += f' {obj.food.name}'
         return text
 
+    @transaction.atomic  # the lot, its expiry, its code and its first log are one change
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
         validated_data['space'] = self.context['request'].space
@@ -2496,7 +2525,10 @@ class InventoryEntrySerializer(BatchPreparedMixin, SpacedModelSerializer, Writab
         instance = super().update(instance, validated_data)
 
         if old_amount != instance.amount or old_inventory_location != instance.inventory_location:
-            booking_type = InventoryLog.B_MOVE if old_inventory_location != instance.inventory_location else InventoryLog.B_REMOVE
+            if old_inventory_location != instance.inventory_location:
+                booking_type = InventoryLog.B_MOVE
+            else:
+                booking_type = InventoryLog.B_ADD if instance.amount > old_amount else InventoryLog.B_REMOVE
             InventoryLog.objects.create(
                 space=instance.space,
                 entry=instance,

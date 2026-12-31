@@ -13245,9 +13245,8 @@ components:
           type: number
           format: double
           maximum: 1000000000000
-          minimum: -1000000000000
+          minimum: 0
           exclusiveMaximum: true
-          exclusiveMinimum: true
         unit:
           type: integer
           nullable: true
@@ -18773,7 +18772,8 @@ components:
       properties:
         ids:
           type: array
-          items: {}
+          items:
+            type: integer
         checked:
           type: boolean
           nullable: true
@@ -19236,9 +19236,8 @@ components:
           type: number
           format: double
           maximum: 1000000000000
-          minimum: -1000000000000
+          minimum: 0.0001
           exclusiveMaximum: true
-          exclusiveMinimum: true
           default: 1.0000
         unit:
           type: integer

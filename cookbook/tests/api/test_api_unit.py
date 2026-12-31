@@ -7,7 +7,8 @@ from django.urls import reverse
 from django_scopes import scopes_disabled
 
 from cookbook.models import Food, Ingredient, Recipe, ShoppingListEntry, Step, Unit, UnitConversion
-from cookbook.tests.factories import FoodFactory, IngredientFactory, UnitFactory
+from cookbook.tests.factories import (FoodFactory, IngredientFactory, InventoryEntryFactory, InventoryLocationFactory,
+                                      UnitFactory)
 
 LIST_URL = 'api:unit-list'
 DETAIL_URL = 'api:unit-detail'
@@ -389,3 +390,17 @@ def test_a_unit_that_a_food_uses_for_its_properties_cannot_be_deleted(u1_s1, spa
     with scopes_disabled():
         assert Unit.objects.filter(id=obj_1.id).exists()
         assert Food.objects.get(id=food.id).properties_food_unit_id == obj_1.id
+
+
+def test_merge_into_moves_the_unit_of_a_lot_to_the_target_unit(space_1):
+    from cookbook.tests.factories import HouseholdFactory
+    from cookbook.models import InventoryEntry
+    with scopes_disabled():
+        source = UnitFactory(space=space_1)
+        target = UnitFactory(space=space_1)
+        location = InventoryLocationFactory(space=space_1, household=HouseholdFactory(space=space_1))
+        lot = InventoryEntryFactory(space=space_1, food=FoodFactory(space=space_1), inventory_location=location, unit=source, amount=2)
+
+        Unit.objects.get(id=source.id).merge_into(Unit.objects.get(id=target.id))
+
+        assert InventoryEntry.objects.get(id=lot.id).unit_id == target.id

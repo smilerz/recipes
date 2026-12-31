@@ -60,14 +60,16 @@ class RecipeShoppingEditor():
 
     @staticmethod
     def get_shopping_list_recipe(id, user, space):
-        # TODO this sucks since it wont find SLR's that no longer have any entries
         owner_user_space = user.userspace_set.filter(space=space).first()
         user_ids = get_household_user_ids(owner_user_space)
 
+        # found through its entries or through who made it, so a list recipe whose entries were all removed is still found
         return ShoppingListRecipe.objects.filter(id=id, space=space).filter(
             Q(entries__created_by=user)
             | Q(entries__created_by__in=user_ids)
-        ).prefetch_related('entries').first()
+            | Q(created_by=user)
+            | Q(created_by__in=user_ids)
+        ).prefetch_related('entries').distinct().first()
 
     def get_recipe_ingredients(self, id, exclude_onhand=False):
         if exclude_onhand:

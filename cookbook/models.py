@@ -773,12 +773,14 @@ class Unit(ExportModelOperationsMixin('unit'), models.Model, PermissionModelMixi
     def merge_into(self, target):
         super().merge_into(target)
 
-        Ingredient.objects.filter(unit=self).update(unit=target)
-        ShoppingListEntry.objects.filter(unit=self).update(unit=target)
-        Food.objects.filter(properties_food_unit=self).update(properties_food_unit=target)
-        Food.objects.filter(preferred_unit=self).update(preferred_unit=target)
-        Food.objects.filter(preferred_shopping_unit=self).update(preferred_shopping_unit=target)
-        self.delete()
+        with transaction.atomic():  # a failure part way does not leave some rows on the target and the unit still there
+            Ingredient.objects.filter(unit=self).update(unit=target)
+            ShoppingListEntry.objects.filter(unit=self).update(unit=target)
+            InventoryEntry.objects.filter(unit=self).update(unit=target)
+            Food.objects.filter(properties_food_unit=self).update(properties_food_unit=target)
+            Food.objects.filter(preferred_unit=self).update(preferred_unit=target)
+            Food.objects.filter(preferred_shopping_unit=self).update(preferred_shopping_unit=target)
+            self.delete()
         return target
 
     def __str__(self):
@@ -894,21 +896,22 @@ class Food(ExportModelOperationsMixin('food'), TreeModel, PermissionModelMixin):
         except AttributeError:
             pass  # AttributeError is raised when the object is not a tree and thus does not have the get_descendants_and_self() function
 
-        self.properties.all().delete()
-        self.properties.clear()
-        # the children go under the target, as in the API merge; deleting the source would otherwise delete its whole subtree with their ingredients, lots and entries
-        node_location = 'sorted-child' if self.node_order_by else 'last-child'
-        for child in self.get_children().exclude(id=target.id):
-            child.move(target, node_location)
-        self.refresh_from_db()  # the moves changed the tree columns of the source
-        Ingredient.objects.filter(food=self).update(food=target)
-        ShoppingListEntry.objects.filter(food=self).update(food=target)
-        # reassign inventory lots before delete — InventoryEntry.food is CASCADE, so the source's
-        # lots would otherwise be silently deleted on merge (e.g. Open Data import dedup)
-        InventoryEntry.objects.filter(food=self).update(food=target)
-        self.carry_pantry_fields_to(target)
-        self.carry_substitutes_to(target)
-        self.delete()
+        with transaction.atomic():  # a failure part way leaves the source and everything it owns as it was
+            self.properties.all().delete()
+            self.properties.clear()
+            # the children go under the target, as in the API merge; deleting the source would otherwise delete its whole subtree with their ingredients, lots and entries
+            node_location = 'sorted-child' if self.node_order_by else 'last-child'
+            for child in self.get_children().exclude(id=target.id):
+                child.move(target, node_location)
+            self.refresh_from_db()  # the moves changed the tree columns of the source
+            Ingredient.objects.filter(food=self).update(food=target)
+            ShoppingListEntry.objects.filter(food=self).update(food=target)
+            # reassign inventory lots before delete — InventoryEntry.food is CASCADE, so the source's
+            # lots would otherwise be silently deleted on merge (e.g. Open Data import dedup)
+            InventoryEntry.objects.filter(food=self).update(food=target)
+            self.carry_pantry_fields_to(target)
+            self.carry_substitutes_to(target)
+            self.delete()
         return target
 
     def carry_substitutes_to(self, target):
