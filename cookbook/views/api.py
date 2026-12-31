@@ -1972,6 +1972,13 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            parent_set = serializer.validated_data.get('parent_set', None)
+            parent_food = None
+            if parent_set is not None:
+                parent_food = Food.objects.filter(space=request.space, id=parent_set).first()
+                if parent_food is None:
+                    return invalid_id_response('parent_set', parent_set)
+
             if 'category' in serializer.validated_data:
                 category = serializer.validated_data['category']
                 if category is not None and not SupermarketCategory.objects.filter(id=category, space=request.space).exists():
@@ -2009,15 +2016,17 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
             else:
                 node_location = 'last'
 
-            if 'parent_remove' in serializer.validated_data and serializer.validated_data['parent_remove']:
-                for f in foods:
-                    f.move(Food.get_first_root_node(), f'{node_location}-sibling')
+            try:
+                if 'parent_remove' in serializer.validated_data and serializer.validated_data['parent_remove']:
+                    for f in foods:
+                        f.move(Food.get_first_root_node(), f'{node_location}-sibling')
 
-            if 'parent_set' in serializer.validated_data:
-                parent_food = Food.objects.filter(space=request.space, id=serializer.validated_data['parent_set']).first()
                 if parent_food:
                     for f in foods:
                         f.move(parent_food, f'{node_location}-child')
+            except (PathOverflow, InvalidMoveToDescendant, InvalidPosition):
+                transaction.set_rollback(True)  # the other changes of this batch are undone with the move
+                return Response({'error': True, 'msg': _('An error occurred attempting to move ') + f.name}, status=status.HTTP_400_BAD_REQUEST)
 
             return Response({}, 200)
 
