@@ -2340,3 +2340,23 @@ def test_merge_into_that_fails_part_way_changes_nothing(space_1):
     with scopes_disabled():
         assert Food.objects.filter(id=source.id).exists()
         assert Ingredient.objects.get(id=ingredient.id).food_id == source.id
+
+
+def test_a_food_is_created_with_its_substitutes_shopping_lists_and_inherit_fields(u1_s1, space_1):
+    from cookbook.models import FoodInheritField, ShoppingList
+    with scopes_disabled():
+        inherit = FoodInheritField.objects.get_or_create(field='create_f', defaults={'name': 'create_n'})[0]
+        substitute = FoodFactory(space=space_1)
+        shopping_list = ShoppingList.objects.create(name='created with', space=space_1)
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'created with relations', 'substitute': [{'id': substitute.id, 'name': substitute.name}],
+                                       'shopping_lists': [{'id': shopping_list.id, 'name': shopping_list.name}],
+                                       'inherit_fields': [{'id': inherit.id, 'name': inherit.name, 'field': inherit.field}]}, content_type='application/json')
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        created = Food.objects.get(id=json.loads(r.content)['id'])
+        assert list(created.substitute.values_list('id', flat=True)) == [substitute.id]
+        assert list(created.shopping_lists.values_list('id', flat=True)) == [shopping_list.id]
+        assert list(created.inherit_fields.values_list('id', flat=True)) == [inherit.id]
