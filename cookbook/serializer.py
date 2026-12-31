@@ -8,6 +8,7 @@ from smtplib import SMTPException
 import regex
 from drf_spectacular.utils import extend_schema_field
 
+from django.db import transaction
 from django.forms.models import model_to_dict
 from django.contrib.auth.models import AnonymousUser, Group, User
 from django.contrib.auth.password_validation import validate_password
@@ -2499,6 +2500,7 @@ class InventoryEntrySerializer(BatchPreparedMixin, SpacedModelSerializer, Writab
         text += f' {obj.food.name}'
         return text
 
+    @transaction.atomic  # the lot, its expiry, its code and its first log are one change
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
         validated_data['space'] = self.context['request'].space
