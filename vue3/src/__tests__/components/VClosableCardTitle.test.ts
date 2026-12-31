@@ -30,6 +30,8 @@ describe('VClosableCardTitle', () => {
         const w = mountTitle()
         expect(w.get('.v-card-title').text()).toContain('Edit food')
         expect(w.find('.chrome-bar').exists()).toBe(false)
+        expect(w.get('.v-card-title').text()).toBe('Edit food')
+        expect(w.find('.v-card-title button[aria-label="Close"]').exists()).toBe(true)
     })
 
     it('passes classes given to it on to the card title', () => {
@@ -97,6 +99,10 @@ describe('VClosableCardTitle', () => {
 
     it('has no toolbar without one', () => {
         expect(mountTitle({scrollAware: true}).find('.my-tabs').exists()).toBe(false)
+        // the title is all the bar holds
+        const title = mountTitle({scrollAware: true}).get('.chrome-bar--top .v-card-title').element
+        expect(title.parentElement!.children).toHaveLength(1)
+        expect(title.closest('.chrome-bar--top')!.textContent!.trim()).toBe('Edit food')
     })
 
     // dialogs name their icon either as font classes ('fa-solid fa-carrot') or as an alias of the app ('$pantry')

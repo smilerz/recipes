@@ -56,6 +56,12 @@ vi.mock('@/types/Models', async () => {
 import ExternalRecipeViewer from '@/components/display/ExternalRecipeViewer.vue'
 import ModelEditDialog from '@/components/dialogs/ModelEditDialog.vue'
 
+// the dialog loads the editor of its model when shown; this one stands in for it
+vi.mock('@/components/model_editors/KeywordEditor.vue', () => ({
+    __isTeleport: false, __isKeepAlive: false, __isSuspense: false, __esModule: true, [Symbol.toStringTag]: 'Module',
+    default: { name: 'KeywordEditor', props: ['item', 'itemId'], emits: ['save', 'create', 'delete', 'changedState'], template: '<div/>' },
+}))
+
 function createTestApp() {
     const prePopulate: PiniaPlugin = ({ store }) => {
         if (store.$id === 'user_preference_store') {
@@ -133,5 +139,60 @@ describe('Component smoke tests', () => {
     it('ModelEditDialog mounts', () => {
         const w = smokeMount(ModelEditDialog, { model: 'Food' })
         expect(w.findComponent({ name: 'VDialog' }).props()).toMatchObject({ modelValue: undefined, activator: 'parent', persistent: false })
+        w.unmount()
+    })
+})
+
+describe('ModelEditDialog, opened', () => {
+    async function open(extra: Record<string, any> = {}) {
+        const w = smokeMount(ModelEditDialog, { model: 'Keyword', modelValue: true, itemId: 12, ...extra }, {
+            VDialog: { name: 'VDialog', props: ['modelValue', 'persistent'], template: '<div><slot /></div>' },
+        })
+        await vi.dynamicImportSettled()
+        await flushPromises()
+        const editor = w.findComponent({ name: 'KeywordEditor' })
+        const dialog = () => w.findComponent({ name: 'VDialog' })
+        return { w, editor, dialog }
+    }
+
+    it('shows the editor of its model, and holds the dialog open while the editor has changes', async () => {
+        const { editor, dialog } = await open()
+        expect(editor.props('itemId')).toBe(12)
+        expect(dialog().props('persistent')).toBe(false)
+
+        editor.vm.$emit('changedState', true)
+        await flushPromises()
+
+        expect(dialog().props('persistent')).toBe(true)
+    })
+
+    it.each(['save', 'create', 'delete'])('passes %s on and closes', async (event) => {
+        const { w, editor } = await open()
+
+        editor.vm.$emit(event, { id: 8 })
+        await flushPromises()
+
+        expect(w.emitted(event)).toEqual([[{ id: 8 }]])
+        expect(w.emitted('update:modelValue')?.at(-1)).toEqual([false])
+    })
+
+    it('stays open after a create when told to', async () => {
+        const { w, editor } = await open({ closeAfterCreate: false })
+
+        editor.vm.$emit('create', { id: 8 })
+        await flushPromises()
+
+        expect(w.emitted('create')).toEqual([[{ id: 8 }]])
+        expect(w.emitted('update:modelValue')).toBeUndefined()
+    })
+})
+
+describe('ExternalRecipeViewer with a picture', () => {
+    it('shows the picture of the recipe file, and no document frame', async () => {
+        const w = smokeMount(ExternalRecipeViewer, { recipe: makeRecipe({ id: 6, internal: false, filePath: 'scan.jpg' }) })
+        await flushPromises()
+
+        expect(w.findComponent({ name: 'VImg' }).props('src')).toBe('/api/get_recipe_file/6/')
+        expect(w.find('iframe').exists()).toBe(false)
     })
 })

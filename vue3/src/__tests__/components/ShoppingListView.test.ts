@@ -52,9 +52,10 @@ import ListToolbar from '@/components/model_list/ListToolbar.vue'
 import ModelListFilterChips from '@/components/model_list/ModelListFilterChips.vue'
 import TabbedDrawer from '@/components/common/TabbedDrawer.vue'
 import {useShoppingStore} from '@/stores/ShoppingStore'
-import {useMessageStore} from '@/stores/MessageStore'
+import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 
 const confirmResult = {value: true}
+const stockUpOpen = vi.fn()
 const confirmOpen = vi.fn(async () => confirmResult.value)
 
 function mountView(props: Record<string, any> = {}) {
@@ -78,8 +79,11 @@ function mountView(props: Record<string, any> = {}) {
                 SupermarketEditor: {template: '<div class="stub-supermarket-editor"/>'},
                 ShoppingListEntryInput: {template: '<div class="stub-shopping-list-entry-input"/>'},
                 ModelEditDialog: {template: '<div class="stub-model-edit-dialog"/>'},
-                ShoppingExportDialog: {template: '<div class="stub-shopping-export-dialog"/>'},
-                StockUpDialog: {template: '<div class="stub-stock-up-dialog"/>'},
+                ShoppingExportDialog: {props: ['modelValue'], template: '<div class="stub-shopping-export-dialog" :data-open="String(!!modelValue)"/>'},
+                StockUpDialog: {template: '<div class="stub-stock-up-dialog"/>', setup(_: any, {expose}: any) {
+                    expose({open: stockUpOpen})
+                    return {}
+                }},
                 MealPlanShoppingDialog: {props: ['modelValue'], template: '<div class="stub-mealplan-shopping" :data-open="String(!!modelValue)"/>'},
                 AddToShoppingDialog: {template: '<div class="stub-add-to-shopping-dialog"/>'},
                 ShoppingListSelectChip: {template: '<div class="stub-shopping-list-select-chip"/>'},
@@ -287,6 +291,7 @@ describe('ShoppingListView', () => {
             await flushPromises()
 
             expect(w.findComponent(SelectionBar).props('selectedCount')).toBe(2)
+            expect(w.findComponent(SelectionBar).text()).toContain('Select (2)')
 
             w.unmount()
         })
@@ -312,6 +317,10 @@ describe('ShoppingListView', () => {
             expect(toolbar.props('hasMultiSelect')).toBe(true)
             expect(toolbar.props('disableSearch')).toBe(false)
             expect(w.find('.fa-list-check').exists()).toBe(false)
+            // the toggle itself, pressed, starts select mode
+            await toolbar.get('button[title="Select"]').trigger('click')
+            await flushPromises()
+            expect(w.findComponent(SelectionBar).exists()).toBe(true)
 
             w.unmount()
         })
@@ -355,6 +364,19 @@ describe('ShoppingListView', () => {
             expect(menu.map(i => i.key)).toEqual(expect.arrayContaining(['stockup', 'select', 'export']))
             expect(w.find('.v-tabs').text()).not.toContain('Stock')
             expect(w.findComponent(PageHeaderActions).props('create')).toBeFalsy()
+
+            const run = async (key: string) => {
+                menu.find((m: any) => m.key === key).action()
+                await flushPromises()
+            }
+            stockUpOpen.mockClear()
+            await run('stockup')
+            expect(stockUpOpen).toHaveBeenCalledTimes(1)
+            expect(w.get('.stub-shopping-export-dialog').attributes('data-open')).toBe('false')
+            await run('export')
+            expect(w.get('.stub-shopping-export-dialog').attributes('data-open')).toBe('true')
+            await run('select')
+            expect(w.findComponent(SelectionBar).exists()).toBe(true)
 
             w.unmount()
         })
@@ -468,6 +490,10 @@ describe('ShoppingListView', () => {
             const w = mountView({})
             await flushPromises()
             expect(w.find('[data-test="shopping-view-pickers"]').exists()).toBe(false)
+            // the only two choosers are the ones on the tabs, none in or above the search
+            expect(w.findAllComponents(TabSwitchMenu)).toHaveLength(2)
+            expect(w.findComponent(VTabs).findAllComponents(TabSwitchMenu)).toHaveLength(2)
+            expect(w.findComponent(ListToolbar).findAllComponents(TabSwitchMenu)).toHaveLength(0)
             w.unmount()
         })
 
@@ -476,6 +502,7 @@ describe('ShoppingListView', () => {
             await flushPromises()
 
             expect((w.vm as any).shoppingFilters.filterDefs.value.map((d: any) => d.key)).not.toEqual(expect.arrayContaining(['supermarket']))
+            expect((w.vm as any).shoppingFilters.filterDefs.value.map((d: any) => d.key).filter((k: string) => ['supermarket', 'lists'].includes(k))).toEqual([])
             expect(w.findComponent(ListToolbar).find('.stub-shopping-list-select-chip').exists()).toBe(false)
 
             w.unmount()
@@ -579,10 +606,12 @@ describe('ShoppingListView', () => {
             // the bar spans the screen; only its content is in the page's container (PageColumn), so it lines up with the page
             const barOf = (el: Element) => el.closest('.chrome-bar')!
             expect(barOf(w.find('.v-tabs').element).parentElement!.closest('.v-container')).toBeNull()
+            expect(barOf(w.find('.v-tabs').element).classList).toContain('chrome-bar--top')
 
             ;(w.vm as any).selectEnabled = true
             await flushPromises()
             expect(barOf(w.findComponent(SelectionBar).element).parentElement!.closest('.v-container')).toBeNull()
+            expect(barOf(w.findComponent(SelectionBar).element).classList).toContain('chrome-bar--top')
             w.unmount()
         })
 
@@ -593,6 +622,10 @@ describe('ShoppingListView', () => {
             const tabs = w.findComponent(VTabs)
             expect(tabs.props('nextIcon')).not.toBe('fa-solid fa-chevron-right')
             expect(tabs.props('prevIcon')).not.toBe('fa-solid fa-chevron-left')
+            // the slide group says which side has more (that draws the fade), and no chevron is drawn as an icon of the bar
+            expect(tabs.props('showArrows')).toBe(true)
+            expect(w.get('.chrome-bar--top .v-tabs').classes()).toContain('tab-strip')
+            expect(w.get('.chrome-bar--top .v-tabs').findAll('.fa-chevron-right, .fa-chevron-left')).toHaveLength(0)
             w.unmount()
         })
 
@@ -626,6 +659,12 @@ describe('ShoppingListView', () => {
         it('the Settings tab has a switch for showing the search field', async () => {
             const w = await mountWithList()
             expect(w.text()).toContain('ShowSearchField')
+            const field = w.findAllComponents({name: 'VSwitch'}).find(s => s.props('label') === 'ShowSearchField')!
+            await field.get('input').setValue(true)
+            await field.get('input').setValue(false)
+            await flushPromises()
+            expect(useUserPreferenceStore().deviceSettings.shopping_show_search).toBe(false)
+            expect(w.findComponent(ListToolbar).props('disableSearch')).toBe(true)
             w.unmount()
         })
 
@@ -698,6 +737,13 @@ describe('ShoppingListView', () => {
             await flushPromises()
 
             expect(w.findComponent(ListToolbar).text()).not.toContain('Reset')
+            expect(w.find('.stub-filter-chips').exists()).toBe(false)
+            // an emptied search shows every item again
+            expect(w.findAll('.stub-shopping-line-item').length).toBe(1)
+            w.findComponent(ListToolbar).vm.$emit('update:query', '')
+            await flushPromises()
+            expect(w.findAll('.stub-shopping-line-item').length).toBe(3)
+            w.unmount()
         })
 
         // the tabs and, on the shopping tab, the toolbar are one bar that follows the scroll; the embedded meal plan list has no head
@@ -707,6 +753,7 @@ describe('ShoppingListView', () => {
 
             expect(bar.find('.v-tabs').exists()).toBe(true)
             expect(bar.findComponent(ListToolbar).exists()).toBe(true)
+            expect(w.findAll('.chrome-bar--top')).toHaveLength(1)
             w.unmount()
         })
 
@@ -953,3 +1000,93 @@ describe('ShoppingListView', () => {
     })
 })
 
+// Double and Ignore run through the real store, down to what is sent to the server; then the sync and a failed load
+describe('ShoppingListView with the real store', () => {
+    const originalWidth = window.innerWidth
+    beforeEach(() => {
+        window.innerWidth = 1400
+        confirmResult.value = true
+        resetApiMock()
+        ;(apiMock as any).apiShoppingListEntryList = vi.fn().mockResolvedValue({count: 0, next: null, previous: null, results: [], timestamp: new Date()})
+        ;(apiMock as any).apiSupermarketCategoryList = vi.fn().mockResolvedValue({count: 0, next: null, previous: null, results: []})
+        ;(apiMock as any).apiSupermarketList = vi.fn().mockResolvedValue({count: 0, next: null, previous: null, results: []})
+        ;(apiMock as any).apiShoppingListList = vi.fn().mockResolvedValue({count: 0, next: null, previous: null, results: []})
+    })
+    afterEach(() => {
+        window.innerWidth = originalWidth
+    })
+
+    async function selectOne(entries: any[]) {
+        const w = mountView({})
+        await flushPromises()
+        ;(w.vm as any).selectEnabled = true
+        ;(w.vm as any).selectedLines = [{food: {id: 1, name: 'apple'}, entries: new Map(entries.map(e => [e.id, e]))}]
+        await flushPromises()
+        return w
+    }
+    const entry = (id: number, amount: number) => ({id, amount, checked: false, food: {id: 1, name: 'apple'}}) as any
+
+    it('Double sends every entry with twice its amount', async () => {
+        const update = vi.fn().mockImplementation(async ({shoppingListEntry}: any) => shoppingListEntry)
+        ;(apiMock as any).apiShoppingListEntryUpdate = update
+        const w = await selectOne([entry(10, 2), entry(11, 3)])
+
+        await w.findComponent(SelectionBar).get('[data-test="batch-double"]').trigger('click')
+        await flushPromises()
+
+        expect(update.mock.calls.map((c: any[]) => [c[0].id, c[0].shoppingListEntry.amount])).toEqual([[10, 4], [11, 6]])
+        w.unmount()
+    })
+
+    it('Ignore saves the food as ignored', async () => {
+        const update = vi.fn().mockResolvedValue({})
+        ;(apiMock as any).apiFoodUpdate = update
+        const w = await selectOne([entry(10, 2)])
+
+        await w.findComponent(SelectionBar).get('[data-test="batch-ignore"]').trigger('click')
+        await flushPromises()
+
+        expect(update).toHaveBeenCalledTimes(1)
+        expect(update.mock.calls[0][0]).toMatchObject({id: 1, food: {name: 'apple', ignoreShopping: true}})
+        w.unmount()
+    })
+
+    it.each([
+        ['syncs at the interval that is set, again and again', 7, 7000, 2],
+        ['does not sync while auto sync is off', 0, 1000, 0],
+    ])('%s', async (_case, interval, step, syncs) => {
+        vi.useFakeTimers()
+        try {
+            const w = mountView({})
+            useUserPreferenceStore().userSettings.shoppingAutoSync = interval as number
+            const sync = vi.fn()
+            useShoppingStore().autoSync = sync
+            // (the account settings save a change of the interval; that save is not what is tested here)
+            vi.spyOn(useUserPreferenceStore(), 'updateUserSettings').mockResolvedValue(undefined as any)
+            // the loop started before the interval was set (the mount sets it to off): it looks again after a second, then keeps the interval
+            await vi.advanceTimersByTimeAsync(1000)
+            sync.mockClear()
+
+            await vi.advanceTimersByTimeAsync((step as number) - 1)
+            expect(sync).not.toHaveBeenCalled()
+            await vi.advanceTimersByTimeAsync((step as number) + 1)
+
+            expect(sync).toHaveBeenCalledTimes(syncs as number)
+            w.unmount()
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    it('reports a list that could not be loaded, and is free to load again', async () => {
+        const failure = new Error('offline')
+        ;(apiMock as any).apiShoppingListEntryList = vi.fn().mockRejectedValue(failure)
+        const w = mountView({})
+        const addError = vi.spyOn(useMessageStore(), 'addError').mockImplementation(() => {})
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
+        expect(useShoppingStore().currentlyUpdating).toBe(false)
+        w.unmount()
+    })
+})

@@ -97,6 +97,12 @@ describe('StepIngredientsSheet', () => {
         w.getComponent(TableStub).vm.$emit('scale', 3)
 
         expect(w.emitted('scale')![0]).toEqual([3])
+        w.getComponent(TableStub).vm.$emit('scale', 0.5)
+        expect(w.emitted('scale')).toEqual([[3], [0.5]])
+        // only passed on: the sheet neither moves nor closes, and the page's factor is what it was
+        expect(w.emitted('update:stepIndex')).toBeUndefined()
+        expect(w.emitted('update:modelValue')).toBeUndefined()
+        expect(table(w).attributes('data-factor')).toBe('2')
     })
 
     // the sheet is a DialogShell sheet: its close button is the shell's, after previous and next in the header

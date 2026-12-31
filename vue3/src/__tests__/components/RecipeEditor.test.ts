@@ -46,14 +46,16 @@ import RecipeEditor from '@/components/model_editors/RecipeEditor.vue'
 import ModelEditorBase from '@/components/model_editors/ModelEditorBase.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 
 // the app's confirmation dialog, which answers with what the test sets
 const confirmOpen = vi.fn()
 const ConfirmStub = defineComponent({setup(_, {expose}) { expose({open: confirmOpen}); return () => h('div', {class: 'stub-confirm'}) }})
 
-function mountEditor(item: any, extraStubs: Record<string, any> = {}) {
+function mountEditor(item: any, extraStubs: Record<string, any> = {}, prefs?: (store: any) => void) {
     const pinia = createPinia()
     setActivePinia(pinia)
+    prefs?.(useUserPreferenceStore())
 
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     return mount(RecipeEditor, {
@@ -377,6 +379,138 @@ describe('RecipeEditor - a space at its recipe limit', () => {
         await flushPromises()
 
         expect(w.findAll('label.v-label').some(l => l.text() === 'Name')).toBe(offered)
+        w.unmount()
+    })
+})
+
+describe('RecipeEditor - a new recipe', () => {
+    beforeEach(() => {
+        resetApiMock()
+    })
+
+    it('starts internal, with one step that shows its ingredients as the user likes and one empty ingredient in the default unit', async () => {
+        const cup = {id: 3, name: 'cup'}
+        const w = mountEditor(null, {}, store => {
+            store.userSettings = {showStepIngredients: false}
+            store.defaultUnitObj = cup
+        })
+        await flushPromises()
+
+        const recipe = (w.vm as any).editingObj
+        expect(recipe.internal).toBe(true)
+        expect(recipe.steps).toEqual([{ingredients: [{food: null, unit: cup, amount: 0}], time: 0, showIngredientsTable: false}])
+        w.unmount()
+    })
+})
+
+describe('RecipeEditor - working on the steps', () => {
+    beforeEach(() => {
+        resetApiMock()
+        ;(apiMock as any).apiFoodList = vi.fn().mockResolvedValue({results: []})
+    })
+
+    const StepStub = defineComponent({name: 'StepEditor', props: ['modelValue', 'stepIndex'], emits: ['delete', 'move'], setup: () => () => h('div')})
+    const DragStub = defineComponent({name: 'VueDraggable', props: ['modelValue', 'onSort'], setup: (_, {slots}) => () => h('div', slots.default?.())})
+    const ScalerStub = defineComponent({name: 'NumberScalerDialog', props: ['number'], emits: ['confirm'], setup: () => () => h('div')})
+    const AiStub = defineComponent({name: 'AiActionButton', emits: ['selected'], setup: () => () => h('div')})
+
+    const recipe = () => makeRecipe({
+        id: 5, name: 'Soup', servings: 4, steps: [
+            {id: 1, name: 'a', instruction: 'chop\nfry', order: 0, ingredients: [{id: 11, amount: 2}]},
+            {id: 2, name: 'b', instruction: 'boil', order: 1, ingredients: [{id: 12, amount: 6}]},
+            {id: 3, name: 'c', instruction: 'serve', order: 2, ingredients: []},
+        ] as any,
+    })
+
+    async function onSteps() {
+        const w = mountEditor(recipe(), {StepEditor: StepStub, VueDraggable: DragStub, NumberScalerDialog: ScalerStub, AiActionButton: AiStub,
+            VDialog: {props: ['modelValue'], template: '<div><slot /></div>'}})
+        await flushPromises()
+        ;(w.vm as any).tab = 'steps'
+        await flushPromises()
+        const steps = () => (w.vm as any).editingObj.steps as any[]
+        const button = (icon: string) => w.findAll('button').find(b => b.find(icon).exists())!
+        return {w, steps, button}
+    }
+
+    it('numbers the steps by their place after they are sorted', async () => {
+        const {w, steps} = await onSteps()
+        const list = steps()
+        list.unshift(list.pop())
+
+        w.findComponent(DragStub).props('onSort')()
+
+        expect(steps().map(s => [s.id, s.order])).toEqual([[3, 0], [1, 1], [2, 2]])
+        w.unmount()
+    })
+
+    it('deletes the step that asks to be deleted', async () => {
+        const {w, steps} = await onSteps()
+
+        w.findAllComponents(StepStub)[1].vm.$emit('delete')
+        await flushPromises()
+
+        expect(steps().map(s => s.id)).toEqual([1, 3])
+        w.unmount()
+    })
+
+    it('merges all steps into one, with every instruction and ingredient', async () => {
+        const {w, steps, button} = await onSteps()
+
+        await button('.fa-minimize').trigger('click')
+
+        expect(steps()).toHaveLength(1)
+        expect(steps()[0].instruction).toBe('chop\nfry\nboil\nserve')
+        expect(steps()[0].ingredients.map((i: any) => i.id)).toEqual([11, 12])
+        w.unmount()
+    })
+
+    it('splits all steps at their line breaks', async () => {
+        const {w, steps, button} = await onSteps()
+
+        await button('.fa-maximize').trigger('click')
+
+        expect(steps().map(s => s.instruction)).toEqual(['chop', 'fry', 'boil', 'serve'])
+        w.unmount()
+    })
+
+    it('scales every amount from the servings the recipe had to those asked for', async () => {
+        const {w, steps} = await onSteps()
+        ;(w.vm as any).tab = 'recipe'
+        await flushPromises()
+
+        w.findComponent(ScalerStub).vm.$emit('confirm', 6)
+
+        expect(steps().map(s => s.ingredients.map((i: any) => i.amount))).toEqual([[3], [9], []])
+        expect((w.vm as any).editingObj.servings).toBe(6)
+        w.unmount()
+    })
+
+    it('sends the recipe to the chosen AI provider to sort and takes what comes back', async () => {
+        const sorted = {...recipe(), steps: [{id: 9, name: 'sorted', ingredients: []}]}
+        const sort = vi.fn().mockResolvedValue(sorted)
+        ;(apiMock as any).apiAiStepSortCreate = sort
+        const {w, steps} = await onSteps()
+
+        w.findComponent(AiStub).vm.$emit('selected', 7)
+        await flushPromises()
+
+        expect(sort).toHaveBeenCalledWith({recipe: expect.objectContaining({id: 5}), provider: 7})
+        expect(steps().map(s => s.id)).toEqual([9])
+        w.unmount()
+    })
+
+    it('reports an AI sort that failed and leaves the steps', async () => {
+        const failure = new Error('nope')
+        ;(apiMock as any).apiAiStepSortCreate = vi.fn().mockRejectedValue(failure)
+        const {w, steps} = await onSteps()
+        const addError = vi.spyOn(useMessageStore(), 'addError').mockImplementation(() => {})
+
+        w.findComponent(AiStub).vm.$emit('selected', 7)
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
+        expect(steps().map(s => s.id)).toEqual([1, 2, 3])
         w.unmount()
     })
 })

@@ -184,6 +184,8 @@ describe('Edge case props — minimal data', () => {
         await flushPromises()
         // an unchecked entry of amount 0: a line to check off, without any amount
         expect(w.find('.v-list-item').attributes('id')).toBe('id_sli_0_')
+        expect(w.findAll('.shopping-amount-row')).toHaveLength(0)
+        expect(w.find('[aria-label="Done"] .fa-check').exists()).toBe(true)
         expect(w.find('.shopping-qty-col').text()).toBe('')
         expect(w.find('.btn-success').exists()).toBe(true)
         expect(w.find('[data-test="add-pantry-chip"]').exists()).toBe(false)
@@ -232,12 +234,24 @@ describe('Edge case props — minimal data', () => {
         const w = edgeMount(PluralName, { singular: '', plural: '', amount: 0 })
         expect(w.text()).toBe('')
         expect(w.find('.step__plural-name').classes()).not.toContain('step__plural-name--changed')
+
+        // and with words to choose from: the scaled amount picks the plural, and says it changed
+        const scaled = edgeMount(PluralName, {singular: 'egg', plural: 'eggs', amount: 1, factor: 2})
+        expect(scaled.text()).toBe('eggs')
+        expect(scaled.find('.step__plural-name').classes()).toContain('step__plural-name--changed')
+        expect(edgeMount(PluralName, {singular: 'egg', plural: 'eggs', amount: 1}).text()).toBe('egg')
+        expect(edgeMount(PluralName, {singular: 'egg', plural: 'eggs', amount: 1, factor: 2, noAmount: true}).text()).toBe('egg')
     })
 
     it('ScalableNumber with zero', () => {
         const w = edgeMount(ScalableNumber, { number: 0, factor: 0 })
         expect(w.text()).toBe('0')
         expect(w.find('span').classes()).toContain('step__scalable-num_scaled_down')
+
+        const doubled = edgeMount(ScalableNumber, {number: 3, factor: 2})
+        expect(doubled.text()).toBe('6')
+        expect(doubled.find('span').classes()).toContain('step__scalable-num_scaled_up')
+        expect(edgeMount(ScalableNumber, {number: 3, factor: 1}).find('span').classes()).toContain('step__scalable-num_scaled_false')
     })
 
     it('Timer with zero seconds', () => {
@@ -290,5 +304,30 @@ describe('Edge case props — edge case data', () => {
         const w = edgeMount(KeywordsBar, { keywords: null })
         expect(w.find('div').exists()).toBe(false)
         expect(w.findAll('.v-chip')).toHaveLength(0)
+    })
+})
+
+describe('Timer beyond the edge', () => {
+    it('counts down, takes a minute more, and goes back to its time when stopped', async () => {
+        vi.useFakeTimers()
+        try {
+            const w = edgeMount(Timer, {seconds: 90})
+            const shown = () => w.find('.v-alert-title').text()
+            const press = async (icon: string) => w.findAll('button').find(b => b.find(icon).exists())!.trigger('click')
+
+            await vi.advanceTimersByTimeAsync(2000)
+            expect(shown()).toBe('00:01:28')
+            await press('.fa-plus')
+            expect(shown()).toBe('00:02:28')
+            await press('.fa-pause')
+            await vi.advanceTimersByTimeAsync(2000)
+            expect(shown()).toBe('00:02:28')
+            await press('.fa-stop')
+            expect(shown()).toBe('00:01:30')
+            expect(w.emitted('stop')).toHaveLength(1)
+            w.unmount()
+        } finally {
+            vi.useRealTimers()
+        }
     })
 })
