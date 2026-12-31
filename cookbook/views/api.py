@@ -2180,7 +2180,7 @@ class MealPlanViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
 
         to_date = self.request.query_params.get('to_date', timezone.now() + datetime.timedelta(days=360))
         if to_date is not None:
-            queryset = queryset.filter(to_date__date__lte=to_date)
+            queryset = queryset.filter(from_date__date__lte=to_date)
 
         meal_type = self.request.query_params.getlist('meal_type', [])
         if meal_type:
