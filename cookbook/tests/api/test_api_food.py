@@ -2302,3 +2302,13 @@ def test_patching_a_food_with_the_id_of_its_own_property_updates_it(u1_s1, space
     assert r.status_code == 200
     with scopes_disabled():
         assert Property.objects.get(id=own.id).property_amount == 8
+
+
+@pytest.mark.parametrize('field', ['properties_food_unit', 'preferred_unit', 'preferred_shopping_unit'])
+def test_a_food_created_with_a_unit_name_that_does_not_exist_yet_gets_that_unit(field, u1_s1, space_1):
+    r = u1_s1.post(reverse(LIST_URL), {'name': f'food with new {field}', field: {'name': 'zz brand new unit'}}, content_type='application/json')
+
+    assert r.status_code == 201
+    with scopes_disabled():
+        unit = Unit.objects.get(space=space_1, name='zz brand new unit')
+        assert getattr(Food.objects.get(id=json.loads(r.content)['id']), f'{field}_id') == unit.id
