@@ -124,6 +124,7 @@
 </template>
 
 <script setup lang="ts">
+import {useLatestRequest} from '@/composables/useLatestRequest'
 import {useTabScroll} from '@/composables/useTabScroll'
 import {providePageSpan} from '@/composables/usePageSpan'
 import TabStrip from "@/components/common/TabStrip.vue"
@@ -140,14 +141,12 @@ import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useI18n} from "vue-i18n";
 import {useRoute} from "vue-router";
 import {VDataTableUpdateOptions} from "@/vuetify.ts";
-import {DateTime} from "luxon";
 import InventoryEntryFormFields from "@/components/inputs/InventoryEntryFormFields.vue";
 import InventoryEntryConfirmStep from "@/components/inputs/InventoryEntryConfirmStep.vue";
 import InventoryEntryLogDialog from "@/components/dialogs/InventoryEntryLogDialog.vue";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import DialogActions from "@/components/dialogs/DialogActions.vue";
 import {useRouteQuery} from "@vueuse/router";
-import {toNumberArray} from "@/utils/utils.ts";
 import InventoryEntryLogTable from "@/components/tables/InventoryEntryLogTable.vue";
 import {useInventoryEntryForm} from "@/composables/useInventoryEntryForm.ts";
 
@@ -203,6 +202,7 @@ const {
 
 // table
 const tableLoading = ref(false)
+const startLoad = useLatestRequest()
 
 const items = ref([] as InventoryEntry[])
 const itemCount = ref(0)
@@ -218,10 +218,7 @@ const inventoryEntryId = useRouteQuery('inventoryEntryId')
 const logUpdateTrigger = ref(false)
 
 const tableHeaders = ref([
-    // {title: t('Code'), key: 'code'},
     {title: t('Food'), key: 'food'},
-    // {title: t('Expires'), key: 'expires',},
-    // {title: t('InventoryLocation'), key: 'inventoryLocation',},
     {title: 'Actions', key: 'action', align: 'end' as const},
 ])
 
@@ -308,13 +305,15 @@ function loadItems(options: VDataTableUpdateOptions) {
     parameters.page = page.value
     parameters.pageSize = pageSize.value
 
+    const isLatest = startLoad()
     api.apiInventoryEntryList(parameters).then((r: any) => {
+        if (!isLatest()) return
         items.value = r.results
         itemCount.value = r.count
     }).catch((err: any) => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        if (isLatest()) useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }).finally(() => {
-        tableLoading.value = false
+        if (isLatest()) tableLoading.value = false
     })
 }
 

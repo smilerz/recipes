@@ -54,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+import {useLatestRequest} from '@/composables/useLatestRequest'
 
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
@@ -72,17 +73,14 @@ import {useRouter} from "vue-router";
 import {usePageSize} from "@/composables/usePageSize";
 import StateBlock from "@/components/common/StateBlock.vue";
 import PageHeaderActions, {type PageMenuItem} from "@/components/common/PageHeaderActions.vue";
-import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {ApiApi, ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
-import type {RouteLocationRaw} from "vue-router";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore";
 import {useInventoryActions} from "@/composables/useInventoryActions";
 import {usePantryBatchActions} from "@/composables/usePantryBatchActions";
 import {lotDetail} from '@/utils/pantry_utils'
 import type {PantrySortKey} from "@/utils/pantry_utils";
 
-const {mobile} = useDisplay()
 const {t} = useI18n()
 const food = ref<Food | undefined>(undefined)
 const inventoryLocation = ref<InventoryLocation | undefined>(undefined)
@@ -104,15 +102,17 @@ function onFilterUpdate(value: {query: string, filters: Partial<ApiInventoryEntr
 }
 
 // The Food chosen in the drawer is also what "Add" quick-adds, so keep the full Food (shelf lives and all).
+const startFoodLoad = useLatestRequest()
 watch(() => filters.value.foodId, id => {
+    const isLatest = startFoodLoad()
     if (!id) {
         food.value = undefined
         return
     }
     new ApiApi().apiFoodRetrieve({id}).then(r => {
-        food.value = r
+        if (isLatest()) food.value = r
     }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        if (isLatest()) useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
 })
 

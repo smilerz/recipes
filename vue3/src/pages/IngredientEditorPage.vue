@@ -180,6 +180,7 @@
 </template>
 
 <script setup lang="ts">
+import {useLatestRequest} from '@/composables/useLatestRequest'
 import {ingredientToString} from "@/utils/model_utils";
 import {shoppingNote} from "@/utils/delete_summary";
 import {usePageSize} from "@/composables/usePageSize"
@@ -191,7 +192,7 @@ import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {ApiApi, ApiIngredientListRequest, Food, Ingredient, Unit} from "@/openapi";
-import {computed, onMounted, ref} from "vue";
+import {computed, onMounted, type Ref, ref} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
@@ -233,6 +234,7 @@ const filtersLoading = ref(true)
 
 const selectedFood = ref<null | Food>(null)
 const selectedUnit = ref<null | Unit>(null)
+const startLoad = useLatestRequest()
 
 const deleteConfirmDialog = ref(false)
 
@@ -349,9 +351,11 @@ function refreshPage() {
  * @param groupBy
  */
 function loadItems({page, itemsPerPage}: VDataTableUpdateOptions) {
+    const isLatest = startLoad()
     // never load unfiltered, only load if at least one filter is set
     if (!selectedFood.value && !selectedUnit.value) {
         items.value = []
+        ingredientsLoading.value = false
         return
     }
 
@@ -368,44 +372,26 @@ function loadItems({page, itemsPerPage}: VDataTableUpdateOptions) {
     }
 
     api.apiIngredientList(requestParameters).then(r => {
+        if (!isLatest()) return
         items.value = r.results.map(i => {
             return {...i, changed: false, loading: false}
         })
         tableItemCount.value = r.count
     }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        if (isLatest()) useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }).finally(() => {
-        ingredientsLoading.value = false
+        if (isLatest()) ingredientsLoading.value = false
     })
 }
 
 /**
- * delete the selected food
+ * delete the food or unit chosen in one of the two pickers, which is then no longer chosen
  */
-function deleteFood() {
-    let api = new ApiApi()
-    if (selectedFood.value) {
+function deleteSelected(selected: Ref<null | Food | Unit>, destroy: (id: number) => Promise<unknown>) {
+    if (selected.value) {
         filtersLoading.value = true
-        api.apiFoodDestroy({id: selectedFood.value.id!}).then(r => {
-            selectedFood.value = null
-            refreshPage()
-        }).catch(err => {
-            useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
-        }).finally(() => {
-            filtersLoading.value = false
-        })
-    }
-}
-
-/**
- * delete the selected unit
- */
-function deleteUnit() {
-    let api = new ApiApi()
-    if (selectedUnit.value) {
-        filtersLoading.value = true
-        api.apiUnitDestroy({id: selectedUnit.value.id!}).then(r => {
-            selectedUnit.value = null
+        destroy(selected.value.id!).then(() => {
+            selected.value = null
             refreshPage()
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
@@ -416,11 +402,11 @@ function deleteUnit() {
 }
 
 async function confirmDeleteFood() {
-    if (await askDelete(t('Food'), selectedFood.value?.name)) deleteFood()
+    if (await askDelete(t('Food'), selectedFood.value?.name)) deleteSelected(selectedFood, id => new ApiApi().apiFoodDestroy({id}))
 }
 
 async function confirmDeleteUnit() {
-    if (await askDelete(t('Unit'), selectedUnit.value?.name)) deleteUnit()
+    if (await askDelete(t('Unit'), selectedUnit.value?.name)) deleteSelected(selectedUnit, id => new ApiApi().apiUnitDestroy({id}))
 }
 
 async function confirmDeleteIngredient(ingredient: EditorIngredient) {
