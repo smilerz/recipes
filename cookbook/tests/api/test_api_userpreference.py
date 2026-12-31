@@ -283,3 +283,15 @@ def test_sections_that_do_not_follow_the_rules_are_refused_and_the_stored_ones_s
     assert list(errors) == ['start_page_sections']
     assert message in errors['start_page_sections'][0]
     assert json.loads(u1_s1.get(url).content)['start_page_sections'] == VALID_SECTIONS
+
+
+def test_a_search_preference_is_created_when_the_default_search_fields_are_missing(u1_s1):
+    from cookbook.models import SearchFields, SearchPreference
+    with scopes_disabled():
+        user = auth.get_user(u1_s1)
+        SearchPreference.objects.filter(user=user).delete()
+        SearchFields.objects.filter(name='Name').delete()
+
+        created = SearchPreference.objects.create(user=user)
+
+        assert SearchPreference.objects.filter(pk=created.pk).exists()
