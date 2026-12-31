@@ -499,6 +499,26 @@ describe('PantryPage — Food lives in the filter drawer', () => {
 
     const filterBar = (w: any) => w.findComponent({name: 'PantryFilterBar'})
 
+    // the food kept here is what Add books, so a late answer for the food chosen before must not replace it
+    it.each([[{foodId: 6}, {id: 6, name: 'Sugar'}], [{}, undefined]])('ignores a late answer for the food chosen before (%j)', async (filters, expected) => {
+        const answers: Array<(r: any) => void> = []
+        apiMock.apiFoodRetrieve.mockImplementation((() => new Promise(resolve => answers.push(resolve))) as any)
+        const w = mountPage()
+        await flushPromises()
+
+        filterBar(w).vm.$emit('update', {query: '', filters: {foodId: 5}})
+        await flushPromises()
+        filterBar(w).vm.$emit('update', {query: '', filters})
+        await flushPromises()
+        answers[1]?.({id: 6, name: 'Sugar'})
+        await flushPromises()
+        answers[0]({id: 5, name: 'Flour'})
+        await flushPromises()
+
+        expect((w.vm as any).food).toEqual(expected)
+        w.unmount()
+    })
+
     it('has no pickers of its own beside the filter bar', async () => {
         const w = mountPage()
         await flushPromises()

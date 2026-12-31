@@ -263,6 +263,48 @@ describe('BookViewPage loading all the recipes of a book', () => {
         apiMock.apiRecipeBookRetrieve.mockResolvedValue(makeRecipeBook({ id: 3, filter: { id: 7, name: 'f', search: '{}' } as any }))
     })
 
+    const listed = async (wrapper: Awaited<ReturnType<typeof mountBook>>) => {
+        await wrapper.get('.v-expansion-panel-title').trigger('click')
+        return wrapper.findAll('.v-expansion-panel-text .v-list-item').map(i => i.text())
+    }
+
+    // a long book is readable while the rest of it is still on the way
+    it('shows the first page of entries before the second has arrived', async () => {
+        apiMock.apiRecipeBookEntryList.mockImplementation(({ page }: any) => page === 1
+            ? Promise.resolve({ results: [entry(1)], count: 2, next: 'more' })
+            : new Promise(() => {}))
+
+        const wrapper = await mountBook()
+
+        expect(await listed(wrapper)).toEqual(['Recipe 1'])
+    })
+
+    it('keeps the entries already read when a later page fails, and does not go on to the filter', async () => {
+        apiMock.apiRecipeBookEntryList.mockImplementation(async ({ page }: any) => {
+            if (page === 1) return { results: [entry(1)], count: 2, next: 'more' }
+            throw new Error('page 2')
+        })
+
+        const wrapper = await mountBook()
+
+        expect(await listed(wrapper)).toEqual(['Recipe 1'])
+        expect(apiMock.apiRecipeList).not.toHaveBeenCalled()
+        expect(addError).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the entries and the first page of the filter when the second page of the filter fails', async () => {
+        apiMock.apiRecipeBookEntryList.mockResolvedValue({ results: [entry(1)], count: 1, next: null })
+        apiMock.apiRecipeList.mockImplementation(async ({ page }: any) => {
+            if (page === 1) return { results: [recipe(2)], count: 2, next: 'more' }
+            throw new Error('page 2')
+        })
+
+        const wrapper = await mountBook()
+
+        expect(await listed(wrapper)).toEqual(['Recipe 1', 'Recipe 2'])
+        expect(wrapper.get('[data-test="page-range"]').text()).toBe('1-1 / 2')
+    })
+
     it('lists both pages of entries and then both pages of the filter, a recipe that is in both once', async () => {
         apiMock.apiRecipeBookEntryList.mockImplementation(async ({ page }: any) => page === 1
             ? { results: [entry(1)], count: 2, next: 'more' }

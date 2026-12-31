@@ -287,6 +287,57 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
 
     afterEach(() => { urlParams.current = { food_id: '1' } })
 
+    // the two pickers can be changed faster than the list answers
+    it('keeps the newest answer when an older list request answers after it', async () => {
+        const wrapper = await mountFor({ food_id: '1' })
+        const answers: Array<(r: any) => void> = []
+        apiMock.apiIngredientList.mockImplementation(() => new Promise(resolve => answers.push(resolve)))
+        const vm = wrapper.vm as any
+
+        vm.loadItems({ page: 1, itemsPerPage: 50 })
+        vm.loadItems({ page: 1, itemsPerPage: 50 })
+        answers[1]({ results: [makeIngredient({ id: 8 })], count: 1 })
+        await flushPromises()
+        answers[0]({ results: [makeIngredient({ id: 7 })], count: 9 })
+        await flushPromises()
+
+        expect(vm.items.map((i: any) => i.id)).toEqual([8])
+        expect(vm.tableItemCount).toBe(1)
+    })
+
+    it('does not fill the table again when the filters are cleared before the list answers', async () => {
+        const wrapper = await mountFor({ food_id: '1' })
+        let answer: (r: any) => void = () => {}
+        apiMock.apiIngredientList.mockImplementation(() => new Promise(resolve => answer = resolve))
+        const vm = wrapper.vm as any
+
+        vm.loadItems({ page: 1, itemsPerPage: 50 })
+        vm.selectedFood = null
+        vm.loadItems({ page: 1, itemsPerPage: 50 })
+        answer({ results: [makeIngredient({ id: 7 })], count: 1 })
+        await flushPromises()
+
+        expect(vm.items).toEqual([])
+        expect(vm.ingredientsLoading).toBe(false)
+    })
+
+    it.each([
+        ['Food', { food_id: '1' }, 'apiFoodDestroy', 'confirmDeleteFood', 'selectedFood'],
+        ['Unit', { unit_id: '4' }, 'apiUnitDestroy', 'confirmDeleteUnit', 'selectedUnit'],
+    ])('reports a %s that cannot be deleted and keeps it chosen', async (_name, params, destroy, confirm, selected) => {
+        const failure = new Error('in use')
+        ;(apiMock as any)[destroy] = vi.fn().mockRejectedValue(failure)
+        open.mockResolvedValueOnce(true)
+        const wrapper = await mountFor(params as any)
+
+        await (wrapper.vm as any)[confirm]()
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.DELETE_ERROR, failure)
+        expect((wrapper.vm as any)[selected]).not.toBeNull()
+        expect((wrapper.vm as any).filtersLoading).toBe(false)
+    })
+
     // no settings panel here: the table's bar has the size (50 until chosen), and a new size shows the first page of it
     it('has the page size in the table\'s paging bar', async () => {
         apiMock.apiIngredientList.mockResolvedValue({ results: [], count: 120 })

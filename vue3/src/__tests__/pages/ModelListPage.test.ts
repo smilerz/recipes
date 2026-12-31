@@ -165,6 +165,21 @@ describe('ModelListPage', () => {
         expect((wrapper.vm as any).items.map((i: any) => i.name)).toEqual(['newer'])
     })
 
+    it('keeps loading, and does not go back to page 1, when a replaced search fails late', async () => {
+        const answers: Array<{resolve: (r: any) => void, reject: (e: any) => void}> = []
+        const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })
+        await flushPromises()
+        mockList.mockClear().mockImplementation(() => new Promise((resolve, reject) => answers.push({resolve, reject})))
+
+        ;(wrapper.vm as any).loadItems({page: 2, itemsPerPage: 25})
+        ;(wrapper.vm as any).loadItems({page: 2, itemsPerPage: 25})
+        answers[0].reject({response: {status: 404}})
+        await flushPromises()
+
+        expect((wrapper.vm as any).loading).toBe(true)
+        expect(mockList).toHaveBeenCalledTimes(2)
+    })
+
     // The route string is whatever the URL says (/list/food as well as /list/Food); the model it resolves to is what decides
     // which batch dialog is rendered. A lowercase URL used to leave Batch Edit silently doing nothing.
     it.each(['Food', 'food', 'FOOD'])('renders the Batch Edit Food dialog for the route /list/%s', async (route) => {

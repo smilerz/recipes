@@ -646,6 +646,29 @@ describe('InventoryBookingPage', () => {
 })
 
 describe('InventoryBookingPage opened from a link', () => {
+    it('keeps the newest stock list when an older request answers after it', async () => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 0} as any)
+        const w = mountPage()
+        await flushPromises()
+        const answers: Array<(r: any) => void> = []
+        apiMock.apiInventoryEntryList.mockImplementation((() => new Promise(resolve => answers.push(resolve))) as any)
+        const vm = w.vm as any
+
+        vm.loadItems({page: 1, itemsPerPage: 10})
+        vm.loadItems({page: 1, itemsPerPage: 10})
+        // the table asks again itself once it has the new page size, so "newest" is read after it has
+        await flushPromises()
+        answers.at(-1)!({results: [], count: 2})
+        await flushPromises()
+        answers[0]({results: [], count: 9})
+        await flushPromises()
+
+        expect(vm.itemCount).toBe(2)
+        w.unmount()
+    })
+
     beforeEach(() => {
         localStorage.clear()
         setActivePinia(createPinia())

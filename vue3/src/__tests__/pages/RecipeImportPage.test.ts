@@ -803,6 +803,93 @@ describe('RecipeImportPage URL list import', () => {
         expect(vm.urlListImportedRecipes.map((r: any) => r.name).sort()).toEqual([urls[0], urls[2]])
         w.unmount()
     })
+
+    it('imports in the order listed, past blank lines and a trailing newline', async () => {
+        const {w, vm} = await importList(`${urls[0]}\n\n${urls[1]}\n   \n${urls[2]}\n`)
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(requested()).toEqual(urls)
+        expect(vm.urlListImportInput).toBe(urls.join('\n'))
+        expect(addPreparedMessageMock.mock.calls).toEqual([[PreparedMessage.CREATE_SUCCESS]])
+        w.unmount()
+    })
+
+    it('keeps the rest in the order listed when an address cannot be read', async () => {
+        fromSourceMock.mockImplementation(({recipeFromSource: {url}}) => url === urls[1]
+            ? Promise.reject({response: {status: 500}})
+            : Promise.resolve({recipe: {sourceUrl: url}}))
+        const {w, vm} = await importList(urls.join('\n'))
+        await vi.advanceTimersByTimeAsync(2000)
+
+        expect(vm.urlListImportInput).toBe(`${urls[1]}\n${urls[2]}`)
+        w.unmount()
+    })
+
+    it('names the address and goes back to the list when the server cannot be reached', async () => {
+        fromSourceMock.mockRejectedValue(new TypeError('network'))
+        const {w, vm} = await importList(urls[0])
+
+        expect(vm.stepper).toBe('url_list_input')
+        expect(addMessageMock.mock.calls).toEqual([[MessageType.WARNING, 'ErrorUrlListImport', 8000, urls[0]]])
+        w.unmount()
+    })
+
+    it('does not start a second import over one still running', async () => {
+        const {w, vm} = await importList(urls.join('\n'))
+
+        vm.doListImport()
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(requested()).toEqual(urls)
+        expect(vm.urlListImportedRecipes).toHaveLength(3)
+        w.unmount()
+    })
+
+    it('stays busy until the last address is done', async () => {
+        const {w, vm} = await importList(urls.join('\n'))
+        await vi.advanceTimersByTimeAsync(500)
+
+        expect(vm.loading).toBe(true)
+
+        await vi.advanceTimersByTimeAsync(5000)
+        expect(vm.loading).toBe(false)
+        w.unmount()
+    })
+
+    // a share link of this server is saved by the request itself, which then answers with the id and no recipe
+    it('goes on past an address that answers with a saved recipe', async () => {
+        fromSourceMock.mockImplementation(({recipeFromSource: {url}}) => url === urls[0]
+            ? Promise.resolve({recipeId: 5})
+            : Promise.resolve({recipe: {sourceUrl: url}}))
+        const {w} = await importList(urls.join('\n'))
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(requested()).toEqual(urls)
+        expect(apiRecipeCreateMock).toHaveBeenCalledTimes(2)
+        expect(addPreparedMessageMock.mock.calls).toEqual([[PreparedMessage.CREATE_SUCCESS]])
+        w.unmount()
+    })
+
+    it('stops at an address that gives neither a recipe nor an id', async () => {
+        fromSourceMock.mockResolvedValue({error: true})
+        const {w, vm} = await importList(urls.join('\n'))
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(vm.stepper).toBe('url_list_input')
+        expect(vm.loading).toBe(false)
+        w.unmount()
+    })
+
+    it('says which recipe could not be created, and claims no success when none was', async () => {
+        const failure = new Error('invalid')
+        apiRecipeCreateMock.mockRejectedValue(failure)
+        const {w} = await importList(urls[0])
+        await vi.advanceTimersByTimeAsync(2000)
+
+        expect(addErrorMock).toHaveBeenCalledWith(ErrorMessageType.CREATE_ERROR, failure)
+        expect(addPreparedMessageMock).not.toHaveBeenCalled()
+        w.unmount()
+    })
 })
 
 describe('RecipeImportPage URL import, as a user does it', () => {
