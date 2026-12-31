@@ -1310,3 +1310,30 @@ def test_list_shows_a_lot_without_a_food(u1_s1, space_1):
 
     assert r.status_code == 200
     assert lot.id in get_result_ids(r)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('url_name, query', [
+    ('api:inventoryentry-list', 'inventory_location_id=abc'),
+    ('api:inventoryentry-list', 'food_ids=abc'),
+    ('api:inventorylog-list', 'entry_id=abc'),
+    ('api:inventorylog-list', 'food_id=abc'),
+    ('api:recipebookentry-list', 'recipe=abc'),
+    ('api:recipebookentry-list', 'book=abc'),
+    ('api:mealplan-list', 'meal_type=abc'),
+    ('api:mealplan-list', 'recipe=abc'),
+    ('api:step-list', 'recipe=abc'),
+    ('api:unitconversion-list', 'food_id=abc'),
+    ('api:shoppinglistrecipe-list', 'mealplan=abc'),
+    ('api:shoppinglistentry-list', 'mealplan=abc'),
+    ('api:cooklog-list', 'recipe=abc'),
+    ('api:recipeimage-list', 'recipe=abc'),
+    ('api:food-list', 'limit=-1'),
+])
+def test_a_query_value_that_is_no_number_never_gives_a_500(url_name, query, u1_s1, space_1):
+    _household_with_location(u1_s1, space_1)
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.get(f'{reverse(url_name)}?{query}')
+
+    assert r.status_code < 500
