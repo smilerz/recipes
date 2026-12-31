@@ -41,6 +41,11 @@ import {ErrorMessageType} from '@/stores/MessageStore'
 
 const t = (k: string) => k
 const SAVED_LOCATION = {id: 5, name: 'Fridge', household: {id: 1, name: 'Home'}}
+/** an entry already in the inventory */
+const lot = (subLocation = '') => ({
+    id: 7, food: {id: 1, name: 'Flour'}, unit: {id: 1, name: 'g'}, amount: 2,
+    inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false}, expires: new Date('2027-01-01'), subLocation,
+})
 
 describe('useInventoryEntryForm', () => {
     beforeEach(() => {
@@ -132,10 +137,7 @@ describe('useInventoryEntryForm', () => {
     })
 
     it('editInventory() sends only the changed fields, never a full PUT', async () => {
-        const entry = {
-            id: 7, food: {id: 1, name: 'Flour'}, unit: {id: 1, name: 'g'}, amount: 2,
-            inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false}, expires: new Date('2027-01-01'), subLocation: '',
-        }
+        const entry = lot()
         const onEdited = vi.fn()
         const form = useInventoryEntryForm(t, {onEdited})
         form.inventoryEntry.value = entry as any
@@ -154,10 +156,7 @@ describe('useInventoryEntryForm', () => {
     })
 
     describe('editing the expiry date', () => {
-        const entry = () => ({
-            id: 7, food: {id: 1, name: 'Flour'}, unit: {id: 1, name: 'g'}, amount: 2,
-            inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false}, expires: new Date('2027-01-01'), subLocation: '',
-        })
+        const entry = () => lot()
 
         it('loads the entry\'s own expiry as the same calendar day', () => {
             const form = useInventoryEntryForm(t, {})
@@ -218,10 +217,7 @@ describe('useInventoryEntryForm', () => {
     })
 
     it('editInventory() calls onNoChange and makes no API call when nothing changed', async () => {
-        const entry = {
-            id: 7, food: {id: 1, name: 'Flour'}, unit: {id: 1, name: 'g'}, amount: 2,
-            inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false}, expires: new Date('2027-01-01'), subLocation: '',
-        }
+        const entry = lot()
         const onNoChange = vi.fn()
         const form = useInventoryEntryForm(t, {onNoChange})
         form.inventoryEntry.value = entry as any
@@ -243,10 +239,7 @@ describe('useInventoryEntryForm', () => {
         await addForm.addInventory()
         expect(onSettled).toHaveBeenCalledTimes(1)
 
-        const entry = {
-            id: 7, food: {id: 1, name: 'Flour'}, unit: {id: 1, name: 'g'}, amount: 2,
-            inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false}, expires: new Date('2027-01-01'), subLocation: '',
-        }
+        const entry = lot()
         const editForm = useInventoryEntryForm(t, {onSettled})
         editForm.inventoryEntry.value = entry as any
         editForm.inventoryEntrySelected()
@@ -260,10 +253,7 @@ describe('useInventoryEntryForm', () => {
     })
 
     it('inventoryEntrySelected() pre-populates location/subLocation with the entry\'s own current values', () => {
-        const entry = {
-            id: 7, food: {id: 1, name: 'Flour'}, unit: {id: 1, name: 'g'}, amount: 2,
-            inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false}, expires: new Date('2027-01-01'), subLocation: 'Top Shelf',
-        }
+        const entry = lot('Top Shelf')
         const form = useInventoryEntryForm(t)
         form.inventoryEntry.value = entry as any
         form.inventoryEntrySelected()
@@ -305,17 +295,6 @@ describe('useInventoryEntryForm', () => {
 
     // Post-Add confirm/copy step, extracted from PantryBookingDialog.vue (previously duplicated
     // separately, in a 3-preset-button shape, in InventoryBookingPage.vue).
-    it('addInventory() sets bookingConfirmEntry to the created entry', async () => {
-        const created = {id: 9, food: {id: 1, name: 'Rice'}, amount: 2}
-        apiMock.apiInventoryEntryCreate.mockResolvedValue(created)
-        const form = useInventoryEntryForm(t)
-
-        expect(form.bookingConfirmEntry.value).toBeNull()
-        await form.addInventory()
-
-        expect(form.bookingConfirmEntry.value).toEqual(created)
-    })
-
     it('copyOptions lists every copyable field', () => {
         const form = useInventoryEntryForm(t)
         const values = form.copyOptions.map((o: any) => o.value)
@@ -325,7 +304,7 @@ describe('useInventoryEntryForm', () => {
 
     it('selectedCopyOptions defaults to every field selected', () => {
         const form = useInventoryEntryForm(t)
-        expect(form.selectedCopyOptions.value).toEqual(['food', 'inventoryLocation', 'amount', 'unit', 'expires', 'subLocation'])
+        expect(form.selectedCopyOptions.value).toEqual(form.copyOptions.map((o: any) => o.value))
 
         // and with that selection every field of the last entry is copied
         const last = {
@@ -351,6 +330,7 @@ describe('useInventoryEntryForm', () => {
         const onCopied = vi.fn()
         const form = useInventoryEntryForm(t, {onCopied})
         await form.addInventory()
+        expect(form.bookingConfirmEntry.value).toEqual(created)
 
         form.selectedCopyOptions.value = ['food', 'amount']
         form.copyConfirmEntry()
@@ -367,11 +347,35 @@ describe('useInventoryEntryForm', () => {
     it('copyConfirmEntry() does nothing when bookingConfirmEntry is not set', () => {
         const form = useInventoryEntryForm(t)
         form.food.value = {id: 1, name: 'Rice'} as any
+        expect(form.bookingConfirmEntry.value).toBeNull()
 
         form.copyConfirmEntry()
 
         // resetForm() still runs (it's unconditional), only the copy step is skipped
         expect(form.food.value).toBeNull()
+    })
+
+    it('announces the new expiry when the server changed it along with another field', async () => {
+        const form = useInventoryEntryForm(t)
+        form.inventoryEntry.value = lot() as any
+        form.inventoryEntrySelected()
+        form.inventoryLocation.value = {id: 3, name: 'Freezer', isFreezer: true} as any
+        apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue({...lot(), expires: new Date('2027-07-01')})
+
+        await form.editInventory()
+
+        expect(addMessageMock.mock.calls.map(c => c[1])).toEqual([{title: 'Expires', text: 'OpenedExpiryUpdated'}])
+    })
+
+    it.each([['amount', 3], ['unit', {id: 2, name: 'kg'}]])('knows the stock changed once the %s differs from the entry\'s', (field, value) => {
+        const form = useInventoryEntryForm(t)
+        form.inventoryEntry.value = lot() as any
+        form.inventoryEntrySelected()
+        expect(form.amountChanged.value).toBe(false)
+
+        ;(form as any)[field].value = value
+
+        expect(form.amountChanged.value).toBe(true)
     })
 
     describe('loadCommonUnits()', () => {
@@ -406,16 +410,11 @@ describe('useInventoryEntryForm', () => {
     })
 
     describe('editInventory() of the unit and the place', () => {
-        const lot = () => ({
-            id: 7, food: {id: 1, name: 'Flour'}, unit: {id: 1, name: 'g'}, amount: 2,
-            inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false}, expires: new Date('2027-01-01'), subLocation: 'Top',
-        })
-
         function selected(options = {}) {
             const form = useInventoryEntryForm(t, options)
-            form.inventoryEntry.value = lot() as any
+            form.inventoryEntry.value = lot('Top') as any
             form.inventoryEntrySelected()
-            apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue(lot())
+            apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue(lot('Top'))
             return form
         }
         const sent = () => apiMock.apiInventoryEntryPartialUpdate.mock.calls.map(c => c[0].patchedInventoryEntry)

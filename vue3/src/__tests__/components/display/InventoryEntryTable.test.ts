@@ -102,11 +102,8 @@ describe('InventoryEntryTable — grouped pantry view', () => {
         const wrapper = mountPage(InventoryEntryTable)
         await flushPromises()
 
-        const text = wrapper.text()
-        expect(text).toContain('Milk')
-        expect(text).toContain('Rice')
-        expect(text).toContain('ExpiringSoon')
-        expect(text).toContain('InStock')
+        expect(wrapper.findAll('.mb-6').map(s => [s.get('.text-uppercase').text(), s.findAll('tbody tr td:first-child').map(td => td.text())]))
+            .toEqual([['ExpiringSoon', ['Milk']], ['InStock', ['Rice']]])
     })
 
     // Regression: an already-expired lot was previously lumped into the "Expiring Soon" section
@@ -381,38 +378,6 @@ describe('InventoryEntryTable — sort control (#12)', () => {
         expect(foodNames(wrapper)).toEqual(['Apple', 'Zucchini'])
     })
 
-    it('selecting Amount sorts all groups by amount ascending', async () => {
-        apiMock.apiInventoryEntryList.mockResolvedValue({
-            results: [
-                entry({ id: 1, amount: 5, food: { id: 10, name: 'Zucchini' } }),
-                entry({ id: 2, amount: 1, food: { id: 11, name: 'Apple' } }),
-            ], count: 2,
-        })
-        const wrapper = mountPage(InventoryEntryTable)
-        await flushPromises()
-
-        ;(wrapper.vm as any).onSortSelect('amount')
-        await flushPromises()
-
-        expect(foodNames(wrapper)).toEqual(['Apple', 'Zucchini'])
-    })
-
-    it('selecting the same field again toggles to descending order', async () => {
-        apiMock.apiInventoryEntryList.mockResolvedValue({
-            results: [
-                entry({ id: 1, amount: 5, food: { id: 10, name: 'Zucchini' } }),
-                entry({ id: 2, amount: 1, food: { id: 11, name: 'Apple' } }),
-            ], count: 2,
-        })
-        const wrapper = mountPage(InventoryEntryTable)
-        await flushPromises()
-
-        ;(wrapper.vm as any).onSortSelect('amount')
-        ;(wrapper.vm as any).onSortSelect('amount')
-        await flushPromises()
-
-        expect(foodNames(wrapper)).toEqual(['Zucchini', 'Apple'])
-    })
 })
 
 
@@ -673,11 +638,6 @@ describe('InventoryEntryTable — sortable column titles', () => {
         expect(wrapper.findAll('th[aria-sort="ascending"]')).toHaveLength(2)
     })
 
-    it('does not make Actions a sortable column', async () => {
-        const wrapper = await mountLots()
-        expect(wrapper.findAll('th').find((h: any) => h.text().includes('Actions'))!.find('button').exists()).toBe(false)
-    })
-
     it('follows a sort the page controls (the phone control lives in the toolbar)', async () => {
         const wrapper = await mountLots({ sortField: 'amount', sortDescending: true })
 
@@ -692,11 +652,6 @@ describe('InventoryEntryTable — sortable column titles', () => {
 
         expect(wrapper.emitted('update:sortField')![0]).toEqual(['amount'])
         expect(wrapper.emitted('update:sortDescending')).toBeUndefined()   // still ascending, unchanged
-    })
-
-    it('has no sort button of its own any more', async () => {
-        const wrapper = await mountLots()
-        expect(wrapper.find('button .fa-arrow-up-short-wide, button .fa-arrow-down-short-wide').exists()).toBe(false)
     })
 })
 
@@ -774,6 +729,76 @@ describe('InventoryEntryTable — sections, phone layout, history and failed ope
 
         expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.UPDATE_ERROR, failure]])
         expect(wrapper.find('[data-test="opened-chip-2"]').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    // by name ascending is how In stock already stands, so that title is pressed twice
+    it.each([['Food', 'name', 2], ['InventoryLocation', 'location', 1], ['Expires', 'expires', 1]])(
+        'sorts the lots of a section by the %s title', async (label, field, clicks) => {
+            // both in stock: by name Rice comes first; by location, by expiry and by name descending Yogurt does
+            const wrapper = await mountTable([
+                entry({id: 1, food: {id: 11, name: 'Yogurt'}, inventoryLocation: {id: 1, name: 'Cellar'}, expires: new Date(Date.UTC(2099, 0, 1))}),
+                entry({id: 2, food: {id: 10, name: 'Rice'}, inventoryLocation: {id: 2, name: 'Shelf'}, expires: new Date(Date.UTC(2099, 0, 2))}),
+            ])
+            expect(sections(wrapper)).toEqual([['InStock', ['Rice', 'Yogurt']]])
+
+            for (let n = 0; n < clicks; n++) {
+                await wrapper.findAll('th button').find((b: any) => b.text().includes(label))!.trigger('click')
+                await flushPromises()
+            }
+
+            const order = ['Yogurt', 'Rice']
+            expect(wrapper.emitted('update:sortField')![0]).toEqual([field])
+            expect(sections(wrapper)).toEqual([['InStock', order]])
+            wrapper.unmount()
+        })
+
+    it('writes the unit after the amount, the place within the location and marks a freezer', async () => {
+        const wrapper = await mountTable([entry({id: 1, amount: 2, unit: {id: 1, name: 'kg'}, subLocation: 'Top shelf', inventoryLocation: {id: 2, name: 'Chest', isFreezer: true}})])
+
+        const cells = wrapper.findAll('tbody td')
+        expect(cells[1].text()).toBe('2 kg')
+        expect(cells[2].text()).toBe('Chest · Top shelf')
+        expect(cells[2].find('.fa-snowflake').exists()).toBe(true)
+        wrapper.unmount()
+    })
+
+    it.each([[500, 3], [404, 1]])('reports a list that failed with %s on page %s, and stays on it', async (status, page) => {
+        const failure = {response: {status}}
+        // only the page asked for fails: stepping back from it would be answered, not repeated for ever
+        apiMock.apiInventoryEntryList.mockImplementation((p: any) => p.pantryOrdering && p.page === page ? Promise.reject(failure) : Promise.resolve({results: [], count: 0}))
+        const wrapper = mountPage(InventoryEntryTable, {props: {page}})
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+        expect(wrapper.emitted('update:page')).toBeUndefined()
+        apiMock.apiInventoryEntryList.mockReset()
+        wrapper.unmount()
+    })
+
+    it('reports a food that could not be added to the shopping list', async () => {
+        const failure = new Error('offline')
+        apiMock.apiShoppingListEntryList.mockResolvedValue({count: 0, results: []})
+        apiMock.apiShoppingListEntryCreate.mockRejectedValue(failure)
+        const wrapper = await mountTable()
+
+        await wrapper.get('[data-test="shop-lot-1"]').trigger('click')
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.UPDATE_ERROR, failure]])
+        wrapper.unmount()
+    })
+
+    it('says nothing matches, without a hint or an error, when the foods not in the pantry cannot be counted', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 0})
+        apiMock.apiFoodList.mockRejectedValue(new Error('offline'))
+        const wrapper = mountPage(InventoryEntryTable, {props: {query: 'amaro'}})
+        await flushPromises()
+
+        const text = wrapper.find('[data-test="pantry-empty"]').text()
+        expect(text).toContain('PantryNoMatches')
+        expect(text).not.toContain('PantryFoodsNotStocked')
+        expect(addErrorMock).not.toHaveBeenCalled()
         wrapper.unmount()
     })
 

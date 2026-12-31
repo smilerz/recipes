@@ -103,8 +103,10 @@ describe('ModelMergeDialog', () => {
         const wrapper = mountDialog(sources)
         await openDialog(wrapper)
 
-        const rows = [...document.body.querySelectorAll('.v-list-item')].map(row => row.textContent?.trim())
-        expect(rows).toEqual(['Butter', 'Margarine', '', '?'])
+        const rows = [...document.body.querySelectorAll('.v-list-item')]
+        // the rows that can be ticked are the sources, and nothing else can; the last row is the target, still unknown
+        expect(rows.filter(row => row.querySelector('input[type="checkbox"]')).map(row => row.textContent?.trim())).toEqual(['Butter', 'Margarine'])
+        expect(rows.at(-1)!.textContent?.trim()).toBe('?')
         expect([...document.body.querySelectorAll('.v-list-item input[type="checkbox"]')].map(box => [box.getAttribute('aria-label')?.trim(), (box as HTMLInputElement).checked]))
             .toEqual([['Butter', true], ['Margarine', true]])
 

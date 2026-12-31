@@ -86,33 +86,6 @@ describe('InventoryQuickAddDialog manage-mode add', () => {
         wrapper.unmount()
     })
 
-    it('ICM-ADD-02: posts a non-blank food.name', async () => {
-        apiMock.apiInventoryEntryList.mockResolvedValue({results: []})
-        apiMock.apiInventoryEntryCreate.mockResolvedValue({id: 99})
-        const wrapper = mountDialog()
-
-        // openManage returns a promise that only resolves when the dialog
-        // closes — do NOT await it, just let its internal entry-list load run.
-        void (wrapper.vm as any).openManage({
-            title: 'Pantry: celery',
-            foodId: 42,
-            foodName: 'celery',
-            locations: [{value: 2, label: 'Bar Cart', household: {id: 1, name: 'Default'}}],
-            defaultLocationId: 2,
-            amount: 4,
-            unit: null,
-        })
-        await flushPromises()
-
-        clickAdd()
-        await flushPromises()
-
-        expect(apiMock.apiInventoryEntryCreate).toHaveBeenCalledTimes(1)
-        const payload = apiMock.apiInventoryEntryCreate.mock.calls[0][0].inventoryEntry
-        expect(payload.food.name).toBe('celery')
-        wrapper.unmount()
-    })
-
     it('ICM-ADD-03: surfaces a FETCH_ERROR when the existing-entries load fails', async () => {
         const err = new Error('boom')
         apiMock.apiInventoryEntryList.mockRejectedValue(err)
@@ -469,7 +442,9 @@ describe('InventoryQuickAddDialog fills the form from what it is opened with', (
             await flushPromises()
 
             const sent = apiMock.apiInventoryEntryCreate.mock.calls[0][0].inventoryEntry
-            expect([sent.inventoryLocation.id, sent.amount, sent.unit, sent.food.id]).toEqual([expected.locationId, expected.amount, expected.unit, options.foodId])
+            expect([sent.inventoryLocation.id, sent.amount, sent.unit]).toEqual([expected.locationId, expected.amount, expected.unit])
+            // the server refuses a food without its name
+            expect(sent.food).toEqual({id: options.foodId, name: options.foodName})
             expect(sent.expires?.toISOString().slice(0, 10) ?? null).toBe(expires || null)
             w.unmount()
         })

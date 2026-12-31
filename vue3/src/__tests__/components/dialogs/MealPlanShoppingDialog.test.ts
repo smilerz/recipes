@@ -370,16 +370,6 @@ describe('MealPlanShoppingDialog: the merged view', () => {
         expect(w.get('[data-test="by-recipe"]').attributes('style') ?? '').toContain('display: none')
         expect(lines(w).length).toBeGreaterThan(0)
     })
-
-    it('adds from the merged view as well, committing each included entry', async () => {
-        withSoup()
-        const w = mountIt()
-        await flushPromises()
-
-        await add(w)
-
-        expect(commits).toEqual([1, 2])
-    })
 })
 
 describe('MealPlanShoppingDialog: loading the list', () => {

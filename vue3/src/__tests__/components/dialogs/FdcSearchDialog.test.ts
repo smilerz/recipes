@@ -77,12 +77,25 @@ describe('FdcSearchDialog', () => {
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
     })
 
-    it('closes from the header close button', async () => {
+    // a search box holds nothing to lose
+    it('closes from the header close button without asking, also after something was typed', async () => {
         const wrapper = mountDialog()
+        await wrapper.find('input').setValue('tomato')
 
         await wrapper.find('.v-card button').trigger('click')
+        await flushPromises()
 
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
+    })
+
+    it('sends an empty query as it is', async () => {
+        apiMock.apiFdcSearchRetrieve.mockResolvedValue({foods: []})
+        const wrapper = mountDialog()
+
+        await wrapper.find('.v-input__append button').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiFdcSearchRetrieve.mock.calls.map((c: any[]) => c[0].query)).toEqual([''])
     })
 
     it('reports a failed search and lists nothing', async () => {
