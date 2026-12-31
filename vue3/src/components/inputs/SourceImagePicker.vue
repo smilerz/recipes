@@ -4,7 +4,7 @@
             <v-card :variant="isSelected(img) ? 'outlined' : 'flat'"
                     :color="isSelected(img) ? 'primary' : undefined"
                     role="button" tabindex="0" :aria-pressed="isSelected(img)" :aria-label="label(img, i)"
-                    @click="toggle(img)" @keydown.enter.prevent="toggle(img)" @keydown.space.prevent="toggle(img)"
+                    @click="toggle(img)" @keydown.enter.prevent="toggle(img)" @keydown.space.prevent="$event.repeat || toggle(img)"
                     style="cursor: pointer; position: relative;">
                 <v-img max-height="10vh" cover aspect-ratio="1" :src="img"></v-img>
                 <v-chip v-if="isSelected(img)" size="x-small" color="primary" variant="flat"

@@ -157,7 +157,7 @@ function loadEntitySection(requestParameters: ApiRecipeListRequest, isCurrent: (
             }
             queryParams.value = {[config.param]: r.id!}
             doRecipeRequest(requestParameters, isCurrent)
-        }).catch(() => { if (isCurrent()) loading.value = false })
+        }).catch((err) => failLoad(err, isCurrent))
     } else if (props.mode === 'keyword') {
         api.apiKeywordList({random: "true", limit: "1"}).then((r) => {
             if (r.count > 0) {
@@ -250,7 +250,7 @@ requestParameters.random = 'true' as any
                     requestParameters.filter = props.filterId
                     queryParams.value = {}
                     doRecipeRequest(requestParameters, isCurrent)
-                }).catch(() => { if (isCurrent()) loading.value = false })
+                }).catch((err) => failLoad(err, isCurrent))
             } else {
                 console.debug(`[StartPage] saved_search section has no filterId, skipping`)
                 loading.value = false
@@ -303,7 +303,7 @@ function loadBooksSection(isCurrent: () => boolean) {
             }
             recipes.value = merged.slice(0, 16)
         }).catch((err) => failLoad(err, isCurrent)).finally(() => { if (isCurrent()) loading.value = false })
-    }).catch(() => { if (isCurrent()) loading.value = false })
+    }).catch((err) => failLoad(err, isCurrent))
 }
 
 /**
