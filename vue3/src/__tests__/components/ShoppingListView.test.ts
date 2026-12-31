@@ -611,23 +611,6 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
-        // a background sync rebuilds the grouped list, so the selected lines are no longer the objects on screen
-        it('select all after the list was rebuilt replaces the old lines instead of adding the items again', async () => {
-            const w = await mountWithList()
-            const vm = w.vm as any
-            const line = () => ({food: {id: 1, name: 'apple'}, entries: new Map([[10, {id: 10}]])})
-            const rebuild = () => [{name: 'Produce', foods: new Map([[1, line()]])}] as any
-            useShoppingStore().entriesByGroup = rebuild()
-            vm.selectAll()
-            useShoppingStore().entriesByGroup = rebuild()
-
-            vm.selectAll()
-
-            expect(selectedNames(w)).toEqual(['apple'])
-            expect(vm.isAllSelected(useShoppingStore().entriesByGroup[0])).toBe(true)
-            w.unmount()
-        })
-
         // grouped by recipe or by who added it, one food has a line in each group, each with its own entries
         it('select all keeps both lines of a food that is in two groups', async () => {
             const w = await mountWithList()

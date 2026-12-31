@@ -60,6 +60,14 @@ describe('Timer countdown follows the clock', () => {
         expect(shown(w)).toBe('00:00:00')
     })
 
+    it('names the time it ran out, not the time the screen came back', async () => {
+        vi.setSystemTime(new Date(2026, 0, 15, 10, 0, 0))
+        const w = mountTimer()
+        sleep(3600000)
+        await pass(1000)
+        expect(w.get('.v-alert__content').text()).toMatch(/FinishedAt 10:10\sAM/)
+    })
+
     it('does not count while paused, and goes on from where it was', async () => {
         const w = mountTimer()
         await pass(1500)
