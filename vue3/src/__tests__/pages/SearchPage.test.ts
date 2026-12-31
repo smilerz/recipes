@@ -1244,3 +1244,74 @@ describe('SearchPage remembers the sort with the filters', () => {
         wrapper.unmount()
     })
 })
+
+describe('SearchPage table results and paging', () => {
+    const results = [{id: 31, name: 'Soup', keywords: []}, {id: 47, name: 'Bread', keywords: []}]
+
+    beforeEach(() => {
+        window.sessionStorage.clear()
+        vi.useRealTimers()
+        resetApiMock()
+        window.scrollTo = vi.fn() as any
+        apiMock.apiRecipeList = vi.fn().mockResolvedValue({results, count: 60, next: null, previous: null})
+        apiMock.apiCustomFilterList = vi.fn().mockResolvedValue({results: [], count: 0, next: null, previous: null})
+    })
+
+    const row = (wrapper: any, name: string) => wrapper.findAll('tbody tr').find((tr: any) => tr.text().includes(name))!
+
+    it('opens the recipe of the table row that is clicked', async () => {
+        const {wrapper, router} = await mountSearchPage({}, 'table')
+        const push = vi.spyOn(router, 'push')
+
+        await row(wrapper, 'Bread').trigger('click')
+
+        expect(push.mock.calls).toEqual([[{name: 'RecipeViewPage', params: {id: 47}}]])
+        wrapper.unmount()
+    })
+
+    it('gives the table rows checkboxes only in select mode', async () => {
+        const {wrapper} = await mountSearchPage({}, 'table')
+        expect(wrapper.findAll('tbody input[type="checkbox"]')).toHaveLength(0)
+
+        ;(wrapper.vm as any).selectMode = true
+        await flushPromises()
+
+        expect(wrapper.findAll('tbody input[type="checkbox"]')).toHaveLength(2)
+        wrapper.unmount()
+    })
+
+    it('aborts the request of the page before when another page is asked for', async () => {
+        apiMock.apiRecipeList = vi.fn().mockReturnValue(new Promise(() => {}))
+        const {wrapper} = await mountSearchPage()
+        const signalOf = (call: number) => (apiMock.apiRecipeList as any).mock.calls[call][1].signal as AbortSignal
+        expect(signalOf(0).aborted).toBe(false)
+
+        wrapper.findComponent({name: 'PaginationBar'}).vm.$emit('update:page', 2)
+        await flushPromises()
+
+        expect((apiMock.apiRecipeList as any).mock.calls).toHaveLength(2)
+        expect(signalOf(0).aborted).toBe(true)
+        expect(signalOf(1).aborted).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('shows the progress bar while the next page is loading, and takes it away when it has come', async () => {
+        const {wrapper} = await mountSearchPage()
+        const progress = () => wrapper.find('.v-container > .v-progress-linear')
+        expect(progress().exists()).toBe(false)
+        let answer!: (r: unknown) => void
+        apiMock.apiRecipeList = vi.fn().mockReturnValue(new Promise(resolve => answer = resolve))
+
+        wrapper.findComponent({name: 'PaginationBar'}).vm.$emit('update:page', 2)
+        await flushPromises()
+
+        expect((apiMock.apiRecipeList as any).mock.calls[0][0].page).toBe(2)
+        expect(progress().exists()).toBe(true)
+
+        answer({results, count: 60})
+        await flushPromises()
+
+        expect(progress().exists()).toBe(false)
+        wrapper.unmount()
+    })
+})

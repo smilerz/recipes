@@ -14,7 +14,9 @@ import {createI18n} from 'vue-i18n'
 import * as components from 'vuetify/components'
 import {createRouter, createMemoryHistory} from 'vue-router'
 
-const {createRecipeImageFromUrlMock, apiRecipeCreateMock, doAiImportMock, addErrorMock, accessTokenListMock, accessTokenRotateMock, doAppImportMock, fromSourceMock} = vi.hoisted(() => ({
+const {createRecipeImageFromUrlMock, apiRecipeCreateMock, doAiImportMock, addErrorMock, accessTokenListMock, accessTokenRotateMock, doAppImportMock, fromSourceMock, addMessageMock, addPreparedMessageMock} = vi.hoisted(() => ({
+    addMessageMock: vi.fn(),
+    addPreparedMessageMock: vi.fn(),
     doAppImportMock: vi.fn(),
     fromSourceMock: vi.fn(),
     accessTokenListMock: vi.fn(() => Promise.resolve([] as any[])),
@@ -39,7 +41,7 @@ vi.mock('@/composables/useFileApi', () => ({
 // real store must be mocked out rather than lazily constructed mid-test.
 vi.mock('@/stores/MessageStore', async (imp) => ({
     ...(await imp<any>()),
-    useMessageStore: () => ({addError: addErrorMock, addMessage: vi.fn(), addPreparedMessage: vi.fn()}),
+    useMessageStore: () => ({addError: addErrorMock, addMessage: addMessageMock, addPreparedMessage: addPreparedMessageMock}),
 }))
 vi.mock('@/openapi', async (imp) => ({
     ...(await imp<any>()),
@@ -55,6 +57,7 @@ vi.mock('@/openapi', async (imp) => ({
 
 import RecipeImportPage from '@/pages/RecipeImportPage.vue'
 import StepIngredientSorterDialog from '@/components/dialogs/StepIngredientSorterDialog.vue'
+import {ErrorMessageType, MessageType, PreparedMessage} from '@/stores/MessageStore'
 
 function mountPage() {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
@@ -89,6 +92,17 @@ describe('RecipeImportPage head', () => {
         const wrapper = mountPageFull()
         expect(wrapper.get('[data-test="page-title"]').text()).toBe('Import')
         expect(wrapper.find('[data-test="page-back"]').exists()).toBe(true)
+    })
+
+    it('goes back in the browser history when Back is pressed', async () => {
+        const go = vi.spyOn(window.history, 'go').mockImplementation(() => {})
+        const wrapper = mountPageFull()
+
+        await wrapper.get('[data-test="page-back"]').trigger('click')
+
+        expect(go.mock.calls).toEqual([[-1]])
+        go.mockRestore()
+        wrapper.unmount()
     })
 })
 
@@ -150,6 +164,7 @@ describe('RecipeImportPage bookmarklet step', () => {
 
         expect(steps).toHaveLength(3)
         for (const step of steps) expect(step.text()).not.toMatch(/^\d+\./)
+        expect(steps.map(step => step.text().match(/BookmarkletHelp\d/)?.[0])).toEqual(['BookmarkletHelp1', 'BookmarkletHelp2', 'BookmarkletHelp3'])
         wrapper.unmount()
     })
 
@@ -158,6 +173,8 @@ describe('RecipeImportPage bookmarklet step', () => {
         const steps = wrapper.findAll('ol > li')
 
         expect(steps[0].find('.v-btn').exists()).toBe(true)
+        expect(steps[0].get('.v-btn').text()).toBe('ImportIntoTandoor')
+        expect(steps[0].get('.v-btn').attributes('href')).toMatch(/^javascript:\(function\(\)\{/)
         expect(steps[1].find('.v-btn').exists()).toBe(false)
         expect(steps[2].find('.v-btn').exists()).toBe(false)
         wrapper.unmount()
@@ -372,10 +389,11 @@ describe('RecipeImportPage ingredient sorter dialog', () => {
 
     it('is rendered once an import has been loaded', async () => {
         const {wrapper} = mountPage()
-        ;(wrapper.vm as any).importResponse = {recipe: {keywords: [], steps: []}}
+        ;(wrapper.vm as any).importResponse = {recipe: {name: 'Loaded soup', keywords: [], steps: []}}
         await flushPromises()
 
         expect(wrapper.findComponent(StepIngredientSorterDialog).exists()).toBe(true)
+        expect(wrapper.findComponent(StepIngredientSorterDialog).props('recipe')).toEqual({name: 'Loaded soup', keywords: [], steps: []})
     })
 })
 
@@ -439,6 +457,27 @@ describe('RecipeImportPage footer', () => {
         expect(footer(w).findAll('button, a').map((b: any) => b.text())).toEqual(labels)
         expect(w.find('.v-stepper-actions').exists()).toBe(false)
     })
+
+    it.each([
+        ['type', 'Next', 'url'],
+        ['url', 'Back', 'type'],
+        ['image_chooser', 'Back', 'url'],
+        ['image_chooser', 'Next', 'keywords_chooser'],
+        ['app', 'Back', 'type'],
+        ['app', 'Next', 'file'],
+        ['url_list_input', 'Back', 'type'],
+        ['url_list_import', 'Back', 'url_list_input'],
+    ])('goes from the "%s" step with %s to "%s"', async (step, label, target) => {
+        setActivePinia(createPinia())
+        const w = mountPageFull()
+        ;(w.vm as any).importResponse = {recipe: {name: 'Soup', keywords: [], steps: []}}
+        await goTo(w, step)
+
+        await footer(w).findAll('button').find((b: any) => b.text() === label)!.trigger('click')
+
+        expect((w.vm as any).stepper).toBe(target)
+        w.unmount()
+    })
 })
 
 describe('RecipeImportPage repeated actions', () => {
@@ -493,6 +532,7 @@ describe('RecipeImportPage rejected app import', () => {
     })
 
     it('keeps the chosen files and stays on the file step', async () => {
+        addErrorMock.mockClear()
         const {wrapper} = mountPage()
         const file = new File(['x'], 'recipes.zip')
         ;(wrapper.vm as any).appImportFiles = [file]
@@ -504,6 +544,7 @@ describe('RecipeImportPage rejected app import', () => {
         expect((wrapper.vm as any).appImportFiles).toHaveLength(1)
         expect((wrapper.vm as any).stepper).toBe('file')
         expect(addErrorMock).toHaveBeenCalled()
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.CREATE_ERROR, 'The import was not accepted']])
     })
 })
 
@@ -525,5 +566,239 @@ describe('RecipeImportPage shared text, edge cases', () => {
         await flushPromises()
 
         expect(fromSourceMock).toHaveBeenCalledWith({recipeFromSource: {url}})
+    })
+})
+
+describe('RecipeImportPage AI import with a provider', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        doAiImportMock.mockReset()
+        addErrorMock.mockReset()
+    })
+
+    const file = new File(['x'], 'soup.pdf')
+
+    // both a file and a text are there: the chosen mode says which one is sent
+    function start(mode: 'file' | 'text') {
+        const {wrapper} = mountPage()
+        const vm = wrapper.vm as any
+        vm.importType = 'ai'
+        vm.stepper = 'url'
+        vm.selectedAiProvider = {id: 9, name: 'Model'}
+        vm.aiMode = mode
+        vm.image = file
+        vm.sourceImportText = 'two eggs'
+        vm.loadRecipeFromAiImport()
+        return vm
+    }
+
+    it('sends the chosen file to the chosen provider and shows loading until the answer', async () => {
+        let answer!: (r: unknown) => void
+        doAiImportMock.mockReturnValue(new Promise(resolve => answer = resolve))
+
+        const vm = start('file')
+
+        expect(doAiImportMock.mock.calls).toEqual([[9, file]])
+        expect(vm.loading).toBe(true)
+
+        answer({recipe: {name: 'Soup', keywords: [], steps: []}, images: ['http://example.com/1.jpg']})
+        await flushPromises()
+
+        expect(vm.loading).toBe(false)
+        expect(vm.importResponse.recipe.name).toBe('Soup')
+        expect(vm.stepper).toBe('image_chooser')
+    })
+
+    it('sends the text in text mode and skips the image step when there are no images', async () => {
+        doAiImportMock.mockResolvedValue({recipe: {name: 'Eggs', keywords: [], steps: []}, images: []})
+
+        const vm = start('text')
+        await flushPromises()
+
+        expect(doAiImportMock.mock.calls).toEqual([[9, null, 'two eggs']])
+        expect(vm.stepper).toBe('keywords_chooser')
+    })
+
+    it('stays on the import step, no longer loading, when the answer is an error', async () => {
+        doAiImportMock.mockResolvedValue({error: true, msg: 'The provider refused the file'})
+
+        const vm = start('file')
+        await flushPromises()
+
+        expect(vm.loading).toBe(false)
+        expect(vm.stepper).toBe('url')
+        expect(vm.importResponse).toEqual({error: true, msg: 'The provider refused the file'})
+    })
+
+    it('reports a rejected request as a fetch error and stays on the import step', async () => {
+        const failure = new Error('network')
+        doAiImportMock.mockRejectedValue(failure)
+
+        const vm = start('file')
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+        expect(vm.stepper).toBe('url')
+    })
+})
+
+describe('RecipeImportPage create from the confirm step', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        apiRecipeCreateMock.mockReset()
+        addErrorMock.mockReset()
+    })
+
+    async function openConfirm(keywords: unknown[] = []) {
+        const w = mountPageFull()
+        ;(w.vm as any).importResponse = {recipe: {name: 'Soup', keywords, steps: []}}
+        ;(w.vm as any).stepper = 'confirm'
+        await flushPromises()
+        const importButton = () => w.findAll('.chrome-bar--bottom button').find(b => b.text() === 'Import')!
+        return {w, importButton}
+    }
+
+    it('creates the recipe without the unticked keywords', async () => {
+        apiRecipeCreateMock.mockReturnValue(new Promise(() => {}))
+        const {w, importButton} = await openConfirm([
+            {name: 'soup', label: 'soup', importKeyword: true},
+            {name: 'winter', label: 'winter', importKeyword: false},
+            {name: 'quick', label: 'quick', importKeyword: true},
+        ])
+
+        await importButton().trigger('click')
+
+        expect(apiRecipeCreateMock.mock.calls[0][0].recipe.keywords.map((k: any) => k.name)).toEqual(['soup', 'quick'])
+        w.unmount()
+    })
+
+    it('creates the recipe once when the Import button is pressed twice while it is being created', async () => {
+        apiRecipeCreateMock.mockReturnValue(new Promise(() => {}))
+        const {w, importButton} = await openConfirm()
+
+        await importButton().trigger('click')
+        await importButton().trigger('click')
+
+        expect(apiRecipeCreateMock).toHaveBeenCalledTimes(1)
+        w.unmount()
+    })
+
+    it('reports a failed create and lets Import be pressed again', async () => {
+        const failure = new Error('invalid')
+        apiRecipeCreateMock.mockRejectedValueOnce(failure).mockReturnValue(new Promise(() => {}))
+        const {w, importButton} = await openConfirm()
+
+        await importButton().trigger('click')
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.CREATE_ERROR, failure]])
+
+        await importButton().trigger('click')
+
+        expect(apiRecipeCreateMock).toHaveBeenCalledTimes(2)
+        w.unmount()
+    })
+})
+
+// the order the addresses are taken in is not asserted anywhere here
+describe('RecipeImportPage URL list import', () => {
+    const urls = ['https://example.com/a', 'https://example.com/b', 'https://example.com/c']
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        addErrorMock.mockReset()
+        addMessageMock.mockReset()
+        addPreparedMessageMock.mockReset()
+        // each recipe is named after its address, so what was created shows where it came from
+        fromSourceMock.mockReset().mockImplementation(({recipeFromSource: {url}}) => Promise.resolve({recipe: {sourceUrl: url}}))
+        let id = 0
+        apiRecipeCreateMock.mockReset().mockImplementation(({recipe}) => Promise.resolve({id: ++id, name: recipe.sourceUrl, sourceUrl: recipe.sourceUrl}))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    async function importList(text: string) {
+        const w = mountPageFull()
+        const vm = w.vm as any
+        vm.importType = 'url-list'
+        await flushPromises()
+        const footerButton = (label: string) => w.findAll('.chrome-bar--bottom button').find(b => b.text() === label)!
+        await footerButton('Next').trigger('click')
+        await flushPromises()
+        await w.get('textarea').setValue(text)
+        const importButton = footerButton('Import')
+        // the pause between two addresses is what the fake clock controls
+        vi.useFakeTimers()
+        await importButton.trigger('click')
+        await vi.advanceTimersByTimeAsync(0)
+        return {w, vm}
+    }
+
+    const requested = () => fromSourceMock.mock.calls.map(c => c[0].recipeFromSource.url)
+
+    it('imports each listed address once, one every half second, and then reports success', async () => {
+        const {w, vm} = await importList(urls.join('\n'))
+
+        expect(vm.stepper).toBe('url_list_import')
+        expect(requested()).toHaveLength(1)
+        await vi.advanceTimersByTimeAsync(499)
+        expect(requested()).toHaveLength(1)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(requested()).toHaveLength(2)
+        expect(addPreparedMessageMock).not.toHaveBeenCalled()
+
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect([...requested()].sort()).toEqual(urls)
+        expect(apiRecipeCreateMock.mock.calls.map(c => c[0].recipe.sourceUrl).sort()).toEqual(urls)
+        for (const url of urls) expect(w.text()).toContain(url)
+        expect(addPreparedMessageMock.mock.calls).toEqual([[PreparedMessage.CREATE_SUCCESS]])
+        w.unmount()
+    })
+
+    it('never sends a blank line to the server', async () => {
+        const {w} = await importList(urls[0] + '\n   ')
+        await vi.advanceTimersByTimeAsync(2000)
+
+        expect(requested().filter(url => url.trim() === '')).toEqual([])
+        w.unmount()
+    })
+
+    it('stops at an address that cannot be read, names it, and keeps it and the ones not yet imported for a retry', async () => {
+        fromSourceMock.mockImplementation(({recipeFromSource: {url}}) => url === urls[1]
+            ? Promise.reject({response: {status: 500}})
+            : Promise.resolve({recipe: {sourceUrl: url}}))
+        const {w, vm} = await importList(urls.join('\n'))
+        await vi.advanceTimersByTimeAsync(2000)
+
+        const imported = apiRecipeCreateMock.mock.calls.map(c => c[0].recipe.sourceUrl)
+        expect(imported).not.toContain(urls[1])
+        expect(vm.stepper).toBe('url_list_input')
+        const kept = vm.urlListImportInput.split('\n')
+        expect(kept[0]).toBe(urls[1])
+        expect([...kept, ...imported].sort()).toEqual(urls)
+        expect(addMessageMock.mock.calls).toEqual([[MessageType.WARNING, 'ErrorUrlListImport', 8000, urls[1]]])
+        w.unmount()
+    })
+
+    it('shows the rate limit message when the server refuses for too many requests', async () => {
+        const refusal = {response: {status: 429}}
+        fromSourceMock.mockRejectedValue(refusal)
+        const {w} = await importList(urls[0])
+
+        expect(addPreparedMessageMock.mock.calls).toEqual([[PreparedMessage.RATE_LIMIT, refusal]])
+        expect(addMessageMock).not.toHaveBeenCalled()
+        w.unmount()
+    })
+
+    it('carries on with the other addresses when one recipe cannot be created', async () => {
+        apiRecipeCreateMock.mockImplementation(({recipe}) => recipe.sourceUrl === urls[1]
+            ? Promise.reject(new Error('invalid'))
+            : Promise.resolve({id: urls.indexOf(recipe.sourceUrl) + 1, name: recipe.sourceUrl}))
+        const {w, vm} = await importList(urls.join('\n'))
+        await vi.advanceTimersByTimeAsync(2000)
+
+        expect([...requested()].sort()).toEqual(urls)
+        expect(vm.urlListImportedRecipes.map((r: any) => r.name).sort()).toEqual([urls[0], urls[2]])
+        w.unmount()
     })
 })

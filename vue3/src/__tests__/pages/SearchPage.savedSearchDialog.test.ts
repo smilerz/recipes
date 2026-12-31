@@ -7,13 +7,10 @@ import {defineComponent} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
-import * as components from 'vuetify/components'
 import {createRouter, createMemoryHistory} from 'vue-router'
 import {h} from 'vue'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeUserPreference} from '@/__tests__/factories'
-import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
-import {mintSeed, SEED_TTL_MS} from '@/utils/randomSeed'
 
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<any>()),
@@ -39,7 +36,6 @@ vi.mock('@/stores/MessageStore', async (importOriginal) => {
 })
 
 import SearchPage from '@/pages/SearchPage.vue'
-import {setTestDisplay} from '@/__tests__/testDisplay'
 
 // shows its content only while open, like the real dialog (which teleports it)
 const DialogStub = defineComponent({
@@ -133,6 +129,7 @@ describe('SearchPage SavedSearch dialog', () => {
     beforeEach(() => {
         window.sessionStorage.clear()
         resetApiMock()
+        addErrorSpy.mockReset()
         apiMock.apiRecipeList = vi.fn().mockResolvedValue({results: [], count: 0, next: null, previous: null})
         apiMock.apiCustomFilterList = vi.fn().mockResolvedValue({results: [], count: 0, next: null, previous: null})
         apiMock.apiRecipeStatsRetrieve = vi.fn().mockResolvedValue({total: 0})
@@ -195,10 +192,13 @@ describe('SearchPage SavedSearch dialog', () => {
         await flushPromises()
 
         const buttons = savedSearchDialog(wrapper)!.findAll('.v-card-title .v-btn')
+        expect(buttons).toHaveLength(1)
         await buttons[buttons.length - 1].trigger('click')
 
         expect(savedSearchDialog(wrapper)).toBeUndefined()
         expect(apiMock.apiCustomFilterCreate).not.toHaveBeenCalled()
+        expect((wrapper.vm as any).dialog).toBe(false)
+        expect((wrapper.vm as any).selectedCustomFilter).toBeNull()
     })
 
     it('is a small dialog, not as wide as the page', async () => {
@@ -207,5 +207,37 @@ describe('SearchPage SavedSearch dialog', () => {
         await flushPromises()
 
         expect(Number.parseInt(savedSearchDialog(wrapper)!.attributes('data-max-width') ?? '9999')).toBeLessThanOrEqual(600)
+        expect(savedSearchDialog(wrapper)!.attributes('data-max-width')).toBe('500px')
+    })
+
+    it('starts with an empty name each time saving opens it', async () => {
+        const {wrapper} = await mountSearchPage({query: 'soup'})
+        const nameInput = () => savedSearchDialog(wrapper)!.find('input[type="text"]')
+        await (wrapper.vm as any).saveCustomFilter()
+        await flushPromises()
+        await nameInput().setValue('Left over')
+        ;(wrapper.vm as any).dialog = false
+        await flushPromises()
+
+        await (wrapper.vm as any).saveCustomFilter()
+        await flushPromises()
+
+        expect((nameInput().element as HTMLInputElement).value).toBe('')
+    })
+
+    it('reports a refused create and selects no saved search', async () => {
+        const failure = new Error('name taken')
+        apiMock.apiCustomFilterCreate = vi.fn().mockRejectedValue(failure)
+        const {wrapper} = await mountSearchPage({query: 'soup'})
+        ;(wrapper.vm as any).dialog = true
+        await flushPromises()
+
+        await savedSearchDialog(wrapper)!.find('input[type="text"]').setValue('Quick')
+        await savedSearchDialog(wrapper)!.findAll('button').find((b: any) => b.text() == 'Create')!.trigger('click')
+        await flushPromises()
+
+        expect(addErrorSpy.mock.calls.map(call => call[1])).toEqual([failure])
+        expect((wrapper.vm as any).selectedCustomFilter).toBeNull()
+        expect((wrapper.vm as any).loading).toBeFalsy()
     })
 })
