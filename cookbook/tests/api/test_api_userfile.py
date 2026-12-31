@@ -283,3 +283,9 @@ def test_download_gives_a_zip_of_a_file_of_the_own_space_and_nothing_for_another
     assert ok['Content-Disposition'] == 'attachment; filename="menu.zip"'
     assert ZipFile(io.BytesIO(ok.content)).read(ZipFile(io.BytesIO(ok.content)).namelist()[0]) == b'x'
     assert u1_s2.get(reverse('api_download_file', args=[mine.id])).status_code == 400
+
+
+def test_a_user_file_without_a_file_can_be_saved(u1_s1, space_1):
+    user_file = UserFile.objects.create(name='empty', created_by=auth.get_user(u1_s1), space=space_1)
+
+    assert UserFile.objects.filter(pk=user_file.pk).exists()
