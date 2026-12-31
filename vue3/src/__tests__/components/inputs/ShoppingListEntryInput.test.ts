@@ -360,7 +360,19 @@ describe('ShoppingListEntryInput the entry it adds', () => {
         expect(loading()).toBe(false)
     })
 
-    it('reports a failed parse, adds nothing, stops the spinner and keeps the text', async () => {
+    it('stops the spinner of the search field when parsing fails', async () => {
+        apiIngredientParserPostCreateMock.mockRejectedValue(new Error('parser down'))
+        const wrapper = mountInput(true)
+        const input = wrapper.find('input')
+        await input.setValue('3 cups flour')
+        await input.trigger('keydown', {key: 'Enter'})
+        await flushPromises()
+
+        expect(apiIngredientParserPostCreateMock).toHaveBeenCalledTimes(1)
+        expect(wrapper.findComponent({name: 'VAutocomplete'}).props('loading')).toBe(false)
+    })
+
+    it('reports a failed parse, adds nothing and keeps the text', async () => {
         const failure = new Error('parser down')
         apiIngredientParserPostCreateMock.mockRejectedValue(failure)
         const wrapper = await submit()

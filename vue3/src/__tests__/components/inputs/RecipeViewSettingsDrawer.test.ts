@@ -485,7 +485,7 @@ describe('Card Display panel + recipe-view gating', () => {
     })
 })
 
-describe('RecipeViewSettingsDrawer: every control writes its own setting', () => {
+describe('RecipeViewSettingsDrawer: layout and card switches, selects and truncate length write their own setting', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
         resetApiMock()

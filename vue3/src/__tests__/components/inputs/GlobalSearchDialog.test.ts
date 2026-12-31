@@ -229,7 +229,7 @@ describe('GlobalSearchDialog results and keyboard', () => {
         expect(names(wrapper)).toEqual(['Soup 1', 'Soup 2', 'Soup 3', 'soup'])
     })
 
-    it('reports a failed search on the server, but not one that was aborted', async () => {
+    it('reports a search that did not reach the server, but not one that was aborted', async () => {
         const failure = Object.assign(new Error('down'), {cause: new Error('offline')})
         apiMock.apiRecipeList.mockRejectedValue(failure)
         await openAndType('soup')
@@ -239,6 +239,13 @@ describe('GlobalSearchDialog results and keyboard', () => {
         mounted.forEach(w => w.unmount())
         mounted = []
         apiMock.apiRecipeList.mockRejectedValue(Object.assign(new Error('aborted'), {name: 'AbortError'}))
+        await openAndType('soup')
+        expect(addError).not.toHaveBeenCalled()
+
+        // the shape the API client gives an abort: its own error around the browser's
+        mounted.forEach(w => w.unmount())
+        mounted = []
+        apiMock.apiRecipeList.mockRejectedValue(Object.assign(new Error('fetch'), {name: 'FetchError', cause: {name: 'AbortError'}}))
         await openAndType('soup')
         expect(addError).not.toHaveBeenCalled()
     })

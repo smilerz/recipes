@@ -309,6 +309,16 @@ describe('IngredientContextMenu menu rows', () => {
         expect(w.emitted('update:foodStatus')).toEqual([[{shopping: 'False'}]])
     })
 
+    it('leaves the tick when the server says the food is still on the list after removing it', async () => {
+        checkShoppingStatus.mockResolvedValue(true)
+        const w = await open({shopping: 'True'})
+
+        await choose('Shopping')
+
+        expect(checkShoppingStatus.mock.calls).toEqual([[1]])
+        expect(ticked('Shopping')).toBe(true)
+    })
+
     it('keeps the tick and reports nothing when the removal is called off', async () => {
         removeFromShopping.mockResolvedValue(false)
         const w = await open({shopping: 'True'})

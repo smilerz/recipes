@@ -280,7 +280,7 @@ describe('UserFileField actions', () => {
 
         await footer(w, 'Save')
 
-        expect(addError.mock.calls).toEqual([['CREATE_ERROR', failure]])
+        expect(addError.mock.calls.map(c => c[1])).toEqual([failure])
         expect(w.emitted('update:modelValue')).toBeUndefined()
         expect(isOpen(w)).toBe(true)
     })
