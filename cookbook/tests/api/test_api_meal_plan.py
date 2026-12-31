@@ -1301,3 +1301,12 @@ def test_auto_plan_never_plans_more_than_14_days(end, plans, u1_s1, meal_type, r
     assert r.status_code == 200
     with scopes_disabled():
         assert MealPlan.objects.count() == plans
+
+
+def test_a_plan_that_starts_inside_the_window_and_ends_after_it_is_listed(u1_s1, space_1, recipe_1_s1, meal_type):
+    with scopes_disabled():
+        long_plan = MealPlan.objects.create(recipe=recipe_1_s1, space=space_1, meal_type=meal_type, from_date=timezone.now() + timedelta(days=1),
+                                            to_date=timezone.now() + timedelta(days=9), created_by=auth.get_user(u1_s1))
+
+    assert long_plan.id in _planned_ids(u1_s1, f'from_date={_day(0)}&to_date={_day(3)}')
+    assert long_plan.id not in _planned_ids(u1_s1, f'from_date={_day(-6)}&to_date={_day(0)}')
