@@ -21,10 +21,10 @@ vi.mock('vue-i18n', async (importOriginal) => ({
     useI18n: () => ({t: (key: string) => key}),
 }))
 
-const {addMessageMock} = vi.hoisted(() => ({addMessageMock: vi.fn()}))
+const {addMessageMock, addErrorMock} = vi.hoisted(() => ({addMessageMock: vi.fn(), addErrorMock: vi.fn()}))
 vi.mock('@/stores/MessageStore', async (imp) => ({
     ...(await imp<any>()),
-    useMessageStore: () => ({addError: vi.fn(), addPreparedMessage: vi.fn(), addMessage: addMessageMock}),
+    useMessageStore: () => ({addError: addErrorMock, addPreparedMessage: vi.fn(), addMessage: addMessageMock}),
 }))
 
 vi.mock('vue-router', () => ({
@@ -88,6 +88,7 @@ describe('PantryBookingDialog - edit mode Location tab (freeze/thaw recompute to
         await flushPromises()
 
         expect(addMessageMock).toHaveBeenCalled()
+        expect(addMessageMock.mock.calls).toEqual([['info', {title: 'Expires', text: 'OpenedExpiryUpdated'}, 4000]])
 
         w.unmount()
     })
@@ -225,6 +226,16 @@ describe('PantryBookingDialog - edit mode Amount tab (#9: direct amount/unit edi
     })
 })
 
+const selectedTab = () => document.body.querySelector('.v-tab--selected')?.textContent?.trim()
+const openTab = async (name: string) => {
+    ;([...document.body.querySelectorAll('.v-tab')].find(t => t.textContent!.trim() === name) as HTMLElement).click()
+    await flushPromises()
+}
+/** what the field with this label holds; undefined when it is not drawn */
+const inputValue = (label: string) => ([...document.body.querySelectorAll('.v-input')]
+    .find(i => i.querySelector('.v-label')?.textContent?.trim() === label)?.querySelector('input') as HTMLInputElement | undefined)?.value
+const stockLine = () => document.body.querySelector('[data-test="consume-lot-btn"]')!.previousElementSibling!.textContent!.replace(/\s+/g, ' ').trim()
+
 // #2: the point of consolidating into one Edit mode with tabs is that a single Save patches
 // whatever changed regardless of which tab it was touched on.
 describe('PantryBookingDialog - edit mode consolidation (#2)', () => {
@@ -245,6 +256,16 @@ describe('PantryBookingDialog - edit mode consolidation (#2)', () => {
         await flushPromises()
 
         expect((w.vm as any).editTab).toBe('amount')
+        const drawn = () => [selectedTab(), document.body.querySelector('[data-test="consume-lot-btn"]') !== null, inputValue('SubLocation')]
+        expect(drawn()).toEqual(['Amount', true, undefined])
+
+        // and again after the user had gone to another tab and closed it
+        await openTab('InventoryLocation')
+        expect(selectedTab()).toBe('InventoryLocation')
+        await w.setProps({modelValue: false})
+        await w.setProps({modelValue: true})
+        await flushPromises()
+        expect(drawn()).toEqual(['Amount', true, undefined])
 
         w.unmount()
     })
@@ -297,6 +318,15 @@ describe('PantryBookingDialog - edit mode consolidation (#2)', () => {
 
         expect((w.vm as any).amountChanged).toBe(true)
         expect((w.vm as any).entryOriginalAmount).toBe(2)
+        expect(stockLine()).toBe('InStock: 2 g → 5 g')
+
+        // the unit is tracked on its own: the amount back where it was, another unit
+        ;(w.vm as any).amount = 2
+        await flushPromises()
+        expect(stockLine()).toBe('InStock: 2 g')
+        ;(w.vm as any).unit = {id: 2, name: 'kg'}
+        await flushPromises()
+        expect(stockLine()).toBe('InStock: 2 g → 2 kg')
 
         w.unmount()
     })
@@ -317,6 +347,8 @@ describe('PantryBookingDialog - edit mode consolidation (#2)', () => {
 
         expect((w.vm as any).inventoryLocation).toEqual({id: 1, name: 'Pantry', isFreezer: false})
         expect((w.vm as any).subLocation).toBe('Top Shelf')
+        await openTab('InventoryLocation')
+        expect(inputValue('SubLocation')).toBe('Top Shelf')
 
         w.unmount()
     })
@@ -334,6 +366,9 @@ describe('PantryBookingDialog - edit mode consolidation (#2)', () => {
 
         // v-dialog content teleports to document.body, outside wrapper.element — query the document.
         expect(document.body.querySelector('.stub-help-alert')).toBeNull()
+        // the edit form is drawn, so the alert is left out of it rather than the whole form being absent
+        expect(document.body.querySelector('[data-test="consume-lot-btn"]')).not.toBeNull()
+        expect(inputValue('Code')).toBeUndefined()
 
         w.unmount()
     })
@@ -344,6 +379,8 @@ describe('PantryBookingDialog - edit mode consolidation (#2)', () => {
         await flushPromises()
 
         expect(document.body.querySelector('.stub-help-alert')).not.toBeNull()
+        expect(document.body.querySelectorAll('.stub-help-alert')).toHaveLength(1)
+        expect(inputValue('Code')).toBe('')
 
         w.unmount()
     })
@@ -542,6 +579,83 @@ describe('PantryBookingDialog - what the dialog does around the form', () => {
 
         expect(apiMock.apiInventoryEntryRetrieve.mock.calls).toEqual([[{id: 8}]])
         expect((w.vm as any).amount).toBe(9)
+        w.unmount()
+    })
+})
+
+describe('PantryBookingDialog - a save the server refuses, the unit alone, and the confirm buttons', () => {
+    const lot = {id: 7, food: {id: 1, name: 'Flour'}, unit: {id: 1, name: 'g'}, amount: 2, inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false}, expires: null, subLocation: ''}
+    const footerButton = (name: string) => [...document.body.querySelectorAll('.chrome-bar--bottom .v-btn')].find(b => b.textContent?.trim() === name) as HTMLElement
+    const press = async (name: string) => {
+        footerButton(name).click()
+        await flushPromises()
+    }
+
+    beforeEach(() => {
+        resetApiMock()
+        addErrorMock.mockClear()
+        document.body.innerHTML = ''
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: []})
+        apiMock.apiInventoryEntryRetrieve.mockResolvedValue(lot)
+    })
+
+    it('a refused Add is reported and leaves the form open for another try', async () => {
+        const failure = new Error('refused')
+        apiMock.apiInventoryEntryCreate.mockRejectedValue(failure)
+        const w = mountDialog(undefined as any, 'add')
+        await flushPromises()
+
+        await press('Save')
+
+        expect(addErrorMock.mock.calls).toEqual([['CREATE_ERROR', failure]])
+        expect(w.emitted('update:modelValue')).toBeUndefined()
+        expect([footerButton('Save') !== undefined, footerButton('Copy')]).toEqual([true, undefined])
+        await press('Save')
+        expect(apiMock.apiInventoryEntryCreate).toHaveBeenCalledTimes(2)
+        w.unmount()
+    })
+
+    it('a refused edit is reported and the dialog stays open with what was entered', async () => {
+        const failure = new Error('refused')
+        apiMock.apiInventoryEntryPartialUpdate.mockRejectedValue(failure)
+        const w = mountDialog(7)
+        await flushPromises()
+        ;(w.vm as any).amount = 5
+
+        await press('Save')
+
+        expect(addErrorMock.mock.calls).toEqual([['UPDATE_ERROR', failure]])
+        expect(w.emitted('update:modelValue')).toBeUndefined()
+        expect((w.vm as any).amount).toBe(5)
+        w.unmount()
+    })
+
+    it('a change of unit alone is saved as the unit alone', async () => {
+        apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue(lot)
+        const w = mountDialog(7)
+        await flushPromises()
+        ;(w.vm as any).unit = {id: 2, name: 'kg'}
+
+        await press('Save')
+
+        expect(apiMock.apiInventoryEntryPartialUpdate.mock.calls).toEqual([[{id: 7, patchedInventoryEntry: {unit: {id: 2, name: 'kg'}}}]])
+        w.unmount()
+    })
+
+    it('after an Add, Copy goes back to the booking form with the sub location that was added, and Close closes', async () => {
+        apiMock.apiInventoryEntryCreate.mockResolvedValue({...lot, code: 'A1', subLocation: 'Top Shelf'})
+        const w = mountDialog(undefined as any, 'add')
+        await flushPromises()
+
+        await press('Save')
+        await press('Copy')
+
+        expect([inputValue('SubLocation'), footerButton('Save') !== undefined]).toEqual(['Top Shelf', true])
+        expect(w.emitted('update:modelValue')).toBeUndefined()
+
+        await press('Save')
+        await press('Close')
+        expect(w.emitted('update:modelValue')).toEqual([[false]])
         w.unmount()
     })
 })

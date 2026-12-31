@@ -100,6 +100,7 @@ describe('AutoPlanDialog', () => {
         expect(addError).toHaveBeenCalledWith(ErrorMessageType.CREATE_ERROR, failure)
         expect(wrapper.emitted('update:modelValue')).toBeUndefined()
         expect(refreshLastUpdatedPeriod).not.toHaveBeenCalled()
+        expect(button(wrapper, 'Create').classes()).not.toContain('v-btn--loading')
     })
 
     it('shows Create as busy while planning, and Cancel closes without planning', async () => {

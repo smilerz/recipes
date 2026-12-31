@@ -34,6 +34,18 @@ const exported = (wrapper: ReturnType<typeof mountDialog>) => (wrapper.find('tex
 const modeButtons = (wrapper: ReturnType<typeof mountDialog>) => wrapper.findAll('.v-btn-toggle button')
 const footerButton = (wrapper: ReturnType<typeof mountDialog>, text: string) => wrapper.findAll('button').find(b => b.text() === text)!
 
+// the copy test replaces these; what was there before is put back after every test
+const originals: [object, string, PropertyDescriptor | undefined][] = [
+    [navigator, 'clipboard', Object.getOwnPropertyDescriptor(navigator, 'clipboard')],
+    [document, 'execCommand', Object.getOwnPropertyDescriptor(document, 'execCommand')],
+]
+function restoreGlobals() {
+    for (const [target, name, descriptor] of originals) {
+        if (descriptor) Object.defineProperty(target, name, descriptor)
+        else Reflect.deleteProperty(target, name)
+    }
+}
+
 describe('ShoppingExportDialog', () => {
     beforeEach(() => {
         entriesByGroup.length = 0
@@ -43,7 +55,10 @@ describe('ShoppingExportDialog', () => {
             group('UNDEFINED', entry(3, 'Candle')),
         )
     })
-    afterEach(() => vi.restoreAllMocks())
+    afterEach(() => {
+        vi.restoreAllMocks()
+        restoreGlobals()
+    })
 
     it('lists visible entries per category as a markdown list, skipping checked-off ones', () => {
         const wrapper = mountDialog()
@@ -72,7 +87,7 @@ describe('ShoppingExportDialog', () => {
     it('copies the exported text to the clipboard', async () => {
         const copied: string[] = []
         // the Clipboard API is refused here, so the copy falls back to selecting a temporary textarea
-        Object.defineProperty(navigator, 'clipboard', {value: {write: vi.fn().mockRejectedValue(new Error('denied'))}, configurable: true})
+        Object.defineProperty(navigator, 'clipboard', {value: {write: vi.fn().mockRejectedValue(new Error('denied'))}, configurable: true, writable: true})
         document.execCommand = vi.fn((command: string) => { copied.push((document.querySelector('body > textarea') as HTMLTextAreaElement).value); return true })
         const wrapper = mountDialog()
 
@@ -102,5 +117,20 @@ describe('ShoppingExportDialog', () => {
         const wrapper = mountDialog()
 
         expect(exported(wrapper)).toMatch(/^Produce\n- 2 kg Carrot/)
+    })
+
+    it('leaves out a checked-off entry of a food that has another one still to buy', async () => {
+        entriesByGroup.length = 0
+        entriesByGroup.push({name: 'Dairy', foods: [{entries: [entry(1, 'Milk', 'l', {checked: true}), entry(2, 'Milk', 'cup')]}]})
+        const wrapper = mountDialog()
+
+        expect(exported(wrapper)).toBe('Dairy\n- 2 cup Milk')
+
+        await modeButtons(wrapper)[1].trigger('click')
+        expect(exported(wrapper)).toBe('|Amount|Unit|Food|\n|-|-|-|\n|Dairy|\n|2|cup|Milk|')
+
+        await modeButtons(wrapper)[2].trigger('click')
+        // the header line is left out: its spacing differs from the rows', which the audit records as a defect
+        expect(exported(wrapper).split('\n').slice(1)).toEqual(['Dairy;;', '2;cup;Milk'])
     })
 })

@@ -31,6 +31,7 @@ vi.mock('@/stores/MessageStore', async (imp) => ({...(await imp<any>()), useMess
 vi.mock('@/composables/useShoppingActions', () => ({useShoppingActions: () => ({addToShopping: addToShoppingMock, addToShoppingIfNotListed: addToShoppingMock})}))
 
 import UseUpDialog from '@/components/dialogs/UseUpDialog.vue'
+import PaginationBar from '@/components/common/PaginationBar.vue'
 import {createTestRouter} from '@/__tests__/testRouter'
 
 const GAL = {id: 7, name: 'gallon'}
@@ -46,7 +47,7 @@ function mountDialog() {
     const pinia = createPinia()
     pinia.use(prePopulate)
     setActivePinia(pinia)
-    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {CouldNotAddToShopping: 'could not add {foods}'}}, missingWarn: false, fallbackWarn: false})
     return mount(UseUpDialog, {
         attachTo: document.body,
         global: {
@@ -142,6 +143,8 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
         expect(apiMock.apiInventoryEntryDrawDownCreate).toHaveBeenCalledTimes(1)
         expect(wrapper.emitted('used')).toBeTruthy()
         expect(addMessageMock).toHaveBeenCalled()
+        expect(addMessageMock.mock.calls.map(c => [c[0], c[1]])).toEqual([['success', 'UsedUpN'], ['warning', 'could not add Milk']])
+        expect(addErrorMock).not.toHaveBeenCalled()
     })
 
     it('UU-03: save posts unit-scoped items and counts unit-dirty rows as changed', async () => {
@@ -245,6 +248,8 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
 
         expect((wrapper.vm as any).rows).toHaveLength(0)
         expect((wrapper.vm as any).scoped).toBe(true)
+        const state = wrapper.findComponent({name: 'StateBlock'})
+        expect([state.props('state'), state.props('message')]).toEqual(['empty', 'NoRecipePantryItems'])
     })
 
     it('UU-13: includes an on-hand substitute for a recipe food that is not itself on hand, labeled', async () => {
@@ -296,6 +301,18 @@ describe('UseUpDialog (food,unit) rows + consumed + DEC-8', () => {
         await flushPromises()
 
         expect((wrapper.findComponent({name: 'VAutocomplete'}).props('menuProps') as any).scrim).toBe(false)
+
+        // opened, the dropdown really lays no scrim over the page, and a choice in it changes the row
+        const picker = wrapper.findComponent({name: 'VAutocomplete'})
+        await picker.find('.v-field').trigger('mousedown')
+        await flushPromises()
+        const menu = [...document.querySelectorAll('.v-overlay')].find(o => o.querySelector('.v-overlay__content .v-list-item'))!
+        expect([...menu.querySelectorAll('.v-list-item')].map(i => i.textContent!.trim())).toEqual(['Bacardi', 'Mount Gay'])
+        expect(menu.querySelector('.v-overlay__scrim')).toBeNull()
+
+        picker.vm.$emit('update:modelValue', RUM2.id)
+        await flushPromises()
+        expect((wrapper.vm as any).rows[0].food.name).toBe('Mount Gay')
     })
 
     it('many on-hand substitutes for one recipe food collapse into a single row with a picker, not one row each', async () => {
@@ -689,5 +706,192 @@ describe('UseUpDialog reads whole (food, unit) groups from the server', () => {
         await flushPromises()
 
         expect(apiMock.apiInventoryEntryDrawDownCreate).toHaveBeenCalledWith({drawDown: {items: [{food: 1, amount: 3, unit: 7, newUnit: null}]}})
+    })
+})
+
+describe('UseUpDialog failures and edge cases', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        addMessageMock.mockClear()
+        addErrorMock.mockClear()
+        addToShoppingMock.mockReset().mockResolvedValue(undefined)
+        confirmMock.mockReset()
+        document.body.innerHTML = ''
+        apiMock.apiCookLogList.mockResolvedValue({results: []})
+    })
+
+    const shellOpen = (wrapper: any) => wrapper.findComponent({name: 'DialogShell'}).props('modelValue')
+    const states = (wrapper: any) => wrapper.findAllComponents({name: 'StateBlock'}).map((s: any) => [s.props('state'), s.props('message')])
+    const save = () => [...document.querySelectorAll('button')].find(b => b.textContent!.trim().startsWith('Save ('))!
+    const cooked = (...recipes: string[]) => apiMock.apiCookLogList.mockResolvedValue({results: recipes.map((name, i) => ({recipe: i + 10, recipeName: name}))})
+
+    it('UF-01: a save that fails is reported; the dialog stays open, nothing is listed or counted as used', async () => {
+        const failure = new Error('down')
+        apiMock.apiInventoryEntryDrawDownCreate.mockRejectedValue(failure)
+        const wrapper = await openWith([{food: MILK, unit: GAL, amount: 2}])
+        ;(wrapper.vm as any).rows[0].amount = 0
+        await flushPromises()
+
+        clickSave()
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([['UPDATE_ERROR', failure]])
+        expect(shellOpen(wrapper)).toBe(true)
+        expect(wrapper.emitted('used')).toBeUndefined()
+        expect(addToShoppingMock).not.toHaveBeenCalled()
+        expect(addMessageMock).not.toHaveBeenCalled()
+        expect(save().classList).not.toContain('v-btn--loading')
+        wrapper.unmount()
+    })
+
+    it('UF-02: a saved draw-down closes the dialog', async () => {
+        apiMock.apiInventoryEntryDrawDownCreate.mockResolvedValue({})
+        const wrapper = await openWith([{food: MILK, unit: GAL, amount: 2}])
+        ;(wrapper.vm as any).rows[0].amount = 1
+        await flushPromises()
+
+        clickSave()
+        await flushPromises()
+
+        expect(shellOpen(wrapper)).toBe(false)
+        expect(wrapper.emitted('used')).toHaveLength(1)
+        wrapper.unmount()
+    })
+
+    it('UF-03: a pantry that cannot be read is reported and the spinner stops', async () => {
+        const failure = new Error('down')
+        apiMock.apiInventoryEntryGroupedList.mockRejectedValue(failure)
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([['FETCH_ERROR', failure]])
+        expect(states(wrapper).map((s: any) => s[0])).not.toContain('loading')
+        wrapper.unmount()
+    })
+
+    it('UF-04: an empty pantry says so, not that a recipe has nothing', async () => {
+        const wrapper = await openWith([])
+
+        expect(states(wrapper)).toEqual([['empty', 'NoPantryEntries']])
+        wrapper.unmount()
+    })
+
+    it('UF-05: without the cook log the whole pantry is listed, with no error shown', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        apiMock.apiCookLogList.mockRejectedValue(new Error('down'))
+        serveGroups([group(MILK, GAL, 1), group(BUTTER, null, 1)])
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+
+        expect((wrapper.vm as any).rows.map((r: any) => r.food.id)).toEqual([1, 2])
+        expect(addErrorMock).not.toHaveBeenCalled()
+        warn.mockRestore()
+        wrapper.unmount()
+    })
+
+    it('UF-06: a recently cooked recipe that cannot be read is left out, the others still group', async () => {
+        cooked('Lost', 'Pancakes')
+        apiMock.apiRecipeRetrieve.mockImplementation(async ({id}: any) => {
+            if (id === 10) throw new Error('gone')
+            return {id, name: 'Pancakes', steps: [{ingredients: [{food: {id: 1}}]}]}
+        })
+        serveGroups([group(MILK, GAL, 1)])
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+
+        expect((wrapper.vm as any).recipeOrder).toEqual(['Pancakes'])
+        expect((wrapper.vm as any).rows.map((r: any) => [r.food.id, r.recipe])).toEqual([[1, 'Pancakes']])
+        expect(addErrorMock).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    it('UF-07: the page control asks for the next page; a page that cannot be read is reported and the shown one stays', async () => {
+        serveGroups([1, 2, 3].map(i => group({id: 100 + i, name: `Food ${i}`}, null, 4)), 2)
+        const wrapper = mountDialog()
+        useUserPreferenceStore().deviceSettings.general_pageSizes = {useUp: 2}
+        void (wrapper.vm as any).open()
+        await flushPromises()
+        const failure = new Error('down')
+        apiMock.apiInventoryEntryGroupedList.mockRejectedValue(failure)
+
+        wrapper.findComponent(PaginationBar).vm.$emit('update:page', 2)
+        await flushPromises()
+
+        expect(apiMock.apiInventoryEntryGroupedList.mock.calls.at(-1)![0].page).toBe(2)
+        expect(addErrorMock.mock.calls).toEqual([['FETCH_ERROR', failure]])
+        expect((wrapper.vm as any).restPage).toBe(1)
+        expect((wrapper.vm as any).sections[0].rows.map((r: any) => r.food.id)).toEqual([101, 102])
+        wrapper.unmount()
+    })
+
+    it('UF-08: a period that cannot be loaded is reported and the spinner stops', async () => {
+        const wrapper = await openWith([{food: MILK, unit: GAL, amount: 1}])
+        const failure = new Error('down')
+        apiMock.apiInventoryEntryGroupedList.mockRejectedValue(failure)
+
+        wrapper.findComponent({name: 'LookbackPeriodSelect'}).vm.$emit('update:modelValue', 30)
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([['FETCH_ERROR', failure]])
+        expect(states(wrapper).map((s: any) => s[0])).not.toContain('loading')
+        wrapper.unmount()
+    })
+
+    it('UF-09: a cart button whose add fails reports it and shows no success', async () => {
+        const failure = new Error('down')
+        addToShoppingMock.mockRejectedValue(failure)
+        const wrapper = await openWith([{food: MILK, unit: GAL, amount: 2}])
+
+        ;(document.querySelector('[data-test="useup-add-shopping"]') as HTMLElement).click()
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([['UPDATE_ERROR', failure]])
+        expect(addMessageMock).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    it('UF-10: a new unit alone counts as a change and can be saved', async () => {
+        apiMock.apiInventoryEntryDrawDownCreate.mockResolvedValue({})
+        const wrapper = await openWith([{food: MILK, unit: GAL, amount: 2}])
+        expect(save().disabled).toBe(true)
+
+        ;(wrapper.vm as any).rows[0].newUnit = CUP
+        await flushPromises()
+
+        expect([save().textContent!.trim(), save().disabled]).toEqual(['Save (1)', false])
+        save().click()
+        await flushPromises()
+        expect(apiMock.apiInventoryEntryDrawDownCreate).toHaveBeenCalledWith({drawDown: {items: [{food: 1, amount: 2, unit: 7, newUnit: 8}]}})
+        wrapper.unmount()
+    })
+
+    it('UF-11: consumed on a row with nothing in stock stays at zero and is no change', async () => {
+        const wrapper = await openWith([{food: MILK, unit: GAL, amount: 0}])
+
+        ;(document.querySelector('[data-test="consumed-btn"]') as HTMLElement).click()
+        await flushPromises()
+
+        expect((wrapper.vm as any).rows[0].amount).toBe(0)
+        expect(save().textContent!.trim()).toBe('Save (0)')
+        wrapper.unmount()
+    })
+
+    it('UF-12: a substitute that is not among the choices leaves the row as it is', async () => {
+        apiMock.apiFoodRetrieve.mockResolvedValue({id: 10, name: 'Aged Rum', availableSubstitutes: [{id: 11}, {id: 12}]})
+        serveGroups([group({id: 11, name: 'Bacardi'}, null, 1), group({id: 12, name: 'Mount Gay'}, null, 3)])
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open({foodIds: [10]})
+        await flushPromises()
+
+        wrapper.findComponent({name: 'VAutocomplete'}).vm.$emit('update:modelValue', 99)
+        await flushPromises()
+
+        const row = (wrapper.vm as any).rows[0]
+        expect([row.food.name, row.amount, row.original]).toEqual(['Bacardi', 1, 1])
+        wrapper.unmount()
     })
 })

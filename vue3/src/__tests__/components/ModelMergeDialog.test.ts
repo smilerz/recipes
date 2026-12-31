@@ -23,7 +23,15 @@ vi.mock('@vueuse/router', () => ({
     useRouteQuery: () => ({ value: false }),
 }))
 
+const {addErrorMock} = vi.hoisted(() => ({addErrorMock: vi.fn()}))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError: addErrorMock, addMessage: vi.fn(), addPreparedMessage: vi.fn()}),
+}))
+
 import ModelMergeDialog from '@/components/dialogs/ModelMergeDialog.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
+import {TFood, TUnit} from '@/types/Models'
 
 describe('ModelMergeDialog', () => {
     beforeEach(() => {
@@ -76,6 +84,8 @@ describe('ModelMergeDialog', () => {
 
         const select = wrapper.findComponent({ name: 'ModelSelect' })
         expect(select.props('model')).toBe(model)
+        // the header is the model's own too
+        expect(wrapper.findComponent({name: 'DialogShell'}).props('icon')).toBe(model === 'Food' ? TFood.icon : TUnit.icon)
         select.vm.$emit('update:modelValue', { id: 9, name: 'Target' })
         await flushPromises()
         const button = [...document.body.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Merge (1)')!
@@ -121,6 +131,142 @@ describe('ModelMergeDialog', () => {
         expect(margarine!.querySelector('.fa-check')).not.toBeNull()
         expect(margarine!.querySelector('.fa-xmark')).toBeNull()
         expect(wrapper.emitted('change')).toHaveLength(1)
+        wrapper.unmount()
+    })
+})
+
+describe('ModelMergeDialog automation and guards', () => {
+    const merge = vi.fn()
+
+    beforeEach(() => {
+        document.body.innerHTML = ''
+        resetApiMock()
+        merge.mockReset().mockResolvedValue({})
+        ;(apiMock as any).apiFoodMergeUpdate = merge
+        apiMock.apiAutomationCreate = vi.fn().mockResolvedValue({})
+    })
+
+    const two = () => [makeFood({id: 1, name: 'Butter'}), makeFood({id: 2, name: 'Margarine'})]
+
+    async function opened(source = two(), model = 'Food') {
+        const wrapper = mount(ModelMergeDialog, {
+            props: {model: model as any, source, modelValue: false},
+            global: {
+                plugins: [createPinia(), createI18n({legacy: false, locale: 'en', messages: {en: {Merge: 'Merge', Automate: 'Automate'}}, missingWarn: false, fallbackWarn: false})],
+                stubs: {ModelSelect: {name: 'ModelSelect', props: ['model', 'modelValue'], emits: ['update:modelValue'], template: '<div/>'}, VClosableCardTitle: true},
+            },
+        })
+        await wrapper.setProps({modelValue: true})
+        await flushPromises()
+        return wrapper
+    }
+
+    const pickTarget = async (wrapper: Awaited<ReturnType<typeof opened>>, name = 'Ghee') => {
+        wrapper.findComponent({name: 'ModelSelect'}).vm.$emit('update:modelValue', {id: 9, name})
+        await flushPromises()
+    }
+    const automate = () => document.body.querySelector('.v-checkbox input') as HTMLInputElement | null
+    const mergeButton = () => [...document.body.querySelectorAll('button')].find(b => b.textContent!.trim().startsWith('Merge ('))!
+    const pressMerge = async () => {
+        mergeButton().click()
+        await flushPromises()
+    }
+
+    it('with Automate ticked, records an alias rule from each merged name to the target', async () => {
+        const wrapper = await opened()
+        await pickTarget(wrapper)
+        automate()!.click()
+        await flushPromises()
+
+        await pressMerge()
+
+        expect(apiMock.apiAutomationCreate.mock.calls.map((c: any[]) => c[0])).toEqual([
+            {automation: {name: 'Merge Butter -> Ghee', param1: 'Butter', param2: 'Ghee', type: 'FOOD_ALIAS'}},
+            {automation: {name: 'Merge Margarine -> Ghee', param1: 'Margarine', param2: 'Ghee', type: 'FOOD_ALIAS'}},
+        ])
+        wrapper.unmount()
+    })
+
+    it('cuts the name of the rule at 128 characters, not the names it matches', async () => {
+        const long = 'x'.repeat(200)
+        const wrapper = await opened([makeFood({id: 1, name: long})])
+        await pickTarget(wrapper)
+        automate()!.click()
+        await flushPromises()
+
+        await pressMerge()
+
+        const {automation} = apiMock.apiAutomationCreate.mock.calls[0][0]
+        expect(automation.name).toBe(`Merge ${long}`.substring(0, 128))
+        expect(automation.param1).toBe(long)
+        wrapper.unmount()
+    })
+
+    it('records no rule unless Automate is ticked', async () => {
+        const wrapper = await opened()
+        await pickTarget(wrapper)
+        expect(automate()!.checked).toBe(false)
+
+        await pressMerge()
+
+        expect(merge).toHaveBeenCalledTimes(2)
+        expect(apiMock.apiAutomationCreate).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    it('records no rule for a merge that failed', async () => {
+        merge.mockRejectedValueOnce(new Error('in use'))
+        const wrapper = await opened()
+        await pickTarget(wrapper)
+        automate()!.click()
+        await flushPromises()
+
+        await pressMerge()
+
+        expect(apiMock.apiAutomationCreate.mock.calls.map((c: any[]) => c[0].automation.param1)).toEqual(['Margarine'])
+        wrapper.unmount()
+    })
+
+    it('reports a rule that could not be recorded and goes on merging', async () => {
+        const failure = new Error('refused')
+        apiMock.apiAutomationCreate.mockRejectedValueOnce(failure)
+        const wrapper = await opened()
+        addErrorMock.mockClear()
+        await pickTarget(wrapper)
+        automate()!.click()
+        await flushPromises()
+
+        await pressMerge()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.UPDATE_ERROR, failure]])
+        expect(merge).toHaveBeenCalledTimes(2)
+        expect(apiMock.apiAutomationCreate).toHaveBeenCalledTimes(2)
+        expect(document.body.querySelectorAll('.v-list-item .fa-check')).toHaveLength(2)
+        expect(wrapper.emitted('change')).toHaveLength(1)
+        wrapper.unmount()
+    })
+
+    it('offers no Automate for a model that has no alias rule', async () => {
+        const wrapper = await opened(two(), 'SupermarketCategory')
+
+        expect(mergeButton()).toBeDefined()
+        expect(automate()).toBeNull()
+        wrapper.unmount()
+    })
+
+    it('does nothing without a target: Merge is disabled, and merging anyway sends nothing', async () => {
+        const wrapper = await opened()
+        expect(mergeButton().disabled).toBe(true)
+
+        await (wrapper.vm as any).mergeModel()
+        await flushPromises()
+
+        expect(merge).not.toHaveBeenCalled()
+        expect(wrapper.emitted('change')).toBeUndefined()
+        expect(wrapper.findComponent({name: 'DialogShell'}).props('loading')).toBe(false)
+
+        await pickTarget(wrapper)
+        expect(mergeButton().disabled).toBe(false)
         wrapper.unmount()
     })
 })

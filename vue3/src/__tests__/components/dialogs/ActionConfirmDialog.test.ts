@@ -34,13 +34,7 @@ function mountDialog() {
 describe('ActionConfirmDialog', () => {
     beforeEach(() => setActivePinia(createPinia()))
 
-    // Note: VDialog teleports to document.body and the content-teleport is
-    // unreliable under jsdom — button clicks via DOM queries don't find the
-    // rendered buttons. Tests for confirm/cancel promise resolution are
-    // covered indirectly via the "second open resolves prior as false"
-    // test below (verifies the resolve-prior-promise branch) and by
-    // useShoppingActions / useInventoryActions tests that mock a dialog
-    // fixture with the resolved promise already.
+    // VDialog teleports to document.body, so what it draws is looked for there
 
     it('is drawn by the dialog shell: a divider under the title, a Cancel beside the confirm button', async () => {
         const wrapper = mountDialog()
@@ -62,6 +56,8 @@ describe('ActionConfirmDialog', () => {
         const text = document.body.textContent ?? ''
         expect(text).toContain('Item A')
         expect(text).toContain('Item B')
+        expect(wrapper.findComponent({name: 'DialogShell'}).props('loading')).toBe(false)
+        wrapper.unmount()
     })
 
     it('selectable mode pre-selects all entries by default', async () => {
@@ -82,8 +78,23 @@ describe('ActionConfirmDialog', () => {
         api.open({title: 'Pick', confirmLabel: 'OK'})
         api.setSelectOptions([{value: 10, label: 'Ten'}, {value: 20, label: 'Twenty'}])
         await flushPromises()
+        const select = wrapper.findComponent({name: 'VSelect'})
+        expect(select.props('items')).toEqual([{value: 10, label: 'Ten'}, {value: 20, label: 'Twenty'}])
+        const ok = () => [...document.body.querySelectorAll('button')].find(b => b.textContent!.trim() === 'OK')!
+        expect(ok().disabled).toBe(true)
+        select.vm.$emit('update:modelValue', 20)
+        await flushPromises()
+        expect(ok().disabled).toBe(false)
+
         api.selectedValue = 20
         expect(api.selectedValue).toBe(20)
+
+        // a value the list does not have selected yet, so it shows that writing changes the list
+        api.selectedValue = 10
+        await flushPromises()
+        expect(api.selectedValue).toBe(10)
+        expect(select.props('modelValue')).toBe(10)
+        wrapper.unmount()
     })
 
     it('a second open() while one is pending resolves the prior call as false', async () => {
@@ -94,5 +105,80 @@ describe('ActionConfirmDialog', () => {
         // Kick off a second open while the first is still pending
         api.open({title: 'Second', confirmLabel: 'OK'})
         await expect(first).resolves.toBe(false)
+    })
+})
+
+describe('ActionConfirmDialog, pressed as a user does', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        document.body.innerHTML = ''
+    })
+
+    const button = (text: string) => [...document.body.querySelectorAll('button')].find(b => b.textContent!.trim() === text)!
+    const boxes = () => [...document.body.querySelectorAll('.v-list-item input[type="checkbox"]')] as HTMLInputElement[]
+    const row = (text: string) => [...document.body.querySelectorAll('.v-list-item')].find(i => i.textContent!.trim() === text) as HTMLElement
+
+    async function opened(extra: Record<string, any> = {}) {
+        const wrapper = mountDialog()
+        const api = wrapper.vm as any
+        const answer: Promise<boolean> = api.open({title: 'Delete them', confirmLabel: 'Delete', ...extra})
+        await flushPromises()
+        return {wrapper, api, answer}
+    }
+
+    const two = {selectable: true, entries: [{id: 1, text: 'Apple'}, {id: 2, text: 'Pear'}]}
+
+    it('answers yes to the confirm button and closes', async () => {
+        const {wrapper, answer} = await opened()
+        const shell = () => wrapper.findComponent({name: 'DialogShell'}).props('modelValue')
+        expect(shell()).toBe(true)
+
+        button('Delete').click()
+
+        await expect(answer).resolves.toBe(true)
+        await flushPromises()
+        expect(shell()).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('answers no to Cancel', async () => {
+        const {wrapper, answer} = await opened()
+
+        button('Cancel').click()
+
+        await expect(answer).resolves.toBe(false)
+        wrapper.unmount()
+    })
+
+    it('unticks every entry from the row on top, then ticks them all again', async () => {
+        const {wrapper, api} = await opened(two)
+
+        row('DeselectAll').click()
+        await flushPromises()
+        expect(api.selectedEntryIds).toEqual([])
+        expect(boxes().map(b => b.checked)).toEqual([false, false, false])
+        expect(button('Delete').disabled).toBe(true)
+
+        row('SelectAll').click()
+        await flushPromises()
+        expect(api.selectedEntryIds).toEqual([1, 2])
+        expect(boxes().map(b => b.checked)).toEqual([true, true, true])
+        expect(button('Delete').disabled).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('ticks all from a partly ticked list, and an entry\'s own box unticks only that entry', async () => {
+        const {wrapper, api} = await opened(two)
+
+        boxes()[1]!.click()
+        await flushPromises()
+        // the first box is the row on top, the second is Apple's
+        expect(api.selectedEntryIds).toEqual([2])
+        expect(row('SelectAll')).toBeDefined()
+
+        row('SelectAll').click()
+        await flushPromises()
+        expect(api.selectedEntryIds).toEqual([1, 2])
+        wrapper.unmount()
     })
 })

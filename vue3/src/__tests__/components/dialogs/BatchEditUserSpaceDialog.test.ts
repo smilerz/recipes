@@ -55,6 +55,19 @@ describe('BatchEditUserSpaceDialog', () => {
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
     })
 
+    it('sends the users selected now when it is opened again on another selection', async () => {
+        apiMock.apiUserSpaceBatchUpdateUpdate.mockResolvedValue({})
+        const wrapper = await mountOpenDialog()
+        await wrapper.setProps({modelValue: false})
+        await wrapper.setProps({items: [{id: 8}, {id: 9}] as any})
+        await wrapper.setProps({modelValue: true})
+
+        await button(wrapper, 'Update').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiUserSpaceBatchUpdateUpdate.mock.calls[0]![0].userSpaceBatchUpdate.userSpaces).toEqual([8, 9])
+    })
+
     it('cannot update when no users were given', async () => {
         const wrapper = await mountOpenDialog([])
 

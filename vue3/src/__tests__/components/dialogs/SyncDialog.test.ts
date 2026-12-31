@@ -6,6 +6,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
+import {DateTime} from 'luxon'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
@@ -37,6 +38,9 @@ describe('SyncDialog', () => {
         expect(button(wrapper, 'Import')).toBeDefined()
         expect(button(wrapper, 'View')).toBeUndefined()
         expect(wrapper.find('textarea').exists()).toBe(false)
+        expect(wrapper.find('.v-chip').exists()).toBe(false)
+        expect(wrapper.findAll('.v-card-actions .v-btn').map(b => b.text())).toEqual(['Cancel', 'Import'])
+        expect(apiMock.apiSyncQuerySyncedFolderCreate).not.toHaveBeenCalled()
     })
 
     it('imports the synced folder it was given', async () => {
@@ -106,6 +110,24 @@ describe('SyncDialog', () => {
         const standalone = mountDialog({modelValue: undefined})
         await standalone.find('.v-card button').trigger('click')
         expect(standalone.emitted('update:modelValue')).toBeUndefined()
+    })
+
+    it('opens from the element around it, unless its parent opens it through the model', () => {
+        const activatorOf = (props: Record<string, unknown>) => (mountDialog(props).findComponent(OpenDialog).vm as any).$attrs.activator
+
+        expect(activatorOf({})).toBe('parent')
+        expect(activatorOf({activator: 'model'})).toBeUndefined()
+    })
+
+    it('says under the result when that run was made', async () => {
+        const createdAt = new Date(2025, 10, 23, 16, 45)
+        apiMock.apiSyncQuerySyncedFolderCreate.mockResolvedValue(LOG({createdAt}))
+        const wrapper = mountDialog()
+
+        await button(wrapper, 'Import')!.trigger('click')
+        await flushPromises()
+
+        expect(wrapper.find('.v-messages').text()).toBe(DateTime.fromJSDate(createdAt).toLocaleString(DateTime.DATETIME_SHORT))
     })
 
     it('shows that it is working until the import has finished', async () => {

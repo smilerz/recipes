@@ -14,6 +14,7 @@ import BatchAddToMealPlanDialog from '@/components/dialogs/BatchAddToMealPlanDia
 import DateInput from '@/components/inputs/DateInput.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 import {ErrorMessageType} from '@/stores/MessageStore'
+import {useMealPlanStore} from '@/stores/MealPlanStore'
 import {defineComponent, h} from 'vue'
 import {createPinia} from 'pinia'
 
@@ -91,6 +92,29 @@ describe('BatchAddToMealPlanDialog, submit rule and failure', () => {
         expect(wrapper.emitted('change')).toBeUndefined()
         // the first recipe failed, so the second was not tried
         expect(apiMock.apiMealPlanCreate).toHaveBeenCalledTimes(1)
+    })
+
+    it('when only some were added it stays open and reports no change, but drops the stored days so the added ones show', async () => {
+        const failure = new Error('boom')
+        apiMock.apiMealPlanCreate.mockResolvedValueOnce({}).mockRejectedValueOnce(failure)
+        const {wrapper, submit, pickDate, pickMealType} = mountOpen()
+        const invalidate = vi.spyOn(useMealPlanStore(), 'invalidateCache')
+        await pickDate(new Date(2026, 8, 1))
+        await pickMealType(DINNER)
+
+        await submit().trigger('click')
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.CREATE_ERROR, failure]])
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+        expect(wrapper.emitted('change')).toBeUndefined()
+        expect(invalidate).toHaveBeenCalledTimes(1)
+
+        // the retry finishes the job: it closes and says the plan changed
+        await submit().trigger('click')
+        await flushPromises()
+        expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+        expect(wrapper.emitted('change')).toHaveLength(1)
     })
 })
 
