@@ -4346,8 +4346,9 @@ class ServerSettingsViewSet(viewsets.GenericViewSet):
         s['privacy_url'] = settings.PRIVACY_URL
         s['imprint_url'] = settings.IMPRINT_URL
         s['hosted'] = settings.HOSTED
-        s['debug'] = settings.DEBUG
-        s['version'] = TANDOOR_VERSION
+        # what only a signed-in user needs: an anonymous visitor (the share page) is not told the debug flag or the version
+        s['debug'] = settings.DEBUG if request.user.is_authenticated else False
+        s['version'] = TANDOOR_VERSION if request.user.is_authenticated else ''
         s['unauthenticated_theme_from_space'] = settings.UNAUTHENTICATED_THEME_FROM_SPACE
         s['force_theme_from_space'] = settings.FORCE_THEME_FROM_SPACE
 
