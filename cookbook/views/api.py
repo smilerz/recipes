@@ -2778,7 +2778,7 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
     @decorators.action(detail=False, pagination_class=None, methods=['GET'], serializer_class=RecipeFlatSerializer, )
     def flat(self, request):
         # TODO limit fields retrieved but .values() kills image
-        qs = Recipe.objects.filter(space=request.space).filter(visible_recipes_q(self.request.user)).prefetch_related('images').all()
+        qs = Recipe.objects.filter(space=request.space).filter(visible_recipes_q(self.request.user)).distinct().prefetch_related('images').all()
 
         return Response(self.serializer_class(qs, many=True, context=self.get_serializer_context()).data)
 
