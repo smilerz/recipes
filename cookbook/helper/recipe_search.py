@@ -343,7 +343,7 @@ class RecipeSearch:
             qs = qs.annotate(_random_key=self._seeded_random_key(params.seed))
         if params.num_recent:
             qs = qs.with_recent(user, space, params.num_recent)
-        if params.new:
+        if params.new or _sort_includes(orderby, 'new_recipe'):
             qs = qs.with_new_flag()
 
         # Rating: unrated and rating_* are mutually exclusive — unrated forces
@@ -467,6 +467,7 @@ class RecipeSearch:
         # User-specified sort order
         if params.sort_order:
             user_order = params.sort_order if isinstance(params.sort_order, list) else [params.sort_order]
+            user_order = [o.lower() if isinstance(o, str) else o for o in user_order]  # the keys are matched in lowercase everywhere below
             if not params.num_recent and any(s.lstrip('-').lower() == 'recent' for s in user_order if isinstance(s, str)):
                 raise ValueError('Sorting by recent needs num_recent')
             # score only works with postgres fulltext/trigram search

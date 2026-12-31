@@ -235,7 +235,11 @@ class CustomDecimalField(serializers.Field):
                 data = float(data.replace(',', '.'))
             except ValueError:
                 raise ValidationError('A valid number is required')
-        if not math.isfinite(data):
+        try:
+            finite = math.isfinite(data)
+        except OverflowError:  # an integer too large for a float
+            finite = False
+        if not finite:
             raise ValidationError('A valid number is required')
         return data
 
