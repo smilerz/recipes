@@ -545,6 +545,7 @@ describe('ModelSelect — a remote picker holding an id (object=false) shows the
         await flushPromises()
         expect(retrieveSpy).not.toHaveBeenCalled()
         expect(wrapper.exists()).toBe(true)
+        expect(itemsOf(wrapper).filter(i => i.id === 2)).toHaveLength(1)
     })
 
     it('fetches the selected record when it is not among the loaded options, and shows its label', async () => {
@@ -575,7 +576,11 @@ describe('ModelSelect — a remote picker holding an id (object=false) shows the
 
     it('does not look anything up for an empty value, for objects, or for static items', async () => {
         mountAutocomplete({object: false, modelValue: null})
+        await flushPromises()
+        expect(retrieveSpy, 'empty value').not.toHaveBeenCalled()
         mountAutocomplete({object: true, modelValue: {id: 58, name: 'Far Away'}})
+        await flushPromises()
+        expect(retrieveSpy, 'an object').not.toHaveBeenCalled()
         mountAutocomplete({object: false, modelValue: 58, items: FOODS})
         await flushPromises()
         expect(retrieveSpy).not.toHaveBeenCalled()
@@ -1192,5 +1197,47 @@ describe('ModelSelect tells the dialog around it about the user\'s edits', () =>
         await flushPromises()
 
         expect(markEdited).not.toHaveBeenCalled()
+    })
+})
+
+describe('ModelSelect — Create from the keyboard (U5)', () => {
+    async function typed() {
+        listSpy.mockResolvedValue(envelope([]))
+        createSpy.mockResolvedValue({id: 9, name: 'Cherry'})
+        const {wrapper} = mountAutocomplete({allowCreate: true})
+        const input = wrapper.find('input')
+        await input.trigger('focus')
+        await openMenu(wrapper)
+        await typeSearch(wrapper, 'Cherry')
+        await vi.advanceTimersByTimeAsync(350)
+        await flushPromises()
+        expect(document.body.querySelector('[role="option"][aria-label="Create Cherry"]')).not.toBeNull()
+        return {wrapper, input}
+    }
+    const key = async (target: Element, name: string) => {
+        target.dispatchEvent(new KeyboardEvent('keydown', {key: name, bubbles: true, cancelable: true}))
+        await flushPromises()
+    }
+
+    it('Enter creates the record once the arrow key has highlighted the Create row', async () => {
+        const {wrapper, input} = await typed()
+
+        await key(input.element, 'ArrowDown')
+        await vi.advanceTimersByTimeAsync(50)
+        const row = document.activeElement!
+        expect(row.getAttribute('aria-label')).toBe('Create Cherry')
+        await key(row, 'Enter')
+
+        expect(createSpy.mock.calls).toEqual([[{name: 'Cherry'}]])
+        expect(wrapper.emitted('update:modelValue')).toEqual([[{id: 9, name: 'Cherry'}]])
+    })
+
+    it.each(['Enter', 'Tab'])('%s in the field creates nothing while no row is highlighted', async (name) => {
+        const {wrapper, input} = await typed()
+
+        await key(input.element, name)
+
+        expect(createSpy).not.toHaveBeenCalled()
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     })
 })

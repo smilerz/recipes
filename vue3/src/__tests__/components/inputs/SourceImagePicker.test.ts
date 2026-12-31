@@ -61,3 +61,27 @@ describe('SourceImagePicker', () => {
         expect(chips[0].find('.v-icon').exists()).toBe(true)
     })
 })
+
+describe('SourceImagePicker edge cases', () => {
+    it('renders no card and no badge for an empty image list', () => {
+        const w = mountPicker({images: [], modelValue: []})
+        expect(w.findAll('.v-card')).toHaveLength(0)
+        expect(w.findAll('.v-chip')).toHaveLength(0)
+    })
+
+    it('removes every copy of a URL selected twice, and keeps the others in order', async () => {
+        const w = mountPicker({modelValue: ['b.jpg', 'c.jpg', 'b.jpg', 'a.jpg']})
+        await w.findAll('.v-card')[1].trigger('click')
+        expect(w.emitted('update:modelValue')).toEqual([[['c.jpg', 'a.jpg']]])
+    })
+
+    it('toggles the card that was clicked when the selection is held by the parent', async () => {
+        const w = mountPicker({modelValue: [], 'onUpdate:modelValue': (value: string[]) => w.setProps({modelValue: value})})
+        const card = () => w.findAll('.v-card')[2]
+        await card().trigger('click')
+        expect(card().find('.v-chip').exists()).toBe(true)
+        await card().trigger('click')
+        expect(card().find('.v-chip').exists()).toBe(false)
+        expect(w.emitted('update:modelValue')).toEqual([[['c.jpg']], [[]]])
+    })
+})

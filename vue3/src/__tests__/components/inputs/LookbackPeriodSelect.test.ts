@@ -35,3 +35,21 @@ describe('LookbackPeriodSelect', () => {
         expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     })
 })
+
+describe('LookbackPeriodSelect toggle group', () => {
+    it('is named by the look-back label', () => {
+        expect(mountSelect().get('.v-btn-toggle').attributes('aria-label')).toBe('Look back (days)')
+    })
+
+    // Vuetify's `mandatory` already stops a click from clearing the choice, so the component's own guard is only reached by the event itself
+    it('passes on no empty choice, should the group report one', () => {
+        const wrapper = mountSelect(30)
+        const group = wrapper.findComponent({name: 'VBtnToggle'})
+        group.vm.$emit('update:modelValue', null)
+        group.vm.$emit('update:modelValue', undefined)
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+        group.vm.$emit('update:modelValue', 7)
+        expect(wrapper.emitted('update:modelValue')).toEqual([[7]])
+    })
+})

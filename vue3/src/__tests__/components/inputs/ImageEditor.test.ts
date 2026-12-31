@@ -5,7 +5,7 @@
  * initial bundle (characterization of the M-FE-3 lazy-import fix), and
  * that the file-input mode shows when no image source is provided.
  */
-import {describe, it, expect, vi, beforeEach} from 'vitest'
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -21,9 +21,10 @@ vi.mock('vue-router', () => ({
     useRoute: () => ({query: {}}),
     useRouter: () => ({push: vi.fn()}),
 }))
+const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
 vi.mock('@/stores/MessageStore', () => ({
-    useMessageStore: () => ({addError: vi.fn(), addPreparedMessage: vi.fn()}),
-    ErrorMessageType: {VALIDATION_ERROR: 'VALIDATION_ERROR'},
+    useMessageStore: () => ({addError, addPreparedMessage: vi.fn()}),
+    ErrorMessageType: {VALIDATION_ERROR: 'VALIDATION_ERROR', CREATE_ERROR: 'CREATE_ERROR'},
     PreparedMessage: {},
 }))
 
@@ -82,5 +83,143 @@ describe('ImageEditor', () => {
         expect(previews).toHaveLength(3)
         // the stored 100x50 crop, made square around its centre
         expect(previews[0].props('cropData')).toEqual({x: 22.5, y: 20, width: 25, height: 50})
+    })
+})
+
+describe('ImageEditor picking, pasting and cropping a file', () => {
+    let w: ReturnType<typeof mountEditor>
+    const zoomSpy = vi.fn()
+    const centerSpy = vi.fn()
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        addError.mockReset()
+        zoomSpy.mockReset()
+        centerSpy.mockReset()
+        // a 200x100 image at the top left of the canvas
+        const box = (width: number, height: number) => ({getBoundingClientRect: () => ({left: 0, top: 0, width, height})})
+        const selection = {x: 0, y: 0, width: 0, height: 0, $change(x: number, y: number, width: number, height: number) {
+            Object.assign(this, {x, y, width, height})
+        }}
+        Cropper.mockReset().mockImplementation(function () {
+            return {
+                getCropperCanvas: () => box(200, 100),
+                getCropperImage: () => ({...box(200, 100), $ready: () => Promise.resolve(), $zoom: zoomSpy, $center: centerSpy}),
+                getCropperSelection: () => selection,
+                destroy: vi.fn(),
+            }
+        })
+    })
+    afterEach(() => w.unmount())
+
+    const photo = () => new File(['pixels'], 'Photo.PNG', {type: 'image/png'})
+    function paste(files: File[]) {
+        const event = new Event('paste', {bubbles: true, cancelable: true})
+        Object.defineProperty(event, 'clipboardData', {value: {files}})
+        w.element.dispatchEvent(event)
+        return event
+    }
+    const image = () => w.find('img.cropper-image')
+    async function loaded() {
+        await vi.waitFor(() => expect(image().exists()).toBe(true))
+        await image().trigger('load')
+        await flushPromises()
+    }
+    const api = () => w.vm as any
+
+    it('takes a pasted picture: shows it in the cropper with a centred square and hands file and crop to the caller', async () => {
+        w = mountEditor()
+        const file = photo()
+
+        const event = paste([file])
+        await loaded()
+
+        expect(event.defaultPrevented).toBe(true)
+        expect(image().attributes('src')).toBe(`data:image/png;base64,${btoa('pixels')}`)
+        expect(w.find('.v-file-input').exists()).toBe(false)
+        expect(api().getFile()).toBe(file)
+        api().confirm()
+        expect(w.emitted('file-selected')).toEqual([[file, {x: 25, y: 0, width: 50, height: 100}]])
+    })
+
+    it('leaves a paste without a picture alone', () => {
+        w = mountEditor()
+
+        const event = paste([new File(['a'], 'notes.txt', {type: 'text/plain'})])
+
+        expect(event.defaultPrevented).toBe(false)
+        expect(api().getFile()).toBeNull()
+        expect(addError).not.toHaveBeenCalled()
+    })
+
+    it('refuses a file type that is not allowed', async () => {
+        w = mountEditor()
+
+        w.findComponent({name: 'VFileInput'}).vm.$emit('update:modelValue', new File(['a'], 'virus.exe', {type: 'image/png'}))
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([['CREATE_ERROR', 'FileTypeNotAllowed']])
+        expect(api().getFile()).toBeNull()
+        expect(image().exists()).toBe(false)
+        expect(w.emitted('file-selected')).toBeUndefined()
+    })
+
+    it('hands an allowed file that is no picture straight to the caller, without a cropper', async () => {
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        w = mount(ImageEditor, {props: {allowedExtensions: ['.pdf']}, global: {plugins: [createPinia(), i18n]}}) as any
+        const file = new File(['a'], 'menu.pdf', {type: 'application/pdf'})
+
+        w.findComponent({name: 'VFileInput'}).vm.$emit('update:modelValue', [file])
+        await flushPromises()
+
+        expect(w.emitted('file-selected')).toEqual([[file, null]])
+        expect(image().exists()).toBe(false)
+        expect(w.get('input[type="file"]').attributes('accept')).toBe('.pdf')
+    })
+
+    it('forgets the picked picture on reset', async () => {
+        w = mountEditor()
+        paste([photo()])
+        await loaded()
+
+        api().reset()
+        await flushPromises()
+
+        expect(w.find('.v-file-input').exists()).toBe(true)
+        expect(image().exists()).toBe(false)
+        expect(api().getFile()).toBeNull()
+        expect(api().extractCropData()).toBeNull()
+    })
+
+    it('reports a new crop of an existing image as a recrop', async () => {
+        w = mountEditor({imageSrc: 'http://x/a.jpg'})
+        await loaded()
+
+        api().confirm()
+
+        expect(w.emitted('recrop')).toEqual([[{x: 25, y: 0, width: 50, height: 100}]])
+        expect(w.emitted('file-selected')).toBeUndefined()
+    })
+
+    it('marks the crop as fitted to the frame when that is switched on', async () => {
+        w = mountEditor({imageSrc: 'http://x/a.jpg'})
+        await loaded()
+
+        await w.find('.v-switch input').setValue(true)
+
+        expect(api().extractCropData()).toEqual({x: 25, y: 0, width: 50, height: 100, fit: true})
+        expect(w.findComponent({name: 'CropImage'}).props('cropData')).toMatchObject({fit: true})
+    })
+
+    it('zooms out and in by a tenth and re-centres the picture', async () => {
+        w = mountEditor({imageSrc: 'http://x/a.jpg'})
+        await loaded()
+
+        await w.get('[aria-label="ZoomOut"]').trigger('click')
+        await w.get('[aria-label="ZoomIn"]').trigger('click')
+        await w.get('[aria-label="Reset"]').trigger('click')
+
+        expect(zoomSpy.mock.calls).toEqual([[-0.1], [0.1]])
+        expect(centerSpy.mock.calls).toEqual([['contain']])
     })
 })

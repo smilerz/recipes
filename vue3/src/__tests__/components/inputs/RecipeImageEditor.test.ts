@@ -13,9 +13,10 @@ vi.mock('vue-router', () => ({
     useRoute: () => ({query: {}}),
     useRouter: () => ({push: vi.fn()}),
 }))
+const {addError, addPreparedMessage} = vi.hoisted(() => ({addError: vi.fn(), addPreparedMessage: vi.fn()}))
 vi.mock('@/stores/MessageStore', () => ({
-    useMessageStore: () => ({addError: vi.fn(), addPreparedMessage: vi.fn()}),
-    ErrorMessageType: {CREATE_ERROR: 'CREATE_ERROR', UPDATE_ERROR: 'UPDATE_ERROR', DELETE_ERROR: 'DELETE_ERROR'},
+    useMessageStore: () => ({addError, addPreparedMessage}),
+    ErrorMessageType: {CREATE_ERROR: 'CREATE_ERROR', UPDATE_ERROR: 'UPDATE_ERROR', DELETE_ERROR: 'DELETE_ERROR', FETCH_ERROR: 'FETCH_ERROR'},
     PreparedMessage: {CREATE_SUCCESS: 'CREATE_SUCCESS', UPDATE_SUCCESS: 'UPDATE_SUCCESS'},
 }))
 const {patchRecipeImageMock, scrapeSourceImagesMock, createRecipeImageFromUrlMock, deleteRecipeImageMock} = vi.hoisted(() => ({
@@ -72,6 +73,8 @@ describe('RecipeImageEditor', () => {
             {id: 1, file: '/a.jpg', isPrimary: true, order: 0},
         ])
         expect(w.find('.stub-draggable').exists()).toBe(true)
+        expect(w.findAll('.stub-draggable .text-truncate').map(n => n.text())).toEqual(['a.jpg'])
+        expect(w.text()).not.toContain('AddRecipePhotos')
     })
 
     it('crop dialog title uses $t("Crop") — regression for M-FE-6', () => {
@@ -192,5 +195,124 @@ describe('RecipeImageEditor — import from source', () => {
         // 1.jpg succeeded and must not remain selected (retry would re-create a duplicate);
         // 3.jpg failed and stays selected so retry re-attempts only it.
         expect((w.vm as any).selectedSourceImages).toEqual(['http://x/3.jpg'])
+    })
+})
+
+describe('RecipeImageEditor failures and removal', () => {
+    const images = () => [
+        {id: 1, file: '/media/a.jpg', isPrimary: true, order: 0},
+        {id: 2, file: '/media/b.jpg', isPrimary: false, order: 1},
+    ]
+    const failure = new Error('boom')
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        patchRecipeImageMock.mockReset().mockResolvedValue({})
+        deleteRecipeImageMock.mockReset().mockResolvedValue({})
+        scrapeSourceImagesMock.mockReset().mockResolvedValue([])
+        createRecipeImageFromUrlMock.mockReset()
+        addError.mockReset()
+        addPreparedMessage.mockReset()
+    })
+
+    function mountConfirmed(imgs: any[], answer = true) {
+        const w = mountEditor(imgs)
+        const open = vi.fn().mockResolvedValue(answer)
+        ;(w.vm as any).confirmDialogRef = {open}
+        return {w, open}
+    }
+    const press = async (w: ReturnType<typeof mountEditor>, label: string, row: number) => {
+        await w.findAll(`.stub-draggable button[aria-label="${label}"]`)[row].trigger('click')
+        await flushPromises()
+    }
+
+    it('keeps an image whose delete failed, and says so', async () => {
+        deleteRecipeImageMock.mockRejectedValue(failure)
+        const imgs = images()
+        const {w} = mountConfirmed(imgs)
+
+        await press(w, 'Delete', 1)
+
+        expect(imgs.map(i => i.id)).toEqual([1, 2])
+        expect(addError.mock.calls).toEqual([['DELETE_ERROR', failure]])
+        expect(addPreparedMessage).not.toHaveBeenCalled()
+    })
+
+    it('removes an image that was never saved without asking or calling the server', async () => {
+        const imgs: any[] = [{file: '/media/new.jpg', isPrimary: false, order: 0}, ...images()]
+        const {w, open} = mountConfirmed(imgs)
+
+        await press(w, 'Delete', 0)
+
+        expect(imgs.map(i => i.id)).toEqual([1, 2])
+        expect(open).not.toHaveBeenCalled()
+        expect(deleteRecipeImageMock).not.toHaveBeenCalled()
+    })
+
+    it('makes the next image primary when the primary one is deleted', async () => {
+        patchRecipeImageMock.mockResolvedValue({id: 2, isPrimary: true})
+        const imgs = images()
+        const {w} = mountConfirmed(imgs)
+
+        await press(w, 'Delete', 0)
+
+        expect(deleteRecipeImageMock.mock.calls).toEqual([[1]])
+        expect(patchRecipeImageMock.mock.calls).toEqual([[2, {is_primary: true}]])
+        expect(imgs).toEqual([{id: 2, file: '/media/b.jpg', isPrimary: true, order: 1}])
+    })
+
+    it('leaves the primary image as it was when changing it fails', async () => {
+        patchRecipeImageMock.mockRejectedValue(failure)
+        const imgs = images()
+        const w = mountEditor(imgs)
+
+        await press(w, 'Primary', 1)
+
+        expect(imgs.map(i => i.isPrimary)).toEqual([true, false])
+        expect(addError.mock.calls).toEqual([['UPDATE_ERROR', failure]])
+    })
+
+    it('reports each image whose new position could not be saved', async () => {
+        patchRecipeImageMock.mockRejectedValue(failure)
+        const w = mountEditor(images())
+
+        ;(w.vm as any).onReorder()
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([['UPDATE_ERROR', failure], ['UPDATE_ERROR', failure]])
+    })
+
+    it('reports a source page that could not be read and closes the import dialog', async () => {
+        scrapeSourceImagesMock.mockRejectedValue(failure)
+        const w = mountEditor(images(), 'http://source')
+
+        await (w.vm as any).openSourceImport()
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([['FETCH_ERROR', failure]])
+        expect(w.findAllComponents(DialogShell).find(d => d.props('title') === 'ImportFromSource')!.props('modelValue')).toBe(false)
+    })
+
+    it('reports a failed import as a failed create', async () => {
+        createRecipeImageFromUrlMock.mockRejectedValue(failure)
+        const w = mountEditor([], 'http://source')
+
+        ;(w.vm as any).selectedSourceImages = ['http://x/1.jpg']
+        await (w.vm as any).importSelectedSourceImages()
+
+        expect(addError.mock.calls).toEqual([['CREATE_ERROR', failure]])
+        expect(addPreparedMessage).not.toHaveBeenCalled()
+    })
+
+    it('imports nothing when nothing is selected', async () => {
+        const imgs = images()
+        const w = mountEditor(imgs, 'http://source')
+
+        await (w.vm as any).importSelectedSourceImages()
+        await flushPromises()
+
+        expect(createRecipeImageFromUrlMock).not.toHaveBeenCalled()
+        expect(addPreparedMessage).not.toHaveBeenCalled()
+        expect(imgs).toHaveLength(2)
     })
 })

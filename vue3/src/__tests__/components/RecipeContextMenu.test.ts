@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
@@ -473,3 +473,94 @@ describe('RecipeContextMenu delete', () => {
     })
 })
 
+
+describe('RecipeContextMenu duplicate and export', () => {
+    const addPrepared = vi.fn()
+    const original = () => ({
+        id: 5, name: 'Pancakes', servings: 4,
+        steps: [{id: 11, instruction: 'mix', ingredients: [{id: 21, amount: 2}, {id: 22, amount: 3}]}, {id: 12, instruction: 'fry', ingredients: [{id: 23, amount: 1}]}],
+        properties: [{id: 31, propertyAmount: 7}],
+    })
+
+    beforeEach(() => {
+        resetApiMock()
+        addError.mockReset()
+        addPrepared.mockReset()
+        apiMock.apiRecipeRetrieve.mockResolvedValue(original())
+        ;(apiMock as any).apiRecipeCreate = vi.fn().mockResolvedValue({id: 77})
+        ;(apiMock as any).apiExportCreate = vi.fn().mockResolvedValue({})
+    })
+    afterEach(() => vi.restoreAllMocks())
+
+    function menu() {
+        const w = mountMenu({}, {context: 'view', recipe: {id: 5, name: 'Pancakes', steps: []}})
+        const push = vi.spyOn((w as any).vm.$router, 'push').mockResolvedValue(undefined)
+        const item = (title: string) => w.findAll('.v-list-item').find(i => i.text() === title)!
+        const choose = async (title: string) => {
+            await item(title).trigger('click')
+            await flushPromises()
+        }
+        return {w, push, item, choose}
+    }
+
+    it('creates a copy of the fetched recipe without any of its ids, names it a copy and opens it', async () => {
+        const {push, choose} = menu()
+
+        await choose('Duplicate')
+
+        expect(apiMock.apiRecipeRetrieve).toHaveBeenCalledWith({id: 5})
+        expect((apiMock as any).apiRecipeCreate.mock.calls).toStrictEqual([[{recipe: {
+            name: 'Pancakes(Copy)', servings: 4,
+            steps: [{instruction: 'mix', ingredients: [{amount: 2}, {amount: 3}]}, {instruction: 'fry', ingredients: [{amount: 1}]}],
+            properties: [{propertyAmount: 7}],
+        }}]])
+        expect(push.mock.calls).toEqual([[{name: 'RecipeViewPage', params: {id: 77}}]])
+    })
+
+    it('copies a recipe that has no properties', async () => {
+        apiMock.apiRecipeRetrieve.mockResolvedValue({id: 5, name: 'Toast', steps: [], properties: null})
+        const {choose} = menu()
+
+        await choose('Duplicate')
+
+        expect((apiMock as any).apiRecipeCreate.mock.calls[0][0].recipe).toStrictEqual({name: 'Toast(Copy)', steps: [], properties: null})
+    })
+
+    it.each([
+        ['fetching the recipe', 'apiRecipeRetrieve', 'FETCH_ERROR'],
+        ['creating the copy', 'apiRecipeCreate', 'CREATE_ERROR'],
+    ])('reports a failure in %s, stays on the page and can be tried again', async (_what, method, kind) => {
+        const failure = new Error('boom')
+        ;(apiMock as any)[method].mockRejectedValueOnce(failure)
+        const {push, item, choose} = menu()
+
+        await choose('Duplicate')
+
+        expect(addError.mock.calls).toEqual([[kind, failure]])
+        expect(push).not.toHaveBeenCalled()
+        expect(item('Duplicate').classes()).not.toContain('v-list-item--disabled')
+        await choose('Duplicate')
+        expect(push).toHaveBeenCalledTimes(1)
+    })
+
+    it('exports this recipe alone and goes to the export page', async () => {
+        const {push, choose} = menu()
+
+        await choose('Export')
+
+        expect((apiMock as any).apiExportCreate.mock.calls).toEqual([[{exportRequest: {type: 'DEFAULT', all: false, recipes: [{id: 5, name: 'Pancakes'}], customFilter: null}}]])
+        expect(push.mock.calls).toEqual([[{name: 'ExportDataSettings'}]])
+    })
+
+    it('reports a failed export, stays on the page and can be tried again', async () => {
+        const failure = new Error('boom')
+        ;(apiMock as any).apiExportCreate.mockRejectedValueOnce(failure)
+        const {push, item, choose} = menu()
+
+        await choose('Export')
+
+        expect(addError.mock.calls).toEqual([['CREATE_ERROR', failure]])
+        expect(push).not.toHaveBeenCalled()
+        expect(item('Export').classes()).not.toContain('v-list-item--disabled')
+    })
+})

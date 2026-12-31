@@ -127,6 +127,7 @@ describe('GlobalSearchDialog', () => {
             await flushPromises()
 
             expect(wrapper.get('.dialog-stub').text()).toContain('to navigate')
+            expect(wrapper.findAll('.v-card.mt-1 .v-card-title').map(c => c.text())).toEqual(['G Goulash', 'goul'])
             const footer = wrapper.get('.chrome-bar--bottom')
             expect(footer.text()).toContain('Advanced')
             expect(footer.text()).toContain('Close')
@@ -134,3 +135,155 @@ describe('GlobalSearchDialog', () => {
     })
 })
 
+describe('GlobalSearchDialog results and keyboard', () => {
+    const DialogStub = defineComponent({inheritAttrs: false, props: ['modelValue'], setup(props, {slots}) { return () => h('div', {class: 'dialog-stub'}, props.modelValue ? slots.default?.() : []) }})
+    let mounted: ReturnType<typeof mount>[] = []
+
+    beforeEach(() => {
+        vi.useFakeTimers()
+        resetApiMock()
+        apiMock.apiRecipeList = vi.fn().mockResolvedValue({results: [], count: 0})
+        apiMock.apiRecipeFlatList = vi.fn().mockResolvedValue([])
+        addError.mockReset()
+    })
+    afterEach(() => {
+        mounted.forEach(w => w.unmount())
+        mounted = []
+        vi.useRealTimers()
+        vi.restoreAllMocks()
+    })
+
+    async function mountSearch() {
+        const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}, {path: '/advanced-search', name: 'SearchPage', component: {template: '<div/>'}}, {path: '/view/recipe/:id', name: 'RecipeViewPage', component: {template: '<div/>'}}]})
+        const push = vi.spyOn(router, 'push').mockResolvedValue(undefined)
+        const wrapper = mount(GlobalSearchDialog, {global: {
+            plugins: [createPinia(), createI18n({legacy: false, locale: 'en', messages: {en: {Search: 'Search', AllRecipes: 'All recipes'}}, missingWarn: false, fallbackWarn: false}), router],
+            stubs: {VDialog: DialogStub},
+        }})
+        mounted.push(wrapper)
+        await flushPromises()
+        return {wrapper, push}
+    }
+
+    async function press(key: string, init: KeyboardEventInit = {}) {
+        const event = new KeyboardEvent('keydown', {key, cancelable: true, ...init})
+        window.dispatchEvent(event)
+        await flushPromises()
+        return event
+    }
+
+    async function openAndType(text: string) {
+        const mount_ = await mountSearch()
+        await press('k', {ctrlKey: true})
+        await mount_.wrapper.get('input#id_global_search_input').setValue(text)
+        await vi.advanceTimersByTimeAsync(2000)
+        await flushPromises()
+        return mount_
+    }
+
+    // the avatar of a recipe without a picture shows the first letter of its name, so the card text starts with it
+    const names = (w: ReturnType<typeof mount>) => w.findAll('.v-card.mt-1 .v-card-title').map(c => c.find('.v-avatar').exists() ? c.text().slice(1).trim() : c.text())
+    const selected = (w: ReturnType<typeof mount>) => w.findAll('.dialog-stub .v-card.v-card--variant-tonal').map(c => names(w)[w.findAll('.dialog-stub .v-card.mt-1').findIndex(x => x.element === c.element)])
+
+    it('opens on Ctrl+K and stops the browser from acting on it, but not on a plain k', async () => {
+        const {wrapper} = await mountSearch()
+
+        const plain = await press('k')
+        expect(wrapper.find('input#id_global_search_input').exists()).toBe(false)
+        expect(plain.defaultPrevented).toBe(false)
+
+        const ctrl = await press('k', {ctrlKey: true})
+        expect(wrapper.find('input#id_global_search_input').exists()).toBe(true)
+        expect(ctrl.defaultPrevented).toBe(true)
+    })
+
+    it('offers all recipes and the first five before anything is typed', async () => {
+        apiMock.apiRecipeFlatList.mockResolvedValue([1, 2, 3, 4, 5, 6].map(id => ({id, name: `Recipe ${id}`})))
+        const {wrapper} = await mountSearch()
+        await press('k', {ctrlKey: true})
+
+        expect(names(wrapper)).toEqual(['All recipes', 'Recipe 1', 'Recipe 2', 'Recipe 3', 'Recipe 4', 'Recipe 5'])
+    })
+
+    it('lists at most ten recipes whose name holds the typed text, ignoring case, then the advanced search', async () => {
+        const soups = Array.from({length: 11}, (_, i) => ({id: i + 1, name: `Soup ${i + 1}`}))
+        apiMock.apiRecipeFlatList.mockResolvedValue([{id: 99, name: 'Bread'}, ...soups])
+        const {wrapper} = await openAndType('SOUP')
+
+        expect(names(wrapper)).toEqual([...soups.slice(0, 10).map(s => s.name), 'SOUP'])
+    })
+
+    it('fills up with at most five of the server\'s results when fewer than three names match, none twice', async () => {
+        apiMock.apiRecipeFlatList.mockResolvedValue([{id: 1, name: 'Leek soup'}])
+        apiMock.apiRecipeList.mockResolvedValue({results: [1, 2, 3, 4, 5, 6].map(id => ({id, name: id === 1 ? 'Leek soup' : `Server ${id}`}))})
+        const {wrapper} = await openAndType('leek')
+
+        expect(names(wrapper)).toEqual(['Leek soup', 'Server 2', 'Server 3', 'Server 4', 'Server 5', 'leek'])
+    })
+
+    it('leaves the server\'s results out when three names match', async () => {
+        apiMock.apiRecipeFlatList.mockResolvedValue([1, 2, 3].map(id => ({id, name: `Soup ${id}`})))
+        apiMock.apiRecipeList.mockResolvedValue({results: [{id: 50, name: 'Server soup'}]})
+        const {wrapper} = await openAndType('soup')
+
+        expect(names(wrapper)).toEqual(['Soup 1', 'Soup 2', 'Soup 3', 'soup'])
+    })
+
+    it('reports a search that did not reach the server, but not one that was aborted', async () => {
+        const failure = Object.assign(new Error('down'), {cause: new Error('offline')})
+        apiMock.apiRecipeList.mockRejectedValue(failure)
+        await openAndType('soup')
+        expect(addError.mock.calls).toEqual([['FETCH_ERROR', failure]])
+
+        addError.mockClear()
+        mounted.forEach(w => w.unmount())
+        mounted = []
+        apiMock.apiRecipeList.mockRejectedValue(Object.assign(new Error('aborted'), {name: 'AbortError'}))
+        await openAndType('soup')
+        expect(addError).not.toHaveBeenCalled()
+
+        // the shape the API client gives an abort: its own error around the browser's
+        mounted.forEach(w => w.unmount())
+        mounted = []
+        apiMock.apiRecipeList.mockRejectedValue(Object.assign(new Error('fetch'), {name: 'FetchError', cause: {name: 'AbortError'}}))
+        await openAndType('soup')
+        expect(addError).not.toHaveBeenCalled()
+    })
+
+    it('moves the highlight with the arrows, stopping at the top, and Enter opens the highlighted recipe', async () => {
+        apiMock.apiRecipeFlatList.mockResolvedValue([1, 2, 3].map(id => ({id: id * 10, name: `Soup ${id}`})))
+        const {wrapper, push} = await openAndType('soup')
+        expect(selected(wrapper)).toEqual(['Soup 1'])
+
+        await press('ArrowDown')
+        await press('ArrowDown')
+        expect(selected(wrapper)).toEqual(['Soup 3'])
+        await press('ArrowUp')
+        expect(selected(wrapper)).toEqual(['Soup 2'])
+        await press('ArrowUp')
+        await press('ArrowUp')
+        expect(selected(wrapper)).toEqual(['Soup 1'])
+        await press('ArrowDown')
+        await press('Enter')
+
+        expect(push.mock.calls).toEqual([[{name: 'RecipeViewPage', params: {id: 20}}]])
+        expect(wrapper.find('input#id_global_search_input').exists()).toBe(false)
+    })
+
+    it('opens the advanced search with the typed text from its row', async () => {
+        const {wrapper, push} = await openAndType('stew')
+
+        await wrapper.findAll('.v-card.mt-1 .v-card-title').at(-1)!.trigger('click')
+
+        expect(push.mock.calls).toEqual([[{name: 'SearchPage', query: {query: 'stew'}}]])
+    })
+
+    it('stops listening to the keyboard once it is gone', async () => {
+        const {wrapper} = await mountSearch()
+        wrapper.unmount()
+        mounted = []
+
+        const event = await press('k', {ctrlKey: true})
+        expect(event.defaultPrevented).toBe(false)
+    })
+})

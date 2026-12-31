@@ -9,6 +9,9 @@ const {apiIngredientParserPostCreateMock, apiFoodListMock, createObjectMock} = v
     apiFoodListMock: vi.fn(),
     createObjectMock: vi.fn(),
 }))
+// filled by the tests that need shopping lists
+const {shoppingLists, addError} = vi.hoisted(() => ({shoppingLists: [] as {id: number, name: string}[], addError: vi.fn()}))
+vi.mock('@/stores/MessageStore', async (imp) => ({...(await imp<any>()), useMessageStore: () => ({addError})}))
 vi.mock('@/openapi', async (imp) => ({
     ...(await imp<any>()),
     ApiApi: class {
@@ -17,7 +20,7 @@ vi.mock('@/openapi', async (imp) => ({
     },
 }))
 vi.mock('@/stores/ShoppingStore', () => ({
-    useShoppingStore: () => ({shoppingLists: [], createObject: createObjectMock}),
+    useShoppingStore: () => ({shoppingLists, createObject: createObjectMock}),
 }))
 vi.mock('@vueuse/router', () => ({
     useRouteQuery: () => ({value: false}),
@@ -123,6 +126,9 @@ describe('ShoppingListEntryInput autocomplete mode', () => {
         const wrapper = mountInput(true)
         expect(field(wrapper).exists()).toBe(true)
         expect(wrapper.find('.multiselect').exists()).toBe(false)
+        // one field only: the plain text field of the other mode is not rendered beside it
+        expect(wrapper.findAll('input[type="text"]')).toHaveLength(1)
+        expect(field(wrapper).props('itemTitle')).toBe('name')
     })
 
     it('searches foods for the typed text after a short pause', async () => {
@@ -283,5 +289,96 @@ describe('ShoppingListEntryInput autocomplete mode', () => {
             expect(createObjectMock).not.toHaveBeenCalled()
             wrapper.unmount()
         })
+    })
+})
+
+describe('ShoppingListEntryInput the entry it adds', () => {
+    const CUP = {id: 3, name: 'cup'}
+    const FLOUR = {id: 1, name: 'Flour'}
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        shoppingLists.length = 0
+        addError.mockReset()
+        apiIngredientParserPostCreateMock.mockReset().mockResolvedValue({ingredient: {amount: 3, unit: CUP, food: FLOUR}})
+        createObjectMock.mockReset().mockResolvedValue({})
+    })
+    afterEach(() => {
+        shoppingLists.length = 0
+    })
+
+    async function submit(props: Record<string, unknown> = {}, selected: number[] = []) {
+        const plugins = mountPlugins(false)
+        const wrapper = mount(ShoppingListEntryInput, {props, global: {plugins}})
+        ;(wrapper.vm.$pinia as any)._s.get('user_preference_store').deviceSettings.shopping_selected_shopping_lists = selected
+        await wrapper.find('input').setValue('3 cups flour')
+        await wrapper.find('input').trigger('keyup.enter')
+        await flushPromises()
+        return wrapper
+    }
+
+    it('has the amount, unit and food the parser read, and no meal plan', async () => {
+        await submit()
+
+        expect(createObjectMock.mock.calls).toEqual([[{amount: 3, unit: CUP, food: FLOUR, shoppingLists: []}, true]])
+    })
+
+    it('counts one of a food the parser read no amount for', async () => {
+        apiIngredientParserPostCreateMock.mockResolvedValue({ingredient: {amount: 0, unit: null, food: FLOUR}})
+        await submit()
+
+        expect(createObjectMock.mock.calls[0][0].amount).toBe(1)
+    })
+
+    it('belongs to the meal plan the input was given', async () => {
+        await submit({mealPlanId: 42})
+
+        expect(createObjectMock.mock.calls[0][0].mealplanId).toBe(42)
+    })
+
+    it('goes on every selected shopping list and no other', async () => {
+        shoppingLists.push({id: 1, name: 'Weekly'}, {id: 2, name: 'Party'}, {id: 3, name: 'Camping'})
+        await submit({}, [3, 1])
+
+        expect(createObjectMock.mock.calls[0][0].shoppingLists).toEqual([{id: 1, name: 'Weekly'}, {id: 3, name: 'Camping'}])
+    })
+
+    it('keeps the spinner of the search field until the entry is saved, also when saving fails', async () => {
+        let finish: (value: undefined) => void = () => {}
+        // the store reports a failed save itself and resolves to nothing
+        createObjectMock.mockImplementation(() => new Promise(resolve => { finish = resolve }))
+        const wrapper = mountInput(true)
+        const input = wrapper.find('input')
+        await input.setValue('3 cups flour')
+        await input.trigger('keydown', {key: 'Enter'})
+        await flushPromises()
+        const loading = () => wrapper.findComponent({name: 'VAutocomplete'}).props('loading')
+        expect(loading()).toBe(true)
+
+        finish(undefined)
+        await flushPromises()
+        expect(loading()).toBe(false)
+    })
+
+    it('stops the spinner of the search field when parsing fails', async () => {
+        apiIngredientParserPostCreateMock.mockRejectedValue(new Error('parser down'))
+        const wrapper = mountInput(true)
+        const input = wrapper.find('input')
+        await input.setValue('3 cups flour')
+        await input.trigger('keydown', {key: 'Enter'})
+        await flushPromises()
+
+        expect(apiIngredientParserPostCreateMock).toHaveBeenCalledTimes(1)
+        expect(wrapper.findComponent({name: 'VAutocomplete'}).props('loading')).toBe(false)
+    })
+
+    it('reports a failed parse, adds nothing and keeps the text', async () => {
+        const failure = new Error('parser down')
+        apiIngredientParserPostCreateMock.mockRejectedValue(failure)
+        const wrapper = await submit()
+
+        expect(addError.mock.calls).toEqual([['CREATE_ERROR', failure]])
+        expect(createObjectMock).not.toHaveBeenCalled()
+        expect(wrapper.find('input').element.value).toBe('3 cups flour')
     })
 })
