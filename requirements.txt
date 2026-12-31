@@ -24,7 +24,7 @@ pyyaml==6.0.5
 uritemplate==4.2.0
 beautifulsoup4==4.15.0
 Jinja2==3.1.6
-django-allauth[mfa,socialaccount]==65.23.3
+django-allauth[mfa,socialaccount]==65.23.4
 recipe-scrapers==15.14.0
 django-scopes==2.2.0
 django-treebeard==7.0.3
@@ -44,10 +44,10 @@ requests-oauthlib==2.0.0
 pyjwt==2.15.1
 python3-saml==1.16.0
 django-vite==3.2.0
-litellm==1.115.0
+litellm==1.115.1
 rapidfuzz==3.14.7
 stripe==17.2.0
-regex==2026.12.28
+regex==2026.12.31
 
 # Development
 pytest== 9.2.0
