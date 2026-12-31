@@ -1569,3 +1569,13 @@ def test_a_sort_key_in_capitals_sorts_like_its_lowercase(u1_s1, recipe_1_s1):
     r = u1_s1.get(f'{reverse(LIST_URL)}?sort_order=NAME')
 
     assert r.status_code == 200
+
+
+def test_flat_lists_a_recipe_shared_with_several_users_once(u1_s1, u2_s1, g1_s1, space_1, recipe_1_s1):
+    with scopes_disabled():
+        recipe_1_s1.shared.add(auth.get_user(u2_s1), auth.get_user(g1_s1))
+
+    r = u1_s1.get(reverse('api:recipe-flat'))
+
+    ids = [row['id'] for row in json.loads(r.content)]
+    assert ids.count(recipe_1_s1.id) == 1
