@@ -8,6 +8,7 @@
 import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {createPinia, setActivePinia} from 'pinia'
 import {ref} from 'vue'
+import {flushPromises} from '@vue/test-utils'
 import {apiMock, resetApiMock} from '../api-mock'
 
 vi.mock('vue-router', () => ({
@@ -36,6 +37,7 @@ vi.mock('@/stores/MessageStore', async (importOriginal) => ({
 
 import {useInventoryEntryForm} from '@/composables/useInventoryEntryForm'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 const t = (k: string) => k
 const SAVED_LOCATION = {id: 5, name: 'Fridge', household: {id: 1, name: 'Home'}}
@@ -318,11 +320,26 @@ describe('useInventoryEntryForm', () => {
         const form = useInventoryEntryForm(t)
         const values = form.copyOptions.map((o: any) => o.value)
         expect(values).toEqual(['food', 'inventoryLocation', 'amount', 'unit', 'expires', 'subLocation'])
+        expect(form.copyOptions.map((o: any) => o.title)).toEqual(['Food', 'InventoryLocation', 'Amount', 'Unit', 'Expires', 'SubLocation'])
     })
 
     it('selectedCopyOptions defaults to every field selected', () => {
         const form = useInventoryEntryForm(t)
         expect(form.selectedCopyOptions.value).toEqual(['food', 'inventoryLocation', 'amount', 'unit', 'expires', 'subLocation'])
+
+        // and with that selection every field of the last entry is copied
+        const last = {
+            id: 9, food: {id: 1, name: 'Rice'}, inventoryLocation: {id: 2, name: 'Freezer', isFreezer: true},
+            amount: 3, unit: {id: 4, name: 'kg'}, expires: new Date('2027-01-01'), subLocation: 'Top Shelf',
+        }
+        form.bookingConfirmEntry.value = last as any
+        form.copyConfirmEntry()
+        expect({
+            food: form.food.value, inventoryLocation: form.inventoryLocation.value, amount: form.amount.value,
+            unit: form.unit.value, expires: form.expires.value, subLocation: form.subLocation.value,
+        }).toEqual({
+            food: last.food, inventoryLocation: last.inventoryLocation, amount: 3, unit: last.unit, expires: last.expires, subLocation: 'Top Shelf',
+        })
     })
 
     it('copyConfirmEntry() resets the form, then copies only the selected fields from bookingConfirmEntry, and calls onCopied', async () => {
@@ -355,5 +372,89 @@ describe('useInventoryEntryForm', () => {
 
         // resetForm() still runs (it's unconditional), only the copy step is skipped
         expect(form.food.value).toBeNull()
+    })
+
+    describe('loadCommonUnits()', () => {
+        const unit = (id: number) => ({id, name: `u${id}`})
+        const lots = (id: number, count: number) => Array.from({length: count}, () => ({unit: unit(id)}))
+
+        it('offers the five units used by the most lots of the inventory, the most used first', async () => {
+            apiMock.apiInventoryEntryList.mockResolvedValue({results: [
+                ...lots(1, 2), ...lots(2, 6), ...lots(3, 1), ...lots(4, 4), {unit: null}, ...lots(5, 3), ...lots(6, 5),
+            ]})
+            const form = useInventoryEntryForm(t)
+
+            form.loadCommonUnits()
+            await flushPromises()
+
+            expect(apiMock.apiInventoryEntryList).toHaveBeenCalledWith({pageSize: 100})
+            expect(form.commonUnits.value).toEqual([unit(2), unit(6), unit(4), unit(5), unit(1)])
+        })
+
+        it('reports a failed load', async () => {
+            const error = new Error('offline')
+            apiMock.apiInventoryEntryList.mockRejectedValue(error)
+            const form = useInventoryEntryForm(t)
+
+            form.loadCommonUnits()
+            await flushPromises()
+
+            expect(addErrorMock).toHaveBeenCalledTimes(1)
+            expect(addErrorMock).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, error)
+            expect(form.commonUnits.value).toEqual([])
+        })
+    })
+
+    describe('editInventory() of the unit and the place', () => {
+        const lot = () => ({
+            id: 7, food: {id: 1, name: 'Flour'}, unit: {id: 1, name: 'g'}, amount: 2,
+            inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false}, expires: new Date('2027-01-01'), subLocation: 'Top',
+        })
+
+        function selected(options = {}) {
+            const form = useInventoryEntryForm(t, options)
+            form.inventoryEntry.value = lot() as any
+            form.inventoryEntrySelected()
+            apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue(lot())
+            return form
+        }
+        const sent = () => apiMock.apiInventoryEntryPartialUpdate.mock.calls.map(c => c[0].patchedInventoryEntry)
+
+        it.each([
+            ['another unit', 'unit', {id: 2, name: 'kg'}, {unit: {id: 2, name: 'kg'}}],
+            ['no unit', 'unit', undefined, {unit: null}],
+            ['another location', 'inventoryLocation', {id: 3, name: 'Freezer'}, {inventoryLocation: {id: 3, name: 'Freezer'}}],
+            ['another place in it', 'subLocation', 'Bottom', {subLocation: 'Bottom'}],
+            ['an emptied place in it', 'subLocation', '', {subLocation: ''}],
+        ])('sends only %s', async (_name, field, value, patch) => {
+            const form = selected()
+            ;(form as any)[field].value = value
+
+            await form.editInventory()
+
+            expect(sent()).toEqual([patch])
+        })
+
+        it('is loading while it saves, and after a failure reports it without calling onEdited', async () => {
+            const onEdited = vi.fn()
+            const onSettled = vi.fn()
+            const form = selected({onEdited, onSettled})
+            let fail: (error: Error) => void = () => {}
+            apiMock.apiInventoryEntryPartialUpdate.mockReturnValue(new Promise((_resolve, reject) => fail = reject))
+            form.amount.value = 5
+            const error = new Error('no')
+
+            const saving = form.editInventory()
+            expect(form.formLoading.value).toBe(true)
+            fail(error)
+            await saving
+
+            expect(form.formLoading.value).toBe(false)
+            expect(addErrorMock).toHaveBeenCalledTimes(1)
+            expect(addErrorMock).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, error)
+            expect(addPreparedMessageMock).not.toHaveBeenCalled()
+            expect(onEdited).not.toHaveBeenCalled()
+            expect(onSettled).toHaveBeenCalledTimes(1)
+        })
     })
 })

@@ -70,6 +70,8 @@ describe('useHierarchyTree', () => {
         mockMerge.mockReset()
         mockRetrieve.mockReset()
     })
+    // also when a test fails before its own call
+    afterEach(() => vi.useRealTimers())
 
     function createTree(editingItem = makeItem(10, 'Produce', null, 3)) {
         return useHierarchyTree({
@@ -232,6 +234,12 @@ describe('useHierarchyTree', () => {
             await tree.moveItem(item, 10)
 
             expect(mockMove).toHaveBeenCalledWith(item, 10)
+
+            // both parents are cached now; another move drops both caches and asks for both again
+            mockList.mockClear()
+            await tree.moveItem(item, 10)
+
+            expect(mockList.mock.calls.map(c => c[0].root)).toEqual([3, 10])
         })
 
         it('sets operating=true during call, false after', async () => {
@@ -315,9 +323,16 @@ describe('useHierarchyTree', () => {
             const tree = createTree()
             const source = makeItem(5, 'Garlic', 3)
             const target = makeItem(10, 'Garlic Powder', 3)
+            // both lists are held already, so listing them again shows they were dropped
+            await tree.loadChildren(3)
+            await tree.loadChildren(10)
+            mockList.mockClear()
             await tree.mergeItem(source, target)
 
             expect(mockMerge).toHaveBeenCalledWith(source, target)
+            // the source's parent and the target are listed again, the source itself is not
+            expect(mockList.mock.calls.map(c => c[0].root)).toEqual([3, 10])
+            expect(tree.operating.value).toBe(false)
         })
 
         it('clears selection if merged item was selected', async () => {
@@ -671,6 +686,101 @@ describe('useHierarchyTree', () => {
             await tree.loadChildren(null)
             // Do not select anything — breadcrumbs should use editingItem
             expect(tree.breadcrumbs.value.length).toBeGreaterThanOrEqual(1)
+            // its parent is not loaded, so the path is the item alone
+            expect(tree.breadcrumbs.value).toEqual([{id: 10, name: 'Produce'}])
+        })
+    })
+
+    describe('doSearch with a short query', () => {
+        it('drops the earlier results and the search that is still waiting', async () => {
+            vi.useFakeTimers()
+            mockList.mockResolvedValue({results: [makeItem(5, 'Apple', null)], next: null})
+            const tree = createTree()
+            tree.doSearch('app')
+            await vi.advanceTimersByTimeAsync(300)
+            expect(tree.searchResults.value).toHaveLength(1)
+
+            tree.doSearch('appl')
+            tree.doSearch('a')
+
+            expect(tree.searchResults.value).toEqual([])
+            await vi.advanceTimersByTimeAsync(300)
+            expect(mockList).toHaveBeenCalledTimes(1)
+            expect(tree.searchResults.value).toEqual([])
+        })
+    })
+
+    describe('failures', () => {
+        async function errorSpy() {
+            const {useMessageStore, ErrorMessageType} = await import('@/stores/MessageStore')
+            return {spy: vi.spyOn(useMessageStore(), 'addError'), ErrorMessageType}
+        }
+
+        it('reports a missing model instead of loading', async () => {
+            const {spy, ErrorMessageType} = await errorSpy()
+            const tree = useHierarchyTree({model: computed(() => false as const), editingItem: computed(() => ({}) as any)})
+
+            await tree.loadChildren(null)
+
+            expect(spy).toHaveBeenCalledTimes(1)
+            expect(spy).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, new Error('GenericModel not available'))
+            expect(mockList).not.toHaveBeenCalled()
+            expect(tree.isLoading(null)).toBe(false)
+        })
+
+        it('keeps the tree and the selection when a move is rejected', async () => {
+            const {spy, ErrorMessageType} = await errorSpy()
+            const error = new Error('no')
+            mockList.mockResolvedValue({results: [makeItem(5, 'Garlic', 3)], next: null})
+            mockMove.mockRejectedValue(error)
+            const tree = createTree()
+            await tree.loadChildren(3)
+            const item = makeItem(5, 'Garlic', 3)
+            tree.selectItem(item)
+
+            await tree.moveItem(item, 10)
+
+            expect(spy).toHaveBeenCalledTimes(1)
+            expect(spy).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, error)
+            expect((tree.selectedItem.value as any).parent).toBe(3)
+            expect(tree.findItemInCache(5)).not.toBeNull()
+            expect(mockList).toHaveBeenCalledTimes(1)
+            expect(tree.operating.value).toBe(false)
+        })
+
+        it('keeps the selection when a merge is rejected', async () => {
+            const {spy, ErrorMessageType} = await errorSpy()
+            const error = new Error('no')
+            mockMerge.mockRejectedValue(error)
+            const tree = createTree()
+            const source = makeItem(5, 'Garlic', 3)
+            tree.selectItem(source)
+
+            await tree.mergeItem(source, makeItem(10, 'Target', 3))
+
+            expect(spy).toHaveBeenCalledTimes(1)
+            expect(spy).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, error)
+            expect(tree.selectedItem.value?.id).toBe(5)
+            expect(mockList).not.toHaveBeenCalled()
+            expect(tree.operating.value).toBe(false)
+        })
+    })
+
+    describe('moveItem to the root', () => {
+        it('lists the old parent and the root again, and the selected item has no parent', async () => {
+            mockMove.mockResolvedValue({})
+            mockList.mockResolvedValue({results: [], next: null})
+            const tree = createTree()
+            await tree.loadChildren(null)
+            mockList.mockClear()
+            const item = makeItem(5, 'Garlic', 3)
+            tree.selectItem(item)
+
+            expect(await tree.moveItem(item, 0)).toBe(true)
+
+            expect(mockMove).toHaveBeenCalledWith(item, 0)
+            expect(mockList.mock.calls.map(c => c[0].root)).toEqual([3, 0])
+            expect((tree.selectedItem.value as any).parent).toBeNull()
         })
     })
 })

@@ -51,4 +51,14 @@ describe('usePrefersReducedMotion', () => {
         wrapper.unmount()
         expect(motion.listenerCount()).toBe(0)
     })
+
+    it('is false, without an error, where the browser cannot answer', () => {
+        const real = window.matchMedia
+        window.matchMedia = undefined as unknown as typeof window.matchMedia
+        try {
+            expect(usePrefersReducedMotion().value).toBe(false)
+        } finally {
+            window.matchMedia = real
+        }
+    })
 })

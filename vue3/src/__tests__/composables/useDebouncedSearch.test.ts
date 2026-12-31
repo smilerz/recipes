@@ -47,6 +47,19 @@ describe('useDebouncedSearch', () => {
             expect(signal.value).toBeInstanceOf(AbortSignal)
             expect(signal.value.aborted).toBe(false)
         })
+
+        it('aborts the signal of the last search when the debounced search starts', async () => {
+            const { inputValue, signal } = inComponent(() => useDebouncedSearch({ debounce: 300 }))
+            const first = signal.value
+
+            inputValue.value = 'test'
+            await nextTick()
+            expect(first.aborted).toBe(false)
+            vi.advanceTimersByTime(300)
+
+            expect(first.aborted).toBe(true)
+            expect(signal.value.aborted).toBe(false)
+        })
     })
 
     describe('debouncing', () => {
@@ -167,6 +180,21 @@ describe('useDebouncedSearch', () => {
             reset()
 
             expect(originalSignal.aborted).toBe(true)
+        })
+    })
+
+    describe('unmount', () => {
+        it('aborts the running search and drops the pending one', async () => {
+            const { inputValue, debouncedValue, signal } = inComponent(() => useDebouncedSearch({ debounce: 300 }))
+            const running = signal.value
+            inputValue.value = 'late'
+            await nextTick()
+
+            hosts.pop()!.unmount()
+
+            expect(running.aborted).toBe(true)
+            vi.advanceTimersByTime(300)
+            expect(debouncedValue.value).toBe('')
         })
     })
 })

@@ -1,14 +1,20 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { useFileApi } from '@/composables/useFileApi'
-import { makeUserFile } from '@/__tests__/factories'
+import { ResponseError } from '@/openapi'
 
 vi.mock('@/utils/cookie', () => ({
     getCookie: () => 'test-csrf-token',
 }))
 
 describe('useFileApi', () => {
+    const realFetch = global.fetch
+    let base: HTMLBaseElement
+    afterEach(() => {
+        global.fetch = realFetch
+        base.remove()
+    })
     beforeEach(() => {
-        const base = document.createElement('base')
+        base = document.createElement('base')
         base.href = 'http://localhost:8000/'
         document.head.appendChild(base)
 
@@ -17,7 +23,6 @@ describe('useFileApi', () => {
 
     describe('createOrUpdateUserFile', () => {
         it('sends POST for new file and returns UserFile', async () => {
-            const mockUserFile = makeUserFile({ id: 5, name: 'photo.jpg' })
             global.fetch = vi.fn().mockResolvedValue({
                 ok: true,
                 json: () => Promise.resolve({
@@ -66,6 +71,11 @@ describe('useFileApi', () => {
                 expect.stringContaining('api/user-file/3/'),
                 expect.objectContaining({ method: 'PUT' }),
             )
+            const init = vi.mocked(global.fetch).mock.calls[0]![1]!
+            expect(init.headers).toEqual({ 'X-CSRFToken': 'test-csrf-token' })
+            const body = init.body as FormData
+            expect([...body.keys()]).toEqual(['name'])
+            expect(body.get('name')).toBe('updated.jpg')
         })
 
         it('sets fileApiLoading during request', async () => {
@@ -114,6 +124,10 @@ describe('useFileApi', () => {
             global.fetch = vi.fn().mockResolvedValue({ok: false, status: 400})
             const {patchRecipeImage} = useFileApi()
             await expect(patchRecipeImage(9, {order: 1})).rejects.toBeTruthy()
+
+            const error = await patchRecipeImage(9, {order: 1}).catch(e => e)
+            expect(error).toBeInstanceOf(ResponseError)
+            expect(error.response.status).toBe(400)
         })
     })
 })

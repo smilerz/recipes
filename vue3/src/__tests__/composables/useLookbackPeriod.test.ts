@@ -63,4 +63,20 @@ describe('useLookbackPeriod', () => {
         const now = new Date('2026-10-17T12:00:00Z')
         expect(since(now)).toEqual(new Date('2026-09-17T12:00:00Z'))
     })
+
+    it('starts Use up on 7 days whatever the shopping list\'s recent-days setting is', () => {
+        useUserPreferenceStore().userSettings.shoppingRecentDays = 14
+        // a device starts with 7 remembered for Use up; without it the fallback is what answers
+        useUserPreferenceStore().deviceSettings.pantry_useUpLookbackDays = undefined as unknown as number
+        const {days, options} = useLookbackPeriod('useUp')
+        expect(days.value).toBe(7)
+        expect(options.value).toEqual([7, 30, 90])
+    })
+
+    it.each([['not a number', NaN], ['text', '30'], ['endless', Infinity], ['zero', 0]])('ignores a remembered value that is %s', (_name, remembered) => {
+        useUserPreferenceStore().deviceSettings.pantry_useUpLookbackDays = remembered as number
+        const {days, options} = useLookbackPeriod('useUp')
+        expect(days.value).toBe(7)
+        expect(options.value).toEqual([7, 30, 90])
+    })
 })

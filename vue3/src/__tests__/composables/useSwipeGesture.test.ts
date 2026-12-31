@@ -206,8 +206,12 @@ describe('useSwipeGesture', () => {
     })
 
     describe('document touchstart listener install/remove', () => {
+        const documentSpies: {mockRestore: () => void}[] = []
+        afterEach(() => documentSpies.splice(0).forEach(spy => spy.mockRestore()))
+
         it('installs a touchstart listener when a snap is active', async () => {
             const addSpy = vi.spyOn(document, 'addEventListener')
+            documentSpies.push(addSpy)
             const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
             g.onTouchStart(touch(0, 0), 1)
             g.onTouchMove(touch(SWIPE_THRESHOLD, 0), 1)
@@ -219,6 +223,7 @@ describe('useSwipeGesture', () => {
 
         it('removes the listener on scope dispose', async () => {
             const removeSpy = vi.spyOn(document, 'removeEventListener')
+            documentSpies.push(removeSpy)
             const scope = effectScope()
             let g: ReturnType<typeof useSwipeGesture>
             scope.run(() => {

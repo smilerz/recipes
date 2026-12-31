@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia, type PiniaPlugin } from 'pinia'
-import { defineComponent } from 'vue'
+import { computed, defineComponent } from 'vue'
 import { mount } from '@vue/test-utils'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 
@@ -86,5 +86,62 @@ describe('default filter placement', () => {
 
         expect(DEFAULT_DRAWER_FILTERS).toContain('planned')
         expect(DEFAULT_DRAWER_FILTERS.indexOf('planned')).toBe(DEFAULT_DRAWER_FILTERS.indexOf('makenow') + 1)
+
+        // and that list is what a device that never saved a placement gets
+        const {composable, store} = setup()
+        store.deviceSettings.search_drawerFilters = undefined as unknown as string[]
+        expect(composable.isDrawerSelected('planned')).toBe(true)
+    })
+})
+
+describe('useFilterPlacement — placing filters', () => {
+    beforeEach(() => resetApiMock())
+
+    it('takes a filter out of the default drawer and keeps the others', async () => {
+        const {DEFAULT_DRAWER_FILTERS} = await import('@/composables/useFilterPlacement')
+        const {composable, store} = setup()
+        store.deviceSettings.search_drawerFilters = undefined as unknown as string[]
+
+        composable.toggleDrawer('ratingGte')
+
+        expect(store.deviceSettings.search_drawerFilters).toEqual(DEFAULT_DRAWER_FILTERS.filter(k => k !== 'ratingGte'))
+        expect(composable.isDrawerSelected('ratingGte')).toBe(false)
+        expect(DEFAULT_DRAWER_FILTERS).toContain('ratingGte')
+    })
+
+    it('adds a filter at the end of the drawer, and leaves the page filters as they are', () => {
+        const {composable, store} = setup(['_keywordsGroup'], ['servings'])
+
+        composable.toggleDrawer('ratingGte')
+
+        expect(store.deviceSettings.search_drawerFilters).toEqual(['servings', 'ratingGte'])
+        expect(store.deviceSettings.search_inlineFilters).toEqual(['_keywordsGroup'])
+    })
+
+    it('adds a filter at the end of the page filters, and leaves the drawer as it is', () => {
+        const {composable, store} = setup(['_keywordsGroup'], ['servings'])
+
+        composable.toggleInline('ratingGte')
+
+        expect(store.deviceSettings.search_inlineFilters).toEqual(['_keywordsGroup', 'ratingGte'])
+        expect(store.deviceSettings.search_drawerFilters).toEqual(['servings'])
+    })
+
+    it('offers every filter that is not hidden to be placed, by group, without the groupless ones and empty groups', () => {
+        const {composable} = setup()
+        const def = (key: string, hidden = false) => ({key, hidden} as any)
+        const grouped = computed(() => new Map([
+            ['', [def('loose')]],
+            ['rating', [def('ratingGte'), def('ratingExact', true)]],
+            ['secret', [def('internalOnly', true)]],
+            ['dates', [def('cookedon'), def('createdon')]],
+        ]))
+
+        const result = composable.configurableFiltersByGroup(grouped).value
+
+        expect([...result].map(([group, defs]) => [group, defs.map(d => d.key)])).toEqual([
+            ['rating', ['ratingGte']],
+            ['dates', ['cookedon', 'createdon']],
+        ])
     })
 })

@@ -54,4 +54,27 @@ describe('useSafeAreaBottom', () => {
         wrapper.unmount()
         expect(document.body.children.length).toBe(before)
     })
+
+    it('reads it again when the window is resized', async () => {
+        const spy = mockInset(34)
+        const {wrapper, height} = mountWithInset()
+        await nextTick()
+        spy.mockRestore()
+        mockInset(12)
+        window.dispatchEvent(new Event('resize'))
+        expect(height.value).toBe(12)
+        wrapper.unmount()
+    })
+
+    it.each(['resize', 'orientationchange'])('no longer reads it on %s once the component is gone', async (type) => {
+        mockInset(34)
+        const {wrapper, height} = mountWithInset()
+        await nextTick()
+
+        wrapper.unmount()
+        window.dispatchEvent(new Event(type))
+
+        // a listener left behind would measure with no probe and set 0
+        expect(height.value).toBe(34)
+    })
 })

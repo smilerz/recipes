@@ -36,4 +36,46 @@ describe('useTabScroll', () => {
         await nextTick()
         expect(scroller.scrollTop).toBe(80)
     })
+
+    it('puts the first tab, and no tab at all, at the top', async () => {
+        const scroller = scrollerAt()
+        const tab = ref<string | undefined>(undefined)
+        useTabScroll(tab, () => scroller)
+
+        scroller.scrollTop = 300
+        tab.value = 'book'
+        await nextTick()
+        await nextTick()
+        expect(scroller.scrollTop).toBe(0)
+
+        scroller.scrollTop = 120
+        tab.value = undefined
+        await nextTick()
+        await nextTick()
+        expect(scroller.scrollTop).toBe(0)
+    })
+
+    it('does nothing while there is no scroller, and keeps what it remembered', async () => {
+        const scroller = scrollerAt()
+        let present = true
+        const tab = ref('book')
+        useTabScroll(tab, () => present ? scroller : null)
+        scroller.scrollTop = 300
+        tab.value = 'stock'
+        await nextTick()
+        await nextTick()
+
+        present = false
+        scroller.scrollTop = 50
+        tab.value = 'log'
+        await nextTick()
+        await nextTick()
+        expect(scroller.scrollTop).toBe(50)
+
+        present = true
+        tab.value = 'book'
+        await nextTick()
+        await nextTick()
+        expect(scroller.scrollTop).toBe(300)
+    })
 })

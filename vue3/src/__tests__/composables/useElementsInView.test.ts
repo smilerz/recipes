@@ -101,6 +101,7 @@ describe('useElementsInView', () => {
         await nextTick()
 
         expect(live().opts?.rootMargin ?? '0px').toMatch(/^-?0px 0px -?0px 0px$|^0px$/)
+        expect(live().opts.rootMargin).toBe('0px 0px 0px 0px')
     })
 
     it('watches again when what is covered changes (the navigation goes off the screen)', async () => {
@@ -153,6 +154,10 @@ describe('barsCoverage', () => {
 
     it('has nothing covered at the bottom while the navigation is off the screen', () => {
         expect(barsCoverage(host('--v-layout-top: 56px; --v-layout-bottom: 56px'), 56)).toEqual({top: 56, bottom: 0})
+    })
+
+    it('never covers less than nothing at the bottom, when the navigation has moved further than it is high', () => {
+        expect(barsCoverage(host('--v-layout-top: 56px; --v-layout-bottom: 56px'), 80)).toEqual({top: 56, bottom: 0})
     })
 
     it('covers nothing where there is no layout', () => {

@@ -42,7 +42,10 @@ beforeEach(() => {
     })
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+})
 
 function mountWith(field: ReturnType<typeof fakeField>, label = ref('fl oz'), iconsWidth?: () => number) {
     let tight: any
@@ -124,5 +127,27 @@ describe('useTightFieldIcons', () => {
         await nextTick()
         wrapper.unmount()
         expect(disconnect).toHaveBeenCalled()
+    })
+
+    it('takes the padding of the text area off the room for the text', async () => {
+        const field = fakeField({input: 108, text: 100})
+        const input = field.root.querySelector<HTMLElement>('.v-field__input')!
+        input.style.paddingLeft = '6px'
+        input.style.paddingRight = '4px'
+        document.body.appendChild(field.root)
+
+        const {tight} = mountWith(field)
+        await nextTick()
+
+        // 100px of text in 108 - 10 = 98px
+        expect(tight()).toBe(true)
+        field.root.remove()
+    })
+
+    it('still measures once where the browser cannot watch the size', async () => {
+        vi.stubGlobal('ResizeObserver', undefined)
+        const {tight} = mountWith(fakeField({input: 108, text: 120}))
+        await nextTick()
+        expect(tight()).toBe(true)
     })
 })

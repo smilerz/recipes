@@ -88,6 +88,9 @@ describe('useModelEditorFunctions', () => {
         it('sets editingObjChanged to false after setup', async () => {
             const { composable } = mountWithComposable()
 
+            // left over from the object the editor held before
+            composable.editingObjChanged.value = true
+
             await composable.setupState(makeFood(), undefined)
 
             expect(composable.editingObjChanged.value).toBe(false)
@@ -200,10 +203,17 @@ describe('useModelEditorFunctions', () => {
 
             const { composable, emit } = mountWithComposable()
             await composable.setupState(makeFood({ id: 1 }), undefined)
+            const edited = composable.editingObj.value
 
             await composable.saveObject()
 
             expect(emit).toHaveBeenCalledWith('save', updated)
+            expect(apiMock.apiFoodUpdate).toHaveBeenCalledTimes(1)
+            expect(apiMock.apiFoodUpdate.mock.calls[0][0].id).toBe(1)
+            expect(apiMock.apiFoodUpdate.mock.calls[0][0].food).toBe(edited)
+            expect(apiMock.apiFoodCreate).not.toHaveBeenCalled()
+            expect(composable.editingObj.value.name).toBe('Updated')
+            expect(composable.loading.value).toBe(false)
         })
 
         it('calls create for new objects and emits create', async () => {
@@ -212,10 +222,16 @@ describe('useModelEditorFunctions', () => {
 
             const { composable, emit } = mountWithComposable()
             await composable.setupState(null, undefined)
+            composable.editingObj.value.name = 'Typed'
 
             await composable.saveObject()
 
             expect(emit).toHaveBeenCalledWith('create', created)
+            expect(apiMock.apiFoodCreate).toHaveBeenCalledTimes(1)
+            expect(apiMock.apiFoodCreate.mock.calls[0][0].food.name).toBe('Typed')
+            expect(apiMock.apiFoodUpdate).not.toHaveBeenCalled()
+            expect(composable.editingObj.value.id).toBe(99)
+            expect(composable.loading.value).toBe(false)
         })
     })
 
@@ -267,6 +283,11 @@ describe('useModelEditorFunctions', () => {
             await composable.deleteObject()
 
             expect(emit).toHaveBeenCalledWith('delete', expect.any(Object))
+            expect(apiMock.apiFoodDestroy).toHaveBeenCalledTimes(1)
+            expect(apiMock.apiFoodDestroy).toHaveBeenCalledWith({ id: 1 })
+            expect(emit).toHaveBeenCalledWith('delete', expect.objectContaining({ id: 1 }))
+            expect(composable.editingObj.value).toEqual({})
+            expect(composable.loading.value).toBe(false)
         })
     })
 

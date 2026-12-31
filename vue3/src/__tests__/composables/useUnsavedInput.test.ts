@@ -58,4 +58,11 @@ describe('useUnsavedInput', () => {
         await settle()
         expect(d.dirty.value).toBe(false)
     })
+
+    it('is not made dirty by marking a closed dialog clean and then changing a field', async () => {
+        const d = await setup()
+        d.markClean()
+        d.name.value = 'Stew'
+        expect(d.dirty.value).toBe(false)
+    })
 })
