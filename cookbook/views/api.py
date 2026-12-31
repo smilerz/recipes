@@ -2541,7 +2541,8 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
         using_steps = [o for o in collector.protected if isinstance(o, Step)]
         parents = list(Recipe.objects.filter(steps__in=using_steps).distinct().order_by('name'))
         # a recipe the user may not see (someone's private one) still blocks the delete, but is not named
-        parents = [p if can_view_recipe(self.request.user, p) else Recipe(name='A recipe you cannot see') for p in parents]
+        # each hidden one gets its own negative id, so a list of them has distinct keys and no id of a real recipe
+        parents = [p if can_view_recipe(self.request.user, p) else Recipe(pk=-(n + 1), name='A recipe you cannot see') for n, p in enumerate(parents)]
         orphaned = [step for step in using_steps if not step.recipe_set.exists()]
         others = [o for o in collector.protected if not isinstance(o, Step)]
         return parents + orphaned + others + list(Food.objects.filter(recipe=obj, space=obj.space).order_by('name'))
