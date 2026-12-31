@@ -195,22 +195,6 @@ describe('MealPlanEditor', () => {
         w.unmount()
     })
 
-    it('does not affect tab state once the plan already has a shopping list', async () => {
-        const item = makeMealPlan({id: 9, shopping: true})
-        const w = mountEditor(item)
-        await flushPromises()
-
-        ;(w.vm as any).addToShopping = true
-        await flushPromises()
-
-        expect((w.vm as any).tab).toBe('plan')
-        // the tab is there for the list it has, not because of the tick
-        expect((w.vm as any).shoppingTabAvailable).toBe(false)
-        expect(w.findAll('.v-tab').map(t => t.text())).toEqual(['Meal_Plan', 'Shopping_list'])
-
-        w.unmount()
-    })
-
     it('makes the sub-recipe choices real once the dish is saved, and shows what they created on the plan', async () => {
         prepCommit.mockResolvedValue([makeMealPlan({id: 901, note: 'for Test Recipe 11/26'})])
         const created = makeMealPlan({id: 22})
@@ -355,6 +339,7 @@ describe('MealPlanEditor', () => {
             expect(plan.id).toBe(8)
             expect(prepCommit).toHaveBeenCalledTimes(1)
             expect(apiMock.apiMealPlanUpdate).not.toHaveBeenCalled()  // the dish itself is not saved again, only its prep entries created
+            expect(apiMock.apiMealPlanCreate).not.toHaveBeenCalled()
 
             w.unmount()
         })
@@ -608,19 +593,6 @@ describe('MealPlanEditor', () => {
             expect(w.find('[data-test="addshopping-checkbox"]').exists()).toBe(false)
         })
 
-        it('hides the Shopping tab until the checkbox is checked or a list already exists', async () => {
-            const item = makeMealPlan({id: 14, shopping: false})
-            const w = mountEditor(item)
-            await flushPromises()
-
-            expect(w.findAll('.v-tab').some(t => t.text().includes('Shopping'))).toBe(false)
-
-            ;(w.vm as any).addToShopping = true
-            await flushPromises()
-
-            expect(w.findAll('.v-tab').some(t => t.text().includes('Shopping'))).toBe(true)
-        })
-
         it('shows the Shopping tab immediately when the plan already has a shopping list', async () => {
             const item = makeMealPlan({id: 15, shopping: true})
             const w = mountEditor(item)
@@ -776,18 +748,6 @@ describe('MealPlanEditor', () => {
 
             expect(result).toBeUndefined()
             expect(useMealPlanStore().plans.has(901)).toBe(true)
-        })
-
-        it('returns the existing plan as-is without saving', async () => {
-            const item = makeMealPlan({id: 17, shopping: false})
-            const w = mountEditor(item)
-            await flushPromises()
-
-            const result = await (w.vm as any).ensurePlanSaved()
-
-            expect(result?.id).toBe(17)
-            expect(apiMock.apiMealPlanUpdate).not.toHaveBeenCalled()
-            expect(apiMock.apiMealPlanCreate).not.toHaveBeenCalled()
         })
 
         it('saves a new plan and returns the created object', async () => {

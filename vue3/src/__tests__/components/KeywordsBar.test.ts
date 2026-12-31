@@ -78,17 +78,9 @@ describe('KeywordsBar', () => {
         expect(chips[3].text()).toContain('+2')
     })
 
-    it('does not show +N chip when keywords fit within maxKeywords', () => {
-        const keywords = makeKeywords(2)
-        const w = mountKeywordsBar({ keywords, maxKeywords: 3 })
+    it.each([2, 3])('does not show +N chip for %i keywords when maxKeywords is 3', (count) => {
+        const w = mountKeywordsBar({ keywords: makeKeywords(count), maxKeywords: 3 })
         const chips = w.findAll('.v-chip')
-        expect(chips).toHaveLength(2)
-    })
-
-    it('does not show +N chip when keywords exactly equal maxKeywords', () => {
-        const keywords = makeKeywords(3)
-        const w = mountKeywordsBar({ keywords, maxKeywords: 3 })
-        const chips = w.findAll('.v-chip')
-        expect(chips).toHaveLength(3)
+        expect(chips).toHaveLength(count)
     })
 })

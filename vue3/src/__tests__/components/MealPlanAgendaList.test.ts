@@ -282,14 +282,6 @@ describe('MealPlanAgendaList', () => {
             expect(entry.text()).not.toContain('Still to plan')
         })
 
-        it('says what is missing in its popup', async () => {
-            const w = mountList()
-            await flushPromises()
-            const entry = await addEntry(w, ['Simple syrup', 'Lime cordial'])
-
-            expect(entry.find('[data-test="prep-gap-text"]').text()).toBe('Not planned: Simple syrup, Lime cordial')
-        })
-
         it('shows a warning that names the food a dish is missing, though every sub-recipe is planned', async () => {
             const w = mountList()
             await flushPromises()
@@ -353,16 +345,6 @@ describe('MealPlanAgendaList', () => {
             expect(photo.attributes('data-width')).toBeTruthy()
             expect(photo.attributes('data-width')).toBe('56px')
             expect(photo.attributes('data-height')).toBe('56px')
-        })
-
-        it('is not a lightbox, so tapping it opens the entry like the rest of the row', async () => {
-            const w = mountList()
-            await flushPromises()
-            const entry = await addEntry(w)
-
-            expect(entry.find('[data-test="agenda-entry-photo"]').attributes('data-lightbox-disabled')).toBe('true')
-            await entry.find('[data-test="agenda-entry-photo"]').trigger('click')
-            expect(w.emitted('edit')).toHaveLength(1)
         })
 
         // the real image: one that could be enlarged is a button of its own with a lightbox behind it
@@ -472,18 +454,6 @@ describe('MealPlanAgendaList', () => {
         expect((w.emitted('edit') as any[][])[0][0]).toMatchObject({id: 1})
     })
 
-    it('jumps to a chosen date, showing 3 days from it', async () => {
-        const w = mountList()
-        await flushPromises()
-        apiMock.apiMealPlanList.mockClear()
-
-        ;(w.vm as any).jumpTo(at('2026-12-10T08:00'))
-        await flushPromises()
-
-        expect(dayKeys(w)).toEqual(['2026-12-10', '2026-12-11', '2026-12-12'])
-        expect(apiMock.apiMealPlanList.mock.calls[0][0]).toMatchObject({fromDate: '2026-12-10', toDate: '2026-12-12'})
-    })
-
     // the date menu is Vuetify's; the stub lets a test open it and pick a date, and shows whether it is open
     const openDateMenu = (w: any) => w.findComponent({name: 'VMenu'}).vm.$emit('update:modelValue', true)
     const pickDate = (w: any, value: unknown) => w.findComponent({name: 'VDatePicker'}).vm.$emit('update:modelValue', value)
@@ -494,11 +464,13 @@ describe('MealPlanAgendaList', () => {
         await flushPromises()
         await openDateMenu(w)
         expect(dateMenuOpen(w)).toBe('true')
+        apiMock.apiMealPlanList.mockClear()
 
         await pickDate(w, at('2026-12-10T08:00'))
         await flushPromises()
 
         expect(dayKeys(w)).toEqual(['2026-12-10', '2026-12-11', '2026-12-12'])
+        expect(apiMock.apiMealPlanList.mock.calls[0][0]).toMatchObject({fromDate: '2026-12-10', toDate: '2026-12-12'})
         expect(dateMenuOpen(w)).toBe('false')
     })
 

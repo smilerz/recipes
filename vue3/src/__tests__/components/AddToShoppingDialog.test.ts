@@ -12,12 +12,13 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ResponseError: class extends Error { response: any; constructor(r: any) { super(); this.response = r } },
 }))
 
+const { addErrorMock } = vi.hoisted(() => ({ addErrorMock: vi.fn() }))
 vi.mock('@/stores/MessageStore', async (importOriginal) => {
     const actual = await importOriginal<any>()
     return {
         ...actual,
         useMessageStore: () => ({
-            addError: vi.fn(),
+            addError: addErrorMock,
             addPreparedMessage: vi.fn(),
             addMessage: vi.fn(),
             deleteAllMessages: vi.fn(),
@@ -38,7 +39,8 @@ vi.mock('@vueuse/router', () => ({
     useRouteQuery: () => ({ value: false }),
 }))
 
-import ScalableNumberInput from '@/components/inputs/ScalableNumberInput.vue'
+import { ErrorMessageType } from '@/stores/MessageStore'
+import ScalableNumberInput from'@/components/inputs/ScalableNumberInput.vue'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import AddToShoppingDialog from '@/components/dialogs/AddToShoppingDialog.vue'
 import RecipeShoppingPreview from '@/components/display/RecipeShoppingPreview.vue'
@@ -110,18 +112,32 @@ describe('AddToShoppingDialog', () => {
         expect(apiMock.apiShoppingListRecipeCreate).toHaveBeenCalledWith({shoppingListRecipe: {recipe: 1, servings: 2, mealplan: 77}})
     })
 
-    it('forwards recipe, mealPlan and onBeforeCommit to the shared preview', async () => {
+    it('links the shopping list to a plan that is already saved, without saving it again', async () => {
         apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 1, steps: [makeStep({ ingredients: [makeIngredient()] })], servings: 4 }))
         apiMock.apiRecipeRelatedList.mockResolvedValue([])
+        apiMock.apiShoppingListRecipeCreate = vi.fn().mockResolvedValue({id: 5})
+        apiMock.apiShoppingListRecipeBulkCreateEntriesCreate = vi.fn().mockResolvedValue({})
         const onBeforeCommit = vi.fn()
-        const mealPlan = { id: 5 }
 
-        const wrapper = mountDialog(undefined, { mealPlan, onBeforeCommit })
+        mountDialog(undefined, { mealPlan: { id: 5, servings: 3 }, onBeforeCommit })
+        await flushPromises()
+        document.body.querySelector<HTMLElement>('[data-test="add-to-shopping"]')!.click()
         await flushPromises()
 
-        const preview = wrapper.findComponent(RecipeShoppingPreview)
-        expect(preview.props('mealPlan')).toEqual(mealPlan)
-        expect(preview.props('onBeforeCommit')).toBe(onBeforeCommit)
+        expect(onBeforeCommit).not.toHaveBeenCalled()
+        expect(apiMock.apiShoppingListRecipeCreate).toHaveBeenCalledWith({shoppingListRecipe: {recipe: 1, servings: 3, mealplan: 5}})
+    })
+
+    it('reports a recipe that cannot be loaded', async () => {
+        const failure = new Error('gone')
+        apiMock.apiRecipeRetrieve.mockRejectedValue(failure)
+        apiMock.apiRecipeRelatedList.mockReturnValue(new Promise(() => {}))
+
+        mountDialog()
+        await flushPromises()
+
+        expect(addErrorMock).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
+        expect(document.body.querySelectorAll('[data-test="shopping-row"]')).toHaveLength(0)
     })
 
     it('closes the dialog and re-emits created when the shared preview emits created', async () => {
