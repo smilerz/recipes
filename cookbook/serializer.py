@@ -1295,6 +1295,14 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
     def validate_url(self, value):
         return web_address_or_empty(value, _('The website has to be a web address (http or https).'))
 
+    def validate_properties(self, value):
+        # the nested write loads a property by the id in the body: only the properties of this food may be named, not those of another food
+        own_ids = set(self.instance.properties.values_list('id', flat=True)) if self.instance else set()
+        for sent in self.initial_data.get('properties') or []:
+            if isinstance(sent, dict) and sent.get('id') and sent['id'] not in own_ids:
+                raise serializers.ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=sent['id']))
+        return value
+
     def validate_recipe(self, value):
         # a food is linked to a recipe the same way it is looked up on save, and only to one the user may see
         if value:
