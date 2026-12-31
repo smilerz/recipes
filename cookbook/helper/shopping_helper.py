@@ -1,6 +1,7 @@
 
 from decimal import Decimal
 
+from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext as _
 
@@ -98,6 +99,7 @@ class RecipeShoppingEditor():
     def _include_related(self):
         return self.created_by.userpreference.mealplan_autoinclude_related
 
+    @transaction.atomic  # the list recipe and its entries are made together or not at all
     def create(self, **kwargs):
         # Without explicit ingredients this is the silent "auto add": the recipe's own lines plus every related recipe's, leaving out
         # a food that is itself a related recipe (it is made, not bought) and always leaving out what is on hand. DEPRECATED - the web app no longer calls it this way (its preview asks

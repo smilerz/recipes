@@ -18823,7 +18823,6 @@ components:
           nullable: true
         food_id:
           type: integer
-          nullable: true
         ingredient_id:
           type: integer
           nullable: true

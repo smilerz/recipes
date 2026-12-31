@@ -41,7 +41,7 @@ from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
+from django.utils.dateparse import parse_date, parse_datetime
 from django.utils.translation import gettext as _
 from django_scopes import scopes_disabled
 from drf_spectacular.types import OpenApiTypes
@@ -72,7 +72,7 @@ from treebeard.exceptions import InvalidMoveToDescendant, InvalidPosition, PathO
 from cookbook.connectors.connector_manager import ConnectorManager, ActionType
 from cookbook.forms import ImportForm, ImportExportBase
 from cookbook.helper import recipe_url_import as helper
-from cookbook.helper.HelperFunctions import filter_by_int, str2bool, safe_request
+from cookbook.helper.HelperFunctions import filter_by_int, id_or_nothing, ids_or_nothing, str2bool, safe_request
 from cookbook.helper.ai_helper import can_perform_ai_request, apply_api_base, parse_ai_json, AiCallbackHandler
 from cookbook.helper.batch_edit_helper import apply_relation_edits, invalid_id_response, remove_from_relation, set_relation, users_in_space
 from cookbook.helper.food_availability_helper import (
@@ -222,12 +222,17 @@ class DefaultPagination(PageNumberPagination):
     page_size_query_param = 'page_size'
     max_page_size = 200
 
+    def paginate_queryset(self, queryset, request, view=None):
+        # stamped before the rows are read: a row changed while reading is then found by the next sync from this timestamp
+        self._timestamp = timezone.now()
+        return super().paginate_queryset(queryset, request, view)
+
     def get_paginated_response(self, data):
         return Response({
             'count': self.page.paginator.count,
             'next': self.get_next_link(),
             'previous': self.get_previous_link(),
-            'timestamp': timezone.now().isoformat(),
+            'timestamp': getattr(self, '_timestamp', None) and self._timestamp.isoformat() or timezone.now().isoformat(),
             'results': data,
         })
 
@@ -1047,7 +1052,7 @@ class InventoryEntryViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
                 queryset = self._filter_by_food(queryset)
 
             if inventory_location_id := self.request.query_params.get('inventory_location_id'):
-                queryset = queryset.filter(inventory_location_id=inventory_location_id)
+                queryset = queryset.filter(inventory_location_id=id_or_nothing(inventory_location_id))
 
             queryset = self._apply_discovery_filters(queryset)
 
@@ -1088,6 +1093,8 @@ class InventoryEntryViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
         selection to every descendant food (like the recipe search's include_children)."""
         params = self.request.query_params
         food_id, food_ids, query = params.get('food_id'), params.getlist('food_ids'), params.get('query')
+        food_id = id_or_nothing(food_id) if food_id else food_id
+        food_ids = ids_or_nothing(food_ids)
 
         if str2bool(params.get('include_children')) and (food_id or food_ids or query):
             roots = Food.objects.filter(space=self.request.space)
@@ -1163,6 +1170,8 @@ class InventoryEntryViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
                 if food is None:
                     continue
                 unit = Unit.objects.filter(id=item['unit'], space=request.space).first() if item['unit'] else None
+                if item['unit'] and unit is None:
+                    raise DRFValidationError({'unit': _('Invalid pk "{pk}" - object does not exist.').format(pk=item['unit'])})
                 location = None
                 if item['inventory_location']:
                     location = InventoryLocation.objects.filter(
@@ -1261,6 +1270,7 @@ class InventoryEntryViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
     @extend_schema(methods=['POST'], request=None, responses={200: InventoryEntrySerializer})
     @extend_schema(methods=['DELETE'], request=None, responses={200: InventoryEntrySerializer})
     @decorators.action(detail=True, methods=['POST', 'DELETE'])
+    @transaction.atomic  # the opened date, the recomputed expiry and the log are one change
     def open(self, request, pk):
         """Mark a lot opened (POST) or undo that (DELETE) — starts/clears the Opened shelf-life
         clock (see recompute_lot_expiry). Both are idempotent: opening an already-opened lot,
@@ -1310,10 +1320,10 @@ class InventoryLogViewSet(viewsets.ReadOnlyModelViewSet):
         queryset = queryset.filter(entry__inventory_location__household=household) if household is not None else queryset.none()
 
         if entry_id := self.request.query_params.get('entry_id'):
-            queryset = queryset.filter(entry__id=entry_id)
+            queryset = queryset.filter(entry__id=id_or_nothing(entry_id))
 
         if food_id := self.request.query_params.get('food_id'):
-            queryset = queryset.filter(entry__food_id=food_id)
+            queryset = queryset.filter(entry__food_id=id_or_nothing(food_id))
 
         return queryset.order_by('-created_at')
 
@@ -1736,9 +1746,11 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
             amount = Decimal(str(amount))
         except (InvalidOperation, ValueError):
             raise ParseError({'error': 'Invalid amount — must be a numeric value'})
+        if not amount.is_finite():
+            raise ParseError({'error': 'Invalid amount — must be a numeric value'})
 
         if unit is not None:
-            unit = Unit.objects.filter(pk=unit, space=request.space).first()
+            unit = Unit.objects.filter(pk=id_or_nothing(unit), space=request.space).first()
             if unit is None:
                 return Response({'error': 'Unit not found in current space'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -2127,11 +2139,11 @@ class RecipeBookEntryViewSet(MakenowBadgeMixin, viewsets.ModelViewSet):
 
         recipe_id = self.request.query_params.get('recipe', None)
         if recipe_id is not None:
-            queryset = queryset.filter(recipe__pk=recipe_id)
+            queryset = queryset.filter(recipe__pk=id_or_nothing(recipe_id))
 
         book_id = self.request.query_params.get('book', None)
         if book_id is not None:
-            queryset = queryset.filter(book__pk=book_id)
+            queryset = queryset.filter(book__pk=id_or_nothing(book_id))
         return queryset
 
 
@@ -2169,26 +2181,39 @@ class MealPlanViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
         # only what this user can see
         return self.get_queryset()
 
+    def _date_param(self, name, default):
+        """a date in the query that is no date is a 400, not a 500"""
+        value = self.request.query_params.get(name, default)
+        if not isinstance(value, str):
+            return value
+        try:
+            parsed = parse_date(value) or parse_datetime(value)
+        except ValueError:
+            parsed = None
+        if parsed is None:
+            raise DRFValidationError({name: [f'{value} is not a date']})
+        return getattr(parsed, 'date', lambda: parsed)()  # the filters compare dates
+
     def get_queryset(self):
         queryset = self.queryset.filter(Q(created_by=self.request.user) |
                                         Q(created_by_id__in=get_household_user_ids(self.request.user_space))).filter(
             space=self.request.space).distinct().all()
 
-        from_date = self.request.query_params.get('from_date', timezone.now() - datetime.timedelta(days=90))
+        from_date = self._date_param('from_date', timezone.now() - datetime.timedelta(days=90))
         if from_date is not None:
             queryset = queryset.filter(to_date__date__gte=from_date)
 
-        to_date = self.request.query_params.get('to_date', timezone.now() + datetime.timedelta(days=360))
+        to_date = self._date_param('to_date', timezone.now() + datetime.timedelta(days=360))
         if to_date is not None:
             queryset = queryset.filter(from_date__date__lte=to_date)
 
         meal_type = self.request.query_params.getlist('meal_type', [])
         if meal_type:
-            queryset = queryset.filter(meal_type__in=meal_type)
+            queryset = queryset.filter(meal_type__in=ids_or_nothing(meal_type))
 
         recipe = self.request.query_params.getlist('recipe', [])
         if recipe:
-            queryset = queryset.filter(recipe__in=recipe)
+            queryset = queryset.filter(recipe__in=ids_or_nothing(recipe))
 
         return queryset.select_related('recipe', 'recipe__created_by', 'meal_type', 'created_by').prefetch_related('recipe__keywords', 'recipe__images', 'shoppinglistrecipe_set')
 
@@ -2213,7 +2238,8 @@ class MealPlanViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
         """For the planned dishes in the range: the foods each is missing, the sub-recipes each dish has, and the sub-recipes whose food is on hand
         (so there is nothing to prepare). Never cached: it follows the pantry as it is now."""
         from cookbook.helper.food_availability_helper import missing_food_rows, prepared_recipe_ids
-        plans = [plan for plan in self.get_queryset() if plan.recipe_id]
+        # a plan whose recipe the user may not see (a housemate's private one) says nothing about its foods
+        plans = [plan for plan in self.get_queryset() if plan.recipe_id and can_view_recipe(request.user, plan.recipe)]
         recipe_ids = {plan.recipe_id for plan in plans}
         household = request_household(request)
         missing = missing_food_rows(recipe_ids, household)
@@ -2229,7 +2255,7 @@ class MealPlanViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
     def ical(self, request):
         from_date = self.request.query_params.get('from_date', timezone.now() - datetime.timedelta(days=90))
         to_date = self.request.query_params.get('to_date', timezone.now() + datetime.timedelta(days=360))
-        return meal_plans_to_ical(self.get_queryset(), f'meal_plan_{from_date}-{to_date}.ics')
+        return meal_plans_to_ical(self.get_queryset(), f'meal_plan_{from_date}-{to_date}.ics', user=request.user)
 
 
 class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
@@ -2391,7 +2417,7 @@ class StepViewSet(viewsets.ModelViewSet):
         recipes = self.request.query_params.getlist('recipe', [])
         query = self.request.query_params.get('query', None)
         if len(recipes) > 0:
-            self.queryset = self.queryset.filter(recipe__in=recipes)
+            self.queryset = self.queryset.filter(recipe__in=ids_or_nothing(recipes))
         if query is not None:
             self.queryset = self.queryset.filter(Q(name__icontains=query) | Q(recipe__name__icontains=query))
         return self.queryset.filter(recipe__space=self.request.space)
@@ -2700,6 +2726,11 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
         ingredients = request.data.get('ingredients', None)
 
         servings = request.data.get('servings', None)
+        if servings is not None and not isinstance(servings, (int, float)):
+            try:  # servings sent as text are numbers too
+                servings = float(servings)
+            except (TypeError, ValueError):
+                raise DRFValidationError({'servings': ['A number is needed']})
         list_recipe = request.data.get('list_recipe', None)
         mealplan = request.data.get('mealplan', None)
         mealplan_id = mealplan.get('id') if isinstance(mealplan, dict) else mealplan
@@ -3010,7 +3041,7 @@ class ShoppingListRecipeViewSet(viewsets.ModelViewSet):
             mealplan = self.request.query_params.get('mealplan', None)
 
             if mealplan is not None:
-                self.queryset = self.queryset.filter(mealplan_id=mealplan)
+                self.queryset = self.queryset.filter(mealplan_id=id_or_nothing(mealplan))
 
         return self.queryset.filter(Q(entries__isnull=True)
                                     | Q(entries__created_by=self.request.user)
@@ -3144,7 +3175,7 @@ class ShoppingListEntryViewSet(OrderingMixin, viewsets.ModelViewSet):
                 self.queryset = self.queryset.filter((Q(checked=False) | Q(completed_at__gte=week_ago)))
 
             if mealplan is not None:
-                self.queryset = self.queryset.filter(list_recipe__mealplan_id=mealplan)
+                self.queryset = self.queryset.filter(list_recipe__mealplan_id=id_or_nothing(mealplan))
 
             if food is not None:
                 try:
@@ -3258,7 +3289,7 @@ class CookLogViewSet(OrderingMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         self.queryset = self.queryset.select_related('recipe', 'created_by')
         if self.request.query_params.get('recipe', None):
-            self.queryset = self.queryset.filter(recipe=self.request.query_params.get('recipe'))
+            self.queryset = self.queryset.filter(recipe=id_or_nothing(self.request.query_params.get('recipe')))
         query = self.request.query_params.get('query', None)
         if query:
             self.queryset = self.queryset.filter(recipe__name__icontains=query)
@@ -3361,7 +3392,7 @@ class RecipeImageViewSet(viewsets.ModelViewSet):
         ).distinct()
         recipe_id = self.request.query_params.get('recipe', None)
         if recipe_id:
-            self.queryset = self.queryset.filter(recipe_id=recipe_id)
+            self.queryset = self.queryset.filter(recipe_id=id_or_nothing(recipe_id))
         return self.queryset.all()
 
     def perform_update(self, serializer):
@@ -4491,7 +4522,7 @@ def share_link(request, pk):
         return JsonResponse({'error': 'sharing_disabled'}, status=403)
 
 
-def meal_plans_to_ical(queryset, filename):
+def meal_plans_to_ical(queryset, filename, user=None):
     cal = Calendar()
     cal.add('prodid', '-//Tandoor Recipes//')
     cal.add('version', '2.0')  # the iCalendar format version, not the app's
@@ -4509,7 +4540,9 @@ def meal_plans_to_ical(queryset, filename):
         event.add('dtstart', start_date_time)
         event.add('dtend', end_date_time)
 
-        event['summary'] = f'{p.meal_type.name}: {p.get_label()}'
+        # a recipe the user may not see (a housemate's private one) is not named in the feed
+        hidden = user is not None and p.recipe_id is not None and not can_view_recipe(user, p.recipe)
+        event['summary'] = p.meal_type.name if hidden else f'{p.meal_type.name}: {p.get_label()}'
         event['description'] = p.note
         cal.add_component(event)
 

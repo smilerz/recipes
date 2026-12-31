@@ -186,3 +186,16 @@ def test_update_servings_of_a_list_recipe_without_any_entries_changes_the_servin
     assert r.status_code == 200
     with scopes_disabled():
         assert ShoppingListRecipe.objects.get(id=empty.id).servings == 3
+
+
+def test_bulk_create_entries_without_a_food_answers_400_and_creates_nothing(u1_s1, obj_1):
+    u1_s1.raise_request_exception = False
+    with scopes_disabled():
+        before = ShoppingListEntry.objects.count()
+
+    r = u1_s1.post(reverse('api:shoppinglistrecipe-bulk-create-entries', args=[obj_1.id]),
+                   {'entries': [{'amount': 1, 'unit_id': None, 'food_id': None, 'ingredient_id': None}], 'shopping_lists_ids': []}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert ShoppingListEntry.objects.count() == before

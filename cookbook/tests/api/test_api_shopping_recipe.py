@@ -311,3 +311,15 @@ def test_shopping_recipe_that_fails_while_adding_the_entries_leaves_nothing_behi
     with scopes_disabled():
         assert not ShoppingListRecipe.objects.filter(recipe=recipe).exists()
         assert not ShoppingListEntry.objects.filter(space=space_1).exists()
+
+
+@pytest.mark.parametrize('servings, status', [('2', 200), ('many', 400)])
+def test_shopping_recipe_with_servings_sent_as_text(servings, status, u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        recipe = RecipeFactory(created_by=user, space=space_1)
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.put(reverse(SHOPPING_RECIPE_URL, args={recipe.id}), {'servings': servings}, content_type='application/json')
+
+    assert r.status_code == status

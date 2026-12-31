@@ -36,7 +36,7 @@ export interface ShoppingListEntrySimpleCreate {
      * @type {number}
      * @memberof ShoppingListEntrySimpleCreate
      */
-    foodId: number | null;
+    foodId: number;
     /**
      * 
      * @type {number}

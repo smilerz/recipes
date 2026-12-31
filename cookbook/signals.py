@@ -43,9 +43,12 @@ def create_user_preference(sender, instance=None, created=False, **kwargs):
 def create_search_preference(sender, instance=None, created=False, **kwargs):
     if created:
         with scopes_disabled():
-            instance.unaccent.add(SearchFields.objects.get(name='Name'))
-            instance.icontains.add(SearchFields.objects.get(name='Name'))
-            instance.trigram.add(SearchFields.objects.get(name='Name'))
+            name_field = SearchFields.objects.filter(name='Name').first()
+            if name_field is None:  # without the default field the preference starts empty
+                return
+            instance.unaccent.add(name_field)
+            instance.icontains.add(name_field)
+            instance.trigram.add(name_field)
 
 
 @receiver(post_save, sender=Recipe)

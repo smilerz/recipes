@@ -1332,3 +1332,62 @@ def test_a_plan_that_ends_before_it_starts_is_refused(how, u1_s1, obj_1, recipe_
         r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), dates, content_type='application/json')
 
     assert r.status_code == 400
+
+
+@pytest.mark.parametrize('query', ['from_date=abc', 'to_date=not-a-date', 'from_date=2026-13-45'])
+def test_list_with_a_date_that_is_no_date_answers_400_not_500(query, u1_s1):
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.get(f'{reverse(LIST_URL)}?{query}')
+
+    assert r.status_code == 400
+
+
+def _private_dish_of_a_housemate(space_1, u1_s1, u2_s1):
+    from cookbook.tests.factories import FoodFactory
+    _put_in_households(space_1, [u1_s1, u2_s1])
+    with scopes_disabled():
+        food = FoodFactory(name='secret ingredient', space=space_1)
+    recipe, plan = _dish(space_1, auth.get_user(u2_s1), 'secret dish', [food])
+    with scopes_disabled():
+        recipe.private = True
+        recipe.save()
+    return recipe, plan
+
+
+def test_a_housemate_sees_a_plan_of_a_private_recipe_without_the_recipe(u1_s1, u2_s1, space_1):
+    recipe, plan = _private_dish_of_a_housemate(space_1, u1_s1, u2_s1)
+
+    theirs = [row for row in json.loads(u1_s1.get(f'{reverse(LIST_URL)}?from_date={_day(0)}&to_date={_day(2)}').content)['results'] if row['id'] == plan.id]
+    owners = [row for row in json.loads(u2_s1.get(f'{reverse(LIST_URL)}?from_date={_day(0)}&to_date={_day(2)}').content)['results'] if row['id'] == plan.id]
+
+    assert owners[0]['recipe']['id'] == recipe.id
+    assert len(theirs) == 1
+    assert theirs[0]['recipe'] is None and theirs[0]['recipe_name'] == ''
+
+
+def test_readiness_does_not_name_the_foods_of_a_private_recipe_to_a_housemate(u1_s1, u2_s1, space_1):
+    recipe, plan = _private_dish_of_a_housemate(space_1, u1_s1, u2_s1)
+
+    r = u1_s1.get(f'{reverse(READINESS_URL)}?from_date={_day(0)}&to_date={_day(2)}')
+
+    assert 'secret ingredient' not in r.content.decode()
+
+
+@pytest.mark.parametrize('param', ['from_date', 'to_date'])
+def test_list_with_a_date_and_time_in_the_date_params_never_gives_a_500(param, u1_s1):
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.get(f'{reverse(LIST_URL)}?{param}=2026-01-01T10:00:00')
+
+    assert r.status_code < 500
+
+
+def test_the_calendar_feed_of_a_housemate_does_not_name_a_private_recipe(u1_s1, u2_s1, space_1):
+    recipe, plan = _private_dish_of_a_housemate(space_1, u1_s1, u2_s1)
+
+    theirs = u1_s1.get(f'{reverse(ICAL_URL)}?from_date={_day(0)}&to_date={_day(2)}').content.decode()
+    owners = u2_s1.get(f'{reverse(ICAL_URL)}?from_date={_day(0)}&to_date={_day(2)}').content.decode()
+
+    assert 'secret dish' in owners
+    assert 'secret dish' not in theirs

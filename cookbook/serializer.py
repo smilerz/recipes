@@ -1957,6 +1957,14 @@ class MealPlanSerializer(SpacedModelSerializer, WritableNestedModelSerializer):
 
     to_date = serializers.DateTimeField(required=False)
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # a household shares its meal plan, not the private recipes behind it: the plan stays, the recipe (and what shows of it) does not
+        request = self.context.get('request')
+        if request is not None and instance.recipe_id is not None and not can_view_recipe(request.user, instance.recipe):
+            data.update({'recipe': None, 'recipe_name': ''})
+        return data
+
     @extend_schema_field(str)
     def get_note_markdown(self, obj):
         return markdown(obj.note)
@@ -2190,7 +2198,7 @@ class ShoppingListEntrySerializer(WritableNestedModelSerializer):
         fields = super().get_fields(*args, **kwargs)
 
         # autosync values are only needed for frequent 'checked' value updating
-        if self.context['request'] and bool(int(self.context['request'].query_params.get('autosync', False))):
+        if self.context['request'] and self.context['request'].query_params.get('autosync', '').isdigit() and bool(int(self.context['request'].query_params.get('autosync'))):
             for f in list(set(fields) - set(['id', 'checked', 'updated_at', ])):
                 del fields[f]
         return fields
@@ -2257,7 +2265,7 @@ class ShoppingListEntrySerializer(WritableNestedModelSerializer):
 class ShoppingListEntrySimpleCreateSerializer(serializers.Serializer):
     amount = CustomDecimalField()
     unit_id = serializers.IntegerField(allow_null=True)
-    food_id = serializers.IntegerField(allow_null=True)
+    food_id = serializers.IntegerField()  # an entry always has a food
     ingredient_id = serializers.IntegerField(allow_null=True)
 
 
@@ -2497,7 +2505,8 @@ class InventoryEntrySerializer(BatchPreparedMixin, SpacedModelSerializer, Writab
         text += f'{round(obj.amount, 2)}'
         if obj.unit:
             text += f' ({obj.unit})'
-        text += f' {obj.food.name}'
+        if obj.food:
+            text += f' {obj.food.name}'
         return text
 
     @transaction.atomic  # the lot, its expiry, its code and its first log are one change

@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django_scopes import scopes_disabled
 
-from cookbook.models import Food, Household, InventoryEntry, InventoryLog, UserSpace
+from cookbook.models import Food, Household, InventoryEntry, InventoryLocation, InventoryLog, UserSpace
 from cookbook.tests.factories import FoodFactory, InventoryEntryFactory, InventoryLocationFactory, ShoppingListEntryFactory, UnitFactory
 
 LIST_URL = 'api:inventoryentry-list'
@@ -1297,3 +1297,108 @@ def test_create_that_fails_while_finishing_the_lot_leaves_no_lot_behind(u1_s1, s
     assert r.status_code == 500
     with scopes_disabled():
         assert not InventoryEntry.objects.filter(food=food).exists()
+
+
+@pytest.mark.django_db
+def test_list_shows_a_lot_without_a_food(u1_s1, space_1):
+    hh, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        lot = InventoryEntry.objects.create(space=space_1, inventory_location=loc, food=None, amount=2, created_by=auth.get_user(u1_s1))
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.get(reverse(LIST_URL))
+
+    assert r.status_code == 200
+    assert lot.id in get_result_ids(r)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('url_name, query', [
+    ('api:inventoryentry-list', 'inventory_location_id=abc'),
+    ('api:inventoryentry-list', 'food_ids=abc'),
+    ('api:inventorylog-list', 'entry_id=abc'),
+    ('api:inventorylog-list', 'food_id=abc'),
+    ('api:recipebookentry-list', 'recipe=abc'),
+    ('api:recipebookentry-list', 'book=abc'),
+    ('api:mealplan-list', 'meal_type=abc'),
+    ('api:mealplan-list', 'recipe=abc'),
+    ('api:step-list', 'recipe=abc'),
+    ('api:unitconversion-list', 'food_id=abc'),
+    ('api:shoppinglistrecipe-list', 'mealplan=abc'),
+    ('api:shoppinglistentry-list', 'mealplan=abc'),
+    ('api:cooklog-list', 'recipe=abc'),
+    ('api:recipeimage-list', 'recipe=abc'),
+    ('api:food-list', 'limit=-1'),
+])
+def test_a_query_value_that_is_no_number_never_gives_a_500(url_name, query, u1_s1, space_1):
+    _household_with_location(u1_s1, space_1)
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.get(f'{reverse(url_name)}?{query}')
+
+    assert r.status_code < 500
+
+
+@pytest.mark.django_db
+def test_stock_up_with_an_unknown_unit_is_refused_and_creates_no_lot(u1_s1, space_1, space_2):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        hh = Household.objects.create(name='h', space=space_1)
+        UserSpace.objects.filter(user=user, space=space_1).update(household=hh)
+        good = FoodFactory(space=space_1)
+        foreign_unit = UnitFactory(space=space_2)
+
+    r = u1_s1.post(reverse(STOCK_UP_URL), {'items': [{'food': good.id, 'amount': 2}, {'food': good.id, 'amount': 1, 'unit': foreign_unit.id}]}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not InventoryEntry.objects.filter(food=good).exists()
+
+
+@pytest.mark.django_db
+def test_opening_a_lot_that_fails_while_recomputing_the_expiry_leaves_it_unopened(u1_s1, space_1):
+    _, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        lot = _lot(space_1, loc, FoodFactory(space=space_1))
+    u1_s1.raise_request_exception = False
+
+    with mock.patch('cookbook.helper.inventory_helper.recompute_lot_expiry', side_effect=RuntimeError('went wrong')):
+        r = u1_s1.post(reverse(OPEN_URL, args=[lot.id]))
+
+    assert r.status_code == 500
+    with scopes_disabled():
+        assert InventoryEntry.objects.get(id=lot.id).opened_at is None
+        assert not InventoryLog.objects.filter(entry=lot, booking_type=InventoryLog.B_OPEN).exists()
+
+
+@pytest.mark.django_db
+def test_create_with_a_location_that_has_no_id_creates_neither_it_nor_a_lot(u1_s1, space_1):
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        hh = Household.objects.create(name='h', space=space_1)
+        UserSpace.objects.filter(user=user, space=space_1).update(household=hh)
+        loc = InventoryLocationFactory(space=space_1, household=hh)
+        food = FoodFactory(space=space_1)
+        locations, lots = InventoryLocation.objects.count(), InventoryEntry.objects.count()
+    body = _create_body(food, loc, hh)
+    body['inventory_location'] = {'name': 'made up by the request'}
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.post(reverse(LIST_URL), body, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert (InventoryLocation.objects.count(), InventoryEntry.objects.count()) == (locations, lots)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('query', ['food_id=abc', 'food_id=abc&include_children=true', 'food_ids=abc&include_children=true'])
+def test_a_food_id_that_is_no_number_lists_no_lot(query, u1_s1, space_1):
+    _, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        _lot(space_1, loc, FoodFactory(space=space_1))
+
+    r = u1_s1.get(f'{reverse(LIST_URL)}?{query}')
+
+    assert r.status_code == 200
+    assert r.json()['count'] == 0

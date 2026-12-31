@@ -122,6 +122,24 @@ def test_says_nothing_about_another_households_meal_plan(u1_s1, u2_s1, space_1):
     assert summary(u1_s1, 'mealplan', plan.id) == {}
 
 
+@pytest.mark.django_db
+def test_says_nothing_about_another_spaces_recipe_book(u1_s2, space_1, u1_s1):
+    from cookbook.models import RecipeBook
+    with scopes_disabled():
+        book = RecipeBook.objects.create(name='b', space=space_1, created_by=auth.get_user(u1_s1))
+
+    assert summary(u1_s2, 'recipebook', book.id) == {}
+
+
+@pytest.mark.django_db
+def test_says_nothing_about_a_lot_of_another_space(u1_s2, space_1):
+    from cookbook.tests.factories import InventoryEntryFactory, InventoryLocationFactory
+    with scopes_disabled():
+        lot = InventoryEntryFactory(space=space_1, food=FoodFactory(space=space_1), inventory_location=InventoryLocationFactory(space=space_1), amount=1)
+
+    assert summary(u1_s2, 'inventoryentry', lot.id) == {}
+
+
 # a row of the delete check is named by what it is, never "Model object (12)"
 def named(obj, expected):
     assert str(obj) == expected

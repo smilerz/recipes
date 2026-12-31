@@ -2360,3 +2360,16 @@ def test_a_food_is_created_with_its_substitutes_shopping_lists_and_inherit_field
         assert list(created.substitute.values_list('id', flat=True)) == [substitute.id]
         assert list(created.shopping_lists.values_list('id', flat=True)) == [shopping_list.id]
         assert list(created.inherit_fields.values_list('id', flat=True)) == [inherit.id]
+
+
+@pytest.mark.parametrize('payload', [{'amount': 1, 'unit': 'abc'}, {'amount': 'NaN'}, {'amount': 'Infinity'}])
+def test_shopping_action_with_a_unit_that_is_no_number_or_an_amount_that_is_not_finite_returns_400(payload, u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.put(reverse('api:food-shopping', args=[food.id]), payload, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not ShoppingListEntry.objects.filter(food=food).exists()
