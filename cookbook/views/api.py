@@ -2275,8 +2275,10 @@ class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
             shared = serializer.get_initial().get('shared', None)
             shared_pks = list()
             if shared is not None:
-                for i in range(len(shared)):
-                    shared_pks.append(shared[i]['id'])
+                for entry in shared:
+                    if not isinstance(entry, dict) or 'id' not in entry:
+                        return Response({'error': True, 'msg': _('Every shared user needs an id.')}, status=status.HTTP_400_BAD_REQUEST)
+                    shared_pks.append(entry['id'])
                 shared_pks = users_in_space(request.space, shared_pks)
 
             meal_type = MealType.objects.filter(id=serializer.validated_data['meal_type_id'], space=request.space).first()
@@ -2288,6 +2290,8 @@ class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
             # and lost a day (2 days = 1 day 23 hours -> 2 plans instead of 3)
             utc = datetime.timezone.utc
             days = min((end_date.astimezone(utc) - start_date.astimezone(utc)).days + 1, 14)
+            if days < 1:
+                return Response({'error': True, 'msg': _('The end date is before the start date.')}, status=status.HTTP_400_BAD_REQUEST)
 
             recipes = Recipe.objects.filter(space=request.space, internal=True).filter(visible_recipes_q(request.user)).distinct()
 
@@ -2301,7 +2305,7 @@ class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
             recipes = recipes.values('id', 'name').distinct()
             meal_plans = list()
 
-            if len(recipes) == 0:
+            if not recipes.exists():
                 return Response(
                     {'error': True, 'msg': _('No recipes found.')},
                     status=status.HTTP_400_BAD_REQUEST
@@ -2327,10 +2331,11 @@ class AutoPlanViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
                 m = MealPlan(**args)
                 meal_plans.append(m)
 
-            MealPlan.objects.bulk_create(meal_plans)
+            with transaction.atomic():
+                MealPlan.objects.bulk_create(meal_plans)
 
-            for m in meal_plans:
-                m.shared.set(shared_pks)
+                for m in meal_plans:
+                    m.shared.set(shared_pks)
 
             return Response(serializer.data)
 
