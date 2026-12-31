@@ -560,7 +560,7 @@ async function doListImport() {
         let source: RecipeFromSourceResponse
         try {
             source = await api.apiRecipeFromSourceCreate({recipeFromSource: {url}})
-            // a share link of this server is saved by the request itself
+            // a link shared from a Tandoor is saved by the request itself
             if (!source.recipe && source.recipeId == null) throw new Error(source.msg)
         } catch (err: any) {
             if (err?.response?.status == 429) {
@@ -576,6 +576,11 @@ async function doListImport() {
 
         if (!source.recipe) {
             saved++
+            try {
+                urlListImportedRecipes.value.push(await api.apiRecipeRetrieve({id: source.recipeId!}))
+            } catch (err) {
+                useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+            }
             continue
         }
 

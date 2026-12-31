@@ -407,7 +407,7 @@ function aiConvertRecipe() {
         if (r.recipe) {
             recipe.value.internal = true
             // r.recipe is SourceImportRecipe (the scrape-preview schema) - see the cast note in
-            // RecipeImportPage.vue's importFromUrlList() for why steps/keywords structurally satisfy Recipe.
+            // RecipeImportPage.vue's doListImport() for why steps/keywords structurally satisfy Recipe.
             recipe.value.steps = r.recipe.steps as unknown as Step[]
             recipe.value.keywords = r.recipe.keywords as unknown as Keyword[] | undefined
             recipe.value.servings = r.recipe.servings
