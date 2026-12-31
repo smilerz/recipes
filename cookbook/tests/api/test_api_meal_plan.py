@@ -1341,3 +1341,34 @@ def test_list_with_a_date_that_is_no_date_answers_400_not_500(query, u1_s1):
     r = u1_s1.get(f'{reverse(LIST_URL)}?{query}')
 
     assert r.status_code == 400
+
+
+def _private_dish_of_a_housemate(space_1, u1_s1, u2_s1):
+    from cookbook.tests.factories import FoodFactory
+    _put_in_households(space_1, [u1_s1, u2_s1])
+    with scopes_disabled():
+        food = FoodFactory(name='secret ingredient', space=space_1)
+    recipe, plan = _dish(space_1, auth.get_user(u2_s1), 'secret dish', [food])
+    with scopes_disabled():
+        recipe.private = True
+        recipe.save()
+    return recipe, plan
+
+
+def test_a_housemate_sees_a_plan_of_a_private_recipe_without_the_recipe(u1_s1, u2_s1, space_1):
+    recipe, plan = _private_dish_of_a_housemate(space_1, u1_s1, u2_s1)
+
+    theirs = [row for row in json.loads(u1_s1.get(f'{reverse(LIST_URL)}?from_date={_day(0)}&to_date={_day(2)}').content)['results'] if row['id'] == plan.id]
+    owners = [row for row in json.loads(u2_s1.get(f'{reverse(LIST_URL)}?from_date={_day(0)}&to_date={_day(2)}').content)['results'] if row['id'] == plan.id]
+
+    assert owners[0]['recipe']['id'] == recipe.id
+    assert len(theirs) == 1
+    assert theirs[0]['recipe'] is None and theirs[0]['recipe_name'] == ''
+
+
+def test_readiness_does_not_name_the_foods_of_a_private_recipe_to_a_housemate(u1_s1, u2_s1, space_1):
+    recipe, plan = _private_dish_of_a_housemate(space_1, u1_s1, u2_s1)
+
+    r = u1_s1.get(f'{reverse(READINESS_URL)}?from_date={_day(0)}&to_date={_day(2)}')
+
+    assert 'secret ingredient' not in r.content.decode()
