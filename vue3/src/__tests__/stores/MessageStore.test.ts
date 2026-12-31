@@ -91,6 +91,8 @@ describe('MessageStore', () => {
 
             expect(store.messages.length).toBe(1)
             expect(store.messages[0].type).toBe(MessageType.ERROR)
+            expect(store.messages[0].msg).toEqual({title: 'FETCH_ERROR', text: ''})
+            expect(store.messages[0].showTimeout).toBe(7000)
         })
 
         it('accepts string error types', () => {
@@ -100,6 +102,9 @@ describe('MessageStore', () => {
             store.addError('CUSTOM_ERROR', { some: 'data' })
 
             expect(store.messages.length).toBe(1)
+            expect(store.messages[0].type).toBe(MessageType.ERROR)
+            expect(store.messages[0].msg).toEqual({title: 'CUSTOM_ERROR', text: ''})
+            expect(store.messages[0].data).toEqual({some: 'data'})
         })
     })
 
@@ -133,6 +138,26 @@ describe('MessageStore', () => {
         })
     })
 
+    describe('addPreparedMessage RATE_LIMIT', () => {
+        it.each([
+            ['with the detail the server sent', () => Promise.resolve({detail: 'Try again in 30 seconds.'}), 'RateLimitHelp\nTry again in 30 seconds.'],
+            ['without it when the response is not JSON', () => Promise.reject(new SyntaxError('not json')), 'RateLimitHelp'],
+        ])('shows a warning %s', async (_name, json, text) => {
+            const store = useMessageStore()
+            store.deleteAllMessages()
+            const error = {response: {json}}
+
+            store.addPreparedMessage(PreparedMessage.RATE_LIMIT, error)
+
+            await vi.waitFor(() => expect(store.messages).toHaveLength(1))
+            const message = store.messages[0]
+            expect(message.type).toBe(MessageType.WARNING)
+            expect(message.msg).toEqual({title: '', text})
+            expect(message.showTimeout).toBe(6000)
+            expect(message.data).toStrictEqual(error)
+        })
+    })
+
     describe('deleteAllMessages', () => {
         it('clears all messages', () => {
             const store = useMessageStore()
@@ -155,6 +180,21 @@ describe('MessageStore', () => {
             const msg = new Message(MessageType.INFO, 'hello')
             expect(msg.msg.title).toBe('')
             expect(msg.msg.text).toBe('hello')
+        })
+
+        it('keeps what it was given, and toString returns type, time, text and data', () => {
+            vi.useFakeTimers({toFake: ['Date']})
+            vi.setSystemTime(new Date(Date.UTC(2026, 0, 2, 3, 4, 5)))
+            try {
+                const action = {label: 'Undo', callback: () => {}}
+                const msg = new Message(MessageType.WARNING, {title: 'T', text: 'x'}, 1234, {id: 7}, action)
+
+                expect(msg.showTimeout).toBe(1234)
+                expect(msg.action).toBe(action)
+                expect(msg.toString()).toEqual({type: 'warning', createdAt: 1767323045, msg: {title: 'T', text: 'x'}, data: {id: 7}})
+            } finally {
+                vi.useRealTimers()
+            }
         })
 
         it('defaults showTimeout to 0', () => {

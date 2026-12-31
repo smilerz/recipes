@@ -7,6 +7,8 @@ import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 
 // what the store keeps in local storage, readable and seedable from the tests
 const storage = vi.hoisted(() => new Map<string, any>())
+// the refs the store got, so a test can change who is signed in while the store is running
+const storedRefs = vi.hoisted(() => new Map<string, {value: any}>())
 
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<any>()),
@@ -23,12 +25,14 @@ vi.mock('@vueuse/core', async () => {
         useStorage: (key: string, defaultValue: any) => {
             const stored = ref(storage.has(key) ? storage.get(key) : defaultValue)
             watch(stored, value => storage.set(key, value), {deep: true, flush: 'sync'})
+            storedRefs.set(key, stored)
             return stored
         },
     }
 })
 
 import {useMealPlanStore} from '@/stores/MealPlanStore'
+import {useMessageStore} from '@/stores/MessageStore'
 import {ACTIVE_SPACE_KEY, USER_PREFERENCE_KEY} from '@/utils/signedInStorage'
 import {FRESH_MS, parseCache, serializeCache} from '@/utils/meal_plan_cache'
 
@@ -55,6 +59,7 @@ describe('MealPlanStore keeps what it loaded', () => {
     beforeEach(() => {
         vi.stubGlobal('localStorage', {getItem: () => null, setItem: () => undefined, removeItem: () => undefined}) // the preference store reads device defaults from it
         storage.clear()
+        storedRefs.clear()
         setActivePinia(createPinia())
         resetApiMock()
         vi.useFakeTimers({toFake: ['Date']})
@@ -182,6 +187,69 @@ describe('MealPlanStore keeps what it loaded', () => {
         keep([plan(1)], [{...SPAN, at: NOW.getTime()}], '6:3')
 
         expect(ids(useMealPlanStore())).toEqual([])
+    })
+
+    it.each([
+        ['another space', ACTIVE_SPACE_KEY, {id: 4}, '5:4'],
+        ['another user', USER_PREFERENCE_KEY, {user: {id: 6}}, '6:3'],
+    ])('drops the entries and the fetched days on a switch to %s', async (_name, key, value, owner) => {
+        signIn()
+        keep([plan(1)], [{...SPAN, at: NOW.getTime()}])
+        apiMock.apiMealPlanList.mockResolvedValue({results: [plan(2)], next: null})
+        const store = useMealPlanStore()
+        expect(ids(store)).toEqual([1])
+
+        storedRefs.get(key)!.value = value
+        await nextTick()
+
+        expect(ids(store)).toEqual([])
+        expect(kept()).toMatchObject({owner, plans: [], spans: []})
+        await store.refreshFromAPI(DEC10, DEC12)
+        expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
+        expect(ids(store)).toEqual([2])
+    })
+
+    it('forgets the entries, also the kept ones, on sign-out', async () => {
+        signIn()
+        keep([plan(1)], [{...SPAN, at: NOW.getTime()}])
+        const store = useMealPlanStore()
+        expect(ids(store)).toEqual([1])
+
+        storedRefs.get(USER_PREFERENCE_KEY)!.value = {}
+        await nextTick()
+
+        expect(ids(store)).toEqual([])
+        expect(storage.get(KEY)).toBe('')
+    })
+
+    it.each(['loadRange', 'refreshFromAPI'] as const)('a failed %s reports it, keeps the kept entries and asks again next time', async (method) => {
+        signIn()
+        keep([plan(1)], [{...SPAN, at: NOW.getTime() - FRESH_MS - 1000}])
+        const failure = new Error('boom')
+        apiMock.apiMealPlanList.mockRejectedValueOnce(failure).mockResolvedValue({results: [plan(2)], next: null})
+        const store = useMealPlanStore()
+
+        await store[method](DEC10, DEC12)
+
+        expect(ids(store)).toEqual([1])
+        expect(useMessageStore().messages.map(m => [m.msg.title, m.data])).toEqual([['FETCH_ERROR', failure]])
+
+        // new Date objects: refreshFromAPI never answers the same Date objects again after a failure (ledger c443)
+        await store[method](new Date(DEC10), new Date(DEC12))
+        expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(2)
+        expect(ids(store)).toEqual([2])
+    })
+
+    it('leaves the kept entries as they were when a later page fails', async () => {
+        signIn()
+        keep([plan(1)], [{...SPAN, at: NOW.getTime() - FRESH_MS - 1000}])
+        apiMock.apiMealPlanList.mockResolvedValueOnce({results: [plan(2)], next: 'more'}).mockRejectedValueOnce(new Error('boom'))
+        const store = useMealPlanStore()
+
+        await store.refreshFromAPI(DEC10, DEC12)
+
+        expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(2)
+        expect(ids(store)).toEqual([1])
     })
 
     it('does not keep or use anything while it does not know who is signed in', async () => {

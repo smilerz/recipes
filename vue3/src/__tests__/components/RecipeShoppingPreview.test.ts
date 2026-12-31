@@ -19,13 +19,13 @@ vi.mock('@/openapi', async (importOriginal) => ({
 // instance - fine when some other component warms the store first (as happens in the real
 // app), but this component never does, and no prior test here exercised its success/error path
 // to surface it. Mocked like other test files that hit the same gotcha (e.g. SearchPage.test.ts).
-const {addPreparedMessage} = vi.hoisted(() => ({addPreparedMessage: vi.fn()}))
+const {addPreparedMessage, addError} = vi.hoisted(() => ({addPreparedMessage: vi.fn(), addError: vi.fn()}))
 vi.mock('@/stores/MessageStore', async (importOriginal) => {
     const actual = await importOriginal<any>()
     return {
         ...actual,
         useMessageStore: () => ({
-            addError: vi.fn(),
+            addError,
             addPreparedMessage,
             addMessage: vi.fn(),
             deleteAllMessages: vi.fn(),
@@ -888,6 +888,23 @@ describe('RecipeShoppingPreview', () => {
 
                 expect(onBeforeCommit).toHaveBeenCalledTimes(1)
                 expect(onBeforeCommit.mock.invocationCallOrder[0]).toBeLessThan(prepEntryFor.mock.invocationCallOrder[0])
+            })
+
+            it('takes back both lists when the prep entry\'s ingredients cannot be added, also if removing the first fails', async () => {
+                const wrapper = mountFromPlan({madeRecipeIds: [2], prepServings: {2: 3}})
+                await flushPromises()
+                const failure = new Error('boom')
+                const removeFailure = new Error('gone')
+                apiMock.apiShoppingListRecipeCreate.mockReset().mockResolvedValueOnce({id: 99}).mockResolvedValueOnce({id: 100})
+                ;(apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mockReset().mockResolvedValueOnce({}).mockRejectedValueOnce(failure)
+                apiMock.apiShoppingListRecipeDestroy.mockReset().mockRejectedValueOnce(removeFailure).mockResolvedValue(undefined)
+                addError.mockClear()
+
+                expect(await (wrapper.vm as any).createShoppingListRecipe()).toBe(false)
+
+                expect(apiMock.apiShoppingListRecipeDestroy.mock.calls).toEqual([[{id: 99}], [{id: 100}]])
+                expect(addError.mock.calls).toEqual([['CREATE_ERROR', failure], ['DELETE_ERROR', removeFailure]])
+                expect(wrapper.emitted('created')).toBeUndefined()
             })
 
             it('adds nothing for a sub-recipe whose prep entry could not be found', async () => {
