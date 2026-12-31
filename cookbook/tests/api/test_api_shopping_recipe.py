@@ -1,4 +1,5 @@
 import json
+from unittest import mock
 
 import pytest
 from django.contrib import auth
@@ -293,3 +294,20 @@ def test_changing_the_servings_keeps_the_step_recipe_scale(u1_s1, space_1):
 
     for ingredient in sub_ingredients:
         assert entries[ingredient.id] == ingredient.amount * Decimal('0.5') * 2
+
+
+def test_shopping_recipe_that_fails_while_adding_the_entries_leaves_nothing_behind(u1_s1, space_1):
+    from cookbook.models import ShoppingListEntry, ShoppingListRecipe
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        recipe = RecipeFactory(created_by=user, space=space_1)
+        ingredients = list(Ingredient.objects.filter(step__recipe=recipe, space=space_1).values_list('id', flat=True))
+    u1_s1.raise_request_exception = False
+
+    with mock.patch('cookbook.helper.shopping_helper.ConnectorManager.add_work', side_effect=RuntimeError('connector down')):
+        r = u1_s1.put(reverse(SHOPPING_RECIPE_URL, args={recipe.id}), {'ingredients': ingredients, 'servings': 2}, content_type='application/json')
+
+    assert r.status_code == 500
+    with scopes_disabled():
+        assert not ShoppingListRecipe.objects.filter(recipe=recipe).exists()
+        assert not ShoppingListEntry.objects.filter(space=space_1).exists()
