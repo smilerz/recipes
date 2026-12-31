@@ -176,6 +176,18 @@ describe('UserPreferenceStore', () => {
             expect(store.isAuthenticated).toBe(true)
         })
 
+        it('writes nothing to the console', async () => {
+            const store = useUserPreferenceStore()
+            apiMock.apiUserPreferenceList.mockResolvedValue([makeUserPreference()])
+            apiMock.apiUnitList.mockResolvedValue({ results: [] })
+            const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+            await store.loadUserSettings()
+
+            expect(log).not.toHaveBeenCalled()
+            log.mockRestore()
+        })
+
         it('does not set isAuthenticated when response is empty', async () => {
             const store = useUserPreferenceStore()
             apiMock.apiUserPreferenceList.mockResolvedValue([])

@@ -17,6 +17,15 @@ describe('steps and ingredients are parts of a recipe', () => {
     })
 })
 
+describe('GenericModel.retrieve on a model that cannot be retrieved', () => {
+    it('says that retrieving is what cannot be done', () => {
+        const gm = getGenericModelFromString('Food', t) as GenericModel
+        const refused = new (gm.constructor as any)({...gm.model, disableRetrieve: true}, t) as GenericModel
+
+        expect(() => refused.retrieve(1)).toThrow('Cannot retrieve on this model!')
+    })
+})
+
 describe('GenericModel delete-relationship dispatch', () => {
     it('returns an empty result (no throw) when the generated client lacks the endpoint', async () => {
         // Space has no apiSpaceProtectingList on the generated client; the old
@@ -151,6 +160,14 @@ describe('list-empty-actions — curated editable models expose row edit/delete'
         const keys = (model.actionDefs ?? []).map((a: { key: string }) => a.key)
         expect(keys).toContain('edit')
         expect(keys).toContain('delete')
+    })
+})
+
+describe('models whose rows offer only edit and delete', () => {
+    it.each(['MealType', 'Supermarket', 'SupermarketCategory', 'PropertyType', 'UserSpace', 'InventoryLocation'] as const)('%s offers exactly those, in that order', (name) => {
+        const model = (getGenericModelFromString(name, t) as GenericModel).model
+
+        expect((model.actionDefs ?? []).map(a => a.key)).toEqual(['edit', 'delete'])
     })
 })
 

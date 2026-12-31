@@ -54,6 +54,17 @@ describe('ShoppingStore', () => {
         })
     })
 
+    it('rebuilds the list and the meal plan list without writing to the console', () => {
+        const store = useShoppingStore()
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+        store.selectedMealPlan = 7
+
+        store.updateEntriesStructure()
+
+        expect(log).not.toHaveBeenCalled()
+        log.mockRestore()
+    })
+
     describe('refreshFromAPI', () => {
         it('loads entries from API and sets initialized', async () => {
             const store = useShoppingStore()

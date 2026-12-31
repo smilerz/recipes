@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
     isDelayed,
     isSpaceAboveLimit,
@@ -7,8 +7,10 @@ import {
     isSpaceAboveRecipeLimit,
     isSpaceAtRecipeLimit,
     isSpaceAboveStorageLimit,
+    isShoppingCategoryVisible,
 } from '@/utils/logic_utils'
 import type { ShoppingListEntry, Space } from '@/openapi'
+import type { DeviceSettings } from '@/types/settings'
 
 function makeEntry(overrides: Partial<ShoppingListEntry> = {}): ShoppingListEntry {
     return {
@@ -115,5 +117,31 @@ describe('space limit checks', () => {
             expect(isSpaceAboveLimit(makeSpace({ recipeCount: 11, maxRecipes: 10 }))).toBe(true)
             expect(isSpaceAboveLimit(makeSpace({ fileSizeMb: 101, maxFileStorageMb: 100 }))).toBe(true)
         })
+    })
+})
+
+describe('isShoppingCategoryVisible', () => {
+    const settings = (over: Partial<DeviceSettings> = {}) => ({
+        shopping_show_checked_entries: false,
+        shopping_show_delayed_entries: false,
+        shopping_selected_shopping_lists: [],
+        ...over,
+    }) as unknown as DeviceSettings
+    const category = (...checked: boolean[]) => ({foods: checked.map(c => ({entries: [makeEntry({checked: c})]}))}) as any
+
+    it('goes by the device settings it is given', () => {
+        expect(isShoppingCategoryVisible(category(true), settings())).toBe(false)
+        expect(isShoppingCategoryVisible(category(true), settings({shopping_show_checked_entries: true}))).toBe(true)
+        expect(isShoppingCategoryVisible(category(true, false), settings())).toBe(true)
+        expect(isShoppingCategoryVisible(category(), settings())).toBe(false)
+    })
+
+    it('writes nothing to the console', () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+        isShoppingCategoryVisible(category(false), settings())
+
+        expect(log).not.toHaveBeenCalled()
+        log.mockRestore()
     })
 })

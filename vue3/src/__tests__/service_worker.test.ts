@@ -121,6 +121,18 @@ describe('service worker offline shopping changes', () => {
         expect(queue.replayRequests).not.toHaveBeenCalled()
     })
 
+    it.each(['BGSYNC_REPLAY_REQUESTS', 'BGSYNC_COUNT_QUEUE'])('does not fail on %s sent without a port to answer on', async (type) => {
+        const unhandled = vi.fn()
+        process.on('unhandledRejection', unhandled)
+
+        listeners.message!({data: {type}, ports: []})
+        await new Promise(resolve => setTimeout(resolve))
+        await new Promise(resolve => setTimeout(resolve))
+        process.off('unhandledRejection', unhandled)
+
+        expect(unhandled).not.toHaveBeenCalled()
+    })
+
     it('does nothing for another message', async () => {
         expect(await send('SOMETHING_ELSE')).toEqual([])
         expect(queue.replayRequests).not.toHaveBeenCalled()
@@ -143,6 +155,14 @@ describe('service worker fallback when nothing can answer', () => {
         expect(await catchHandler.current({request: {destination: 'document'}})).toBe(page)
         expect(open.mock.calls).toEqual([['offline-html']])
         expect(match.mock.calls).toEqual([['/offline/']])
+    })
+
+    it.each(['document', 'image'])('writes nothing to the console for a failed %s request', async (destination) => {
+        stubCaches(new Response('offline'))
+
+        await catchHandler.current({request: {destination}})
+
+        expect(console.log).not.toHaveBeenCalled()
     })
 
     it('gives a network error when no offline page was stored', async () => {
