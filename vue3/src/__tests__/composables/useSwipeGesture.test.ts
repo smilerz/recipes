@@ -47,6 +47,14 @@ describe('useSwipeGesture', () => {
             g.onTouchMove(touch(200, 0), 1)
             expect(g.isSwiping(1)).toBe(false)
             expect(g.getSwipeTransform(1)).toBe('translateX(0)')
+
+            // a touch that started while disabled is not picked up when the gesture is enabled mid-way
+            const enabled = ref(false)
+            const late = inScope(() => useSwipeGesture(enabled, ref(2), ref(2)))
+            late.onTouchStart(touch(0, 0), 1)
+            enabled.value = true
+            late.onTouchMove(touch(200, 0), 1)
+            expect(late.isSwiping(1)).toBe(false)
         })
 
         it('onTouchMove is a no-op when disabled', () => {
@@ -56,6 +64,15 @@ describe('useSwipeGesture', () => {
             const g2 = inScope(() => useSwipeGesture(ref(false), ref(2), ref(2)))
             g2.onTouchMove(touch(200, 0), 1)
             expect(g2.isSwiping(1)).toBe(false)
+
+            // the same instance, disabled between the start and the move
+            const enabled = ref(true)
+            const same = inScope(() => useSwipeGesture(enabled, ref(2), ref(2)))
+            same.onTouchStart(touch(0, 0), 1)
+            enabled.value = false
+            same.onTouchMove(touch(200, 0), 1)
+            expect(same.isSwiping(1)).toBe(false)
+            expect(same.getSwipeTransform(1)).toBe('translateX(0)')
         })
     })
 
@@ -117,6 +134,8 @@ describe('useSwipeGesture', () => {
             // display = 64 + (500 - 64) * 0.3 = 64 + 130.8 = 194.8
             expect(displayed).toBeLessThan(500)
             expect(displayed).toBeGreaterThan(SLOT_WIDTH)
+            // 0.3 of what is beyond the one slot
+            expect(displayed).toBeCloseTo(64 + (500 - 64) * 0.3, 5)
         })
 
         it('translateX past leftSnap is dampened symmetrically', () => {
@@ -127,6 +146,7 @@ describe('useSwipeGesture', () => {
             const displayed = Number(transform.match(/translateX\(([-.\d]+)px\)/)![1])
             expect(displayed).toBeGreaterThan(-500)
             expect(displayed).toBeLessThan(-SLOT_WIDTH)
+            expect(displayed).toBeCloseTo(-64 - (500 - 64) * 0.3, 5)
         })
     })
 
@@ -236,6 +256,9 @@ describe('useSwipeGesture', () => {
             scope.stop()
             const removed = removeSpy.mock.calls.filter(c => c[0] === 'touchstart')
             expect(removed.length).toBeGreaterThanOrEqual(1)
+            // a tap elsewhere no longer reaches the disposed gesture: the row's state stays as it was
+            document.body.dispatchEvent(new Event('touchstart', {bubbles: true}))
+            expect(g!.getSwipeTransform(1)).toBe(`translateX(${2 * SLOT_WIDTH}px)`)
         })
     })
 
@@ -280,5 +303,119 @@ describe('useSwipeGesture', () => {
             const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
             expect(g.getSwipeDirection(99)).toBeNull()
         })
+    })
+})
+
+describe('useSwipeGesture on a snapped row, at the edges and on a tap', () => {
+    let width: number
+    beforeEach(() => {
+        width = window.innerWidth
+        Object.defineProperty(window, 'innerWidth', {configurable: true, value: VIEWPORT, writable: true})
+    })
+    afterEach(() => {
+        Object.defineProperty(window, 'innerWidth', {configurable: true, value: width, writable: true})
+        document.body.innerHTML = ''
+    })
+
+    type Gesture = ReturnType<typeof useSwipeGesture>
+    const swipe = (g: Gesture, dx: number, dy = 0, id = 1) => {
+        g.onTouchStart(touch(0, 0), id)
+        g.onTouchMove(touch(dx, dy), id)
+        g.onTouchEnd(touch(dx, dy), id)
+    }
+    /** row 1 snapped open to the right, at 128px */
+    async function snapped(onFullSwipe?: (id: number, direction: 'left' | 'right') => void) {
+        const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2), onFullSwipe))
+        swipe(g, 100)
+        await nextTick()
+        expect(g.getSwipeTransform(1)).toBe('translateX(128px)')
+        return g
+    }
+    const tap = (target: Element) => target.dispatchEvent(new Event('touchstart', {bubbles: true}))
+
+    it('closes an open row on a tap outside its action buttons', async () => {
+        const g = await snapped()
+        const elsewhere = document.body.appendChild(document.createElement('div'))
+
+        tap(elsewhere)
+
+        expect(g.getSwipeTransform(1)).toBe('translateX(0)')
+        expect(g.hasActiveSwipe(1)).toBe(false)
+    })
+
+    it('leaves the row open for a tap on an action button or on something inside one', async () => {
+        const g = await snapped()
+        const button = document.body.appendChild(document.createElement('button'))
+        button.setAttribute('data-swipe-action', '')
+        const icon = button.appendChild(document.createElement('i'))
+
+        tap(button)
+        tap(icon)
+
+        expect(g.getSwipeTransform(1)).toBe('translateX(128px)')
+    })
+
+    it('measures a swipe on an open row from where the row is', async () => {
+        const g = await snapped()
+
+        g.onTouchStart(touch(0, 0), 1)
+        g.onTouchMove(touch(-30, 0), 1)
+        expect(g.getSwipeTransform(1)).toBe('translateX(98px)')
+        g.onTouchEnd(touch(-30, 0), 1)
+        expect(g.getSwipeTransform(1)).toBe('translateX(128px)')
+
+        swipe(g, -100)
+        expect(g.getSwipeTransform(1)).toBe('translateX(0)')
+    })
+
+    it('leaves an open row open after a vertical drag or a tap on it', async () => {
+        const g = await snapped()
+
+        swipe(g, 0, 80)
+        expect(g.getSwipeTransform(1)).toBe('translateX(128px)')
+
+        g.onTouchStart(touch(0, 0), 1)
+        g.onTouchEnd(touch(0, 0), 1)
+        expect(g.getSwipeTransform(1)).toBe('translateX(128px)')
+    })
+
+    it('does not move a row until the finger has gone 10px one way', () => {
+        const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
+        g.onTouchStart(touch(0, 0), 1)
+
+        g.onTouchMove(touch(9, 9), 1)
+        expect(g.isSwiping(1)).toBe(false)
+
+        g.onTouchMove(touch(10, 9), 1)
+        expect(g.getSwipeTransform(1)).toBe('translateX(10px)')
+    })
+
+    it('says a row is expanded past its buttons, and armed from 55% of the screen', () => {
+        const g = inScope(() => useSwipeGesture(ref(true), ref(0), ref(2)))
+        g.onTouchStart(touch(0, 0), 1)
+
+        g.onTouchMove(touch(128, 0), 1)
+        expect([g.isExpanded(1), g.isArmed(1)]).toEqual([false, false])
+
+        g.onTouchMove(touch(200, 0), 1)
+        expect([g.isExpanded(1), g.isArmed(1)]).toEqual([true, false])
+
+        g.onTouchMove(touch(550, 0), 1)
+        expect([g.isExpanded(1), g.isArmed(1)]).toEqual([true, true])
+        expect([g.isExpanded(2), g.isArmed(2)]).toEqual([false, false])
+
+        g.onTouchMove(touch(100, 0), 1)
+        expect([g.isExpanded(1), g.isArmed(1)]).toEqual([false, false])
+    })
+
+    it.each([['right', 2, 0, 700], ['left', 0, 2, -700]])('does nothing for a swipe %s when there is no action on that side', (_side, left, right, dx) => {
+        const onFullSwipe = vi.fn()
+        const g = inScope(() => useSwipeGesture(ref(true), ref(left as number), ref(right as number), onFullSwipe))
+
+        swipe(g, dx as number)
+
+        expect(onFullSwipe).not.toHaveBeenCalled()
+        expect(g.getSwipeTransform(1)).toBe('translateX(0)')
+        expect(g.hasActiveSwipe(1)).toBe(false)
     })
 })

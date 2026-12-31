@@ -137,3 +137,39 @@ describe('usePantryBatchActions', () => {
         })
     })
 })
+
+describe('usePantryBatchActions failure and empty cases', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+    })
+
+    it('counts a lot whose expiry could not be saved, and leaves that lot as it was', async () => {
+        const saved = new Date(2027, 5, 15, 12)
+        apiMock.apiInventoryEntryPartialUpdate = vi.fn()
+            .mockRejectedValueOnce(new Error('boom'))
+            .mockResolvedValueOnce({expires: saved})
+        const lots = [{...lot(1, 10), expires: null}, {...lot(2, 11), expires: null}]
+
+        const result = await usePantryBatchActions().setLotsExpiry(lots, saved)
+
+        expect(result).toEqual({updated: 1, failed: 1})
+        expect(lots.map(l => l.expires)).toEqual([null, saved])
+    })
+
+    it('deletes nothing and counts nothing for an empty selection', async () => {
+        apiMock.apiInventoryEntryDestroy = vi.fn()
+
+        expect(await usePantryBatchActions().deleteLots([])).toEqual({deleted: 0, failed: 0})
+        expect(apiMock.apiInventoryEntryDestroy).not.toHaveBeenCalled()
+    })
+
+    it('saves nothing when every selected lot is already at the location', async () => {
+        apiMock.apiInventoryEntryPartialUpdate = vi.fn().mockResolvedValue({})
+
+        const result = await usePantryBatchActions().moveLots([lot(1, 10, 2), lot(2, 11, 2)], {id: 2, name: 'Fridge'} as any)
+
+        expect(result).toEqual({updated: 0, failed: 0})
+        expect(apiMock.apiInventoryEntryPartialUpdate).not.toHaveBeenCalled()
+    })
+})

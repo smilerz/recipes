@@ -135,3 +135,15 @@ describe('useScrolledPast', () => {
         expect(observer.disconnected).toBe(true)
     })
 })
+
+describe('useScrolledPast without root bounds', () => {
+    // a browser gives no rootBounds for a target in a cross-origin frame: the top of the screen is then 0
+    it.each([[-5, true], [0, true], [20, false]])('takes the top of the screen as 0: bottom edge at %i is past = %s', async (bottom, expected) => {
+        const {past} = mountPast()
+        await nextTick()
+
+        live().cb([{isIntersecting: false, boundingClientRect: {top: bottom - 400, bottom}, rootBounds: null}])
+
+        expect(past()).toBe(expected)
+    })
+})

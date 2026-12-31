@@ -34,6 +34,7 @@ vi.mock('@vueuse/router', () => ({
 
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {useShoppingFilters} from '@/composables/useShoppingFilters'
+import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 
 /**
  * The shopping list's filters are not a server query like the model lists: the show-toggles are the same
@@ -202,5 +203,62 @@ describe('useShoppingFilters', () => {
         const groups = f.groupedFilterDefs.value
         expect(Array.from(groups.keys()).length).toBeGreaterThan(0)
         expect(Array.from(groups.values()).flat().map(d => d.key)).toEqual(expect.arrayContaining(['delayed', 'checked', 'category']))
+        expect([...groups].map(([name, defs]) => [name, defs.map(d => d.key)])).toEqual([
+            ['Status', ['delayed', 'checked', 'supermarketOnly']],
+            ['Attributes', ['category']],
+        ])
+    })
+})
+
+describe('useShoppingFilters failure and guard cases', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        const settings = useUserPreferenceStore().deviceSettings
+        settings.shopping_selected_supermarket = null
+        settings.shopping_selected_shopping_lists = []
+    })
+
+    it('keeps the selected supermarket and reports the error when the chosen one cannot be loaded', async () => {
+        const settings = useUserPreferenceStore().deviceSettings
+        settings.shopping_selected_supermarket = {id: 1, name: 'Old'} as any
+        const error = new Error('offline')
+        ;(apiMock as any).apiSupermarketRetrieve = vi.fn().mockRejectedValue(error)
+        const addError = vi.spyOn(useMessageStore(), 'addError').mockImplementation(() => {})
+
+        useShoppingFilters().setFilter('supermarket', '3')
+
+        await vi.waitFor(() => expect(addError).toHaveBeenCalledTimes(1))
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, error)
+        expect(settings.shopping_selected_supermarket).toEqual({id: 1, name: 'Old'})
+    })
+
+    it('drops list ids that are not numbers', () => {
+        const settings = useUserPreferenceStore().deviceSettings
+
+        useShoppingFilters().setFilter('lists', ['5', 'abc', '7'] as any)
+
+        expect(settings.shopping_selected_shopping_lists).toEqual([5, 7])
+    })
+
+    // every write of a device setting rebuilds the grouped list
+    it('does not write the list selection again when it has not changed', () => {
+        const settings = useUserPreferenceStore().deviceSettings
+        settings.shopping_selected_shopping_lists = [5, 6]
+        const held = settings.shopping_selected_shopping_lists
+
+        useShoppingFilters().setFilter('lists', [5, 6])
+
+        expect(settings.shopping_selected_shopping_lists).toBe(held)
+    })
+
+    it('takes an empty category as no category', () => {
+        const f = useShoppingFilters()
+        f.setFilter('category', '7')
+
+        f.setFilter('category', '')
+
+        expect(f.getFilter('category')).toBeUndefined()
+        expect(f.activeFilterCount.value).toBe(0)
     })
 })
