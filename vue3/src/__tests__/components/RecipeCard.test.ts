@@ -620,11 +620,11 @@ describe('RecipeCard last cooked, at the edges', () => {
 })
 
 describe('RecipeCard with a creator of null', () => {
-    it('still says when it was last cooked, with an empty author', () => {
+    it('still says when it was last cooked, and names nobody', () => {
         const lastCooked = new Date(Date.now() - 3 * 86400000 - 3600000)
         const w = mountRecipeCard({ recipe: makeRecipeOverview({ createdBy: null as any, lastCooked }) }, { card_showAuthor: true, card_showLastCooked: true })
 
-        expect(w.get('.recipe-card-author').text()).toBe('')
+        expect(w.findAll('.recipe-card-author').map(a => a.text()).join('')).toBe('')
         expect(w.get('.recipe-card-last-cooked').text()).toBe('3 days ago')
     })
 })

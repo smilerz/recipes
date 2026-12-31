@@ -171,7 +171,7 @@ describe('ImageLightbox keys, swipes and closing', () => {
     it('stops listening for keys when it is removed', async () => {
         const added = vi.spyOn(document, 'addEventListener')
         const removed = vi.spyOn(document, 'removeEventListener')
-        const w = mountLightbox({modelValue: false, images: ['/a.jpg']})
+        const w = mountLightbox({modelValue: true, images: ['/a.jpg']})
         // the component's own handler, by name: the dialog listens for keys too
         const listener = added.mock.calls.find(c => c[0] === 'keydown' && (c[1] as {name?: string}).name === 'onKeyDown')![1]
 

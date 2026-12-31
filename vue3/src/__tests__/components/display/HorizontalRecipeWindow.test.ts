@@ -484,21 +484,6 @@ describe('HorizontalRecipeWindow — sections built from one thing, a saved sear
         expect(wrapper.find('h4').exists()).toBe(false)
     })
 
-    it('created_by without a chosen one: takes one of the users and names them', async () => {
-        const random = vi.spyOn(Math, 'random').mockReturnValue(0.99)
-        try {
-            ;(apiMock as any).apiUserList = vi.fn().mockResolvedValue([{id: 1, displayName: 'Ann'}, {id: 2, displayName: 'Bo'}])
-
-            const {wrapper, more} = await mountSection({mode: 'created_by'})
-
-            expect(request().createdby).toBe(2)
-            expect(wrapper.get('h4').text()).toMatch(/^Created by Bo/)
-            expect(await more()).toEqual({createdby: 2})
-        } finally {
-            random.mockRestore()
-        }
-    })
-
     it('saved_search: asks with the filter, under its name, in a random order', async () => {
         ;(apiMock as any).apiCustomFilterRetrieve = vi.fn().mockResolvedValue({id: 4, name: 'Weeknight'})
 

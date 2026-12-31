@@ -698,7 +698,7 @@ describe('RecipeView footer cards', () => {
         w.unmount()
     })
 
-    it.each([[true, 3], [false, 0]])('links the creator and date cards to a search only for a signed-in user (%s)', async (signedIn, links) => {
+    it.each([[true, 3], [false, 0]])('makes the creator and date cards links only for a signed-in user (%s)', async (signedIn, links) => {
         const w = await mountFooter({ sourceUrl: undefined }, ALL, signedIn)
 
         expect(w.get('[data-test="foot-card"]').findAll('a.v-card')).toHaveLength(links)

@@ -86,7 +86,7 @@ describe('CropImage styles', () => {
         expect(root.backgroundSize).toBe('cover')
     })
 
-    it('puts the picture and the rounding on the inner square of a fit frame, not on the frame', () => {
+    it('puts the picture on the inner square of a fit frame, not on the frame, and rounds the square', () => {
         const w = mountCrop({src: '/x.jpg', cropData: {...cropped, fit: true}, rounded: '12px', width: '120px'})
         const root = styleOf(w.element)
         const inner = styleOf(w.get('.crop-image-fit-inner').element)

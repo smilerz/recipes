@@ -150,7 +150,7 @@ describe('StepsOverview merged summary adds up and sorts the ingredients', () =>
         expect(lines(steps)).toEqual([['sugar', 100, 'g'], ['sugar', 3, 'cup']])
     })
 
-    it('leaves out headers and lines without a food, of the recipe and of its sub-recipes', () => {
+    it('leaves out headers and lines without a food in the recipe itself', () => {
         const header = ing(2, 11, 'header food', 1, gram, {isHeader: true})
         const steps = [step(1, [ing(1, 10, 'salt', 1), header, {id: 3, amount: 1, food: null, isHeader: false}], {
             stepRecipeData: {id: 9, name: 'Sub', steps: [{id: 90, ingredients: [ing(4, 12, 'sub header', 1, gram, {isHeader: true}), ing(5, 13, 'yeast', 7)]}]},
