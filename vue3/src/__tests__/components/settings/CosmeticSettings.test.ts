@@ -11,6 +11,7 @@ import {ref} from 'vue'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeRecipeOverview, makeUserPreference} from '@/__tests__/factories'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+import {useMessageStore} from '@/stores/MessageStore'
 
 // CosmeticSettings → LanguageSelect → @/i18n.ts → virtual:locale-coverage
 // which is provided by a Vite plugin not loaded in the vitest env. Short-
@@ -83,6 +84,17 @@ describe('CosmeticSettings', () => {
             const card = await sampleCard(makeRecipeOverview({makenow: null} as any))
             expect(card.exists()).toBe(true)
             expect((card.props('recipe') as any).makenow).toBe(true)
+        })
+
+        // the real message store, first used after the request has failed: it can only be set up inside a component
+        it('reports a sample recipe that cannot be fetched', async () => {
+            apiMock.apiRecipeList = vi.fn().mockRejectedValue(new Error('offline'))
+            const w = mountSettings()
+            await flushPromises()
+            for (const title of w.findAll('.v-expansion-panel-title')) await title.trigger('click')
+            await flushPromises()
+
+            expect(useMessageStore().snackbarQueue).toHaveLength(1)
         })
 
         it('has plain switch labels, the make now one like the others, no icon of its own', async () => {
