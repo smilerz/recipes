@@ -3711,11 +3711,11 @@ class RecipeUrlImportView(APIView):
                         if image_url := recipe_json.get('image'):
                             filetype = pathlib.Path(image_url.split('?')[0]).suffix
                             try:
-                                image = File(handle_image(request,
-                                                          File(io.BytesIO(safe_request('GET', image_url).content), name='image'),
-                                                          filetype=filetype),
-                                             name=f'{uuid.uuid4()}_{recipe.pk}.{filetype}')
-                                set_primary_recipe_image(recipe, image, request=request)
+                                handled = handle_image(request, File(io.BytesIO(safe_request('GET', image_url).content), name='image'), filetype=filetype)
+                                if handled is None:
+                                    print('recipe import: the image of the shared recipe could not be read, saved the recipe without it')
+                                else:
+                                    set_primary_recipe_image(recipe, File(handled, name=f'{uuid.uuid4()}_{recipe.pk}.{filetype}'), request=request)
                             except requests.exceptions.RequestException:
                                 print('recipe import: the image of the shared recipe could not be loaded, saved the recipe without it')
                         response['recipe_id'] = recipe.pk

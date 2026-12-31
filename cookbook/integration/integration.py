@@ -297,7 +297,11 @@ class Integration:
         :param image_file: ByteIO stream containing the image
         :param filetype: type of file to write bytes to, default to .jpeg if unknown
         """
-        image = File(handle_image(self.request, File(image_file, name='image'), filetype=filetype), name=f'{uuid.uuid4()}_{recipe.pk}{filetype}')
+        handled = handle_image(self.request, File(image_file, name='image'), filetype=filetype)
+        if handled is None:  # not an image, or one that is too large: the recipe stays without a picture
+            print(f'recipe import: the image of {recipe.name} could not be read, saved the recipe without it')
+            return
+        image = File(handled, name=f'{uuid.uuid4()}_{recipe.pk}{filetype}')
         set_primary_recipe_image(recipe, image, request=self.request)
 
     def get_recipe_from_file(self, file):
