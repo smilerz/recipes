@@ -2257,7 +2257,7 @@ class ShoppingListEntrySerializer(WritableNestedModelSerializer):
 class ShoppingListEntrySimpleCreateSerializer(serializers.Serializer):
     amount = CustomDecimalField()
     unit_id = serializers.IntegerField(allow_null=True)
-    food_id = serializers.IntegerField(allow_null=True)
+    food_id = serializers.IntegerField()  # an entry always has a food
     ingredient_id = serializers.IntegerField(allow_null=True)
 
 
