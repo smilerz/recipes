@@ -164,7 +164,7 @@ describe('list-empty-actions — curated editable models expose row edit/delete'
 })
 
 describe('models whose rows offer only edit and delete', () => {
-    it.each(['MealType', 'Supermarket', 'SupermarketCategory', 'PropertyType', 'UserSpace', 'InventoryLocation'] as const)('%s offers exactly those, in that order', (name) => {
+    it.each(['MealType', 'Supermarket', 'SupermarketCategory', 'PropertyType', 'UserSpace', 'InventoryLocation', 'CookLog', 'UserFile'] as const)('%s offers exactly those, in that order', (name) => {
         const model = (getGenericModelFromString(name, t) as GenericModel).model
 
         expect((model.actionDefs ?? []).map(a => a.key)).toEqual(['edit', 'delete'])
