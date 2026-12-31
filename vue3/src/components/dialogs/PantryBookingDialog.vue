@@ -62,10 +62,10 @@ const form = useInventoryEntryForm(t, {
 })
 
 const {
-    formLoading, editTab, food, inventoryEntry, inventoryLocation, subLocation, code, amount, unit, expires,
+    editTab, food, inventoryEntry, inventoryLocation, subLocation, code, amount, unit, expires,
     entryOriginalAmount, entryOriginalUnit, amountChanged, commonUnits,
     bookingConfirmEntry, selectedCopyOptions,
-    loadCommonUnits, addInventory, editInventory, inventoryEntrySelected, resetForm, copyConfirmEntry, loadEntry,
+    loadCommonUnits, editInventory, resetForm, copyConfirmEntry, loadEntry,
 } = form
 
 const dialogTitle = computed(() => {
