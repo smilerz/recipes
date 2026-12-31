@@ -1,4 +1,5 @@
 import {describe, it, expect, vi} from 'vitest'
+import {SEARCH_DEBOUNCE_MS} from '@/utils/utils'
 import {mount} from '@vue/test-utils'
 import * as components from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
@@ -103,13 +104,17 @@ describe('FilterPanel values', () => {
     const values = (w: any, type: string) => inputs(w, type).map((i: any) => i.element.value)
 
     it('puts each side of a number range in its own input and keeps the other side on edit', async () => {
+        vi.useFakeTimers()
         const store = makeStore({rating: '3~5'})
         const w = mountPanel([{key: 'rating', labelKey: 'Rating', type: 'number-range'}], {}, store)
 
         expect(values(w, 'number')).toEqual(['3', '5'])
         await inputs(w, 'number')[1].setValue('4')
-        expect(store.setFilter).toHaveBeenLastCalledWith('rating', {gte: '3', lte: '4'})
+        // a field may wait for a pause in the typing before it writes
+        await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS)
+        expect(store.values).toEqual({rating: '3~4'})
         w.unmount()
+        vi.useRealTimers()
     })
 
     it('does the same for a date range', async () => {
@@ -164,7 +169,7 @@ describe('FilterPanel values', () => {
         w.unmount()
     })
 
-    it('renders a tag group with its four keys and writes through the panel store', () => {
+    it('renders a tag group with its four keys and writes through the panel store', async () => {
         const keys: [string, string, string, string] = ['keywords', 'keywordsAnd', 'keywordsOrNot', 'keywordsAndNot']
         const store = makeStore({keywords: '8'})
         const w = mountPanel([{key: '_g', labelKey: 'Keywords', type: 'tag-group', modelName: 'Keyword' as any, variantKeys: keys}], {}, store)
@@ -174,7 +179,16 @@ describe('FilterPanel values', () => {
         expect(group.props('modelName')).toBe('Keyword')
         expect(group.props('showToggles')).toBe(true)
         expect(group.props('expandable')).toBe(true)
-        expect(w.findAllComponents(ModelSelectStub)[0].props('modelValue')).toEqual([8])
+        const select = w.findAllComponents(ModelSelectStub)[0]
+        expect(select.props('modelValue')).toEqual([8])
+        select.vm.$emit('update:modelValue', [9])
+        await nextTick()
+        expect(store.values).toEqual({keywords: '9'})
+
+        select.vm.$emit('update:modelValue', [])
+        await nextTick()
+        expect(store.clearFilter).toHaveBeenLastCalledWith('keywords')
+        expect(store.values).toEqual({})
         w.unmount()
     })
 

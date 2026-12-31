@@ -104,11 +104,14 @@ describe('OpenDataImportSettings import and failures', () => {
         await pickEnglish()
         await wrapper.findAll('tbody input[type="checkbox"]')[0].setValue(false)
 
+        // updating existing entries is left off, so this does not decide whether it should ask first
+        await wrapper.findAllComponents({name: 'VCheckbox'}).find((c: any) => String(c.props('label')).includes('Update'))!.find('input').setValue(false)
+
         await importButton().trigger('click')
         await flushPromises()
 
         expect(apiMock.apiImportOpenDataCreate.mock.calls).toEqual([[{importOpenData: {
-            useMetric: true, updateExisting: true, selectedVersion: 'en', selectedDatatypes: ['unit', 'category', 'property', 'conversion'],
+            useMetric: true, updateExisting: false, selectedVersion: 'en', selectedDatatypes: ['unit', 'category', 'property', 'conversion'],
         }}]])
         const rows = wrapper.findAll('tbody tr')
         expect(rows[1].findAll('td')[3].findAll('p').map((p: any) => p.text())).toEqual(['2 Created', '3 Updated', '4 Unchanged', '5 Error'])

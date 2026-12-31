@@ -151,7 +151,7 @@ describe('ModelListSettingsPanel switches, columns and pin', () => {
     const switchFor = (label: string) => wrapper.findAll('.v-switch').find((s: any) => s.text() === label)!.get('input')
     const chip = (text: string) => wrapper.findAll('.v-chip').find((c: any) => c.text() === text)!
 
-    it('turns stats, tree view and column headers on and off, each its own setting', async () => {
+    it('turns stats and tree view on and column headers off, each its own setting', async () => {
         setTestDisplay({mobileBreakpoint: 0})
         const settings = mountWith({allColumns: [{key: 'numrecipe', title: 'Recipes'}]})
 
@@ -216,7 +216,7 @@ describe('ModelListSettingsPanel switches, columns and pin', () => {
     it('opens the swipe picker from Add and closes it from its close button', async () => {
         setTestDisplay({mobileBreakpoint: 99999})
         useTouchDetect().hasTouchInput.value = true
-        const settings = mountWith({useSheet: false})
+        const settings = mountWith({})
         const i = () => (wrapper.vm as any).swipePickerOpen
 
         const add = Array.from(document.body.querySelectorAll('button')).concat(wrapper.findAll('button').map((b: any) => b.element))

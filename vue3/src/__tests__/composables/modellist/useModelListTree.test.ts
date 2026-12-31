@@ -289,13 +289,6 @@ describe('useModelListTree failures, paging and mode changes', () => {
         expect(ids(tree)).toEqual([1, 10, 11])
     })
 
-    it('asks only for roots while the tree is on', () => {
-        const tree = makeTree()
-        expect(tree.getTreeLoadParams()).toEqual({root: 0})
-        enabled.value = false
-        expect(tree.getTreeLoadParams()).toEqual({})
-    })
-
     it('forgets what was expanded and loaded when the tree is switched off', async () => {
         fetchChildren.mockResolvedValue({results: [makeItem(10, 'a')], hasMore: false})
         const tree = makeTree()

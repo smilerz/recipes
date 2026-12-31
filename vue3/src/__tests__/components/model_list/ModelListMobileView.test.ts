@@ -236,7 +236,7 @@ describe('ModelListMobileView interactions', () => {
     const names = (w: any) => w.findAll('.v-list-item-title').map((t: any) => t.text())
     const boxes = (w: any) => w.findAll('input[type="checkbox"]')
 
-    it('lists every item in order and asks for the first page on mount', () => {
+    it('lists every item in order and asks for the current page on mount', () => {
         const {wrapper} = mountInteractive({page: 3, itemsPerPage: 25})
 
         expect(names(wrapper)).toEqual(['Butter', 'Flour'])
@@ -324,7 +324,7 @@ describe('ModelListMobileView interactions', () => {
             expect(wrapper.emitted('action')).toEqual([['edit', items[1]]])
         })
 
-        it('runs the outermost action of the side on a full swipe', async () => {
+        it('runs the outermost left action, and the only right one, on a full swipe', async () => {
             useTouchDetect().hasTouchInput.value = true
             const {wrapper} = mountInteractive({}, swipeSettings())
 

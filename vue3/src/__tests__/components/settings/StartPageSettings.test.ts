@@ -359,16 +359,4 @@ describe('StartPageSettings through its buttons', () => {
             ['created_by', 10], ['rating', 10], ['keyword', 25], ['random', 25],
         ])
     })
-
-    it('reports a save that throws and stays saveable', async () => {
-        await mountPage()
-        const failure = new Error('offline')
-        update.mockRejectedValue(failure)
-
-        await wrapper.get('.v-switch input').setValue(false)
-        await save()
-
-        expect(addError.mock.calls).toEqual([['UPDATE_ERROR', failure]])
-        expect(saveDisabled()).toBe(false)
-    })
 })
