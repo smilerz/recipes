@@ -332,6 +332,30 @@ describe('RecipeBookEditor removing the last recipe of a page', () => {
         expect(shown(vm)).toEqual([1, [3], 1])
     })
 
+    it('takes both off when a second is removed before the first has come back', async () => {
+        const vm = await openAt(1, [1, 2, 3])
+        vm.pageSize = 2
+
+        const [first, second] = vm.recipeBookEntries
+        vm.removeRecipeFromBook(first)
+        vm.removeRecipeFromBook(second)
+        await flushPromises()
+
+        expect(shown(vm)).toEqual([1, [3], 1])
+    })
+
+    it('shows the page as the server has it on an Undo after the page was filled again', async () => {
+        const vm = await openAt(1, [1, 2, 3, 4, 5])
+        vm.pageSize = 2
+        await remove(vm, 0)
+        await remove(vm, 0)
+
+        addMessageMock.mock.calls.at(-1)![4].callback()
+        await flushPromises()
+
+        expect(shown(vm)).toEqual([1, [3, 4], 4])
+    })
+
     it('shows the page as the server has it on an Undo from another page', async () => {
         const vm = await openAt(2, [1, 2, 3])
         vm.pageSize = 2

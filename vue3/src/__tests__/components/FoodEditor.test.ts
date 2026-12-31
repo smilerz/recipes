@@ -398,6 +398,7 @@ describe('FoodEditor - deleting a unit conversion', () => {
     it('offers Undo, which creates the conversion again where it was', async () => {
         ;(apiMock as any).apiUnitConversionDestroy = vi.fn().mockResolvedValue({})
         ;(apiMock as any).apiUnitConversionCreate = vi.fn().mockResolvedValue({...conversion, id: 31})
+        ;(apiMock as any).apiFoodRetrieve = vi.fn().mockResolvedValue(conversion.food)
         const {w, addMessage} = await openTwo()
 
         await pressDelete(w)
@@ -410,10 +411,27 @@ describe('FoodEditor - deleting a unit conversion', () => {
         w.unmount()
     })
 
+    // the create also writes the food it is handed, so it must not be the one read when the tab opened
+    it('creates the conversion again with the food as it is at the time of the Undo', async () => {
+        const renamed = {id: 5, name: 'Wheat flour'}
+        ;(apiMock as any).apiUnitConversionDestroy = vi.fn().mockResolvedValue({})
+        ;(apiMock as any).apiUnitConversionCreate = vi.fn().mockResolvedValue({...conversion, id: 31})
+        ;(apiMock as any).apiFoodRetrieve = vi.fn().mockResolvedValue(renamed)
+        const {w, addMessage} = await openTwo()
+
+        await pressDelete(w)
+        await undo(addMessage)
+
+        expect((apiMock as any).apiFoodRetrieve.mock.calls).toEqual([[{id: 5}]])
+        expect((apiMock as any).apiUnitConversionCreate.mock.calls[0][0].unitConversion.food).toEqual(renamed)
+        w.unmount()
+    })
+
     it('reports an Undo that fails and leaves the conversion off', async () => {
         const failure = new Error('nope')
         ;(apiMock as any).apiUnitConversionDestroy = vi.fn().mockResolvedValue({})
         ;(apiMock as any).apiUnitConversionCreate = vi.fn().mockRejectedValue(failure)
+        ;(apiMock as any).apiFoodRetrieve = vi.fn().mockResolvedValue(conversion.food)
         const {w, addMessage, addError} = await openTwo()
 
         await pressDelete(w)
