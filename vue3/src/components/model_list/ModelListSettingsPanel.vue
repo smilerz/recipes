@@ -333,6 +333,7 @@ import {MODEL_LIST_SETTINGS_KEY} from '@/composables/modellist/useModelListSetti
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {useFilterPlacement} from '@/composables/useFilterPlacement'
 import {useTouchDetect} from '@/composables/useTouchDetect'
+import {toggleInList} from '@/utils/utils'
 import TabbedDrawer from '@/components/common/TabbedDrawer.vue'
 import CollapsibleSection from '@/components/common/CollapsibleSection.vue'
 import FilterPanel from '@/components/model_list/FilterPanel.vue'
@@ -367,15 +368,15 @@ const props = withDefaults(defineProps<{
 }>(), {
     activeTab: 'settings',
     allColumns: () => [],
-    isColumnVisible: () => () => true,
-    toggleColumn: () => () => {},
-    getDisplayMode: () => () => 'text' as const,
-    setDisplayMode: () => () => {},
+    isColumnVisible: () => true,
+    toggleColumn: () => {},
+    getDisplayMode: () => 'text' as const,
+    setDisplayMode: () => {},
     groupedFilterDefs: () => new Map(),
-    getFilter: () => () => undefined,
-    setFilter: () => () => {},
-    clearFilter: () => () => {},
-    clearAllFilters: () => () => {},
+    getFilter: () => undefined,
+    setFilter: () => {},
+    clearFilter: () => {},
+    clearAllFilters: () => {},
     activeFilterCount: 0,
     actionDefs: () => [],
     pageSize: undefined,
@@ -427,14 +428,7 @@ function isQuickActionSelected(key: string) {
 }
 
 function toggleQuickAction(key: string) {
-    const keys = [...effectiveQuickActionKeys.value]
-    const idx = keys.indexOf(key)
-    if (idx >= 0) {
-        keys.splice(idx, 1)
-    } else if (keys.length < maxQuickActions.value) {
-        keys.push(key)
-    }
-    quickActionKeys.value = keys.filter(k => !!k)
+    quickActionKeys.value = toggleInList(effectiveQuickActionKeys.value, key, maxQuickActions.value).filter(k => !!k)
 }
 
 // Desktop subtitle management
@@ -443,14 +437,7 @@ function isDesktopSubtitleSelected(key: string) {
 }
 
 function toggleDesktopSubtitle(key: string) {
-    const keys = [...desktopSubtitleKeys.value]
-    const idx = keys.indexOf(key)
-    if (idx >= 0) {
-        keys.splice(idx, 1)
-    } else if (keys.length < 2) {
-        keys.push(key)
-    }
-    desktopSubtitleKeys.value = keys
+    desktopSubtitleKeys.value = toggleInList(desktopSubtitleKeys.value, key, 2)
 }
 
 // Mobile subtitle management
@@ -459,14 +446,7 @@ function isMobileSubtitleSelected(key: string) {
 }
 
 function toggleMobileSubtitle(key: string) {
-    const keys = [...mobileSubtitleKeys.value]
-    const idx = keys.indexOf(key)
-    if (idx >= 0) {
-        keys.splice(idx, 1)
-    } else if (keys.length < 2) {
-        keys.push(key)
-    }
-    mobileSubtitleKeys.value = keys
+    mobileSubtitleKeys.value = toggleInList(mobileSubtitleKeys.value, key, 2)
 }
 
 // Page Layout — per-filter inline/drawer visibility
@@ -496,25 +476,17 @@ function openSwipePicker(side: 'left' | 'right') {
     swipePickerOpen.value = true
 }
 
+const swipeKeys = {left: swipeLeftKeys, right: swipeRightKeys}
+
 function addSwipeAction(key: string) {
-    if (swipePickerSide.value === 'left') {
-        swipeLeftKeys.value = [...swipeLeftKeys.value, key]
-    } else {
-        swipeRightKeys.value = [...swipeRightKeys.value, key]
-    }
+    const keys = swipeKeys[swipePickerSide.value]
+    keys.value = [...keys.value, key]
     swipePickerOpen.value = false
 }
 
 function removeSwipeAction(side: 'left' | 'right', idx: number) {
-    if (side === 'left') {
-        const keys = [...swipeLeftKeys.value]
-        keys.splice(idx, 1)
-        swipeLeftKeys.value = keys
-    } else {
-        const keys = [...swipeRightKeys.value]
-        keys.splice(idx, 1)
-        swipeRightKeys.value = keys
-    }
+    const keys = swipeKeys[side]
+    keys.value = keys.value.filter((_, i) => i !== idx)
 }
 
 // Exposed for testing the swipe-action picker dialog.

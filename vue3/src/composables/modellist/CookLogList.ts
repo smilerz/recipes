@@ -3,16 +3,15 @@
  */
 
 import type {FilterDef, ActionDef, ListSettings, SortDef, ModelItem} from './types'
+import {EDIT_ACTION, DELETE_ACTION} from './commonActions'
 
 export const COOKLOG_FILTER_DEFS: FilterDef[] = [
     {key: 'recipe', labelKey: 'Recipe', type: 'model-select', icon: 'fa-solid fa-book', modelName: 'Recipe', group: 'Attributes'},
 ]
 
 export const COOKLOG_ACTION_DEFS: ActionDef[] = [
-    {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
-    {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true,
-        routeName: 'ModelDeletePage',
-        routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
+    EDIT_ACTION,
+    DELETE_ACTION,
 ]
 
 export const COOKLOG_LIST_SETTINGS: ListSettings = {

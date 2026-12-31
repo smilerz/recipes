@@ -4,6 +4,7 @@
  */
 
 import type {FilterDef, ActionDef, ListSettings, SortDef, ModelItem} from './types'
+import {DELETE_ACTION} from './commonActions'
 
 const CUSTOMFILTER_TYPE_OPTIONS: {value: string, labelKey: string}[] = [
     {value: 'RECIPE', labelKey: 'Recipe'},
@@ -19,9 +20,7 @@ export const CUSTOMFILTER_ACTION_DEFS: ActionDef[] = [
     // Edit opens the saved search on the search page in edit mode (full filter +
     // sort editing there), rather than the limited name/type/shared model editor.
     {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'SearchPage', routeQuery: (item: ModelItem) => ({editFilter: item.id})},
-    {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true,
-        routeName: 'ModelDeletePage',
-        routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
+    DELETE_ACTION,
 ]
 
 export const CUSTOMFILTER_LIST_SETTINGS: ListSettings = {

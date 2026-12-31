@@ -5,6 +5,7 @@
 import type {FilterDef, ActionDef, StatDef, ListSettings, SortDef, ModelItem} from './types'
 import {ApiApi, AutomationTypeEnum} from '@/openapi'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
+import {EDIT_ACTION, DELETE_ACTION} from './commonActions'
 
 const api = new ApiApi()
 
@@ -32,10 +33,8 @@ export const AUTOMATION_ACTION_DEFS: ActionDef[] = [
             }
         },
     },
-    {key: 'edit', labelKey: 'Edit', icon: '$edit', group: 'Actions', routeName: 'ModelEditPage', routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
-    {key: 'delete', labelKey: 'Delete', icon: '$delete', group: 'Actions', isDanger: true,
-        routeName: 'ModelDeletePage',
-        routeParams: (item: ModelItem, modelName: string) => ({model: modelName, id: item.id})},
+    EDIT_ACTION,
+    DELETE_ACTION,
 ]
 
 export const AUTOMATION_SORT_OPTIONS: SortDef[] = [

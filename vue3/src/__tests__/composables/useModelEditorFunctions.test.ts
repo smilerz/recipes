@@ -237,7 +237,7 @@ describe('useModelEditorFunctions', () => {
     })
 
     describe('page-leave warning cleanup', () => {
-        // feat-list-food-tc69: a double-click on the "+" create button opens then
+        // a double-click on the "+" create button opens then
         // immediately re-closes the dialog (see ModelListCreateButton's own fix),
         // but the editor's onMounted() unconditionally sets window.onbeforeunload
         // with no corresponding teardown. Once the editor unmounts, that handler
@@ -294,6 +294,36 @@ describe('useModelEditorFunctions', () => {
 
     // every editor repeated the same three things: set up on mount, set up again when the item or id it is given changes, and what to do for
     // its own fields. `initialize` is that once.
+    describe('keepChangedState', () => {
+        function mountEditing() {
+            let result: ReturnType<typeof useModelEditorFunctions<Food>>
+            mount(defineComponent({
+                setup() {
+                    result = useModelEditorFunctions<Food>('Food', vi.fn())
+                    result.initialize({item: makeFood({name: 'Butter'})})
+                    return {}
+                },
+                template: '<div/>',
+            }), {global: {plugins: [createPinia()]}})
+            return result!
+        }
+
+        it.each([false, true])('leaves the unsaved mark at %s after a change of the editor\'s own', async (marked) => {
+            const editor = mountEditing()
+            await nextTick()
+            editor.editingObjChanged.value = marked
+
+            editor.keepChangedState(() => {
+                editor.editingObj.value.name = 'Cheese'
+            })
+            await nextTick()
+            await nextTick()
+
+            expect(editor.editingObj.value.name).toBe('Cheese')
+            expect(editor.editingObjChanged.value).toBe(marked)
+        })
+    })
+
     describe('initialize', () => {
         function mountInitialized(props: Record<string, any>, options?: Record<string, any>) {
             let result: ReturnType<typeof useModelEditorFunctions<Food>>

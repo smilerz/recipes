@@ -1,8 +1,6 @@
 /**
- * Regression / resurrection-guard: saving a UserSpace must refresh the store's
- * userSpaces list (onAfterSave -> loadUserSpaces). The fork's food-filters
- * refactor dropped this callback, leaving activeUserSpace (a computed derived
- * from the persisted userSpaces list) stale after an edit.
+ * Saving a UserSpace refreshes the store's userSpaces list (onAfterSave -> loadUserSpaces): activeUserSpace is computed from
+ * that persisted list, so without it the active space stays stale after an edit.
  */
 import {describe, it, expect, beforeEach, vi} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'

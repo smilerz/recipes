@@ -11,7 +11,7 @@
 
 <script setup lang="ts">
 
-import {onMounted, ref, watch} from "vue";
+import {ref} from "vue";
 import {ApiApi, Group, UserSpace} from "@/openapi";
 
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
@@ -25,41 +25,25 @@ import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 const props = defineProps(modelEditorProps<UserSpace>())
 
 const emit = defineEmits(modelEditorEmits)
-const {setupState, editingObj, editorBase} = useModelEditorFunctions<UserSpace>('UserSpace', emit)
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
+const {initialize, editingObj, editorBase} = useModelEditorFunctions<UserSpace>('UserSpace', emit)
 
 // object specific data (for selects/display)
 const groups = ref([] as Group[])
 
-onMounted(() => {
-    initializeEditor()
+initialize(props, {
+    onAfterSave: () => {
+        useUserPreferenceStore().loadUserSpaces()
+    },
+}, {
+    // only fills the role select: the membership is shown without waiting for it
+    before: () => {
+        new ApiApi().apiGroupList().then(r => {
+            groups.value = r
+        }).catch(err => {
+            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        })
+    },
 })
-
-/**
- * component specific state setup logic
- */
-function initializeEditor() {
-    const api = new ApiApi()
-    api.apiGroupList().then(r => {
-        groups.value = r
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    })
-
-    setupState(props.item, props.itemId, {
-        itemDefaults: props.itemDefaults,
-        onAfterSave: () => {
-            useUserPreferenceStore().loadUserSpaces()
-        }
-    })
-}
 
 </script>
 

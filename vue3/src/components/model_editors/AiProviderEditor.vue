@@ -25,28 +25,19 @@
 
 <script setup lang="ts">
 
-import {onMounted, ref, watch} from "vue";
+import {ref, watch} from "vue";
 import {AiProvider} from "@/openapi";
 
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
-import editor from "mavon-editor";
 
 
 const props = defineProps(modelEditorProps<AiProvider>())
 
 const emit = defineEmits(modelEditorEmits)
-const {setupState, editingObj, editorBase} = useModelEditorFunctions<AiProvider>('AiProvider', emit)
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
+const {initialize, editingObj, editorBase} = useModelEditorFunctions<AiProvider>('AiProvider', emit)
 
 // object specific data (for selects/display)
 const aiModels = ref(['gemini/gemini-2.5-pro', 'gemini/gemini-2.5-flash', 'gemini/gemini-2.5-flash-lite', 'gpt-5', 'gpt-5-mini', 'gpt-5-nano'])
@@ -61,25 +52,16 @@ watch(() => globalProvider.value, () => {
     }
 })
 
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor() {
-    setupState(props.item, props.itemId, {
-        itemDefaults: props.itemDefaults,
-        newItemFunction: () => {
-            editingObj.value.logCreditCost = true
-            editingObj.value.space = useUserPreferenceStore().activeSpace.id!
-        },
-    }).then(() => {
+initialize(props, {
+    newItemFunction: () => {
+        editingObj.value.logCreditCost = true
+        editingObj.value.space = useUserPreferenceStore().activeSpace.id!
+    },
+}, {
+    after: () => {
         globalProvider.value = editingObj.value.space == undefined
-    })
-}
-
+    },
+})
 
 </script>
 

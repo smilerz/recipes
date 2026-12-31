@@ -87,7 +87,7 @@
 
 <script setup lang="ts">
 
-import {computed, onMounted, ref, watch} from "vue";
+import {computed, ref, watch} from "vue";
 import {ApiApi, Supermarket, SupermarketCategory, SupermarketCategoryRelation} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
@@ -101,15 +101,7 @@ import {fetchAllPages} from "@/utils/paging_utils";
 const props = defineProps(modelEditorProps<Supermarket>())
 
 const emit = defineEmits(modelEditorEmits)
-const {setupState, isUpdate, loading, editingObj, editorBase} = useModelEditorFunctions<Supermarket>('Supermarket', emit)
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
+const {initialize, isUpdate, loading, editingObj, editorBase} = useModelEditorFunctions<Supermarket>('Supermarket', emit)
 
 // object specific data (for selects/display)
 const tab = ref("supermarket")
@@ -134,28 +126,19 @@ function updateAvailableCategories() {
 
 watch([supermarketCategories, editingObjectSupermarketCategoriesRelations], updateAvailableCategories, {deep: true})
 
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor(){
-    const api = new ApiApi()
-
-    fetchAllPages((page, pageSize) => api.apiSupermarketCategoryList({page, pageSize})).then(rows => {
-        supermarketCategories.value = rows
-
-        setupState(props.item, props.itemId, {
-            existingItemFunction: () => {
-                // initialize list of supermarket category relations
-                editingObjectSupermarketCategoriesRelations.value = editingObj.value.categoryToSupermarket
-            },
-            itemDefaults: props.itemDefaults,
+initialize(props, {
+    existingItemFunction: () => {
+        // initialize list of supermarket category relations
+        editingObjectSupermarketCategoriesRelations.value = editingObj.value.categoryToSupermarket
+    },
+}, {
+    before: () => {
+        const api = new ApiApi()
+        return fetchAllPages((page, pageSize) => api.apiSupermarketCategoryList({page, pageSize})).then(rows => {
+            supermarketCategories.value = rows
         })
-    })
-}
+    },
+})
 
 function onCategoryAdded(evt: any) {
     const sCR = editingObjectSupermarketCategoriesRelations.value[evt.newIndex]

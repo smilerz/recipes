@@ -29,7 +29,7 @@ describe('OpenDataImportSettings', () => {
         resetApiMock()
     })
 
-    // feat-settings-open-data-import-tc02/tc03: a non-admin account 403s on
+    // a non-admin account 403s on
     // GET /api/import-open-data/. Previously this surfaced as a raw error toast
     // while the page kept rendering an empty Language select with no Save button.
     it('shows a graceful permission message instead of a broken empty form on a 403', async () => {

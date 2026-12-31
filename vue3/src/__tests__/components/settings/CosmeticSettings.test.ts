@@ -1,8 +1,5 @@
 /**
  * Regression coverage for CosmeticSettings.
- *
- * Smoke test: mounts without error, renders the Appearance expansion
- * panel, and the theme v-select is bound to userSettings.theme.
  */
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'

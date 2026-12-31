@@ -1,13 +1,12 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi} from 'vitest'
 import {
     getNestedProperty,
     toNumberArray,
     stringToBool,
     boolOrUndefinedTransformer,
     numberOrUndefinedTransformer,
-    buildSubtitleParts,
-} from '@/utils/utils'
+    buildSubtitleParts, settleAll, toggleInList} from '@/utils/utils'
 
 const t = (k: string) => k
 
@@ -185,3 +184,28 @@ describe('buildSubtitleParts values it shows or leaves out', () => {
         expect(parts(value)).toEqual([])
     })
 })
+
+describe('toggleInList', () => {
+    it.each([
+        ['adds what is not there', ['a'], 'b', 2, ['a', 'b']],
+        ['removes what is there', ['a', 'b'], 'a', 2, ['b']],
+        ['adds nothing to a full list', ['a', 'b'], 'c', 2, ['a', 'b']],
+    ])('%s, as a new list', (_name, list, value, max, expected) => {
+        const result = toggleInList(list, value, max)
+
+        expect(result).toEqual(expected)
+        expect(result).not.toBe(list)
+    })
+})
+
+describe('settleAll', () => {
+    it('runs every item and counts what succeeded and what failed', async () => {
+        const run = vi.fn(async (n: number) => {
+            if (n === 2) throw new Error('no')
+        })
+
+        expect(await settleAll([1, 2, 3], run)).toEqual({ok: 2, failed: 1})
+        expect(run.mock.calls).toEqual([[1], [2], [3]])
+    })
+})
+

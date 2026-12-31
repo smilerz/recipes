@@ -187,4 +187,17 @@ describe('removeFromShopping', () => {
         expect(addError).toHaveBeenCalledTimes(1)
         expect(addError.mock.calls[0]![0]).toBe(ErrorMessageType.DELETE_ERROR)
     })
+
+    it('asks in a warning, selectable and loading dialog, and counts a partly failed removal as removed', async () => {
+        apiMock.apiShoppingListEntryList.mockResolvedValue({results: [{id: 1}, {id: 2}]})
+        apiMock.apiShoppingListEntryDestroy.mockRejectedValueOnce(new Error('boom'))
+        const confirm = dialog(true, [1, 2])
+
+        expect(await useShoppingActions().removeFromShopping({id: 42, name: 'Flour'}, confirm, t)).toBe(true)
+
+        expect(confirm.open.mock.calls).toEqual([[{
+            title: 'Confirm', message: 'RemoveFromShoppingConfirm:Flour', loading: true, selectable: true,
+            confirmLabel: 'Remove', confirmColor: 'warning', confirmIcon: 'fa-solid fa-cart-shopping',
+        }]])
+    })
 })

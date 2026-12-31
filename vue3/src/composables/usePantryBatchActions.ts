@@ -1,12 +1,6 @@
 import {ApiApi, type InventoryEntry, type InventoryLocation, type PatchedInventoryEntry} from '@/openapi'
 import {useShoppingActions} from '@/composables/useShoppingActions'
-
-/** Run one call per item without letting a single failure stop the rest; returns how many succeeded/failed. */
-async function settleAll<T>(items: T[], run: (item: T) => Promise<unknown>): Promise<{ok: number, failed: number}> {
-    const results = await Promise.allSettled(items.map(run))
-    const ok = results.filter(r => r.status === 'fulfilled').length
-    return {ok, failed: results.length - ok}
-}
+import {settleAll} from '@/utils/utils'
 
 /**
  * Batch actions over a selection of pantry lots. There is no batch endpoint for lots, so each lot

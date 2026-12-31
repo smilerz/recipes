@@ -48,7 +48,7 @@ describe('IngredientEditorPage', () => {
         })
     })
 
-    // ingredient-editor-tc21: the bulk save-all button gave zero feedback when clicked
+    // the bulk save-all button gave zero feedback when clicked
     // with nothing to save - no request, no toast, no validation message - despite
     // appearing fully enabled. Disable it instead until a row is actually edited.
     it('disables the save-all button until a row is changed', async () => {

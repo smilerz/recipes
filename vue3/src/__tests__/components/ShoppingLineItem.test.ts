@@ -1,8 +1,4 @@
-/**
- * #42 restoration: shopping_showFoodImages was a dead deviceSettings key (no UI toggle,
- * nothing ever rendered it) - the whole feature (Food.food_image FK, serializer exposure,
- * this thumbnail rendering) was dropped during a chain rebaseline. Restored end-to-end.
- */
+/** The food thumbnail on a shopping line, shown when the device setting shopping_showFoodImages is on. */
 import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {flushPromises} from '@vue/test-utils'
 import {mount} from '@vue/test-utils'

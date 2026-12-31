@@ -14,6 +14,26 @@ export function useFileApi() {
     const fileApiLoading = ref(false)
 
     /**
+     * a request past the generated client (it cannot send files): the CSRF token with it, fileApiLoading set until the answer is read
+     */
+    function send<T>(path: string, init: RequestInit & {headers?: Record<string, string>}, read: (r: Response) => T | Promise<T>): Promise<T> {
+        fileApiLoading.value = true
+        return fetch(getDjangoUrl(path), {...init, headers: {'X-CSRFToken': getCookie('csrftoken') ?? '', ...init.headers}})
+            .then(read)
+            .finally(() => {
+                fileApiLoading.value = false
+            })
+    }
+
+    /** reads an accepted answer as JSON, and throws a ResponseError for a refused one */
+    const accepted = <T>(map: (json: any) => T) => (r: Response): Promise<T> => {
+        if (!r.ok) throw new ResponseError(r)
+        return r.json().then(map)
+    }
+
+    const jsonBody = (method: string, data: unknown) => ({method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)})
+
+    /**
      * creates or updates an existing UserFile if an id is given
      * @param name name to set for user file
      * @param file file object to upload
@@ -32,30 +52,8 @@ export function useFileApi() {
             formData.append('crop_data', JSON.stringify(cropData))
         }
 
-        fileApiLoading.value = true
-
-        let fetchUrl = getDjangoUrl('api/user-file/')
-        let fetchMethod = 'POST'
-        if (id) {
-            fetchUrl += `${id}/`
-            fetchMethod = 'PUT'
-        }
-
-        return fetch(fetchUrl, {
-            method: fetchMethod,
-            headers: {'X-CSRFToken': getCookie('csrftoken') ?? ''},
-            body: formData
-        }).then(r => {
-            if (r.ok) {
-                return r.json().then(r => {
-                    return UserFileFromJSON(r)
-                })
-            } else {
-                throw new ResponseError(r)
-            }
-        }).finally(() => {
-            fileApiLoading.value = false
-        })
+        const path = id ? `api/user-file/${id}/` : 'api/user-file/'
+        return send(path, {method: id ? 'PUT' : 'POST', body: formData}, accepted(UserFileFromJSON))
     }
 
     /**
@@ -64,24 +62,7 @@ export function useFileApi() {
      * @param cropData crop coordinates to save
      */
     function updateUserFileCropData(id: number, cropData: CropData): Promise<UserFile> {
-        fileApiLoading.value = true
-
-        return fetch(getDjangoUrl(`api/user-file/${id}/`), {
-            method: 'PATCH',
-            headers: {
-                'X-CSRFToken': getCookie('csrftoken') ?? '',
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({crop_data: cropData}),
-        }).then(r => {
-            if (r.ok) {
-                return r.json().then(r => UserFileFromJSON(r))
-            } else {
-                throw new ResponseError(r)
-            }
-        }).finally(() => {
-            fileApiLoading.value = false
-        })
+        return send(`api/user-file/${id}/`, jsonBody('PATCH', {crop_data: cropData}), accepted(UserFileFromJSON))
     }
 
     /**
@@ -96,15 +77,7 @@ export function useFileApi() {
         if (cropData) {
             formData.append('crop_data', JSON.stringify(cropData))
         }
-        fileApiLoading.value = true
-        return fetch(getDjangoUrl('api/recipe-image/'), {
-            method: 'POST',
-            headers: {'X-CSRFToken': getCookie('csrftoken') ?? ''},
-            body: formData,
-        }).then(r => {
-            if (r.ok) return r.json().then(j => RecipeImageFromJSON(j))
-            throw new ResponseError(r)
-        }).finally(() => { fileApiLoading.value = false })
+        return send('api/recipe-image/', {method: 'POST', body: formData}, accepted(RecipeImageFromJSON))
     }
 
     /**
@@ -112,15 +85,7 @@ export function useFileApi() {
      * the API expects — e.g. {is_primary: true}, {order: 2}, {crop_data: ...}).
      */
     function patchRecipeImage(id: number, data: Record<string, unknown>): Promise<RecipeImage> {
-        fileApiLoading.value = true
-        return fetch(getDjangoUrl(`api/recipe-image/${id}/`), {
-            method: 'PATCH',
-            headers: {'X-CSRFToken': getCookie('csrftoken') ?? '', 'Content-Type': 'application/json'},
-            body: JSON.stringify(data),
-        }).then(r => {
-            if (r.ok) return r.json().then(j => RecipeImageFromJSON(j))
-            throw new ResponseError(r)
-        }).finally(() => { fileApiLoading.value = false })
+        return send(`api/recipe-image/${id}/`, jsonBody('PATCH', data), accepted(RecipeImageFromJSON))
     }
 
     /**
@@ -134,43 +99,23 @@ export function useFileApi() {
      * deletes a RecipeImage
      */
     function deleteRecipeImage(id: number): Promise<void> {
-        fileApiLoading.value = true
-        return fetch(getDjangoUrl(`api/recipe-image/${id}/`), {
-            method: 'DELETE',
-            headers: {'X-CSRFToken': getCookie('csrftoken') ?? ''},
-        }).then(r => {
+        return send(`api/recipe-image/${id}/`, {method: 'DELETE'}, r => {
             if (!r.ok) throw new ResponseError(r)
-        }).finally(() => { fileApiLoading.value = false })
+        })
     }
 
     /**
      * creates a RecipeImage from a URL (server-side download)
      */
     function createRecipeImageFromUrl(recipeId: number, imageUrl: string): Promise<RecipeImage> {
-        fileApiLoading.value = true
-        return fetch(getDjangoUrl('api/recipe-image/from_url/'), {
-            method: 'POST',
-            headers: {'X-CSRFToken': getCookie('csrftoken') ?? '', 'Content-Type': 'application/json'},
-            body: JSON.stringify({recipe: recipeId, image_url: imageUrl}),
-        }).then(r => {
-            if (r.ok) return r.json().then(j => RecipeImageFromJSON(j))
-            throw new ResponseError(r)
-        }).finally(() => { fileApiLoading.value = false })
+        return send('api/recipe-image/from_url/', jsonBody('POST', {recipe: recipeId, image_url: imageUrl}), accepted(RecipeImageFromJSON))
     }
 
     /**
      * scrapes a source page and returns the image URLs it offers (empty array if none/failed to parse)
      */
     function scrapeSourceImages(url: string): Promise<string[]> {
-        fileApiLoading.value = true
-        return fetch(getDjangoUrl('api/recipe-from-source/'), {
-            method: 'POST',
-            headers: {'X-CSRFToken': getCookie('csrftoken') ?? '', 'Content-Type': 'application/json'},
-            body: JSON.stringify({url}),
-        }).then(r => {
-            if (r.ok) return r.json().then(j => RecipeFromSourceResponseFromJSON(j).images ?? [])
-            throw new ResponseError(r)
-        }).finally(() => { fileApiLoading.value = false })
+        return send('api/recipe-from-source/', jsonBody('POST', {url}), accepted(j => RecipeFromSourceResponseFromJSON(j).images ?? []))
     }
 
     /**
@@ -190,19 +135,9 @@ export function useFileApi() {
         formData.append('text', text)
         formData.append('recipe_id', recipeId)
         formData.append('ai_provider_id', String(providerId))
-        fileApiLoading.value = true
 
-        return fetch(getDjangoUrl(`api/ai-import/`), {
-            method: 'POST',
-            headers: {'X-CSRFToken': getCookie('csrftoken') ?? ''},
-            body: formData
-        }).then(r => {
-            return r.json().then(r => {
-                return RecipeFromSourceResponseFromJSON(r)
-            })
-        }).finally(() => {
-            fileApiLoading.value = false
-        })
+        // a refused import is read like an accepted one: the caller takes the error out of the answer
+        return send('api/ai-import/', {method: 'POST', body: formData}, r => r.json().then(RecipeFromSourceResponseFromJSON))
     }
 
     /**
@@ -216,8 +151,6 @@ export function useFileApi() {
      * @returns Promise resolving to the import ID of the app import
      */
     function doAppImport(files: File[], app: string, includeDuplicates: boolean, mealPlans: boolean = true, shoppingLists: boolean = true, nutritionPerServing: boolean = false,) {
-        fileApiLoading.value = true
-
         let formData = new FormData()
         formData.append('type', app);
         formData.append('duplicates', includeDuplicates ? 'true' : 'false')
@@ -228,17 +161,7 @@ export function useFileApi() {
             formData.append('files', file)
         })
 
-        return fetch(getDjangoUrl(`api/import/`), {
-            method: 'POST',
-            headers: {'X-CSRFToken': getCookie('csrftoken') ?? ''},
-            body: formData
-        }).then(r => {
-            return r.json().then(r => {
-                return r.import_id
-            })
-        }).finally(() => {
-            fileApiLoading.value = false
-        })
+        return send('api/import/', {method: 'POST', body: formData}, r => r.json().then(answer => answer.import_id))
     }
 
     return {fileApiLoading, createOrUpdateUserFile, updateUserFileCropData, createRecipeImage, createRecipeImageFromUrl, scrapeSourceImages, patchRecipeImage, updateRecipeImageCropData, deleteRecipeImage, doAiImport, doAppImport}

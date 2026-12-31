@@ -3,6 +3,22 @@ import type {EditorSupportedTypes, GenericModel} from "@/types/Models"
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore"
 import type {FlatTreeNode, BreadcrumbItem, HierarchyCacheEntry} from "./types"
 
+const PAGE_SIZE = 25
+
+/** what the tree reads of an item: every model that has a hierarchy carries these */
+type TreeItem = EditorSupportedTypes & {name?: string, parent?: number | null, numchild?: number}
+
+const treeFields = (item: EditorSupportedTypes) => item as TreeItem
+
+const itemName = (item: EditorSupportedTypes) => treeFields(item).name ?? `#${item.id}`
+
+const parentOf = (item: EditorSupportedTypes) => treeFields(item).parent ?? null
+
+function toFlatNode(item: EditorSupportedTypes, depth: number): FlatTreeNode {
+    const numchild = treeFields(item).numchild ?? 0
+    return {id: item.id!, name: itemName(item), parent: parentOf(item), numchild, depth, hasChildren: numchild > 0, data: item}
+}
+
 export interface UseHierarchyTreeOptions {
     model: ComputedRef<GenericModel | false>
     editingItem: ComputedRef<EditorSupportedTypes>
@@ -17,7 +33,6 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
     const expandedIds = shallowRef<Set<number>>(new Set())
     const loadingIds = shallowRef<Set<number | string>>(new Set())
     const selectedItem = shallowRef<EditorSupportedTypes | null>(null)
-    const searchQuery = ref('')
     const searchResults = shallowRef<EditorSupportedTypes[]>([])
     const searching = ref(false)
     const operating = ref(false)
@@ -56,8 +71,6 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
 
     // --- Data Loading ---
 
-    const PAGE_SIZE = 25
-
     // loads on their way, by parent: asking again waits for the same one instead of loading (and appending) twice
     const pendingLoads = new Map<number | null, Promise<void>>()
 
@@ -87,48 +100,32 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
 
     async function fetchChildren(parentId: number | null): Promise<void> {
         if (childrenCache.has(parentId)) return
-        const version = versionOf(parentId)
-
-        const key = parentId ?? 'root'
-        addToLoadingIds(key)
-
-        try {
-            const gm = getModel()
-            const rootParam = parentId === null ? 0 : parentId
-            const response = await gm.list({root: rootParam, page: 1, pageSize: PAGE_SIZE} as any)
-            if (version !== versionOf(parentId)) return
-            childrenCache.set(parentId, {
-                items: response.results ?? [],
-                hasMore: !!response.next,
-                page: 1,
-            })
-        } catch (err: any) {
-            messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
-        } finally {
-            removeFromLoadingIds(key)
-        }
+        await fetchPage(parentId)
     }
 
     async function fetchMoreChildren(parentId: number | null): Promise<void> {
         const entry = childrenCache.get(parentId)
         if (!entry || !entry.hasMore) return
+        await fetchPage(parentId, entry)
+    }
+
+    /** reads the first page of a parent's children, or the one after `loaded`, and caches all there are */
+    async function fetchPage(parentId: number | null, loaded?: HierarchyCacheEntry): Promise<void> {
         const version = versionOf(parentId)
 
         const key = parentId ?? 'root'
         addToLoadingIds(key)
 
         try {
-            const gm = getModel()
-            const rootParam = parentId === null ? 0 : parentId
-            const nextPage = entry.page + 1
-            const response = await gm.list({root: rootParam, page: nextPage, pageSize: PAGE_SIZE} as any)
+            const page = (loaded?.page ?? 0) + 1
+            const response = await getModel().list({root: parentId ?? 0, page, pageSize: PAGE_SIZE})
             if (version !== versionOf(parentId)) return
             childrenCache.set(parentId, {
-                items: [...entry.items, ...(response.results ?? [])],
+                items: [...(loaded?.items ?? []), ...(response.results ?? [])],
                 hasMore: !!response.next,
-                page: nextPage,
+                page,
             })
-        } catch (err: any) {
+        } catch (err) {
             messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
         } finally {
             removeFromLoadingIds(key)
@@ -158,16 +155,7 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
             if (!entry) return
             for (const child of entry.items) {
                 const id = child.id!
-                const hasChildren = (child as any).numchild > 0
-                result.push({
-                    id,
-                    name: (child as any).name ?? `#${id}`,
-                    parent: (child as any).parent ?? null,
-                    numchild: (child as any).numchild ?? 0,
-                    depth,
-                    hasChildren,
-                    data: child,
-                })
+                result.push(toFlatNode(child, depth))
                 if (expandedIds.value.has(id) && childrenCache.has(id)) {
                     walk(id, depth + 1)
                 }
@@ -181,7 +169,7 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
                     numchild: 0,
                     depth,
                     hasChildren: false,
-                    data: {} as any,
+                    data: {} as EditorSupportedTypes,
                     isLoadMore: true,
                     loadMoreParentId: parentId,
                 })
@@ -207,8 +195,8 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
         while (currentId !== null) {
             const item = findItemInCache(currentId)
             if (!item) break
-            path.unshift({id: item.id!, name: (item as any).name ?? `#${item.id}`})
-            currentId = (item as any).parent ?? null
+            path.unshift({id: item.id!, name: itemName(item)})
+            currentId = parentOf(item)
         }
 
         return path
@@ -224,40 +212,40 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
 
     // --- Focus Path ---
 
-    async function expandToItem(targetId: number, selectAfter = false): Promise<void> {
+    /**
+     * The ids above an item, the root's first. An ancestor that is not loaded is retrieved; the walk ends at one that cannot be.
+     */
+    async function ancestorIdsOf(itemId: number): Promise<number[]> {
         const gm = getModel()
-
-        // Load root nodes first
-        await loadChildren(null)
-
-        // Walk up the ancestor chain by fetching each ancestor
         const ancestorIds: number[] = []
-        let currentId: number | null = targetId
+        let currentId: number | null = itemId
 
         while (currentId !== null) {
-            const item = findItemInCache(currentId)
-            if (item) {
-                const parentId = (item as any).parent ?? null
-                if (parentId !== null) {
-                    ancestorIds.unshift(parentId)
-                }
-                currentId = parentId
-            } else {
+            let item = findItemInCache(currentId)
+            if (!item) {
                 try {
-                    const fetched = await gm.retrieve(currentId)
-                    const parentId = (fetched as any).parent ?? null
-                    if (parentId !== null) {
-                        ancestorIds.unshift(parentId)
-                    }
-                    currentId = parentId
+                    item = await gm.retrieve(currentId) as EditorSupportedTypes
                 } catch {
                     break
                 }
             }
+            currentId = parentOf(item)
+            if (currentId !== null) {
+                ancestorIds.unshift(currentId)
+            }
         }
 
+        return ancestorIds
+    }
+
+    async function expandToItem(targetId: number, selectAfter = false): Promise<void> {
+        getModel()  // a missing model throws before anything is loaded
+
+        // Load root nodes first
+        await loadChildren(null)
+
         // Expand each ancestor and load its children
-        for (const id of ancestorIds) {
+        for (const id of await ancestorIdsOf(targetId)) {
             addToExpandedIds(id)
             await loadChildren(id)
         }
@@ -298,7 +286,6 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
     let searchTimeout: ReturnType<typeof setTimeout> | null = null
 
     async function doSearch(query: string): Promise<void> {
-        searchQuery.value = query
         if (searchTimeout) clearTimeout(searchTimeout)
 
         if (!query || query.length < 2) {
@@ -310,9 +297,9 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
         searchTimeout = setTimeout(async () => {
             try {
                 const gm = getModel()
-                const response = await gm.list({query, page: 1, pageSize: 20} as any)
+                const response = await gm.list({query, page: 1, pageSize: 20})
                 searchResults.value = response.results ?? []
-            } catch (err: any) {
+            } catch (err) {
                 messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
             } finally {
                 searching.value = false
@@ -330,7 +317,7 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
             messageStore.addPreparedMessage(PreparedMessage.MOVE_SUCCESS)
 
             // Invalidate caches for source and destination parents
-            const sourceParentId = (item as any).parent ?? null
+            const sourceParentId = parentOf(item)
             invalidateParent(sourceParentId)
             if (parentId === 0) {
                 invalidateParent(null) // root
@@ -354,7 +341,7 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
                 selectedItem.value = {...selectedItem.value, parent: newParentId} as EditorSupportedTypes
             }
             return true
-        } catch (err: any) {
+        } catch (err) {
             messageStore.addError(ErrorMessageType.UPDATE_ERROR, err)
             return false
         } finally {
@@ -374,7 +361,7 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
             messageStore.addPreparedMessage(PreparedMessage.MERGE_SUCCESS)
 
             // Invalidate the source's parent cache since source is now deleted
-            const sourceParentId = (source as any).parent ?? null
+            const sourceParentId = parentOf(source)
             invalidateParent(sourceParentId)
             await loadChildren(sourceParentId)
 
@@ -390,7 +377,7 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
             if (selectedItem.value?.id === source.id) {
                 selectedItem.value = null
             }
-        } catch (err: any) {
+        } catch (err) {
             messageStore.addError(ErrorMessageType.UPDATE_ERROR, err)
         } finally {
             operating.value = false
@@ -404,18 +391,7 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
     const drillItems = computed<FlatTreeNode[]>(() => {
         const entry = childrenCache.get(drillParentId.value)
         if (!entry) return []
-        return entry.items.map(child => {
-            const id = child.id!
-            return {
-                id,
-                name: (child as any).name ?? `#${id}`,
-                parent: (child as any).parent ?? null,
-                numchild: (child as any).numchild ?? 0,
-                depth: 0,
-                hasChildren: (child as any).numchild > 0,
-                data: child,
-            }
-        })
+        return entry.items.map(child => toFlatNode(child, 0))
     })
 
     const drillParent = computed<EditorSupportedTypes | null>(() => {
@@ -440,7 +416,7 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
 
     async function drillBack(): Promise<void> {
         const parent = drillParent.value
-        const grandparentId = parent ? ((parent as any).parent ?? null) : null
+        const grandparentId = parent ? parentOf(parent) : null
         drillParentId.value = grandparentId
         await loadChildren(grandparentId)
     }
@@ -455,10 +431,9 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
         if (findItemInCache(itemId)) return
         try {
             const gm = getModel()
-            const item = await gm.retrieve(itemId)
-            const parentId = (item as any).parent ?? null
-            await loadChildren(parentId)
-        } catch (err: any) {
+            const item = await gm.retrieve(itemId) as EditorSupportedTypes
+            await loadChildren(parentOf(item))
+        } catch (err) {
             messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
         }
     }
@@ -476,34 +451,20 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
     }
 
     async function initDrill(): Promise<void> {
-        const gm = getModel()
+        getModel()  // a missing model throws before anything is loaded
         const targetId = editingItem.value.id!
 
         // Load root nodes
         await loadChildren(null)
 
-        // Walk ancestor chain to load all levels
-        let currentId: number | null = targetId
-        while (currentId !== null) {
-            const item = findItemInCache(currentId)
-            if (item) {
-                currentId = (item as any).parent ?? null
-            } else {
-                try {
-                    const fetched = await gm.retrieve(currentId)
-                    currentId = (fetched as any).parent ?? null
-                } catch {
-                    break
-                }
-            }
-            if (currentId !== null) {
-                await loadChildren(currentId)
-            }
+        // Load every level above the item, the nearest first
+        for (const id of (await ancestorIdsOf(targetId)).reverse()) {
+            await loadChildren(id)
         }
 
         // Set drill to the editing item's parent level so the item is visible
         const editItem = findItemInCache(targetId)
-        drillParentId.value = editItem ? ((editItem as any).parent ?? null) : null
+        drillParentId.value = editItem ? parentOf(editItem) : null
         await loadChildren(drillParentId.value)
     }
 
@@ -535,7 +496,6 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
         findItemInCache,
 
         // Search
-        searchQuery,
         searchResults: searchResults as Readonly<typeof searchResults>,
         searching: searching as Readonly<Ref<boolean>>,
         doSearch,

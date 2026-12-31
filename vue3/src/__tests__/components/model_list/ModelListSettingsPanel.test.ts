@@ -212,6 +212,66 @@ describe('ModelListSettingsPanel switches, columns and pin', () => {
         expect(settings.isPinned.value).toBe(false)
     })
 
+    // on a phone the panel is a sheet outside the wrapper, so its chips are found as components
+    const press = (text: string) => wrapper.findAllComponents({name: 'VChip'}).find((c: any) => c.text() === text)!.trigger('click')
+
+    it.each([['desktop', 0, 4], ['mobile', 99999, 3]])('ticks quick actions on and off, up to the %s limit', async (_name, breakpoint, limit) => {
+        setTestDisplay({mobileBreakpoint: breakpoint})
+        const actionDefs = ['a', 'b', 'c', 'd', 'e'].map(key => ({key, labelKey: `action-${key}`, icon: 'fa-solid fa-pen'}))
+        const settings = mountWith({actionDefs})
+
+        for (const key of ['a', 'b', 'c', 'd', 'e']) await press(`action-${key}`)
+        expect(settings.quickActionKeys.value).toEqual(['a', 'b', 'c', 'd', 'e'].slice(0, limit))
+        await press('action-a')
+        expect(settings.quickActionKeys.value).toEqual(['b', 'c', 'd', 'e'].slice(0, limit - 1))
+    })
+
+    it('allows two subtitle columns on a phone, apart from the desktop ones', async () => {
+        setTestDisplay({mobileBreakpoint: 99999})
+        const settings = mountWith({allColumns: [{key: 'a', title: 'A'}, {key: 'b', title: 'B'}, {key: 'c', title: 'C'}]})
+
+        await press('A')
+        await press('B')
+        await press('C')
+        expect(settings.mobileSubtitleKeys.value).toEqual(['a', 'b'])
+        await press('A')
+        expect(settings.mobileSubtitleKeys.value).toEqual(['b'])
+        expect(settings.desktopSubtitleKeys.value).toEqual([])
+    })
+
+    it.each(['left', 'right'])('removes the pressed swipe action from the %s side only', async (side) => {
+        setTestDisplay({mobileBreakpoint: 99999})
+        useTouchDetect().hasTouchInput.value = true
+        const settings = mountWith({})
+        settings.swipeRightKeys.value = ['edit', 'delete']
+        settings.swipeLeftKeys.value = ['edit', 'delete']
+        await flushPromises()
+        // the first column of buttons is the swipe to the right, the second the swipe to the left
+        const remove = wrapper.findAllComponents({name: 'VBtn'}).filter((b: any) => b.attributes('aria-label') === 'Remove')
+
+        await remove[side === 'right' ? 0 : 2].trigger('click')
+
+        const [kept, untouched] = side === 'right' ? [settings.swipeRightKeys, settings.swipeLeftKeys] : [settings.swipeLeftKeys, settings.swipeRightKeys]
+        expect(kept.value).toEqual(['delete'])
+        expect(untouched.value).toEqual(['edit', 'delete'])
+    })
+
+    // a page may leave the column and filter props out; what stands in for them answers as a function of that kind would
+    it('shows every column as visible, with its name as text, when the page gives no column props', () => {
+        setTestDisplay({mobileBreakpoint: 0})
+        mountWith({allColumns: [{key: 'shopping', title: 'Shopping', hasDisplayMode: true}]})
+
+        expect(wrapper.findAll('input[type="checkbox"]').filter((b: any) => !b.element.closest('.v-switch')).map((b: any) => b.element.checked)).toEqual([true])
+        expect(wrapper.findComponent({name: 'VBtnToggle'}).props('modelValue')).toBe('text')
+    })
+
+    it('has no value for any filter when the page gives no filter props', () => {
+        setTestDisplay({mobileBreakpoint: 0})
+        mountWith({activeTab: 'filters'})
+
+        expect(wrapper.findComponent({name: 'FilterPanel'}).props('getFilter')('name')).toBeUndefined()
+    })
+
     // real clicks: the Add button opens the picker and its close button closes it without adding
     it('opens the swipe picker from Add and closes it from its close button', async () => {
         setTestDisplay({mobileBreakpoint: 99999})

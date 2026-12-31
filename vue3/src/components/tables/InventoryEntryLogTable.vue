@@ -78,11 +78,9 @@
 
 <script setup lang="ts">
 import PaginationBar from '@/components/common/PaginationBar.vue'
-import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
 import {computed, PropType, ref, watch} from "vue";
-import {ApiApi, ApiInventoryLogListRequest, Ingredient, InventoryEntry, InventoryLog} from "@/openapi";
+import {ApiApi, ApiInventoryLogListRequest, InventoryEntry, InventoryLog} from "@/openapi";
 import {DateTime} from "luxon";
-import {ingredientToString} from "@/utils/model_utils.ts";
 import {VDataTableUpdateOptions} from "@/vuetify.ts";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useI18n} from "vue-i18n";

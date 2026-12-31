@@ -288,11 +288,34 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
     /**
      * what every editor does with the item it is given: set up from it when mounted, and again when the item or id changes (an editor embedded
      * in a page can be pointed at another item from outside). `options` are those of setupState, for what an editor's own fields need.
+     *
+     * `steps.before` runs ahead of each setup. When it returns a promise the setup waits for it, and is left out, with an error message, if it
+     * fails. `steps.after` runs when the setup is done.
      */
-    function initialize(props: {item?: T | null, itemId?: number | string, itemDefaults?: T}, options: Parameters<typeof setupState>[2] = {}) {
-        const run = () => setupState(props.item ?? null, props.itemId, {itemDefaults: props.itemDefaults, ...options})
+    function initialize(props: {item?: T | null, itemId?: number | string, itemDefaults?: T}, options: Parameters<typeof setupState>[2] = {},
+                        steps: {before?: () => Promise<unknown> | void, after?: () => void} = {}) {
+        const setup = () => {
+            const done = setupState(props.item ?? null, props.itemId, {itemDefaults: props.itemDefaults, ...options})
+            return steps.after ? done.then(steps.after) : done
+        }
+        const run = () => {
+            const wait = steps.before?.()
+            return wait ? wait.then<unknown, unknown>(setup, (err: unknown) => useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)) : setup()
+        }
         watch([() => props.item, () => props.itemId], run)
         onMounted(run)
+    }
+
+    /**
+     * makes a change of the editor's own to the object and then puts the unsaved mark back as it was at the call (the watcher above marks it on
+     * its next run, so the mark is put back after that). A change made just before the call, that the watcher has not seen yet, is unmarked too.
+     */
+    function keepChangedState(change: () => void) {
+        const changed = editingObjChanged.value
+        change()
+        nextTick(() => {
+            editingObjChanged.value = changed
+        })
     }
 
     /** closing: tell the parent, and forget the changes so an editor that is opened again does not warn about them */
@@ -314,5 +337,5 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
         onClose: closeEditor,
     }))
 
-    return {initialize, setupState, saveObject, deleteObject, isUpdate, editingObjName, applyItemDefaults, loading, editingObj, editingObjChanged, modelClass, editorBase}
+    return {initialize, keepChangedState, setupState, saveObject, deleteObject, isUpdate, editingObjName, applyItemDefaults, loading, editingObj, editingObjChanged, modelClass, editorBase}
 }

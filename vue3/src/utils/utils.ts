@@ -94,3 +94,22 @@ export const numberOrUndefinedTransformer = {
     get: (value: string | null | undefined) => ((value == null) ? undefined : Number(value)),
     set: (value: string | null | undefined) => ((value == null) ? undefined : value.toString())
 }
+
+/** the list without `value` if it has it, otherwise with it added at the end while there are fewer than `max`; always a new list */
+export function toggleInList<T>(list: readonly T[], value: T, max: number): T[] {
+    const next = [...list]
+    const index = next.indexOf(value)
+    if (index >= 0) {
+        next.splice(index, 1)
+    } else if (next.length < max) {
+        next.push(value)
+    }
+    return next
+}
+
+/** Run one call per item without letting a single failure stop the rest; returns how many succeeded/failed. */
+export async function settleAll<T>(items: readonly T[], run: (item: T) => Promise<unknown>): Promise<{ok: number, failed: number}> {
+    const results = await Promise.allSettled(items.map(item => run(item)))
+    const ok = results.filter(r => r.status === 'fulfilled').length
+    return {ok, failed: results.length - ok}
+}
