@@ -79,10 +79,9 @@ import StateBlock from '@/components/common/StateBlock.vue'
 
 
 import {computed, onMounted, ref} from "vue";
-import {ApiApi, RecipeBook, RecipeBookEntry, RecipeOverview} from "@/openapi";
+import {ApiApi, RecipeBook, RecipeOverview} from "@/openapi";
+import {fetchAllPages} from "@/utils/paging_utils";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
-import {useRouter} from "vue-router";
-import RecipeImage from "@/components/display/RecipeImage.vue";
 import {useDisplay} from "vuetify";
 import BookEntryCard from "@/components/display/BookEntryCard.vue";
 
@@ -91,11 +90,8 @@ const props = defineProps({
 })
 
 const {mdAndUp} = useDisplay()
-const router = useRouter()
 
-const loading = ref(false)
 const loadError = ref<null | 'notfound' | 'error'>(null)
-const loadingEntries = ref(false)
 const toc = ref(false)
 const page = ref(0)
 
@@ -104,11 +100,9 @@ const filterItems = ref(0)
 
 const recipesPerPage = computed(() => mdAndUp.value ? 2 : 1)
 const totalRecipes = computed(() => manualItems.value + filterItems.value)
-const totalPages = computed(() => Math.ceil(totalRecipes.value / recipesPerPage.value))
 const currentPageNumber = computed(() => Math.floor(page.value / recipesPerPage.value) + 1)
 
 const book = ref({} as RecipeBook)
-const entries = ref([] as RecipeBookEntry[])
 const recipes = ref([] as RecipeOverview[])
 
 onMounted(() => {
@@ -116,11 +110,10 @@ onMounted(() => {
 })
 
 /**
- * load the given book and trigger loading its entries
+ * load the given book and then its recipes
  */
 function loadBook() {
     const api = new ApiApi()
-    loading.value = true
     loadError.value = null
 
     // bookId is a String route-param prop; apiRecipeBookRetrieve's generated type wants a
@@ -129,8 +122,9 @@ function loadBook() {
     api.apiRecipeBookRetrieve({id: props.bookId as unknown as number}).then(r => {
         book.value = r
 
-        entries.value = []
-        recLoadEntries(1)
+        loadRecipes().catch(err => {
+            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        })
     }).catch(err => {
         if (err?.response?.status == 404) {
             // no toast: the page says it, and stays
@@ -139,60 +133,30 @@ function loadBook() {
             loadError.value = 'error'
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
         }
-    }).finally(() => {
-        loading.value = false
     })
 }
 
 /**
- * recursively load the book entries and trigger loading all entries from a saved custom filter
- * @param page
+ * the entries of the book and then the recipes matched by its saved filter; each page is shown as soon as it arrives
  */
-function recLoadEntries(page: number) {
+async function loadRecipes() {
     const api = new ApiApi()
-    loadingEntries.value = true
 
-    api.apiRecipeBookEntryList({book: props.bookId as unknown as number, page: page, pageSize: 50}).then(r => {
-        r.results.forEach(rBE => {
-            recipes.value.push(rBE.recipeContent)
-        })
+    await fetchAllPages(async page => {
+        const r = await api.apiRecipeBookEntryList({book: props.bookId as unknown as number, page, pageSize: 50})
+        recipes.value.push(...r.results.map(entry => entry.recipeContent))
         manualItems.value = r.count
-        if (r.next) {
-            recLoadEntries(page + 1)
-        } else {
-            if (book.value.filter) {
-                recLoadFilter(book.value.filter.id!, 1)
-            } else {
-                loadingEntries.value = false
-            }
-        }
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-        loadingEntries.value = false
+        return r
     })
-}
 
-/**
- * recursively load the recipes matched by the custom filter configured in the book
- * @param filterId filter id to look for
- * @param page page to load
- */
-function recLoadFilter(filterId: number, page: number) {
-    let api = new ApiApi()
-
-    api.apiRecipeList({filter: filterId, page: page, pageSize: 50}).then(r => {
+    const filter = book.value.filter
+    if (!filter) return
+    await fetchAllPages(async page => {
+        const r = await api.apiRecipeList({filter: filter.id!, page, pageSize: 50})
         const existingIds = new Set(recipes.value.map(rec => rec.id))
-        const newRecipes = r.results.filter(rec => !existingIds.has(rec.id))
-        recipes.value = recipes.value.concat(newRecipes)
+        recipes.value = recipes.value.concat(r.results.filter(rec => !existingIds.has(rec.id)))
         filterItems.value = recipes.value.length - manualItems.value
-        if (r.next) {
-            recLoadFilter(filterId, page + 1)
-        } else {
-            loadingEntries.value = false
-        }
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-        loadingEntries.value = false
+        return r
     })
 }
 
