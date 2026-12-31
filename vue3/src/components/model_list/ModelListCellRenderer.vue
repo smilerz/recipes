@@ -37,7 +37,7 @@
 import {computed} from 'vue'
 import {useI18n} from 'vue-i18n'
 import type {ModelTableHeaders} from '@/types/Models'
-import {getNestedProperty} from '@/utils/utils'
+import {formatDateTime, getNestedProperty} from '@/utils/utils'
 
 const {t} = useI18n()
 
@@ -66,6 +66,9 @@ const chipDisplay = computed(() => {
 const displayValue = computed(() => {
     if (props.header.joinField && Array.isArray(value.value)) {
         return value.value.map((x: any) => x[props.header.joinField!]).join(', ')
+    }
+    if (props.header.type === 'datetime' && value.value) {
+        return formatDateTime(value.value)
     }
     return value.value
 })

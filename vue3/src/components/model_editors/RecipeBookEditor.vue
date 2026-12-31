@@ -113,32 +113,42 @@ initialize(props, {
     })
 
 /**
- * add selected recipe into the book and client list
+ * add selected recipe into the book and client list, unless it is in the book already
  */
-function addRecipeToBook() {
-    let api = new ApiApi()
+async function addRecipeToBook() {
+    const recipe = selectedRecipe.value?.id
+    if (recipe == undefined) return
 
-    if (selectedRecipe.value?.id != undefined) {
-        let duplicateFound = false
+    const api = new ApiApi()
+    const book = editingObj.value.id!
 
-        recipeBookEntries.value.forEach(rBE => {
-            if (rBE.recipe == selectedRecipe.value.id) {
-                duplicateFound = true
-            }
-        })
-
-        if (!duplicateFound) {
-            api.apiRecipeBookEntryCreate({recipeBookEntry: {book: editingObj.value.id!, recipe: selectedRecipe.value.id!}}).then(r => {
-                recipeBookEntries.value.push(r)
-                selectedRecipe.value = {} as Recipe
-            }).catch(err => {
-                useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-            })
-        } else {
-            selectedRecipe.value = {} as Recipe
-            useMessageStore().addMessage(MessageType.WARNING, t('WarningRecipeBookEntryDuplicate'), 5000)
+    let duplicateFound = recipeBookEntries.value.some(rBE => rBE.recipe == recipe)
+    // the table holds one page: ask the server about the rest of the book
+    if (!duplicateFound && itemCount.value > recipeBookEntries.value.length) {
+        try {
+            duplicateFound = (await api.apiRecipeBookEntryList({book, recipe, pageSize: 1, makenowBadge: false})).count > 0
+        } catch (err) {
+            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+            return
         }
     }
+
+    if (duplicateFound) {
+        selectedRecipe.value = {} as Recipe
+        useMessageStore().addMessage(MessageType.WARNING, t('WarningRecipeBookEntryDuplicate'), 5000)
+        return
+    }
+
+    api.apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe}}).then(r => {
+        // the server answers a second add of the same recipe with the entry it already made
+        if (!recipeBookEntries.value.some(rBE => rBE.id == r.id)) {
+            recipeBookEntries.value.push(r)
+            itemCount.value++
+        }
+        selectedRecipe.value = {} as Recipe
+    }).catch(err => {
+        useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
+    })
 }
 
 /**
@@ -152,12 +162,19 @@ function removeRecipeFromBook(recipeBookEntry: RecipeBookEntry) {
     const book = recipeBookEntry.book
     const recipe = recipeBookEntry.recipe
     const index = recipeBookEntries.value.findIndex(rBE => rBE.id! == recipeBookEntry.id!)
+    const page = tablePage.value
 
     api.apiRecipeBookEntryDestroy({id: recipeBookEntry.id!}).then((r) => {
         recipeBookEntries.value.splice(index, 1)
+        itemCount.value--
+        // the page is empty but the book is not: show what the server has there now, or on the new last page
+        if (recipeBookEntries.value.length == 0 && itemCount.value > 0) {
+            const lastPage = Math.ceil(itemCount.value / pageSize.value)
+            loadRecipeBookEntries({page: Math.min(tablePage.value, lastPage), itemsPerPage: pageSize.value})
+        }
         useMessageStore().addMessage(MessageType.SUCCESS, {title: t('Removed'), text: ''}, 6000, {}, {
             label: t('Undo'),
-            callback: () => restoreRecipeToBook(book, recipe, index),
+            callback: () => restoreRecipeToBook(book, recipe, page, index),
         })
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
@@ -167,11 +184,16 @@ function removeRecipeFromBook(recipeBookEntry: RecipeBookEntry) {
 /**
  * undo a removeRecipeFromBook by recreating the entry and putting it back at its original position
  */
-function restoreRecipeToBook(book: number, recipe: number, index: number) {
+function restoreRecipeToBook(book: number, recipe: number, page: number, index: number) {
     let api = new ApiApi()
 
     api.apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe}}).then(r => {
-        recipeBookEntries.value.splice(Math.min(index, recipeBookEntries.value.length), 0, r)
+        if (tablePage.value == page) {
+            recipeBookEntries.value.splice(Math.min(index, recipeBookEntries.value.length), 0, r)
+            itemCount.value++
+        } else {
+            loadRecipeBookEntries({page: tablePage.value, itemsPerPage: pageSize.value})
+        }
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
     })

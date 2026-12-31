@@ -820,7 +820,7 @@ export const TCookLog = {
         {title: 'Recipe', key: 'recipeName', type: 'text'},
         {title: 'Rating', key: 'rating', type: 'number', align: 'end', hidden: true},
         {title: 'Servings', key: 'servings', type: 'number', align: 'end', hidden: true},
-        {title: 'Created', key: 'createdAt', type: 'text'},
+        {title: 'Created', key: 'createdAt', type: 'datetime'},
         {title: 'Actions', key: 'action', type: 'action-menu', align: 'end'},
     ],
     filterDefs: COOKLOG_FILTER_DEFS,
@@ -845,7 +845,7 @@ export const TViewLog = {
 
     tableHeaders: [
         {title: 'Recipe', key: 'recipeName', type: 'text'},
-        {title: 'Created', key: 'createdAt', type: 'text'},
+        {title: 'Created', key: 'createdAt', type: 'datetime'},
     ],
     listSettings: VIEWLOG_LIST_SETTINGS,
     sortDefs: VIEWLOG_SORT_OPTIONS,

@@ -225,7 +225,7 @@
 
 import {computed, nextTick, ref, watch} from "vue";
 import {ApiApi, Food, Unit, UnitConversion} from "@/openapi";
-import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
+import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import UserFileField from "@/components/inputs/UserFileField.vue";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
@@ -423,18 +423,41 @@ function loadConversions() {
 }
 
 /**
- * delete unit conversion from local list and if parameter is true also from database
+ * delete unit conversion from local list and if parameter is true also from database, offering Undo
  * @param unitConversion UnitConversion to delete
  * @param database if UnitConversion should also be deleted from database
  */
 function deleteUnitConversion(unitConversion: UnitConversion, database = false) {
-    unitConversions.value = unitConversions.value.filter(uc => uc !== uc)
+    const index = unitConversions.value.indexOf(unitConversion)
+    unitConversions.value.splice(index, 1)
     if (database && unitConversion.id) {
         const api = new ApiApi()
-        api.apiUnitConversionDestroy({id: unitConversion.id}).catch(err => {
+        api.apiUnitConversionDestroy({id: unitConversion.id}).then(() => {
+            useMessageStore().addMessage(MessageType.SUCCESS, {title: t('Deleted'), text: ''}, 6000, {}, {
+                label: t('Undo'),
+                callback: () => restoreUnitConversion(unitConversion, index),
+            })
+        }).catch(err => {
+            insertUnitConversion(unitConversion, index)
             useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
         })
     }
+}
+
+/**
+ * undo a deleteUnitConversion by creating the conversion again and putting it back at its position
+ */
+function restoreUnitConversion(unitConversion: UnitConversion, index: number) {
+    const api = new ApiApi()
+    api.apiUnitConversionCreate({unitConversion: {...unitConversion, id: undefined}}).then(r => {
+        insertUnitConversion(r, index)
+    }).catch(err => {
+        useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
+    })
+}
+
+function insertUnitConversion(unitConversion: UnitConversion, index: number) {
+    unitConversions.value.splice(Math.min(index, unitConversions.value.length), 0, unitConversion)
 }
 
 /**

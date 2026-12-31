@@ -1,9 +1,15 @@
 import {Recipe, RecipeFromJSON, UserFileFromJSON} from "@/openapi";
 import {PreparedMessage} from "@/stores/MessageStore";
+import {DateTime} from "luxon";
 
 /** Standard debounce delay for search/filter inputs (milliseconds) */
 export const SEARCH_DEBOUNCE_MS = 300
 
+
+/** a point in time as a short date and time, in the user's locale and time zone */
+export function formatDateTime(date: Date): string {
+    return DateTime.fromJSDate(date).toLocaleString(DateTime.DATETIME_SHORT)
+}
 
 /** A single subtitle segment: plain text, or text that links to a filtered route. */
 export interface SubtitlePart {
@@ -19,7 +25,7 @@ export interface SubtitlePart {
  */
 export function buildSubtitleParts(
     item: any,
-    columns: { key: string; field?: string; title: string; filterLink?: { route: string; param: string } }[],
+    columns: { key: string; field?: string; title: string; type?: string; filterLink?: { route: string; param: string } }[],
     t: (key: string) => string,
 ): SubtitlePart[] {
     const parts: SubtitlePart[] = []
@@ -37,6 +43,8 @@ export function buildSubtitleParts(
             } else {
                 parts.push({text})
             }
+        } else if (col.type === 'datetime') {
+            parts.push({text: formatDateTime(val)})
         } else {
             parts.push({text: String(val)})
         }

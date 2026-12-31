@@ -42,7 +42,7 @@ export interface ModelItem {
  * Column display types for enhanced table rendering.
  * Used by ModelListColumnCell to determine how to render a cell.
  */
-export type ColumnType = 'text' | 'number' | 'boolean-indicator' | 'status-chip' | 'color-chip' | 'label-chip' | 'action-menu'
+export type ColumnType = 'text' | 'number' | 'boolean-indicator' | 'status-chip' | 'color-chip' | 'label-chip' | 'datetime' | 'action-menu'
 
 /**
  * Filter control types for the filter panel.
