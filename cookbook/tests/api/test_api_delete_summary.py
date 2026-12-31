@@ -243,3 +243,19 @@ def test_the_refusal_to_delete_a_sub_recipe_does_not_name_a_private_recipe_of_so
 
     assert r.status_code == 403
     assert 'secret parent recipe' not in r.content.decode()
+
+
+def test_two_hidden_parents_of_a_sub_recipe_are_listed_with_distinct_ids(u1_s1, u2_s1, space_1):
+    from cookbook.models import Step
+    sub, parent = _sub_recipe_used_by_a_private_recipe(space_1, auth.get_user(u1_s1))
+    with scopes_disabled():
+        other = RecipeFactory(space=space_1, created_by=auth.get_user(u1_s1), private=True, name='second secret parent')
+        other.steps.add(Step.objects.create(space=space_1, instruction='y', step_recipe=sub))
+
+    r = u2_s1.get(reverse('api:recipe-protecting', args=[sub.id]), {'cache': 'false'})
+
+    results = json.loads(r.content)['results']
+    assert len(results) == 2
+    ids = [i['id'] for i in results]
+    assert None not in ids and len(set(ids)) == 2
+    assert 'secret parent' not in r.content.decode()
