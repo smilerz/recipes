@@ -17,6 +17,8 @@ const KEYWORDS_FOR_ALL = 4
 export function useRecipeCardPreview(options: {maxKeywords: () => number, sampleKeyword?: string}) {
     const fetched = ref<RecipeOverview | null>(null)
     let requested = false
+    // taken here, inside setup: the store cannot be created from the callback of a request
+    const messageStore = useMessageStore()
 
     /**
      * the recipe with the keywords it is short of made up, so that the number selected shows on the card; a recipe
@@ -61,7 +63,7 @@ export function useRecipeCardPreview(options: {maxKeywords: () => number, sample
             }
         }).catch(err => {
             requested = false
-            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+            messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
         })
     }
 

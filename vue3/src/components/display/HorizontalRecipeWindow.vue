@@ -102,6 +102,8 @@ const useRandom = computed(() => props.randomize && RANDOMIZABLE_MODES.has(props
 
 const {t} = useI18n()
 const router = useRouter()
+// taken here, inside setup: the store cannot be created from the callback of a request
+const messageStore = useMessageStore()
 const {name} = useDisplay()
 
 const api = new ApiApi()
@@ -195,7 +197,7 @@ function loadEntitySection(requestParameters: ApiRecipeListRequest, isCurrent: (
 function failLoad(err: unknown, isCurrent: () => boolean) {
     if (!isCurrent()) return
     loading.value = false
-    useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+    messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
 }
 
 function loadRecipes() {
