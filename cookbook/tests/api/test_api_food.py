@@ -2312,3 +2312,14 @@ def test_a_food_created_with_a_unit_name_that_does_not_exist_yet_gets_that_unit(
     with scopes_disabled():
         unit = Unit.objects.get(space=space_1, name='zz brand new unit')
         assert getattr(Food.objects.get(id=json.loads(r.content)['id']), f'{field}_id') == unit.id
+
+
+@pytest.mark.parametrize('action', ['merge', 'move'])
+def test_merge_and_move_with_a_target_of_superscript_digits_answer_404_not_500(action, u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.put(f'/api/food/{food.id}/{action}/%C2%B2/')
+
+    assert r.status_code == 404
