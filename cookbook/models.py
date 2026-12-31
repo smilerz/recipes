@@ -907,8 +907,13 @@ class Food(ExportModelOperationsMixin('food'), TreeModel, PermissionModelMixin):
         # lots would otherwise be silently deleted on merge (e.g. Open Data import dedup)
         InventoryEntry.objects.filter(food=self).update(food=target)
         self.carry_pantry_fields_to(target)
+        self.carry_substitutes_to(target)
         self.delete()
         return target
+
+    def carry_substitutes_to(self, target):
+        """the foods the source could be replaced by become substitutes of the target, so a merge does not drop them"""
+        target.substitute.add(*self.substitute.exclude(id__in=[self.id, target.id]))
 
     def carry_pantry_fields_to(self, target):
         """carry the pantry fields over when the target has none, so a merge never drops them"""

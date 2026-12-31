@@ -416,6 +416,7 @@ class MergeMixin(ViewSetMixin):
                     # TODO these checks could be improved to merge existing properties and conversion in a smart way. For now it will just loose them to prevent duplicates
                     if isinstance(source, Food):
                         source.carry_pantry_fields_to(target)
+                        source.carry_substitutes_to(target)
                         source.properties.all().delete()
                         source.properties.clear()
                         UnitConversion.objects.filter(food=source).delete()
