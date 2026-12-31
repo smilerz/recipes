@@ -1381,3 +1381,13 @@ def test_list_with_a_date_and_time_in_the_date_params_never_gives_a_500(param, u
     r = u1_s1.get(f'{reverse(LIST_URL)}?{param}=2026-01-01T10:00:00')
 
     assert r.status_code < 500
+
+
+def test_the_calendar_feed_of_a_housemate_does_not_name_a_private_recipe(u1_s1, u2_s1, space_1):
+    recipe, plan = _private_dish_of_a_housemate(space_1, u1_s1, u2_s1)
+
+    theirs = u1_s1.get(f'{reverse(ICAL_URL)}?from_date={_day(0)}&to_date={_day(2)}').content.decode()
+    owners = u2_s1.get(f'{reverse(ICAL_URL)}?from_date={_day(0)}&to_date={_day(2)}').content.decode()
+
+    assert 'secret dish' in owners
+    assert 'secret dish' not in theirs
