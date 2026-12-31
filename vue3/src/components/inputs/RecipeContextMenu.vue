@@ -187,11 +187,14 @@ function openPhotoEditor() {
 // Refresh recipe image when photo editor closes. Look the recipe up by
 // id rather than name — name is not unique and apiRecipeList could easily
 // return a different recipe. Emit update:recipe instead of mutating the
-// prop so the parent owns the state (one-way data flow).
+// prop so the parent owns the state (one-way data flow). What is read is laid over
+// the recipe the menu was given: a list's recipe has fields the full one lacks
+// (makenow, _new), and the card's badges come from them.
 watch(photoEditorDialog, (open) => {
     if (!open && props.recipe.id) {
-        new ApiApi().apiRecipeRetrieve({id: props.recipe.id}).then(updated => {
-            emit('update:recipe', updated)
+        const given = props.recipe
+        new ApiApi().apiRecipeRetrieve({id: given.id!}).then(updated => {
+            emit('update:recipe', {...given, ...updated})
         }).catch(() => {})
     }
 })

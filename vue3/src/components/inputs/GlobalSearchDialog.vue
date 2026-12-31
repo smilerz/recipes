@@ -160,7 +160,7 @@ function handleKeydown(e: KeyboardEvent) {
             goToSelectedRecipe(selectedResult.value)
         }
     } else {
-        if (e.key == 'k' && e.ctrlKey) {
+        if (e.key == 'k' && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
             dialog.value = true
         }

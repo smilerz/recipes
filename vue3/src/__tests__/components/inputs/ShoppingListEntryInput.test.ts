@@ -101,6 +101,35 @@ describe('ShoppingListEntryInput manual text input (#12)', () => {
     })
 })
 
+describe('ShoppingListEntryInput amount of the typed text', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        apiIngredientParserPostCreateMock.mockClear()
+        createObjectMock.mockReset().mockResolvedValue({})
+    })
+
+    async function submit(amount: number) {
+        apiIngredientParserPostCreateMock.mockResolvedValueOnce({ingredient: {amount, unit: null, food: {id: 1, name: 'flour'}}})
+        const field = mountInput().find('input')
+        await field.setValue('flour')
+        await field.trigger('keyup.enter')
+        await flushPromises()
+    }
+
+    it('keeps a typed amount below one', async () => {
+        await submit(0.5)
+
+        expect(createObjectMock).toHaveBeenCalledWith(expect.objectContaining({amount: 0.5}), true)
+    })
+
+    // the parser answers 0 for text without a number
+    it.each([0, -2])('adds one when the parser answers %s', async (amount) => {
+        await submit(amount)
+
+        expect(createObjectMock).toHaveBeenCalledWith(expect.objectContaining({amount: 1}), true)
+    })
+})
+
 describe('ShoppingListEntryInput autocomplete mode', () => {
     const FLOUR = {id: 1, name: 'Flour'}
 

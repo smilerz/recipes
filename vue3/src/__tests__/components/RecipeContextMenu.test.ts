@@ -107,7 +107,7 @@ function mountMenu(deviceOverrides: Record<string, any> = {}, props: Record<stri
                 EditRecipeBooksDialog: { template: '<div class="stub-add-book-dialog"/>' },
                 LogCookingDialog: { template: '<div class="stub-log-cooking-dialog"/>' },
                 ActionConfirmDialog: ConfirmStub,
-                DialogShell: { props: ['modelValue', 'title'], template: '<div class="stub-photo-dialog" v-if="modelValue"><slot/></div>' },
+                DialogShell: { name: 'DialogShell', props: ['modelValue', 'title'], emits: ['update:modelValue'], template: '<div class="stub-photo-dialog" v-if="modelValue"><slot/></div>' },
                 RecipeImageEditor: { name: 'RecipeImageEditor', props: ['recipeId', 'images'], template: '<div class="stub-image-editor"/>' },
                 UseUpDialog: defineComponent({
                     name: 'UseUpDialog',
@@ -365,6 +365,31 @@ describe('photo editor exposed for external trigger', () => {
         const editor = w.findComponent({ name: 'RecipeImageEditor' })
         expect(editor.props('recipeId')).toBe(5)
         expect(editor.props('images')).toEqual([{id: 61}])
+    })
+})
+
+describe('closing the photo editor', () => {
+    beforeEach(() => resetApiMock())
+
+    // a list card is given an overview; the full recipe that is read again has neither of the two fields its badges come from
+    async function changePhoto(image: string | undefined) {
+        const overview = makeRecipeOverview({id: 5, image: 'old.jpg', makenow: true, _new: true})
+        apiMock.apiRecipeRetrieve.mockResolvedValue({id: 5, name: overview.name, image, images: [], steps: []})
+        const w = mountMenu({card_visibleMenuItems: ['photo']}, {context: 'card', recipe: overview})
+        await (w.vm as any).openPhotoEditor()
+        await flushPromises()
+        const dialog = w.findAllComponents({name: 'DialogShell'}).find(d => d.find('.stub-image-editor').exists())!
+        dialog.vm.$emit('update:modelValue', false)
+        await flushPromises()
+        return w.emitted('update:recipe')![0]![0] as any
+    }
+
+    it('reports the new picture and keeps what only the list knows about the recipe', async () => {
+        expect(await changePhoto('new.jpg')).toMatchObject({id: 5, image: 'new.jpg', makenow: true, _new: true})
+    })
+
+    it('reports a removed picture as removed', async () => {
+        expect((await changePhoto(undefined)).image).toBeUndefined()
     })
 })
 

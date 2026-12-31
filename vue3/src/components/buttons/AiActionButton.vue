@@ -30,7 +30,7 @@
 <script setup lang="ts">
 
 import {AiProvider, ApiApi} from "@/openapi";
-import {onMounted, PropType, ref} from "vue";
+import {ref, watch} from "vue";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 
@@ -49,9 +49,10 @@ const props = defineProps({
 
 const aiProviders = ref([] as AiProvider[])
 
-onMounted(() => {
-    loadAiProviders()
-})
+// the providers are of no use (and the button is not shown) unless the space has AI switched on, which may only be known after the mount
+watch(() => useUserPreferenceStore().activeSpace.aiEnabled, enabled => {
+    if (enabled) loadAiProviders()
+}, {immediate: true})
 
 function loadAiProviders() {
     let api = new ApiApi()
