@@ -1389,3 +1389,16 @@ def test_create_with_a_location_that_has_no_id_creates_neither_it_nor_a_lot(u1_s
     assert r.status_code == 400
     with scopes_disabled():
         assert (InventoryLocation.objects.count(), InventoryEntry.objects.count()) == (locations, lots)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('query', ['food_id=abc', 'food_id=abc&include_children=true', 'food_ids=abc&include_children=true'])
+def test_a_food_id_that_is_no_number_lists_no_lot(query, u1_s1, space_1):
+    _, loc = _household_with_location(u1_s1, space_1)
+    with scopes_disabled():
+        _lot(space_1, loc, FoodFactory(space=space_1))
+
+    r = u1_s1.get(f'{reverse(LIST_URL)}?{query}')
+
+    assert r.status_code == 200
+    assert r.json()['count'] == 0

@@ -1372,3 +1372,12 @@ def test_readiness_does_not_name_the_foods_of_a_private_recipe_to_a_housemate(u1
     r = u1_s1.get(f'{reverse(READINESS_URL)}?from_date={_day(0)}&to_date={_day(2)}')
 
     assert 'secret ingredient' not in r.content.decode()
+
+
+@pytest.mark.parametrize('param', ['from_date', 'to_date'])
+def test_list_with_a_date_and_time_in_the_date_params_never_gives_a_500(param, u1_s1):
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.get(f'{reverse(LIST_URL)}?{param}=2026-01-01T10:00:00')
+
+    assert r.status_code < 500
