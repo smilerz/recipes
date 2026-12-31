@@ -48,7 +48,7 @@ const props = defineProps({
     scrollAware: {type: Boolean, default: false},
 })
 
-const model = defineModel<Boolean>()
+const model = defineModel<boolean>()
 
 </script>
 

@@ -16,7 +16,7 @@ import {Ingredient} from "@/openapi";
 import {PropType} from "vue";
 
 const props = defineProps({
-    ingredient: {type: {} as PropType<Ingredient>, required: true}
+    ingredient: {type: Object as PropType<Ingredient>, required: true}
 })
 
 </script>

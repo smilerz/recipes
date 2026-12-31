@@ -25,6 +25,6 @@ import {PropType} from "vue";
 import {Space} from "@/openapi";
 
 defineProps({
-    space: {type: {} as PropType<Space>, required: true},
+    space: {type: Object as PropType<Space>, required: true},
 })
 </script>

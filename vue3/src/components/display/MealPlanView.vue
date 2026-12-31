@@ -68,14 +68,14 @@
 
 <script setup lang="ts">
 import {resolveStartingDay} from '@/utils/mealplan_agenda'
-import {CalendarView, CalendarViewHeader, type ICalendarItem} from "vue-simple-calendar"
+import {CalendarView, type ICalendarItem} from "vue-simple-calendar"
 import "vue-simple-calendar/dist/vue-simple-calendar.css"
 import "vue-simple-calendar/dist/css/default.css"
 
 import MealPlanCalendarItem from "@/components/display/MealPlanCalendarItem.vue";
 import {IMealPlanCalendarItem, IMealPlanNormalizedCalendarItem} from "@/types/MealPlan";
 import {computed, onMounted, ref, watch} from "vue";
-import {DateTime, Duration} from "luxon";
+import {DateTime} from "luxon";
 import {useDisplay} from "vuetify";
 import {useMealPlanStore} from "@/stores/MealPlanStore";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";

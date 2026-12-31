@@ -88,7 +88,7 @@ import RecipePreviewDialog from "@/components/dialogs/RecipePreviewDialog.vue";
 import {useLongPress} from "@/composables/useLongPress";
 
 const props = defineProps({
-    recipe: {type: {} as PropType<Recipe | RecipeOverview>, required: true,},
+    recipe: {type: Object as PropType<Recipe | RecipeOverview>, required: true,},
     loading: {type: Boolean, required: false},
     showKeywords: {type: Boolean, default: true, required: false},
     show_description: {type: Boolean, required: false},

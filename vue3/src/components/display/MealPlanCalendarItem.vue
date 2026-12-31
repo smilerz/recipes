@@ -51,7 +51,7 @@ const emit = defineEmits({
 })
 
 let props = defineProps({
-    value: {type: {} as PropType<IMealPlanNormalizedCalendarItem>, required: true},
+    value: {type: Object as PropType<IMealPlanNormalizedCalendarItem>, required: true},
     itemHeight: {type: String,},
     itemTop: {type: String,},
     detailedItems: {type: Boolean, default: true}

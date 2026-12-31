@@ -122,7 +122,6 @@ function edgeMount(component: Component, props: Record<string, any> = {}, extraS
                 ShoppingListsBar: { template: '<div/>' },
                 RecipeContextMenu: { template: '<div/>' },
                 RecipeImage: { template: '<div/>' },
-                IngredientsTableRow: { template: '<div/>' },
                 Instructions: { template: '<div/>' },
                 StepsOverview: { template: '<div/>' },
                 KeywordsBar: { template: '<div/>' },

@@ -20,7 +20,7 @@ import {useDjangoUrls} from "@/composables/useDjangoUrls";
 import {useUrlSearchParams} from "@vueuse/core";
 
 const props = defineProps({
-    recipe: {type: {} as PropType<Recipe>, required: true}
+    recipe: {type: Object as PropType<Recipe>, required: true}
 })
 
 const params = useUrlSearchParams('history')

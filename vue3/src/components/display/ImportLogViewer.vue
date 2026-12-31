@@ -23,7 +23,7 @@ import {ImportLog} from "@/openapi";
 import {PropType} from "vue";
 
 const props = defineProps({
-    importLog: {type: {} as PropType<ImportLog>, required: true}
+    importLog: {type: Object as PropType<ImportLog>, required: true}
 })
 
 </script>

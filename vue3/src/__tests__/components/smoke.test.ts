@@ -98,7 +98,6 @@ function smokeMount(component: Component, props: Record<string, any> = {}, extra
                 RecipeContextMenu: { template: '<div class="stub-context-menu"/>' },
                 RecipeImage: { template: '<div class="stub-recipe-image"/>' },
                 IngredientsTable: { template: '<div class="stub-ingredients-table"/>' },
-                IngredientsTableRow: { template: '<div class="stub-ingredients-row"/>' },
                 Instructions: { template: '<div class="stub-instructions"/>' },
                 StepsOverview: { template: '<div class="stub-steps-overview"/>' },
                 AddToShoppingDialog: { template: '<div class="stub-add-shopping"/>' },

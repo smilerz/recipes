@@ -48,7 +48,7 @@ import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 
 const props = defineProps({
-    shoppingListRecipe: {type: {} as PropType<ShoppingListRecipe>, required: false},
+    shoppingListRecipe: {type: Object as PropType<ShoppingListRecipe>, required: false},
     mealPlanId: {type: Number, required: false},
     loading: {type: Boolean, required: false},
 })

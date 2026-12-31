@@ -74,7 +74,7 @@ const props = defineProps({
     dialog: {type: Boolean, default: false},
     objectName: {type: String, default: ''},
     modelClass: {type: GenericModel, default: null},
-    editingObject: {type: {} as PropType<EditorSupportedTypes>, default: null},
+    editingObject: {type: Object as PropType<EditorSupportedTypes>, default: null},
     isUpdate: {type: Boolean, default: false},
     isChanged: {type: Boolean, default: false},
 })

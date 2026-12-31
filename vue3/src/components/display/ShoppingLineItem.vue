@@ -78,20 +78,16 @@ import {computed, PropType, ref} from "vue";
 import {DateTime} from "luxon";
 import {useShoppingStore} from "@/stores/ShoppingStore.js";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.js";
-import {ApiApi, Food, ShoppingList, ShoppingListEntry} from '@/openapi'
-import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
+import {ShoppingList} from '@/openapi'
 import {IShoppingListFood, ShoppingLineAmount} from "@/types/Shopping";
-import {isDelayed, isEntryVisible, isShoppingListFoodDelayed, isShoppingListFoodVisible} from "@/utils/logic_utils";
+import {isDelayed} from "@/utils/logic_utils";
 import ShoppingLineItemDialog from "@/components/dialogs/ShoppingLineItemDialog.vue";
 import {pluralString, isSingularAmount, parseBooleanAnnotation} from "@/utils/model_utils.ts";
-import ShoppingListsBar from "@/components/display/ShoppingListsBar.vue";
 import PantryJarIndicator from "@/components/display/PantryJarIndicator.vue";
 import CropImage from "@/components/display/CropImage.vue";
 
-const emit = defineEmits(['clicked'])
-
 const props = defineProps({
-    shoppingListFood: {type: {} as PropType<IShoppingListFood>, required: true},
+    shoppingListFood: {type: Object as PropType<IShoppingListFood>, required: true},
     hideInfoRow: {type: Boolean, default: false},
     selectEnabled: {type: Boolean, default: false}
 })
@@ -250,23 +246,6 @@ const infoRow = computed(() => {
 
     return info_row.join(' - ')
 })
-
-/**
- * set food on_hand status to true and check all associated entries
- * @param food
- */
-function setFoodIgnoredAndChecked(food: Food) {
-    let api = new ApiApi()
-
-    food.ignoreShopping = true
-    api.apiFoodUpdate({id: food.id!, food: food}).then(r => {
-
-    }).catch((err) => {
-        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-    })
-
-    useShoppingStore().setEntriesCheckedState(entries.value, true, false)
-}
 
 /**
  * function triggered by touchend event of swipe container

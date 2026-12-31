@@ -65,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import {computed, defineComponent, PropType, ref} from 'vue'
+import {computed, ref} from 'vue'
 import IngredientsTable from "@/components/display/IngredientsTable.vue";
 import {Step} from "@/openapi";
 

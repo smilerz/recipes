@@ -29,7 +29,7 @@ import {getRecipeIngredients} from "@/utils/model_utils";
 import {useI18n} from "vue-i18n";
 
 const props = defineProps({
-    recipeOverview: {type: {} as PropType<RecipeOverview>, required: true}
+    recipeOverview: {type: Object as PropType<RecipeOverview>, required: true}
 })
 
 const {t} = useI18n()

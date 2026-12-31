@@ -26,7 +26,7 @@ import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {DateTime} from "luxon";
 
 const props = defineProps({
-    sync: {type: {} as PropType<Sync>, required: true},
+    sync: {type: Object as PropType<Sync>, required: true},
     modelValue: {type: Boolean, default: undefined},
     activator: {type: String as PropType<'parent' | 'model'>, default: 'parent'},
 })
