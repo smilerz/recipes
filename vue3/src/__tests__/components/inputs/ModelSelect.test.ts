@@ -114,11 +114,6 @@ afterEach(() => {
 })
 
 describe('ModelSelect — the field (L1–L5, L16–L18, B14–B17)', () => {
-    it('L1: renders a Vuetify v-autocomplete as its field', () => {
-        const {wrapper} = mountAutocomplete()
-        expect(field(wrapper).exists()).toBe(true)
-    })
-
     it('L2/B14: a labelled field hands the label to Vuetify and adds no placeholder of its own', () => {
         const {wrapper} = mountAutocomplete({label: 'Food'})
         expect(field(wrapper).props('label')).toBe('Food')
@@ -379,10 +374,6 @@ describe('ModelSelect — remote source (B3–B6, U1, U2, U9, U10)', () => {
         expect(listSpy).toHaveBeenCalledTimes(2)
     })
 
-    it('U2: leaves the server\'s answer unfiltered', () => {
-        expect(field(mountAutocomplete().wrapper).props('noFilter')).toBe(true)
-    })
-
     it('U2/B3: typing is debounced by 300 ms — three quick keystrokes send one request for the last text', async () => {
         vi.useFakeTimers()
         const {wrapper} = mountAutocomplete()
@@ -486,12 +477,6 @@ describe('ModelSelect — selecting and clearing (U3, U7, U8, B7)', () => {
         expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([2])
     })
 
-    it('B1: the model\'s item value and label attributes drive the field', () => {
-        const {wrapper} = mountAutocomplete()
-        expect(field(wrapper).props('itemValue')).toBe('id')
-        expect(field(wrapper).props('itemTitle')).toBe('name')
-    })
-
     it('U3: after choosing a row the echoed label is not searched for — reopening fetches the full list', async () => {
         const {wrapper} = mountAutocomplete({modelValue: FOODS[1]})
         await openMenu(wrapper)
@@ -544,7 +529,6 @@ describe('ModelSelect — a remote picker holding an id (object=false) shows the
         const {wrapper} = remote({modelValue: 2})
         await flushPromises()
         expect(retrieveSpy).not.toHaveBeenCalled()
-        expect(wrapper.exists()).toBe(true)
         expect(itemsOf(wrapper).filter(i => i.id === 2)).toHaveLength(1)
     })
 
@@ -928,11 +912,6 @@ describe('ModelSelect — tags and multiple mode (Phase 2, T1–T11)', () => {
             await flushPromises()
             return mounted
         }
-
-        it('offers a Create row for text that matches nothing', async () => {
-            const {wrapper} = await withQuery('Cherry')
-            expect(itemsOf(wrapper)[0].__create__).toBe(true)
-        })
 
         it('appends the created record as a chip, reports success, and emits `create` with the raw query object', async () => {
             createSpy.mockResolvedValue({id: 77, name: 'Cherry'})

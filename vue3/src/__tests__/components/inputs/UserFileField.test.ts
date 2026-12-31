@@ -87,29 +87,30 @@ describe('UserFileField server-driven Search tab', () => {
         const w = mountField()
         w.vm.dialog = true
         await flushPromises()
+        ;(w.vm as any).tab = 'search'
+        await flushPromises()
         apiMock.apiUserFileList.mockClear()
 
-        w.vm.loadItems({page: 3, itemsPerPage: 25, sortBy: [], search: ''} as any)
+        w.findComponent({name: 'VDataTableServer'}).vm.$emit('update:options', {page: 3, itemsPerPage: 50, sortBy: [], search: ''})
         await flushPromises()
 
-        expect(apiMock.apiUserFileList).toHaveBeenCalled()
-        const call = apiMock.apiUserFileList.mock.calls.at(-1)![0]
-        expect(call).toMatchObject({page: 3, pageSize: 25})
+        // (the table itself may then report again, as it does when its page size changes)
+        expect(apiMock.apiUserFileList.mock.calls[0]).toEqual([{page: 3, pageSize: 50}])
+        w.unmount()
     })
 
-    it('stores items-length from the server response for v-data-table-server', async () => {
+    it('gives the table the files and the total the server answered with', async () => {
         apiMock.apiUserFileList.mockResolvedValue(okResponse([{id: 1, name: 'a'}], 699))
         const w = mountField()
         w.vm.dialog = true
         await flushPromises()
-
-        expect(w.vm.itemCount).toBe(699)
-        expect(w.vm.userFiles).toHaveLength(1)
         ;(w.vm as any).tab = 'search'
         await flushPromises()
+
         const table = w.findComponent({name: 'VDataTableServer'})
         expect(table.props('itemsLength')).toBe(699)
         expect(table.props('items')).toEqual([{id: 1, name: 'a'}])
+        expect(table.findAll('tbody tr').map(row => row.findAll('td')[2].text())).toEqual(['a'])
         w.unmount()
     })
 })
@@ -243,6 +244,16 @@ describe('UserFileField actions', () => {
         await w.setProps({modelValue: null})
         await flushPromises()
         expect((w.vm as any).tab).toBe('new')
+    })
+
+    // Delete only takes the file off the field as Remove does; this asserts no more than that
+    it('Delete empties the field', async () => {
+        const w = await openDialog(file)
+
+        await w.get('.chrome-bar--bottom').get('.v-btn.bg-error').trigger('click')
+        await flushPromises()
+
+        expect(w.emitted('update:modelValue')).toEqual([[null]])
     })
 
     it('takes the file picked from the search results and shows its preview', async () => {

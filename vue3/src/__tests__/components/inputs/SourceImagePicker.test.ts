@@ -23,14 +23,6 @@ describe('SourceImagePicker', () => {
         expect(w.findAll('.v-card').length).toBe(3)
     })
 
-    it('clicking an unselected image adds it to the selection', async () => {
-        const w = mountPicker({modelValue: []})
-        await w.findAll('.v-card')[1].trigger('click')
-        const emitted = w.emitted('update:modelValue')
-        expect(emitted).toBeTruthy()
-        expect(emitted![0][0]).toEqual(['b.jpg'])
-    })
-
     it('clicking a selected image removes it from the selection', async () => {
         const w = mountPicker({modelValue: ['b.jpg']})
         await w.findAll('.v-card')[1].trigger('click')

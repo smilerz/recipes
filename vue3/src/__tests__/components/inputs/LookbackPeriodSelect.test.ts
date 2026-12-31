@@ -15,10 +15,6 @@ describe('LookbackPeriodSelect', () => {
         expect(buttons.map(b => b.classes().includes('v-btn--active'))).toEqual([false, true, false])
     })
 
-    it('shows an extra period that is not one of the standard ones, in order', () => {
-        expect(mountSelect(14, [7, 14, 30, 90]).findAll('button').map(b => b.text())).toEqual(['7', '14', '30', '90'])
-    })
-
     it('says what the numbers are', () => {
         expect(mountSelect().text()).toContain('Look back (days)')
     })

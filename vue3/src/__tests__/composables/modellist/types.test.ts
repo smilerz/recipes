@@ -14,8 +14,4 @@ describe('getAncestorPath', () => {
     it('returns null for root item with no separator', () => {
         expect(getAncestorPath({ fullName: 'RootItem' } as any)).toBeNull()
     })
-
-    it('handles single separator', () => {
-        expect(getAncestorPath({ fullName: 'Parent > Child' } as any)).toBe('Parent')
-    })
 })

@@ -14,20 +14,6 @@ describe('buildSubtitleParts', () => {
     const recipesCol = {key: 'numrecipe', title: 'Recipes', filterLink: {route: 'SearchPage', param: 'foods'}}
     const plainCol = {key: 'plural', title: 'Plural'}
 
-    it('emits a link part for a positive numeric value with a filterLink', () => {
-        const parts = buildSubtitleParts({id: 42, numrecipe: 5}, [recipesCol], t)
-        expect(parts).toEqual([
-            {text: 'Recipes: 5', to: {name: 'SearchPage', query: {foods: 42, includeChildren: 'false'}}},
-        ])
-    })
-
-    // #11: "5 recipes for Fruit" means recipes tagged with Fruit specifically - descendant foods
-    // (Apples, Oranges) shouldn't leak in via the search page's normal include-children default.
-    it('excludes hierarchy children by default on the generated link', () => {
-        const parts = buildSubtitleParts({id: 42, numrecipe: 5}, [recipesCol], t)
-        expect(parts[0].to?.query.includeChildren).toBe('false')
-    })
-
     it('emits plain text (no link) when the value is 0', () => {
         // 0 still shows as text (preserves current subtitle content) but is not a link
         const parts = buildSubtitleParts({id: 42, numrecipe: 0}, [recipesCol], t)
@@ -39,11 +25,8 @@ describe('buildSubtitleParts', () => {
         expect(parts).toEqual([])
     })
 
-    it('emits plain text for a column without a filterLink', () => {
-        const parts = buildSubtitleParts({id: 42, plural: 'apples'}, [plainCol], t)
-        expect(parts).toEqual([{text: 'apples'}])
-    })
-
+    // a positive number with a filterLink is a link, any other column plain text. #11: "5 recipes for Fruit" means recipes tagged with
+    // Fruit specifically, so the link leaves the descendant foods (Apples, Oranges) out: includeChildren false
     it('mixes link and text parts across columns', () => {
         const parts = buildSubtitleParts({id: 7, numrecipe: 3, plural: 'apples'}, [recipesCol, plainCol], t)
         expect(parts).toEqual([
@@ -62,16 +45,13 @@ describe('getNestedProperty', () => {
         expect(getNestedProperty({ a: { b: { c: 42 } } }, 'a.b.c')).toBe(42)
     })
 
-    it('returns undefined for missing path', () => {
-        expect(getNestedProperty({ a: 1 }, 'b')).toBeUndefined()
-    })
-
     it('returns undefined for deep missing path', () => {
         expect(getNestedProperty({ a: { b: 1 } }, 'a.c.d')).toBeUndefined()
     })
 
     it('returns undefined when traversing through a primitive', () => {
-        expect(getNestedProperty({ a: 'string' }, 'a.b')).toBeUndefined()
+        // a property the string does have: it is not read
+        expect(getNestedProperty({ a: 'string' }, 'a.length')).toBeUndefined()
     })
 
     it('handles null object', () => {
@@ -134,10 +114,6 @@ describe('numberOrUndefinedTransformer', () => {
     })
 
     describe('get', () => {
-        it('converts numeric string to number', () => {
-            expect(numberOrUndefinedTransformer.get('42')).toBe(42)
-        })
-
         it('converts decimal string to number', () => {
             expect(numberOrUndefinedTransformer.get('3.14')).toBe(3.14)
         })

@@ -19,6 +19,11 @@ describe.each(MODELS.map(m => [m.name, m] as const))('%s list definitions', (nam
         expect(keys.filter(k => !(k in en))).toEqual([])
     })
 
+    it('gives every filter that picks a record its model, and every toggle the field it flips', () => {
+        expect((model.filterDefs ?? []).filter(d => d.type === 'model-select' && !d.modelName).map(d => d.key)).toEqual([])
+        expect((model.actionDefs ?? []).filter(a => a.isToggle && !a.toggleField).map(a => a.key)).toEqual([])
+    })
+
     it('edits, moves and deletes the row the action was used on', () => {
         for (const action of model.actionDefs ?? []) {
             if (action.routeName === 'ModelEditPage' || action.routeName === 'ModelDeletePage') {
@@ -37,11 +42,49 @@ describe.each(MODELS.map(m => [m.name, m] as const))('%s list definitions', (nam
 })
 
 describe('list definitions of single models', () => {
+    // settingsKey names what is stored on the device for a list: changing one loses what the user had chosen there
+    it('stores each list under its own name, with the panels it has', () => {
+        const switches = (model: Model) => {
+            const {defaults, settingsKey, settingsPanel, mobileList, statsFooter, treeEnabled} = model.listSettings!
+            const on = Object.entries({settingsPanel, mobileList, statsFooter, treeEnabled, showStats: defaults?.showStats}).filter(([, value]) => value).map(([key]) => key)
+            return [settingsKey, on.join(' ')]
+        }
+
+        expect(MODELS.map(switches)).toEqual([
+            ['automation', 'settingsPanel mobileList statsFooter showStats'],
+            ['cookLog', 'settingsPanel mobileList'],
+            ['customFilter', 'settingsPanel mobileList'],
+            ['food', 'settingsPanel mobileList statsFooter treeEnabled showStats'],
+            ['keyword', 'settingsPanel mobileList statsFooter treeEnabled showStats'],
+            ['unit', 'settingsPanel mobileList statsFooter showStats'],
+            ['userFile', 'settingsPanel mobileList'],
+            ['viewLog', 'settingsPanel mobileList'],
+        ])
+    })
+
+    it('sorts the logs, saved searches and files by their fields, newest or largest first', () => {
+        const sorts = (model: Model) => (model.sortDefs ?? []).map(s => s.defaultDescending ? `-${s.key}` : s.key)
+
+        expect(sorts(TCookLog)).toEqual(['-created_at', '-rating', 'recipe__name'])
+        expect(sorts(TViewLog)).toEqual(['-created_at', 'recipe__name'])
+        expect(sorts(TCustomFilter)).toEqual(['name', 'type', '-created_at'])
+        expect(sorts(TUserFile)).toEqual(['name', '-file_size_kb', '-created_at'])
+    })
+
+    it('filters automations, cook logs and saved searches by what their list requests take', () => {
+        const filters = (model: Model) => (model.filterDefs ?? []).map(d => [d.key, d.type, d.modelName])
+
+        expect(filters(TAutomation)).toEqual([['type', 'select', undefined], ['disabled', 'tristate', undefined]])
+        expect(filters(TCookLog)).toEqual([['recipe', 'model-select', 'Recipe']])
+        expect(filters(TCustomFilter)).toEqual([['type', 'select', undefined]])
+    })
+
     const actions = (model: Model) => (model.actionDefs ?? []).map(a => [a.key, a.routeName, a.routeQuery?.({id: 7} as any)])
 
     it('gives each model its own actions', () => {
         const edit = ['edit', 'ModelEditPage', undefined]
         const remove = ['delete', 'ModelDeletePage', undefined]
+        expect(actions(TAutomation)).toEqual([['toggle-disabled', undefined, undefined], edit, remove])
         expect(actions(TCookLog)).toEqual([edit, remove])
         expect(actions(TUserFile)).toEqual([edit, remove])
         expect(actions(TCustomFilter)).toEqual([['edit', 'SearchPage', {editFilter: 7}], remove])

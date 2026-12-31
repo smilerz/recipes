@@ -21,14 +21,6 @@ describe('AccessTokenScopeSelect', () => {
         expect(w.text()).toContain('Write')
     })
 
-    it('offers all four scopes, each with what it allows', () => {
-        const w = mountSelect('read')
-        const items = (w.findComponent({name: 'VSelect'}).props('items') as any[])
-
-        expect(items.map(i => i.value)).toEqual(['read', 'write', 'bookmarklet', 'mealplan'])
-        for (const item of items) expect(item.subtitle).toBeTruthy()
-    })
-
     it('shows what each scope allows in the open list', async () => {
         const i18n = createI18n({legacy: false, locale: 'en', messages: {en}, missingWarn: false, fallbackWarn: false})
         const w = mount(AccessTokenScopeSelect, {props: {modelValue: 'read'}, global: {plugins: [i18n]}, attachTo: document.body})

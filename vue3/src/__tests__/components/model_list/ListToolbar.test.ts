@@ -136,6 +136,38 @@ describe('ListToolbar search box', () => {
     })
 })
 
+// UX review Critical #5: the phone toolbar's buttons rendered at 24px, under the 44x44 touch target of WCAG 2.5.5. jsdom lays nothing
+// out, so what stands for the size is the Vuetify class of it: large on a phone and never compact, small on the desktop.
+describe('ListToolbar touch targets', () => {
+    afterEach(() => setTestDisplay({}))
+
+    const sortOptions = [{key: 'name', labelKey: 'Name'}]
+
+    it('has large, uncompacted Filters, Select, sort and Settings buttons on a phone', () => {
+        setTestDisplay({mobileBreakpoint: 99999})
+        const w = mountToolbar({hasFilters: true, sortOptions})
+        const buttons = w.findAll('.model-list-toolbar-carousel .v-btn')
+
+        expect(buttons.map(b => b.text().replace(/\d+$/, ''))).toEqual(['Filters', 'Select', 'Name', 'Settings'])
+        for (const button of buttons) {
+            expect(button.classes()).toContain('v-btn--size-large')
+            expect(button.classes()).not.toContain('v-btn--density-compact')
+        }
+        w.unmount()
+    })
+
+    it('keeps the Filters, Select and Settings buttons small on the desktop', () => {
+        setTestDisplay({mobileBreakpoint: 0})
+        const w = mountToolbar({hasFilters: true, sortOptions})
+
+        expect(w.find('.model-list-toolbar-carousel').exists()).toBe(false)
+        for (const label of ['Filters', 'Select', 'Settings']) {
+            expect(w.get(`[aria-label="${label}"]`).classes()).toContain('v-btn--size-small')
+        }
+        w.unmount()
+    })
+})
+
 describe('ListToolbar buttons report to the page', () => {
     afterEach(() => setTestDisplay({}))
 
