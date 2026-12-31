@@ -2496,7 +2496,10 @@ class InventoryEntrySerializer(BatchPreparedMixin, SpacedModelSerializer, Writab
         instance = super().update(instance, validated_data)
 
         if old_amount != instance.amount or old_inventory_location != instance.inventory_location:
-            booking_type = InventoryLog.B_MOVE if old_inventory_location != instance.inventory_location else InventoryLog.B_REMOVE
+            if old_inventory_location != instance.inventory_location:
+                booking_type = InventoryLog.B_MOVE
+            else:
+                booking_type = InventoryLog.B_ADD if instance.amount > old_amount else InventoryLog.B_REMOVE
             InventoryLog.objects.create(
                 space=instance.space,
                 entry=instance,
