@@ -4300,20 +4300,24 @@ class ImportOpenData(APIView):
 
             response_obj = {}
 
-            data_importer = OpenDataImporter(request, data, update_existing=serializer.validated_data["update_existing"], use_metric=serializer.validated_data["use_metric"])
+            data_importer = OpenDataImporter(request, data, update_existing=serializer.validated_data.get('update_existing', True),
+                                             use_metric=serializer.validated_data.get('use_metric', True))
+            selected = serializer.validated_data['selected_datatypes']
 
-            if 'unit' in serializer.validated_data['selected_datatypes']:
-                response_obj['unit'] = data_importer.import_units().to_dict()
-            if 'category' in serializer.validated_data['selected_datatypes']:
-                response_obj['category'] = data_importer.import_category().to_dict()
-            if 'property' in serializer.validated_data['selected_datatypes']:
-                response_obj['property'] = data_importer.import_property().to_dict()
-            if 'store' in serializer.validated_data['selected_datatypes']:
-                response_obj['store'] = data_importer.import_supermarket().to_dict()
-            if 'food' in serializer.validated_data['selected_datatypes']:
-                response_obj['food'] = data_importer.import_food().to_dict()
-            if 'conversion' in serializer.validated_data['selected_datatypes']:
-                response_obj['conversion'] = data_importer.import_conversion().to_dict()
+            # all or nothing: a failure in one datatype leaves none of the others half imported
+            with transaction.atomic():
+                if 'unit' in selected:
+                    response_obj['unit'] = data_importer.import_units().to_dict()
+                if 'category' in selected:
+                    response_obj['category'] = data_importer.import_category().to_dict()
+                if 'property' in selected:
+                    response_obj['property'] = data_importer.import_property().to_dict()
+                if 'store' in selected:
+                    response_obj['store'] = data_importer.import_supermarket().to_dict()
+                if 'food' in selected:
+                    response_obj['food'] = data_importer.import_food().to_dict()
+                if 'conversion' in selected:
+                    response_obj['conversion'] = data_importer.import_conversion().to_dict()
 
             return Response(ImportOpenDataResponseSerializer(context={'request': request}).to_representation(response_obj))
 

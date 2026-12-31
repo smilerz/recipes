@@ -24,15 +24,21 @@ class OpenDataImportResponse:
 class OpenDataImporter:
     request = None
     data = {}
-    slug_id_cache = {}
     update_existing = False
     use_metric = True
 
     def __init__(self, request, data, update_existing=False, use_metric=True):
         self.request = request
         self.data = data
+        self.slug_id_cache = {}  # one per importer: importers of different spaces and threads must not share an id map
         self.update_existing = update_existing
         self.use_metric = use_metric
+
+    @staticmethod
+    def _fdc_id_of(value):
+        """the digits of an fdc id, or None when there are none"""
+        digits = re.sub(r'\D', '', str(value))
+        return int(digits) if digits else None
 
     def _update_slug_cache(self, object_class, datatype):
         self.slug_id_cache[datatype] = dict(object_class.objects.filter(space=self.request.space, open_data_slug__isnull=False).values_list('open_data_slug', 'id', ))
@@ -229,6 +235,8 @@ class OpenDataImporter:
             relations = []
             order = 0
             for c in self.data[datatype][k]['categories']:
+                if c not in self.slug_id_cache['category']:
+                    continue  # a category the data names but does not carry is left out
                 relations.append(
                     SupermarketCategoryRelation(
                         supermarket_id=self.slug_id_cache[datatype][k],
@@ -269,7 +277,7 @@ class OpenDataImporter:
                 'name': self.data[datatype][k]['name'],
                 'plural_name': self.data[datatype][k]['plural_name'] if self.data[datatype][k]['plural_name'] != '' else None,
                 'supermarket_category_id': self.slug_id_cache['category'][self.data[datatype][k]['store_category']] if self.data[datatype][k]['store_category'] in self.slug_id_cache['category'] else None,
-                'fdc_id': int(re.sub(r'\D', '', str(self.data[datatype][k]['fdc_id']))) if self.data[datatype][k]['fdc_id'] != '' else None,
+                'fdc_id': self._fdc_id_of(self.data[datatype][k]['fdc_id']),
                 'open_data_slug': k,
                 'properties_food_unit_id': None,
                 'space_id': self.request.space.id,
@@ -341,6 +349,8 @@ class OpenDataImporter:
 
         for k in list(self.data['food'].keys()):
             for fp in self.data['food'][k]['properties']['type_values']:
+                if fp['property_type'] not in self.slug_id_cache['property']:
+                    continue  # a property type the data names but does not carry is left out
                 obj = model_type(
                     property_type_id=self.slug_id_cache['property'][fp['property_type']],
                     property_amount=fp['property_value'],
