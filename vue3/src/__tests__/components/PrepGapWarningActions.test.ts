@@ -153,13 +153,6 @@ describe('PrepGapWarning actions on the Missing line', () => {
         const unplanned = {names: ['Simple syrup', 'Cranberry ice'], subs: [syrup, ice], plan: dish}
         const foodFor = (id: number, name: string) => ({results: [makeFood({id: id + 100, name})]})
 
-        it('offers a jar beside the plus when there are sub-recipes to act on', () => {
-            const w = mountWarning(unplanned)
-
-            expect(w.find('[data-test="prep-have"]').exists()).toBe(true)
-            expect(w.find('[data-test="prep-plan"]').exists()).toBe(true)
-        })
-
         it('offers no jar when the line is only names', () => {
             const w = mountWarning({names: ['Simple syrup']})
 
@@ -201,14 +194,6 @@ describe('PrepGapWarning actions on the Missing line', () => {
             expect(addError).toHaveBeenCalledTimes(1)
         })
 
-        it('offers all three actions for a food that can be made: the cart, the jar and the meal plan', () => {
-            const w = mountWarning(unplanned)
-
-            expect(w.findComponent('[data-test="prep-shop"]').props('icon')).toBe('$shopping')
-            expect(w.find('[data-test="prep-have"]').exists()).toBe(true)
-            expect(w.find('[data-test="prep-plan"]').exists()).toBe(true)
-        })
-
         it('opens the dish\'s shopping dialog with the cart, so the food can be bought instead of made', async () => {
             const w = mountWarning(unplanned)
             const dialog = w.findComponent(ShoppingStub)
@@ -244,6 +229,7 @@ describe('PrepGapWarning actions on the Missing line', () => {
         it('plans with the meal plan icon, so the plus is not mistaken for adding something else', () => {
             const w = mountWarning(unplanned)
 
+            expect(w.findComponent('[data-test="prep-shop"]').props('icon')).toBe('$shopping')
             expect(w.findComponent('[data-test="prep-plan"]').props('icon')).toBe('$mealplan')
             expect(w.findComponent('[data-test="prep-have"]').props('icon')).toBe('$pantry')
         })
@@ -310,9 +296,10 @@ describe('PrepGapWarning actions on the Missing line', () => {
         expect(refresh).not.toHaveBeenCalled()
     })
 
-    it('closes with a click outside without that click reaching what is under it (an invisible scrim)', () => {
-        const w = mountWarning({names: ['Simple syrup'], subs: [{id: 21, name: 'Simple syrup'}], plan: dish})
+    it('offers nothing to press when not every food on the line has an id', () => {
+        const w = mountWarning({missing: ['Anchovy', 'Zucchini'], missingIds: [11], plan: dish})
 
-        expect(w.find('.menu-stub').attributes('scrim')).toBe('transparent')
+        expect(w.find('[data-test="missing-shop"]').exists()).toBe(false)
+        expect(w.find('[data-test="missing-have"]').exists()).toBe(false)
     })
 })

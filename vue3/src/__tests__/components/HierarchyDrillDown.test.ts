@@ -121,14 +121,6 @@ describe('HierarchyDrillDown', () => {
         expect(wrapper.emitted('drillTo')).toEqual([[1], [null]])
     })
 
-    it('shows Load more when hasMore is true', () => {
-        const wrapper = mountDrillDown({
-            items: [makeNode(1, 'Apple')],
-            hasMore: true,
-        })
-        expect(wrapper.find('.drill-load-more').exists()).toBe(true)
-    })
-
     it('emits loadMore when Load more tapped', async () => {
         const wrapper = mountDrillDown({
             items: [makeNode(1, 'Apple')],

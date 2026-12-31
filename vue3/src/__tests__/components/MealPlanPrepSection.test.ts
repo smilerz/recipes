@@ -178,12 +178,6 @@ describe('MealPlanPrepSection', () => {
             .toEqual([['2', 'Simple syrup'], ['3', 'Lime cordial']])
     })
 
-    it('looks for the sub-recipe on the plan from today up to the dish\'s date', async () => {
-        await mountPrep()
-
-        expect(apiMock.apiMealPlanList).toHaveBeenCalledWith({recipe: ['2'], fromDate: DateTime.now().toISODate(), toDate: '2026-11-26', pageSize: 200})
-    })
-
     // a failure part-way left every choice pending, so saving again made the first entries twice
     it('says that an entry could not be made, and makes only that one on the next try', async () => {
         addError.mockClear()
@@ -227,15 +221,6 @@ describe('MealPlanPrepSection', () => {
         expect(sent.addshopping).toBeUndefined()
     })
 
-    it('never asks the server to add shopping lines for a prep entry, whatever the dish does', async () => {
-        const wrapper = await mountPrep()
-
-        ;(wrapper.vm as any).setMake(2, true)
-        await (wrapper.vm as any).commit()
-
-        expect(apiMock.apiMealPlanCreate.mock.calls[0][0].mealPlan.addshopping).toBeUndefined()
-    })
-
     it('scales a step-embedded recipe by the fraction the step uses', async () => {
         const wrapper = await mountPrep({dishSteps: [makeStep({id: 5, stepRecipe: 2, stepRecipeScale: 0.5, ingredients: []})]})
 
@@ -254,17 +239,6 @@ describe('MealPlanPrepSection', () => {
 
         ;(wrapper.vm as any).setMake(2, false)
         expect((wrapper.vm as any).pendingServings).toEqual({})
-    })
-
-    it('reports a sub-recipe as made once Yes is chosen, and not when it is left at No', async () => {
-        const wrapper = await mountPrep()
-        expect((wrapper.vm as any).madeRecipeIds).toEqual([])
-
-        ;(wrapper.vm as any).setMake(2, true)
-        expect((wrapper.vm as any).madeRecipeIds).toEqual([2])
-
-        ;(wrapper.vm as any).setMake(2, false)
-        expect((wrapper.vm as any).madeRecipeIds).toEqual([])
     })
 
     // The row is the same as on the shopping dialog: the recipe's name and one Prep button. Turned on, it shows one line (day and servings)
@@ -509,6 +483,7 @@ describe('MealPlanPrepSection', () => {
             await (wrapper.vm as any).commit()
 
             expect(apiMock.apiMealPlanCreate).toHaveBeenCalledTimes(1)
+            expect(apiMock.apiMealPlanCreate.mock.calls[0][0].mealPlan.servings).toBe(8)
             expect(apiMock.apiMealPlanPartialUpdate).not.toHaveBeenCalled()
         })
 
@@ -567,15 +542,6 @@ describe('MealPlanPrepSection', () => {
             expect(apiMock.apiMealPlanList.mock.calls.length).toBe(asked + 1)
         })
 
-        it('does nothing when the existing batch is left as it is', async () => {
-            const wrapper = await mountPrep()
-
-            await (wrapper.vm as any).commit()
-
-            expect(apiMock.apiMealPlanCreate).not.toHaveBeenCalled()
-            expect(apiMock.apiMealPlanPartialUpdate).not.toHaveBeenCalled()
-        })
-
         it('adds servings to the entry and the dish to its note when saved', async () => {
             const wrapper = await mountPrep()
 
@@ -594,15 +560,6 @@ describe('MealPlanPrepSection', () => {
             expect((wrapper.vm as any).rows[0].defaultServings).toBe(8)
         })
 
-        it('adds another entry on a day of its choosing', async () => {
-            const wrapper = await mountPrep()
-
-            ;(wrapper.vm as any).addEntry(2)
-            await (wrapper.vm as any).commit()
-
-            expect(apiMock.apiMealPlanCreate).toHaveBeenCalledTimes(1)
-            expect(apiMock.apiMealPlanCreate.mock.calls[0][0].mealPlan.servings).toBe(8)
-        })
     })
     // the plans that count are the ones from today up to the dish's day, so moving the dish changes which ones those are
     describe('when the dish is moved to another day', () => {

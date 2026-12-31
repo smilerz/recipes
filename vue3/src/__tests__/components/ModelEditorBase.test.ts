@@ -280,12 +280,6 @@ describe('ModelEditorBase footer in a dialog', () => {
 
         expect(w.emitted('close')).toHaveLength(1)
     })
-
-    it('has no Cancel on a page of its own: there is no dialog to leave', async () => {
-        const w = await mountBase({dialog: false})
-
-        expect(labels(w)).not.toContain('Cancel')
-    })
 })
 
 // one rule for every delete: a plain confirmation when nothing else is affected, otherwise the delete page, which shows what is

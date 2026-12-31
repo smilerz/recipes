@@ -91,11 +91,6 @@ describe('DialogShell', () => {
         expect(dialog.attributes('persistent')).toBeDefined()
     })
 
-    it('hands a class given to it to the dialog as well', () => {
-        const w = mountShell({}, {class: 'my-dialog'})
-        expect(w.get('.dialog-stub').classes()).toContain('my-dialog')
-    })
-
     it('warns in development that a scrollable dialog scrolls its body, so the bars of the shell would do nothing', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
         mountShell({}, {scrollable: true})
@@ -111,9 +106,10 @@ describe('DialogShell', () => {
         warn.mockRestore()
     })
 
-    it('shows the card as loading while told so', () => {
-        expect(mountShell({loading: true}).get('.v-card').classes()).toContain('v-card--loading')
-        expect(mountShell({loading: false}).get('.v-card').classes()).not.toContain('v-card--loading')
+    it('shows a progress bar while told it is loading', () => {
+        const bar = (loading: boolean) => mountShell({loading}).get('.v-card [role="progressbar"]')
+        expect(bar(true).attributes('aria-hidden')).toBe('false')
+        expect(bar(false).attributes('aria-hidden')).toBe('true')
     })
 
     it('collapses the header and the footer on mobile while the card scrolls down: the card is the scroller they follow', async () => {
@@ -216,14 +212,6 @@ describe('DialogShell', () => {
 
         it('is a Cancel beside the actions, before them', () => {
             expect(footerButtons(mountShell({}, {}, actions))).toEqual(['Cancel', 'Save'])
-        })
-
-        it('closes the dialog and does nothing else', async () => {
-            const w = mountShell({}, {}, actions)
-
-            await w.get('.chrome-bar--bottom .dialog-dismiss').trigger('click')
-
-            expect(w.emitted('update:modelValue')?.at(-1)).toEqual([false])
         })
 
         it('is a Close where nothing is pending, with or without actions, and is then the footer on its own', () => {

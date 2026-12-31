@@ -74,13 +74,6 @@ describe('MealPlanCalendarItem', () => {
         expect(w.find('[data-test="calendar-prep-gap"]').exists()).toBe(false)
     })
 
-    it('keeps the shopping cart where it was', () => {
-        const w = mountItem(makeMealPlan({id: 4, shopping: true, recipe: makeRecipeOverview({id: 7, name: 'Daiquiri'})}), ['Simple syrup'])
-
-        expect(w.find('.fa-shopping-cart').exists()).toBe(true)
-        expect(w.find('[data-test="calendar-prep-gap"]').exists()).toBe(true)
-    })
-
     describe('the recipe button and the shopping cart', () => {
         const planned = (extra: Record<string, unknown> = {}) => makeMealPlan({id: 4, servings: 4, recipe: makeRecipeOverview({id: 7, name: 'Daiquiri'}), ...extra})
 
@@ -116,6 +109,7 @@ describe('MealPlanCalendarItem', () => {
             const cart = w.find('.calendar-corner-right [data-test="calendar-cart"]')
 
             expect(cart.exists()).toBe(true)
+            expect(cart.classes()).toContain('fa-shopping-cart')
             expect(cart.classes()).toContain('text-medium-emphasis')
             expect(cart.classes()).not.toContain('fa-xs')
             const html = w.find('.calendar-corner-right').html()
