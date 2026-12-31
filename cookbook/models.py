@@ -943,18 +943,19 @@ class Food(ExportModelOperationsMixin('food'), TreeModel, PermissionModelMixin):
             inherit = list(space.food_inherit.all().values('id', 'field'))
             tree_filter = Q(space=space)
 
-        # remove all inherited fields from food
-        through = Food.inherit_fields.through
-        through.objects.filter(food_id__in=Food.objects.filter(tree_filter).values('id')).delete()
+        with transaction.atomic():  # deleting all links and making them again is one change
+            # remove all inherited fields from food
+            through = Food.inherit_fields.through
+            through.objects.filter(food_id__in=Food.objects.filter(tree_filter).values('id')).delete()
 
-        # food is going to inherit attributes
-        if len(inherit) > 0:
-            # ManyToMany cannot be updated through an UPDATE operation
-            for i in inherit:
-                through.objects.bulk_create([
-                    through(food_id=x, foodinheritfield_id=i['id'])
-                    for x in Food.objects.filter(tree_filter).values_list('id', flat=True)
-                ])
+            # food is going to inherit attributes
+            if len(inherit) > 0:
+                # ManyToMany cannot be updated through an UPDATE operation
+                for i in inherit:
+                    through.objects.bulk_create([
+                        through(food_id=x, foodinheritfield_id=i['id'])
+                        for x in Food.objects.filter(tree_filter).values_list('id', flat=True)
+                    ])
 
             inherit = [x['field'] for x in inherit]
             for field in ['ignore_shopping', 'substitute_children', 'substitute_siblings']:
