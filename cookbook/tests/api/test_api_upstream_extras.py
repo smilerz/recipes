@@ -130,3 +130,14 @@ def test_app_export_that_cannot_be_started_answers_400_and_leaves_no_running_log
     assert thread.call_count == 0
     with scopes_disabled():
         assert not ExportLog.objects.filter(running=True).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('payload', [{}, {'all': True}, {'recipes': []}])
+def test_app_export_without_a_type_answers_400(u1_s1, recipe_1_s1, payload):
+    u1_s1.raise_request_exception = False
+    with mock.patch('cookbook.views.api.threading.Thread') as thread:
+        r = u1_s1.post(reverse('api_export'), payload, content_type='application/json')
+
+    assert r.status_code == 400, r.content[:200]
+    assert thread.call_count == 0

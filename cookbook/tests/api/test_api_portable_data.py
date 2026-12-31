@@ -214,3 +214,18 @@ def test_import_analyze_counts_a_book_of_another_user_as_new(u1_s1, u2_s1, space
 
     assert r.status_code == 200
     assert json.loads(r.content)['books'] == {'new': ['Baking'], 'matching': ['Grilling'], 'possible_match': []}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('flag', ['false', 'False', '0', 'no'])
+def test_export_reads_a_flag_sent_as_text(flag, u1_s1, space_1):
+    with scopes_disabled():
+        FoodFactory(space=space_1, name='Carrot')
+        KeywordFactory(space=space_1, name='Vegetable')
+
+    r = u1_s1.post(reverse(EXPORT_URL), {'include_foods': flag}, content_type='application/json')
+
+    assert r.status_code == 200
+    body = json.loads(r.content)
+    assert body['content']['foods'] == []
+    assert body['content']['keywords'] != []

@@ -48,3 +48,13 @@ def test_post_is_refused_to_everyone_but_admins_before_anything_is_fetched(arg, 
 
     assert r.status_code == arg[1]
     assert not fetch.called
+
+
+@pytest.mark.parametrize('payload', [{}, {'selected_version': 'en'}, {'selected_datatypes': ['unit']}, {'selected_version': 'en', 'selected_datatypes': 'unit'}])
+def test_post_with_missing_or_wrong_fields_answers_400_and_fetches_nothing(payload, a1_s1, fetch):
+    a1_s1.raise_request_exception = False
+
+    r = a1_s1.post(reverse(URL), payload, content_type='application/json')
+
+    assert r.status_code == 400
+    assert not fetch.called
