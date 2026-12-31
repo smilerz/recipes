@@ -383,3 +383,22 @@ def test_delete_removes_the_checked_entries_of_the_list_and_leaves_other_lists_a
 
     assert not ShoppingListEntry.objects.filter(list_recipe_id=slr.id).exists()
     assert _entries(other).count() == other_count > 0
+
+
+def test_edit_servings_works_for_a_list_that_has_no_entries(u1_s1, space_1, recipe_1_s1):
+    slr = ShoppingListRecipe.objects.create(recipe=recipe_1_s1, servings=2, created_by=_user(u1_s1), space=space_1)
+
+    assert _editor(u1_s1, space_1, id=slr.id).edit_servings(servings=8) is True
+
+    slr.refresh_from_db()
+    assert slr.servings == 8
+
+
+def test_a_create_that_fails_leaves_no_half_made_list_behind(u1_s1, space_1, recipe_1_s1):
+    before = ShoppingListRecipe.objects.count()
+
+    with patch.object(RecipeShoppingEditor, '_add_ingredients', side_effect=RuntimeError('went wrong')):
+        with pytest.raises(RuntimeError):
+            _editor(u1_s1, space_1, recipe=recipe_1_s1).create()
+
+    assert ShoppingListRecipe.objects.count() == before
