@@ -376,20 +376,6 @@ export function distinctRecentRecipes(
     return out
 }
 
-/** Reverse recipes→foods into a food-id → recipe-names map (which recent recipes used each food). */
-export function foodRecipeUsageMap(recipes: Array<{name: string, foodIds: number[]}>): Map<number, string[]> {
-    const map = new Map<number, string[]>()
-    for (const recipe of recipes) {
-        if (!recipe.name) continue  // a nameless recipe would render "used in " with a blank
-        for (const foodId of new Set(recipe.foodIds)) {
-            const names = map.get(foodId) ?? []
-            names.push(recipe.name)
-            map.set(foodId, names)
-        }
-    }
-    return map
-}
-
 /** Distinct food ids across a recipe's steps/ingredients; safe on a RecipeOverview with no steps. */
 export function recipeFoodIds(recipe: {steps?: Array<{ingredients?: Array<{food?: {id?: number | null} | null}>}> | null}): number[] {
     const ids = new Set<number>()
@@ -400,25 +386,6 @@ export function recipeFoodIds(recipe: {steps?: Array<{ingredients?: Array<{food?
         }
     }
     return [...ids]
-}
-
-/**
- * Partition use-up rows into recently-cooked (attaching the recipe names that used each food) and
- * the rest (DEC-7). An empty usage map — no recent cooks — puts everything in `other`, which the
- * dialog renders as the plain whole-pantry list (the graceful floor).
- */
-export function partitionUseUpRows<R extends {food: {id?: number | null}}>(
-    rows: R[],
-    usedInByFood: Map<number, string[]>,
-): {recent: Array<R & {usedIn: string[]}>, other: R[]} {
-    const recent: Array<R & {usedIn: string[]}> = []
-    const other: R[] = []
-    for (const row of rows) {
-        const usedIn = row.food.id != null ? usedInByFood.get(row.food.id) : undefined
-        if (usedIn && usedIn.length) recent.push({...row, usedIn})
-        else other.push(row)
-    }
-    return {recent, other}
 }
 
 /**

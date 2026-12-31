@@ -196,10 +196,6 @@ export type ListSettings = {
     statsFooter?: boolean,
     /** Whether a mobile-specific list layout is available */
     mobileList?: boolean,
-    /** Whether "include children" toggle is available (for hierarchical keyword/food search) */
-    includeChildren?: boolean,
-    /** Whether per-filter Page/Panel visibility settings are available */
-    filterVisibility?: boolean,
     /** Per-model default values for device settings */
     defaults?: SettingsDefaults,
 }
