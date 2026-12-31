@@ -72,7 +72,7 @@ from treebeard.exceptions import InvalidMoveToDescendant, InvalidPosition, PathO
 from cookbook.connectors.connector_manager import ConnectorManager, ActionType
 from cookbook.forms import ImportForm, ImportExportBase
 from cookbook.helper import recipe_url_import as helper
-from cookbook.helper.HelperFunctions import filter_by_int, str2bool, safe_request
+from cookbook.helper.HelperFunctions import filter_by_int, id_or_nothing, ids_or_nothing, str2bool, safe_request
 from cookbook.helper.ai_helper import can_perform_ai_request, apply_api_base, parse_ai_json, AiCallbackHandler
 from cookbook.helper.batch_edit_helper import apply_relation_edits, invalid_id_response, remove_from_relation, set_relation, users_in_space
 from cookbook.helper.food_availability_helper import (
@@ -1047,7 +1047,7 @@ class InventoryEntryViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
                 queryset = self._filter_by_food(queryset)
 
             if inventory_location_id := self.request.query_params.get('inventory_location_id'):
-                queryset = queryset.filter(inventory_location_id=inventory_location_id)
+                queryset = queryset.filter(inventory_location_id=id_or_nothing(inventory_location_id))
 
             queryset = self._apply_discovery_filters(queryset)
 
@@ -1088,6 +1088,8 @@ class InventoryEntryViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
         selection to every descendant food (like the recipe search's include_children)."""
         params = self.request.query_params
         food_id, food_ids, query = params.get('food_id'), params.getlist('food_ids'), params.get('query')
+        food_id = id_or_nothing(food_id) if food_id else food_id
+        food_ids = ids_or_nothing(food_ids)
 
         if str2bool(params.get('include_children')) and (food_id or food_ids or query):
             roots = Food.objects.filter(space=self.request.space)
@@ -1310,10 +1312,10 @@ class InventoryLogViewSet(viewsets.ReadOnlyModelViewSet):
         queryset = queryset.filter(entry__inventory_location__household=household) if household is not None else queryset.none()
 
         if entry_id := self.request.query_params.get('entry_id'):
-            queryset = queryset.filter(entry__id=entry_id)
+            queryset = queryset.filter(entry__id=id_or_nothing(entry_id))
 
         if food_id := self.request.query_params.get('food_id'):
-            queryset = queryset.filter(entry__food_id=food_id)
+            queryset = queryset.filter(entry__food_id=id_or_nothing(food_id))
 
         return queryset.order_by('-created_at')
 
@@ -2127,11 +2129,11 @@ class RecipeBookEntryViewSet(MakenowBadgeMixin, viewsets.ModelViewSet):
 
         recipe_id = self.request.query_params.get('recipe', None)
         if recipe_id is not None:
-            queryset = queryset.filter(recipe__pk=recipe_id)
+            queryset = queryset.filter(recipe__pk=id_or_nothing(recipe_id))
 
         book_id = self.request.query_params.get('book', None)
         if book_id is not None:
-            queryset = queryset.filter(book__pk=book_id)
+            queryset = queryset.filter(book__pk=id_or_nothing(book_id))
         return queryset
 
 
@@ -2197,11 +2199,11 @@ class MealPlanViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
 
         meal_type = self.request.query_params.getlist('meal_type', [])
         if meal_type:
-            queryset = queryset.filter(meal_type__in=meal_type)
+            queryset = queryset.filter(meal_type__in=ids_or_nothing(meal_type))
 
         recipe = self.request.query_params.getlist('recipe', [])
         if recipe:
-            queryset = queryset.filter(recipe__in=recipe)
+            queryset = queryset.filter(recipe__in=ids_or_nothing(recipe))
 
         return queryset.select_related('recipe', 'recipe__created_by', 'meal_type', 'created_by').prefetch_related('recipe__keywords', 'recipe__images', 'shoppinglistrecipe_set')
 
@@ -2404,7 +2406,7 @@ class StepViewSet(viewsets.ModelViewSet):
         recipes = self.request.query_params.getlist('recipe', [])
         query = self.request.query_params.get('query', None)
         if len(recipes) > 0:
-            self.queryset = self.queryset.filter(recipe__in=recipes)
+            self.queryset = self.queryset.filter(recipe__in=ids_or_nothing(recipes))
         if query is not None:
             self.queryset = self.queryset.filter(Q(name__icontains=query) | Q(recipe__name__icontains=query))
         return self.queryset.filter(recipe__space=self.request.space)
@@ -3028,7 +3030,7 @@ class ShoppingListRecipeViewSet(viewsets.ModelViewSet):
             mealplan = self.request.query_params.get('mealplan', None)
 
             if mealplan is not None:
-                self.queryset = self.queryset.filter(mealplan_id=mealplan)
+                self.queryset = self.queryset.filter(mealplan_id=id_or_nothing(mealplan))
 
         return self.queryset.filter(Q(entries__isnull=True)
                                     | Q(entries__created_by=self.request.user)
@@ -3162,7 +3164,7 @@ class ShoppingListEntryViewSet(OrderingMixin, viewsets.ModelViewSet):
                 self.queryset = self.queryset.filter((Q(checked=False) | Q(completed_at__gte=week_ago)))
 
             if mealplan is not None:
-                self.queryset = self.queryset.filter(list_recipe__mealplan_id=mealplan)
+                self.queryset = self.queryset.filter(list_recipe__mealplan_id=id_or_nothing(mealplan))
 
             if food is not None:
                 try:
@@ -3276,7 +3278,7 @@ class CookLogViewSet(OrderingMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         self.queryset = self.queryset.select_related('recipe', 'created_by')
         if self.request.query_params.get('recipe', None):
-            self.queryset = self.queryset.filter(recipe=self.request.query_params.get('recipe'))
+            self.queryset = self.queryset.filter(recipe=id_or_nothing(self.request.query_params.get('recipe')))
         query = self.request.query_params.get('query', None)
         if query:
             self.queryset = self.queryset.filter(recipe__name__icontains=query)
@@ -3379,7 +3381,7 @@ class RecipeImageViewSet(viewsets.ModelViewSet):
         ).distinct()
         recipe_id = self.request.query_params.get('recipe', None)
         if recipe_id:
-            self.queryset = self.queryset.filter(recipe_id=recipe_id)
+            self.queryset = self.queryset.filter(recipe_id=id_or_nothing(recipe_id))
         return self.queryset.all()
 
     def perform_update(self, serializer):

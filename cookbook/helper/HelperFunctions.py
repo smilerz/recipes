@@ -35,6 +35,17 @@ def filter_by_int(queryset, raw, narrow, when_invalid='ignore'):
     return narrow(number)
 
 
+def id_or_nothing(raw):
+    """An id taken from a query parameter. A value that is not a whole number gives 0, which no row has, so the filter finds nothing (instead of raising)."""
+    raw = str(raw)
+    return int(raw) if raw.isascii() and raw.isdigit() else 0
+
+
+def ids_or_nothing(values):
+    """The ids of a query parameter that may be repeated, each made safe with id_or_nothing."""
+    return [id_or_nothing(v) for v in values]
+
+
 def safe_request(method, url, **kwargs):
     """
     use requests-hardened to make external requests SSRF safe
