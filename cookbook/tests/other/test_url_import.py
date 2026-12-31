@@ -1288,3 +1288,12 @@ def test_import_of_a_page_that_is_not_utf8_still_reads_the_recipe(u1_s1):
 
     assert response.status_code == 200
     assert sent(response)['recipe']['name'].startswith('Suppe')
+
+
+@pytest.mark.django_db
+def test_a_bookmarklet_import_without_a_url_has_a_printable_name(u1_s1, space_1):
+    from cookbook.models import BookmarkletImport
+    with scopes_disabled():
+        bookmarklet = BookmarkletImport.objects.create(html='<html></html>', url=None, created_by=auth.get_user(u1_s1), space=space_1)
+
+        assert isinstance(str(bookmarklet), str)

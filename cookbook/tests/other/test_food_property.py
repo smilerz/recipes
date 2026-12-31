@@ -231,3 +231,15 @@ def test_a_property_taken_off_a_food_or_a_recipe_is_deleted_with_nothing_else_us
 
         recipe.properties.clear()
         assert not Property.objects.filter(pk__in=[cleared_1.pk, cleared_2.pk]).exists()
+
+
+@pytest.mark.django_db
+def test_get_or_create_of_a_food_does_not_return_the_food_of_another_space(space_1, space_2):
+    with scopes_disabled():
+        other = Food.objects.create(name='Carrot', space=space_2)
+
+        mine, created = Food.objects.get_or_create(name='Carrot', space=space_1)
+
+        assert created is True
+        assert mine.pk != other.pk and mine.space_id == space_1.id
+        assert Food.objects.get_or_create(name='carrot ', space=space_1) == (mine, False)
