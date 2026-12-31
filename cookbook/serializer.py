@@ -998,6 +998,17 @@ class SupermarketCategorySerializer(UniqueFieldsMixin, WritableNestedModelSerial
 class SupermarketCategoryRelationSerializer(WritableNestedModelSerializer):
     category = SupermarketCategorySerializer()
 
+    def update(self, instance, validated_data):
+        # a reorder sends the category along: it is looked up by id, its fields are not written from this request
+        sent = validated_data.pop('category', None)
+        category_id = (self.initial_data.get('category') or {}).get('id') if sent is not None else None
+        if category_id is not None and category_id != instance.category_id:
+            category = SupermarketCategory.objects.filter(id=category_id, space=self.context['request'].space).first()
+            if category is None:
+                raise serializers.ValidationError({'category': [_('Invalid pk "{pk}" - object does not exist.').format(pk=category_id)]})
+            validated_data['category'] = category
+        return super().update(instance, validated_data)
+
     class Meta:
         model = SupermarketCategoryRelation
         fields = ('id', 'category', 'supermarket', 'order')
