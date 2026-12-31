@@ -43,8 +43,8 @@ def _finalize_ordering(orderby):
         # expressions cant come from user input so add them
         if not isinstance(key, str):
             result.append(key)
-        # check user input to be in allowed keys to prevent sql injection
-        elif key.lower() in ALLOWED_KEYS:
+        # check user input to be in allowed keys to prevent sql injection (the key is used as the allow-list matched it: in lowercase)
+        elif (key := key.lower()) in ALLOWED_KEYS:
             if key == 'name':
                 result.append(Lower('name').asc())
             elif key == '-name':
@@ -467,6 +467,8 @@ class RecipeSearch:
         # User-specified sort order
         if params.sort_order:
             user_order = params.sort_order if isinstance(params.sort_order, list) else [params.sort_order]
+            if not params.num_recent and any(s.lstrip('-').lower() == 'recent' for s in user_order if isinstance(s, str)):
+                raise ValueError('Sorting by recent needs num_recent')
             # score only works with postgres fulltext/trigram search
             has_scoring = _is_postgres() and params.query
             order += [s for s in user_order if s not in ('score', '-score') or has_scoring]
