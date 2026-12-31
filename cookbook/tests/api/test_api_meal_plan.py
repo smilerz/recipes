@@ -1391,3 +1391,25 @@ def test_the_calendar_feed_of_a_housemate_does_not_name_a_private_recipe(u1_s1, 
 
     assert 'secret dish' in owners
     assert 'secret dish' not in theirs
+
+
+def test_auto_plan_shared_entry_without_an_id_is_a_400(u1_s1, meal_type, recipe_1_s1):
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.post(reverse(AUTO_PLAN_URL), _auto_plan_payload(meal_type, shared=[{'username': 'x'}]), content_type='application/json')
+
+    assert r.status_code == 400
+
+
+def test_auto_plan_end_before_start_is_a_400_not_an_empty_200(u1_s1, meal_type, recipe_1_s1):
+    now = timezone.now()
+
+    r = u1_s1.post(
+        reverse(AUTO_PLAN_URL),
+        _auto_plan_payload(meal_type, start_date=now.isoformat(), end_date=(now - timedelta(days=3)).isoformat()),
+        content_type='application/json',
+    )
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert MealPlan.objects.count() == 0
