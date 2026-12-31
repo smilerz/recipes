@@ -411,6 +411,62 @@ describe('RecipeShoppingPreview', () => {
         })
     })
 
+    describe('a recipe saved with 0 servings', () => {
+        it('shows and adds finite amounts, counting it as 1 serving', async () => {
+            apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({id: 1, servings: 0, steps: [makeStep({ingredients: [makeIngredient({amount: 2, food: makeFood({name: 'Flour'})})]})]}))
+            apiMock.apiRecipeRelatedList.mockResolvedValue([])
+            apiMock.apiShoppingListRecipeCreate.mockResolvedValue({id: 99})
+            ;(apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mockResolvedValue({})
+            const wrapper = mountPreview()
+            await flushPromises()
+
+            expect(document.body.querySelector('[data-test="shopping-row"] td:nth-child(2)')!.textContent!.trim()).toBe('2')
+            await (wrapper.vm as any).createShoppingListRecipe()
+            expect((apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mock.calls[0][0].shoppingListEntryBulkCreate.entries.map((e: any) => e.amount)).toEqual([2])
+        })
+    })
+
+    describe('related recipes that answer out of order', () => {
+        const sub = (id: number, name: string) => makeRecipe({id, name, servings: 1, steps: [makeStep({id: id * 10, ingredients: [makeIngredient({id: id * 100, food: makeFood({id: id * 100, name: name + ' food'})})]})]})
+
+        /** the related recipes answer only when the test says, the dish at once */
+        async function mountWithPending() {
+            const answers: Record<number, {resolve: (r: any) => void, reject: (e: any) => void}> = {}
+            const dish = makeRecipe({id: 1, name: 'Dish', servings: 1, steps: [2, 3, 4].map(id => makeStep({id: id + 50, stepRecipe: id, ingredients: []}))})
+            apiMock.apiRecipeRetrieve.mockImplementation(({id}: any) => id === 1 ? Promise.resolve(dish)
+                : new Promise((resolve, reject) => answers[id] = {resolve, reject}))
+            apiMock.apiRecipeRelatedList.mockResolvedValue([{id: 2}, {id: 3}, {id: 4}])
+            const wrapper = mountPreview(undefined, {existingEntries: []})
+            await flushPromises()
+            return {wrapper, answers}
+        }
+
+        const panelTitles = () => [...document.body.querySelectorAll('.v-expansion-panel-title')].map(e => e.textContent!.trim())
+
+        it('lists the panels in the order the server relates them', async () => {
+            const {answers} = await mountWithPending()
+
+            answers[4].resolve(sub(4, 'Cherry'))
+            answers[3].resolve(sub(3, 'Bitters'))
+            await flushPromises()
+            answers[2].resolve(sub(2, 'Apple'))
+            await flushPromises()
+
+            expect(panelTitles()).toEqual(['Dish', 'Apple', 'Bitters', 'Cherry'])
+        })
+
+        it('leaves out one that fails to load and keeps the order of the others', async () => {
+            const {answers} = await mountWithPending()
+
+            answers[4].resolve(sub(4, 'Cherry'))
+            answers[3].reject(new Error('gone'))
+            answers[2].resolve(sub(2, 'Apple'))
+            await flushPromises()
+
+            expect(panelTitles()).toEqual(['Dish', 'Apple', 'Cherry'])
+        })
+    })
+
     describe('quiet', () => {
         it.each([[false, 1], [true, 0]])('with quiet %s says it added %i time(s)', async (quiet, times) => {
             apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({id: 1, servings: 4, steps: [makeStep({ingredients: [makeIngredient()]})]}))

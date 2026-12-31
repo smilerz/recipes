@@ -649,3 +649,11 @@ describe('RecipeCard without a picture', () => {
         w.unmount()
     })
 })
+
+describe('RecipeCard last cooked just short of a year', () => {
+    it.each([360, 364])('counts %i days ago as 11 months, never as 0 years', (days) => {
+        const lastCooked = new Date(Date.now() - days * 86400000 - 3600000)
+        const w = mountRecipeCard({ recipe: makeRecipeOverview({ lastCooked }) }, { card_showLastCooked: true, card_showAuthor: false })
+        expect(w.get('.recipe-card-last-cooked').text()).toBe('11 months ago')
+    })
+})
