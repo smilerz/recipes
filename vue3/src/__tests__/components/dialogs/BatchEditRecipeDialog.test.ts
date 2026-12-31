@@ -8,11 +8,12 @@ import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
 
 const {addErrorMock} = vi.hoisted(() => ({addErrorMock: vi.fn()}))
-vi.mock('@/stores/MessageStore', async (imp) => ({...(await imp<any>()), useMessageStore: () => ({addError: addErrorMock})}))
+vi.mock('@/stores/MessageStore', async (imp) => ({...(await imp<any>()), useMessageStore: () => ({addError: addErrorMock, addPreparedMessage: vi.fn()})}))
 
 import BatchEditRecipeDialog from '@/components/dialogs/BatchEditRecipeDialog.vue'
 import {defineComponent, h} from 'vue'
-import {VSelect, VTextField} from 'vuetify/components'
+import {VCheckbox, VNumberInput, VSelect, VTextField} from 'vuetify/components'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 const RECIPE_1 = {id: 1, name: 'Soup'}
 const BOOK = {id: 9, name: 'Weeknight Dinners'}
@@ -63,7 +64,7 @@ async function openDialog() {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
     const wrapper = mount(BatchEditRecipeDialog, {
         props: {items: [RECIPE_1] as any, modelValue: false},
-        global: {plugins: [i18n], stubs: {VDialog: OpenDialog, ModelSelect: {template: '<div class="model-select-stub" />'}}},
+        global: {plugins: [i18n], stubs: {VDialog: OpenDialog, ModelSelect: {name: 'ModelSelectStub', emits: ['update:modelValue'], template: '<div class="model-select-stub" />'}}},
     })
     await wrapper.setProps({modelValue: true})
     await flushPromises()
@@ -79,6 +80,12 @@ async function openDialog() {
     }
     return {wrapper, type, tick, ticked, select, submit}
 }
+
+// the model selects in the order the dialog shows them; the fourth is the book to add to
+const PICKERS = ['keywordsAdd', 'keywordsRemove', 'keywordsSet', 'bookAdd', 'sharedAdd', 'sharedRemove', 'sharedSet']
+const NUMBERS = ['workingTime', 'waitingTime', 'servings']
+// the checkbox of the servings text has no label of its own
+const BOXES = ['keywordsRemoveAll', 'sharedRemoveAll', 'clearDescription']
 
 describe('BatchEditRecipeDialog, servings text and yes/no options', () => {
     beforeEach(() => {
@@ -133,5 +140,62 @@ describe('BatchEditRecipeDialog, servings text and yes/no options', () => {
         const sent = await submit()
 
         expect([sent._private, sent.showIngredientOverview]).toEqual([false, true])
+    })
+})
+
+describe('BatchEditRecipeDialog, each field, failure and reopening', () => {
+    beforeEach(() => {
+        resetApiMock()
+        addErrorMock.mockClear()
+        apiMock.apiRecipeBatchUpdateUpdate.mockResolvedValue({})
+    })
+
+    it('sends what each picker and number was set to under its own name', async () => {
+        const {wrapper, submit} = await openDialog()
+        const pickers = wrapper.findAllComponents({name: 'ModelSelectStub'})
+        expect(pickers).toHaveLength(PICKERS.length)
+        pickers.forEach((picker, i) => picker.vm.$emit('update:modelValue', PICKERS[i] === 'bookAdd' ? {id: 100 + i} : 100 + i))
+        const numbers = wrapper.findAllComponents(VNumberInput)
+        expect(numbers).toHaveLength(NUMBERS.length)
+        numbers.forEach((number, i) => number.vm.$emit('update:modelValue', 200 + i))
+
+        const sent = await submit()
+
+        expect(Object.fromEntries([...PICKERS, ...NUMBERS].map(name => [name, sent[name]]))).toEqual({
+            ...Object.fromEntries(PICKERS.map((name, i) => [name, 100 + i])),
+            ...Object.fromEntries(NUMBERS.map((name, i) => [name, 200 + i])),
+        })
+    })
+
+    it.each(BOXES.map((field, i) => [field, i]))('sends %s for its own checkbox alone', async (field, index) => {
+        const {wrapper, submit} = await openDialog()
+        const boxes = wrapper.findAllComponents(VCheckbox).filter(b => b.props('label'))
+        expect(boxes).toHaveLength(BOXES.length)
+
+        await boxes[index as number]!.find('input').setValue(true)
+        const sent = await submit()
+
+        expect(BOXES.filter(name => sent[name] === true)).toEqual([field])
+    })
+
+    it('stays open and reports an update that failed', async () => {
+        const failure = new Error('nope')
+        apiMock.apiRecipeBatchUpdateUpdate.mockRejectedValue(failure)
+        const {wrapper, submit} = await openDialog()
+
+        await submit()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.UPDATE_ERROR, failure]])
+        expect(wrapper.emitted('change')).toBeUndefined()
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    })
+
+    it('sends the recipes selected now when it is opened again on another selection', async () => {
+        const {wrapper, submit} = await openDialog()
+        await wrapper.setProps({modelValue: false})
+        await wrapper.setProps({items: [{id: 8}, {id: 9}] as any})
+        await wrapper.setProps({modelValue: true})
+
+        expect((await submit()).recipes).toEqual([8, 9])
     })
 })

@@ -356,3 +356,33 @@ describe('ModelEditorBase delete of a meal plan', () => {
         expect(open.mock.calls[0][0].message.includes('ShoppingItemsDeletedToo')).toBe(said)
     })
 })
+
+describe('ModelEditorBase Ctrl+S', () => {
+    const press = (init: KeyboardEventInit) => {
+        const event = new KeyboardEvent('keydown', {cancelable: true, ...init})
+        window.dispatchEvent(event)
+        return event
+    }
+
+    it('saves once, in place of the browser saving the page, and no longer once the editor is gone', async () => {
+        const w = await mountBase()
+
+        const event = press({code: 'KeyS', ctrlKey: true})
+
+        expect(w.emitted('save')).toHaveLength(1)
+        expect(event.defaultPrevented).toBe(true)
+
+        w.unmount()
+        expect(press({code: 'KeyS', ctrlKey: true}).defaultPrevented).toBe(false)
+    })
+
+    it.each([['S alone', {code: 'KeyS'}], ['another key with Ctrl', {code: 'KeyA', ctrlKey: true}]])('leaves %s alone', async (_name, init) => {
+        const w = await mountBase()
+
+        const event = press(init)
+
+        expect(w.emitted('save')).toBeUndefined()
+        expect(event.defaultPrevented).toBe(false)
+        w.unmount()
+    })
+})

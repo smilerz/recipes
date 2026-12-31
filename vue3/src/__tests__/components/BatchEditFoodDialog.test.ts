@@ -56,6 +56,19 @@ describe('BatchEditFoodDialog', () => {
 
         expect(apiMock.apiFoodBatchUpdateUpdate).toHaveBeenCalledWith(expect.objectContaining({foodBatchUpdate: expect.objectContaining({foods: [3, 5]})}))
         expect(w.emitted('change')).toHaveLength(1)
+        expect(w.emitted('update:modelValue')).toEqual([[false]])
+    })
+
+    it('sends the foods selected now when it is opened again on another selection', async () => {
+        const w = await openedWith([{id: 3}])
+        apiMock.apiFoodBatchUpdateUpdate.mockResolvedValue({})
+        await w.setProps({modelValue: false})
+        await w.setProps({items: [{id: 8}, {id: 9}] as any})
+        await w.setProps({modelValue: true})
+
+        await pressUpdate(w)
+
+        expect(apiMock.apiFoodBatchUpdateUpdate.mock.calls[0]![0].foodBatchUpdate.foods).toEqual([8, 9])
     })
 
     async function openedWith(items: any[]) {

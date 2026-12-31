@@ -303,6 +303,24 @@ describe('DialogShell', () => {
             w.unmount()
         })
 
+        it('stays open when the discard is declined, and asks again the next time', async () => {
+            const w = mountShell({dirty: true}, {}, actions)
+            const question = () => w.findComponent({name: 'ActionConfirmDialog'})
+            const cancel = () => w.get('.chrome-bar--bottom .dialog-dismiss').trigger('click')
+
+            await cancel()
+            await flushPromises()
+            await question().get('.dialog-dismiss').trigger('click')
+            await flushPromises()
+            expect(closeCalls(w)).toHaveLength(0)
+
+            await cancel()
+            await flushPromises()
+            ;(question().vm as any).confirm()
+            await flushPromises()
+            expect(closeCalls(w)).toHaveLength(1)
+        })
+
         it('closes once the discard is confirmed', async () => {
             const w = mountShell({dirty: true}, {}, actions)
             await w.get('.chrome-bar--bottom .dialog-dismiss').trigger('click')

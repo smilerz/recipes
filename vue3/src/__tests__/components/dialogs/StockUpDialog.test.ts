@@ -16,6 +16,7 @@ import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeUserPreference} from '@/__tests__/factories'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {useShoppingStore} from '@/stores/ShoppingStore'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
 vi.mock('@vueuse/core', async (imp) => ({...(await imp<any>()), useStorage: (_key: string, defaultValue: any) => ({value: defaultValue})}))
@@ -276,6 +277,15 @@ describe('StockUpDialog lookback period', () => {
         const wrapper = await openDialog([])
 
         expect(wrapper.findComponent({name: 'LookbackPeriodSelect'}).exists()).toBe(true)
+        const state = wrapper.findComponent({name: 'StateBlock'})
+        expect([state.props('state'), state.props('message')]).toEqual(['empty', 'NoRecentPurchases'])
+
+        // and it is a way out of the empty list: another period brings its purchases
+        apiMock.apiShoppingListEntryList.mockResolvedValue({count: 1, results: [MILK]})
+        await choosePeriod(wrapper, 90)
+
+        expect(wrapper.findComponent({name: 'StateBlock'}).exists()).toBe(false)
+        expect((wrapper.vm as any).rows.map((r: any) => r.food.name)).toEqual(['Milk'])
     })
 
     it('SU-10: says how many older entries are not shown when the period holds more than one page', async () => {
@@ -303,7 +313,7 @@ describe('StockUpDialog lookback period', () => {
         expect((wrapper.vm as any).rows[0].checked).toBe(false)
     })
 
-    it('SU-13: reloads over the new period and discards the edits when the question is confirmed', async () => {
+    it('SU-14: reloads over the new period and discards the edits when the question is confirmed', async () => {
         const wrapper = await openDialog()
         ;(wrapper.vm as any).rows[0].checked = false
         confirmMock.mockResolvedValue(true)
@@ -335,5 +345,139 @@ describe('StockUpDialog reads every inventory location', () => {
         await flushPromises()
 
         expect((wrapper.vm as any).locations).toHaveLength(250)
+    })
+})
+
+describe('StockUpDialog choosing and saving rows', () => {
+    const entries = [
+        {food: {id: 1, name: 'Basil', shelfLifeDays: 7}, amount: 1, unit: null, checked: true},
+        {food: {id: 2, name: 'Milk'}, amount: 2, unit: L, checked: true},
+    ]
+    const button = (text: string) => [...document.querySelectorAll('button')].find(b => b.textContent!.trim() === text)!
+    const sentFoods = () => apiMock.apiInventoryEntryStockUpCreate.mock.calls[0][0].stockUp.items.map((i: any) => i.food)
+
+    beforeEach(() => {
+        resetApiMock()
+        apiMock.apiInventoryLocationList.mockResolvedValue({results: []})
+        apiMock.apiShoppingListEntryList.mockResolvedValue({count: 2, results: entries})
+        apiMock.apiInventoryEntryStockUpCreate.mockResolvedValue({created: 2})
+        addMessageMock.mockClear()
+        addErrorMock.mockClear()
+        confirmMock.mockReset()
+        document.body.innerHTML = ''
+    })
+
+    async function openDialog() {
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+        return wrapper
+    }
+
+    async function chooseFromSelectMenu(item: string) {
+        button('Select').click()
+        await flushPromises()
+        ;[...document.querySelectorAll('.v-overlay__content .v-list-item')].find(i => i.textContent!.trim() === item)!.dispatchEvent(new MouseEvent('click', {bubbles: true}))
+        await flushPromises()
+    }
+
+    it('SU-15: a row that was unticked is neither counted nor sent', async () => {
+        const wrapper = await openDialog()
+        await wrapper.findAllComponents({name: 'VCheckbox'})[0]!.find('input').setValue(false)
+
+        button('StockUp (1)').click()
+        await flushPromises()
+
+        expect(sentFoods()).toEqual([2])
+        expect(addMessageMock.mock.calls[0]![1]).toBe('StockedN')
+        wrapper.unmount()
+    })
+
+    it('SU-16: Select none unticks every row and leaves nothing to stock up; Select all ticks them again', async () => {
+        const wrapper = await openDialog()
+        const ticks = () => (wrapper.vm as any).rows.map((r: any) => r.checked)
+
+        await chooseFromSelectMenu('SelectNone')
+
+        expect(ticks()).toEqual([false, false])
+        expect(button('StockUp (0)').disabled).toBe(true)
+
+        await chooseFromSelectMenu('SelectAll')
+
+        expect(ticks()).toEqual([true, true])
+        expect(button('StockUp (2)').disabled).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('SU-17: closes and says what was stocked once it is saved', async () => {
+        const wrapper = await openDialog()
+        const shell = () => wrapper.findComponent({name: 'DialogShell'}).props('modelValue')
+        expect(shell()).toBe(true)
+
+        button('StockUp (2)').click()
+        await flushPromises()
+
+        expect(shell()).toBe(false)
+        expect(wrapper.emitted('stocked')).toHaveLength(1)
+        expect(addMessageMock.mock.calls).toEqual([['success', 'StockedN', 3000]])
+        wrapper.unmount()
+    })
+
+    it('SU-18: a save that fails is reported; the dialog stays open and nothing counts as stocked', async () => {
+        const failure = new Error('down')
+        apiMock.apiInventoryEntryStockUpCreate.mockRejectedValue(failure)
+        const wrapper = await openDialog()
+        const notes = useShoppingStore().undoStack.length
+
+        button('StockUp (2)').click()
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.CREATE_ERROR, failure]])
+        expect(wrapper.findComponent({name: 'DialogShell'}).props('modelValue')).toBe(true)
+        expect(wrapper.emitted('stocked')).toBeUndefined()
+        expect(addMessageMock).not.toHaveBeenCalled()
+        expect(useShoppingStore().undoStack).toHaveLength(notes)
+        expect(button('StockUp (2)').classList).not.toContain('v-btn--loading')
+        wrapper.unmount()
+    })
+
+    it('SU-19: locations that cannot be read do not stop the rows loading; their rows have no location', async () => {
+        apiMock.apiInventoryLocationList.mockRejectedValue(new Error('down'))
+        const wrapper = await openDialog()
+
+        expect((wrapper.vm as any).rows.map((r: any) => [r.food.name, r.location])).toEqual([['Basil', null], ['Milk', null]])
+        expect(addErrorMock).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    it('SU-20: a failed load of the purchases is reported and stops loading', async () => {
+        const failure = new Error('down')
+        apiMock.apiShoppingListEntryList.mockRejectedValue(failure)
+        const wrapper = await openDialog()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+        expect(wrapper.findAllComponents({name: 'StateBlock'}).map(s => s.props('state'))).not.toContain('loading')
+        wrapper.unmount()
+    })
+
+    it('SU-21: an expiry date the user typed stays when the row moves into a freezer and back', async () => {
+        const wrapper = await openDialog()
+        const row = (wrapper.vm as any).rows[0]
+        const seeded = row.expires
+        const date = [...document.querySelectorAll('input[type="date"]')][0] as HTMLInputElement
+        date.value = '2031-05-04'
+        date.dispatchEvent(new Event('input'))
+        await flushPromises()
+        expect(seeded).not.toBe('2031-05-04')
+
+        const location = wrapper.findAllComponents('.model-select-stub').find((c: any) => c.props('model') === 'InventoryLocation')! as any
+        location.vm.$emit('update:modelValue', {id: 9, name: 'Chest freezer', isFreezer: true})
+        await flushPromises()
+        expect(row.expires).toBe('2031-05-04')
+
+        location.vm.$emit('update:modelValue', {id: 3, name: 'Pantry', isFreezer: false})
+        await flushPromises()
+        expect(row.expires).toBe('2031-05-04')
+        wrapper.unmount()
     })
 })
