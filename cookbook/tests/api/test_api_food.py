@@ -2269,3 +2269,36 @@ def test_merge_through_the_api_gives_the_substitutes_of_the_source_to_the_target
     with scopes_disabled():
         assert list(Food.objects.get(id=target.id).substitute.values_list('id', flat=True)) == [substitute.id]
         assert Food.objects.get(id=substitute.id).substitute.filter(id=target.id).exists()
+
+
+def test_patching_a_food_with_a_property_id_of_another_food_does_not_change_that_property(u1_s1, space_1):
+    with scopes_disabled():
+        property_type = PropertyType.objects.create(name='shared type', space=space_1)
+        mine = FoodFactory(space=space_1)
+        theirs = FoodFactory(space=space_1)
+        other_property = Property.objects.create(property_type=property_type, property_amount=5, space=space_1)
+        theirs.properties.add(other_property)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[mine.id]), {'properties': [{'id': other_property.id, 'property_type': {'id': property_type.id, 'name': property_type.name}, 'property_amount': 99}]},
+                    content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert Property.objects.get(id=other_property.id).property_amount == 5
+        assert list(theirs.properties.values_list('id', flat=True)) == [other_property.id]
+        assert mine.properties.count() == 0
+
+
+def test_patching_a_food_with_the_id_of_its_own_property_updates_it(u1_s1, space_1):
+    with scopes_disabled():
+        property_type = PropertyType.objects.create(name='own type', space=space_1)
+        food = FoodFactory(space=space_1)
+        own = Property.objects.create(property_type=property_type, property_amount=5, space=space_1)
+        food.properties.add(own)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[food.id]), {'properties': [{'id': own.id, 'property_type': {'id': property_type.id, 'name': property_type.name}, 'property_amount': 8}]},
+                    content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert Property.objects.get(id=own.id).property_amount == 8
