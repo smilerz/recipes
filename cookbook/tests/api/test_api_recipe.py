@@ -1511,3 +1511,21 @@ def test_the_delete_lists_of_a_private_recipe_are_empty_for_another_member(actio
     if action == 'cascading':
         assert mine['count'] > 0  # the owner is shown the steps and ingredients, so the other member's empty answer is the privacy rule
     assert theirs['count'] == 0
+
+
+def test_a_recipe_sent_back_with_the_properties_of_its_ingredient_foods_is_saved(u1_s1, space_1):
+    """the foods of the ingredients come back with their properties, so a client that sends the recipe back carries them"""
+    from cookbook.models import Property, PropertyType
+
+    with scopes_disabled():
+        unit = Unit.objects.create(name='gram', base_unit='g', space=space_1)
+        prop_type = PropertyType.objects.create(name='Calories', unit='kcal', space=space_1)
+        food = Food.objects.create(name='Food with a property', space=space_1, properties_food_amount=100, properties_food_unit=unit)
+        food_property = Property.objects.create(property_type=prop_type, property_amount=50, space=space_1)
+        food.properties.add(food_property)
+    sent = {'id': food.id, 'name': food.name, 'properties': [{'id': food_property.id, 'property_type': {'id': prop_type.id, 'name': prop_type.name}, 'property_amount': 50}]}
+
+    r = u1_s1.post(reverse(LIST_URL), {'name': 'sent back', 'steps': [{'instruction': 'Mix', 'ingredients': [{'food': sent, 'unit': {'name': 'gram'}, 'amount': 100}]}]},
+                   content_type='application/json')
+
+    assert r.status_code == 201
