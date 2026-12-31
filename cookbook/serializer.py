@@ -1182,7 +1182,7 @@ class FoodSerializer(BatchPreparedMixin, UniqueFieldsMixin, WritableNestedModelS
     def validate_substitute(self, value):
         """A substitute is a food that already exists in the space; nothing here creates one (it would have no space)."""
         request = self.context.get('request')
-        sent = (self.initial_data.get('substitute') or []) if request is not None else []
+        sent = (self.initial_data.get('substitute') or []) if request is not None and hasattr(self, 'initial_data') else []  # a nested food has no initial_data
         ids = {item.get('id') if isinstance(item, dict) else item for item in sent} - {None}
         if ids and Food.objects.filter(id__in=ids, space=request.space).count() != len(ids):
             raise ValidationError(_('A substitute has to be an existing food of your space.'))
