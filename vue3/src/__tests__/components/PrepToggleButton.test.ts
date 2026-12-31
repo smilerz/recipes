@@ -50,6 +50,10 @@ describe('PrepToggleButton', () => {
         expect(button.props('color')).toBe('success')
         expect(button.props('variant')).toBe('tonal')
         expect(button.props('prependIcon')).toBe('fa-solid fa-utensils')
+        // what is drawn, not only what was passed
+        expect(button.classes()).toContain('text-success')
+        expect(button.classes()).toContain('v-btn--variant-tonal')
+        expect(button.find('.v-btn__prepend .fa-utensils').exists()).toBe(true)
     })
 
     it('turns to the cancel colour, with the shopping cart for a food, once on', () => {
@@ -57,10 +61,18 @@ describe('PrepToggleButton', () => {
 
         expect(button.props('color')).toBe('warning')
         expect(button.props('prependIcon')).toBe('$shopping')
+        expect(button.classes()).toContain('text-warning')
+        expect(button.classes()).not.toContain('text-success')
+        expect(button.find('.v-btn__prepend .fa-utensils').exists()).toBe(false)
     })
 
     it('uses a cross for a recipe a step embeds, once on, since it goes back to nothing', () => {
-        expect(mountButton({modelValue: true, kind: 'embedded'}).findComponent({name: 'VBtn'}).props('prependIcon')).toBe('$close')
+        const button = mountButton({modelValue: true, kind: 'embedded'}).findComponent({name: 'VBtn'})
+
+        expect(button.props('prependIcon')).toBe('$close')
+        const drawn = (b: typeof button) => b.get('.v-btn__prepend .v-icon').html()
+        expect(drawn(button)).not.toBe(drawn(mountButton({modelValue: true, kind: 'food'}).findComponent({name: 'VBtn'})))
+        expect(button.classes()).toContain('text-warning')
     })
 
     it('turns the answer over when pressed', async () => {

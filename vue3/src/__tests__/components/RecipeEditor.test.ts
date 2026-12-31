@@ -45,6 +45,7 @@ vi.mock('@vueuse/core', async (importOriginal) => {
 import RecipeEditor from '@/components/model_editors/RecipeEditor.vue'
 import ModelEditorBase from '@/components/model_editors/ModelEditorBase.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
+import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 
 // the app's confirmation dialog, which answers with what the test sets
 const confirmOpen = vi.fn()
@@ -184,6 +185,7 @@ describe('RecipeEditor - listeners on ModelEditorBase', () => {
 
         expect(passed.length).toBeGreaterThan(0)
         expect(passed.filter(l => !declared.includes(l))).toEqual([])
+        expect(passed).toEqual(expect.arrayContaining(['onSave', 'onDelete', 'onClose']))
 
         w.unmount()
     })
@@ -267,6 +269,10 @@ describe('RecipeEditor - delete the external file', () => {
 
         expect(confirmOpen).toHaveBeenCalledWith(expect.objectContaining({entries: [{text: '/data/scan.pdf', subtext: 'ExternalRecipe'}], confirmColor: 'error'}))
         expect((apiMock as any).apiRecipeDeleteExternalPartialUpdate).toHaveBeenCalled()
+        expect((apiMock as any).apiRecipeDeleteExternalPartialUpdate).toHaveBeenCalledWith(expect.objectContaining({id: 5}))
+        // the answer replaces the recipe being edited, so the file and its button are gone
+        expect((w.vm as any).editingObj.filePath).toBe('')
+        expect(deleteButton(w)).toBeUndefined()
         w.unmount()
     })
 
@@ -351,6 +357,26 @@ describe('RecipeEditor wiring to ModelEditorBase', () => {
         expect(w.emitted('close')).toHaveLength(1)
         expect(w.emitted('delete')).toBeUndefined()
         expect((apiMock as any).apiRecipeUpdate).not.toHaveBeenCalled()
+        w.unmount()
+    })
+})
+
+
+describe('RecipeEditor - a space at its recipe limit', () => {
+    beforeEach(() => {
+        resetApiMock()
+    })
+
+    it.each([
+        ['below the limit', 4, 5, true],
+        ['at the limit', 5, 5, false],
+        ['with no limit', 500, 0, true],
+    ])('offers the fields of a new recipe or not: %s', async (_case, recipeCount, maxRecipes, offered) => {
+        const w = mountEditor(null)
+        useUserPreferenceStore().activeSpace = {recipeCount, maxRecipes} as any
+        await flushPromises()
+
+        expect(w.findAll('label.v-label').some(l => l.text() === 'Name')).toBe(offered)
         w.unmount()
     })
 })

@@ -30,6 +30,8 @@ describe('ScalableNumberInput', () => {
         expect(w.find('[data-testid="decrement"]').exists()).toBe(true)
         expect(halve(w).attributes('aria-label')).toBe('Halve')
         expect(double(w).attributes('aria-label')).toBe('Double')
+        expect(w.find('.v-input__prepend [data-test="scale-halve"]').exists()).toBe(true)
+        expect(w.find('.v-input__append [data-test="scale-double"]').exists()).toBe(true)
     })
 
     it('says on hover what ÷ and × do', () => {
@@ -65,6 +67,26 @@ describe('ScalableNumberInput', () => {
         await double(w).trigger('click')
 
         expect(w.emitted('update:modelValue')).toEqual([[0.67]])
+    })
+
+    it('rounds to the precision it is given', async () => {
+        const w = mountInput({modelValue: 1.2345, precision: 3})
+
+        await double(w).trigger('click')
+
+        expect(w.emitted('update:modelValue')).toEqual([[2.469]])
+    })
+
+    it('brings a typed number below the minimum it is given up to it', async () => {
+        const w = mountInput({modelValue: 5, min: 3})
+        const input = w.find('input')
+
+        await input.trigger('focus')
+        await input.setValue('1')
+        await input.trigger('blur')
+        await flushPromises()
+
+        expect(w.emitted('update:modelValue')?.at(-1)).toEqual([3])
     })
 
     it('has no ÷ and × when they are turned off', () => {

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, type PiniaPlugin } from 'pinia'
+import { reactive } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
@@ -83,11 +84,11 @@ describe('RecipeView', () => {
                     RecipeActivity: { template: '<div class="stub-recipe-activity"/>' },
                     RecipeContextMenu: { template: '<div class="stub-context-menu"/>' },
                     KeywordsBar: { template: '<div class="stub-keywords"/>' },
-                    KeywordsComponent: { template: '<div class="stub-keywords"/>' },
+                    KeywordsComponent: { props: ['keywords'], template: '<div class="stub-keywords">{{ (keywords ?? []).map(k => k.name).join() }}</div>' },
                     RecipeImage: { template: '<div class="stub-recipe-image"/>' },
                     ExternalRecipeViewer: { template: '<div class="stub-external-viewer"/>' },
                     // (has the ingredient column where the real one has: when the step has ingredients and shows them)
-                    StepView: { props: ['ingredientFactor', 'modelValue'], emits: ['scale'], template: '<div class="stub-step-view" :data-factor="ingredientFactor"><div v-if="modelValue?.ingredients?.length && modelValue?.showIngredientsTable" class="step-ingredients"><div v-for="i in modelValue.ingredients" :key="i.id" data-test="ingredient-item"/></div></div>' },
+                    StepView: { props: ['ingredientFactor', 'modelValue'], emits: ['scale'], template: '<div class="stub-step-view" :data-factor="ingredientFactor" :data-step="modelValue?.id"><div v-if="modelValue?.ingredients?.length && modelValue?.showIngredientsTable" class="step-ingredients"><div v-for="i in modelValue.ingredients" :key="i.id" data-test="ingredient-item"/></div></div>' },
                     PropertyView: { template: '<div class="stub-property-view"/>' },
                     PrivateRecipeBadge: { template: '<div class="stub-private-badge"/>' },
                     ModelSelect: { template: '<div class="stub-model-select"/>' },
@@ -118,6 +119,8 @@ describe('RecipeView', () => {
         const wrapper = mountRecipeView()
         await flushPromises()
         expect(wrapper.text()).toContain('Test Recipe')
+        setTestDisplay({ mobileBreakpoint: 0 })
+        expect(mountRecipeView().get('h1').text()).toBe('Test Recipe')
     })
 
     it('displays recipe description when present', async () => {
@@ -125,6 +128,8 @@ describe('RecipeView', () => {
         const wrapper = mountRecipeView(recipe)
         await flushPromises()
         expect(wrapper.text()).toContain('Delicious homemade cookies')
+        setTestDisplay({ mobileBreakpoint: 0 })
+        expect(mountRecipeView(recipe).get('p > i').text()).toBe('Delicious homemade cookies')
     })
 
     it('displays working and waiting time', async () => {
@@ -133,6 +138,14 @@ describe('RecipeView', () => {
         await flushPromises()
         expect(wrapper.text()).toContain('30')
         expect(wrapper.text()).toContain('60')
+        // each time sits in the column of its own icon
+        setTestDisplay({ mobileBreakpoint: 0 })
+        const desktop = mountRecipeView(recipe)
+        const column = (icon: string) => desktop.findAll('.v-col').find(c => c.find(icon).exists() && !c.find('.v-col').exists())!.text()
+        expect(column('.fa-cogs')).toContain('30')
+        expect(column('.fa-cogs')).not.toContain('60')
+        expect(column('.fa-hourglass-half')).toContain('60')
+        expect(column('.fa-hourglass-half')).not.toContain('30')
     })
 
     it('renders step views for each step', async () => {
@@ -142,6 +155,7 @@ describe('RecipeView', () => {
         const wrapper = mountRecipeView(recipe)
         await flushPromises()
         expect(wrapper.findAll('.stub-step-view').length).toBe(2)
+        expect(wrapper.findAll('.stub-step-view').map(s => s.attributes('data-step'))).toEqual(['1', '2'])
     })
 
     // D03: scaling by ingredient from a per-step view must re-scale the recipe. RecipeView handled
@@ -168,6 +182,7 @@ describe('RecipeView', () => {
         const wrapper = mountRecipeView(recipe)
         await flushPromises()
         expect(wrapper.find('.stub-keywords').exists()).toBe(true)
+        expect(wrapper.find('.stub-keywords').text()).toBe('Italian')
     })
 
     // Hero image click must open the lightbox at the PRIMARY image's actual position in
@@ -539,5 +554,75 @@ describe('recipe refresh after the photo editor closes', () => {
         await flushPromises()
 
         expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0]).toEqual(updated)
+    })
+})
+
+describe('RecipeView servings, rating and print view', () => {
+    beforeEach(() => {
+        resetApiMock()
+        setTestDisplay({ mobileBreakpoint: 0 })
+    })
+
+    const PASS = ['StepsOverview', 'RecipeActivity', 'RecipeContextMenu', 'RecipeImage', 'ExternalRecipeViewer', 'PropertyView', 'ModelSelect',
+        'RecipeScalingDialog', 'RecipePlannedChip', 'RecipeQuickActionBar', 'KeywordsBar']
+
+    function mountView(recipe: any, {servings, print = false}: {servings?: number, print?: boolean} = {}) {
+        const pinia = createPinia()
+        pinia.use(({ store }) => {
+            if (store.$id === 'user_preference_store') {
+                store.userSettings = makeUserPreference() as any
+                store.activeSpace = makeSpace() as any
+                store.isAuthenticated = true
+                store.isPrintMode = print
+            }
+        })
+        const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: { Servings: 'Portions' } }, missingWarn: false, fallbackWarn: false })
+        const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:p(.*)*', name: 'SearchPage', component: { template: '<div/>' } }] })
+        const stubs: Record<string, any> = Object.fromEntries(PASS.map(name => [name, true]))
+        stubs.StepView = { props: ['ingredientFactor'], template: '<div class="stub-step-view" :data-factor="ingredientFactor"/>' }
+        return mount(RecipeView, { props: { modelValue: recipe, servings }, global: { plugins: [pinia, i18n, router], stubs } })
+    }
+    const withStep = (over: Record<string, any> = {}) => makeRecipe({ id: 3, servings: 4, steps: [makeStep({ ingredients: [makeIngredient()] })], ...over })
+
+    it.each([
+        ['loaves', 'loaves'], ['', 'Portions'], [' None ', 'Portions'],
+    ])('names the servings from the recipe\'s servings text "%s"', async (servingsText, shown) => {
+        const w = mountView(withStep({ servingsText }))
+        await flushPromises()
+
+        const column = w.findAll('.v-col').find(c => c.find('.fa-sort-numeric-up').exists() && !c.find('.v-col').exists())!
+        expect(column.get('.text-grey').text()).toBe(shown)
+    })
+
+    it.each([
+        [4, 10, '2.5'], [0, 3, '3'],
+    ])('scales the steps by the chosen servings over the recipe\'s own (%i), never dividing by zero', async (own, chosen, factor) => {
+        const w = mountView(withStep({ servings: own }), { servings: chosen })
+        await flushPromises()
+
+        expect(w.get('.stub-step-view').attributes('data-factor')).toBe(factor)
+    })
+
+    it('reads the recipe again after a cook log is saved and shows its new rating', async () => {
+        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 3, rating: 5 }))
+        // the app hands the view a reactive recipe
+        const w = mountView(reactive(withStep({ rating: 2 })))
+        await flushPromises()
+        expect(w.findComponent({ name: 'VRating' }).props('modelValue')).toBe(2)
+
+        w.findComponent({ name: 'RecipeActivity' }).vm.$emit('cookLogSaved')
+        await flushPromises()
+
+        expect(apiMock.apiRecipeRetrieve).toHaveBeenCalledWith({ id: 3 })
+        expect(w.findComponent({ name: 'VRating' }).props('modelValue')).toBe(5)
+    })
+
+    it.each([[false, true], [true, false]])('in print view %s, shows the ingredient overview and the external file: %s', async (print, shown) => {
+        const w = mountView(withStep({ filePath: '/x.pdf', showIngredientOverview: true }), { print })
+        await flushPromises()
+
+        expect(w.findComponent({ name: 'StepsOverview' }).exists()).toBe(shown)
+        expect(w.findComponent({ name: 'ExternalRecipeViewer' }).exists()).toBe(shown)
+        expect(w.find('.stub-step-view').exists()).toBe(true)
     })
 })

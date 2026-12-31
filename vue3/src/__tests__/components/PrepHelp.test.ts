@@ -4,8 +4,8 @@ import {mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import PrepHelp from '@/components/display/PrepHelp.vue'
 
-function mountHelp() {
-    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Help: 'Help', PrepHelp: 'Prep is a recipe you make yourself.'}}, missingWarn: false, fallbackWarn: false})
+function mountHelp(help = 'Help') {
+    const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {Help: help, PrepHelp: 'Prep is a recipe you make yourself.'}}, missingWarn: false, fallbackWarn: false})
     return mount(PrepHelp, {global: {plugins: [i18n]}})
 }
 
@@ -28,7 +28,23 @@ describe('PrepHelp', () => {
         expect(wrapper.find('[data-test="prep-help-text"]').exists()).toBe(false)
     })
 
+    it('closes the note from the note\'s own close button', async () => {
+        const wrapper = mountHelp()
+        const button = wrapper.find('[data-test="prep-help"]')
+        await button.trigger('click')
+
+        await wrapper.find('[data-test="prep-help-text"] .v-alert__close button').trigger('click')
+
+        expect(wrapper.find('[data-test="prep-help-text"]').exists()).toBe(false)
+        expect(button.attributes('aria-expanded')).toBe('false')
+    })
+
     it('labels the button for a screen reader', () => {
         expect(mountHelp().find('[data-test="prep-help"]').attributes('aria-label')).toBe('Help')
+
+        const translated = mountHelp('Hilfe').find('[data-test="prep-help"]')
+        expect(translated.attributes('aria-label')).toBe('Hilfe')
+        expect(translated.attributes('title')).toBe('Hilfe')
+        expect(translated.attributes('aria-expanded')).toBe('false')
     })
 })

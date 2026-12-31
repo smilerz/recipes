@@ -4,6 +4,8 @@
  */
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 import {mount} from '@vue/test-utils'
+import {readFileSync} from 'node:fs'
+import {resolve} from 'node:path'
 import {createI18n} from 'vue-i18n'
 import ScrollFloatingBar from '@/components/common/ScrollFloatingBar.vue'
 import {setTestDisplay} from '../testDisplay'
@@ -34,6 +36,15 @@ describe('ScrollFloatingBar', () => {
         const w = mountFloating()
 
         expect(w.get('.scroll-floating-slot .fab').text()).toBe('Ingredients')
+        // nothing is drawn around it: the slot holds the button and no bar
+        expect(w.get('.scroll-floating-slot').element.children).toHaveLength(1)
+        expect(w.get('.scroll-floating-slot').element.firstElementChild).toBe(w.get('.fab').element)
+        // jsdom does not lay out, so the rule that fixes it to the bottom without taking room is what can be checked
+        const source = readFileSync(resolve(__dirname, '../../components/common/ScrollFloatingBar.vue'), 'utf8')
+        const rule = source.match(/\.scroll-floating-slot \{([^}]*)\}/)?.[1]
+        expect(rule).toContain('position: fixed;')
+        expect(rule).toContain('height: 0;')
+        expect(w.find('.chrome-bar').exists()).toBe(false)
         w.unmount()
     })
 
@@ -61,6 +72,10 @@ describe('ScrollFloatingBar', () => {
 
         expect(w.find('.chrome-bar--collapsed').exists()).toBe(false)
         expect(w.find('.fab').exists()).toBe(true)
+        // it is in no bar that could take it away, and nothing moves or hides it
+        expect(w.find('.chrome-bar').exists()).toBe(false)
+        expect(w.get('.fab').isVisible()).toBe(true)
+        expect(w.get('.scroll-floating-slot').attributes('style')).toBeUndefined()
         w.unmount()
     })
 })

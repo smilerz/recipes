@@ -12,10 +12,12 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ApiApi: class { constructor() { return apiMock } },
 }))
 
+const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
+
 // the real store needs i18n in its setup; deleting reports its outcome through it
 vi.mock('@/stores/MessageStore', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/stores/MessageStore')>()),
-    useMessageStore: () => ({ addError: vi.fn(), addPreparedMessage: vi.fn() }),
+    useMessageStore: () => ({ addError, addPreparedMessage: vi.fn() }),
 }))
 
 vi.mock('@vueuse/core', async () => {
@@ -37,6 +39,7 @@ vi.mock('@/utils/cookie', () => ({
 }))
 
 import RecipeContextMenu from '@/components/inputs/RecipeContextMenu.vue'
+import { useRecipeViewSettings } from '@/composables/useRecipeViewSettings'
 
 const useUpOpenSpy = vi.fn()
 // the app's confirmation dialog, which answers with what the test sets
@@ -104,6 +107,8 @@ function mountMenu(deviceOverrides: Record<string, any> = {}, props: Record<stri
                 EditRecipeBooksDialog: { template: '<div class="stub-add-book-dialog"/>' },
                 LogCookingDialog: { template: '<div class="stub-log-cooking-dialog"/>' },
                 ActionConfirmDialog: ConfirmStub,
+                DialogShell: { props: ['modelValue', 'title'], template: '<div class="stub-photo-dialog" v-if="modelValue"><slot/></div>' },
+                RecipeImageEditor: { name: 'RecipeImageEditor', props: ['recipeId', 'images'], template: '<div class="stub-image-editor"/>' },
                 UseUpDialog: defineComponent({
                     name: 'UseUpDialog',
                     setup(_, { expose }) {
@@ -189,12 +194,29 @@ describe('RecipeContextMenu', () => {
         })
     })
 
+    describe('exact entries', () => {
+        const labels = (w: ReturnType<typeof mountMenu>) => w.findAll('.v-list-item').map(i => i.text())
+
+        it('are only the ones the card setting names, plus Preview and Display Settings', () => {
+            expect(labels(mountMenu({ card_visibleMenuItems: ['edit', 'print'] }))).toEqual(['Edit', 'Preview', 'Print', 'Display Settings'])
+        })
+
+        it('keep Edit apart from Edit Books and Edit Photo', () => {
+            expect(labels(mountMenu({ card_visibleMenuItems: ['book', 'photo'] }))).toEqual(['Preview', 'Edit Books', 'Edit Photo', 'Display Settings'])
+        })
+    })
+
     describe('display settings entry', () => {
         it('renders Display Settings on a card route (e.g. SearchPage)', async () => {
             // Default props.context = 'card'; default route is the StartPage stub from
             // mountMenu() above, which is a card-context route, not RecipeViewPage.
             const w = mountMenu()
             expect(w.text()).toContain('Display Settings')
+
+            const {isOpen} = useRecipeViewSettings()
+            isOpen.value = false
+            await w.findAll('.v-list-item').find(i => i.text() === 'Display Settings')!.trigger('click')
+            expect(isOpen.value).toBe(true)
         })
 
         it('renders Display Settings when on RecipeViewPage', async () => {
@@ -203,6 +225,11 @@ describe('RecipeContextMenu', () => {
             await r.push({ name: 'RecipeViewPage', params: { id: '1' } })
             await w.vm.$nextTick()
             expect(w.text()).toContain('Display Settings')
+
+            const {isOpen} = useRecipeViewSettings()
+            isOpen.value = false
+            await w.findAll('.v-list-item').find(i => i.text() === 'Display Settings')!.trigger('click')
+            expect(isOpen.value).toBe(true)
         })
     })
 
@@ -328,11 +355,16 @@ describe('photo editor exposed for external trigger', () => {
     beforeEach(() => resetApiMock())
 
     it('openPhotoEditor is callable from outside the component', async () => {
-        apiMock.apiRecipeRetrieve.mockResolvedValue({id: 5, images: []})
-        const w = mountMenu({}, { context: 'view', recipe: { id: 5, name: 'Pancakes', steps: [] } })
+        apiMock.apiRecipeRetrieve.mockResolvedValue({id: 5, images: [{id: 61}]})
+        const w = mountMenu({}, { context: 'view', recipe: { id: 5, name: 'Pancakes', steps: [], images: [{id: 99}] } })
+        expect(w.find('.stub-image-editor').exists()).toBe(false)
         await (w.vm as any).openPhotoEditor()
         await w.vm.$nextTick()
         expect(apiMock.apiRecipeRetrieve).toHaveBeenCalledWith({ id: 5 })
+        // the editor opens on the images just fetched, not on those the menu was given
+        const editor = w.findComponent({ name: 'RecipeImageEditor' })
+        expect(editor.props('recipeId')).toBe(5)
+        expect(editor.props('images')).toEqual([{id: 61}])
     })
 })
 
@@ -413,6 +445,20 @@ describe('RecipeContextMenu delete', () => {
         expect(push).toHaveBeenCalledWith({ name: 'ModelDeletePage', params: { model: 'Recipe', id: 31 } })
         expect(confirmOpen).not.toHaveBeenCalled()
         expect(apiMock.apiRecipeDestroy).not.toHaveBeenCalled()
+    })
+
+    it('reports a failed delete and does not say the recipe is gone', async () => {
+        const failure = new Error('boom')
+        addError.mockClear()
+        confirmOpen.mockResolvedValueOnce(true)
+        ;(apiMock as any).apiRecipeDestroy = vi.fn().mockRejectedValue(failure)
+        const w = mountMenu({ card_visibleMenuItems: ['delete'] }, { recipe: makeRecipeOverview({ id: 31 }) })
+
+        await deleteItem(w).trigger('click')
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith('DELETE_ERROR', failure)
+        expect(w.emitted('deleted')).toBeUndefined()
     })
 
     it('keeps the recipe when the answer is no', async () => {

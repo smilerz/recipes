@@ -19,13 +19,14 @@ vi.mock('@/openapi', async (importOriginal) => ({
 // instance - fine when some other component warms the store first (as happens in the real
 // app), but this component never does, and no prior test here exercised its success/error path
 // to surface it. Mocked like other test files that hit the same gotcha (e.g. SearchPage.test.ts).
+const {addPreparedMessage} = vi.hoisted(() => ({addPreparedMessage: vi.fn()}))
 vi.mock('@/stores/MessageStore', async (importOriginal) => {
     const actual = await importOriginal<any>()
     return {
         ...actual,
         useMessageStore: () => ({
             addError: vi.fn(),
-            addPreparedMessage: vi.fn(),
+            addPreparedMessage,
             addMessage: vi.fn(),
             deleteAllMessages: vi.fn(),
             messages: [],
@@ -140,7 +141,7 @@ describe('RecipeShoppingPreview', () => {
     })
 
     it('builds dialog entries from recipe ingredients', async () => {
-        const ingredient = makeIngredient({ food: makeFood({ name: 'Flour' }), amount: 2, unit: makeUnit({ name: 'cups' }) })
+        const ingredient = makeIngredient({ food: makeFood({ name: 'Flour' }), amount: 2, unit: makeUnit({ name: 'cups', pluralName: 'cups' }) })
         const recipe = makeRecipe({
             id: 1,
             servings: 4,
@@ -153,6 +154,8 @@ describe('RecipeShoppingPreview', () => {
         await flushPromises()
 
         expect(document.body.innerHTML).toContain('Flour')
+        const row = document.body.querySelector('[data-test="shopping-row"]')!
+        expect([...row.querySelectorAll('td')].slice(1).map(td => td.textContent!.trim())).toEqual(['2', 'cups', 'Flour'])
     })
 
     // Opened for a meal plan, the preview must start from the plan's servings. It used to overwrite
@@ -351,9 +354,12 @@ describe('RecipeShoppingPreview', () => {
 
             const rows = (host.vm as any).preview.rows
             expect(rows).toHaveLength(1)
+            expect(rows[0].entry.checked).toBe(true)
             rows[0].entry.checked = !rows[0].entry.checked
             await flushPromises()
             expect((host.vm as any).preview.rows[0].entry.checked).toBe(rows[0].entry.checked)
+            expect((host.vm as any).preview.rows[0].entry.checked).toBe(false)
+            expect(document.body.querySelector<HTMLInputElement>('[data-test="shopping-row"] input[type="checkbox"]')!.checked).toBe(false)
         })
 
         it('adds only what is still ticked after a tick was written through an exposed row', async () => {
@@ -382,6 +388,42 @@ describe('RecipeShoppingPreview', () => {
 
             apiMock.apiShoppingListRecipeCreate.mockRejectedValue(new Error('boom'))
             expect(await (wrapper.vm as any).createShoppingListRecipe()).toBe(false)
+        })
+    })
+
+    describe('servings changed in the preview', () => {
+        it('rescales the amounts shown and the amounts and servings that are added', async () => {
+            apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({id: 1, servings: 4, steps: [makeStep({ingredients: [makeIngredient({amount: 2, food: makeFood({name: 'Flour'})})]})]}))
+            apiMock.apiRecipeRelatedList.mockResolvedValue([])
+            apiMock.apiShoppingListRecipeCreate.mockResolvedValue({id: 99})
+            ;(apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mockResolvedValue({})
+            const wrapper = mountPreview()
+            await flushPromises()
+
+            await wrapper.find('[data-test="scale-double"]').trigger('click')
+            await flushPromises()
+            expect(document.body.querySelector('[data-test="shopping-row"] td:nth-child(2)')!.textContent!.trim()).toBe('4')
+
+            await (wrapper.vm as any).createShoppingListRecipe()
+
+            expect(apiMock.apiShoppingListRecipeCreate.mock.calls[0][0].shoppingListRecipe.servings).toBe(8)
+            expect((apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mock.calls[0][0].shoppingListEntryBulkCreate.entries.map((e: any) => e.amount)).toEqual([4])
+        })
+    })
+
+    describe('quiet', () => {
+        it.each([[false, 1], [true, 0]])('with quiet %s says it added %i time(s)', async (quiet, times) => {
+            apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({id: 1, servings: 4, steps: [makeStep({ingredients: [makeIngredient()]})]}))
+            apiMock.apiRecipeRelatedList.mockResolvedValue([])
+            apiMock.apiShoppingListRecipeCreate.mockResolvedValue({id: 99})
+            ;(apiMock as any).apiShoppingListRecipeBulkCreateEntriesCreate.mockResolvedValue({})
+            const wrapper = mountPreview(undefined, {quiet})
+            await flushPromises()
+            addPreparedMessage.mockClear()
+
+            expect(await (wrapper.vm as any).createShoppingListRecipe()).toBe(true)
+
+            expect(addPreparedMessage).toHaveBeenCalledTimes(times)
         })
     })
 
@@ -534,6 +576,7 @@ describe('RecipeShoppingPreview', () => {
             expect(apiMock.apiRecipeRetrieve).not.toHaveBeenCalled()
             expect(apiMock.apiRecipeRelatedList).not.toHaveBeenCalled()
             expect(document.body.querySelector('[data-test="prep-button"]')).not.toBeNull()  // and it still shows the sub-recipe
+            expect([...document.body.querySelectorAll('[data-test="shopping-row"]')].map(tr => tr.textContent)).toEqual([expect.stringContaining('Bitters')])
             expect(wrapper.exists()).toBe(true)
         })
 

@@ -50,3 +50,20 @@ describe('RecipePreviewDialog', () => {
         expect(w.emitted('update:modelValue')).toEqual([[false]])
     })
 })
+
+describe('RecipePreviewDialog with its real title bar', () => {
+    it('reports closed when the close button of the title bar is pressed', async () => {
+        const w = mount(RecipePreviewDialog, {
+            props: {recipe: makeRecipeOverview({id: 42}), modelValue: true},
+            global: {
+                plugins: [createPinia(), createI18n({legacy: false, locale: 'en', messages: {en: {Preview: 'Preview'}}, missingWarn: false, fallbackWarn: false})],
+                stubs: {VDialog: {template: '<div><slot/></div>'}, BookEntryCard: true},
+            },
+        })
+        expect(w.get('.v-card-title').text()).toContain('Preview')
+
+        await w.get('.v-card-title button').trigger('click')
+
+        expect(w.emitted('update:modelValue')).toEqual([[false]])
+    })
+})

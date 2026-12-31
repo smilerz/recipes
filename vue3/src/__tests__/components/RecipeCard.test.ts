@@ -32,7 +32,7 @@ vi.mock('@/utils/cookie', () => ({
 
 import RecipeCard from '@/components/display/RecipeCard.vue'
 
-function mountRecipeCard(props: Record<string, any> = {}, deviceOverrides: Record<string, any> = {}) {
+function mountRecipeCard(props: Record<string, any> = {}, deviceOverrides: Record<string, any> = {}, extraStubs: Record<string, any> = {}) {
     const prePopulate: PiniaPlugin = ({ store }) => {
         if (store.$id === 'user_preference_store') {
             store.userSettings = makeUserPreference() as any
@@ -47,7 +47,10 @@ function mountRecipeCard(props: Record<string, any> = {}, deviceOverrides: Recor
     pinia.use(prePopulate)
     const i18n = createI18n({
         legacy: false, locale: 'en',
-        messages: { en: { by: 'by', New: 'New', OpenRecipe: 'Open recipe {name}' } },
+        messages: { en: {
+            by: 'by', New: 'New', OpenRecipe: 'Open recipe {name}', External: 'External',
+            today: 'today', yesterday: 'yesterday', days_ago: '{count} days ago', months_ago: '{count} months ago', years_ago: '{count} years ago',
+        } },
         missingWarn: false, fallbackWarn: false,
     })
     const router = createRouter({
@@ -70,6 +73,7 @@ function mountRecipeCard(props: Record<string, any> = {}, deviceOverrides: Recor
                 RecipeImage: { template: '<div class="stub-recipe-image"><slot name="overlay"/></div>' },
                 PrivateRecipeBadge: { template: '<div class="stub-private-badge"/>' },
                 KeywordsBar: { template: '<div class="stub-keywords-bar"/>' },
+                ...extraStubs,
             },
         },
     })
@@ -190,6 +194,8 @@ describe('RecipeCard open button', () => {
         expect(button.exists()).toBe(true)
         expect(button.attributes('aria-label')).toBe('Open recipe Cider Margarita')
         expect(wrapper.findComponent({ name: 'VBtn' }).props('icon')).toBe('$recipes')
+        expect(button.attributes('title')).toBe('Open recipe Cider Margarita')
+        expect(button.find('.fa-book').exists()).toBe(true)
     })
 
     it('uses the recipe icon, which is the book', () => {
@@ -204,6 +210,74 @@ describe('RecipeCard open button', () => {
 
         expect(open).toHaveBeenCalledTimes(1)
         expect(open).toHaveBeenCalledWith('/recipe/7?servings=4', '_blank')
+    })
+})
+
+describe('RecipeCard open button in the same tab', () => {
+    afterEach(() => { vi.restoreAllMocks() })
+
+    it('goes to the recipe at the planned servings without opening a window', async () => {
+        const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+        const wrapper = mountRecipeCard({ showOpenButton: true, servings: 6, recipe: makeRecipeOverview({ id: 7 }) })
+
+        await wrapper.find('[data-test="recipe-card-open"]').trigger('click')
+        await flushPromises()
+
+        expect((wrapper.vm as any).$route.fullPath).toBe('/recipe/7?servings=6')
+        expect(open).not.toHaveBeenCalled()
+    })
+
+    it('links the picture to the recipe, with the servings only when given', () => {
+        expect(mountRecipeCard({ recipe: makeRecipeOverview({ id: 7 }) }).get('a').attributes('href')).toBe('/recipe/7')
+        expect(mountRecipeCard({ recipe: makeRecipeOverview({ id: 7 }), servings: 3 }).get('a').attributes('href')).toBe('/recipe/7?servings=3')
+    })
+})
+
+describe('RecipeCard other states', () => {
+    it('shows placeholders instead of the recipe while loading', () => {
+        const w = mountRecipeCard({ loading: true, recipe: makeRecipeOverview({ name: 'Goulash' }) })
+
+        expect(w.find('.v-skeleton-loader').exists()).toBe(true)
+        expect(w.text()).not.toContain('Goulash')
+        expect(w.find('a').exists()).toBe(false)
+    })
+
+    const KeywordsWithPrepend = { KeywordsBar: { template: '<div class="stub-keywords-bar"><slot name="prepend"/></div>' } }
+    const chips = (recipe: Record<string, any>) => mountRecipeCard({ recipe: makeRecipeOverview(recipe as any) }, {}, KeywordsWithPrepend)
+
+    it('marks a private recipe with the badge only', () => {
+        const w = chips({ _private: true, internal: true })
+
+        expect(w.find('.stub-private-badge').exists()).toBe(true)
+        expect(w.text()).not.toContain('External')
+    })
+
+    it('marks a recipe that is not internal as external only', () => {
+        const w = chips({ _private: false, internal: false })
+
+        expect(w.text()).toContain('External')
+        expect(w.find('.stub-private-badge').exists()).toBe(false)
+    })
+
+    it('writes the rating with one decimal', () => {
+        const w = mountRecipeCard({ recipe: makeRecipeOverview({ rating: 3.46 }) }, { card_showRating: true })
+
+        expect(w.get('.recipe-card-rating').text()).toBe('3.5')
+    })
+
+    it('has no author text for a recipe without a creator', () => {
+        const w = mountRecipeCard({ recipe: makeRecipeOverview({ createdBy: undefined, lastCooked: null }) }, { card_showAuthor: true })
+
+        expect(w.find('.recipe-card-author').exists()).toBe(false)
+    })
+
+    it.each([
+        [-2, 'today'], [0, 'today'], [1, 'yesterday'], [29, '29 days ago'], [61, '2 months ago'], [700, '1 years ago'],
+    ])('says how long ago a recipe cooked %i days ago was', (days, text) => {
+        const lastCooked = new Date(Date.now() - days * 86400000 - 3600000)
+        const w = mountRecipeCard({ recipe: makeRecipeOverview({ lastCooked }) }, { card_showLastCooked: true, card_showAuthor: false })
+
+        expect(w.get('.recipe-card-last-cooked').text()).toBe(text)
     })
 })
 
@@ -234,6 +308,7 @@ describe('RecipeCard display settings', () => {
             const w = mountRecipeCard({ recipe }, { card_showAuthor: true })
             expect(w.find('.recipe-card-author').exists()).toBe(true)
             expect(w.text()).toContain('Chef Test')
+            expect(w.get('.recipe-card-author').text()).toBe('Chef Test')
         })
 
         it('hides author when card_showAuthor is false', () => {
@@ -326,6 +401,7 @@ describe('RecipeCard display settings', () => {
 
             it('leaves the rating where it is', () => {
                 expect(card({}).find('.recipe-card-rating').classes()).not.toContain('recipe-card-rating-shifted')
+                expect(card({}).find('.recipe-card-rating').classes()).toContain('card-overlay-top-right')
             })
 
             const authorPill = (w: ReturnType<typeof mountRecipeCard>) => w.find('.recipe-card-author').element.parentElement!
@@ -355,7 +431,7 @@ describe('RecipeCard display settings', () => {
                 expect(ring(mountRecipeCard({ recipe: makeRecipeOverview({ makenow } as any) }, { card_showMakeNowBadge: true }))).toBe(false)
             })
 
-            it('is not drawn on the cards that do not link to their recipe, only the badge shows there too', () => {
+            it('is drawn, with the badge, also on the cards that do not link to their recipe', () => {
                 // the card inside a book or the preview keeps both, so the ring follows the same rule as the badge
                 const w = mountRecipeCard({ recipe: makeRecipeOverview({ makenow: true } as any), disableLink: true, showMenu: false }, { card_showMakeNowBadge: true })
                 expect(ring(w)).toBe(true)
