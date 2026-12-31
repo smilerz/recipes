@@ -19,12 +19,8 @@ class Mealie1(Integration):
     integration for mealie past version 1.0
     """
 
+    @transaction.atomic  # all or nothing: a backup that fails part way leaves none of its foods, recipes or properties behind
     def get_recipe_from_file(self, file):
-        # all or nothing: a backup that fails part way leaves none of its foods, recipes or properties behind
-        with transaction.atomic():
-            return self._import_backup(file)
-
-    def _import_backup(self, file):
         mealie_database = json.loads(BytesIO(self.safe_read(file, 'database.json')).getvalue().decode("utf-8"))
         self.import_log.total_recipes = len(mealie_database['recipes'])
         self.import_log.msg += f"Importing {len(mealie_database["categories"]) + len(mealie_database["tags"])} tags and categories as keywords...\n"
