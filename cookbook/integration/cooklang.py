@@ -78,7 +78,7 @@ class Cooklang(Integration):
                         ingredients_list.append(
                             Ingredient.objects.create(
                                 food=Food.objects.get_or_create(name=block.value.name, space=self.request.space)[0],
-                                unit=Unit.objects.get_or_create(name=block.value.quantity.unit, space=self.request.space)[0],
+                                unit=Unit.objects.get_or_create(name=block.value.quantity.unit, space=self.request.space)[0] if block.value.quantity.unit else None,
                                 amount=block.value.quantity.amount,
                                 space=self.request.space,
                             )

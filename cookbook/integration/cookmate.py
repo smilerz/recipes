@@ -53,6 +53,7 @@ class Cookmate(Integration):
             ingredient_step = recipe.steps.first()
             if ingredient_step is None:
                 ingredient_step = Step.objects.create(space=self.request.space, instruction='')
+                recipe.steps.add(ingredient_step)
 
             for ingredient in recipe_ingredients.getchildren():
                 if ingredient.text:
