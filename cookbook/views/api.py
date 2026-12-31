@@ -1265,6 +1265,7 @@ class InventoryEntryViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
     @extend_schema(methods=['POST'], request=None, responses={200: InventoryEntrySerializer})
     @extend_schema(methods=['DELETE'], request=None, responses={200: InventoryEntrySerializer})
     @decorators.action(detail=True, methods=['POST', 'DELETE'])
+    @transaction.atomic  # the opened date, the recomputed expiry and the log are one change
     def open(self, request, pk):
         """Mark a lot opened (POST) or undo that (DELETE) — starts/clears the Opened shelf-life
         clock (see recompute_lot_expiry). Both are idempotent: opening an already-opened lot,
