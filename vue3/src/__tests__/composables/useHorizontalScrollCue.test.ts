@@ -70,12 +70,15 @@ describe('useHorizontalScrollCue', () => {
         return item
     }
 
+    let styleSpy: {mockRestore(): void} | undefined
+    afterEach(() => styleSpy?.mockRestore())
+
     it('widens the gaps so the clipped side cuts through an item, on top of the gap the row has', () => {
         // the edge at 300 falls between the second item (ends at 300) and the third: the second is pushed 16px past it, over one gap
         const row = sizedRow(450, 300)
         // the row's own gap comes from a class, which jsdom does not compute
         const real = window.getComputedStyle.bind(window)
-        const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation(el => (el === row ? {columnGap: '8px'} as CSSStyleDeclaration : real(el)))
+        styleSpy = vi.spyOn(window, 'getComputedStyle').mockImplementation(el => (el === row ? {columnGap: '8px'} as CSSStyleDeclaration : real(el)))
         addItem(row, 0, 150)
         addItem(row, 150, 150)
         addItem(row, 300, 150)
@@ -84,7 +87,6 @@ describe('useHorizontalScrollCue', () => {
 
         expect(row.style.getPropertyValue('column-gap')).toBe('24px')
         expect(row.style.getPropertyPriority('column-gap')).toBe('important')
-        spy.mockRestore()
     })
 
     it('has nothing to show on either side without a row', () => {
@@ -106,11 +108,13 @@ describe('useHorizontalScrollCue', () => {
         const observed: Node[] = []
         const resizeDisconnect = vi.fn()
         const mutationDisconnect = vi.fn()
+        const mutationObserve = vi.fn()
 
         beforeEach(() => {
             observed.length = 0
             resizeDisconnect.mockClear()
             mutationDisconnect.mockClear()
+            mutationObserve.mockClear()
             vi.stubGlobal('ResizeObserver', class {
                 constructor(cb: () => void) { resized = cb }
                 observe(node: Node) { observed.push(node) }
@@ -118,7 +122,7 @@ describe('useHorizontalScrollCue', () => {
             })
             vi.stubGlobal('MutationObserver', class {
                 constructor(cb: (records: {addedNodes: Node[]}[]) => void) { mutated = cb }
-                observe() {}
+                observe = mutationObserve
                 disconnect = mutationDisconnect
             })
         })
@@ -147,6 +151,7 @@ describe('useHorizontalScrollCue', () => {
 
             scrollWidth = 800
             const added = addItem(row, 300, 500)
+            expect(mutationObserve).toHaveBeenCalledWith(row, {childList: true})
             mutated([{addedNodes: [added]}])
 
             expect(observed).toContain(added)

@@ -116,12 +116,14 @@ describe('useScrollHint', () => {
     })
 
     it('stops listening to the row and drops the nudge when the component goes away', async () => {
-        const {wrapper, row} = mountHint()
+        // a row the template does not own, so unmounting does not empty the ref
+        const element = document.createElement('div')
+        Object.defineProperty(element, 'scrollLeft', {value: 40, configurable: true})
+        const row = ref<HTMLElement | null>(element)
+        const wrapper = mount(defineComponent({setup() { useScrollHint(row, ref(true)); return () => h('span') }}))
         await nextTick()
-        const element = row.value!
 
         wrapper.unmount()
-        Object.defineProperty(element, 'scrollLeft', {value: 40, configurable: true})
         element.dispatchEvent(new Event('scroll'))
         vi.advanceTimersByTime(NUDGE_DELAY)
 

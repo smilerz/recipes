@@ -323,6 +323,10 @@ describe('useHierarchyTree', () => {
             const tree = createTree()
             const source = makeItem(5, 'Garlic', 3)
             const target = makeItem(10, 'Garlic Powder', 3)
+            // both lists are held already, so listing them again shows they were dropped
+            await tree.loadChildren(3)
+            await tree.loadChildren(10)
+            mockList.mockClear()
             await tree.mergeItem(source, target)
 
             expect(mockMerge).toHaveBeenCalledWith(source, target)

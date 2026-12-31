@@ -42,7 +42,10 @@ beforeEach(() => {
     })
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+})
 
 function mountWith(field: ReturnType<typeof fakeField>, label = ref('fl oz'), iconsWidth?: () => number) {
     let tight: any
