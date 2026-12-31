@@ -4,7 +4,9 @@
  */
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 import {defineComponent, h} from 'vue'
-import {mount} from '@vue/test-utils'
+import {createMemoryHistory, createRouter} from 'vue-router'
+import {VLayout} from 'vuetify/components'
+import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import SidePanel from '@/components/common/SidePanel.vue'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
@@ -100,5 +102,60 @@ describe('SidePanel on a phone', () => {
     it('can be asked to be a sheet on a desktop too', () => {
         setTestDisplay({mobileBreakpoint: 0})
         expect(mountPanel({useSheet: true}).find('.sheet-stub').exists()).toBe(true)
+    })
+})
+
+// the real drawer: it closes itself when it turns temporary (unpinned) or the route changes, unless told not to
+describe('SidePanel drawer, as Vuetify draws it', () => {
+    const mounted: {unmount: () => void}[] = []
+    afterEach(() => mounted.splice(0).forEach(w => w.unmount()))
+
+    async function mountReal() {
+        const router = createRouter({history: createMemoryHistory(), routes: [{path: '/:p*', component: {template: '<div/>'}}]})
+        await router.push('/')
+        const events: unknown[] = []
+        const Host = defineComponent({
+            props: {pinned: Boolean},
+            setup: (props) => () => h(VLayout, null, () => h(SidePanel, {
+                modelValue: true, title: 'Gin', pinned: props.pinned, 'onUpdate:modelValue': (v: boolean) => events.push(v),
+            })),
+        })
+        const w = mount(Host, {
+            props: {pinned: true},
+            attachTo: document.body,
+            global: {plugins: [router, createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})]},
+        })
+        mounted.push(w)
+        await flushPromises()
+        return {w, router, events, drawer: () => w.get('.v-navigation-drawer')}
+    }
+
+    it('stays open when it is unpinned', async () => {
+        const {w, events, drawer} = await mountReal()
+        expect(drawer().classes()).toContain('v-navigation-drawer--active')
+
+        await w.setProps({pinned: false})
+        await flushPromises()
+
+        expect(drawer().classes()).toContain('v-navigation-drawer--temporary')
+        expect(drawer().classes()).toContain('v-navigation-drawer--active')
+        expect(events).not.toContain(false)
+    })
+
+    it('stays open when the address changes while it is not pinned', async () => {
+        const {w, router, events, drawer} = await mountReal()
+        await w.setProps({pinned: false})
+        await flushPromises()
+
+        await router.push('/?makenow=1')
+        await flushPromises()
+
+        expect(drawer().classes()).toContain('v-navigation-drawer--active')
+        expect(events).not.toContain(false)
+    })
+
+    it('is on the right', async () => {
+        const {drawer} = await mountReal()
+        expect(drawer().classes()).toContain('v-navigation-drawer--right')
     })
 })

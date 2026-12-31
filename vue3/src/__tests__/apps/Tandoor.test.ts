@@ -11,9 +11,10 @@ import { createPinia, type PiniaPlugin } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { ref } from 'vue'
-import { VListItem } from 'vuetify/components'
+import { VDivider, VListItem } from 'vuetify/components'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { makeUserPreference, makeSpace } from '@/__tests__/factories'
+import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
 import { makePageScroller, removeScroller, scrollTo } from '@/__tests__/scrollContainer'
 import { setTestDisplay } from '@/__tests__/testDisplay'
 import { BOTTOM_NAV_PAGES, currentPageName } from '@/utils/bottom_nav'
@@ -31,13 +32,15 @@ vi.mock('vuetify', async (importOriginal) => {
 // of visible list-item text, which isn't representative of the real bug surface.
 const drawerItem = { component: VListItem, title: 'Plugin Drawer Link', prependIcon: 'fa-solid fa-star', href: 'https://plugin.example.com/drawer' }
 const bottomOnClick = vi.fn()
+// what the user menu is given; a test fills it
+const userItems: any[] = []
 const bottomItem = { component: VListItem, title: 'Plugin Bottom Action', prependIcon: 'fa-solid fa-bolt', onClick: bottomOnClick }
 
 vi.mock('@/composables/useNavigation', () => ({
     useNavigation: () => ({
         getNavigationDrawer: () => [drawerItem],
         getBottomNavigation: () => [bottomItem],
-        getUserNavigation: () => [],
+        getUserNavigation: () => userItems,
     }),
 }))
 
@@ -306,5 +309,143 @@ describe('Tandoor bottom navigation on a phone', () => {
         await mountPageBar('top')
         await scrollTo(200)
         expect(offset(wrapper)).not.toContain(AWAY)
+    })
+})
+
+// the pages with no Back are told from the current route, whichever it is
+describe('Tandoor current page', () => {
+    beforeEach(() => {
+        resetApiMock()
+        mobileRef.value = false
+        apiMock.apiUserPreferenceList.mockResolvedValue({ results: [] })
+    })
+
+    it('follows the route, also to a page with no button in the bottom bar', async () => {
+        const wrapper = mountApp()
+        const router = wrapper.vm.$router
+        // the start page's redirect for a space not set up yet must not happen while it starts
+        router.addRoute({ path: '/household-setup', name: 'HouseholdPage', component: { template: '<div/>' } })
+        await flushPromises()
+        // a space that is set up, so the start page stays the start page
+        Object.assign(useUserPreferenceStore().activeSpace, { householdSetupCompleted: true })
+        for (const [path, name] of [['/mealplan', 'MealPlanPage'], ['/settings', 'SettingsPage'], ['/shopping', 'ShoppingListPage'], ['/', 'StartPage']] as const) {
+            await router.push(path)
+            await flushPromises()
+            expect(currentPageName.value).toBe(name)
+        }
+        wrapper.unmount()
+    })
+})
+
+describe('Tandoor frame: user menu, banners and print view', () => {
+    const mounted: {unmount: () => void}[] = []
+
+    beforeEach(() => {
+        resetApiMock()
+        mobileRef.value = false
+        setTestDisplay({mobileBreakpoint: 0})
+        apiMock.apiUserPreferenceList.mockResolvedValue({ results: [] })
+    })
+
+    afterEach(() => {
+        mounted.splice(0).forEach(w => w.unmount())
+        userItems.splice(0)
+        document.body.innerHTML = ''
+    })
+
+    async function mountFrame(change: (store: any) => void = () => {}) {
+        const wrapper = mountApp({ attachTo: document.body })
+        mounted.push(wrapper)
+        // what the banners link to; the billing page is one a plugin brings
+        wrapper.vm.$router.addRoute({ path: '/billing', name: 'EnterpriseSettingsBillingSubscription', component: { template: '<div/>' } })
+        wrapper.vm.$router.addRoute({ path: '/space-settings', name: 'SpaceSettings', component: { template: '<div/>' } })
+        await flushPromises()
+        change(useUserPreferenceStore())
+        await flushPromises()
+        return wrapper
+    }
+
+    const bars = (wrapper: ReturnType<typeof mountApp>) => wrapper.findAll('.v-app-bar').map(bar => bar.text())
+
+    it('names the add button', async () => {
+        const wrapper = await mountFrame()
+        const add = wrapper.get('[aria-label="Add"]')
+        expect(add.attributes('title')).toBe('Add')
+        expect(add.find('.v-icon').exists()).toBe(true)
+    })
+
+    it('opens the user menu from the avatar, which shows the first letter of the name', async () => {
+        const onClick = vi.fn()
+        userItems.push(
+            { component: VListItem, title: 'Profile page', href: '/profile' },
+            { component: VDivider },
+            { component: VListItem, title: 'Do something', onClick },
+        )
+        const wrapper = await mountFrame(store => { store.userSettings.user.displayName = 'Zoe' })
+        const avatar = wrapper.get('.v-avatar')
+        expect(avatar.text()).toBe('Z')
+        expect(document.body.textContent).not.toContain('Profile page')
+
+        await avatar.trigger('click')
+        await flushPromises()
+
+        const menu = document.body.querySelector('.v-overlay--active .v-list')!
+        const items = Array.from(menu.querySelectorAll('.v-list-item'))
+        expect(items.map(i => i.textContent?.trim())).toEqual(['Profile page', 'Do something'])
+        expect(items[0]!.getAttribute('href')).toBe('/profile')
+        // the line above the entries, and the one between them
+        expect(menu.querySelectorAll('.v-divider')).toHaveLength(2)
+
+        ;(items[1] as HTMLElement).click()
+        expect(onClick).toHaveBeenCalledTimes(1)
+    })
+
+    it('tells a user of a full hosted free space to upgrade, and nobody else', async () => {
+        const hostedFree = (store: any) => {
+            store.serverSettings = { ...store.serverSettings, hosted: true }
+            store.activeSpace.maxRecipes = 10
+        }
+        expect(bars(await mountFrame(hostedFree)).some(t => t.includes('HostedFreeVersion'))).toBe(true)
+
+        for (const change of [
+            (s: any) => { hostedFree(s); s.serverSettings.hosted = false },
+            (s: any) => { hostedFree(s); s.activeSpace.maxRecipes = 11 },
+            (s: any) => { hostedFree(s); s.isAuthenticated = false },
+        ]) {
+            mounted.splice(0).forEach(w => w.unmount())
+            expect(bars(await mountFrame(change)).some(t => t.includes('HostedFreeVersion'))).toBe(false)
+        }
+    })
+
+    it('says when the space is over a limit, and links to the space settings', async () => {
+        const within = await mountFrame(store => Object.assign(store.activeSpace, { maxUsers: 2, userCount: 2 }))
+        expect(bars(within).some(t => t.includes('SpaceLimitExceeded'))).toBe(false)
+        mounted.splice(0).forEach(w => w.unmount())
+
+        const over = await mountFrame(store => Object.assign(store.activeSpace, { maxUsers: 2, userCount: 3 }))
+        const banner = over.findAll('.v-app-bar').find(bar => bar.text().includes('SpaceLimitExceeded'))!
+        expect(banner.text()).toContain('SpaceSettings')
+    })
+
+    it('shows the message of the space', async () => {
+        const wrapper = await mountFrame(store => { store.activeSpace.message = 'Closed on Sunday' })
+        expect(bars(wrapper).filter(t => t === 'Closed on Sunday')).toHaveLength(1)
+    })
+
+    it.each([['a desktop', false], ['a phone', true]])('leaves only the page in print view on %s', async (_name, phone) => {
+        mobileRef.value = phone
+        const frame = (w: ReturnType<typeof mountApp>) => ({
+            bars: w.findAll('.v-app-bar').length,
+            drawer: w.find('.v-navigation-drawer').exists(),
+            bottom: w.find('.v-bottom-navigation').exists(),
+            peek: w.find('[data-test="nav-peek"]').exists(),
+        })
+        const wrapper = await mountFrame(store => { store.activeSpace.message = 'Closed on Sunday' })
+        expect(frame(wrapper)).toEqual({ bars: 2, drawer: !phone, bottom: phone, peek: phone })
+
+        useUserPreferenceStore().isPrintMode = true
+        await flushPromises()
+
+        expect(frame(wrapper)).toEqual({ bars: 0, drawer: false, bottom: false, peek: false })
     })
 })

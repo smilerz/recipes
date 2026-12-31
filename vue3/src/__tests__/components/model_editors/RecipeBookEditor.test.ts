@@ -29,6 +29,7 @@ vi.mock('@vueuse/router', async () => {
 })
 
 import RecipeBookEditor from '@/components/model_editors/RecipeBookEditor.vue'
+import {MessageType} from '@/stores/MessageStore'
 
 function mountEditor() {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
@@ -48,8 +49,13 @@ describe('RecipeBookEditor duplicate-recipe warning (script used $t, undefined o
         ;(wrapper.vm as any).recipeBookEntries = [{id: 1, book: 1, recipe: 5}]
         ;(wrapper.vm as any).selectedRecipe = {id: 5, name: 'Duplicate Recipe'}
 
+        apiMock.apiRecipeBookEntryCreate = vi.fn()
         expect(() => (wrapper.vm as any).addRecipeToBook()).not.toThrow()
         expect(addMessageMock).toHaveBeenCalled()
+        expect(addMessageMock.mock.calls).toEqual([[MessageType.WARNING, 'WarningRecipeBookEntryDuplicate', 5000]])
+        expect(apiMock.apiRecipeBookEntryCreate).not.toHaveBeenCalled()
+        expect((wrapper.vm as any).recipeBookEntries.map((e: any) => e.id)).toEqual([1])
+        expect((wrapper.vm as any).selectedRecipe).toEqual({})
     })
 })
 
@@ -115,5 +121,69 @@ describe('RecipeBookEditor add after clearing the select', () => {
 
         expect(() => (wrapper.vm as any).addRecipeToBook()).not.toThrow()
         expect(apiMock.apiRecipeBookEntryCreate).not.toHaveBeenCalled()
+    })
+})
+
+describe('RecipeBookEditor adding and removing recipes', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        addMessageMock.mockReset()
+    })
+
+    const entry = (id: number, recipe: number) => ({id, book: 4, recipe})
+
+    function mountBook() {
+        const wrapper = mountEditor()
+        const vm = wrapper.vm as any
+        vm.editingObj = {id: 4, name: 'Weeknights'}
+        vm.recipeBookEntries = [entry(11, 1), entry(12, 2), entry(13, 3)]
+        return vm
+    }
+
+    const ids = (vm: any) => vm.recipeBookEntries.map((e: any) => e.id)
+
+    it('adds a recipe that is not in the book yet, at the end, and empties the picker', async () => {
+        apiMock.apiRecipeBookEntryCreate.mockResolvedValue(entry(14, 9))
+        const vm = mountBook()
+        vm.selectedRecipe = {id: 9, name: 'Soup'}
+
+        vm.addRecipeToBook()
+        await flushPromises()
+
+        expect(apiMock.apiRecipeBookEntryCreate.mock.calls).toEqual([[{recipeBookEntry: {book: 4, recipe: 9}}]])
+        expect(ids(vm)).toEqual([11, 12, 13, 14])
+        expect(vm.selectedRecipe).toEqual({})
+        expect(addMessageMock).not.toHaveBeenCalled()
+    })
+
+    it('removes the recipe and offers Undo, which puts it back where it was', async () => {
+        apiMock.apiRecipeBookEntryDestroy = vi.fn().mockResolvedValue(undefined)
+        apiMock.apiRecipeBookEntryCreate.mockResolvedValue(entry(21, 2))
+        const vm = mountBook()
+
+        vm.removeRecipeFromBook(vm.recipeBookEntries[1])
+        await flushPromises()
+
+        expect(apiMock.apiRecipeBookEntryDestroy.mock.calls).toEqual([[{id: 12}]])
+        expect(ids(vm)).toEqual([11, 13])
+        expect(addMessageMock.mock.calls.map(c => [c[0], c[1], c[4].label])).toEqual([[MessageType.SUCCESS, {title: 'Removed', text: ''}, 'Undo']])
+
+        addMessageMock.mock.calls[0]![4].callback()
+        await flushPromises()
+
+        expect(apiMock.apiRecipeBookEntryCreate.mock.calls).toEqual([[{recipeBookEntry: {book: 4, recipe: 2}}]])
+        expect(ids(vm)).toEqual([11, 21, 13])
+    })
+
+    it('keeps the recipe in the list when removing it fails, with no Undo', async () => {
+        apiMock.apiRecipeBookEntryDestroy = vi.fn().mockRejectedValue(new Error('no'))
+        const vm = mountBook()
+
+        vm.removeRecipeFromBook(vm.recipeBookEntries[1])
+        await flushPromises()
+
+        expect(ids(vm)).toEqual([11, 12, 13])
+        expect(addMessageMock).not.toHaveBeenCalled()
     })
 })

@@ -24,6 +24,11 @@ function mountSort(props: Record<string, any> = {}) {
 describe('SortMenuButton', () => {
     it('shows the label it is given', () => {
         expect(mountSort({label: 'Sort by Amount'}).text()).toContain('Sort by Amount')
+        // on the button itself, with the menu closed
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const closed = mount(SortMenuButton, {props: {options: OPTIONS, descending: false, label: 'Sort by Unit'}, global: {plugins: [i18n]}})
+        expect(closed.get('button').text()).toBe('Sort by Unit')
+        expect(closed.get('button').attributes('aria-label')).toBeUndefined()
     })
 
     it('points up when ascending', () => {
@@ -39,6 +44,15 @@ describe('SortMenuButton', () => {
     it('never shows the reorder icon, which means something else in this app', () => {
         const w = mountSort()
         expect(w.find('.fa-sort').exists()).toBe(false)
+        // whichever way the button is drawn, its only icon is the arrow of the direction
+        for (const iconOnly of [false, true]) {
+            for (const descending of [false, true]) {
+                const icons = mountSort({iconOnly, descending, field: 'name'}).findAll('button > .v-btn__content > .v-icon, button > .v-btn__append > .v-icon')
+                expect(icons).toHaveLength(1)
+                expect(icons[0]!.classes()).toContain(descending ? 'fa-arrow-down-short-wide' : 'fa-arrow-up-short-wide')
+                expect(icons[0]!.classes()).not.toContain('fa-sort')
+            }
+        }
     })
 
     it('lists every option', () => {

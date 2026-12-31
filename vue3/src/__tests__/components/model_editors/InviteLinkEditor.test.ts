@@ -66,6 +66,28 @@ describe('InviteLinkEditor save', () => {
     })
 })
 
+describe('InviteLinkEditor save without a new email to send', () => {
+    beforeEach(() => {
+        resetApiMock()
+        apiMock.apiGroupList = vi.fn().mockResolvedValue([])
+        addMessage.mockReset()
+    })
+
+    it.each([['has no address', '', undefined], ['already exists', 'friend@example.com', 8]])('does not warn when the invite %s', async (_name, email, id) => {
+        apiMock.apiInviteLinkCreate = vi.fn().mockResolvedValue(makeInviteLink({id: 5, emailSent: false}))
+        ;(apiMock as any).apiInviteLinkUpdate = vi.fn().mockResolvedValue(makeInviteLink({id: 8, emailSent: false}))
+        const wrapper = mountEditor()
+        await flushPromises()
+        Object.assign((wrapper.vm as any).editingObj, {email, id})
+
+        await wrapper.find('.save').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiInviteLinkCreate.mock.calls.length + (apiMock as any).apiInviteLinkUpdate.mock.calls.length).toBe(1)
+        expect(addMessage).not.toHaveBeenCalled()
+    })
+})
+
 describe('InviteLinkEditor default role', () => {
     // the first group of the list was preselected, in whatever order the server sent them
     it('preselects the guest role, the lowest one, for a new link', async () => {

@@ -5,7 +5,7 @@
  * and RecipeList.test.ts. This file covers mount-time fetch, live re-query,
  * and empty-state behavior.
  */
-import {describe, it, expect, beforeEach, vi} from 'vitest'
+import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -131,6 +131,8 @@ async function mountLogicOnly(initialQuery: Record<string, any> = {}, viewMode: 
 }
 
 describe('SearchPage (Phase 3 rewrite)', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
     beforeEach(() => {
         window.sessionStorage.clear()
         vi.useRealTimers()
@@ -484,6 +486,24 @@ describe('SearchPage (Phase 3 rewrite)', () => {
             expect(footerText).toMatch(/MakenowReady[^0-9]*2/)
             expect(footerText).toMatch(/New[^0-9]*1/)
             expect(footerText).toMatch(/NeverCooked[^0-9]*2/)
+        })
+
+        // the payload as the server sends it, through the generated client: a mock that answers in camelCase cannot show a wrong key
+        it('shows the counts of a stats payload from the server', async () => {
+            const {ApiApi: RealApi} = await vi.importActual<typeof import('@/openapi')>('@/openapi')
+            vi.stubGlobal('fetch', vi.fn(async () => new Response(
+                JSON.stringify({total: 20, makenow_ready: 4, new: 5, unrated: 6, never_cooked: 7, private: 8}),
+                {status: 200, headers: {'Content-Type': 'application/json'}},
+            )))
+            apiMock.apiRecipeStatsRetrieve = vi.fn(() => new RealApi().apiRecipeStatsRetrieve())
+            apiMock.apiRecipeList = vi.fn().mockResolvedValue({results: [{id: 1, name: 'R'}], count: 1, next: null, previous: null})
+
+            const {wrapper} = await mountSearchPage({}, 'grid', {search_showStats: true})
+            await flushPromises()
+
+            const chips = wrapper.findAll('.v-chip').map(c => c.text())
+            for (const chip of ['MakenowReady: 4', 'New: 5', 'Unrated: 6', 'NeverCooked: 7', 'Private: 8']) expect(chips).toContain(chip)
+            wrapper.unmount()
         })
 
         // E-7: changing the items-per-page dropdown must not clear active filters.

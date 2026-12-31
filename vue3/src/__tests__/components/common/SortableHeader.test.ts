@@ -10,6 +10,9 @@ function mountHeader(props: Record<string, any> = {}) {
 describe('SortableHeader', () => {
     it('shows the column title', () => {
         expect(mountHeader().text()).toContain('Amount')
+        // it is the column's own title, and the title is what is clicked
+        expect(mountHeader().get('th button').text()).toBe('Amount')
+        expect(mountHeader({label: 'Unit', active: true}).get('th button').text()).toBe('Unit')
     })
 
     it('shows no arrow and reports no sort while the column is not sorted', () => {
