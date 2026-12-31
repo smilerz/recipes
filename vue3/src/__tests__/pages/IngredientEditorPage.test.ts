@@ -5,6 +5,13 @@ import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 import { makeFood, makeIngredient } from '@/__tests__/factories'
 import { mountPage } from '@/__tests__/pages/page-mount-helper'
 
+// the message store can only be created inside a component's setup
+const addError = vi.hoisted(() => vi.fn())
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError, addMessage: vi.fn(), addPreparedMessage: vi.fn()}),
+}))
+
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/openapi')>()),
     ApiApi: class { constructor() { return apiMock } },
@@ -23,6 +30,7 @@ vi.mock('@vueuse/core', async () => {
 })
 
 import IngredientEditorPage from '@/pages/IngredientEditorPage.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
 import {setTestDisplay} from '@/__tests__/testDisplay'
 import {makePageScroller, removeScroller, scrollTo} from '@/__tests__/scrollContainer'
 
@@ -73,6 +81,11 @@ describe('IngredientEditorPage pickers', () => {
         await flushPromises()
 
         expect(wrapper.findAll('.stub-model-select').length).toBeGreaterThan(0)
+        // the food and the unit picker above the table each have one button, the menu; the first two pickers are those
+        for (const picker of wrapper.findAll('.stub-model-select').slice(0, 2)) {
+            expect(picker.findAll('button, a')).toHaveLength(1)
+            expect(picker.find('button .fa-ellipsis-vertical').exists()).toBe(true)
+        }
         expect(wrapper.html()).not.toContain('fa-carrot')
         expect(wrapper.html()).not.toContain('fa-scale-balanced')
     })
@@ -132,6 +145,11 @@ describe('IngredientEditorPage on a phone', () => {
         const wrapper = await loaded(mountMobile)
         expect(wrapper.findAll('[data-test="row-menu"]')).toHaveLength(2)
         expect(wrapper.findAll('.v-btn-group')).toHaveLength(0)
+        const rows = wrapper.findAll('tbody tr').filter(tr => tr.find('.note-input').exists())
+        expect(rows).toHaveLength(2)
+        for (const row of rows) {
+            expect(row.findAll('td')[0].find('[data-test="row-menu"]').exists()).toBe(true)
+        }
     })
 
     it('shows Save All in a bar above the table, disabled until a row changes and then with the unsaved count', async () => {
@@ -331,7 +349,9 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
 
         await pressDeleteInMenuOf(wrapper, 1)
 
+        expect(open).toHaveBeenCalledWith(expect.objectContaining({ entries: [{ text: 'cup', subtext: 'Unit' }], confirmColor: 'error' }))
         expect(apiMock.apiUnitDestroy).toHaveBeenCalledWith({ id: 4 })
+        expect(apiMock.apiFoodDestroy).not.toHaveBeenCalled()
         wrapper.unmount()
     })
 
@@ -356,3 +376,70 @@ describe('IngredientEditorPage deleting the food or the unit it is about', () =>
     })
 })
 
+
+describe('IngredientEditorPage saving, paging and deleting rows', () => {
+    const ConfirmYes = defineComponent({ setup(_, { expose }) { expose({ open: () => Promise.resolve(true) }); return () => h('span') } })
+
+    async function mountDesktop() {
+        const wrapper = mountPage(IngredientEditorPage, { global: { stubs: { ActionConfirmDialog: ConfirmYes, ...PICKER_STUBS } } })
+        await flushPromises()
+        return wrapper
+    }
+
+    const notes = (wrapper: Awaited<ReturnType<typeof mountDesktop>>) => wrapper.findAll('.note-input input').map(i => (i.element as HTMLInputElement).value)
+
+    beforeEach(() => {
+        resetApiMock()
+        apiMock.apiFoodRetrieve.mockResolvedValue(makeFood({ id: 1, name: 'Flour' }))
+        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1, note: 'first' }), makeIngredient({ id: 2, note: 'second' })], count: 2 })
+        apiMock.apiIngredientUpdate.mockImplementation(async ({ ingredient }: any) => ingredient)
+        apiMock.apiIngredientDestroy.mockResolvedValue(undefined)
+        ;(apiMock as any).apiIngredientDeleteSummaryList = vi.fn().mockResolvedValue([])
+    })
+
+    it('asks for the second page of the food\'s ingredients from the Next button', async () => {
+        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1 })], count: 120 })
+        const wrapper = await mountDesktop()
+
+        await wrapper.get('[data-test="page-next"]').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiIngredientList.mock.calls.at(-1)![0]).toEqual({ food: 1, page: 2, pageSize: 50 })
+    })
+
+    it('Save All sends only the row that was changed', async () => {
+        const wrapper = await mountDesktop()
+        await wrapper.findAll('.note-input input')[1].setValue('changed')
+
+        await wrapper.get('[data-test="save-all-button"]').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiIngredientUpdate).toHaveBeenCalledTimes(1)
+        expect(apiMock.apiIngredientUpdate.mock.calls[0][0]).toMatchObject({ id: 2, ingredient: { note: 'changed' } })
+    })
+
+    it('reports a row save that fails, and keeps what was typed', async () => {
+        const failure = new Error('boom')
+        apiMock.apiIngredientUpdate.mockRejectedValue(failure)
+        const wrapper = await mountDesktop()
+        addError.mockReset()
+        await wrapper.findAll('.note-input input')[0].setValue('typed')
+
+        await wrapper.get('[data-test="save-all-button"]').trigger('click')
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, failure)
+        expect(notes(wrapper)).toEqual(['typed', 'second'])
+    })
+
+    it('takes a deleted row out of the table', async () => {
+        const wrapper = await mountDesktop()
+        expect(notes(wrapper)).toEqual(['first', 'second'])
+
+        await wrapper.findAll('.v-btn-group')[0].findAll('button')[1].trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiIngredientDestroy).toHaveBeenCalledWith({ id: 1 })
+        expect(notes(wrapper)).toEqual(['second'])
+    })
+})

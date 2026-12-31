@@ -9,6 +9,13 @@ import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeFood} from '@/__tests__/factories'
 import {mountPage} from '@/__tests__/pages/page-mount-helper'
 
+// the message store can only be created inside a component's setup
+const addError = vi.hoisted(() => vi.fn())
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError, addMessage: vi.fn(), addPreparedMessage: vi.fn()}),
+}))
+
 vi.mock('@/openapi', async (importOriginal) => ({
     ...(await importOriginal<any>()),
     ApiApi: class { constructor() { return apiMock } },
@@ -44,6 +51,7 @@ vi.mock('@vueuse/router', async () => {
 })
 
 import ModelDeletePage from '@/pages/ModelDeletePage.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 const open = vi.fn()
 const ConfirmStub = defineComponent({setup(_, {expose}) { expose({open}); return () => h('div') }})
@@ -85,6 +93,22 @@ describe('ModelDeletePage deleting a related object', () => {
 
         expect(open).toHaveBeenCalledTimes(1)
         expect(destroy).not.toHaveBeenCalled()
+    })
+
+    it('reports a delete of the related object that fails, and keeps the lists as they are', async () => {
+        const failure = new Error('refused')
+        destroy.mockRejectedValue(failure)
+        open.mockResolvedValueOnce(true)
+        const wrapper = await mountWithOneRelatedRecipe()
+        addError.mockReset()
+        getProtecting.mockClear()
+
+        await wrapper.get('tbody button[class*="v-btn--icon"]').trigger('click')
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.DELETE_ERROR, failure)
+        expect(getProtecting).not.toHaveBeenCalled()
+        expect(wrapper.get('tbody').text()).toContain('Soup')
     })
 
     // the three lists on the page (what blocks the delete, what goes with it, what loses its link) delete a related object the same way

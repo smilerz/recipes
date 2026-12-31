@@ -24,11 +24,11 @@ vi.mock('@vueuse/router', () => ({
 // the message store can only be created inside a component's setup, and this page first uses it when a fetch fails
 vi.mock('@/stores/MessageStore', async (importOriginal) => ({
     ...(await importOriginal<any>()),
-    useMessageStore: () => ({addError: vi.fn()}),
+    useMessageStore: () => ({addError}),
 }))
 
 // jsdom is narrower than the md breakpoint; let a test choose the layout
-const { desktop } = vi.hoisted(() => ({ desktop: { on: false } }))
+const { desktop, addError } = vi.hoisted(() => ({ desktop: { on: false }, addError: vi.fn() }))
 vi.mock('vuetify', async (importOriginal) => {
     const original = await importOriginal<any>()
     const { computed } = await import('vue')
@@ -42,10 +42,12 @@ vi.mock('vuetify', async (importOriginal) => {
 })
 
 import BookViewPage from '@/pages/BookViewPage.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 describe('BookViewPage', () => {
     beforeEach(() => {
         resetApiMock()
+        addError.mockReset()
     })
 
     function mountBookPage(bookId = '1') {
@@ -54,7 +56,7 @@ describe('BookViewPage', () => {
         })
     }
 
-    it('mounts without error', async () => {
+    it('shows an empty book with its name, no cards and both turn buttons disabled', async () => {
         apiMock.apiRecipeBookRetrieve.mockResolvedValue(makeRecipeBook({ id: 1, name: 'Favorites' }))
         apiMock.apiRecipeBookEntryList.mockResolvedValue({ results: [], count: 0, next: null })
 
@@ -146,6 +148,8 @@ describe('BookViewPage', () => {
 
         expect(apiMock.apiRecipeBookEntryList).toHaveBeenCalled()
         expect(wrapper.find('.stub-book-entry-card').exists()).toBe(true)
+        expect(apiMock.apiRecipeBookEntryList.mock.calls).toEqual([[{ book: '1', page: 1, pageSize: 50 }]])
+        expect(wrapper.get('[data-test="page-range"]').text()).toBe('1-1 / 2')
     })
 
     describe('paging through the recipes', () => {
@@ -181,6 +185,7 @@ describe('BookViewPage', () => {
         it('does not float arrows over the recipes', async () => {
             const wrapper = await mountBookOf(3)
             expect(wrapper.findComponent({ name: 'VWindow' }).props('showArrows')).toBeFalsy()
+            expect(wrapper.find('.v-window__controls').exists()).toBe(false)
         })
 
         it('turns the pages with buttons beside the recipes, not over them', async () => {
@@ -238,5 +243,58 @@ describe('BookViewPage', () => {
         await flushPromises()
 
         expect(wrapper.text()).toContain('Chef Bob')
+    })
+})
+
+describe('BookViewPage loading all the recipes of a book', () => {
+    const entry = (id: number) => makeRecipeBookEntry({ id, recipeContent: makeRecipeOverview({ id, name: `Recipe ${id}` }) })
+    const recipe = (id: number) => makeRecipeOverview({ id, name: `Recipe ${id}` })
+
+    async function mountBook() {
+        const wrapper = mountPage(BookViewPage, { props: { bookId: '3' } })
+        await flushPromises()
+        return wrapper
+    }
+
+    beforeEach(() => {
+        resetApiMock()
+        addError.mockReset()
+        desktop.on = false
+        apiMock.apiRecipeBookRetrieve.mockResolvedValue(makeRecipeBook({ id: 3, filter: { id: 7, name: 'f', search: '{}' } as any }))
+    })
+
+    it('lists both pages of entries and then both pages of the filter, a recipe that is in both once', async () => {
+        apiMock.apiRecipeBookEntryList.mockImplementation(async ({ page }: any) => page === 1
+            ? { results: [entry(1)], count: 2, next: 'more' }
+            : { results: [entry(2)], count: 2, next: null })
+        apiMock.apiRecipeList.mockImplementation(async ({ page }: any) => page === 1
+            ? { results: [recipe(2), recipe(3)], count: 3, next: 'more' }
+            : { results: [recipe(4)], count: 3, next: null })
+
+        const wrapper = await mountBook()
+        await wrapper.get('.v-expansion-panel-title').trigger('click')
+
+        expect(wrapper.findAll('.v-expansion-panel-text .v-list-item').map(i => i.text())).toEqual(['Recipe 1', 'Recipe 2', 'Recipe 3', 'Recipe 4'])
+        expect(wrapper.get('[data-test="page-range"]').text()).toBe('1-1 / 4')
+        expect(apiMock.apiRecipeList.mock.calls).toEqual([[{ filter: 7, page: 1, pageSize: 50 }], [{ filter: 7, page: 2, pageSize: 50 }]])
+    })
+
+    it('reports entries that cannot be fetched', async () => {
+        const failure = new Error('entries')
+        apiMock.apiRecipeBookEntryList.mockRejectedValue(failure)
+
+        await mountBook()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
+    })
+
+    it('reports filter recipes that cannot be fetched', async () => {
+        const failure = new Error('filter')
+        apiMock.apiRecipeBookEntryList.mockResolvedValue({ results: [entry(1)], count: 1, next: null })
+        apiMock.apiRecipeList.mockRejectedValue(failure)
+
+        await mountBook()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
     })
 })
