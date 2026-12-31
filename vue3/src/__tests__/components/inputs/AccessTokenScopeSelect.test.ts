@@ -57,3 +57,15 @@ describe('AccessTokenScopeSelect', () => {
         expect(w.emitted('update:modelValue')).toEqual([['read write']])
     })
 })
+
+describe('AccessTokenScopeSelect names and descriptions', () => {
+    it('gives each scope its own name and its own description', () => {
+        const items = mountSelect('').findComponent({name: 'VSelect'}).props('items') as any[]
+        expect(items).toEqual([
+            {value: 'read', title: en.TokenScopeRead, subtitle: en.TokenScopeReadHelp},
+            {value: 'write', title: en.TokenScopeWrite, subtitle: en.TokenScopeWriteHelp},
+            {value: 'bookmarklet', title: en.TokenScopeBookmarklet, subtitle: en.TokenScopeBookmarkletHelp},
+            {value: 'mealplan', title: en.TokenScopeMealplan, subtitle: en.TokenScopeMealplanHelp},
+        ])
+    })
+})

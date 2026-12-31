@@ -6,7 +6,7 @@
  * top-level wiring (useHierarchyTree integration, generic model lookup)
  * rather than rendering a full tree.
  */
-import {describe, it, expect, vi, beforeEach} from 'vitest'
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
@@ -57,7 +57,7 @@ function mountEditor() {
                 VNavigationDrawer: {template: '<div class="stub-drawer"><slot/></div>'},
                 HierarchyTree: {name: 'HierarchyTree', emits: ['select'], template: '<div class="stub-tree"/>'},
                 HierarchyDrillDown: {template: '<div class="stub-drilldown"/>'},
-                HierarchyControls: {template: '<div class="stub-controls"/>'},
+                HierarchyControls: {emits: ['add-child', 'set-parent', 'merge', 'remove-parent'], template: '<div class="stub-controls"/>'},
                 HierarchyMovePrompt: {name: 'HierarchyMovePrompt', props: ['movingItem', 'targetItem', 'operating'], emits: ['move', 'makeRoot', 'manage'], template: '<div class="stub-move-prompt"/>'},
             },
         },
@@ -90,6 +90,10 @@ describe('HierarchyEditor', () => {
             || w.find('.stub-drilldown').exists()
             || w.find('.stub-controls').exists()
         expect(hasStub).toBe(true)
+        // on a desktop: the tree, not the drill-down, and no panel content until a row is chosen
+        expect(w.find('.stub-tree').exists()).toBe(true)
+        expect(w.find('.stub-drilldown').exists()).toBe(false)
+        expect(w.find('.stub-controls').exists()).toBe(false)
     })
 
     // Move opens this tab for the item being moved (id 1, Butter). Clicking the destination row
@@ -177,5 +181,108 @@ describe('HierarchyEditor', () => {
             expect(w.find('.stub-controls').exists()).toBe(true)
             expect(w.find('.stub-move-prompt').exists()).toBe(false)
         })
+    })
+})
+
+describe('HierarchyEditor search and parent actions', () => {
+    const dairy = {id: 5, name: 'Dairy', parent: null}
+    const brie = {id: 9, name: 'Brie', parent: 5}
+    let w: ReturnType<typeof mountEditor>
+
+    beforeEach(() => {
+        vi.useFakeTimers()
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiFoodList = vi.fn().mockImplementation(({query, root}: any) => Promise.resolve(query ? {results: [brie]} : {results: root === 0 ? [dairy] : root === 5 ? [brie] : []}))
+        apiMock.apiFoodRetrieve.mockImplementation(({id}: any) => Promise.resolve(id === 9 ? brie : id === 5 ? dairy : {id: 1, name: 'Butter'}))
+        apiMock.apiFoodMoveUpdate = vi.fn().mockResolvedValue({})
+        apiMock.apiFoodMergeUpdate = vi.fn().mockResolvedValue({})
+    })
+    afterEach(() => {
+        w.unmount()
+        vi.useRealTimers()
+    })
+
+    async function mounted() {
+        w = mountEditor()
+        await flushPromises()
+    }
+    async function search(text: string) {
+        await w.get('input').setValue(text)
+        await vi.advanceTimersByTimeAsync(300)
+        await flushPromises()
+    }
+    const results = () => w.findAll('.v-list-item').map(r => [r.find('.v-list-item-title').text(), r.find('.v-list-item-subtitle').exists() ? r.find('.v-list-item-subtitle').text() : ''])
+    const queries = () => apiMock.apiFoodList.mock.calls.map((c: any[]) => c[0].query).filter(Boolean)
+
+    it('searches from the second letter on and lists each match under its parent\'s name', async () => {
+        await mounted()
+
+        await search('b')
+        expect(queries()).toEqual([])
+
+        await search('br')
+        expect(queries()).toEqual(['br'])
+        expect(results()).toEqual([['Brie', 'Dairy']])
+        expect(w.get('.v-list-subheader').text()).toBe('1 results')
+    })
+
+    it('clears the search and selects the match that was clicked', async () => {
+        await mounted()
+        await search('br')
+
+        await w.get('.v-list-item').trigger('click')
+        await flushPromises()
+
+        expect((w.get('input').element as HTMLInputElement).value).toBe('')
+        expect(results()).toEqual([])
+        expect(w.findComponent({name: 'HierarchyMovePrompt'}).props('targetItem')).toMatchObject({id: 9})
+    })
+
+    /** the edited item's own row has the manage controls straight away */
+    async function controlsOf(item: {id: number, name: string, parent: number | null}) {
+        await mounted()
+        w.findComponent({name: 'HierarchyTree'}).vm.$emit('select', {id: item.id, name: item.name, data: item})
+        await flushPromises()
+    }
+    async function act(event: string, ...args: unknown[]) {
+        ;(w.findComponent('.stub-controls') as any).vm.$emit(event, ...args)
+        await flushPromises()
+    }
+    const edited = {id: 1, name: 'Butter', parent: 5}
+    const moves = () => apiMock.apiFoodMoveUpdate.mock.calls.map((c: any[]) => [c[0].id, c[0].parent])
+
+    it('puts an added child under the selected item', async () => {
+        await controlsOf(edited)
+
+        await act('add-child', {id: 30, name: 'Ghee', parent: null})
+
+        expect(moves()).toEqual([[30, 1]])
+    })
+
+    it('puts the selected item under the parent that is set', async () => {
+        await controlsOf(edited)
+
+        await act('set-parent', {id: 40, name: 'Fat', parent: null})
+
+        expect(moves()).toEqual([[1, 40]])
+    })
+
+    it('makes the selected item a root item when its parent is removed', async () => {
+        await controlsOf(edited)
+
+        await act('remove-parent')
+
+        expect(moves()).toEqual([[1, 0]])
+    })
+
+    it('merges the selected item into the chosen one, and closes its panel', async () => {
+        await controlsOf(edited)
+
+        await act('merge', {id: 50, name: 'Margarine', parent: null})
+
+        expect(apiMock.apiFoodMergeUpdate.mock.calls).toEqual([[expect.objectContaining({id: 1, target: 50})]])
+        expect(apiMock.apiFoodMoveUpdate).not.toHaveBeenCalled()
+        expect(w.find('.stub-controls').exists()).toBe(false)
     })
 })

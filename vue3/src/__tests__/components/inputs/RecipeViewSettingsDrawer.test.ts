@@ -116,13 +116,20 @@ describe('RecipeViewSettingsDrawer (consolidated)', () => {
         expect(mountDrawer().exists()).toBe(true)
     })
 
-    it('binds isOpen / isPinned to the useRecipeViewSettings singleton', () => {
-        mountDrawer()
+    it('binds isOpen / isPinned to the useRecipeViewSettings singleton', async () => {
+        const w = mountDrawer()
         const {isOpen, isPinned} = useRecipeViewSettings()
         isOpen.value = true
         expect(isOpen.value).toBe(true)
         isPinned.value = true
         expect(isPinned.value).toBe(true)
+        await w.vm.$nextTick()
+        const drawer = w.findComponent('.stub-drawer') as VueWrapper<any>
+        expect([drawer.props('modelValue'), drawer.props('pinned')]).toEqual([true, true])
+        drawer.vm.$emit('update:modelValue', false)
+        expect([isOpen.value, isPinned.value]).toEqual([false, true])
+        drawer.vm.$emit('update:pinned', false)
+        expect(isPinned.value).toBe(false)
     })
 
     it('on the recipe view shows the Ingredient display + Recipe layout panels (Card display is card-context only)', () => {
@@ -158,9 +165,12 @@ describe('RecipeViewSettingsDrawer (consolidated)', () => {
         expect(s.recipe_stepInlineStatus).toBe(true)
     })
 
-    it('summary-only "start expanded" control exists', () => {
+    it('summary-only "start expanded" control exists', async () => {
         const w = mountDrawer()
         expect(w.find('[data-test="summary-expanded"]').exists()).toBe(true)
+        const before = settings(w).recipe_overviewExpanded
+        await w.find('[data-test="summary-expanded"] input').setValue(!before)
+        expect(settings(w).recipe_overviewExpanded).toBe(!before)
     })
 
     it('checkboxes are a per-context setting (both Summary and Detail) writing separate keys', async () => {
@@ -467,5 +477,82 @@ describe('Card Display panel + recipe-view gating', () => {
         store.deviceSettings.card_maxKeywords = 5
         await w.vm.$nextTick()
         expect(store.deviceSettings.card_maxKeywords).toBe(5)
+        const control = w.findAllComponents({name: 'VSelect'}).find(c => c.props('label') === 'Max keywords')!
+        expect(control.props('modelValue')).toBe(5)
+        expect((control.props('items') as any[]).map(i => [i.title, i.value])).toEqual([['3', 3], ['5', 5], ['10', 10], ['All', 0]])
+        control.vm.$emit('update:modelValue', 10)
+        expect(store.deviceSettings.card_maxKeywords).toBe(10)
+    })
+})
+
+describe('RecipeViewSettingsDrawer: every control writes its own setting', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        useRecipeViewSettings().isOpen.value = false
+    })
+
+    const changed = (before: Record<string, unknown>, after: Record<string, unknown>) =>
+        Object.keys(after).filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+    const copy = (value: Record<string, unknown>) => JSON.parse(JSON.stringify(value))
+
+    it.each([
+        ['RecipeViewPage', 'Show author', 'recipe_showAuthor'],
+        ['RecipeViewPage', 'Show time chips', 'recipe_showTimeChips'],
+        ['RecipeViewPage', 'Show servings', 'recipe_showServings'],
+        ['RecipeViewPage', 'Show created by', 'recipe_showFootCreatedBy'],
+        ['RecipeViewPage', 'Show created date', 'recipe_showFootCreatedDate'],
+        ['RecipeViewPage', 'Show updated date', 'recipe_showFootUpdatedDate'],
+        ['RecipeViewPage', 'Show imported from', 'recipe_showFootImportedFrom'],
+        ['SearchPage', 'Show rating', 'card_showRating'],
+        ['SearchPage', 'Show author', 'card_showAuthor'],
+        ['SearchPage', 'Show last cooked', 'card_showLastCooked'],
+        ['SearchPage', 'Show new badge', 'card_showNewBadge'],
+        ['SearchPage', 'Show make now badge', 'card_showMakeNowBadge'],
+        ['SearchPage', 'Show cook time', 'card_show_cook_time'],
+    ])('on %s the switch "%s" flips %s and nothing else', async (route, label, key) => {
+        routeState.name = route
+        const w = mountDrawer()
+        const s = settings(w)
+        const before = copy(s)
+        const input = w.findAll('.v-switch').find(c => c.text() === label)!.find('input')
+        expect((input.element as HTMLInputElement).checked).toBe(before[key])
+
+        await input.setValue(!before[key])
+
+        expect(changed(before, s)).toEqual([key])
+        expect(s[key]).toBe(!before[key])
+    })
+
+    it.each([
+        ['highlight-color', 'recipe_contextMenuColor', 'shopping'],
+        ['summary-notes', 'recipe_overviewNotesDisplay', 'inline'],
+        ['detail-notes', 'recipe_stepNotesDisplay', 'inline'],
+    ])('the %s select writes %s and nothing else', async (hook, key, value) => {
+        routeState.name = 'RecipeViewPage'
+        const w = mountDrawer()
+        const s = settings(w)
+        s.recipe_overviewShowActions = true
+        await w.vm.$nextTick()
+        const before = copy(s)
+        const select = w.findComponent(`[data-test="${hook}"]`) as VueWrapper<any>
+        expect(select.props('modelValue')).toBe(before[key])
+
+        select.vm.$emit('update:modelValue', value)
+
+        expect(changed(before, s)).toEqual([key])
+        expect(s[key]).toBe(value)
+    })
+
+    it('stores the truncate length as a number', async () => {
+        routeState.name = 'RecipeViewPage'
+        const w = mountDrawer()
+        const s = settings(w)
+        s.recipe_overviewNotesDisplay = 'truncate'
+        await w.vm.$nextTick()
+
+        await w.find('[data-test="truncate-length"] input').setValue('42')
+
+        expect(s.recipe_notesTruncateLength).toBe(42)
     })
 })

@@ -10,8 +10,9 @@ import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 
 vi.mock('vue-router', () => ({useRoute: () => ({query: {}}), useRouter: () => ({push: vi.fn()})}))
+const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
 vi.mock('@/stores/MessageStore', () => ({
-    useMessageStore: () => ({addError: vi.fn(), addPreparedMessage: vi.fn()}),
+    useMessageStore: () => ({addError, addPreparedMessage: vi.fn()}),
     ErrorMessageType: {CREATE_ERROR: 'CREATE_ERROR', UPDATE_ERROR: 'UPDATE_ERROR', DELETE_ERROR: 'DELETE_ERROR'},
     PreparedMessage: {CREATE_SUCCESS: 'CREATE_SUCCESS', UPDATE_SUCCESS: 'UPDATE_SUCCESS'},
 }))
@@ -131,5 +132,108 @@ describe('RecipeImageEditor dialogs', () => {
         await button(dialog, 'Cancel').trigger('click')
         await flushPromises()
         expect(opened(w, 'Crop')).toBeUndefined()
+    })
+})
+
+describe('RecipeImageEditor dialogs: saving', () => {
+    const existing = () => ({id: 8, file: '/media/a.jpg', isPrimary: true, order: 0, cropData: {x: 3, y: 4, width: 50, height: 50}})
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        addError.mockReset()
+        createRecipeImageMock.mockReset().mockResolvedValue({id: 5, file: '/media/new.png', isPrimary: false, order: 1})
+        updateCropMock.mockReset().mockResolvedValue({cropData: {x: 1}})
+        importMock.mockReset().mockResolvedValue({id: 9, file: 'http://x/1.jpg', isPrimary: false, order: 1})
+    })
+
+    function mountWith(images: any[]) {
+        const w = mountEditor()
+        return w.setProps({images} as any).then(() => w)
+    }
+    async function save(w: ReturnType<typeof mountEditor>, title: string) {
+        await button(opened(w, title)!, 'Save').trigger('click')
+        await flushPromises()
+    }
+
+    it.each([
+        ['the first image as the primary one', [], true, 0],
+        ['a further image behind the others', [existing()], false, 1],
+    ])('uploads %s, with its crop, and closes the dialog', async (_what, images: any[], primary, order) => {
+        const w = await mountWith(images)
+        ;(w.vm as any).showUpload = true
+        await flushPromises()
+
+        await save(w, 'add_image')
+
+        expect(createRecipeImageMock.mock.calls).toEqual([[1, expect.any(File), {x: 1}, primary, order]])
+        expect(images.at(-1)).toMatchObject({id: 5})
+        expect(opened(w, 'add_image')).toBeUndefined()
+    })
+
+    it('keeps the add-image dialog open with the file when the upload fails', async () => {
+        const failure = new Error('boom')
+        createRecipeImageMock.mockRejectedValue(failure)
+        const images: any[] = []
+        const w = await mountWith(images)
+        ;(w.vm as any).showUpload = true
+        await flushPromises()
+        resetSpy.mockClear()
+
+        await save(w, 'add_image')
+
+        expect(addError.mock.calls).toEqual([['CREATE_ERROR', failure]])
+        expect(images).toHaveLength(0)
+        expect(opened(w, 'add_image')).toBeDefined()
+        expect(resetSpy).not.toHaveBeenCalled()
+    })
+
+    it('opens the crop dialog on the image of its row with the stored crop, and saves the new one', async () => {
+        const other = {id: 7, file: '/media/z.jpg', isPrimary: false, order: 0, cropData: null}
+        const images = [other, existing()]
+        const w = await mountWith(images)
+
+        await w.findAll('button[aria-label="Crop"]')[1].trigger('click')
+        await flushPromises()
+        const editor = w.findComponent(ImageEditorStub)
+        expect(editor.props('imageSrc')).toBe('/media/a.jpg')
+        expect(editor.props('existingCropData')).toEqual({x: 3, y: 4, width: 50, height: 50})
+
+        await save(w, 'Crop')
+
+        expect(updateCropMock.mock.calls).toEqual([[8, {x: 1}]])
+        expect(images[1].cropData).toEqual({x: 1})
+        expect(images[0].cropData).toBeNull()
+        expect(opened(w, 'Crop')).toBeUndefined()
+    })
+
+    it('keeps the crop dialog open when saving the crop fails', async () => {
+        const failure = new Error('boom')
+        updateCropMock.mockRejectedValue(failure)
+        const images = [existing()]
+        const w = await mountWith(images)
+        await w.find('button[aria-label="Crop"]').trigger('click')
+        await flushPromises()
+
+        await save(w, 'Crop')
+
+        expect(addError.mock.calls).toEqual([['UPDATE_ERROR', failure]])
+        expect(images[0].cropData).toEqual({x: 3, y: 4, width: 50, height: 50})
+        expect(opened(w, 'Crop')).toBeDefined()
+    })
+
+    it('imports the picked source image from Save and closes the dialog', async () => {
+        const images = [existing()]
+        const w = await mountWith(images)
+        await (w.vm as any).openSourceImport()
+        await flushPromises()
+
+        ;(w.findComponent('.stub-source-picker') as any).vm.$emit('update:modelValue', ['http://x/1.jpg'])
+        await flushPromises()
+        expect(button(opened(w, 'ImportFromSource')!, 'Save').attributes('disabled')).toBeUndefined()
+        await save(w, 'ImportFromSource')
+
+        expect(importMock.mock.calls).toEqual([[1, 'http://x/1.jpg']])
+        expect(images.map(i => i.id)).toEqual([8, 9])
+        expect(opened(w, 'ImportFromSource')).toBeUndefined()
     })
 })

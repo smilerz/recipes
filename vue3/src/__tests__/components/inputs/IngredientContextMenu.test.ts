@@ -8,8 +8,8 @@
  * but the underlying a11y guarantee — translated, not hardcoded — is
  * the same property the test enforces).
  */
-import {describe, it, expect, vi, beforeEach} from 'vitest'
-import {mount} from '@vue/test-utils'
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest'
+import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, setActivePinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory} from 'vue-router'
@@ -22,6 +22,13 @@ vi.mock('vue-router', async (imp) => ({...(await imp<any>()), useRoute: () => ({
 vi.mock('@vueuse/core', async (imp) => ({...(await imp<any>()), useStorage: (_k: string, d: any) => ref(d)}))
 vi.mock('@vueuse/router', () => ({useRouteQuery: (_k: string, d: any) => ref(d)}))
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
+
+const {addToShopping, removeFromShopping, checkShoppingStatus, manageInventory, addError, addPreparedMessage} = vi.hoisted(() => ({
+    addToShopping: vi.fn(), removeFromShopping: vi.fn(), checkShoppingStatus: vi.fn(), manageInventory: vi.fn(), addError: vi.fn(), addPreparedMessage: vi.fn(),
+}))
+vi.mock('@/composables/useShoppingActions', () => ({useShoppingActions: () => ({addToShopping, removeFromShopping, checkShoppingStatus})}))
+vi.mock('@/composables/useInventoryActions', () => ({useInventoryActions: () => ({manageInventory})}))
+vi.mock('@/stores/MessageStore.ts', async (imp) => ({...(await imp<any>()), useMessageStore: () => ({addError, addPreparedMessage})}))
 
 import IngredientContextMenu from '@/components/inputs/IngredientContextMenu.vue'
 
@@ -86,7 +93,7 @@ describe('IngredientContextMenu', () => {
         expect(btn.attributes('aria-label')).toBe('Ingredient menu')
     })
 
-    it('mounts cleanly when the food is already on-hand', async () => {
+    it('ticks the Pantry row and offers View in pantry when the food is already on hand', async () => {
         const w = mountMenu({...INGREDIENT, food: {...INGREDIENT.food, foodOnhand: true}})
 
         ;(w.vm as any).menuOpen = true
@@ -201,11 +208,14 @@ describe('IngredientContextMenu', () => {
     it('toggleSubstitutes uses food.availableSubstitutes without any fetch call', async () => {
         const available = [{id: 7, name: 'Olive Oil'}, {id: 8, name: 'Canola Oil'}]
         const food = {...INGREDIENT.food, availableSubstitutes: available}
+        const substitutesRequest = (apiMock as any).apiFoodSubstitutesRetrieve = vi.fn().mockResolvedValue([])
         const fetchSpy = vi.spyOn(globalThis as any, 'fetch').mockResolvedValue({ok: true, json: async () => []} as any)
         const w = mountMenu({...INGREDIENT, food})
         await (w.vm as any).toggleSubstitutes()
+        await flushPromises()
         expect(fetchSpy).not.toHaveBeenCalled()
         expect((w.vm as any).allSubstitutes).toEqual(available)
+        expect(substitutesRequest).not.toHaveBeenCalled()
         fetchSpy.mockRestore()
     })
 
@@ -235,5 +245,168 @@ describe('IngredientContextMenu', () => {
 
         expect((w.vm as any).substitutesExpanded).toBe(true)
         expect((w.vm as any).allSubstitutes).toEqual(available)
+    })
+})
+
+describe('IngredientContextMenu menu rows', () => {
+    let mounted: ReturnType<typeof mountMenu>[] = []
+    const UNIT = {id: 2, name: 'cup'}
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        ;[addToShopping, removeFromShopping, checkShoppingStatus, manageInventory].forEach(f => f.mockReset().mockResolvedValue(true))
+        addError.mockReset()
+        addPreparedMessage.mockReset()
+        ;(apiMock as any).apiFoodPartialUpdate = vi.fn().mockResolvedValue({})
+    })
+    afterEach(() => {
+        mounted.forEach(w => w.unmount())
+        mounted = []
+        document.body.innerHTML = ''
+    })
+
+    async function open(food: Record<string, unknown> = {}, factor = 2) {
+        document.body.innerHTML = ''
+        const w = mountMenu({...INGREDIENT, amount: 3, unit: UNIT, food: {...INGREDIENT.food, ...food}})
+        mounted.push(w)
+        await w.setProps({ingredientFactor: factor})
+        ;(w.vm as any).menuOpen = true
+        await flushPromises()
+        return w
+    }
+
+    const row = (title: string) => [...document.body.querySelectorAll<HTMLElement>('.v-list-item')].find(r => r.textContent!.trim() === title)!
+    async function choose(title: string) {
+        row(title).click()
+        await flushPromises()
+    }
+    const ticked = (title: string) => row(title).querySelector('.fa-check') !== null
+
+    it('adds the scaled amount to the shopping list, ticks the row and reports it', async () => {
+        const w = await open({shopping: 'False'})
+        expect(ticked('Shopping')).toBe(false)
+
+        await choose('Shopping')
+
+        expect(addToShopping.mock.calls).toEqual([[{id: 1, name: 'Butter'}, 6, UNIT]])
+        expect(removeFromShopping).not.toHaveBeenCalled()
+        expect(ticked('Shopping')).toBe(true)
+        expect(w.emitted('update:foodStatus')).toEqual([[{shopping: 'True'}]])
+        expect(addPreparedMessage.mock.calls).toEqual([['CREATE_SUCCESS']])
+    })
+
+    it('takes a food that is on the list off it, and then shows what the server says is left', async () => {
+        checkShoppingStatus.mockResolvedValue(false)
+        const w = await open({shopping: 'True'})
+
+        await choose('Shopping')
+
+        expect(removeFromShopping.mock.calls[0][0]).toEqual({id: 1, name: 'Butter'})
+        expect(addToShopping).not.toHaveBeenCalled()
+        expect(checkShoppingStatus.mock.calls).toEqual([[1]])
+        expect(ticked('Shopping')).toBe(false)
+        expect(w.emitted('update:foodStatus')).toEqual([[{shopping: 'False'}]])
+    })
+
+    it('keeps the tick and reports nothing when the removal is called off', async () => {
+        removeFromShopping.mockResolvedValue(false)
+        const w = await open({shopping: 'True'})
+
+        await choose('Shopping')
+
+        expect(checkShoppingStatus).not.toHaveBeenCalled()
+        expect(ticked('Shopping')).toBe(true)
+        expect(w.emitted('update:foodStatus')).toBeUndefined()
+    })
+
+    it('reports a failed add and leaves the food off the list', async () => {
+        const failure = new Error('boom')
+        addToShopping.mockRejectedValue(failure)
+        const w = await open({shopping: 'False'})
+
+        await choose('Shopping')
+
+        expect(addError.mock.calls).toEqual([['CREATE_ERROR', failure]])
+        expect(ticked('Shopping')).toBe(false)
+        expect(w.emitted('update:foodStatus')).toBeUndefined()
+    })
+
+    it('adds once however often the row is pressed while the add is running', async () => {
+        addToShopping.mockImplementation(() => new Promise(() => {}))
+        await open({shopping: 'False'})
+
+        await choose('Shopping')
+        await choose('Shopping')
+
+        expect(addToShopping).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([[true, 'True'], [false, 'False']])('after the pantry dialog, shows and reports whether the food has entries (%s)', async (has, text) => {
+        manageInventory.mockResolvedValue(has)
+        const w = await open({inInventory: has ? 'False' : 'True'})
+
+        await choose('Pantry')
+
+        expect(manageInventory.mock.calls[0][0]).toEqual({id: 1, name: 'Butter'})
+        expect(manageInventory.mock.calls[0][3]).toEqual({amount: 6, unit: UNIT})
+        expect(ticked('Pantry')).toBe(has)
+        expect(w.emitted('update:foodStatus')).toEqual([[{inInventory: text, foodOnhand: has}]])
+    })
+
+    it('reports a failed pantry change and changes nothing', async () => {
+        const failure = new Error('boom')
+        manageInventory.mockRejectedValue(failure)
+        const w = await open({inInventory: 'True'})
+
+        await choose('Pantry')
+
+        expect(addError.mock.calls).toEqual([['UPDATE_ERROR', failure]])
+        expect(ticked('Pantry')).toBe(true)
+        expect(w.emitted('update:foodStatus')).toBeUndefined()
+    })
+
+    it('switches Ignore shopping off for an ignored food', async () => {
+        const w = await open({ignoreShopping: true})
+        expect(ticked('IgnoreShopping')).toBe(true)
+
+        await choose('IgnoreShopping')
+
+        expect((apiMock as any).apiFoodPartialUpdate.mock.calls).toEqual([[{id: 1, patchedFood: {ignoreShopping: false}}]])
+        expect(ticked('IgnoreShopping')).toBe(false)
+        expect(w.emitted('update:foodStatus')).toEqual([[{ignoreShopping: false}]])
+    })
+
+    it('reports a failed Ignore shopping change and leaves it unticked', async () => {
+        const failure = new Error('boom')
+        ;(apiMock as any).apiFoodPartialUpdate.mockRejectedValue(failure)
+        const w = await open()
+
+        await choose('IgnoreShopping')
+
+        expect(addError.mock.calls).toEqual([['UPDATE_ERROR', failure]])
+        expect(ticked('IgnoreShopping')).toBe(false)
+        expect(w.emitted('update:foodStatus')).toBeUndefined()
+    })
+
+    it('turns a scaled amount into a factor of the unscaled recipe amount', async () => {
+        const w = await open({}, 2)
+
+        const scaler = w.findComponent('.stub-scaler') as any
+        scaler.vm.$emit('confirm', 12)
+
+        expect(w.emitted('scale')).toEqual([[4]])
+    })
+
+    it('colours the trigger for a food on the shopping list in shopping mode', async () => {
+        const w = await open({shopping: 'False'})
+        const store = (w.vm.$pinia as any)._s.get('user_preference_store')
+        store.deviceSettings.recipe_contextMenuColor = 'shopping'
+        await flushPromises()
+        expect(w.get('.v-btn').attributes('style') ?? '').not.toContain('--v-theme-success')
+
+        await choose('Shopping')
+
+        expect(w.get('.v-btn').attributes('style')).toContain('--v-theme-success')
     })
 })
