@@ -863,6 +863,9 @@ describe('UseUpDialog failures and edge cases', () => {
         await flushPromises()
 
         expect([save().textContent!.trim(), save().disabled]).toEqual(['Save (1)', false])
+        save().click()
+        await flushPromises()
+        expect(apiMock.apiInventoryEntryDrawDownCreate).toHaveBeenCalledWith({drawDown: {items: [{food: 1, amount: 2, unit: 7, newUnit: 8}]}})
         wrapper.unmount()
     })
 

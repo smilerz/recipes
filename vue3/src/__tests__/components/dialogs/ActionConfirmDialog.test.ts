@@ -88,6 +88,12 @@ describe('ActionConfirmDialog', () => {
 
         api.selectedValue = 20
         expect(api.selectedValue).toBe(20)
+
+        // a value the list does not have selected yet, so it shows that writing changes the list
+        api.selectedValue = 10
+        await flushPromises()
+        expect(api.selectedValue).toBe(10)
+        expect(select.props('modelValue')).toBe(10)
         wrapper.unmount()
     })
 
