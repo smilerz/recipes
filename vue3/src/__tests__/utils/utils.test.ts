@@ -6,7 +6,8 @@ import {
     stringToBool,
     boolOrUndefinedTransformer,
     numberOrUndefinedTransformer,
-    buildSubtitleParts, settleAll, toggleInList} from '@/utils/utils'
+    buildSubtitleParts, settleAll, toggleInList, formatDateTime} from '@/utils/utils'
+import {Settings} from 'luxon'
 
 const t = (k: string) => k
 
@@ -213,3 +214,17 @@ describe('settleAll', () => {
     })
 })
 
+
+describe('formatDateTime', () => {
+    it('writes a short date and time in the locale and zone set', () => {
+        const before = {locale: Settings.defaultLocale, zone: Settings.defaultZone}
+        Settings.defaultLocale = 'de-DE'
+        Settings.defaultZone = 'Europe/Berlin'
+        try {
+            expect(formatDateTime(new Date('2026-12-25T15:15:30Z'))).toBe('25.12.2026, 16:15')
+        } finally {
+            Settings.defaultLocale = before.locale
+            Settings.defaultZone = before.zone
+        }
+    })
+})

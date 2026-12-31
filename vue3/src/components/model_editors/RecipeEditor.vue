@@ -192,6 +192,7 @@ import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {mergeAllSteps, mergeStep, splitAllSteps} from "@/utils/step_utils.ts";
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
+import {removeFloatNoise} from "@/utils/number_utils";
 import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import AiActionButton from "@/components/buttons/AiActionButton.vue";
@@ -377,9 +378,11 @@ function aiStepSort(providerId: number) {
 /**
  * change all ingredient amounts of a recipe to the given number of servings
  * based on the current servings
- * @param targetServings
+ * @param targetServings ignored unless above zero: the dialog can also hand over an emptied field
  */
 function scaleRecipe(targetServings: number) {
+    if (!(targetServings > 0)) return
+
     if (!editingObj.value.servings) {
         editingObj.value.servings = 1
     }
@@ -387,7 +390,7 @@ function scaleRecipe(targetServings: number) {
     let scalingFactor = targetServings / editingObj.value.servings
     editingObj.value.steps.forEach(s => {
         s.ingredients.forEach(i => {
-            i.amount *= scalingFactor
+            i.amount = removeFloatNoise(i.amount * scalingFactor)
         })
     })
     editingObj.value.servings = targetServings

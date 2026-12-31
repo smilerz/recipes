@@ -13,6 +13,15 @@ export function roundDecimals(num: number) {
 }
 
 /**
+ * drop the stray digits of binary arithmetic (0.30000000000000004 -> 0.3) without rounding away any digit that means something
+ * @param num number to clean
+ */
+export function removeFloatNoise(num: number) {
+    const short = Number(num.toFixed(9))
+    return Math.abs(num - short) <= 1e-12 * Math.abs(num) ? short : num
+}
+
+/**
  * calculates the amount of food, based on the factor and converts it to a fraction if that is the users preference
  * @param amount food amount to calculate based upon
  * @param factor factor to scale food amount by

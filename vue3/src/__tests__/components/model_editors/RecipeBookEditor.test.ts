@@ -187,3 +187,213 @@ describe('RecipeBookEditor adding and removing recipes', () => {
         expect(addMessageMock).not.toHaveBeenCalled()
     })
 })
+
+describe('RecipeBookEditor a book with more than one page of recipes', () => {
+    beforeEach(() => {
+        localStorage.clear()
+        setActivePinia(createPinia())
+        resetApiMock()
+        addMessageMock.mockReset()
+    })
+
+    const entry = (id: number, recipe: number) => ({id, book: 4, recipe})
+    const page = () => ({results: [entry(11, 1), entry(12, 2)], count: 40})
+
+    /** the first page of two of a book with 40 recipes; `lookup` answers the question whether a recipe is in the book */
+    async function openBook(lookup: () => Promise<any> = () => Promise.resolve({results: [], count: 0})) {
+        apiMock.apiRecipeBookEntryList.mockImplementation((args: any) => args.recipe === undefined ? Promise.resolve(page()) : lookup())
+        const vm = mountEditor().vm as any
+        vm.editingObj = {id: 4, name: 'Weeknights'}
+        vm.loadRecipeBookEntries({page: 1, itemsPerPage: 2})
+        await flushPromises()
+        return vm
+    }
+
+    const add = async (vm: any, recipe: number) => {
+        vm.selectedRecipe = {id: recipe, name: 'Soup'}
+        vm.addRecipeToBook()
+        await flushPromises()
+    }
+
+    const ids = (vm: any) => vm.recipeBookEntries.map((e: any) => e.id)
+
+    it('warns about a recipe that is in the book on another page, and does not add it', async () => {
+        const vm = await openBook(() => Promise.resolve({results: [entry(30, 9)], count: 1}))
+
+        await add(vm, 9)
+
+        expect(apiMock.apiRecipeBookEntryList).toHaveBeenLastCalledWith(expect.objectContaining({book: 4, recipe: 9, makenowBadge: false}))
+        expect(apiMock.apiRecipeBookEntryCreate).not.toHaveBeenCalled()
+        expect(addMessageMock.mock.calls).toEqual([[MessageType.WARNING, 'WarningRecipeBookEntryDuplicate', 5000]])
+        expect(ids(vm)).toEqual([11, 12])
+        expect(vm.itemCount).toBe(40)
+        expect(vm.selectedRecipe).toEqual({})
+    })
+
+    it('counts a recipe that is added', async () => {
+        apiMock.apiRecipeBookEntryCreate.mockResolvedValue(entry(41, 9))
+        const vm = await openBook()
+
+        await add(vm, 9)
+
+        expect(ids(vm)).toEqual([11, 12, 41])
+        expect(vm.itemCount).toBe(41)
+    })
+
+    it('lists and counts a recipe once when add is pressed twice before the server answers', async () => {
+        apiMock.apiRecipeBookEntryCreate.mockResolvedValue(entry(41, 9))
+        const vm = await openBook()
+        vm.selectedRecipe = {id: 9, name: 'Soup'}
+
+        vm.addRecipeToBook()
+        vm.addRecipeToBook()
+        await flushPromises()
+
+        expect(ids(vm)).toEqual([11, 12, 41])
+        expect(vm.itemCount).toBe(41)
+    })
+
+    it('adds nothing and says so when the book cannot be searched', async () => {
+        const vm = await openBook(() => Promise.reject(new Error('offline')))
+
+        await add(vm, 9)
+
+        expect(apiMock.apiRecipeBookEntryCreate).not.toHaveBeenCalled()
+        expect(vm.itemCount).toBe(40)
+        expect(vm.selectedRecipe).toEqual({id: 9, name: 'Soup'})
+    })
+
+    it('counts a removed recipe out, and in again on Undo', async () => {
+        apiMock.apiRecipeBookEntryDestroy = vi.fn().mockResolvedValue(undefined)
+        apiMock.apiRecipeBookEntryCreate.mockResolvedValue(entry(21, 2))
+        const vm = await openBook()
+
+        vm.removeRecipeFromBook(vm.recipeBookEntries[1])
+        await flushPromises()
+        expect(vm.itemCount).toBe(39)
+
+        addMessageMock.mock.calls[0]![4].callback()
+        await flushPromises()
+        expect(vm.itemCount).toBe(40)
+    })
+})
+
+describe('RecipeBookEditor removing the last recipe of a page', () => {
+    beforeEach(() => {
+        localStorage.clear()
+        setActivePinia(createPinia())
+        resetApiMock()
+        addMessageMock.mockReset()
+    })
+
+    const entry = (id: number) => ({id, book: 4, recipe: id})
+
+    /** a book whose entries the server holds, shown two a page, at page `page` */
+    async function openAt(page: number, ids: number[]) {
+        let stored = ids.map(entry)
+        apiMock.apiRecipeBookEntryList.mockImplementation((args: any) =>
+            Promise.resolve({results: stored.slice((args.page - 1) * 2, args.page * 2), count: stored.length}))
+        apiMock.apiRecipeBookEntryDestroy = vi.fn().mockImplementation(async (args: any) => {
+            stored = stored.filter(e => e.id !== args.id)
+        })
+        apiMock.apiRecipeBookEntryCreate.mockImplementation(async () => {
+            stored.push(entry(99))
+            return entry(99)
+        })
+        const vm = mountEditor().vm as any
+        vm.editingObj = {id: 4, name: 'Weeknights'}
+        vm.loadRecipeBookEntries({page, itemsPerPage: 2})
+        await flushPromises()
+        return vm
+    }
+
+    const remove = async (vm: any, index: number) => {
+        vm.removeRecipeFromBook(vm.recipeBookEntries[index])
+        await flushPromises()
+    }
+    const shown = (vm: any) => [vm.tablePage, vm.recipeBookEntries.map((e: any) => e.id), vm.itemCount]
+
+    it('goes to the page before when the last page is emptied', async () => {
+        const vm = await openAt(2, [1, 2, 3])
+        vm.pageSize = 2
+
+        await remove(vm, 0)
+
+        expect(shown(vm)).toEqual([1, [1, 2], 2])
+    })
+
+    it('fills an emptied page from the ones after it', async () => {
+        const vm = await openAt(1, [1, 2, 3])
+        vm.pageSize = 2
+
+        await remove(vm, 0)
+        await remove(vm, 0)
+
+        expect(shown(vm)).toEqual([1, [3], 1])
+    })
+
+    it('takes both off when a second is removed before the first has come back', async () => {
+        const vm = await openAt(1, [1, 2, 3])
+        vm.pageSize = 2
+
+        const [first, second] = vm.recipeBookEntries
+        vm.removeRecipeFromBook(first)
+        vm.removeRecipeFromBook(second)
+        await flushPromises()
+
+        expect(shown(vm)).toEqual([1, [3], 1])
+    })
+
+    it('shows the page as the server has it on an Undo after the page was filled again', async () => {
+        const vm = await openAt(1, [1, 2, 3, 4, 5])
+        vm.pageSize = 2
+        await remove(vm, 0)
+        await remove(vm, 0)
+
+        addMessageMock.mock.calls.at(-1)![4].callback()
+        await flushPromises()
+
+        expect(shown(vm)).toEqual([1, [3, 4], 4])
+    })
+
+    it('shows the page as the server has it on an Undo when the next page arrived after the remove', async () => {
+        const vm = await openAt(1, [1, 2, 3, 4, 5])
+        vm.pageSize = 2
+        let arrive: () => void = () => {}
+        apiMock.apiRecipeBookEntryList.mockImplementationOnce(() => new Promise(resolve => {
+            arrive = () => resolve({results: [entry(4), entry(5)], count: 4})
+        }))
+
+        vm.removeRecipeFromBook(vm.recipeBookEntries[0])
+        vm.loadRecipeBookEntries({page: 2, itemsPerPage: 2})
+        await flushPromises()
+        arrive()
+        await flushPromises()
+        addMessageMock.mock.calls.at(-1)![4].callback()
+        await flushPromises()
+
+        expect(shown(vm)).toEqual([2, [4, 5], 5])
+    })
+
+    it('shows the page as the server has it on an Undo from another page', async () => {
+        const vm = await openAt(2, [1, 2, 3])
+        vm.pageSize = 2
+        await remove(vm, 0)
+
+        addMessageMock.mock.calls[0]![4].callback()
+        await flushPromises()
+
+        expect(shown(vm)).toEqual([1, [1, 2], 3])
+    })
+
+    it('stays on an empty first page when the book is empty', async () => {
+        const vm = await openAt(1, [1])
+        vm.pageSize = 2
+        apiMock.apiRecipeBookEntryList.mockClear()
+
+        await remove(vm, 0)
+
+        expect(shown(vm)).toEqual([1, [], 0])
+        expect(apiMock.apiRecipeBookEntryList).not.toHaveBeenCalled()
+    })
+})

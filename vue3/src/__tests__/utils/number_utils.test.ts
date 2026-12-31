@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
-import { frac } from '@/utils/number_utils'
+import { frac, removeFloatNoise } from '@/utils/number_utils'
 
 describe('frac', () => {
     it('returns [0, 0, 1] for zero', () => {
@@ -62,5 +62,15 @@ describe('frac', () => {
 
     it('handles 3/16', () => {
         expect(frac(3 / 16, 16, false)).toEqual([0, 3, 16])
+    })
+})
+
+describe('removeFloatNoise', () => {
+    it.each([[0.1 * 3, 0.3], [1.1 * 3, 3.3], [0.9999999999999999, 1], [-0.1 * 3, -0.3], [1000000.1 * 3, 3000000.3]])('writes %s as %s', (given, expected) => {
+        expect(removeFloatNoise(given)).toBe(expected)
+    })
+
+    it.each([0, 0.125, 1 / 3, 4 / 3, 1e-12, 0.1234567891234, NaN, Infinity])('leaves %s as it is', (given) => {
+        expect(removeFloatNoise(given)).toBe(given)
     })
 })
