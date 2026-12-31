@@ -225,7 +225,7 @@ const unsaved = defineModel<boolean>('dirty', {default: false})
 watch(dirty, value => unsaved.value = value, {immediate: true})
 
 const ingredientFactor = computed(() => {
-    return servings.value / ((recipe.value.servings != undefined) ? recipe.value.servings : 1)
+    return servings.value / Math.max(recipe.value.servings ?? 1, 1)
 })
 
 /**
@@ -293,7 +293,6 @@ function rememberLoadedChoices() {
  */
 function loadRecipeData() {
     let api = new ApiApi()
-    let promises: Promise<any>[] = []
     loading.value = true
 
     // the opener already has them (the meal plan's Prep section loaded the same recipes): nothing to fetch
@@ -315,17 +314,13 @@ function loadRecipeData() {
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
-    promises.push(recipeRequest)
 
     api.apiRecipeRelatedList({id: props.recipe.id!}).then(r => {
-        r.forEach(rs => {
-            let p = api.apiRecipeRetrieve({id: rs.id!}).then(recipe => {
-                relatedRecipes.value.push(recipe)
-            })
-            promises.push(p)
-        })
+        const relatedRequests = Promise.allSettled(r.map(rs => api.apiRecipeRetrieve({id: rs.id!})))
 
-        Promise.allSettled(promises).then(() => {
+        Promise.all([recipeRequest, relatedRequests]).then(([, results]) => {
+            // in the order the server relates them, not the order they answered in
+            relatedRecipes.value = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
             loading.value = false
             buildDialogRecipes()
             rememberLoadedChoices()
