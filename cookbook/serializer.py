@@ -1661,6 +1661,13 @@ class RecipeImageSerializer(serializers.ModelSerializer):
         if 'rotate' in value and value['rotate'] not in (0, 90, 180, 270):
             raise ValidationError(_('crop_data rotate must be 0, 90, 180, or 270.'))
 
+    def validate_recipe(self, recipe):
+        # an image goes only onto a recipe the user may see: a housemate's private recipe is not theirs to add to
+        request = self.context.get('request')
+        if request is not None and not can_view_recipe(request.user, recipe):
+            raise ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
+        return recipe
+
     def create(self, validated_data):
         self.check_crop_data(validated_data)
         validated_data['created_by'] = self.context['request'].user
