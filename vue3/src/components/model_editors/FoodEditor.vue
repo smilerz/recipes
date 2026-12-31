@@ -449,7 +449,10 @@ function deleteUnitConversion(unitConversion: UnitConversion, database = false) 
  */
 function restoreUnitConversion(unitConversion: UnitConversion, index: number) {
     const api = new ApiApi()
-    api.apiUnitConversionCreate({unitConversion: {...unitConversion, id: undefined}}).then(r => {
+    // the create also writes the food it is handed: read it again, the one held may be out of date by now
+    api.apiFoodRetrieve({id: unitConversion.food!.id!}).then(food => {
+        return api.apiUnitConversionCreate({unitConversion: {...unitConversion, id: undefined, food}})
+    }).then(r => {
         insertUnitConversion(r, index)
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)

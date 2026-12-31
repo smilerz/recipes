@@ -89,6 +89,8 @@ const selectedRecipe = ref({} as Recipe)
 
 const tablePage = ref(1)
 const itemCount = ref(0)
+// counts the pages asked for, to tell whether the one on screen has been replaced
+let pagesRead = 0
 const pageSize = usePageSize('RecipeBook')
 
 function onPageSize(size: number) {
@@ -161,12 +163,14 @@ function removeRecipeFromBook(recipeBookEntry: RecipeBookEntry) {
     // capture for undo before deleting
     const book = recipeBookEntry.book
     const recipe = recipeBookEntry.recipe
-    const index = recipeBookEntries.value.findIndex(rBE => rBE.id! == recipeBookEntry.id!)
-    const page = tablePage.value
 
     api.apiRecipeBookEntryDestroy({id: recipeBookEntry.id!}).then((r) => {
-        recipeBookEntries.value.splice(index, 1)
+        // looked up now: another remove or a page change may have moved the rows since the click
+        const index = recipeBookEntries.value.findIndex(rBE => rBE.id! == recipeBookEntry.id!)
+        if (index >= 0) recipeBookEntries.value.splice(index, 1)
         itemCount.value--
+        // a page read after this point is no longer the one the entry was taken from
+        const read = index >= 0 ? pagesRead : -1
         // the page is empty but the book is not: show what the server has there now, or on the new last page
         if (recipeBookEntries.value.length == 0 && itemCount.value > 0) {
             const lastPage = Math.ceil(itemCount.value / pageSize.value)
@@ -174,7 +178,7 @@ function removeRecipeFromBook(recipeBookEntry: RecipeBookEntry) {
         }
         useMessageStore().addMessage(MessageType.SUCCESS, {title: t('Removed'), text: ''}, 6000, {}, {
             label: t('Undo'),
-            callback: () => restoreRecipeToBook(book, recipe, page, index),
+            callback: () => restoreRecipeToBook(book, recipe, read, index),
         })
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
@@ -184,11 +188,11 @@ function removeRecipeFromBook(recipeBookEntry: RecipeBookEntry) {
 /**
  * undo a removeRecipeFromBook by recreating the entry and putting it back at its original position
  */
-function restoreRecipeToBook(book: number, recipe: number, page: number, index: number) {
+function restoreRecipeToBook(book: number, recipe: number, read: number, index: number) {
     let api = new ApiApi()
 
     api.apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe}}).then(r => {
-        if (tablePage.value == page) {
+        if (pagesRead == read) {
             recipeBookEntries.value.splice(Math.min(index, recipeBookEntries.value.length), 0, r)
             itemCount.value++
         } else {
@@ -214,6 +218,7 @@ function loadRecipeBookEntries(options: VDataTableUpdateOptions) {
         tablePage.value = options.page
     }
 
+    pagesRead++
     api.apiRecipeBookEntryList({page: options.page, pageSize: options.itemsPerPage ?? pageSize.value, book: editingObj.value.id, makenowBadge: false}).then((r: any) => {
         recipeBookEntries.value = r.results
         itemCount.value = r.count
