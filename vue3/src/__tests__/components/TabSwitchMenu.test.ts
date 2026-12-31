@@ -71,3 +71,43 @@ describe('TabSwitchMenu', () => {
         w.unmount()
     })
 })
+
+// (the helper above holds the menu open; these open it from the tab and leave it to itself)
+describe('TabSwitchMenu single choice', () => {
+    async function openFromTab(props: Record<string, any>) {
+        const w = mount({
+            components: {TabSwitchMenu},
+            setup: () => ({bound: {items, clearLabel: 'All', ...props}}),
+            template: '<button class="tab"><span>x</span><tab-switch-menu v-bind="bound" @select="$emit(\'select\', $event)"/></button>',
+            emits: ['select'],
+        }, {attachTo: document.body, global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})]}})
+        await flushPromises()
+        await w.find('button.tab').trigger('click')
+        await flushPromises()
+        return w
+    }
+    const row = (w: Awaited<ReturnType<typeof openFromTab>>, name: string) => w.findAllComponents(VListItem).find(i => i.text() === name)!
+    const isOpen = () => document.body.querySelector('.v-overlay--active') !== null
+
+    it('keeps the chosen one chosen when it is picked again, and closes', async () => {
+        const w = await openFromTab({selectedIds: [3]})
+        expect(isOpen()).toBe(true)
+
+        await row(w, 'Marianos').trigger('click')
+        await flushPromises()
+
+        expect(w.emitted('select')).toEqual([[[3]]])
+        expect(isOpen()).toBe(false)
+        w.unmount()
+    })
+
+    it('stays open while several can be chosen', async () => {
+        const w = await openFromTab({selectedIds: [3], multiple: true})
+
+        await row(w, 'Jewel').trigger('click')
+        await flushPromises()
+
+        expect(isOpen()).toBe(true)
+        w.unmount()
+    })
+})

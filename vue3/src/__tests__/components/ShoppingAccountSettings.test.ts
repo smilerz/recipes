@@ -20,6 +20,8 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 import {makeUserPreference} from '@/__tests__/factories'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import ShoppingAccountSettings from '@/components/display/ShoppingAccountSettings.vue'
+import {ApiApi} from '@/openapi'
+import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 
 function mountSettings() {
     const pinia = createPinia()
@@ -48,6 +50,11 @@ describe('ShoppingAccountSettings', () => {
         for (const field of ['auto-sync', 'default-delay', 'recent-days', 'left-handed']) {
             expect(wrapper.find(`[data-test="setting-${field}"]`).exists(), field).toBe(true)
         }
+        const label = (field: string) => wrapper.get(`[data-test="setting-${field}"] label`).text()
+        expect(label('auto-sync')).toBe('shopping_auto_sync')
+        expect(label('default-delay')).toBe('default_delay')
+        expect(label('recent-days')).toBe('shopping_recent_days')
+        expect(label('left-handed')).toBe('left_handed')
         wrapper.unmount()
     })
 
@@ -107,6 +114,69 @@ describe('ShoppingAccountSettings', () => {
         await vi.advanceTimersByTimeAsync(1500)
 
         expect(save).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+})
+
+// the server refuses intervals below its minimum (5 here), so the field does not offer them; 0 means off and stays allowed
+describe('ShoppingAccountSettings minimum sync interval', () => {
+    async function type(wrapper: ReturnType<typeof mountSettings>['wrapper'], value: string) {
+        const input = wrapper.get('[data-test="setting-auto-sync"] input')
+        await input.trigger('focus')
+        await input.setValue(value)
+        await input.trigger('blur')
+        await nextTick()
+    }
+
+    it('raises a typed interval below the server minimum to the minimum', async () => {
+        const {wrapper, store} = mountSettings()
+
+        await type(wrapper, '2')
+
+        expect(store.userSettings.shoppingAutoSync).toBe(5)
+        wrapper.unmount()
+    })
+
+    it('leaves sync off when it is off, and Disable turns it off', async () => {
+        const {wrapper, store} = mountSettings()
+
+        await wrapper.get('[data-test="setting-auto-sync"] button[title="Disable"]').trigger('click')
+        expect(store.userSettings.shoppingAutoSync).toBe(0)
+
+        await type(wrapper, '0')
+        expect(store.userSettings.shoppingAutoSync).toBe(0)
+        wrapper.unmount()
+    })
+})
+
+describe('ShoppingAccountSettings when saving fails', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => {
+        vi.useRealTimers()
+        delete (ApiApi.prototype as any).apiUserPreferencePartialUpdate
+    })
+
+    it('reports the error, keeps what was set, and saves again on the next change', async () => {
+        const failure = new Error('boom')
+        const update = vi.fn().mockRejectedValue(failure)
+        ;(ApiApi.prototype as any).apiUserPreferencePartialUpdate = update
+        const {wrapper, store, save} = mountSettings()
+        save.mockRestore()
+        const addError = vi.spyOn(useMessageStore(), 'addError').mockImplementation(() => {})
+
+        store.userSettings.defaultDelay = 7
+        await nextTick()
+        await vi.advanceTimersByTimeAsync(1500)
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, failure)
+        expect(store.userSettings.defaultDelay).toBe(7)
+
+        store.userSettings.defaultDelay = 8
+        await nextTick()
+        await vi.advanceTimersByTimeAsync(1500)
+
+        expect(update).toHaveBeenCalledTimes(2)
+        expect(update.mock.calls[1][0].patchedUserPreference.defaultDelay).toBe(8)
         wrapper.unmount()
     })
 })

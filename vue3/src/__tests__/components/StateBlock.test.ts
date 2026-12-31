@@ -48,10 +48,19 @@ describe('StateBlock', () => {
     it('is smaller inline, for a list or a dialog body', () => {
         expect(mountBlock({message: 'x'}).classes()).not.toContain('state-block--inline')
         expect(mountBlock({message: 'x', inline: true}).classes()).toContain('state-block--inline')
+        // less room around it, and a smaller spinner
+        expect(mountBlock({message: 'x', inline: true}).classes()).toContain('pa-3')
+        expect(mountBlock({message: 'x', inline: true}).classes()).not.toContain('pa-8')
+        expect(mountBlock({message: 'x'}).classes()).toContain('pa-8')
+        expect(mountBlock({state: 'loading', inline: true}).findComponent({name: 'VProgressCircular'}).props('size')).toBe(24)
+        expect(mountBlock({state: 'loading'}).findComponent({name: 'VProgressCircular'}).props('size')).toBe('default')
     })
 
     it('hands attributes such as data-test to its root', () => {
         const w = mount(StateBlock, {props: {state: 'empty', message: 'x'}, attrs: {'data-test': 'pantry-empty'}, global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {}}})]}})
         expect(w.attributes('data-test')).toBe('pantry-empty')
+        // on the block itself, not on a wrapper around it
+        expect(w.classes()).toContain('state-block')
+        expect(w.element.firstElementChild!.textContent).toBe('x')
     })
 })

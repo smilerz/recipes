@@ -21,7 +21,7 @@ function fakeEditor(textarea?: Record<string, any> | null) {
 
 function mountEditor(step: Record<string, any>, textarea?: Record<string, any> | null) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {ScalableNumber: 'Scalable number', Ingredients: 'Ingredients'}}, missingWarn: false, fallbackWarn: false})
-    return mount(StepMarkdownEditor, {props: {modelValue: step as any}, global: {plugins: [i18n], components: {'mavon-editor': fakeEditor(textarea)}}})
+    return mount(StepMarkdownEditor, {attachTo: document.body, props: {modelValue: step as any}, global: {plugins: [i18n], components: {'mavon-editor': fakeEditor(textarea)}}})
 }
 
 describe('StepMarkdownEditor', () => {
@@ -57,5 +57,36 @@ describe('StepMarkdownEditor', () => {
         await flushPromises()
 
         expect(step.instruction).toBe('abcdef')
+    })
+})
+
+describe('StepMarkdownEditor ingredient templates', () => {
+    const textarea = () => ({selectionStart: 3, selectionEnd: 3, focus: vi.fn(), addEventListener: vi.fn()})
+
+    it('lists the ingredients that have a food and inserts the one picked, by its place in the step', async () => {
+        const step = {id: 1, instruction: 'abcdef', ingredients: [
+            {isHeader: true, food: {name: 'For the syrup'}},
+            {food: null},
+            {amount: 1, food: {name: 'Lime'}},
+        ]}
+        const w = mountEditor(step, textarea())
+
+        await flushPromises()
+        await w.get('button.fa-code').trigger('click')
+        await flushPromises()
+        const items = [...document.body.querySelectorAll('.v-list-item')] as HTMLElement[]
+        expect(items).toHaveLength(1)
+        expect(items[0].textContent).toContain('Lime')
+
+        items[0].click()
+        await flushPromises()
+
+        expect(step.instruction).toBe('abc{{ ingredients[2] }}{# Lime #} def')
+    })
+
+    it('has no template button when no ingredient has a food', () => {
+        const w = mountEditor({id: 1, instruction: '', ingredients: [{isHeader: true, food: {name: 'Header'}}, {food: null}]}, textarea())
+
+        expect(w.find('button.fa-code').exists()).toBe(false)
     })
 })

@@ -91,6 +91,7 @@ describe('StepEditor', () => {
             return html.includes('clipboard-list')
         })
         expect(clipboardBtn).toBeTruthy()
+        expect(clipboardBtn!.attributes('aria-label')).toBe('paste_ingredients')
         await clipboardBtn!.trigger('click')
         await flushPromises()
 
@@ -109,6 +110,8 @@ describe('StepEditor', () => {
         await flushPromises()
 
         expect((apiMock as any).apiIngredientParserPostCreate).toHaveBeenCalled()
+        // what was typed into the box is what is parsed
+        expect((apiMock as any).apiIngredientParserPostCreate).toHaveBeenCalledWith({ingredientParserRequest: {ingredients: ['2 cups flour']}})
         // Empty headline (isHeader=true, no food/note/amount) must survive the paste filter
         expect(step.ingredients.some(i => i.isHeader && !i.food && !i.note && i.amount === 0)).toBe(true)
         // Parsed ingredient must also be present
@@ -135,6 +138,21 @@ describe('StepEditor', () => {
 
         const scaleInput = w.find('[data-test="step-recipe-scale"]')
         expect(scaleInput.exists()).toBe(true)
+        w.unmount()
+
+        // the field holds the step's own scale, and writes what is typed back to it
+        const other = makeStep({stepRecipe: 7, stepRecipeScale: 3})
+        const again = mountEditor(other)
+        await flushPromises()
+        const input = again.get('[data-test="step-recipe-scale"]').element.closest('.v-input')!.querySelector('input')!
+        expect(input.value).toBe('3')
+
+        const field = again.findAll('input').find(i => i.element === input)!
+        await field.trigger('focus')
+        await field.setValue('2')
+        await field.trigger('blur')
+        expect(other.stepRecipeScale).toBe(2)
+        again.unmount()
     })
 
     it('shows a preview when the step has a file with an image preview', async () => {

@@ -3,7 +3,7 @@
  * showed that fraction; the embedded recipe under its step showed the full amounts, so one page gave two answers.
  */
 import {describe, expect, it, vi} from 'vitest'
-import {mount} from '@vue/test-utils'
+import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import {makeIngredient, makeStep} from '@/__tests__/factories'
@@ -106,6 +106,8 @@ describe('StepView: the embedded recipe\'s scale is a chip that opens a small di
         expect(wrapper.find('[data-test="step-recipe-scale"]').classes()).toContain('v-chip')
         expect(wrapper.find('[data-test="step-recipe-scale"]').classes()).toContain('rounded-sm')  // squarer than the default pill
         expect(chipText(wrapper)).toContain('Scale: 0.5')
+        const header = wrapper.findAll('.v-card-title').find(t => t.find('[data-test="step-recipe-scale"]').exists() && t.text().includes('Simple Syrup'))
+        expect(header).toBeTruthy()
     })
 
     it('shows 1 when the step has no scale', () => {
@@ -150,5 +152,23 @@ describe('StepView: the embedded recipe\'s scale is a chip that opens a small di
 
         // the step's own table first (still 2), then the embedded recipe's (2 x 0.75)
         expect(wrapper.findAll('.stub-table').map(t => t.attributes('data-factor'))).toEqual(['2', '1.5'])
+    })
+})
+
+describe('StepView: pressing the scale chip', () => {
+    it('opens the dialog, with the scale in use in its field and the recipe\'s own scale in its text', async () => {
+        document.body.innerHTML = ''
+        const {wrapper} = mountEmbedding({stepRecipeScale: 0.5})
+        const dialog = () => document.body.querySelector('.v-overlay--active') as HTMLElement
+        wrapper.findComponent(NumberScalerDialog).vm.$emit('confirm', 0.75)
+        await flushPromises()
+        expect(dialog()).toBeNull()
+
+        await wrapper.get('[data-test="step-recipe-scale"]').trigger('click')
+        await flushPromises()
+
+        expect(dialog().textContent).toContain('The recipe itself uses 0.5.')
+        expect([...dialog().querySelectorAll('input')].map(i => i.value)).toContain('0.75')
+        wrapper.unmount()
     })
 })

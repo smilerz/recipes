@@ -19,11 +19,16 @@ describe('TabStrip', () => {
         const w = mountTabs()
         expect(w.findAll('.v-tab').map(t => t.text())).toEqual(['A', 'B'])
         expect(w.getComponent({name: 'VTabs'}).props('grow')).toBe(true)
+        expect(w.get('.v-tabs').classes()).toContain('v-tabs--grow')
     })
 
     it('can be changed only while nothing loads', async () => {
         expect(mountTabs().getComponent({name: 'VTabs'}).props('disabled')).toBe(false)
         expect(mountTabs({loading: true}).getComponent({name: 'VTabs'}).props('disabled')).toBe(true)
+
+        const loading = mountTabs({loading: true})
+        await loading.findAll('.v-tab')[1]!.trigger('click')
+        expect(loading.emitted('update:modelValue')).toBeUndefined()
     })
 
     it('says which tab was picked', async () => {
@@ -34,6 +39,7 @@ describe('TabStrip', () => {
 
     it('can leave the tabs their own width', () => {
         expect(mountTabs({grow: false}).getComponent({name: 'VTabs'}).props('grow')).toBe(false)
+        expect(mountTabs({grow: false}).get('.v-tabs').classes()).not.toContain('v-tabs--grow')
     })
 
     // (the fade is drawn from the slide group's own state: show-arrows makes it say which side has more, and the arrows themselves are hidden)

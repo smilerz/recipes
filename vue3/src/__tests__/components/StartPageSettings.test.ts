@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
-import { VSelect } from 'vuetify/components'
+import { VSelect, VSwitch } from 'vuetify/components'
 import { apiMock, resetApiMock } from '@/__tests__/api-mock'
 
 vi.mock('@/openapi', async (importOriginal) => ({
@@ -86,6 +86,11 @@ describe('StartPageSettings', () => {
         // Check that multiple section cards rendered (draggable contains them)
         expect(html).toContain('stub-draggable')
         expect(html).toContain('drag-handle')
+        const defaults = ['recent', 'new', 'keyword', 'random', 'created_by', 'rating', 'keyword', 'random']
+        expect(wrapper.findAll('.section-row')).toHaveLength(defaults.length)
+        expect((wrapper.vm as any).localSections.map((s: any) => s.mode)).toEqual(defaults)
+        // the meal plan is on by default too
+        expect(wrapper.findAllComponents(VSwitch)[0].props('modelValue')).toBe(true)
     })
 
     it('loads specific sections from store', async () => {
@@ -131,6 +136,8 @@ describe('StartPageSettings', () => {
         expect(store.updateUserSettings).toHaveBeenCalled()
         const sections = store.userSettings.startPageSections as any[]
         expect(sections.every((s: any) => s.mode !== 'meal_plan')).toBe(true)
+        expect(sections).toEqual([{mode: 'recent', enabled: true, min_recipes: 10}])
+        expect(wrapper.findAllComponents(VSwitch)[0].props('modelValue')).toBe(false)
     })
 
     it('save preserves filter_id from section', async () => {
@@ -171,6 +178,7 @@ describe('StartPageSettings', () => {
         await flushPromises()
         // the first select on the page is the default page one
         expect(wrapper.findComponent(VSelect).props('modelValue')).toBe('SEARCH')
+        expect(wrapper.findComponent(VSelect).get('.v-select__selection-text').text()).toBe('Search')
     })
 
     // Per-mode filter-selector coverage, ported from the retired single-use SectionRow component

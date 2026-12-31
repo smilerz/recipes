@@ -24,6 +24,7 @@ import ShoppingLineItemDialog from '@/components/dialogs/ShoppingLineItemDialog.
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 import ScalableNumberInput from '@/components/inputs/ScalableNumberInput.vue'
 import {useShoppingStore} from '@/stores/ShoppingStore'
+import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 
 function mountDialog(entries: any[]) {
     const prePopulate: PiniaPlugin = ({store}) => {
@@ -105,6 +106,11 @@ describe('ShoppingLineItemDialog', () => {
 
             expect(document.body.querySelectorAll('.fa-divide')).toHaveLength(1)
             expect(document.body.querySelectorAll('.fa-times')).toHaveLength(1)
+            // they are the number field's own, and the ÷ halves the entry
+            expect(w.findComponent(ScalableNumberInput).element.querySelectorAll('.fa-divide, .fa-times')).toHaveLength(2)
+            apiMock.apiShoppingListEntryPartialUpdate = vi.fn().mockResolvedValue({})
+            await w.findComponent(ScalableNumberInput).find('[data-test="scale-halve"]').trigger('click')
+            expect(apiMock.apiShoppingListEntryPartialUpdate).toHaveBeenCalledWith({id: 1, patchedShoppingListEntry: {amount: 2}})
             w.unmount()
         })
 
@@ -131,18 +137,32 @@ describe('ShoppingLineItemDialog', () => {
         expect(document.body.querySelectorAll('.fa-check').length).toBeGreaterThan(0)
         expect(text).toContain('2 x Pasta al forno')
         expect(text).toContain('PostponedUntil')
+        // each on its own entry, in the order of the entries
+        const items = [...document.body.querySelectorAll('.v-list-item')].map(i => ({
+            done: i.textContent!.includes('Completed'),
+            check: i.querySelector('.fa-check') !== null,
+            recipe: i.textContent!.includes('2 x Pasta al forno'),
+            postponed: i.textContent!.includes('PostponedUntil'),
+        }))
+        expect(items).toEqual([
+            {done: true, check: true, recipe: false, postponed: false},
+            {done: false, check: false, recipe: true, postponed: false},
+            {done: false, check: false, recipe: false, postponed: true},
+        ])
         w.unmount()
     })
 
     it('deletes an entry from the store and from its own list', async () => {
-        const w = mountDialog([makeShoppingListEntry({id: 5})])
+        const w = mountDialog([makeShoppingListEntry({id: 5}), makeShoppingListEntry({id: 6})])
         const spy = vi.spyOn(useShoppingStore(), 'deleteObject').mockImplementation(() => Promise.resolve() as any)
 
-        const remove = [...document.body.querySelectorAll('.v-btn')].find(b => b.className.includes('bg-error')) as HTMLElement
+        const remove = document.body.querySelector('.v-list-item .v-btn[aria-label="Delete"]') as HTMLElement
         remove.click()
         await flushPromises()
 
         expect(spy).toHaveBeenCalledWith(expect.objectContaining({id: 5}), true)
+        expect(spy).toHaveBeenCalledTimes(1)
+        expect([...(w.props('shoppingListFood') as any).entries.keys()]).toEqual([6])
         w.unmount()
     })
 })
@@ -180,11 +200,13 @@ describe('ShoppingLineItemDialog - quick amount clicks', () => {
         const entry = reactive(makeShoppingListEntry({id: 1, amount: 4, ingredient: undefined}))
         const w = mountDialog([entry])
         await flushPromises()
+        const addError = vi.spyOn(useMessageStore(), 'addError').mockImplementation(() => {})
 
         await w.findComponent(ScalableNumberInput).find('[data-test="scale-double"]').trigger('click')
         await flushPromises()
 
         expect(entry.amount).toBe(4)
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, expect.objectContaining({message: 'boom'}))
         w.unmount()
     })
 })
@@ -232,6 +254,75 @@ describe('ShoppingLineItemDialog - refused save of an entry a sync has replaced'
         await flushPromises()
 
         expect(replaced.amount).toBe(4)
+        w.unmount()
+    })
+})
+
+describe('ShoppingLineItemDialog actions on the whole food', () => {
+    beforeEach(() => {
+        resetApiMock()
+        document.body.innerHTML = ''
+    })
+
+    const button = (text: string) => [...document.body.querySelectorAll('.v-btn')].find(b => b.textContent!.trim() === text) as HTMLElement
+    const two = () => [makeShoppingListEntry({id: 7}), makeShoppingListEntry({id: 8})]
+
+    it.each([
+        ['ShopLater', undefined, true],
+        ['ShopNow', new Date(Date.now() + 86400000), false],
+    ])('%s sets the postponing of every entry, with undo, and closes', async (label, delayUntil, delay) => {
+        const entries = two().map(e => ({...e, delayUntil}))
+        const w = mountDialog(entries)
+        await flushPromises()
+        const spy = vi.spyOn(useShoppingStore(), 'delayEntries').mockImplementation(() => {})
+
+        button(label as string).click()
+        await flushPromises()
+
+        expect(spy).toHaveBeenCalledWith(entries, delay, true)
+        expect(w.emitted('update:modelValue')).toEqual([[false]])
+        w.unmount()
+    })
+
+    it('Ignore ignores the food of every entry, with undo, and closes', async () => {
+        const entries = two()
+        const w = mountDialog(entries)
+        await flushPromises()
+        const spy = vi.spyOn(useShoppingStore(), 'setFoodIgnoredState').mockImplementation(() => {})
+
+        button('Ignore_Shopping').click()
+        await flushPromises()
+
+        expect(spy).toHaveBeenCalledWith(entries, true, true)
+        expect(w.emitted('update:modelValue')).toEqual([[false]])
+        w.unmount()
+    })
+
+    it('Delete All deletes each entry, with undo, and closes', async () => {
+        const entries = two()
+        const w = mountDialog(entries)
+        await flushPromises()
+        const spy = vi.spyOn(useShoppingStore(), 'deleteObject').mockImplementation(() => Promise.resolve() as any)
+
+        button('Delete_All').click()
+        await flushPromises()
+
+        expect(spy.mock.calls).toEqual([[entries[0], true], [entries[1], true]])
+        expect(w.emitted('update:modelValue')).toEqual([[false]])
+        w.unmount()
+    })
+
+    it('the add button adds one of the same food, without a unit, to the entries shown', async () => {
+        const w = mountDialog([makeShoppingListEntry({id: 7})])
+        await flushPromises()
+        const created = makeShoppingListEntry({id: 99})
+        const spy = vi.spyOn(useShoppingStore(), 'createObject').mockResolvedValue(created as any)
+
+        ;(document.body.querySelector('.v-btn.bg-success') as HTMLElement).click()
+        await flushPromises()
+
+        expect(spy).toHaveBeenCalledWith({food: {id: 1, name: 'saffron bitters'}, unit: null, amount: 1}, false)
+        expect([...(w.props('shoppingListFood') as any).entries.keys()]).toEqual([7, 99])
         w.unmount()
     })
 })

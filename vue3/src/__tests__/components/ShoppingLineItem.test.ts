@@ -20,6 +20,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 }))
 
 import ShoppingLineItem from '@/components/display/ShoppingLineItem.vue'
+import CropImage from '@/components/display/CropImage.vue'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {makeUserPreference} from '@/__tests__/factories'
 import {useShoppingStore} from '@/stores/ShoppingStore'
@@ -61,6 +62,9 @@ describe('ShoppingLineItem food image (#42)', () => {
     it('renders the food thumbnail when the setting is on and food has an image', () => {
         const w = mountItem(true, {preview: 'http://example.com/img.jpg', cropData: null})
         expect(w.find('.shopping-food-image').exists()).toBe(true)
+        // the empty slot has the same class: it must be the picture itself, with the food's image
+        expect(w.find('.shopping-food-image-empty').exists()).toBe(false)
+        expect(w.findComponent(CropImage).props('src')).toBe('http://example.com/img.jpg')
         w.unmount()
     })
 
@@ -73,6 +77,7 @@ describe('ShoppingLineItem food image (#42)', () => {
     it('renders an empty placeholder slot (alignment) when the setting is on but the food has no image', () => {
         const w = mountItem(true, null)
         expect(w.find('.shopping-food-image-empty').exists()).toBe(true)
+        expect(w.findComponent(CropImage).exists()).toBe(false)
         w.unmount()
     })
 })
@@ -84,6 +89,12 @@ describe('ShoppingLineItem done and undo button', () => {
     it('shows the undo icon on a bought line', () => {
         const wrapper = mountItem(false, null, true)
         expect(wrapper.html()).toContain('fa-reply')
+        const button = wrapper.findAllComponents({name: 'VBtn'})
+        expect(button).toHaveLength(1)
+        expect(button[0].props('icon')).toBe('fa-solid fa-reply')
+        expect(button[0].props('color')).toBe('primary')
+        expect(button[0].attributes('aria-label')).toBe('Undo')
+        expect(wrapper.find('.fa-check').exists()).toBe(false)
         wrapper.unmount()
     })
 })
@@ -125,6 +136,8 @@ describe('ShoppingLineItem done button', () => {
         const wrapper = mountItem(false, null, false)
 
         expect(wrapper.findAllComponents({name: 'VBtn'}).find(b => b.props('icon') === 'fa-solid fa-check')!.props('color')).toBe('success')
+        expect(wrapper.find('[aria-label="Done"]').exists()).toBe(true)
+        expect(wrapper.find('[aria-label="Undo"]').exists()).toBe(false)
         wrapper.unmount()
     })
 
@@ -133,6 +146,7 @@ describe('ShoppingLineItem done button', () => {
         const wrapper = mountItem(false, null, false)
 
         expect(wrapper.findAllComponents({name: 'VBtn'}).find(b => b.props('icon') === 'fa-solid fa-check')!.props('variant')).not.toBe('plain')
+        expect(wrapper.findAllComponents({name: 'VBtn'}).find(b => b.props('icon') === 'fa-solid fa-check')!.props('variant')).toBe('text')
         wrapper.unmount()
     })
 })
@@ -161,7 +175,7 @@ describe('ShoppingLineItem status icons', () => {
 
 // a bought line does not offer the pantry: the jar next to the name says what is on hand, and Stock up (in the page's menu) is how things get there
 describe('ShoppingLineItem on a bought line', () => {
-    it('has no Add to Pantry button and no In pantry label, whether or not the food is on hand', () => {
+    it('has no Add to Pantry button and no In pantry label, whether or not the food is on hand', async () => {
         const notOnHand = mountItem(false, null, true)
         expect(notOnHand.find('[data-test="add-pantry-chip"]').exists()).toBe(false)
         expect(notOnHand.text()).not.toContain('AddToPantry')
@@ -170,6 +184,27 @@ describe('ShoppingLineItem on a bought line', () => {
         const onHand = mountItem(false, null, true)
         ;(onHand.vm.$props.shoppingListFood.food as any).inInventory = true
         expect(onHand.text()).not.toContain('InPantry')
+        // drawn again with the food on hand: the only button is still the one that takes the line back
+        await onHand.vm.$forceUpdate()
+        await onHand.vm.$nextTick()
+        expect(onHand.text()).not.toContain('InPantry')
+        expect(onHand.text()).not.toContain('AddToPantry')
+        expect(onHand.findAllComponents({name: 'VBtn'}).map(b => b.props('icon'))).toEqual(['fa-solid fa-reply'])
         onHand.unmount()
+    })
+})
+
+describe('ShoppingLineItem button press', () => {
+    it.each([
+        ['checks an open line off', false, true],
+        ['takes a bought line back', true, false],
+    ])('%s, for every entry and with undo', async (_case, checked, sent) => {
+        const wrapper = mountItem(false, null, checked as boolean)
+        const spy = vi.spyOn(useShoppingStore(), 'setEntriesCheckedState').mockImplementation(() => {})
+
+        await wrapper.get('.v-btn').trigger('click')
+
+        expect(spy).toHaveBeenCalledWith([expect.objectContaining({id: 1, checked})], sent, true)
+        wrapper.unmount()
     })
 })
