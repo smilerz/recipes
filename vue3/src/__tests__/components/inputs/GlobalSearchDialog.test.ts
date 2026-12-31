@@ -197,6 +197,15 @@ describe('GlobalSearchDialog results and keyboard', () => {
         expect(ctrl.defaultPrevented).toBe(true)
     })
 
+    it('opens on Cmd+K too, the shortcut of a Mac keyboard, and stops the browser from acting on it', async () => {
+        const {wrapper} = await mountSearch()
+
+        const cmd = await press('k', {metaKey: true})
+
+        expect(wrapper.find('input#id_global_search_input').exists()).toBe(true)
+        expect(cmd.defaultPrevented).toBe(true)
+    })
+
     it('offers all recipes and the first five before anything is typed', async () => {
         apiMock.apiRecipeFlatList.mockResolvedValue([1, 2, 3, 4, 5, 6].map(id => ({id, name: `Recipe ${id}`})))
         const {wrapper} = await mountSearch()

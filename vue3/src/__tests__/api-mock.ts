@@ -130,6 +130,7 @@ const API_METHODS = [
     'apiUserRetrieve',
     'apiUserSpaceBatchUpdateUpdate',
     'apiAccessTokenUpdate',
+    'apiAiProviderList',
     'apiAiProviderCreate',
     'apiAiProviderUpdate',
     'apiAutomationUpdate',
