@@ -56,3 +56,12 @@ def test_list_search(obj_1, obj_2, u1_s1):
 
     response = json.loads(u1_s1.get(f'{reverse(LIST_URL)}?query={obj_1.name[:6]}').content)
     assert response['count'] == 1
+
+
+def test_create_without_a_name_makes_a_list_with_an_empty_name(u1_s1, space_1):
+    u1_s1.raise_request_exception = False
+
+    r = u1_s1.post(reverse(LIST_URL), {'description': 'no name given'}, content_type='application/json')
+
+    assert r.status_code == 201
+    assert json.loads(r.content)['name'] == ''
