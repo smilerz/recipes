@@ -1,5 +1,4 @@
 import re
-from gettext import gettext as _
 
 import markdown as md
 from django import template
@@ -69,8 +68,8 @@ def markdown(value):
         "a": ["href", "alt", "title"],
     }
 
-    parsed_md = parsed_md[3:]  # remove outer paragraph
-    parsed_md = parsed_md[:len(parsed_md) - 4]
+    if parsed_md.startswith('<p>') and parsed_md.endswith('</p>'):  # remove outer paragraph
+        parsed_md = parsed_md[3:-4]
     return clean_html(parsed_md, tags, markdown_attrs)
 
 
@@ -109,28 +108,6 @@ def recipe_last(recipe, user):
 
 
 @register.simple_tag
-def page_help(page_name):
-    help_pages = {
-        'edit_storage': 'https://docs.tandoor.dev/features/external_recipes/',
-        'list_connector_config': 'https://docs.tandoor.dev/features/connectors/',
-        'new_connector_config': 'https://docs.tandoor.dev/features/connectors/',
-        'edit_connector_config': 'https://docs.tandoor.dev/features/connectors/',
-        'view_shopping': 'https://docs.tandoor.dev/features/shopping/',
-        'view_import': 'https://docs.tandoor.dev/features/import_export/',
-        'data_import_url': 'https://docs.tandoor.dev/features/import_export/',
-        'view_export': 'https://docs.tandoor.dev/features/import_export/',
-        'list_automation': 'https://docs.tandoor.dev/features/automation/',
-    }
-
-    link = help_pages.get(page_name, '')
-
-    if link != '':
-        return f'<li class="nav-item"><a class="nav-link" target="_blank" rel="nofollow noreferrer" href="{link}"><i class="far fa-question-circle"></i>&zwnj;<span class="d-lg-none"> {_("Help")}</span></a></li>'
-    else:
-        return None
-
-
-@register.simple_tag
 def message_of_the_day(request):
     try:
         if request.space.message:
@@ -142,11 +119,6 @@ def message_of_the_day(request):
 @register.simple_tag
 def is_debug():
     return settings.DEBUG
-
-
-@register.simple_tag()
-def markdown_link():
-    return f"{_('You can use markdown to format this field. See the ')}<a target='_blank' href='{reverse('docs_markdown')}'>{_('docs here')}</a>"
 
 
 @register.simple_tag

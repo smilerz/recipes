@@ -4,16 +4,21 @@ from io import BytesIO
 from PIL import Image, ImageOps
 
 
+def _scaled_down(img, base_width):
+    """the image at base_width, or as it is when it is not wider (a small image is never scaled up)"""
+    if img.size[0] <= base_width:
+        return img
+    height = int(float(img.size[1]) * (base_width / float(img.size[0])))
+    return img.resize((base_width, height), Image.LANCZOS)
+
+
 def rescale_image_jpeg(image_object, base_width=1020):
     img = Image.open(image_object)
     icc_profile = img.info.get('icc_profile')  # remember color profile to not mess up colors
     # a JPEG can be decoded at 1/2, 1/4 or 1/8 of its size, which is plenty when it is scaled down to base_width anyway (a 48 MP photo then never exists in memory)
     img.draft(img.mode, (base_width, 1))
     img = ImageOps.exif_transpose(img)  # the orientation tag is dropped on save, so the pixels have to be turned
-    width_percent = (base_width / float(img.size[0]))
-    height = int((float(img.size[1]) * float(width_percent)))
-
-    img = img.resize((base_width, height), Image.LANCZOS)
+    img = _scaled_down(img, base_width)
     img_bytes = BytesIO()
     img.save(img_bytes, 'JPEG', quality=90, optimize=True, icc_profile=icc_profile)
 
@@ -21,21 +26,15 @@ def rescale_image_jpeg(image_object, base_width=1020):
 
 
 def rescale_image_png(image_object, base_width=1020):
-    image_object = ImageOps.exif_transpose(Image.open(image_object))
-    wpercent = (base_width / float(image_object.size[0]))
-    hsize = int((float(image_object.size[1]) * float(wpercent)))
-    img = image_object.resize((base_width, hsize), Image.LANCZOS)
+    img = _scaled_down(ImageOps.exif_transpose(Image.open(image_object)), base_width)
 
     im_io = BytesIO()
-    img.save(im_io, 'PNG', quality=90)
+    img.save(im_io, 'PNG', optimize=True)
     return im_io
 
 
 def rescale_image_webp(image_object, base_width=1020):
-    image_object = ImageOps.exif_transpose(Image.open(image_object))
-    wpercent = (base_width / float(image_object.size[0]))
-    hsize = int((float(image_object.size[1]) * float(wpercent)))
-    img = image_object.resize((base_width, hsize), Image.LANCZOS)
+    img = _scaled_down(ImageOps.exif_transpose(Image.open(image_object)), base_width)
 
     im_io = BytesIO()
     img.save(im_io, 'WEBP', quality=90)
@@ -49,10 +48,10 @@ def rescale_image_gif(image_object, base_width=1020):
     if getattr(image_object, "is_animated", False):
         image_object.save(im_io, 'GIF', save_all=True)
     else:
-        wpercent = (base_width / float(image_object.size[0]))
-        hsize = int((float(image_object.size[1]) * float(wpercent)))
-        img = image_object.convert('RGBA').resize((base_width, hsize), Image.LANCZOS).convert('P', dither=Image.NONE)
-        img.save(im_io, 'GIF')
+        if image_object.size[0] > base_width:
+            hsize = int(float(image_object.size[1]) * (base_width / float(image_object.size[0])))
+            image_object = image_object.convert('RGBA').resize((base_width, hsize), Image.LANCZOS).convert('P', dither=Image.NONE)
+        image_object.save(im_io, 'GIF')
     return im_io
 
 
@@ -90,12 +89,13 @@ def strip_image_meta(image_object, file_format):
         return im_io
 
     image_object = ImageOps.exif_transpose(image_object)
-    data = list(image_object.getdata())
-    image_without_exif = Image.new(image_object.mode, image_object.size)
-    image_without_exif.putdata(data)
+    # saving writes no EXIF unless it is passed; the colour profile is kept so the colours do not change
+    save_args = {}
+    if image_object.info.get('icc_profile'):
+        save_args['icc_profile'] = image_object.info['icc_profile']
 
     im_io = BytesIO()
-    image_without_exif.save(im_io, file_format)
+    image_object.save(im_io, file_format, **save_args)
     return im_io
 
 

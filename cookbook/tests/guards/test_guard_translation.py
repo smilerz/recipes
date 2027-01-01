@@ -50,7 +50,6 @@ ALLOWLIST = {
     'cookbook/models.py::UserPreference::translates at import': Allowed(5, AT_IMPORT_REASON),
     'cookbook/serializer.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
     'cookbook/serializer.py::RecipeShoppingUpdateSerializer::translates at import': Allowed(3, AT_IMPORT_REASON),
-    'cookbook/templatetags/custom_tags.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
     'cookbook/views/api.py::<module>::translates at import': Allowed(4, SCHEMA_REASON),
     'cookbook/views/api.py::FoodViewSet.shopping::translates a text built before the call': Allowed(2, BUILT_REASON),
     'cookbook/views/api.py::MergeMixin.merge::translates a text built before the call': Allowed(5, BUILT_REASON),

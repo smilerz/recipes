@@ -450,3 +450,13 @@ def test_a_template_that_repeats_a_string_or_list_to_a_huge_size_is_refused(inst
 
 def test_a_template_that_repeats_a_short_string_still_works():
     assert _render("{{ 'ab' * 3 }}") == '<p>ababab</p>'
+
+
+def test_a_note_that_starts_with_a_heading_keeps_its_first_and_last_characters():
+    out = markdown_filter('# Title')
+
+    assert _dom(out).find('h1').get_text() == 'Title'
+
+
+def test_a_note_of_one_paragraph_comes_out_without_the_paragraph_tags():
+    assert markdown_filter('plain text') == 'plain text'
