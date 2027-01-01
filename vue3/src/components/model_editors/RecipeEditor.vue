@@ -145,13 +145,13 @@
                     </v-tabs-window-item>
                 </v-tabs-window>
             </v-card-text>
+            <v-card-text v-else>
+                <v-alert color="warning" icon="fa-solid fa-triangle-exclamation">
+                    {{ $t('SpaceLimitReached') }}
+                    <v-btn color="primary" variant="flat" :to="{name: 'SpaceSettings'}">{{ $t('SpaceSettings') }}</v-btn>
+                </v-alert>
+            </v-card-text>
         </template>
-        <v-card-text v-if="atRecipeLimit">
-            <v-alert color="warning" icon="fa-solid fa-triangle-exclamation">
-                {{ $t('SpaceLimitReached') }}
-                <v-btn color="primary" variant="flat" :to="{name: 'SpaceSettings'}">{{ $t('SpaceSettings') }}</v-btn>
-            </v-alert>
-        </v-card-text>
     </model-editor-base>
 
     <dialog-shell v-model="dialogStepManager" max-width="600px" :title="$t('Steps')" flush>

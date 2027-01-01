@@ -690,16 +690,14 @@ onMounted(() => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
 
-    // handle manifest share intend passing url to import page; shared text comes first when there is both
-    if (params.text && typeof params.text === "string") {
-        // shared text is often a sentence with the address in it
-        // without the punctuation the sentence puts after it; text with no address is tried as it is, which says what is wrong with it
-        const url = addressIn(params.text)
-        importUrl.value = url ?? params.text
-        loadRecipeFromUrl({url: importUrl.value})
-    } else if (params.url && typeof params.url === "string") {
-        importUrl.value = params.url
-        loadRecipeFromUrl({url: importUrl.value})
+    // handle manifest share intend passing url to import page; one request: the address in the shared text, else the shared url, else the text
+    const text = typeof params.text === "string" ? params.text : ''
+    // shared text is often a sentence with the address in it, taken without the punctuation the sentence puts after it
+    // text with no address and no url beside it is tried as it is, which says what is wrong with it
+    const shared = addressIn(text) || (typeof params.url === "string" && params.url) || text
+    if (shared) {
+        importUrl.value = shared
+        loadRecipeFromUrl({url: shared})
     }
 
     if (params.bookmarklet_import && typeof params.bookmarklet_import === "string" && !isNaN(parseInt(params.bookmarklet_import))) {
