@@ -22,7 +22,8 @@ vi.mock('@/types/Models', async (importOriginal) => {
 })
 
 import ModelListFilterChips from '@/components/model_list/ModelListFilterChips.vue'
-import type {FilterDef} from '@/composables/modellist/types'
+import type {FilterDef, FilterType} from '@/composables/modellist/types'
+import filterTypesSource from '@/composables/modellist/types.ts?raw'
 
 function mountChips(defs: FilterDef[], filterValues: Record<string, string> = {}, extraProps: Record<string, any> = {}) {
     const i18n = createI18n({
@@ -172,6 +173,49 @@ describe('ModelListFilterChips', () => {
             const chip = wrapper.find('.v-chip')
             expect(chip.text()).toContain('1')
         })
+    })
+})
+
+// what a chip reads for each type of filter there is: a new type fails here until its chip is decided
+describe('ModelListFilterChips: a chip says what is filtered, for every filter type', () => {
+    const choices = [{value: 'RECIPE', labelKey: 'Recipe'}, {value: 'FOOD', labelKey: 'Food'}]
+    // null: the type's key never has a value of its own (its variants, of type tag-select, have the chips)
+    const CHIPS: Record<FilterType, [Partial<FilterDef>, string, string] | null> = {
+        'text': [{labelKey: 'Search'}, 'soup', 'Search: soup'],
+        'tristate': [{labelKey: 'HasPhoto'}, '0', 'HasPhoto'],
+        'toggle': [{labelKey: 'Unrated'}, '1', 'Unrated'],
+        'model-select': [{labelKey: 'Category', modelName: 'SupermarketCategory'}, '7', 'Category: Dairy'],
+        'number': [{labelKey: 'ExpiringSoon'}, '3', 'ExpiringSoon: 3'],
+        'select': [{labelKey: 'Type', options: choices}, 'FOOD', 'Type: Food'],
+        'tag-select': [{labelKey: 'Keywords', modelName: 'Keyword'}, '1,2', 'Keywords: …'],
+        'tag-group': null,
+        'date-range': [{labelKey: 'CookedOn'}, '2025-01-02~', 'Cooked on: ≥ 2025-01-02'],
+        'number-range': [{labelKey: 'Rating'}, '3~5', 'Rating: 3 → 5'],
+        'rating-half': [{labelKey: 'RatingLte'}, '3.5', 'RatingLte: 3.5'],
+        'rating-unrated': [{labelKey: 'RatingGte'}, '3', 'RatingGte: 3'],
+    }
+
+    it('has an expectation for every type', () => {
+        const declared = filterTypesSource.split('export type FilterType =')[1]!.split('\n')[0]!
+        expect([...declared.matchAll(/'([\w-]+)'/g)].map(m => m[1]).sort()).toEqual(Object.keys(CHIPS).sort())
+    })
+
+    it.each(Object.entries(CHIPS).filter(([, chip]) => chip !== null))('%s', async (type, chip) => {
+        retrieveSpy.mockReset()
+        retrieveSpy.mockImplementation(() => type === 'model-select' ? Promise.resolve({id: 7, name: 'Dairy'}) : new Promise(() => {}))
+        const [def, value, text] = chip!
+        const w = mountChips([{key: 'k', type: type as FilterType, ...def} as FilterDef], {k: value})
+        await flushPromises()
+
+        expect(w.findAll('.v-chip')[0].text()).toBe(text)
+        w.unmount()
+    })
+
+    it('shows a choice that is not one of the filter\'s as it is written', () => {
+        const w = mountChips([{key: 'k', labelKey: 'Type', type: 'select', options: choices}], {k: 'NOPE'})
+
+        expect(w.findAll('.v-chip')[0].text()).toBe('Type: NOPE')
+        w.unmount()
     })
 })
 

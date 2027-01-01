@@ -497,7 +497,7 @@ export const TMealPlan = {
 
     tableHeaders: [
         {title: 'Title', key: 'title'},
-        {title: 'StartDate', key: 'startDate'},
+        {title: 'StartDate', key: 'fromDate', type: 'datetime'},
         {title: 'Actions', key: 'action', align: 'end'},
     ]
 } as Model
@@ -531,12 +531,12 @@ export const TRecipeBookEntry = {
     icon: 'fa-solid fa-book-bookmark',
 
     isPaginated: true,
-    toStringKeys: ['book.name', 'recipe.name'],
+    toStringKeys: ['bookContent.name', 'recipeContent.name'],
 
 
     tableHeaders: [
-        {title: 'Book', key: 'book.name'},
-        {title: 'Recipe', key: 'recipe.name'},
+        {title: 'Book', key: 'bookContent.name'},
+        {title: 'Recipe', key: 'recipeContent.name'},
         {title: 'Actions', key: 'action', align: 'end'},
     ]
 } as Model
@@ -865,7 +865,7 @@ export const TAccessToken = {
 
     tableHeaders: [
         {title: 'Access_Token', key: 'token'},
-        {title: 'Created', key: 'createdAt'},
+        {title: 'Created', key: 'created', type: 'datetime'},
         {title: 'Actions', key: 'action', align: 'end'},
     ]
 } as Model
@@ -931,7 +931,7 @@ export const TInviteLink = {
 
     disableSearch: true,
     isPaginated: true,
-    toStringKeys: ['email', 'role'],
+    toStringKeys: ['email', 'group.name'],
 
     tableHeaders: [
         {title: 'Email', key: 'email'},
@@ -1060,6 +1060,7 @@ export const TInventoryLog = {
     disableCreate: true,
     disableDelete: true,
     disableUpdate: true,
+    toStringKeys: ['entry.food.name', 'bookingType'],
 
     tableHeaders: [
         {title: 'Food', key: 'entry.food.name'},
@@ -1222,7 +1223,7 @@ export const TAiLog = {
     localizationKeyDescription: 'AiLogHelp',
     icon: 'fa-solid fa-wand-magic-sparkles',
 
-    toStringKeys: ['aiProvider.name', 'function', 'created_at'],
+    toStringKeys: ['aiProvider.name', '_function', 'createdAt'],
     isPaginated: true,
 
     disableCreate: true,

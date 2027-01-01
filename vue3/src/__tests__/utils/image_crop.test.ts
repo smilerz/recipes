@@ -53,6 +53,11 @@ describe('cropPreviewStyle', () => {
         expect(s.backgroundPosition).toBe('center')
     })
 
+    it.each([null, {x: 10, y: 20, width: 40, height: 30}, {x: 10, y: 20, width: 50, height: 50, fit: true}])('keeps an address with a quote inside the one url(): %j', crop => {
+        const s = cropPreviewStyle('/media/a.jpg"), url("https://example.test/b', crop)
+        expect(s.backgroundImage).toBe('url("/media/a.jpg\\"), url(\\"https://example.test/b")')
+    })
+
     it('returns cover with focal point when fit is unset and forceCrop=false', () => {
         const s = cropPreviewStyle(SRC, { x: 10, y: 20, width: 40, height: 30 })
         expect(s.backgroundSize).toBe('cover')

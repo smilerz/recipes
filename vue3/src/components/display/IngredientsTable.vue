@@ -26,7 +26,7 @@
                             <router-link v-if="i.food.recipe" :to="{name: 'RecipeViewPage', params: {id: i.food.recipe.id}}">
                                 {{ ingredientToFoodString(i, ingredientFactor) }}
                             </router-link>
-                            <a v-else-if="i.food.url" :href="i.food.url" target="_blank">{{ ingredientToFoodString(i, ingredientFactor) }}</a>
+                            <a v-else-if="safeHref(i.food.url)" :href="safeHref(i.food.url)" target="_blank">{{ ingredientToFoodString(i, ingredientFactor) }}</a>
                             <span v-else>{{ ingredientToFoodString(i, ingredientFactor) }}</span>
 
                             <template v-if="showInlineStatus">
@@ -83,7 +83,7 @@
                     <span v-if="!i.noAmount && i.amount != 0" class="text-medium-emphasis text-no-wrap mr-2"><span v-html="calculateFoodAmount(i.amount, props.ingredientFactor, useUserPreferenceStore().userSettings.useFractions)"></span><span v-if="i.unit" class="ms-2">{{ ingredientToUnitString(i, ingredientFactor) }}</span></span><wbr>
                     <template v-if="i.food">
                         <router-link v-if="i.food.recipe" :to="{name: 'RecipeViewPage', params: {id: i.food.recipe.id}}" @click.stop>{{ ingredientToFoodString(i, ingredientFactor) }}</router-link>
-                        <a v-else-if="i.food.url" :href="i.food.url" target="_blank" @click.stop>{{ ingredientToFoodString(i, ingredientFactor) }}</a>
+                        <a v-else-if="safeHref(i.food.url)" :href="safeHref(i.food.url)" target="_blank" @click.stop>{{ ingredientToFoodString(i, ingredientFactor) }}</a>
                         <span v-else>{{ ingredientToFoodString(i, ingredientFactor) }}</span>
                     </template>
                     <template v-if="mobileStatus && i.food">
@@ -117,6 +117,7 @@
 import {computed, reactive, ref} from 'vue'
 import {Ingredient} from "@/openapi";
 import {calculateFoodAmount} from "../../utils/number_utils";
+import {safeHref} from "@/utils/url_utils";
 import {useUserPreferenceStore} from "../../stores/UserPreferenceStore";
 import {ingredientToFoodString, ingredientToUnitString, parseBooleanAnnotation} from "@/utils/model_utils.ts";
 import IngredientContextMenu from "@/components/inputs/IngredientContextMenu.vue";

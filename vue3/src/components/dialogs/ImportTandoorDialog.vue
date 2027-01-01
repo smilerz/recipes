@@ -41,7 +41,7 @@
                 <v-list-item border>
                     <v-card-title>2. {{ $t('Import') }}</v-card-title>
                     <template #append>
-                        <v-btn :aria-label="$t('Import')" :title="$t('Import')" icon="fa-solid fa-paper-plane" :href="selfhostedImportUrl" :disabled="selfhostedUrl == ''" target="_blank"></v-btn>
+                        <v-btn :aria-label="$t('Import')" :title="$t('Import')" icon="fa-solid fa-paper-plane" :href="safeHref(selfhostedImportUrl)" :disabled="!safeHref(selfhostedImportUrl)" target="_blank"></v-btn>
                     </template>
                 </v-list-item>
 
@@ -56,6 +56,7 @@
 import TabStrip from "@/components/common/TabStrip.vue"
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {computed, ref} from "vue";
+import {safeHref} from "@/utils/url_utils";
 
 const hostedImportUrl = computed(() => {
     return 'https://app.tandoor.dev/recipe/import/?url=' + location.href
