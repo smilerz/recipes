@@ -14,7 +14,6 @@ import {
 } from "@/openapi";
 import {computed, ref, shallowRef, triggerRef} from "vue";
 import {
-    IShoppingExportEntry,
     IShoppingList,
     IShoppingListCategory,
     IShoppingListFood,
@@ -179,29 +178,6 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
         }
         return count
     })
-
-    /**
-     * flattened list of entries used for exporters
-     * kinda uncool but works for now
-     * @return IShoppingExportEntry[]
-     */
-    function getFlatEntries() {
-        let items: IShoppingExportEntry[] = []
-
-        entriesByGroup.value.forEach(shoppingListEntry => {
-            shoppingListEntry.foods.forEach(food => {
-                food.entries.forEach(entry => {
-                    items.push({
-                        amount: entry.amount,
-                        unit: entry.unit?.name ?? '',
-                        food: entry.food?.name ?? '',
-                    })
-                })
-            })
-        })
-
-        return items
-    }
 
     /**
      * checks if failed items are contained in the sync queue
@@ -914,7 +890,6 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
         autoSyncLastTimestamp,
         currentlyUpdating,
         initialized,
-        getFlatEntries,
         hasFailedItems,
         itemCheckSyncQueue,
         undoStack,

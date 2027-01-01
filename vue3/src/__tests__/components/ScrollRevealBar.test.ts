@@ -4,6 +4,8 @@
  * page scrolls up. It is removed again when the element is back in view.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {readFileSync} from 'node:fs'
+import {resolve} from 'node:path'
 import {nextTick} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
@@ -102,19 +104,19 @@ describe('ScrollRevealBar', () => {
 
         expect(w.get('.chrome-bar--top .content').text()).toBe('Actions')
         expect(w.get('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
+        expect(w.find('.scroll-reveal-slot .chrome-bar').exists()).toBe(true)
         w.unmount()
     })
 
-    // a bar added in the page's flow would push the content down by its height at the moment the user is scrolling: it takes no room of its own
-    it('sits in a slot that takes no room in the page', async () => {
-        const w = mountBar(document.createElement('div'))
-        await nextTick()
+    // a bar added in the page's flow would push the content down by its height at the moment the user is scrolling: it takes no room of its own.
+    // jsdom does no layout, so the rule of the slot is what can be checked here
+    it('has a style rule that gives its slot no height and keeps it under the app bar', () => {
+        const source = readFileSync(resolve(__dirname, '../../components/common/ScrollRevealBar.vue'), 'utf8')
+        const rule = source.match(/\.scroll-reveal-slot \{([^}]*)\}/)?.[1]
 
-        callback([ABOVE])
-        await flushPromises()
-
-        expect(w.find('.scroll-reveal-slot .chrome-bar').exists()).toBe(true)
-        w.unmount()
+        expect(rule).toContain('height: 0;')
+        expect(rule).toContain('position: sticky;')
+        expect(rule).toContain('top: var(--v-layout-top, 0px);')
     })
 
     it('comes back as the page scrolls up', async () => {

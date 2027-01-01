@@ -66,6 +66,31 @@ describe('RecipeShareDialog', () => {
         expect(share).toHaveBeenCalledWith({title: 'Soup', text: expect.stringContaining('Soup'), url: LINK})
     })
 
+    it('has no Share button where the device has no share sheet, the link is still there to copy', async () => {
+        delete (navigator as any).share
+        apiMock.apiShareLinkRetrieve = vi.fn().mockResolvedValue({link: LINK})
+
+        const wrapper = await mountOpenDialog()
+
+        expect(button(wrapper, 'Share')).toBeUndefined()
+        expect((wrapper.find('input').element as HTMLInputElement).value).toBe(LINK)
+    })
+
+    it('takes a share sheet that was closed without sharing as no error', async () => {
+        apiMock.apiShareLinkRetrieve = vi.fn().mockResolvedValue({link: LINK})
+        const rejection = Promise.reject(new DOMException('Share canceled', 'AbortError'))
+        const handled = vi.spyOn(rejection, 'catch')
+        rejection.then(undefined, () => {})
+        share.mockReturnValue(rejection)
+        const wrapper = await mountOpenDialog()
+
+        await button(wrapper, 'Share').trigger('click')
+        await flushPromises()
+
+        expect(handled).toHaveBeenCalled()
+        expect(addError).not.toHaveBeenCalled()
+    })
+
     it('closes from its Close button', async () => {
         apiMock.apiShareLinkRetrieve = vi.fn().mockResolvedValue({link: LINK})
         const wrapper = await mountOpenDialog()

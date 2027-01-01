@@ -673,6 +673,22 @@ describe('RecipeView footer cards', () => {
         w.unmount()
     })
 
+    // an imported or typed-in source is not always an address, and a script address must not become something to click
+    it.each(['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,<p>x</p>', 'Grandma\'s notebook'])('shows a source that is no web address as text, not as a link: %s', async (sourceUrl) => {
+        const w = await mountFooter({ sourceUrl })
+
+        expect(w.get('[data-test="foot-card"]').text()).toContain(sourceUrl.trim())
+        expect(w.find('[data-test="foot-card"] a[target="_blank"]').exists()).toBe(false)
+        w.unmount()
+    })
+
+    it.each(['http://example.test/soup', 'HTTPS://example.test/soup'])('links a web address however its scheme is written: %s', async (sourceUrl) => {
+        const w = await mountFooter({ sourceUrl })
+
+        expect(w.get('[data-test="foot-card"] a[target="_blank"]').attributes('href')).toBe(sourceUrl)
+        w.unmount()
+    })
+
     it.each([
         ['recipe_showFootCreatedBy', 'CreatedBy'],
         ['recipe_showFootCreatedDate', 'Created'],

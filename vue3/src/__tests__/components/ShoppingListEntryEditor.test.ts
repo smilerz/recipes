@@ -7,9 +7,10 @@ import {createI18n} from 'vue-i18n'
 import {ref} from 'vue'
 
 const editingObj = ref<any>({amount: 4})
+const {initialize} = vi.hoisted(() => ({initialize: vi.fn()}))
 vi.mock('@/composables/useModelEditorFunctions', () => ({
     useModelEditorFunctions: () => ({
-        initialize: vi.fn(), setupState: vi.fn(), deleteObject: vi.fn(), saveObject: vi.fn(), isUpdate: () => true, editingObjName: () => 'Entry',
+        initialize, setupState: vi.fn(), deleteObject: vi.fn(), saveObject: vi.fn(), isUpdate: () => true, editingObjName: () => 'Entry',
         loading: ref(false), editingObj, editingObjChanged: ref(false), modelClass: {},
     }),
 }))
@@ -50,6 +51,21 @@ describe('ShoppingListEntryEditor', () => {
 
         await w.find('[data-test="scale-halve"]').trigger('click')
         expect(editingObj.value.amount).toBe(4)
+    })
+})
+
+describe('ShoppingListEntryEditor and the shared editor logic', () => {
+    it('hands it the entry it is opened for, to load and edit', () => {
+        initialize.mockClear()
+        const item = {id: 12, amount: 2}
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const w = mount(ShoppingListEntryEditor, {
+            props: {item} as any,
+            global: {plugins: [i18n], stubs: {ModelEditorBase: {template: '<div><slot /></div>'}, ModelSelect: true}},
+        })
+
+        expect(initialize.mock.calls.map(c => c[0].item)).toEqual([item])
+        w.unmount()
     })
 })
 

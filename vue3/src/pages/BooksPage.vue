@@ -4,7 +4,7 @@
         <template #actions>
             <v-btn icon color="success" size="small" :aria-label="$t('Create')">
                 <v-icon icon="$create"></v-icon>
-                <model-edit-dialog model="RecipeBook" @create="(arg: RecipeBook) => {books.push(arg)}"></model-edit-dialog>
+                <model-edit-dialog model="RecipeBook" @create="(arg: RecipeBook) => {books.push(arg); bookCount++}"></model-edit-dialog>
             </v-btn>
         </template>
         <template #search>
@@ -32,7 +32,7 @@
                         <v-btn v-if="canEdit(b)">
                             {{ $t('Edit') }}
                             <model-edit-dialog model="RecipeBook" :item="books[i]"
-                                               @delete="(arg: RecipeBook) => { books.splice(books.findIndex((value: RecipeBook) => value.id == arg.id!),1)}"></model-edit-dialog>
+                                               @delete="(arg: RecipeBook) => { books.splice(books.findIndex((value: RecipeBook) => value.id == arg.id!),1); bookCount--}"></model-edit-dialog>
                         </v-btn>
                         <v-btn :to="{name: 'BookViewPage', params: {bookId: b.id}}">
                             {{ $t('View') }}

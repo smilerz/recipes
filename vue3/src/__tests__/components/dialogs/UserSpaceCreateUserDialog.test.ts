@@ -127,6 +127,20 @@ describe('UserSpaceCreateUserDialog: email, group and what is kept', () => {
         await flushPromises()
     }
 
+    // a browser submits a form of several fields on Enter only through a submit button inside it; jsdom does not press Enter for a user,
+    // so the button that Enter presses is what is checked
+    it('is submitted by Enter in a field: the form has a submit button of its own', async () => {
+        mountDialog()
+        await flushPromises()
+        await fill()
+        const form = document.querySelector('[data-test="create-user-username"]')!.closest('form')!
+
+        form.querySelector<HTMLButtonElement>('button[type="submit"]')!.click()
+        await flushPromises()
+
+        expect(apiMock.apiUserSpaceCreateUserCreate).toHaveBeenCalledTimes(1)
+    })
+
     it('sends the username and the email without the spaces around them', async () => {
         const wrapper = mountDialog()
         await flushPromises()

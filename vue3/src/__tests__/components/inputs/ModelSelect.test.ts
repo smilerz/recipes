@@ -14,7 +14,7 @@ import {createI18n} from 'vue-i18n'
 import {ErrorMessageType, PreparedMessage} from '@/stores/MessageStore'
 import {DIALOG_EDITS_KEY} from '@/composables/useDialogEdits'
 
-const modelState = vi.hoisted(() => ({isPaginated: true, listIgnoresQuery: false, disableCreate: false}))
+const modelState = vi.hoisted(() => ({isPaginated: true, listIgnoresQuery: false, disableCreate: false, disableRetrieve: false}))
 const listSpy = vi.fn()
 const createSpy = vi.fn()
 const retrieveSpy = vi.fn()
@@ -43,7 +43,7 @@ vi.mock('@/types/Models', async (importOriginal) => {
                 isPaginated: modelState.isPaginated,
                 listIgnoresQuery: modelState.listIgnoresQuery,
                 disableCreate: modelState.disableCreate,
-                disableRetrieve: false,
+                disableRetrieve: modelState.disableRetrieve,
             },
         }),
     }
@@ -93,6 +93,7 @@ beforeEach(() => {
     modelState.isPaginated = true
     modelState.listIgnoresQuery = false
     modelState.disableCreate = false
+    modelState.disableRetrieve = false
     listSpy.mockReset()
     createSpy.mockReset()
     retrieveSpy.mockReset()
@@ -550,6 +551,23 @@ describe('ModelSelect — a remote picker holding an id (object=false) shows the
         expect(retrieveSpy).toHaveBeenCalledWith(58)
         expect(listSpy).not.toHaveBeenCalled()
         expect(itemsOf(wrapper).some(i => i.id === 58)).toBe(true)
+    })
+
+    it('does not look up a record of a model that cannot be fetched one by one, and shows its label once a list holds it', async () => {
+        modelState.disableRetrieve = true
+        const {wrapper} = mountAutocomplete({object: false, modelValue: 58})
+        await flushPromises()
+        field(wrapper).vm.$emit('update:search', '58')
+        await flushPromises()
+
+        expect(retrieveSpy).not.toHaveBeenCalled()
+        expect(addError).not.toHaveBeenCalled()
+        expect(field(wrapper).props('search')).toBe('')
+
+        listSpy.mockResolvedValue(envelope([{id: 58, name: 'Far Away'}]))
+        await openMenu(wrapper)
+
+        expect(field(wrapper).props('search')).toBe('Far Away')
     })
 
     it('never asks for a value that is not a number (no /NaN/ requests)', async () => {

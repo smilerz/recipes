@@ -104,6 +104,108 @@ describe('BatchExportDialog, waiting for the export', () => {
         expect(apiMock.apiExportLogRetrieve).toHaveBeenCalledTimes(3)
     })
 
+    it('reports a failed ask for the state of the export, stops asking and can be tried again', async () => {
+        vi.useFakeTimers()
+        const failure = new Error('gone')
+        apiMock.apiExportLogRetrieve.mockRejectedValue(failure)
+        const {exportButton, download} = mountOpen()
+
+        await exportButton()!.trigger('click')
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+        expect(apiMock.apiExportLogRetrieve).toHaveBeenCalledTimes(1)
+        expect(exportButton()!.classes()).not.toContain('v-btn--loading')
+        expect(download().exists()).toBe(false)
+    })
+
+    it('stops asking once the dialog is closed', async () => {
+        vi.useFakeTimers()
+        apiMock.apiExportLogRetrieve.mockResolvedValue({id: 5, running: true})
+        const {wrapper, exportButton} = mountOpen()
+        await exportButton()!.trigger('click')
+        await vi.advanceTimersByTimeAsync(0)
+
+        await wrapper.setProps({modelValue: false})
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(apiMock.apiExportLogRetrieve).toHaveBeenCalledTimes(1)
+    })
+
+    it('starts over when it is opened again while an answer for the closed export is still on its way', async () => {
+        vi.useFakeTimers()
+        let answer: (log: unknown) => void = () => {}
+        apiMock.apiExportLogRetrieve.mockReturnValue(new Promise(resolve => { answer = resolve }))
+        const {wrapper, exportButton, download} = mountOpen()
+        await exportButton()!.trigger('click')
+        await vi.advanceTimersByTimeAsync(0)
+
+        await wrapper.setProps({modelValue: false})
+        await wrapper.setProps({modelValue: true})
+        answer({id: 5, running: false, exportedRecipes: 2})
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(download().exists()).toBe(false)
+        expect(exportButton()!.classes()).not.toContain('v-btn--loading')
+    })
+
+    it('leaves the new export alone when the ask for the closed one fails late', async () => {
+        vi.useFakeTimers()
+        let fail: (err: unknown) => void = () => {}
+        apiMock.apiExportLogRetrieve
+            .mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
+            .mockReturnValue(new Promise(() => {}))
+        const {wrapper, exportButton} = mountOpen()
+        await exportButton()!.trigger('click')
+        await vi.advanceTimersByTimeAsync(0)
+        await wrapper.setProps({modelValue: false})
+        await wrapper.setProps({modelValue: true})
+        apiMock.apiExportCreate.mockResolvedValue({id: 6, type: 'LDJSON', running: true})
+        await exportButton()!.trigger('click')
+        await vi.advanceTimersByTimeAsync(0)
+
+        fail(new Error('gone'))
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(addErrorMock).not.toHaveBeenCalled()
+        expect(exportButton()!.classes()).toContain('v-btn--loading')
+    })
+
+    it('ignores an export that is only created after the dialog was closed and opened again', async () => {
+        let created: (log: unknown) => void = () => {}
+        apiMock.apiExportCreate.mockReturnValue(new Promise(resolve => { created = resolve }))
+        apiMock.apiExportLogRetrieve.mockResolvedValue({id: 5, running: false, exportedRecipes: 2})
+        const {wrapper, exportButton, download} = mountOpen()
+        await exportButton()!.trigger('click')
+
+        await wrapper.setProps({modelValue: false})
+        await wrapper.setProps({modelValue: true})
+        created({id: 5, type: 'LDJSON', running: true})
+        await flushPromises()
+
+        expect(apiMock.apiExportLogRetrieve).not.toHaveBeenCalled()
+        expect(download().exists()).toBe(false)
+        expect(exportButton()!.classes()).not.toContain('v-btn--loading')
+    })
+
+    it('leaves the new export alone when starting the closed one fails late', async () => {
+        let fail: (err: unknown) => void = () => {}
+        apiMock.apiExportCreate
+            .mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
+            .mockReturnValue(new Promise(() => {}))
+        const {wrapper, exportButton} = mountOpen()
+        await exportButton()!.trigger('click')
+        await wrapper.setProps({modelValue: false})
+        await wrapper.setProps({modelValue: true})
+        await exportButton()!.trigger('click')
+
+        fail(new Error('nope'))
+        await flushPromises()
+
+        expect(addErrorMock).not.toHaveBeenCalled()
+        expect(exportButton()!.classes()).toContain('v-btn--loading')
+    })
+
     it('reports an export that could not be started, and can be tried again', async () => {
         const failure = new Error('nope')
         apiMock.apiExportCreate.mockRejectedValue(failure)

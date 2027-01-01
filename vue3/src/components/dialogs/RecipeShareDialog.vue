@@ -7,7 +7,7 @@
         </v-text-field>
 
         <template #actions>
-            <v-btn class="float-right" color="primary" prepend-icon="fa-solid fa-share-nodes" @click="shareIntend()">{{ $t('Share') }}</v-btn>
+            <v-btn v-if="canShare" class="float-right" color="primary" prepend-icon="fa-solid fa-share-nodes" @click="shareIntend()">{{ $t('Share') }}</v-btn>
         </template>
     </dialog-shell>
 </template>
@@ -33,6 +33,8 @@ const {t} = useI18n()
 const dialog = defineModel<boolean>({default: false})
 const loading = ref(false)
 const shareLink = ref({} as ShareLink)
+// the share sheet is the device's own; a browser without one has nothing for a Share button to open
+const canShare = typeof navigator.share === 'function'
 
 // watch change to dialog open and generate share link when dialog is opened
 watch(dialog, (newValue, oldValue) => {
@@ -66,7 +68,8 @@ function shareIntend() {
         text: `${t("Check out this recipe: ")} ${props.recipe.name}`,
         url: shareLink.value.link,
     }
-    navigator.share(shareData)
+    // closing the share sheet without sharing rejects; the link stays on screen to copy
+    navigator.share(shareData)?.catch(() => {})
 }
 
 </script>

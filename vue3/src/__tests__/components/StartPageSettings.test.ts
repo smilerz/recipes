@@ -32,8 +32,15 @@ vi.mock('@vueuse/router', () => ({
     useRouteQuery: () => ({ value: false }),
 }))
 
+const { addError } = vi.hoisted(() => ({ addError: vi.fn() }))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({ addError, addPreparedMessage: vi.fn(), addMessage: vi.fn() }),
+}))
+
 import StartPageSettings from '@/components/settings/StartPageSettings.vue'
 import { useUserPreferenceStore } from '@/stores/UserPreferenceStore'
+import { ErrorMessageType } from '@/stores/MessageStore'
 
 const DEFAULT_STUBS: Record<string, any> = {
     VueDraggable: {
@@ -172,6 +179,49 @@ describe('StartPageSettings', () => {
         expect(saved.find((s: any) => s.mode === 'keyword').randomize).toBe(false)
         expect(saved.find((s: any) => s.mode === 'rating').randomize).toBe(true)
     })
+
+    const saveButton = (w: any) => w.findAll('button').find((b: any) => b.text() === 'Save')!
+
+    it('leaves the meal plan out of what is saved once its switch is turned off', async () => {
+        const { wrapper, store } = mountSettings([{ mode: 'meal_plan', enabled: true }, { mode: 'recent', enabled: true, min_recipes: 10 }])
+        await flushPromises()
+
+        await wrapper.findAllComponents(VSwitch)[0].find('input').setValue(false)
+        await saveButton(wrapper).trigger('click')
+        await flushPromises()
+
+        expect((store.userSettings.startPageSections as any[]).map(s => s.mode)).toEqual(['recent'])
+    })
+
+    it('reports a save that throws, and keeps Save on offer', async () => {
+        const { wrapper, store } = mountSettings([{ mode: 'meal_plan', enabled: true }, { mode: 'recent', enabled: true }])
+        const failure = new Error('offline')
+        store.updateUserSettings = vi.fn().mockRejectedValue(failure)
+        await flushPromises()
+        addError.mockClear()
+        await wrapper.findAllComponents(VSwitch)[0].find('input').setValue(false)
+
+        await saveButton(wrapper).trigger('click')
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.UPDATE_ERROR, failure]])
+        expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
+    })
+
+    it.each([[true, ['recent', 'new', 'keyword', 'random', 'created_by', 'rating', 'keyword', 'random'], true], [false, ['books'], false]])(
+        'goes back to the default sections, meal plan included, only when Reset is confirmed (%s)', async (confirmed, modes, mealPlan) => {
+            const { wrapper } = mountSettings([{ mode: 'books', enabled: true }])
+            await flushPromises()
+            const open = vi.fn().mockResolvedValue(confirmed)
+            ;(wrapper.vm as any).confirmDialogRef.open = open
+
+            await wrapper.findAll('button').find(b => b.text() === 'Reset')!.trigger('click')
+            await flushPromises()
+
+            expect(open).toHaveBeenCalledTimes(1)
+            expect((wrapper.vm as any).localSections.map((s: any) => s.mode)).toEqual(modes)
+            expect(wrapper.findAllComponents(VSwitch)[0].props('modelValue')).toBe(mealPlan)
+        })
 
     it('sets defaultPage from store', async () => {
         const { wrapper } = mountSettings([], 'SEARCH')

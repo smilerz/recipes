@@ -1,5 +1,9 @@
 <template>
     <v-container>
+        <state-block v-if="loadFailed" state="error">
+            <v-btn data-test="error-state-retry" color="primary" variant="tonal" @click="loadRecipeCount()">{{ $t('Retry') }}</v-btn>
+        </state-block>
+
         <!-- Empty state for new users -->
         <v-card v-if="totalRecipes == 0" class="mt-5 mb-5">
             <v-card-title class="text-center"><i class="fa-solid fa-eye-slash"></i> {{ $t('search_no_recipes') }}</v-card-title>
@@ -63,6 +67,8 @@ import {computed, onMounted, ref} from "vue"
 import {ApiApi} from "@/openapi"
 import HorizontalRecipeScroller from "@/components/display/HorizontalRecipeWindow.vue"
 import HorizontalMealPlanWindow from "@/components/display/HorizontalMealPlanWindow.vue"
+import StateBlock from "@/components/common/StateBlock.vue"
+import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore"
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore"
 import type {StartPageSection, StartPageSectionMode} from "@/types/settings"
 
@@ -93,12 +99,22 @@ function isRecipeMode(mode: StartPageSectionMode): boolean {
     return RECIPE_MODES.has(mode)
 }
 
+const loadFailed = ref(false)
+
+/** which sections are shown depends on how many recipes there are */
+function loadRecipeCount() {
+    loadFailed.value = false
+    new ApiApi().apiRecipeList({pageSize: 1}).then((r) => {
+        totalRecipes.value = r.count
+    }).catch((err) => {
+        loadFailed.value = true
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+    })
+}
+
 // One-time migration: if old device setting disabled meal plan, apply to user preference
 onMounted(async () => {
-    const api = new ApiApi()
-    api.apiRecipeList({pageSize: 1}).then((r) => {
-        totalRecipes.value = r.count
-    })
+    loadRecipeCount()
 
     if (userPrefs.deviceSettings.start_showMealPlan === false) {
         const raw = userPrefs.userSettings?.startPageSections

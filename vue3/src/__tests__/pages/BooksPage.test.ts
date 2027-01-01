@@ -246,4 +246,21 @@ describe('BooksPage requests and changes', () => {
         await flushPromises()
         expect(titles()).toEqual(['Favorites', 'Drinks'])
     })
+
+    it('counts a created book in and a deleted one out of the total the paging bar shows', async () => {
+        const first = makeRecipeBook({ id: 1, name: 'Favorites' })
+        apiMock.apiRecipeBookList.mockResolvedValue({ results: [first], count: 120 })
+        const wrapper = mountPage(BooksPage, { global: { stubs: { ModelEditDialog: EditDialog } } })
+        await flushPromises()
+        const total = () => wrapper.findComponent({ name: 'PaginationBar' }).props('itemsLength')
+        const dialogs = () => wrapper.findAllComponents(EditDialog)
+
+        dialogs().find(d => !d.props('item'))!.vm.$emit('create', makeRecipeBook({ id: 3, name: 'Drinks' }))
+        await flushPromises()
+        expect(total()).toBe(121)
+
+        dialogs().find(d => d.props('item')?.id === 1)!.vm.$emit('delete', first)
+        await flushPromises()
+        expect(total()).toBe(120)
+    })
 })

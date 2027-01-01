@@ -170,15 +170,11 @@ describe('ScrollChromeBar', () => {
     describe('on mobile', () => {
         beforeEach(() => setTestDisplay(MOBILE))
 
-        it('starts full, without the small button showing', () => {
+        it('starts full with no small button, collapses while the content scrolls down and comes back on scrolling up', async () => {
             const w = mountBar()
             expect(w.find('.chrome-bar').classes()).not.toContain('chrome-bar--collapsed')
             expect(w.get('.chrome-bar__inner').attributes('style')).toBeUndefined()
             expect(w.get('.chrome-bar__compact').classes()).not.toContain('scroll-peek--shown')
-        })
-
-        it('collapses while the content scrolls down and brings the bar back on scrolling up', async () => {
-            const w = mountBar()
             await scrollTo(200)
             expect(w.find('.chrome-bar').classes()).toContain('chrome-bar--collapsed')
             await scrollTo(150)
@@ -345,5 +341,13 @@ describe('a bar with keyboard focus inside', () => {
         expect(rule).toContain('transform: none !important;')
         expect(rule).toContain('visibility: visible;')
         expect(rule).toContain('pointer-events: auto;')
+    })
+
+    it('has a style rule that takes the small button away from a collapsed bar shown for its focus', () => {
+        const source = readFileSync(resolve(__dirname, '../../components/common/ScrollChromeBar.vue'), 'utf8')
+        const rule = source.match(/\.chrome-bar--collapsed:has\(\.chrome-bar__inner :focus-visible\) \.chrome-bar__compact \{([^}]*)\}/)?.[1]
+
+        expect(rule).toContain('visibility: hidden;')
+        expect(rule).toContain('pointer-events: none;')
     })
 })

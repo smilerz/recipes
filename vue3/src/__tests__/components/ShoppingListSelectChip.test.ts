@@ -99,6 +99,36 @@ describe('ShoppingListSelectChip in its open menu', () => {
         w.unmount()
     })
 
+    it('leaves out an id that is set from outside and is none of the lists', async () => {
+        const w = mountChip()
+
+        await w.setProps({ids: [6, 99]})
+
+        expect((w.emitted('update:modelValue')!.at(-1) as any)[0]).toEqual([{id: 6, name: 'Party'}])
+        expect(w.text()).toBe('Party')
+        w.unmount()
+    })
+
+    // on a phone the chip sits in the Actions menu among plain rows, so with `row` it is drawn as one
+    it('is a chip by default', () => {
+        const w = mountChip()
+
+        expect(w.find('.v-chip').exists()).toBe(true)
+        w.unmount()
+    })
+
+    it('is a list row that says the chosen lists with `row`, not a chip', async () => {
+        const w = mountChip({row: true})
+
+        expect(w.find('.v-chip').exists()).toBe(false)
+        expect(w.find('.v-list-item').exists()).toBe(true)
+        expect(w.text()).toContain('List')
+
+        await w.setProps({ids: [5]})
+        expect(w.text()).toContain('Weekly')
+        w.unmount()
+    })
+
     it('gives the lists of ids that are set from outside', async () => {
         const w = mountChip()
 

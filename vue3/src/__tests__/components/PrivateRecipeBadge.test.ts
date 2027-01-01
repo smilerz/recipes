@@ -16,25 +16,15 @@ describe('PrivateRecipeBadge', () => {
         return mount(PrivateRecipeBadge, {props, global: {plugins: [createPinia(), i18n, createTestRouter()]}})
     }
 
-    it('shows a chip for each user the recipe is shared with', () => {
-        const w = mountBadge({users: [{id: 1, displayName: 'Ana'}, {id: 2, displayName: 'Bo'}]})
-
-        expect(w.findAll('.v-chip')).toHaveLength(2)
-        expect(w.text()).toContain('Private recipe')
-    })
-
-    it('accepts a list of users without a prop-type warning', () => {
+    it('says the recipe is private and names each user it is shared with on their own chip, in the order given', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-        mountBadge({users: [{id: 1, displayName: 'Ana'}]})
-
-        expect(warn.mock.calls.filter(call => String(call[0]).includes('Prop type'))).toEqual([])
-    })
-
-    it('names each user on their own chip, in the order given', () => {
         const w = mountBadge({users: [{id: 1, displayName: 'Ana'}, {id: 2, displayName: 'Bo'}]})
 
         expect(w.findAll('.v-chip').map(c => c.text())).toEqual(['Ana', 'Bo'])
+        expect(w.text()).toContain('Private recipe')
+        // the list is what the prop is declared to take
+        expect(warn.mock.calls.filter(call => String(call[0]).includes('Prop type'))).toEqual([])
     })
 
     it('leaves the words out and keeps the lock and the chips when showText is false', () => {

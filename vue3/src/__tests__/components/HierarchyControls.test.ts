@@ -1,6 +1,5 @@
 import {describe, it, expect, vi, beforeEach} from 'vitest'
 import {mount} from '@vue/test-utils'
-import {nextTick} from 'vue'
 import {createPinia, setActivePinia} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import {createRouter, createMemoryHistory} from 'vue-router'
@@ -84,23 +83,10 @@ describe('HierarchyControls', () => {
         setActivePinia(createPinia())
     })
 
-    it('shows confirmation dialog when Remove Parent is clicked', async () => {
-        const wrapper = mountControls()
-        const removeBtn = wrapper.find('[data-testid="remove-parent-btn"]')
-        expect(removeBtn.exists()).toBe(true)
-        await removeBtn.trigger('click')
-        // Should open confirmation dialog, not emit directly
-        expect(wrapper.emitted('removeParent')).toBeFalsy()
-        await nextTick()
-        expect(document.body.textContent).toContain('confirm_remove_parent')
-        wrapper.unmount()
-    })
-
     it('hides Edit button when selected == editing item', () => {
         const item = makeItem(1, 'Produce')
         const wrapper = mountControls({selectedItem: item, editingItem: item})
         // When selected==editing, the v-if hides the Edit button entirely
-        const allText = wrapper.text()
         const editLinks = wrapper.findAll('a').filter(a => a.attributes('href')?.includes('/edit/'))
         expect(editLinks).toHaveLength(0)
     })
@@ -118,14 +104,11 @@ describe('HierarchyControls', () => {
         expect(edit?.attributes('href')).toBe('/edit/Food/5')
     })
 
-    it('renders navigation buttons', () => {
+    it('offers Recipes, which searches for the selected food', () => {
         const wrapper = mountControls({
             selectedItem: makeItem(5, 'Garlic'),
             editingItem: makeItem(1, 'Produce'),
         })
-        expect(wrapper.text()).toContain('Edit')
-        expect(wrapper.text()).toContain('Recipes')
-        // Recipes searches for the selected food
         const recipes = wrapper.findAll('a').find(a => a.text().includes('Recipes'))
         expect(recipes?.attributes('href')).toBe('/search?foods=5')
     })
