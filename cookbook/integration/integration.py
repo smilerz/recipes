@@ -4,6 +4,7 @@ from io import BytesIO
 from zipfile import BadZipFile, ZipFile
 
 from bs4 import Tag
+from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.files import File
@@ -17,7 +18,7 @@ from lxml import etree
 
 from cookbook.helper.image_processing import handle_image, set_primary_recipe_image
 from cookbook.models import Keyword, Recipe
-from recipes.settings import DEBUG, EXPORT_FILE_CACHE_DURATION, MAX_ZIP_FILE_COUNT, MAX_ZIP_FILE_SIZE, MAX_ZIP_NESTING_DEPTH, MAX_ZIP_TOTAL_SIZE
+from recipes.settings import EXPORT_FILE_CACHE_DURATION, MAX_ZIP_FILE_COUNT, MAX_ZIP_FILE_SIZE, MAX_ZIP_NESTING_DEPTH, MAX_ZIP_TOTAL_SIZE
 
 
 class Integration:
@@ -348,7 +349,7 @@ class Integration:
                 log.msg += message
             else:
                 log.msg += exception.msg
-        if DEBUG:
+        if settings.DEBUG:
             traceback.print_exc()
 
     def get_export_file_name(self, format='zip'):

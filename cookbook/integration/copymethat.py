@@ -7,13 +7,13 @@ from cookbook.helper.ingredient_parser import IngredientParser
 from cookbook.helper.recipe_url_import import parse_servings, parse_time
 from cookbook.integration.integration import Integration
 from cookbook.models import Ingredient, Keyword, Recipe, Step
-from recipes.settings import DEBUG
+from django.conf import settings
 
 
 class CopyMeThat(Integration):
 
     def import_file_name_filter(self, zip_info_object):
-        if DEBUG:
+        if settings.DEBUG:
             print("testing", zip_info_object.filename, zip_info_object.filename == 'recipes.html')
         return zip_info_object.filename == 'recipes.html'
 
