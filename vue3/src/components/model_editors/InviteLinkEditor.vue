@@ -70,7 +70,7 @@ function saveObject() {
     const wasCreate = !isUpdate()
     const emailProvided = !!editingObj.value.email
 
-    return baseSaveObject()?.then((r: InviteLink) => {
+    return baseSaveObject().then(r => {
         // Show warning only when email was expected but failed
         if (wasCreate && emailProvided && r && !r.emailSent) {
             useMessageStore().addMessage(

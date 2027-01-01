@@ -465,7 +465,9 @@ function insertUnitConversion(unitConversion: UnitConversion, index: number) {
  */
 function updateFoodFdcData() {
     if (editingObj.value.fdcId) {
-        saveObject().then(() => {
+        saveObject().then(saved => {
+            // refused: the answer below would replace what was typed and still has to be saved
+            if (!saved) return
 
             loading.value = true
             api().apiFoodFdcCreate({id: editingObj.value.id!, food: editingObj.value}).then(r => {

@@ -10,14 +10,18 @@
             @close="closeDialog()"
             :hide-close="!dialog"
         >
-            <template #toolbar v-if="$slots.toolbar">
+            <template #toolbar v-if="$slots.toolbar && !loadFailed">
                 <slot name="toolbar"></slot>
             </template>
         </v-closable-card-title>
 
         <v-divider></v-divider>
+        <!-- a record that could not be read has no fields: an empty form would pass for a new object -->
+        <state-block v-if="loadFailed" state="error" role="status">
+            <v-btn color="primary" data-test="editor-load-retry" @click="emit('retry')">{{ $t('Retry') }}</v-btn>
+        </state-block>
         <!-- an editor gives its fields; a tabbed editor (own windows and forms) fills the whole body -->
-        <slot name="body">
+        <slot name="body" v-else>
             <v-card-text>
                 <v-form :disabled="loading">
                     <slot name="default"></slot>
@@ -26,7 +30,7 @@
         </slot>
         <v-divider v-if="!dialog"></v-divider>
         <dialog-actions :compact="!dialog">
-            <v-btn color="error" prepend-icon="$delete" v-if="isUpdate && !modelClass.model.disableDelete" :disabled="loading" :loading="checkingDelete"
+            <v-btn color="error" prepend-icon="$delete" v-if="!loadFailed && isUpdate && !modelClass.model.disableDelete" :disabled="loading" :loading="checkingDelete"
                    @click="requestDelete()">
                 {{ $t('Delete') }}
             </v-btn>
@@ -36,8 +40,8 @@
                 <v-btn class="dialog-dismiss" variant="tonal" @click="closeDialog()">{{ $t('Cancel') }}</v-btn>
             </template>
 
-            <v-btn color="success" prepend-icon="$create" @click="emit('save')" v-if="!isUpdate && !modelClass.model.disableCreate" :loading="loading">{{ $t('Create') }}</v-btn>
-            <v-btn color="success" prepend-icon="$save" @click="emit('save')" v-if="isUpdate && !modelClass.model.disableUpdate" :loading="loading"> {{ $t('Save') }}</v-btn>
+            <v-btn color="success" prepend-icon="$create" @click="emit('save')" v-if="!loadFailed && !isUpdate && !modelClass.model.disableCreate" :loading="loading">{{ $t('Create') }}</v-btn>
+            <v-btn color="success" prepend-icon="$save" @click="emit('save')" v-if="!loadFailed && isUpdate && !modelClass.model.disableUpdate" :loading="loading"> {{ $t('Save') }}</v-btn>
         </dialog-actions>
     </v-card>
 
@@ -48,6 +52,7 @@
 
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
 import DialogActions from "@/components/dialogs/DialogActions.vue";
+import StateBlock from "@/components/common/StateBlock.vue";
 import {SCROLL_CHROME_SCROLLER_KEY} from "@/composables/useScrollChrome";
 import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 import {discardChangesQuestion} from "@/composables/useLeaveGuard";
@@ -68,7 +73,7 @@ const {confirmDialog, askDelete} = useDeleteConfirm()
 const card = ref<{ $el: HTMLElement } | null>(null)
 provide(SCROLL_CHROME_SCROLLER_KEY, computed(() => (props.dialog ? card.value?.$el : null) ?? null))
 
-const emit = defineEmits(['save', 'delete', 'close'])
+const emit = defineEmits(['save', 'delete', 'close', 'retry'])
 
 const props = defineProps({
     loading: {type: Boolean, default: false},
@@ -78,6 +83,7 @@ const props = defineProps({
     editingObject: {type: Object as PropType<EditorSupportedTypes>, default: null},
     isUpdate: {type: Boolean, default: false},
     isChanged: {type: Boolean, default: false},
+    loadFailed: {type: Boolean, default: false},
 })
 
 onMounted(() => {
@@ -140,7 +146,8 @@ async function confirmDelete() {
 function keyEvent(e: KeyboardEvent) {
     if (e.code === "KeyS" && e.ctrlKey) {
         e.preventDefault()
-        emit('save')
+        // as the buttons: nothing to save while the record is read or written, or when it could not be read
+        if (!props.loading && !props.loadFailed) emit('save')
     }
 }
 
