@@ -196,6 +196,18 @@ const EXCEPTIONS: Record<string, Record<string, string>> = {
     },
 }
 
+/** how many an excused file had; for a rule not listed here an exception excuses its whole file */
+const COUNTS: Record<string, Record<string, number>> = {
+    'an unscoped style block': {
+        'apps/tandoor/Tandoor.vue': 1,
+        'components/display/Instructions.vue': 1,
+        'components/display/RecipeCard.vue': 1,
+        'components/display/ShoppingLineItem.vue': 1,
+        'components/inputs/LanguageSelect.vue': 1,
+    },
+}
+const excused = (rule: string, path: string, found: number) => path in (EXCEPTIONS[rule] ?? {}) && found <= (COUNTS[rule]?.[path] ?? Infinity)
+
 /**
  * A violation of each rule and how often the rule counts it, and the nearest text that keeps the convention: a rule whose pattern stops
  * matching would otherwise pass for ever. `path` is a file the rule has to look at, `ignored` one it leaves alone.
@@ -311,13 +323,22 @@ describe('each convention rule', () => {
     })
 })
 
+describe('a counted exception', () => {
+    it('excuses as many blocks as the file had, not a second one', () => {
+        const rule = 'an unscoped style block'
+        expect(excused(rule, 'components/display/RecipeCard.vue', 1)).toBe(true)
+        expect(excused(rule, 'components/display/RecipeCard.vue', 2)).toBe(false)
+        expect(excused(rule, 'components/display/PluralName.vue', 1)).toBe(false)
+    })
+})
+
 describe('strict conventions', () => {
     for (const rule of STRICT) {
         it(`${rule.name}: none allowed`, () => {
             const found = Object.entries(sources)
                 .filter(([key]) => !rule.files || rule.files.test(relative(key)))
                 .map(([key, text]) => [relative(key), rule.count(text)] as const)
-                .filter(([path, n]) => n > 0 && !(path in (EXCEPTIONS[rule.name] ?? {})))
+                .filter(([path, n]) => n > 0 && !excused(rule.name, path, n))
             expect(found, `${rule.advice}. Found in: ${found.map(([p, n]) => `${p} (${n})`).join(', ')}`).toEqual([])
         })
 
@@ -330,6 +351,8 @@ describe('strict conventions', () => {
                 expect(key, `${path} is gone: remove it from EXCEPTIONS`).toBeDefined()
                 expect(rule.count(sources[key!]), `${path} no longer has ${rule.name}: remove it from EXCEPTIONS`).toBeGreaterThan(0)
                 expect(reason.length, `${path} is excused without a reason`).toBeGreaterThan(15)
+                const allowed = COUNTS[rule.name]?.[path]
+                if (COUNTS[rule.name]) expect(rule.count(sources[key!]), `${path}: lower its number in COUNTS`).toBe(allowed)
             }
         })
     }

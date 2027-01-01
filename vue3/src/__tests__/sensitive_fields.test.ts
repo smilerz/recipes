@@ -11,7 +11,7 @@ import {describe, expect, it} from 'vitest'
 
 const app = import.meta.glob(['../**/*.{vue,ts,js}', '!../__tests__/**', '!../openapi/**'], {query: '?raw', import: 'default', eager: true}) as Record<string, string>
 /** the login rule also reads the tests and the tool configs beside src; the factories are generated data */
-const everything = import.meta.glob(['../**/*.{vue,ts,js}', '../../*.{ts,js,mjs,cjs}', '!../openapi/**', '!../__tests__/factories*', '!./sensitive_fields.test.ts'], {query: '?raw', import: 'default', eager: true}) as Record<string, string>
+const everything = import.meta.glob(['../**/*.{vue,ts,js}', '../../*.{ts,js,mjs,cjs}', '../../package.json', '../../scripts/*.{js,mjs,mts,py}','!../openapi/**', '!../__tests__/factories*', '!./sensitive_fields.test.ts'], {query: '?raw', import: 'default', eager: true}) as Record<string, string>
 
 const NAME = '(?:password|passwd|secret|token|api_?key)'
 const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].length
@@ -48,7 +48,13 @@ const RULES: Rule[] = [
             // {"password": "..."}
             + count(text, new RegExp(`[{,]\\s*(['"])\\w*${NAME}\\w*\\1\\s*:\\s*(['"\`])[^'"\`\\n]{4,}\\2`, 'gi'))
             // getByLabel('Password').fill('...')
-            + count(text, new RegExp(`${NAME}[^\\n]{0,40}\\.fill\\(\\s*(['"\`])[^'"\`\\n]{4,}\\1`, 'gi')),
+            + count(text, new RegExp(`${NAME}[^\\n]{0,40}\\.fill\\(\\s*(['"\`])[^'"\`\\n]{4,}\\1`, 'gi'))
+            // password ?? '...', also inside .fill( )
+            + count(text, new RegExp(`${NAME}[^\\n]{0,80}?(?:\\?\\?|\\|\\|)\\s*(['"\`])[^'"\`\\n]{4,}\\1`, 'gi'))
+            // password: string = '...'
+            + count(text, new RegExp(`(?<!['"\\w])\\w*${NAME}\\w*\\??\\s*:\\s*string(?:\\s*\\|\\s*(?:null|undefined))*\\s*=\\s*(['"\`])[^'"\`\\n]{4,}\\1`, 'gi'))
+            // SMOKE_PASSWORD=... unquoted, as in a script line of package.json
+            + count(text, /\b[A-Z_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY)[A-Z_]*=(?![\s'"`$<({\\])[^\s'"`&;]{4,}/g),
     },
 ]
 
@@ -103,13 +109,21 @@ const FIXTURES: Record<string, {bad: string, found: number, good: string}> = {
             `SMOKE_PASSWORD=${quoted('abcd1234')}`,
             `login({"api_key": "abcd1234"})`,
             `await page.getByLabel(${quoted('Password')}).fill(${quoted('abcd1234')})`,
+            // a fallback for a missing variable, a typed declaration, an unquoted variable in a script line
+            `const password = process.env.PW ?? ${quoted('abcd1234')}`,
+            `await page.getByLabel(${quoted('Password')}).fill(env.PW || ${quoted('abcd1234')})`,
+            `const password: string = ${quoted('abcd1234')}`,
+            `"smoke": "SMOKE_PASSWORD=abcd1234 playwright test"`,
         ].join('\n'),
-        found: 4,
+        found: 8,
         good: [
             `const password = read(${quoted('SMOKE_PASSWORD')})`,
             `const type = show ? ${quoted('password')} : ${quoted('text')}`,
             `if (input.type === ${quoted('password')}) return`,
             `await page.getByLabel(${quoted('Password')}).fill(password)`,
+            `const password = env.SMOKE_PASSWORD ?? ${quoted('')}`,
+            `const token: string = read(${quoted('token')})`,
+            `SMOKE_PASSWORD=$PW SMOKE_PASSWORD=<yours> yarn test:smoke`,
         ].join('\n'),
     },
 }
@@ -131,7 +145,7 @@ describe('each secrets rule', () => {
 describe('secrets', () => {
     it('reads the app, the smoke tests and the tool configs', () => {
         const keys = Object.keys(everything).map(relative)
-        expect(keys).toEqual(expect.arrayContaining(['playwright.config.ts', '__tests__/smoke/login.ts', '__tests__/smoke/fixtures.ts', 'types/Models.ts']))
+        expect(keys).toEqual(expect.arrayContaining(['playwright.config.ts', '__tests__/smoke/login.ts', '__tests__/smoke/fixtures.ts', 'types/Models.ts', 'package.json', 'scripts/unused-locale-keys.mjs', 'scripts/generate-test-factories.py']))
     })
 
     it.each(RULES.map(rule => [rule.name, rule] as const))('has no new %s', (name, rule) => {
