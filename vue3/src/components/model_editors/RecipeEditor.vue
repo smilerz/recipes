@@ -64,7 +64,7 @@
 
                                     <v-btn prepend-icon="fa-solid fa-maximize" @click="handleSplitAllSteps" :disabled="editingObj.steps.length < 1"><span
                                         v-if="!mobile">{{ $t('Split') }}</span></v-btn>
-                                    <v-btn prepend-icon="fa-solid fa-minimize" @click="editingObj.steps = handleMergeAllSteps()" :disabled="editingObj.steps.length < 2"><span
+                                    <v-btn prepend-icon="fa-solid fa-minimize" @click="handleMergeAllSteps" :disabled="editingObj.steps.length < 2"><span
                                         v-if="!mobile">{{ $t('Merge') }}</span></v-btn>
                                     <ai-action-button :text="$t('Auto_Sort')" prepend-icon="$ai" :loading="aiStepSortLoading" @selected="aiStepSort"
                                                       :disabled="editingObj.steps.length < 1"></ai-action-button>
@@ -123,7 +123,6 @@
 
                                 <v-btn prepend-icon="$delete" color="error" :loading="loading" @click="confirmDeleteExternalFile()">{{ $t('delete_title', {type: $t('ExternalRecipe')}) }}
                                 </v-btn>
-                                <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
                             </div>
 
                             <template v-if="isUpdate()">
@@ -153,6 +152,8 @@
             </v-card-text>
         </template>
     </model-editor-base>
+
+    <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 
     <dialog-shell v-model="dialogStepManager" max-width="600px" :title="$t('Steps')" flush>
         <v-list>
@@ -190,7 +191,7 @@ import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {useDisplay} from "vuetify";
 import {isSpaceAtRecipeLimit} from "@/utils/logic_utils";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
-import {mergeAllSteps, mergeStep, splitAllSteps} from "@/utils/step_utils.ts";
+import {changeStepsWithUndo, mergeAllSteps, mergeStep, splitAllSteps} from "@/utils/step_utils.ts";
 import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {removeFloatNoise} from "@/utils/number_utils";
@@ -325,21 +326,26 @@ function sortSteps() {
  * delete a step at the given index of the steps array of the editingObject
  * @param index index to delete at
  */
-function deleteStepAtIndex(index: number) {
-    editingObj.value.steps.splice(index, 1)
+async function deleteStepAtIndex(index: number) {
+    const step = editingObj.value.steps[index]
+    if (hasContent(step) && !await askDelete(t('Step'), step.name || `${t('Step')} ${index + 1}`)) return
+    editingObj.value.steps.splice(editingObj.value.steps.indexOf(step), 1)
+}
+
+/** a name, an instruction or an ingredient somebody filled in; the blank ingredient row of a new recipe is none */
+function hasContent(step: Step) {
+    return !!step.name?.trim() || !!step.instruction?.trim()
+        || (step.ingredients ?? []).some(i => i.food || i.amount || i.note || i.isHeader || i.originalText)
 }
 
 function handleMergeAllSteps() {
-    if (editingObj.value.steps) {
-        return mergeAllSteps(editingObj.value.steps)
-    }
-    return []
+    changeStepsWithUndo(() => editingObj.value.steps, () => {
+        editingObj.value.steps = mergeAllSteps(editingObj.value.steps)
+    }, t('StepsMerged'), t('Undo'))
 }
 
 function handleSplitAllSteps(): void {
-    if (editingObj.value.steps) {
-        splitAllSteps(editingObj.value.steps, '\n')
-    }
+    changeStepsWithUndo(() => editingObj.value.steps, () => splitAllSteps(editingObj.value.steps, '\n'), t('StepsSplit'), t('Undo'))
 }
 
 /**

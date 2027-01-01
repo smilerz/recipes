@@ -63,7 +63,7 @@ import {computed, onBeforeUnmount, ref, watch} from "vue"
 // and calls ensureCropper(), instead of loading with every page that ships
 // a RecipeImageEditor or UserFileField.
 import type CropperType from "cropperjs"
-import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore"
+import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore"
 import {useI18n} from "vue-i18n"
 import CropImage from "@/components/display/CropImage.vue"
 import {centredSquare, constrainCropSelection, cropFromSelection, type CropSelection, type ImageBounds, initialCropSelection} from "@/utils/image_crop"
@@ -85,6 +85,8 @@ const emit = defineEmits<{
 }>()
 
 const {t} = useI18n()
+// a bigger photo is refused; an accepted one is uploaded as it is
+const MAX_PHOTO_BYTES = 20 * 1024 * 1024
 // computed: the language file can arrive, or the language change, after this is set up
 const previewContexts = computed(() => [
     {label: t('Card'), ratio: 16 / 9, previewWidth: 120, previewHeight: 68},
@@ -241,6 +243,11 @@ function resetZoom() {
 
 function onFileSelected(value: File[] | File | null) {
     const file = Array.isArray(value) ? value[0] : value
+    if (file?.type?.startsWith('image/') && file.size > MAX_PHOTO_BYTES) {
+        useMessageStore().addMessage(MessageType.ERROR, t('ImageTooLarge'), 7000)
+        reset()
+        return
+    }
     selectedFile.value = file ?? null
     if (!file) {
         cropperSrc.value = null
@@ -275,7 +282,6 @@ function onPaste(event: ClipboardEvent) {
     const file = files[0]
     if (!file.type?.startsWith('image/')) return
     event.preventDefault()
-    selectedFile.value = file
     onFileSelected(file)
 }
 

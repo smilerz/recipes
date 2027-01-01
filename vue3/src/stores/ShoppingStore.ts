@@ -201,15 +201,17 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
             autoSyncLastTimestamp.value = new Date();
 
             let requestParameters = {pageSize: 50, page: 1} as ApiShoppingListEntryListRequest
+            let shown: Map<number, ShoppingListEntry> | undefined
             if (mealPlanId) {
                 requestParameters.mealplan = mealPlanId
             } else {
                 // only clear local entries when not given a meal plan to not accidentally filter the shopping list
+                if (initialized.value) shown = globalEntriesMap.value
                 globalEntriesMap.value = new Map<number, ShoppingListEntry>
                 initialized.value = false
             }
 
-            recLoadShoppingListEntries(requestParameters)
+            recLoadShoppingListEntries(requestParameters, shown)
 
             loadWholeList(startCategoryLoad, (page, pageSize) => api().apiSupermarketCategoryList({page, pageSize}), rows => supermarketCategories.value = rows)
             loadWholeList(startSupermarketLoad, (page, pageSize) => api().apiSupermarketList({page, pageSize}), rows => supermarkets.value = rows)
@@ -231,8 +233,9 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
     /**
      * recursively load shopping list entries from paginated api
      * @param requestParameters
+     * @param shown the list that was on screen before a reload: it comes back if the reload fails
      */
-    async function recLoadShoppingListEntries(requestParameters: ApiShoppingListEntryListRequest) {
+    async function recLoadShoppingListEntries(requestParameters: ApiShoppingListEntryListRequest, shown?: Map<number, ShoppingListEntry>) {
         const loadPage = async (page: number) => {
             const r = await api().apiShoppingListEntryList({...requestParameters, page})
             // bulk assign to avoid unnecessary reactivity updates
@@ -256,6 +259,11 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
             updateEntriesStructure()
             initialized.value = true
         } catch (err) {
+            if (shown) {
+                globalEntriesMap.value = shown
+                updateEntriesStructure()
+                initialized.value = true
+            }
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
         } finally {
             currentlyUpdating.value = false
@@ -885,6 +893,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
         selectedMealPlan,
         refreshFromAPI,
         autoSync,
+        retrySync: () => runSyncQueue(0),
         createObject,
         deleteObject,
         updateObject,

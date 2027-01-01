@@ -255,7 +255,7 @@ export function useInventoryActions() {
         }
         try {
             const created = await api().apiShoppingListEntryCreate({
-                shoppingListEntry: {food: {id: entry.food.id, name: entry.food.name}, amount: 1, unit: entry.unit ?? undefined} as any,
+                shoppingListEntry: {food: {id: entry.food.id, name: entry.food.name}, amount: originalAmount, unit: entry.unit ?? undefined} as any,
             })
             useMessageStore().addMessage(
                 MessageType.SUCCESS,

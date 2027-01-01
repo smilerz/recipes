@@ -1492,5 +1492,9 @@
   "Square": "Square",
   "TodoEntity": "Todo entity",
   "Token": "Token",
-  "TranslateLanguage": "Translate {language}"
+  "TranslateLanguage": "Translate {language}",
+  "ImageTooLarge": "The photo is larger than 20 MB. Choose a smaller one.",
+  "ShoppingListEmpty": "Your shopping list is empty.",
+  "StepsMerged": "Steps merged",
+  "StepsSplit": "Steps split"
 }

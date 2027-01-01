@@ -48,6 +48,29 @@ export function splitAllSteps<T extends StepLike>(orig_steps: T[], split_charact
 }
 
 /**
+ * runs a change to all steps (split all, merge all) and offers to undo it in the snackbar
+ * @param steps returns the current list of steps
+ * @param change changes the list, in place or by replacing it
+ * @param message what the snackbar says was done
+ * @param undoLabel label of the snackbar's button
+ */
+export function changeStepsWithUndo<T extends StepLike>(steps: () => T[], change: () => void, message: string, undoLabel: string) {
+    // copies: merging writes into the first step object itself
+    const before = steps().map(step => ({...step}))
+    change()
+    const after = steps()
+    if (after.length === before.length && after.every((step, i) => step.instruction === before[i].instruction)) return
+
+    useMessageStore().addMessage(MessageType.SUCCESS, message, 6000, {}, {
+        label: undoLabel,
+        callback: () => {
+            // another recipe, or a saved or newly loaded one, has its own list: leave that alone
+            if (steps() === after) after.splice(0, after.length, ...before)
+        },
+    })
+}
+
+/**
  * Splits the given step at the split character (e.g. \n or \n\n)
  * @param step step to split
  * @param split_character character to use as a delimiter between steps
