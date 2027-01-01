@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from django.contrib import auth
+from django.contrib import auth, messages
 from django.urls import reverse
 from django_scopes import scopes_disabled
 
@@ -282,3 +282,15 @@ def test_the_sync_of_all_folders_by_post_imports_every_active_folder(u1_s1, obj_
 
     assert r.status_code == 302
     import_all.assert_called_once()
+
+
+def test_the_sync_of_all_folders_by_post_tells_the_user_when_a_folder_fails(u1_s1, obj_1):
+    with scopes_disabled():
+        obj_1.storage.method = Storage.LOCAL
+        obj_1.storage.save()
+
+    with patch('cookbook.views.api.Local.import_all', return_value=False):
+        r = u1_s1.post(reverse('api_sync'), follow=True)
+
+    assert r.status_code == 200
+    assert [m.level for m in r.context['messages']] == [messages.ERROR]
