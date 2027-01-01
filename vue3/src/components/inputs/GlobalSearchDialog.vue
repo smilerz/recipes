@@ -25,6 +25,7 @@
                     :placeholder="$t('Search')"
                     prepend-inner-icon="fas fa-search"
                     variant="solo"
+                    :loading="flatListLoading || asyncLoading"
                 ></v-text-field>
             </div>
         </template>
@@ -193,18 +194,21 @@ function loadFlatRecipes() {
  * search for query on server after debounce
  */
 watch(debouncedSearchQuery, (val) => {
+    // an emptied box has nothing running: the search it replaced is aborted
+    asyncLoading.value = val != null && val != ''
     if (val != null && val != '') {
         let api = new ApiApi()
-        asyncLoading.value = true
+        const requestSignal = signal.value
         // the results are names, no cards, so nothing needs the make now answer
-        api.apiRecipeList({query: val, makenowBadge: false}, {signal: signal.value}).then(r => {
+        api.apiRecipeList({query: val, makenowBadge: false}, {signal: requestSignal}).then(r => {
             asyncSearchResults.value = r.results
         }).catch(err => {
             if (err.name !== 'AbortError' && err.cause.name !== 'AbortError') {
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
             }
         }).finally(() => {
-            asyncLoading.value = false
+            // an aborted search ends after the one that replaced it has started
+            if (!requestSignal.aborted) asyncLoading.value = false
         })
     }
 })

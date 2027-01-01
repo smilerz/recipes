@@ -148,6 +148,20 @@ describe('RecipeView', () => {
         expect(column('.fa-hourglass-half')).not.toContain('30')
     })
 
+    it.each([['phone', {}], ['desktop', {mobileBreakpoint: 0}]])('shows no chip for a time of zero on a %s', async (_name, display) => {
+        setTestDisplay(display)
+        const wrapper = mountRecipeView(makeRecipe({ workingTime: 0, waitingTime: 60 }))
+        await flushPromises()
+
+        expect(wrapper.find('.fa-cogs').exists()).toBe(false)
+        expect(wrapper.find('.fa-hourglass-half').exists()).toBe(true)
+
+        const none = mountRecipeView(makeRecipe({ workingTime: 30, waitingTime: 0 }))
+        await flushPromises()
+        expect(none.find('.fa-cogs').exists()).toBe(true)
+        expect(none.find('.fa-hourglass-half').exists()).toBe(false)
+    })
+
     it('renders step views for each step', async () => {
         const recipe = makeRecipe({
             steps: [makeStep({ id: 1 }), makeStep({ id: 2 })],

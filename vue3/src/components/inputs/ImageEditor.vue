@@ -82,7 +82,6 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
     'file-selected': [file: File, cropData: CropData | null]
     'recrop': [cropData: CropData]
-    'cancel': []
 }>()
 
 const {t} = useI18n()
@@ -257,6 +256,11 @@ function onFileSelected(value: File[] | File | null) {
         const reader = new FileReader()
         reader.onload = (e) => {
             cropperSrc.value = e.target?.result as string
+        }
+        reader.onerror = () => {
+            useMessageStore().addError(ErrorMessageType.CREATE_ERROR, reader.error)
+            selectedFile.value = null
+            cropperSrc.value = props.imageSrc ?? null
         }
         reader.readAsDataURL(file)
     } else {

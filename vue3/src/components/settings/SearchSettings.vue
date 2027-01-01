@@ -19,7 +19,7 @@
         <p class="text-title-large mt-4">{{ $t('Advanced Search Settings') }}</p>
         <v-divider class="mb-3"></v-divider>
 
-        <v-form v-if="searchPreferences">
+        <div v-if="searchPreferences">
 
             <v-select v-model="searchPreferences.search" :items="searchMethods" :label="$t('Method')"></v-select>
 
@@ -36,7 +36,7 @@
             <ModelSelect model="SearchFields" mode="tags" v-model="searchPreferences.trigram" :label="$t('TrigramFields')" :hint="$t('TrigramFieldsHelp')"></ModelSelect>
 
             <settings-save-bar :dirty="searchChanged" :saving="loading" @save="updateSearchSettings()"></settings-save-bar>
-        </v-form>
+        </div>
     </v-form>
 </template>
 
@@ -119,7 +119,7 @@ function loadSearchFields() {
     api.apiSearchFieldsList().then(r => {
         searchFields.value = r
     }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
 }
 

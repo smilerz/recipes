@@ -17,7 +17,8 @@
 import {useClipboard} from "@vueuse/core";
 import {ref, useTemplateRef} from "vue";
 
-const {copy} = useClipboard()
+// legacy: plain http, common for self-hosted servers, has no clipboard API
+const {copy} = useClipboard({legacy: true})
 
 const props = defineProps({
     copyValue: {type: String, default: ''},

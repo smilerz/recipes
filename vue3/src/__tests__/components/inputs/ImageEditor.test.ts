@@ -177,6 +177,24 @@ describe('ImageEditor picking, pasting and cropping a file', () => {
         expect(w.get('input[type="file"]').attributes('accept')).toBe('.pdf')
     })
 
+    it('says so when the picked picture cannot be read, and keeps nothing of it', async () => {
+        const unreadable = new Error('unreadable')
+        vi.stubGlobal('FileReader', class {
+            error = unreadable
+            onerror?: () => void
+            readAsDataURL() { this.onerror?.() }
+        })
+        w = mountEditor()
+
+        paste([photo()])
+        await flushPromises()
+        vi.unstubAllGlobals()
+
+        expect(addError.mock.calls).toEqual([['CREATE_ERROR', unreadable]])
+        expect(api().getFile()).toBeNull()
+        expect(image().exists()).toBe(false)
+    })
+
     it('forgets the picked picture on reset', async () => {
         w = mountEditor()
         paste([photo()])

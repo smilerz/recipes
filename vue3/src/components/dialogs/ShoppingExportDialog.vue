@@ -52,7 +52,8 @@ import {useClipboard} from "@vueuse/core";
 import {EditorSupportedModels, getGenericModelFromString} from "@/types/Models.ts";
 
 const {t} = useI18n()
-const {copy} = useClipboard()
+// legacy: plain http, common for self-hosted servers, has no clipboard API
+const {copy} = useClipboard({legacy: true})
 
 const props = defineProps({
     activator: {default: 'parent'},
