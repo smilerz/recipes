@@ -262,6 +262,17 @@ describe('RecipeViewSettingsDrawer (consolidated)', () => {
         expect(store.deviceSettings.recipe_showFootImportedFrom).toBe(true)
     })
 
+    it('has a Recipe layout switch for keeping the screen on, on to begin with', async () => {
+        const w = mountDrawer()
+        const control = w.findAllComponents({name: 'VSwitch'}).find(s => s.props('label') === 'KeepScreenOn')!
+        expect(control.props('modelValue')).toBe(true)
+
+        control.vm.$emit('update:modelValue', false)
+        await w.vm.$nextTick()
+
+        expect(settings(w).recipe_keepScreenOn).toBe(false)
+    })
+
     // The two ingredient-display columns are the overview context and the step
     // context. They are labelled "Overview" / "Steps" (was "Summary" / "Detail").
     // Guard the rename so a rebase can't silently revert it. Kept inside this

@@ -35,7 +35,7 @@ describe('ExpiryChip', () => {
 
     it.each([
         ['has expired', '2026-07-09', 'error'],
-        ['expires today', '2026-07-10', 'error'],
+        ['expires today', '2026-07-10', 'warning'],
         ['is soon', '2026-07-13', 'warning'],
         ['is fine', '2026-09-01', ''],
     ])('is %s: %s is %s', (_label, iso, color) => {

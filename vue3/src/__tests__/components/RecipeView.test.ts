@@ -16,11 +16,12 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ResponseError: class extends Error { response: any; constructor(r: any) { super(); this.response = r } },
 }))
 
+const wakeLock = vi.hoisted(() => ({ request: vi.fn(), release: vi.fn() }))
 vi.mock('@vueuse/core', async () => {
     const { ref } = await import('vue')
     return {
         useStorage: (_key: string, defaultValue: any) => ref(defaultValue),
-        useWakeLock: () => ({ request: vi.fn(), release: vi.fn() }),
+        useWakeLock: () => wakeLock,
     }
 })
 
@@ -217,6 +218,26 @@ describe('RecipeView', () => {
 
         expect(() => (wrapper.vm as any).aiConvertRecipe()).not.toThrow()
         expect(addErrorMock).toHaveBeenCalled()
+    })
+
+    it('keeps the screen on by default, until the device setting is switched off', async () => {
+        wakeLock.request.mockClear()
+        wakeLock.release.mockClear()
+        const wrapper = mountRecipeView()
+        await flushPromises()
+        const deviceSettings = (wrapper.vm as any).deviceSettings
+        expect(deviceSettings.recipe_keepScreenOn).toBe(true)
+        expect(wakeLock.request.mock.calls).toEqual([['screen']])
+        expect(wakeLock.release).not.toHaveBeenCalled()
+
+        deviceSettings.recipe_keepScreenOn = false
+        await flushPromises()
+        expect(wakeLock.release).toHaveBeenCalledTimes(1)
+
+        deviceSettings.recipe_keepScreenOn = true
+        await flushPromises()
+        expect(wakeLock.request.mock.calls).toEqual([['screen'], ['screen']])
+        wrapper.unmount()
     })
 })
 

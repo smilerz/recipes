@@ -39,6 +39,7 @@ const API_METHODS = [
     'apiRecipeBookRetrieve',
     'apiRecipeBookEntryList',
     'apiViewLogCreate',
+    'apiViewLogList',
     'apiRecipeImportList',
     'apiCustomFilterList',
     'apiKeywordList',

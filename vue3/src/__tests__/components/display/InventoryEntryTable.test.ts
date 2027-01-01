@@ -88,6 +88,20 @@ describe('InventoryEntryTable — grouped pantry view', () => {
         apiMock.apiInventoryEntryList.mockReset()
     })
 
+    it('shows the loading bar while a page is on its way, and not after', async () => {
+        let arrive: (v: any) => void = () => {}
+        apiMock.apiInventoryEntryList.mockReturnValue(new Promise(resolve => { arrive = resolve }) as any)
+        const wrapper = mountPage(InventoryEntryTable)
+        await flushPromises()
+        expect(wrapper.find('.v-progress-linear').exists()).toBe(true)
+
+        arrive({ results: [], count: 0 })
+        await flushPromises()
+
+        expect(wrapper.find('.v-progress-linear').exists()).toBe(false)
+        apiMock.apiInventoryEntryList.mockReset()
+    })
+
     it('splits entries into Expiring soon and In stock groups', async () => {
         const soon = new Date(); soon.setDate(soon.getDate() + 1)
         const later = new Date(); later.setDate(later.getDate() + 30)

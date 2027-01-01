@@ -47,13 +47,15 @@ const mockTreeModel = {
 }
 
 // the resolver stands in for the real one; with `byRoute` on, the model's name is the one the real resolver gives the string it is asked for
-const resolver = vi.hoisted(() => ({byRoute: false}))
+const resolver = vi.hoisted(() => ({byRoute: false, real: false}))
 vi.mock('@/types/Models', async () => {
     const actual = await vi.importActual<any>('@/types/Models')
     return {
         ...actual,
-        getGenericModelFromString: (name: string, t: any) => resolver.byRoute
-            ? {...mockTreeModel, model: {...mockTreeModel.model, name: actual.getGenericModelFromString(name, t).model.name}}
+        getGenericModelFromString: (name: string, t: any) => resolver.real
+            ? actual.getGenericModelFromString(name, t)
+            : resolver.byRoute
+            ?{...mockTreeModel, model: {...mockTreeModel.model, name: actual.getGenericModelFromString(name, t).model.name}}
             : mockTreeModel,
     }
 })
@@ -118,7 +120,24 @@ describe('ModelListPage', () => {
         for (const k of Object.keys(routeQueryRefs)) delete routeQueryRefs[k]
         treeViewEnabled = false
         resolver.byRoute = false
+        resolver.real = false
     })
+
+    // the history is a list of recipes looked at: a row leads to its recipe, and the list offers no way to empty it
+    it.each([['a desktop', 0, 'ModelListDataTable', 'tbody tr'], ['a phone', 9999, 'ModelListMobileView', '.mobile-list-content .v-list-item']])(
+        'opens the recipe of a history row clicked on %s', async (_, mobileBreakpoint, list, row) => {
+            if (mobileBreakpoint) setTestDisplay({ mobileBreakpoint })
+            resolver.real = true
+            apiMock.apiViewLogList.mockResolvedValue({ results: [{ id: 3, recipe: 42, recipeName: 'Soup', createdAt: new Date() }], count: 1 } as any)
+            // the phone list is the real one; the table asks for its first page itself
+            const wrapper = mountPage(ModelListPage, { props: { model: 'ViewLog' }, global: { stubs: { [list]: false } } })
+            await flushPromises()
+            const push = vi.spyOn(wrapper.vm.$router, 'push')
+
+            await wrapper.get(row).trigger('click')
+
+            expect(push.mock.calls).toEqual([[{ name: 'RecipeViewPage', params: { id: 42 } }]])
+        })
 
     it('renders back button', async () => {
         const wrapper = mountPage(ModelListPage, { props: { model: 'Food' } })

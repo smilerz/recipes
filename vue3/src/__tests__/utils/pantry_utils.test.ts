@@ -25,8 +25,9 @@ describe('expiry is timezone-safe for date-only values (DEFECT-01)', () => {
     it(`a lot expiring exactly ${EXPIRING_SOON_DAYS} days out is soon (boundary intact)`, () => {
         expect(expiryStatus(utcDate('2026-07-19'), nowAt('2026-07-14'))).toBe('soon')
     })
-    it('a lot expiring today is expired, not counted as tomorrow', () => {
-        expect(expiryStatus(utcDate('2026-07-16'), nowAt('2026-07-16'))).toBe('expired')
+    it('a lot expiring today is soon, not yet expired, and one dated yesterday is expired', () => {
+        expect(expiryStatus(utcDate('2026-07-16'), nowAt('2026-07-16'))).toBe('soon')
+        expect(expiryStatus(utcDate('2026-07-15'), nowAt('2026-07-16'))).toBe('expired')
     })
     it('expiryDateLabel shows the stored calendar day, not the day before', () => {
         const label = expiryDateLabel(utcDate('2026-07-16'))
@@ -38,7 +39,7 @@ describe('expiry is timezone-safe for date-only values (DEFECT-01)', () => {
 
 describe('expiryStatus', () => {
     it('none when no date', () => expect(expiryStatus(null, NOW)).toBe('none'))
-    it('expired today', () => expect(expiryStatus(day('2026-07-15'), NOW)).toBe('expired'))
+    it('not expired today: today is the last day it is good', () => expect(expiryStatus(day('2026-07-15'), NOW)).toBe('soon'))
     it('expired in the past', () => expect(expiryStatus(day('2026-07-10'), NOW)).toBe('expired'))
     it('soon within the window', () => expect(expiryStatus(day('2026-07-17'), NOW)).toBe('soon'))
     it(`soon at exactly ${EXPIRING_SOON_DAYS} days`, () => expect(expiryStatus(day('2026-07-20'), NOW)).toBe('soon'))
@@ -47,7 +48,7 @@ describe('expiryStatus', () => {
 
 // dates as the API sends them (UTC midnight), so the calendar day is the same whatever the time zone of the machine
 describe('expiryStatus of API dates at the edges', () => {
-    it.each([['2026-07-14', 'expired'], ['2026-07-16', 'soon'], ['2026-07-20', 'soon'], ['2026-07-21', 'ok']] as const)('%s seen on July 15 is %s', (date, status) => {
+    it.each([['2026-07-14', 'expired'], ['2026-07-15', 'soon'], ['2026-07-16', 'soon'],['2026-07-20', 'soon'], ['2026-07-21', 'ok']] as const)('%s seen on July 15 is %s', (date, status) => {
         expect(expiryStatus(new Date(date), NOW)).toBe(status)
     })
 })
@@ -341,8 +342,9 @@ describe('pantryJarState', () => {
     it('expiring (amber) when earliest lot is within the window', () => {
         expect(pantryJarState(true, day('2026-07-17'), NOW)).toEqual({state: 'expiring', color: 'warning', present: true})
     })
-    it('expired (red) when earliest lot is today or past', () => {
+    it('expired (red) when earliest lot is past, still expiring (amber) today', () => {
         expect(pantryJarState(true, day('2026-07-10'), NOW)).toEqual({state: 'expired', color: 'error', present: true})
+        expect(pantryJarState(true, day('2026-07-15'), NOW)).toEqual({state: 'expiring', color: 'warning', present: true})
     })
 })
 

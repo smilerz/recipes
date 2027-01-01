@@ -4,6 +4,14 @@
  */
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest'
 import type {Router} from 'vue-router'
+import {nextTick} from 'vue'
+import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
+
+// the store watches the address for print mode; the app that would provide the router to it is not mounted here
+vi.mock('@vueuse/router', async () => {
+    const {ref} = await import('vue')
+    return {useRouteQuery: (_key: string, value: any) => ref(value)}
+})
 
 const app = vi.hoisted(() => ({used: [] as any[], mount: vi.fn()}))
 
@@ -33,8 +41,15 @@ beforeAll(async () => {
     }
 })
 
+/** what the cached copy holds, as the store hears of it: the event a write from another tab sends */
+function cachePreference(value: string | null) {
+    if (value === null) localStorage.removeItem(PREFERENCE)
+    else localStorage.setItem(PREFERENCE, value)
+    window.dispatchEvent(new StorageEvent('storage', {key: PREFERENCE, newValue: value, storageArea: localStorage}))
+}
+
 afterEach(async () => {
-    localStorage.removeItem(PREFERENCE)
+    cachePreference(null)
     await router.push('/help')
 })
 
@@ -74,19 +89,28 @@ describe('the start page for a user with a default page', () => {
         ['SHOPPING', 'ShoppingListPage'],
         ['HOME', 'StartPage'],
     ])('with %s opens %s', async (defaultPage, page) => {
-        localStorage.setItem(PREFERENCE, JSON.stringify({defaultPage}))
+        cachePreference(JSON.stringify({defaultPage}))
 
         expect((await go('/')).name).toBe(page)
     })
 
+    it('follows what the settings store holds, not a read of its own from browser storage', async () => {
+        const pinia = app.used.find(plugin => plugin && '_s' in plugin)
+        useUserPreferenceStore(pinia).userSettings = {defaultPage: 'BOOKS'} as any
+        await nextTick()
+        localStorage.removeItem(PREFERENCE)
+
+        expect((await go('/')).name).toBe('BooksPage')
+    })
+
     it('leaves every other address alone', async () => {
-        localStorage.setItem(PREFERENCE, JSON.stringify({defaultPage: 'BOOKS'}))
+        cachePreference(JSON.stringify({defaultPage: 'BOOKS'}))
 
         expect((await go('/shopping')).name).toBe('ShoppingListPage')
     })
 
     it.each([['nothing stored', null], ['a broken value', '{not json']])('stays on the start page with %s', async (_name, stored) => {
-        if (stored !== null) localStorage.setItem(PREFERENCE, stored)
+        cachePreference(stored)
 
         expect((await go('/')).name).toBe('StartPage')
     })
