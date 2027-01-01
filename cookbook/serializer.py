@@ -1919,7 +1919,7 @@ class RecipeBookSerializer(SharedWithSpaceMembersMixin, SpacedModelSerializer, W
         if found.created_by != user:  # a filter of someone else is picked as it is, whatever the book sent for its name and search
             # the nested writer reads the sent data again, so that is what is put back to the filter's own values
             self.initial_data['filter'] = {'id': found.id, 'name': found.name, 'type': found.type, 'search': found.search}
-            return {field: getattr(found, field) for field in value}
+            return {field: getattr(found, field) for field in ('name', 'type', 'search')}
         return value
 
     def create(self, validated_data):

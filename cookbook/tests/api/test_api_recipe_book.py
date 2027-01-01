@@ -238,7 +238,7 @@ def test_a_book_cannot_rewrite_the_saved_filter_of_someone_else(u1_s1, u2_s1, sp
     with scopes_disabled():
         theirs.refresh_from_db()
         assert (theirs.name, theirs.search) == ('their filter', '{"keywords": []}')
-    assert r.status_code in (200, 400, 404)
+    assert r.status_code == 400
 
 
 def test_a_book_can_use_a_saved_filter_shared_with_its_user_without_changing_it(u1_s1, u2_s1, space_1, obj_1):
@@ -247,7 +247,7 @@ def test_a_book_can_use_a_saved_filter_shared_with_its_user_without_changing_it(
         theirs = CustomFilter.objects.create(name='their filter', search='{"keywords": []}', created_by=auth.get_user(u2_s1), space=space_1)
         theirs.shared.add(auth.get_user(u1_s1))
 
-    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'filter': {'id': theirs.id, 'name': 'taken over', 'search': '{}'}}, content_type='application/json')
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'filter': {'id': theirs.id, 'name': 'taken over', 'search': '{}', 'shared': [], 'created_by': {'id': auth.get_user(u1_s1).id}}}, content_type='application/json')
 
     assert r.status_code == 200
     with scopes_disabled():
