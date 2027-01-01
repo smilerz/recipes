@@ -22,7 +22,7 @@ To get a shopping bot follow these steps
    - token: the token obtained in step one 
    - space: your space (usually Default)
    - user: to the user the bot is meant for (determines the shopping list used)
-   - chat id: if you know where messages will be sent from enter the chat ID, otherwise it is set to the first chat the bot received a message from
+   - chat id: if you know where messages will be sent from enter the chat ID, otherwise leave it empty and claim the bot with the one-time code in step 4
 4. Open the system page of your installation (`recipes.mydomin.tld/system/`, superusers only) and press `Setup` beside the bot you just created
    You should see the following message:
     ```
@@ -46,7 +46,12 @@ To get a shopping bot follow these steps
     }
     ```
 
+    If the bot has no chat id yet, the message also holds a `setup_code`. Send that code (or `/start <code>`) to the bot from the chat that should use it:
+    that chat becomes the chat of the bot and the code is used up. Messages from any other chat are ignored, and so are messages before the code is sent.
+    Press `Setup` again to get a new code.
+
 You should now be able to send messages to the bot and have the entries appear in your latest shopping list.
 
 ### Resetting
-To reset a bot press `Remove` beside it on the system page (`recipes.mydomin.tld/system/`)
+To reset a bot press `Remove` beside it on the system page (`recipes.mydomin.tld/system/`).
+Remove does not clear the chat id: to claim the bot from another chat, clear the chat id of the bot in the admin, then press `Setup` again to get a new code.
