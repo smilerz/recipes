@@ -251,3 +251,50 @@ def test_random_false_does_not_randomise_a_limited_list(a1_s1, space_1):
         r = a1_s1.get(f'{reverse(LIST_URL)}?random=false&limit=8')
         ids = [i['id'] for i in json.loads(r.content)['results']]
         assert len(ids) == 8 and ids == sorted(ids)
+
+
+def test_an_invite_link_cannot_be_used_to_join_a_space_that_is_full(u1_s2, a1_s1, space_1):
+    from django.contrib.auth.models import Group
+    from cookbook.models import InviteLink, UserSpace
+    with scopes_disabled():
+        space_1.max_users = UserSpace.objects.filter(space=space_1).count()
+        space_1.save()
+        link = InviteLink.objects.create(group=Group.objects.get(name='user'), created_by=auth.get_user(a1_s1), space=space_1)
+
+    u1_s2.get(reverse('view_invite', args=[str(link.uuid)]))
+
+    with scopes_disabled():
+        assert not UserSpace.objects.filter(user=auth.get_user(u1_s2), space=space_1).exists()
+        assert UserSpace.objects.filter(user=auth.get_user(u1_s2), active=True).count() == 1  # the refused visitor keeps their own space
+        link.refresh_from_db()
+        assert link.used_by is None
+
+
+def test_a_reusable_invite_link_joins_again_when_a_seat_is_free(u1_s2, a1_s1, space_1):
+    from django.contrib.auth.models import Group
+    from cookbook.models import InviteLink, UserSpace
+    with scopes_disabled():
+        space_1.max_users = UserSpace.objects.filter(space=space_1).count() + 1
+        space_1.save()
+        link = InviteLink.objects.create(group=Group.objects.get(name='user'), created_by=auth.get_user(a1_s1), space=space_1, reusable=True)
+
+    u1_s2.get(reverse('view_invite', args=[str(link.uuid)]))
+
+    with scopes_disabled():
+        assert UserSpace.objects.filter(user=auth.get_user(u1_s2), space=space_1).exists()
+
+
+def test_accepting_an_invite_link_drops_the_permission_answer_of_the_old_space(u1_s1, a1_s2, space_1, space_2):
+    from django.contrib.auth.models import Group
+    from django.core.cache import cache
+    from cookbook.helper.permission_helper import has_group_permission
+    from cookbook.models import InviteLink
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        link = InviteLink.objects.create(group=Group.objects.get(name='guest'), created_by=auth.get_user(a1_s2), space=space_2)
+    cache.clear()
+    assert has_group_permission(user, ('user',))
+
+    u1_s1.get(reverse('view_invite', args=[str(link.uuid)]))
+
+    assert not has_group_permission(user, ('user',))

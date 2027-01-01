@@ -2,7 +2,7 @@ import os
 import re
 import subprocess
 from io import StringIO
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from allauth.utils import build_absolute_uri
 from django.apps import apps
@@ -12,7 +12,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.cache import caches
 from django.core.exceptions import ValidationError, PermissionDenied, BadRequest
 from django.core.management import call_command
-from django.db import models
+from django.db import models, transaction
 from django.http import HttpResponseRedirect, JsonResponse, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.templatetags.static import static
@@ -24,8 +24,8 @@ from drf_spectacular.views import SpectacularRedocView, SpectacularSwaggerView
 
 from cookbook.forms import UserCreateForm
 from cookbook.helper.HelperFunctions import str2bool
-from cookbook.helper.permission_helper import CustomIsGuest, GroupRequiredMixin, has_group_permission, share_link_valid
-from cookbook.models import InviteLink, Recipe, ShareLink, User, UserPreference, UserSpace
+from cookbook.helper.permission_helper import CustomIsGuest, GroupRequiredMixin, has_group_permission, permission_version_key, share_link_valid
+from cookbook.models import InviteLink, Recipe, ShareLink, Space, User, UserPreference, UserSpace
 from cookbook.templatetags.theming_tags import get_theming_values
 from cookbook.version_info import VERSION_INFO
 from recipes.settings import PLUGINS, BASE_DIR
@@ -283,14 +283,23 @@ def invite_link(request, token):
         if link := InviteLink.objects.filter(valid_until__gte=timezone.now().date(), used_by=None, uuid=token).first():
             if request.user.is_authenticated:
                 if not request.user.userspace_set.filter(space=link.space).exists():
-                    if not link.reusable:
-                        link.used_by = request.user
-                        link.save()
+                    joined = False
+                    with transaction.atomic():
+                        link = InviteLink.objects.select_for_update().filter(pk=link.pk, used_by=None).first()
+                        space = Space.objects.select_for_update().get(pk=link.space_id) if link else None  # joins to one space follow each other, so the limit is counted once at a time
+                        # a full space takes nobody new, the same limit the admin has when adding users
+                        if link and not (space.max_users != 0 and UserSpace.objects.filter(space=space).count() >= space.max_users):
+                            if not link.reusable:
+                                link.used_by = request.user
+                                link.save()
 
-                    UserSpace.objects.filter(user=request.user).update(active=False)
-                    user_space = UserSpace.objects.create(user=request.user, space=link.space, internal_note=link.internal_note, invite_link=link, household=link.household, active=True)
+                            UserSpace.objects.filter(user=request.user).update(active=False)
+                            user_space = UserSpace.objects.create(user=request.user, space=space, internal_note=link.internal_note, invite_link=link, household=link.household, active=True)
 
-                    user_space.groups.add(link.group)
+                            user_space.groups.add(link.group)
+                            joined = True
+                    if joined:  # after the commit, so no answer is cached for the new space from the old state
+                        caches["default"].set(permission_version_key(request.user), uuid4().hex, timeout=None)
 
                 return HttpResponseRedirect(reverse('index'))
             else:
