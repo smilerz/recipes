@@ -16,7 +16,7 @@ from cookbook.connectors.connector_manager import ActionType, ConnectorManager
 from cookbook.helper.permission_helper import invalidate_household_cache
 from cookbook.helper.shopping_helper import RecipeShoppingEditor
 from cookbook.models import Household, Ingredient, ShoppingList, ShoppingListEntry, ShoppingListRecipe, UserSpace
-from cookbook.tests.factories import InventoryEntryFactory, InventoryLocationFactory, MealPlanFactory, RecipeFactory
+from cookbook.tests.factories import HouseholdFactory, InventoryEntryFactory, InventoryLocationFactory, MealPlanFactory, RecipeFactory
 
 
 @pytest.fixture(autouse=True)
@@ -402,3 +402,31 @@ def test_a_create_that_fails_leaves_no_half_made_list_behind(u1_s1, space_1, rec
             _editor(u1_s1, space_1, recipe=recipe_1_s1).create()
 
     assert ShoppingListRecipe.objects.count() == before
+
+
+def test_a_recipe_given_by_its_id_is_found_as_a_recipe(u1_s1, space_1, recipe_1_s1):
+    editor = _editor(u1_s1, space_1, recipe=recipe_1_s1.id)
+    assert editor.recipe == recipe_1_s1
+
+
+def test_the_servings_factor_has_no_float_noise(u1_s1, space_1, recipe_1_s1):
+    editor = _editor(u1_s1, space_1, recipe=recipe_1_s1, servings=0.1)
+    editor.recipe.servings = 1
+    assert editor._servings_factor == Decimal('0.1')
+
+
+def test_a_recipe_without_servings_is_not_scaled(u1_s1, space_1, recipe_1_s1):
+    editor = _editor(u1_s1, space_1, recipe=recipe_1_s1, servings=4)
+    editor.recipe.servings = 0
+    assert editor._servings_factor == Decimal(1)
+
+
+def test_a_food_is_not_on_hand_when_its_stock_is_in_another_household_and_its_own_lot_is_empty(u1_s1, space_1, recipe_1_s1):
+    household = _household(space_1, u1_s1)
+    ids = _ingredient_ids(recipe_1_s1)
+    food = Ingredient.objects.get(id=ids[0]).food
+    InventoryEntryFactory(space=space_1, food=food, inventory_location=InventoryLocationFactory(space=space_1, household=household), amount=0)
+    other_location = InventoryLocationFactory(space=space_1, household=HouseholdFactory(space=space_1))
+    InventoryEntryFactory(space=space_1, food=food, inventory_location=other_location, amount=5)
+    editor = _editor(u1_s1, space_1)
+    assert sorted(editor.get_recipe_ingredients(recipe_1_s1.id, exclude_onhand=True).values_list('id', flat=True)) == ids

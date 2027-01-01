@@ -56,3 +56,10 @@ def test_accented_characters_are_dropped_before_comparing(query, expected):
 ])
 def test_is_web_address_or_empty(value, expected):
     assert is_web_address_or_empty(value) is expected
+
+
+def test_match_or_fuzzymatch_leaves_the_dictionary_it_is_given_as_it_was():
+    terms = {'a': ['b']}
+    match_or_fuzzymatch('x', terms)
+    match_or_fuzzymatch('x', terms)
+    assert terms == {'a': ['b']}
