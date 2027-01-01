@@ -42,6 +42,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
+from django.views.decorators.http import require_POST
 from django.utils.translation import gettext as _
 from django_scopes import scopes_disabled
 from drf_spectacular.types import OpenApiTypes
@@ -4522,6 +4523,7 @@ def get_recipe_file(request, pk):
         return FileResponse()
 
 
+@require_POST
 @group_required('user')
 # TODO add rate limiting
 # TODO change to some sort of asynchronous trigger
@@ -4550,10 +4552,10 @@ def sync_all(request):
 
     if not error:
         messages.add_message(request, messages.SUCCESS, _('Sync successful!'))
-        return redirect('list_recipe_import')
+        return redirect('index')
     else:
         messages.add_message(request, messages.ERROR, _('Error synchronizing with Storage'))
-        return redirect('list_recipe_import')
+        return redirect('index')
 
 
 # TODO migrate to normal standard view
