@@ -1,6 +1,6 @@
 <template>
     <v-dialog max-width="1400" :activator="dialogActivator" v-model="dialog" :persistent="editingObjChangedState || props.persistent">
-        <component :is="editorComponent" :item="props.item" :item-id="props.itemId" @create="createEvent" @save="saveEvent" @delete="deleteEvent" dialog @close="dialog = false; " @changed-state="(state:boolean) => {editingObjChangedState = state}" :itemDefaults="props.itemDefaults"></component>
+        <component :is="editorComponent" :item="props.item" :item-id="props.itemId" @create="createEvent" @save="saveEvent" @delete="deleteEvent" dialog @close="dialog = false; " @changed-state="(state:boolean) => {editingObjChangedState = state}" :itemDefaults="props.itemDefaults" v-bind="props.disabledFields.length ? {disabledFields: props.disabledFields} : {}"></component>
     </v-dialog>
 </template>
 
@@ -55,6 +55,8 @@ watch(() => props.model, () => {
  */
 watch(dialog, (value, oldValue, onCleanup) => {
     dialog.value = !!value
+    // the editor goes with the dialog, and its unsaved changes with it: the next one opened does not report none
+    if (!value) editingObjChangedState.value = false
 })
 
 /**

@@ -492,6 +492,56 @@ describe('StockUpDialog choosing and saving rows', () => {
         wrapper.unmount()
     })
 
+    const states = (wrapper: any) => wrapper.findAllComponents({name: 'StateBlock'}).map((s: any) => s.props('state'))
+    const retry = () => [...document.querySelectorAll('.state-block--error button')][0] as HTMLButtonElement
+
+    it('SU-22: a failed load shows an error, not an empty period, and Retry loads again', async () => {
+        apiMock.apiShoppingListEntryList.mockRejectedValueOnce(new Error('down'))
+        const wrapper = await openDialog()
+        expect(states(wrapper)).toEqual(['error'])
+        expect((wrapper.vm as any).dirty).toBe(false)
+
+        retry().click()
+        await flushPromises()
+
+        expect(states(wrapper)).toEqual([])
+        expect((wrapper.vm as any).rows.map((r: any) => r.food.name)).toEqual(['Basil', 'Milk'])
+        wrapper.unmount()
+    })
+
+    it('SU-23: an earlier load that fails late does not replace the later rows with an error', async () => {
+        const wrapper = await openDialog()
+        let fail!: (e: unknown) => void
+        apiMock.apiShoppingListEntryList.mockReturnValueOnce(new Promise((_, reject) => fail = reject))
+        void (wrapper.vm as any).open()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+        addErrorMock.mockClear()
+
+        fail(new Error('late'))
+        await flushPromises()
+
+        expect(states(wrapper)).toEqual([])
+        expect((wrapper.vm as any).rows.map((r: any) => r.food.name)).toEqual(['Basil', 'Milk'])
+        expect(addErrorMock).not.toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    it('SU-24: an earlier load that answers late does not replace the later rows', async () => {
+        const wrapper = await openDialog()
+        let answer!: (r: unknown) => void
+        apiMock.apiShoppingListEntryList.mockReturnValueOnce(new Promise(resolve => answer = resolve))
+        void (wrapper.vm as any).open()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+
+        answer({count: 1, results: [entries[1]]})
+        await flushPromises()
+
+        expect((wrapper.vm as any).rows.map((r: any) => r.food.name)).toEqual(['Basil', 'Milk'])
+        wrapper.unmount()
+    })
+
     it('SU-21: an expiry date the user typed stays when the row moves into a freezer and back', async () => {
         const wrapper = await openDialog()
         const row = (wrapper.vm as any).rows[0]

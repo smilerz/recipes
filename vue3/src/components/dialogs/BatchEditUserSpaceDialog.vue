@@ -55,7 +55,8 @@ const {dirty} = useUnsavedInput(dialog, () => batchUpdateRequest.value.userSpace
  */
 watch(dialog, (newValue, oldValue) => {
     if (!oldValue && newValue && props.items != undefined) {
-        batchUpdateRequest.value.userSpaceBatchUpdate.userSpaces = props.items.flatMap(r => r.id!)
+        // what was set for the last batch is not meant for this one
+        batchUpdateRequest.value = {userSpaceBatchUpdate: {userSpaces: props.items.flatMap(r => r.id!)}} as ApiUserSpaceBatchUpdateUpdateRequest
         updateItems.value = JSON.parse(JSON.stringify(props.items))
     }
 })

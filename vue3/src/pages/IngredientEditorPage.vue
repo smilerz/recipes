@@ -165,8 +165,8 @@
 
                 <!-- the table pages itself in place with the shared bar (it is in a card, which does not pin it) -->
                 <template #bottom>
-                    <pagination-bar :pinned="false" :page="tablePage" :items-length="tableItemCount" :items-per-page="tablePageSize" :page-size="tablePageSize"
-                                    @update:page="loadItems({page: $event, itemsPerPage: tablePageSize})"
+                    <pagination-bar :pinned="false" :page="pagerPage" :items-length="tableItemCount" :items-per-page="tablePageSize" :page-size="tablePageSize"
+                                    @update:page="goToPage($event)"
                                     @update:page-size="onTablePageSize"></pagination-bar>
                 </template>
             </v-data-table-server>
@@ -230,6 +230,9 @@ const tablePageSize = usePageSize('IngredientEditor')
 const tableItemCount = ref(0)
 
 const ingredientsLoading = ref(false)
+// the page the rows on screen came from: after a failed load it is not the one asked for, and the pager stays with the rows
+const shownPage = ref(1)
+const pagerPage = computed(() => ingredientsLoading.value ? tablePage.value : shownPage.value)
 const filtersLoading = ref(true)
 
 const selectedFood = ref<null | Food>(null)
@@ -281,8 +284,8 @@ function updateIngredient(ingredient: EditorIngredient) {
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
     }).finally(() => {
+        // a row that could not be saved stays marked as changed, so it can be saved again
         ingredient.loading = false
-        ingredient.changed = false
     })
 }
 
@@ -294,7 +297,15 @@ function deleteIngredient(ingredient: EditorIngredient) {
     let api = new ApiApi()
     ingredient.loading = true
     api.apiIngredientDestroy({id: ingredient.id!}).then(r => {
-        items.value = items.value.filter(i => i.id != ingredient.id)
+        const rest = items.value.filter(i => i.id != ingredient.id)
+        // the row is no longer listed when another food or page was chosen meanwhile: that count is not this one
+        if (rest.length === items.value.length) return
+        items.value = rest
+        tableItemCount.value -= 1
+        // the last row of the page is gone but later pages have more; past the last page the table steps back by itself
+        if (!rest.length && tableItemCount.value > 0 && shownPage.value <= Math.ceil(tableItemCount.value / tablePageSize.value)) {
+            goToPage(shownPage.value)
+        }
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
     }).finally(() => {
@@ -338,8 +349,18 @@ function onTablePageSize(size: number) {
     loadItems({page: 1, itemsPerPage: size})
 }
 
+/** the food or unit changed: its list starts at the first page */
 function refreshPage() {
-    loadItems({page: tablePage.value, itemsPerPage: tablePageSize.value})
+    goToPage(1)
+}
+
+/** a new page number makes the table ask for it (update:options); the page already shown has to be loaded from here */
+function goToPage(page: number) {
+    if (tablePage.value === page) {
+        loadItems({page, itemsPerPage: tablePageSize.value})
+    } else {
+        tablePage.value = page
+    }
 }
 
 /**
@@ -352,9 +373,11 @@ function refreshPage() {
  */
 function loadItems({page, itemsPerPage}: VDataTableUpdateOptions) {
     const isLatest = startLoad()
+    tablePage.value = page
     // never load unfiltered, only load if at least one filter is set
     if (!selectedFood.value && !selectedUnit.value) {
         items.value = []
+        shownPage.value = page
         ingredientsLoading.value = false
         return
     }
@@ -377,6 +400,7 @@ function loadItems({page, itemsPerPage}: VDataTableUpdateOptions) {
             return {...i, changed: false, loading: false}
         })
         tableItemCount.value = r.count
+        shownPage.value = page
     }).catch(err => {
         if (isLatest()) useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }).finally(() => {

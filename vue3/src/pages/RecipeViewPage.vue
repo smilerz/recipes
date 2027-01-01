@@ -30,6 +30,7 @@ import {useTitle, useUrlSearchParams} from "@vueuse/core";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import ImportTandoorDialog from "@/components/dialogs/ImportTandoorDialog.vue";
+import {useLatestRequest} from "@/composables/useLatestRequest";
 
 const props = defineProps({
     id: {type: String, required: true}
@@ -62,7 +63,10 @@ onMounted(() => {
     refreshData(props.id)
 })
 
+const startLoad = useLatestRequest()
+
 function refreshData(recipeId: string) {
+    const isLatest = startLoad()
     const api = new ApiApi()
     recipe.value = {} as Recipe
     loadError.value = null
@@ -76,6 +80,7 @@ function refreshData(recipeId: string) {
     }
 
     api.apiRecipeRetrieve(requestParameters).then(r => {
+        if (!isLatest()) return
         recipe.value = r
         title.value = recipe.value.name
 
@@ -89,9 +94,11 @@ function refreshData(recipeId: string) {
             api.apiViewLogCreate({viewLog: {recipe: Number(recipeId)} as ViewLog})
         }
     }).catch(err => {
-        if (err.response.status == 403) {
+        if (!isLatest()) return
+        // a request that never reached the server has no response
+        if (err.response?.status == 403) {
             // TODO maybe redirect to login if fails with 403? or conflict with group/sapce system?
-        } else if (err.response.status == 404) {
+        } else if (err.response?.status == 404) {
             // no toast here: the not-found card below already communicates this
             // permanently, and on mobile the transient toast covers the card's
             // recovery button for several seconds, genuinely blocking pointer input

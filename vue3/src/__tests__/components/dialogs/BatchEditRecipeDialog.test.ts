@@ -198,4 +198,22 @@ describe('BatchEditRecipeDialog, each field, failure and reopening', () => {
 
         expect((await submit()).recipes).toEqual([8, 9])
     })
+
+    it('starts with an empty request when it is opened again', async () => {
+        const {wrapper, type, ticked, submit} = await openDialog()
+        await type('portions')
+        const vm = wrapper.vm as any
+        vm.batchUpdateRequest.recipeBatchUpdate.keywordsAdd = [4]
+        vm.selectedBook = BOOK
+        await wrapper.setProps({modelValue: false})
+        await wrapper.setProps({modelValue: true})
+        await flushPromises()
+
+        expect(ticked()).toBe(false)
+        const sent = await submit()
+        expect(sent.recipes).toEqual([1])
+        expect(sent.keywordsAdd).toBeUndefined()
+        expect(sent.bookAdd).toBeUndefined()
+        expect(sent.servingsText).toBeUndefined()
+    })
 })

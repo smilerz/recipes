@@ -68,6 +68,20 @@ describe('BatchEditUserSpaceDialog', () => {
         expect(apiMock.apiUserSpaceBatchUpdateUpdate.mock.calls[0]![0].userSpaceBatchUpdate.userSpaces).toEqual([8, 9])
     })
 
+    it('starts with an empty request when it is opened again', async () => {
+        apiMock.apiUserSpaceBatchUpdateUpdate.mockResolvedValue({})
+        const wrapper = await mountOpenDialog()
+        await wrapper.find('[data-test="pick-Household"]').trigger('click')
+        await wrapper.find('[data-test="pick-Group"]').trigger('click')
+        await wrapper.setProps({modelValue: false})
+        await wrapper.setProps({modelValue: true})
+
+        await button(wrapper, 'Update').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiUserSpaceBatchUpdateUpdate.mock.calls[0]![0]).toEqual({userSpaceBatchUpdate: {userSpaces: [1, 2]}})
+    })
+
     it('cannot update when no users were given', async () => {
         const wrapper = await mountOpenDialog([])
 

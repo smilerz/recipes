@@ -452,6 +452,22 @@ describe('MealPlanShoppingDialog: loading the list', () => {
         expect(apiMock.apiMealPlanList).not.toHaveBeenCalled()
     })
 
+    it('stops waiting when the dates are cleared while a list is still on its way', async () => {
+        const late = deferred()
+        apiMock.apiMealPlanList = vi.fn().mockReturnValue(late.promise)
+        const w = mountIt()
+        await flushPromises()
+        expect(loading(w)).toBe(true)
+
+        await pickDates(w)
+        expect(loading(w)).toBe(false)
+
+        late.resolve(page(entry(2, 'Soup')))
+        await flushPromises()
+        expect(titles(w)).toEqual([])
+        expect(loading(w)).toBe(false)
+    })
+
     it('hands the reviews an empty set of lists when none was chosen', async () => {
         mountIt()
         await flushPromises()

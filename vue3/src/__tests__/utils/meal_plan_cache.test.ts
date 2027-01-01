@@ -49,6 +49,12 @@ describe('invalidateSpans', () => {
         expect(covers(spans, '2026-12-10', '2026-12-12', NOW, FRESH_MS)).toBe(false)
         expect(covers(spans, '2026-12-10', '2026-12-12', NOW)).toBe(true)
     })
+
+    it('does not have them forgotten when another stretch is fetched next', () => {
+        const spans = addSpan(invalidateSpans([{from: '2026-12-01', to: '2026-12-31', at: NOW}]), '2027-01-01', '2027-01-07', NOW)
+        expect(covers(spans, '2026-12-10', '2026-12-12', NOW)).toBe(true)
+        expect(covers(spans, '2026-12-10', '2026-12-12', NOW, FRESH_MS)).toBe(false)
+    })
 })
 
 describe('overlaps', () => {

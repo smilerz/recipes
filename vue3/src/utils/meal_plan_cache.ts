@@ -2,7 +2,7 @@ import {DateTime} from 'luxon'
 import type {MealPlan} from '@/openapi'
 
 /** a stretch of days the meal plan was asked for, when (ms) it was asked, so the store knows what it may show without asking again */
-export type CacheSpan = {from: string, to: string, at: number}
+export type CacheSpan = {from: string, to: string, at: number, stale?: boolean}
 export type MealPlanCache = {owner: string, plans: MealPlan[], spans: CacheSpan[]}
 
 /** a stretch fetched less than this long ago is not asked for again */
@@ -18,9 +18,9 @@ function nextDay(day: string): string {
     return DateTime.fromISO(day).plus({days: 1}).toISODate() as string
 }
 
-/** every day of [from, to] lies in a span (only spans fetched less than freshMs ago count when freshMs is given) */
+/** every day of [from, to] lies in a span (when freshMs is given, only spans fetched less than freshMs ago and not invalidated since count) */
 export function covers(spans: CacheSpan[], from: string, to: string, now: number, freshMs?: number): boolean {
-    const usable = spans.filter(s => freshMs === undefined || now - s.at < freshMs).sort((a, b) => a.from.localeCompare(b.from))
+    const usable = spans.filter(s => freshMs === undefined || (!s.stale && now - s.at < freshMs)).sort((a, b) => a.from.localeCompare(b.from))
     let reach = from // the first day not yet known to be covered
     for (const span of usable) {
         if (span.from > reach) break
@@ -37,7 +37,8 @@ export function addSpan(spans: CacheSpan[], from: string, to: string, now: numbe
 
 /** what is kept stays shown, but none of it counts as fresh: the next ask goes to the server */
 export function invalidateSpans(spans: CacheSpan[]): CacheSpan[] {
-    return spans.map(s => ({...s, at: 0}))
+    // `at` stays: it says how long the days are kept
+    return spans.map(s => ({...s, stale: true}))
 }
 
 /** the entry lies, wholly or in part, in [from, to] (an entry without an end lasts its first day) */

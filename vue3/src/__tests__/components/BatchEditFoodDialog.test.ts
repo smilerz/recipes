@@ -152,6 +152,19 @@ describe('BatchEditFoodDialog', () => {
         expect((w.emitted('update:modelValue') ?? []).filter(e => e[0] === false)).toHaveLength(0)
     })
 
+    it('starts with an empty request when it is opened again', async () => {
+        const w = await openedWith([{id: 3}])
+        apiMock.apiFoodBatchUpdateUpdate.mockResolvedValue({})
+        ;(w.vm as any).batchUpdateRequest.foodBatchUpdate.parentSet = 7
+        ;(w.vm as any).batchUpdateRequest.foodBatchUpdate.substituteRemoveAll = true
+        await w.setProps({modelValue: false})
+        await w.setProps({modelValue: true})
+
+        await pressUpdate(w)
+
+        expect(apiMock.apiFoodBatchUpdateUpdate.mock.calls[0]![0]).toEqual({foodBatchUpdate: {foods: [3]}})
+    })
+
     it('cannot update when no food is selected', async () => {
         const w = await openedWith([])
         const update = w.findAll('.chrome-bar--bottom button').find(b => b.text().includes('Update'))!
