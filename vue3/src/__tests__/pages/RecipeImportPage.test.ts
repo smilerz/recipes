@@ -656,6 +656,15 @@ describe('RecipeImportPage AI import with a provider', () => {
         expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
         expect(vm.stepper).toBe('url')
     })
+
+    it('stops loading when the request is rejected', async () => {
+        doAiImportMock.mockRejectedValue(new Error('network'))
+
+        const vm = start('file')
+        await flushPromises()
+
+        expect(vm.loading).toBe(false)
+    })
 })
 
 describe('RecipeImportPage create from the confirm step', () => {
@@ -711,6 +720,20 @@ describe('RecipeImportPage create from the confirm step', () => {
         await importButton().trigger('click')
 
         expect(apiRecipeCreateMock).toHaveBeenCalledTimes(2)
+        w.unmount()
+    })
+
+    it('still lists the unticked keywords after a failed create', async () => {
+        apiRecipeCreateMock.mockRejectedValueOnce(new Error('invalid'))
+        const {w, importButton} = await openConfirm([
+            {name: 'soup', label: 'soup', importKeyword: true},
+            {name: 'winter', label: 'winter', importKeyword: false},
+        ])
+
+        await importButton().trigger('click')
+        await flushPromises()
+
+        expect((w.vm as any).importResponse.recipe.keywords.map((k: any) => [k.name, k.importKeyword])).toEqual([['soup', true], ['winter', false]])
         w.unmount()
     })
 })

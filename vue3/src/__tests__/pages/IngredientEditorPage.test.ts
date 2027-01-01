@@ -488,4 +488,94 @@ describe('IngredientEditorPage saving, paging and deleting rows', () => {
         expect(apiMock.apiIngredientDestroy).toHaveBeenCalledWith({ id: 1 })
         expect(notes(wrapper)).toEqual(['second'])
     })
+
+    const bar = (wrapper: Awaited<ReturnType<typeof mountDesktop>>) => wrapper.findComponent({ name: 'PaginationBar' })
+    const pagesAsked = () => apiMock.apiIngredientList.mock.calls.map(c => c[0].page)
+    const deleteRow = async (wrapper: Awaited<ReturnType<typeof mountDesktop>>, row: number) => {
+        await wrapper.findAll('.v-btn-group')[row].findAll('button')[1].trigger('click')
+        await flushPromises()
+    }
+
+    it('moves the pager along with each Next, asking for each page once', async () => {
+        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1 })], count: 120 })
+        const wrapper = await mountDesktop()
+        apiMock.apiIngredientList.mockClear()
+
+        await wrapper.get('[data-test="page-next"]').trigger('click')
+        await flushPromises()
+        expect(bar(wrapper).props('page')).toBe(2)
+
+        await wrapper.get('[data-test="page-next"]').trigger('click')
+        await flushPromises()
+
+        expect(bar(wrapper).props('page')).toBe(3)
+        expect(pagesAsked()).toEqual([2, 3])
+    })
+
+    it('starts at the first page again when another food is chosen', async () => {
+        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1 })], count: 120 })
+        const wrapper = await mountDesktop()
+        await wrapper.get('[data-test="page-next"]').trigger('click')
+        await flushPromises()
+        apiMock.apiIngredientList.mockClear()
+
+        ;(wrapper.vm as any).selectedFood = makeFood({ id: 2, name: 'Salt' })
+        ;(wrapper.vm as any).refreshPage()
+        await flushPromises()
+
+        expect(apiMock.apiIngredientList.mock.calls.map(c => [c[0].food, c[0].page])).toEqual([[2, 1]])
+        expect(bar(wrapper).props('page')).toBe(1)
+    })
+
+    it('keeps a row whose save failed marked as changed, and Save All sends it again', async () => {
+        apiMock.apiIngredientUpdate.mockRejectedValueOnce(new Error('boom'))
+        const wrapper = await mountDesktop()
+        await wrapper.findAll('.note-input input')[0].setValue('typed')
+        const saveAll = () => wrapper.get('[data-test="save-all-button"]')
+
+        await saveAll().trigger('click')
+        await flushPromises()
+        expect(saveAll().classes()).not.toContain('v-btn--disabled')
+
+        await saveAll().trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiIngredientUpdate).toHaveBeenCalledTimes(2)
+        expect(apiMock.apiIngredientUpdate.mock.calls[1][0]).toMatchObject({ id: 1, ingredient: { note: 'typed' } })
+        expect(saveAll().classes()).toContain('v-btn--disabled')
+    })
+
+    it('counts one fewer after a row is deleted', async () => {
+        const wrapper = await mountDesktop()
+        expect(bar(wrapper).props('itemsLength')).toBe(2)
+
+        await deleteRow(wrapper, 0)
+
+        expect(bar(wrapper).props('itemsLength')).toBe(1)
+    })
+
+    it('goes back a page when the only row of the last page is deleted', async () => {
+        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 1 })], count: 51 })
+        const wrapper = await mountDesktop()
+        await wrapper.get('[data-test="page-next"]').trigger('click')
+        await flushPromises()
+        apiMock.apiIngredientList.mockClear()
+
+        await deleteRow(wrapper, 0)
+
+        expect(pagesAsked()).toEqual([1])
+        expect(bar(wrapper).props('page')).toBe(1)
+    })
+
+    it('reloads the page when every row on it is deleted and later pages hold more', async () => {
+        apiMock.apiIngredientList.mockResolvedValueOnce({ results: [makeIngredient({ id: 1 })], count: 120 })
+            .mockResolvedValue({ results: [makeIngredient({ id: 2, note: 'moved up' })], count: 119 })
+        const wrapper = await mountDesktop()
+        apiMock.apiIngredientList.mockClear()
+
+        await deleteRow(wrapper, 0)
+
+        expect(pagesAsked()).toEqual([1])
+        expect(notes(wrapper)).toEqual(['moved up'])
+    })
 })

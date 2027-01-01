@@ -218,6 +218,24 @@ describe('CookLogEditor rating', () => {
     })
 })
 
+describe('UnitConversionEditor with a field the caller holds fixed', () => {
+    it('does not let the food be changed', async () => {
+        const wrapper = mount(UnitConversionEditor, {
+            props: {item: {id: 3} as any, disabledFields: ['food']},
+            global: {
+                plugins: [createPinia(), createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false}), createTestRouter()],
+                stubs: {ModelEditorBase: EditorBaseStub, ModelSelect: stub('ModelSelect')},
+            },
+        })
+        mounted.push(wrapper)
+        await flushPromises()
+
+        const pickers = wrapper.findAllComponents({name: 'ModelSelect'})
+        const disabled = pickers.map(p => p.attributes('disabled') !== undefined && p.attributes('disabled') !== 'false')
+        expect(disabled).toEqual([true, false, false])
+    })
+})
+
 // the file goes over its own multipart request, not through ApiApi
 describe('UserFileEditor', () => {
     const answer = () => vi.fn().mockResolvedValue({ok: true, json: async () => ({id: 31, name: 'Saved', file_size_kb: 5})})

@@ -184,6 +184,42 @@ describe('RecipeViewPage', () => {
         expect(apiMock.apiViewLogCreate.mock.calls).toStrictEqual([[{ viewLog: { recipe: 1 } }], [{ viewLog: { recipe: 2 } }]])
     })
 
+    it('shows an error state when the server cannot be reached', async () => {
+        const failure = new Error('offline')
+        apiMock.apiRecipeRetrieve.mockRejectedValue(failure)
+        const wrapper = mountRecipePage('7')
+        const addError = vi.spyOn(useMessageStore((wrapper.vm as any).$pinia), 'addError')
+
+        await flushPromises()
+
+        expect(wrapper.get('[data-test="recipe-not-found"]').classes()).toContain('state-block--error')
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+    })
+
+    it('ignores a late answer, or failure, for a recipe left before it arrived', async () => {
+        let answer!: (r: unknown) => void
+        let fail!: (e: unknown) => void
+        const second = makeRecipe({ id: 2, name: 'Bread' })
+        apiMock.apiRecipeRetrieve
+            .mockReturnValueOnce(new Promise(resolve => answer = resolve))
+            .mockReturnValueOnce(new Promise((_, reject) => fail = reject))
+            .mockResolvedValue(second)
+        const wrapper = mountPage(RecipeViewPage, {
+            props: { id: '1' },
+            global: { stubs: { RecipeView: { name: 'RecipeView', props: ['modelValue'], template: '<div/>' } } },
+        })
+        await wrapper.setProps({ id: '3' })
+        await wrapper.setProps({ id: '2' })
+        await flushPromises()
+
+        answer(makeRecipe({ id: 1, name: 'Cookies' }))
+        fail({ response: { status: 404 } })
+        await flushPromises()
+
+        expect(wrapper.find('[data-test="recipe-not-found"]').exists()).toBe(false)
+        expect(wrapper.findComponent({ name: 'RecipeView' }).props('modelValue')).toEqual(second)
+    })
+
     it('shows an error state and reports the error when the server fails', async () => {
         const failure = { response: { status: 500 } }
         apiMock.apiRecipeRetrieve.mockRejectedValue(failure)

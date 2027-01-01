@@ -16,6 +16,11 @@ vi.mock('@/components/model_editors/UnitEditor.vue', () => ({
     default: {name: 'UnitEditor', props: ['item', 'itemId'], template: '<div/>'},
 }))
 
+vi.mock('@/components/model_editors/UnitConversionEditor.vue', () => ({
+    __isTeleport: false, __isKeepAlive: false, __isSuspense: false, __esModule: true, [Symbol.toStringTag]: 'Module',
+    default: {name: 'UnitConversionEditor', props: ['item', 'itemId', 'disabledFields'], template: '<div/>'},
+}))
+
 import ModelEditDialog from '@/components/dialogs/ModelEditDialog.vue'
 
 const VDialogStub = defineComponent({name: 'VDialog', props: ['modelValue', 'persistent', 'activator'], template: '<div><slot /></div>'})
@@ -80,6 +85,25 @@ describe('ModelEditDialog', () => {
         const {dialog} = await mountDialog({activator: '#open-me'})
 
         expect(dialog().props('activator')).toBe('#open-me')
+    })
+
+    it('forgets the editor\'s unsaved changes once it has closed', async () => {
+        const {dialog, editor} = await mountDialog()
+        dialog().vm.$emit('update:modelValue', true)
+        editor().vm.$emit('changedState', true)
+        await flushPromises()
+        expect(dialog().props('persistent')).toBe(true)
+
+        editor().vm.$emit('close')
+        await flushPromises()
+
+        expect(dialog().props('persistent')).toBe(false)
+    })
+
+    it('tells the editor which fields are not to be changed', async () => {
+        const {wrapper} = await mountDialog({model: 'UnitConversion', modelValue: true, disabledFields: ['food']})
+
+        expect(wrapper.findComponent({name: 'UnitConversionEditor'}).props('disabledFields')).toEqual(['food'])
     })
 
     it('swaps the editor when its model changes', async () => {

@@ -142,6 +142,17 @@ describe('PropertyView detail dialog', () => {
         expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
     })
 
+    it('stops loading when the reload fails', async () => {
+        resetApiMock()
+        apiMock.apiRecipeRetrieve.mockRejectedValue(new Error('offline'))
+        const wrapper = await openDialog(EditStub)
+
+        await wrapper.find('.edit-stub').trigger('click')
+        await flushPromises()
+
+        expect(wrapper.findComponent({name: 'DialogShell'}).props('loading')).toBe(false)
+    })
+
     it('reloads the recipe when a missing conversion has been created', async () => {
         resetApiMock()
         apiMock.apiRecipeRetrieve.mockResolvedValue(recipe({servings: 4}))
