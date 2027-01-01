@@ -226,3 +226,16 @@ def test_order_field_in_capitals_orders_like_its_lowercase(order_field, u1_s1):
     r = u1_s1.get(f'{reverse(LIST_URL)}?order_field={order_field}')
 
     assert r.status_code == 200
+
+
+def test_a_book_cannot_rewrite_the_saved_filter_of_someone_else(u1_s1, u2_s1, space_1, obj_1):
+    from cookbook.models import CustomFilter
+    with scopes_disabled():
+        theirs = CustomFilter.objects.create(name='their filter', search='{"keywords": []}', created_by=auth.get_user(u2_s1), space=space_1)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'filter': {'id': theirs.id, 'name': 'taken over', 'search': '{}'}}, content_type='application/json')
+
+    with scopes_disabled():
+        theirs.refresh_from_db()
+        assert (theirs.name, theirs.search) == ('their filter', '{"keywords": []}')
+    assert r.status_code in (200, 400, 404)
