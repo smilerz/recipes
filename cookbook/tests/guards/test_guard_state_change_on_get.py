@@ -95,6 +95,24 @@ def test_detector_ignores_views_that_check_or_limit_the_method_and_views_that_do
     assert count_by_scope(source, writes_on_get) == {}
 
 
+def test_detector_finds_an_api_view_that_only_answers_get_and_writes():
+    source = (
+        '@api_view(["GET"])\n'
+        'def reads_only_get(request):\n'
+        '    obj.save()\n'
+        '@api_view(["GET", "HEAD"])\n'
+        'def reads_get_and_head(request):\n'
+        '    obj.save()\n'
+        '@api_view()\n'
+        'def no_list(request):\n'
+        '    obj.save()\n'
+        '@api_view(["GET", "POST"])\n'
+        'def takes_post_too(request):\n'
+        '    obj.save()\n'
+    )
+    assert count_by_scope(source, writes_on_get) == {('reads_only_get', KIND): 1, ('reads_get_and_head', KIND): 1, ('no_list', KIND): 1}
+
+
 def test_no_new_view_writes_on_get():
     assert_guard(
         'A view changes data without being limited to POST. Check request.method (or use require_POST / an API method), '
