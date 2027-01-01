@@ -71,7 +71,8 @@
         </v-data-table>
 
         <template #actions>
-            <v-btn @click="useMessageStore().deleteAllMessages()" color="error">{{$t('Delete_All')}}</v-btn>        </template>
+            <v-btn @click="useMessageStore().deleteAllMessages()" color="error">{{$t('Delete_All')}}</v-btn>
+        </template>
     </dialog-shell>
 
     <dialog-shell v-model="showDetailDialog" dismiss="close" max-width="50vw">
