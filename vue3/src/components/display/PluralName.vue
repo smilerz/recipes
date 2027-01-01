@@ -31,6 +31,6 @@ const scaledForm = computed(() => resolve(props.amount * props.factor))
 
 <style scoped>
 .step__plural-name--changed {
-    color: var(--v-theme-warning);
+    color: rgb(var(--v-theme-warning));
 }
 </style>
