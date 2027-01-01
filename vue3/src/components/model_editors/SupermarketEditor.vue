@@ -32,8 +32,8 @@
                                             </template>
                                             {{ element.category.name }}
                                             <template #append>
-                                                <v-btn color="success" size="small" @click="addCategoryRelation(element)">
-                                                    <i class="$create"></i>
+                                                <v-btn color="success" size="small" :title="$t('Add')" :aria-label="$t('Add')" @click="addCategoryRelation(element)">
+                                                    <v-icon icon="$create"></v-icon>
                                                 </v-btn>
                                             </template>
                                         </v-list-item>
@@ -63,8 +63,8 @@
                                             <v-chip>{{ element.order }}</v-chip>
 
                                             <template #append>
-                                                <v-btn color="warning" size="small" @click="removeCategoryRelation(element)">
-                                                    <i class="fa-solid fa-minus"></i>
+                                                <v-btn color="warning" size="small" :title="$t('Remove')" :aria-label="$t('Remove')" @click="removeCategoryRelation(element)">
+                                                    <v-icon icon="fa-solid fa-minus"></v-icon>
                                                 </v-btn>
                                             </template>
                                         </v-list-item>

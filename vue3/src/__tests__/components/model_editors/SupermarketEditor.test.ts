@@ -84,6 +84,18 @@ describe('SupermarketEditor categories of an existing supermarket', () => {
         expect(names(w, 0)).toEqual(['Dairy'])
     })
 
+    // the two buttons are only an icon, so the name is all that a screen reader or a hover has
+    it('draws and names the buttons that add and remove a category', async () => {
+        const w = await mountEditor()
+
+        for (const [index, item, name, glyph] of [[0, 'Frozen', 'Add', 'fa-plus'], [1, 'Bakery', 'Remove', 'fa-minus']] as const) {
+            const button = column(w, index).findAll('.v-list-item').find(i => i.text().startsWith(item))!.get('.v-btn')
+            expect(button.attributes('aria-label')).toBe(name)
+            expect(button.attributes('title')).toBe(name)
+            expect(button.find(`.v-icon.${glyph}`).exists()).toBe(true)
+        }
+    })
+
     it('says so and keeps the lists when adding fails', async () => {
         const w = await mountEditor()
         const failure = new Error('no')

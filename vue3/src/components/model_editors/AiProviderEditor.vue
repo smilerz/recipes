@@ -4,7 +4,7 @@
         <v-textarea :label="$t('Description')" v-model="editingObj.description"></v-textarea>
 
 
-        <v-text-field :label="$t('APIKey')" v-model="editingObj.apiKey"></v-text-field>
+        <v-text-field :label="$t('APIKey')" type="password" autocomplete="new-password" v-model="editingObj.apiKey"></v-text-field>
 
         <v-combobox :label="$t('Model')" :items="aiModels" v-model="editingObj.modelName" hide-details>
 

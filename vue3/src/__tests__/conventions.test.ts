@@ -137,11 +137,34 @@ const STRICT: Rule[] = [
         advice: 'a list pages with PaginationBar (first, previous, the range, next, last), not numbered pages',
         count: text => count(section(text, 'template'), /<v-pagination/g),
     },
+    {
+        name: 'a theme token used as a colour without rgb()',
+        advice: 'a theme token is an "r,g,b" triple, so var(--v-theme-<token>) on its own is not a colour and does nothing: write rgb(var(--v-theme-<token>))',
+        count: text => count(markup(text), /(?<!rgba?\(\s*)var\(\s*--v-theme-/g),
+    },
+    {
+        name: 'an icon alias as the class of an <i>',
+        advice: 'a $alias resolves only inside v-icon (or an icon prop), so <i class="$edit"> draws nothing: write <v-icon icon="$edit"></v-icon>',
+        count: text => count(section(text, 'template'), /<i\b[^>]*?(?<![\w:-])class="[^"]*\$\w/g),
+    },
+    {
+        name: 'an unscoped style block',
+        advice: 'a <style> without scoped applies to the whole app: write <style scoped> (with :deep() to reach into a child)',
+        count: text => count(text, /^<style(?![^>]*\bscoped\b)[^>]*>/gm),
+    },
 ]
 const VENDORED_MARKDOWN = 'a vendored copy of the GitHub markdown stylesheet (its own colours and sizes), not first-party styling'
 const DARK_OVERRIDES = 'the dark-theme overrides of third-party widgets, which the design rules put in Tandoor.vue'
 const CALENDAR_THEME = 'the theme stylesheet of the calendar widget'
 const EXCEPTIONS: Record<string, Record<string, string>> = {
+    // the five blocks that were unscoped when the rule was written (2026-12-31): take one out when it is scoped, add none
+    'an unscoped style block': {
+        'apps/tandoor/Tandoor.vue': 'app-wide rules in the app shell: root variables, html, and the dark overrides of third-party widgets',
+        'components/display/Instructions.vue': 'LEAK (audit c1364): p, ol, ul, li and blockquote are styled app-wide; to be scoped with :deep()',
+        'components/display/RecipeCard.vue': 'its one rule starts at a class the search page puts on the wrapper around the card',
+        'components/display/ShoppingLineItem.vue': 'NOT CHECKED: unscoped when the rule was written, class names of its own',
+        'components/inputs/LanguageSelect.vue': 'NOT CHECKED: reaches into Vuetify field parts under .language-select; :deep() would do',
+    },
     'an icon-only button without a name': {
         'components/buttons/AiActionButton.vue': 'a wrapper that passes its props to the button: its callers give the text (none uses the icon prop), so there is no icon-only AI button',
     },
@@ -172,6 +195,18 @@ const EXCEPTIONS: Record<string, Record<string, string>> = {
         'components/display/MealPlanView.vue': CALENDAR_THEME,
     },
 }
+
+/** how many an excused file had; for a rule not listed here an exception excuses its whole file */
+const COUNTS: Record<string, Record<string, number>> = {
+    'an unscoped style block': {
+        'apps/tandoor/Tandoor.vue': 1,
+        'components/display/Instructions.vue': 1,
+        'components/display/RecipeCard.vue': 1,
+        'components/display/ShoppingLineItem.vue': 1,
+        'components/inputs/LanguageSelect.vue': 1,
+    },
+}
+const excused = (rule: string, path: string, found: number) => path in (EXCEPTIONS[rule] ?? {}) && found <= (COUNTS[rule]?.[path] ?? Infinity)
 
 /**
  * A violation of each rule and how often the rule counts it, and the nearest text that keeps the convention: a rule whose pattern stops
@@ -255,6 +290,18 @@ const FIXTURES: Record<string, Fixture> = {
         good: tpl('<v-btn><v-progress-circular></v-progress-circular></v-btn>'),
     },
     'a raw v-pagination': {bad: tpl('<v-pagination :length="3"></v-pagination>'), found: 1, good: tpl('<pagination-bar></pagination-bar>')},
+    'a theme token used as a colour without rgb()': {
+        bad: tpl('<div style="color: var(--v-theme-warning)"></div>') + style('a { border-color: var( --v-theme-primary); }'), found: 2,
+        good: tpl('<div style="color: rgb(var(--v-theme-warning))"></div>') + style('a { color: rgba(var(--v-theme-primary), .5); b: var(--v-shadow-color); }'),
+    },
+    'an icon alias as the class of an <i>': {
+        bad: tpl('<i class="$create"></i><i @click="go" class="me-1 $edit"></i>'), found: 2,
+        good: tpl('<v-icon icon="$create"></v-icon><i class="fa-solid fa-minus"></i><i :class="`fa ${icon}`"></i>'),
+    },
+    'an unscoped style block': {
+        bad: '<style>\na {}\n</style>\n<style lang="scss">\n</style>', found: 2,
+        good: style('a {}') + '\n<style lang="scss" scoped>\n</style>',
+    },
 }
 
 describe('each convention rule', () => {
@@ -276,13 +323,22 @@ describe('each convention rule', () => {
     })
 })
 
+describe('a counted exception', () => {
+    it('excuses as many blocks as the file had, not a second one', () => {
+        const rule = 'an unscoped style block'
+        expect(excused(rule, 'components/display/RecipeCard.vue', 1)).toBe(true)
+        expect(excused(rule, 'components/display/RecipeCard.vue', 2)).toBe(false)
+        expect(excused(rule, 'components/display/PluralName.vue', 1)).toBe(false)
+    })
+})
+
 describe('strict conventions', () => {
     for (const rule of STRICT) {
         it(`${rule.name}: none allowed`, () => {
             const found = Object.entries(sources)
                 .filter(([key]) => !rule.files || rule.files.test(relative(key)))
                 .map(([key, text]) => [relative(key), rule.count(text)] as const)
-                .filter(([path, n]) => n > 0 && !(path in (EXCEPTIONS[rule.name] ?? {})))
+                .filter(([path, n]) => n > 0 && !excused(rule.name, path, n))
             expect(found, `${rule.advice}. Found in: ${found.map(([p, n]) => `${p} (${n})`).join(', ')}`).toEqual([])
         })
 
@@ -295,6 +351,8 @@ describe('strict conventions', () => {
                 expect(key, `${path} is gone: remove it from EXCEPTIONS`).toBeDefined()
                 expect(rule.count(sources[key!]), `${path} no longer has ${rule.name}: remove it from EXCEPTIONS`).toBeGreaterThan(0)
                 expect(reason.length, `${path} is excused without a reason`).toBeGreaterThan(15)
+                const allowed = COUNTS[rule.name]?.[path]
+                if (COUNTS[rule.name]) expect(rule.count(sources[key!]), `${path}: lower its number in COUNTS`).toBe(allowed)
             }
         })
     }

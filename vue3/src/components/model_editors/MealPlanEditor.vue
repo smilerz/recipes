@@ -65,7 +65,7 @@
                                             </v-btn>
                                             <v-btn class="w-25" @click="dateRangeValue = shiftDateRange(dateRangeValue, +1); updateDate()"><i class="fa-solid fa-angles-right"></i>
                                             </v-btn>
-                                            <v-btn class="w-25" @click="adjustDateRangeLength(dateRangeValue,+1); updateDate()"><i class="$create"></i></v-btn>
+                                            <v-btn class="w-25" @click="adjustDateRangeLength(dateRangeValue,+1); updateDate()"><v-icon icon="$create"></v-icon></v-btn>
                                         </v-btn-group>
                                     </v-input>
 
