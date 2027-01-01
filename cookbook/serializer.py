@@ -667,6 +667,12 @@ class UserSpaceSerializer(WritableNestedModelSerializer):
     def create(self, validated_data):
         raise ValidationError('Cannot create using this endpoint')
 
+    def validate_active(self, value):
+        # which space is active is the user's own choice, made by switching space: an owner changing it here could leave a member with two active spaces or none
+        if self.instance is not None and value != self.instance.active:
+            raise ValidationError(_('The active space of a user can only be changed by switching space.'))
+        return value
+
     class Meta:
         model = UserSpace
         fields = ('id', 'user', 'space', 'groups', 'household', 'active', 'internal_note', 'invite_link', 'created_at', 'updated_at',)
