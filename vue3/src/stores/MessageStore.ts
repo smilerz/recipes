@@ -130,7 +130,9 @@ export const useMessageStore = defineStore('message_store', () => {
             let messageText = ""
             messageText += `URL: ${data.response.url} \n\nErrors:\n`
             try {
-                data.response.json().then(responseJson => {
+                // a copy is read, so that whoever made the call can still read the body; a hand-made response may have no clone()
+                const response = data.response.clone ? data.response.clone() : data.response
+                response.json().then(responseJson => {
                     let flatResponseJson = flattenObject(responseJson)
                     for (let key in flatResponseJson) {
                         messageText += `    - ${key}: ${flatResponseJson[key]}\n`

@@ -8,6 +8,9 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {createPinia, setActivePinia} from 'pinia'
 import {ResponseError} from '@/openapi'
 import {MessageType, useMessageStore} from '@/stores/MessageStore'
+import {useApiAction} from '@/composables/useApiAction'
+import {useApiRequest} from '@/composables/useApiRequest'
+import {apiErrorBody} from '@/utils/apiError'
 
 vi.mock('vue-i18n', async () => {
     const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
@@ -18,6 +21,34 @@ function failedResponse(body: () => Promise<any>) {
     const response = {url: 'http://tandoor.test/api/food/', status: 400, statusText: 'Bad Request', json: body} as unknown as Response
     return new ResponseError(response, 'Response returned an error code')
 }
+
+describe('a failed write or read that the store has reported', () => {
+    const body = {name: ['This field is required.']}
+    const refused = () => Promise.reject(new ResponseError(new Response(JSON.stringify(body), {status: 400}), 'Response returned an error code'))
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        useMessageStore().deleteAllMessages()
+    })
+
+    it('leaves the body of a write for its caller to read', async () => {
+        const result = await useApiAction(refused, {verb: 'CREATE'}).run()
+
+        expect(result.ok).toBe(false)
+        expect(await apiErrorBody((result as {error: unknown}).error)).toEqual(body)
+        await vi.waitFor(() => expect(useMessageStore().messages).toHaveLength(1))
+        expect(useMessageStore().messages[0]!.data).toEqual(body)
+    })
+
+    it('leaves the body of a read for its caller to read', async () => {
+        const request = useApiRequest(refused)
+        await request.run()
+
+        expect(await apiErrorBody(request.error)).toEqual(body)
+        await vi.waitFor(() => expect(useMessageStore().messages).toHaveLength(1))
+        expect(useMessageStore().messages[0]!.data).toEqual(body)
+    })
+})
 
 describe('MessageStore addError with a failed API call', () => {
     beforeEach(() => {
