@@ -30,7 +30,7 @@ from cookbook.helper.ai_helper import get_monthly_token_usage
 from cookbook.helper.batch_edit_helper import users_in_space
 from cookbook.helper.drf_writable_nested import UniqueFieldsMixin
 from cookbook.helper.drf_writable_nested import WritableNestedModelSerializer as WNMS
-from cookbook.helper.HelperFunctions import is_web_address_or_empty
+from cookbook.helper.HelperFunctions import id_or_nothing, is_web_address_or_empty
 from cookbook.helper.image_processing import get_primary_recipe_image, is_file_type_allowed
 from cookbook.helper.permission_helper import above_space_limit, can_view_meal_plan, can_view_recipe, create_space_for_user, get_household_user_ids, visible_recipes_q
 from cookbook.helper.property_helper import FoodPropertyHelper
@@ -1907,11 +1907,19 @@ class RecipeBookSerializer(SharedWithSpaceMembersMixin, SpacedModelSerializer, W
     image = UserFileViewSerializer(required=False, allow_null=True)
 
     def validate_filter(self, value):
-        # the nested serializer finds a saved filter by its id and rewrites it: a book may only take and change the filters of its own user
+        # the nested serializer finds a saved filter by its id and rewrites it: a book may pick a filter it can see, but only change its own
         sent = self.initial_data.get('filter') if isinstance(self.initial_data, dict) else None
         sent_id = sent.get('id') if isinstance(sent, dict) else None
-        if sent_id and not CustomFilter.objects.filter(pk=sent_id, space=self.context['request'].space, created_by=self.context['request'].user).exists():
+        if not sent_id:
+            return value
+        user = self.context['request'].user
+        found = CustomFilter.objects.filter(pk=id_or_nothing(sent_id), space=self.context['request'].space).filter(Q(created_by=user) | Q(shared=user)).distinct().first()
+        if found is None:
             raise ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=sent_id))
+        if found.created_by != user:  # a filter of someone else is picked as it is, whatever the book sent for its name and search
+            # the nested writer reads the sent data again, so that is what is put back to the filter's own values
+            self.initial_data['filter'] = {'id': found.id, 'name': found.name, 'type': found.type, 'search': found.search}
+            return {field: getattr(found, field) for field in value}
         return value
 
     def create(self, validated_data):
