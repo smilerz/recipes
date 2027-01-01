@@ -474,11 +474,13 @@ describe('ModelListPage', () => {
         it('says so when the numbers are not found', async () => {
             addError.mockClear()
             const stats = (mockTreeModel as any).stats
-            stats.mockRejectedValueOnce({response: {status: 404, clone: () => ({json: async () => ({})})}})
+            // the page reads them more than once on opening, and only the newest answer counts
+            stats.mockRejectedValue({response: {status: 404, clone: () => ({json: async () => ({})})}})
             mountPage(ModelListPage, { props: { model: 'Food' }, global: { stubs } })
             await flushPromises()
 
             expect(addError).toHaveBeenCalled()
+            stats.mockResolvedValue({})
         })
 
         it('is above the footer of the table on a desktop', async () => {
