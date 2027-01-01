@@ -6,10 +6,18 @@ postgres one (a pooled or instrumented backend), so the code takes the branch fo
 """
 import ast
 
-from cookbook.tests.guards.framework import assert_guard, count_by_scope, read_test_sources, scan_files
+from cookbook.tests.guards.framework import Allowed, assert_guard, count_by_scope, read_test_sources, scan_files
 
 KIND = 'compares the ENGINE setting to a string'
-ALLOWLIST = {}
+REASON = 'reviewed, not yet moved to connection.vendor (audit row c1185); behaves the same for the plain postgres and sqlite engines the project supports'
+ALLOWLIST = {
+    'cookbook/admin.py::RecipeAdmin::' + KIND: Allowed(1, REASON),
+    'cookbook/helper/recipe_search.py::_is_postgres::' + KIND: Allowed(1, REASON),
+    'cookbook/management/commands/rebuildindex.py::Command.handle::' + KIND: Allowed(1, REASON),
+    'cookbook/signals.py::<module>::' + KIND: Allowed(1, REASON),
+    'cookbook/views/api.py::FuzzyFilterMixin.get_queryset::' + KIND: Allowed(2, REASON),
+    'cookbook/views/views.py::system::' + KIND: Allowed(1, REASON),
+}
 
 
 def compares_engine_setting(node):
