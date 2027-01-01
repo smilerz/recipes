@@ -2254,7 +2254,7 @@ export interface ApiSupermarketUpdateRequest {
     supermarket: Omit<Supermarket, 'categoryToSupermarket'>;
 }
 
-export interface ApiSwitchActiveSpaceRetrieveRequest {
+export interface ApiSwitchActiveSpaceCreateRequest {
     spaceId: number;
 }
 
@@ -17703,11 +17703,11 @@ export class ApiApi extends runtime.BaseAPI {
     /**
      * api endpoint to switch space function
      */
-    async apiSwitchActiveSpaceRetrieveRaw(requestParameters: ApiSwitchActiveSpaceRetrieveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+    async apiSwitchActiveSpaceCreateRaw(requestParameters: ApiSwitchActiveSpaceCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         if (requestParameters['spaceId'] == null) {
             throw new runtime.RequiredError(
                 'spaceId',
-                'Required parameter "spaceId" was null or undefined when calling apiSwitchActiveSpaceRetrieve().'
+                'Required parameter "spaceId" was null or undefined when calling apiSwitchActiveSpaceCreate().'
             );
         }
 
@@ -17725,7 +17725,7 @@ export class ApiApi extends runtime.BaseAPI {
 
         const response = await this.request({
             path: urlPath,
-            method: 'GET',
+            method: 'POST',
             headers: headerParameters,
             query: queryParameters,
         }, initOverrides);
@@ -17736,8 +17736,8 @@ export class ApiApi extends runtime.BaseAPI {
     /**
      * api endpoint to switch space function
      */
-    async apiSwitchActiveSpaceRetrieve(requestParameters: ApiSwitchActiveSpaceRetrieveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
-        await this.apiSwitchActiveSpaceRetrieveRaw(requestParameters, initOverrides);
+    async apiSwitchActiveSpaceCreate(requestParameters: ApiSwitchActiveSpaceCreateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.apiSwitchActiveSpaceCreateRaw(requestParameters, initOverrides);
     }
 
     /**

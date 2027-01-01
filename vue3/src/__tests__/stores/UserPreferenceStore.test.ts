@@ -227,13 +227,13 @@ describe('UserPreferenceStore', () => {
             const next = makeSpace({id: 7, name: 'Next'})
             let loaded: () => void = () => {}
             let arrived: () => void = () => {}
-            apiMock.apiSwitchActiveSpaceRetrieve.mockResolvedValue({})
+            apiMock.apiSwitchActiveSpaceCreate.mockResolvedValue({})
             apiMock.apiSpaceCurrentRetrieve.mockImplementation(() => new Promise(resolve => loaded = () => resolve(next)))
             push.mockImplementation(() => new Promise<void>(resolve => arrived = resolve))
 
             store.switchSpace(next)
             await flushPromises()
-            expect(apiMock.apiSwitchActiveSpaceRetrieve.mock.calls).toEqual([[{spaceId: 7}]])
+            expect(apiMock.apiSwitchActiveSpaceCreate.mock.calls).toEqual([[{spaceId: 7}]])
             expect(push).not.toHaveBeenCalled()
 
             loaded()
@@ -249,7 +249,7 @@ describe('UserPreferenceStore', () => {
 
         it('reports a refused switch and stays where it is', async () => {
             const store = useUserPreferenceStore()
-            apiMock.apiSwitchActiveSpaceRetrieve.mockRejectedValue(new Error('no'))
+            apiMock.apiSwitchActiveSpaceCreate.mockRejectedValue(new Error('no'))
 
             store.switchSpace(makeSpace({id: 7}))
             await flushPromises()

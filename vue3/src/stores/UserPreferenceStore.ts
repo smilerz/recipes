@@ -241,7 +241,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
      * switch to the given space
      */
     function switchSpace(space: Space) {
-        api().apiSwitchActiveSpaceRetrieve({spaceId: space.id!}).then(r => {
+        api().apiSwitchActiveSpaceCreate({spaceId: space.id!}).then(r => {
             loadActiveSpace().then(() => {
                 router.push({name: 'StartPage'}).then(() => {
                     location.reload()

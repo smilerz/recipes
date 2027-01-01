@@ -15,7 +15,7 @@ const API_METHODS = [
     'apiUserSpaceDestroy',
     'apiUserSpaceCreateUserCreate',
     'apiSpaceList',
-    'apiSwitchActiveSpaceRetrieve',
+    'apiSwitchActiveSpaceCreate',
     'apiUnitList',
     'apiShoppingListEntryList',
     'apiShoppingListEntryCreate',
