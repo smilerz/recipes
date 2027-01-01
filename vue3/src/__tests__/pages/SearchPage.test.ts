@@ -1392,3 +1392,21 @@ describe('SearchPage table results and paging', () => {
         wrapper.unmount()
     })
 })
+
+describe('SearchPage before its first search', () => {
+    beforeEach(() => {
+        window.sessionStorage.clear()
+        resetApiMock()
+        apiMock.apiRecipeList = vi.fn().mockResolvedValue({results: [], count: 0, next: null, previous: null})
+        apiMock.apiCustomFilterList = vi.fn().mockResolvedValue({results: [], count: 0, next: null, previous: null})
+    })
+
+    it('does not say nothing matches while the saved filter it opens with is still being read', async () => {
+        apiMock.apiCustomFilterRetrieve = vi.fn().mockReturnValue(new Promise(() => {}))
+
+        const {wrapper} = await mountSearchPage({filter: '4'})
+
+        expect(wrapper.find('.state-block--empty').exists()).toBe(false)
+        wrapper.unmount()
+    })
+})

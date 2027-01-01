@@ -3,6 +3,7 @@
     <!-- every related recipe has a Prep button: on the food's own line, or on a row of its own for a recipe a step embeds. Pressing it turns the
          row into the recipe's ingredients, in place; the button then says Shop (back to the shopping line) or Skip (nothing is added). -->
     <prep-help v-if="relatedRecipes.length && !liveMode && madeRecipeIds === undefined && !props.hideHelp" class="d-flex flex-wrap justify-end mt-1"></prep-help>
+    <request-state v-if="recipeRead.state === 'loading' || recipeRead.state === 'error'" :request="recipeRead" inline></request-state>
     <v-expansion-panels variant="accordion" v-model="panel" class="mt-2">
         <v-expansion-panel v-for="r in panels" :key="r.recipe.id!" :value="r.recipe.id!">
             <v-expansion-panel-title>{{ r.recipe.name }}</v-expansion-panel-title>
@@ -54,7 +55,7 @@
     <scalable-number-input v-model="servings" class="mt-3" :label="$t('Servings')" :disabled="loading || liveMode"></scalable-number-input>
     <v-row v-if="!liveMode && !props.externalCommit" class="mt-1" no-gutters align="center">
         <v-spacer></v-spacer>
-        <v-btn prepend-icon="$shopping" variant="tonal" color="success" @click="createShoppingListRecipe()" :disabled="loading">{{ $t('Add_to_Shopping') }}</v-btn>
+        <v-btn prepend-icon="$shopping" variant="tonal" color="success" @click="createShoppingListRecipe()" :disabled="loading || failed">{{ $t('Add_to_Shopping') }}</v-btn>
     </v-row>
 </template>
 
@@ -73,6 +74,8 @@ import FoodStatusCues from "@/components/display/FoodStatusCues.vue";
 import PrepToggleButton from "@/components/display/PrepToggleButton.vue";
 import PrepHelp from "@/components/display/PrepHelp.vue";
 import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
+import RequestState from "@/components/common/RequestState.vue";
+import {useApiRequest} from "@/composables/useApiRequest";
 
 const emit = defineEmits(['created', 'make'])
 
@@ -287,6 +290,31 @@ function rememberLoadedChoices() {
     nextTick(() => loadedChoices.value = choices.value)
 }
 
+/** the recipe and the recipes related to it; a failure of either of the two leaves nothing to tick, a related recipe that fails is left out */
+const recipeRead = useApiRequest(async signal => {
+    const dishRequest = api().apiRecipeRetrieve({id: props.recipe.id!}).then(r => {
+        if (signal.aborted) return
+        recipe.value = r
+        servings.value = props.mealPlan?.servings || (r.servings ? r.servings : 1)
+        panel.value = r.id!
+    })
+    const relatedRequest = api().apiRecipeRelatedList({id: props.recipe.id!})
+        .then(list => Promise.allSettled(list.map(rs => api().apiRecipeRetrieve({id: rs.id!}))))
+
+    const [, results] = await Promise.all([dishRequest, relatedRequest])
+    if (signal.aborted) return false
+    // in the order the server relates them, not the order they answered in
+    relatedRecipes.value = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
+    buildDialogRecipes()
+    rememberLoadedChoices()
+    return true
+}, {keep: 'clear'})
+
+/** nothing was read, so there is nothing to add */
+const failed = computed(() => recipeRead.state === 'error')
+// Retry comes back here too
+watch(() => recipeRead.state, state => loading.value = state === 'loading')
+
 /**
  * load data for the given recipe and all of its related recipes
  */
@@ -305,25 +333,7 @@ function loadRecipeData() {
         return
     }
 
-    let recipeRequest = api().apiRecipeRetrieve({id: props.recipe.id!}).then(r => {
-        recipe.value = r
-        servings.value = props.mealPlan?.servings || (r.servings ? r.servings : 1)
-        panel.value = r.id!
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    })
-
-    api().apiRecipeRelatedList({id: props.recipe.id!}).then(r => {
-        const relatedRequests = Promise.allSettled(r.map(rs => api().apiRecipeRetrieve({id: rs.id!})))
-
-        Promise.all([recipeRequest, relatedRequests]).then(([, results]) => {
-            // in the order the server relates them, not the order they answered in
-            relatedRecipes.value = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
-            loading.value = false
-            buildDialogRecipes()
-            rememberLoadedChoices()
-        })
-    })
+    recipeRead.run()
 }
 
 /** one ticked row as the bulk endpoint takes it */
@@ -341,6 +351,8 @@ function bulkEntry(entry: ShoppingDialogRecipeEntry) {
  * being made becomes the shopping list of its prep entry instead
  */
 async function createShoppingListRecipe(): Promise<boolean> {
+    // a host asks each of its reviews: one that could not be read must not make an empty list
+    if (failed.value) return false
     loading.value = true
 
     // read now: saving the plan makes the opener create the prep entries, which changes what is being made
@@ -469,7 +481,7 @@ const prepRows = computed(() => {
     return [...seen.values()].map(({recipe, kind, on, locked}) => ({recipe, kind, on, locked, food: foodOf(recipe.id!)}))
 })
 
-defineExpose({createShoppingListRecipe, loading, rows, prepRows, setMake})
+defineExpose({createShoppingListRecipe, loading, failed, rows, prepRows, setMake})
 </script>
 
 <style scoped>

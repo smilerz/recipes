@@ -589,7 +589,8 @@ const inlineGroups = computed(() => {
 })
 
 // ─── Local UI state ─────────────────────────────────────────────────────
-const loading = ref(false)
+// true from the start: a saved filter is read before the first search, and until that answers nothing is known to match nothing
+const loading = ref(true)
 // the last search asked for failed: with nothing to show that is said, rather than that nothing matches
 const loadFailed = ref(false)
 const recipes = ref<RecipeOverview[]>([])

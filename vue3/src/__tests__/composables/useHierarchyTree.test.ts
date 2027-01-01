@@ -904,3 +904,55 @@ describe('useHierarchyTree walking up to the root', () => {
         expect(tree.drillHasMore.value).toBe(false)
     })
 })
+
+describe('useHierarchyTree search that is left or overtaken', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        mockList.mockReset()
+        vi.useFakeTimers()
+    })
+    afterEach(() => vi.useRealTimers())
+
+    const tree = () => useHierarchyTree({model: computed(() => mockGenericModel as any), editingItem: computed(() => makeItem(10, 'Produce', null, 3))})
+
+    it('stops showing a search once the query is too short for one', async () => {
+        const t = tree()
+        t.doSearch('app')
+        t.doSearch('a')
+        await vi.runAllTimersAsync()
+
+        expect(t.searching.value).toBe(false)
+        expect(mockList).not.toHaveBeenCalled()
+    })
+
+    it('ignores the answer of a search that a newer query replaced', async () => {
+        let first!: (r: any) => void
+        mockList.mockReturnValueOnce(new Promise(resolve => first = resolve)).mockResolvedValue({results: [makeItem(2, 'Banana', null)]})
+        const t = tree()
+
+        t.doSearch('app')
+        await vi.advanceTimersByTimeAsync(300)
+        t.doSearch('ban')
+        await vi.advanceTimersByTimeAsync(300)
+        first({results: [makeItem(1, 'Apple', null)]})
+        await vi.runAllTimersAsync()
+
+        expect(t.searchResults.value.map(r => r.id)).toEqual([2])
+        expect(t.searching.value).toBe(false)
+    })
+
+    it('says so when a search is answered with not found, and does not keep the results of the query before', async () => {
+        const {useMessageStore} = await import('@/stores/MessageStore')
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+        mockList.mockResolvedValueOnce({results: [makeItem(1, 'Apple', null)]}).mockRejectedValue(Object.assign(new Error('gone'), {response: {status: 404}}))
+        const t = tree()
+
+        t.doSearch('app')
+        await vi.runAllTimersAsync()
+        t.doSearch('ban')
+        await vi.runAllTimersAsync()
+
+        expect(addError).toHaveBeenCalledTimes(1)
+        expect(t.searchResults.value).toEqual([])
+    })
+})

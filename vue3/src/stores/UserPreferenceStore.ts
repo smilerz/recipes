@@ -3,6 +3,7 @@ import {useStorage} from "@vueuse/core";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {ServerSettings, Space, Unit, UserPreference, UserSpace} from "@/openapi";
 import {api} from "@/api/client";
+import {apiErrorInfo} from "@/utils/apiError";
 import {ShoppingGroupingOptions} from "@/types/Shopping";
 import {computed, ComputedRef, ref} from "vue";
 import {DeviceSettings} from "@/types/settings";
@@ -141,7 +142,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, r)
             }
         }).catch(err => {
-            if (err.response.status != 403) {
+            if (apiErrorInfo(err).status != 403) {
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
             }
         })
@@ -160,7 +161,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
                     }
                 })
             }).catch(err => {
-                if (err.response.status != 403) {
+                if (apiErrorInfo(err).status != 403) {
                     useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
                 }
             })
@@ -204,7 +205,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
         return api().apiSpaceCurrentRetrieve().then(r => {
             activeSpace.value = r
         }).catch(err => {
-            if (err.response.status != 403) {
+            if (apiErrorInfo(err).status != 403) {
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
             }
         })
@@ -217,7 +218,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
         return api().apiUserSpaceAllPersonalList().then(r => {
             userSpaces.value = r
         }).catch(err => {
-            if (err.response.status != 403) {
+            if (apiErrorInfo(err).status != 403) {
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
             }
         })
@@ -231,7 +232,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
         return api().apiSpaceList().then(r => {
             spaces.value = r.results
         }).catch(err => {
-            if (err.response.status != 403) {
+            if (apiErrorInfo(err).status != 403) {
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
             }
         })

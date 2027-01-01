@@ -993,3 +993,49 @@ describe('RecipeShoppingPreview', () => {
         })
     })
 })
+
+describe('RecipeShoppingPreview when the recipe cannot be read', () => {
+    const mountIt = async () => {
+        const pinia = createPinia()
+        pinia.use(({store}) => { if (store.$id === 'user_preference_store') store.userSettings = makeUserPreference() as any })
+        setActivePinia(pinia)
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const wrapper = mount(RecipeShoppingPreview, {
+            props: {recipe: makeRecipe({id: 1}), externalCommit: true},
+            global: {plugins: [pinia, i18n], stubs: {ModelSelect: true}},
+        })
+        await flushPromises()
+        return wrapper
+    }
+
+    beforeEach(() => {
+        resetApiMock()
+        addError.mockClear()
+        apiMock.apiRecipeRetrieve = vi.fn().mockResolvedValue(makeRecipe({id: 1, servings: 4, steps: [makeStep({ingredients: [makeIngredient()]})]}))
+        apiMock.apiRecipeRelatedList = vi.fn().mockResolvedValue([])
+        apiMock.apiShoppingListRecipeCreate = vi.fn().mockResolvedValue({id: 1})
+    })
+
+    it.each(['apiRecipeRetrieve', 'apiRecipeRelatedList'] as const)('stops loading, says so and adds nothing when %s fails, and Retry reads it again', async method => {
+        const failure = new Error('offline')
+        const answer = apiMock[method]
+        apiMock[method] = vi.fn().mockRejectedValue(failure)
+
+        const wrapper = await mountIt()
+
+        expect(addError.mock.calls).toEqual([['FETCH_ERROR', failure]])
+        expect(wrapper.find('.state-block--error').exists()).toBe(true)
+        expect(wrapper.find('.state-block--loading').exists()).toBe(false)
+        expect((wrapper.vm as any).failed).toBe(true)
+        expect(await (wrapper.vm as any).createShoppingListRecipe()).toBe(false)
+        expect(apiMock.apiShoppingListRecipeCreate).not.toHaveBeenCalled()
+
+        apiMock[method] = answer
+        await wrapper.get('[data-test="error-state-retry"]').trigger('click')
+        await flushPromises()
+
+        expect(wrapper.find('.state-block--error').exists()).toBe(false)
+        expect(wrapper.findAll('[data-test="shopping-row"]')).toHaveLength(1)
+        expect((wrapper.vm as any).failed).toBe(false)
+    })
+})

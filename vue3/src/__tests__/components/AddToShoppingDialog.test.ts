@@ -214,3 +214,25 @@ describe('AddToShoppingDialog', () => {
         })
     })
 })
+
+describe('AddToShoppingDialog when the recipe cannot be read', () => {
+    beforeEach(() => {
+        document.body.innerHTML = ''
+        resetApiMock()
+        apiMock.apiRecipeRetrieve = vi.fn().mockRejectedValue(new Error('offline'))
+        apiMock.apiRecipeRelatedList = vi.fn().mockRejectedValue(new Error('offline'))
+    })
+
+    it('cannot add', async () => {
+        const pinia = createPinia()
+        pinia.use(({store}) => { if (store.$id === 'user_preference_store') store.userSettings = makeUserPreference() as any })
+        setActivePinia(pinia)
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
+        const wrapper = mount(AddToShoppingDialog, {props: {recipe: makeRecipe({id: 1}), modelValue: true}, global: {plugins: [pinia, i18n, router], stubs: {ModelSelect: true}}})
+        await flushPromises()
+
+        expect((document.body.querySelector('[data-test="add-to-shopping"]') as HTMLButtonElement).disabled).toBe(true)
+        wrapper.unmount()
+    })
+})

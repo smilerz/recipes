@@ -377,3 +377,29 @@ describe('GlobalSearchDialog, opening a result', () => {
         expect(log).not.toHaveBeenCalled()
     })
 })
+
+describe('GlobalSearchDialog search failure without a cause', () => {
+    beforeEach(() => {
+        vi.useFakeTimers()
+        resetApiMock()
+        addError.mockReset()
+        apiMock.apiRecipeFlatList = vi.fn().mockResolvedValue([])
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('is reported', async () => {
+        const failure = new Error('500')
+        apiMock.apiRecipeList = vi.fn().mockRejectedValue(failure)
+        const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}, {path: '/advanced-search', name: 'SearchPage', component: {template: '<div/>'}}]})
+        const wrapper = mount(GlobalSearchDialog, {global: {
+            plugins: [createPinia(), createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false}), router],
+            stubs: {VDialog: {template: '<div><slot/></div>'}, VClosableCardTitle: true},
+        }})
+        ;(wrapper.vm as any).searchQuery = 'soup'
+        await vi.advanceTimersByTimeAsync(2000)
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([['FETCH_ERROR', failure]])
+        wrapper.unmount()
+    })
+})

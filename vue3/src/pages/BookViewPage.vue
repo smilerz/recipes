@@ -2,10 +2,19 @@
     <page-header :title="book.name" icon="$books"></page-header>
     <v-container v-if="loadError">
         <state-block data-test="book-not-found" :state="loadError">
-            <v-btn :to="{name: 'BooksPage'}" color="primary" variant="tonal">{{ $t('Books') }}</v-btn>
+            <div class="d-flex justify-center ga-2">
+                <v-btn v-if="loadError === 'error'" data-test="error-state-retry" color="primary" @click="bookRead.retry()">{{ $t('Retry') }}</v-btn>
+                <v-btn :to="{name: 'BooksPage'}" color="primary" variant="tonal">{{ $t('Books') }}</v-btn>
+            </div>
         </state-block>
     </v-container>
+    <v-container v-else-if="bookRead.state !== 'ready'">
+        <state-block state="loading" role="status" :aria-label="$t('Loading')"></state-block>
+    </v-container>
     <v-container v-else>
+        <request-state :request="entryRead" bar-only></request-state>
+        <state-block v-if="entryRead.state === 'loading' && !recipes.length" state="loading" role="status" :aria-label="$t('Loading')"></state-block>
+
         <v-row>
             <v-col>
                 <v-card>
@@ -76,13 +85,15 @@
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import StateBlock from '@/components/common/StateBlock.vue'
+import RequestState from '@/components/common/RequestState.vue'
 
 
-import {computed, onMounted, ref} from "vue";
+import {computed, onMounted, ref, watch} from "vue";
 import {RecipeBook, RecipeOverview} from "@/openapi";
 import {api} from "@/api/client";
+import {useApiRequest} from "@/composables/useApiRequest";
 import {fetchAllPages} from "@/utils/paging_utils";
-import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
+import {apiErrorInfo} from "@/utils/apiError";
 import {useDisplay} from "vuetify";
 import BookEntryCard from "@/components/display/BookEntryCard.vue";
 
@@ -92,7 +103,6 @@ const props = defineProps({
 
 const {mdAndUp} = useDisplay()
 
-const loadError = ref<null | 'notfound' | 'error'>(null)
 const toc = ref(false)
 const page = ref(0)
 
@@ -106,56 +116,61 @@ const currentPageNumber = computed(() => Math.floor(page.value / recipesPerPage.
 const book = ref({} as RecipeBook)
 const recipes = ref([] as RecipeOverview[])
 
+// bookId is a String route-param prop; apiRecipeBookRetrieve's generated type wants a number but the Raw method just interpolates it
+// into the URL path, so passing the string as-is is the existing, tested wire behavior - cast, don't coerce.
+const bookRead = useApiRequest(() => api().apiRecipeBookRetrieve({id: props.bookId as unknown as number}), {keep: 'clear'})
+const entryRead = useApiRequest(signal => loadRecipes(signal))
+
+/** a book that is not there, or could not be read: the page says it, and stays */
+const loadError = computed(() => bookRead.state !== 'error' ? null : apiErrorInfo(bookRead.error).status === 404 ? 'notfound' : 'error')
+
+watch(() => bookRead.data, answer => {
+    if (!answer) return
+    book.value = answer
+    entryRead.run()
+})
+
 onMounted(() => {
-    loadBook()
+    bookRead.run()
 })
 
 /**
- * load the given book and then its recipes
+ * the entries of the book and then the recipes matched by its saved filter; each page is shown as soon as it arrives, and what an earlier
+ * read that failed had already shown stays until it is read again
  */
-function loadBook() {
-    loadError.value = null
+async function loadRecipes(signal: AbortSignal) {
+    const before = recipes.value
+    let read: RecipeOverview[] = []
 
-    // bookId is a String route-param prop; apiRecipeBookRetrieve's generated type wants a
-    // number but the Raw method just interpolates it into the URL path, so passing the string
-    // as-is is the existing, tested wire behavior - cast, don't coerce.
-    api().apiRecipeBookRetrieve({id: props.bookId as unknown as number}).then(r => {
-        book.value = r
+    function show(more: RecipeOverview[]) {
+        const ids = new Set(read.map(rec => rec.id))
+        read = read.concat(more.filter(rec => !ids.has(rec.id)))
+        const shown = new Set(read.map(rec => rec.id))
+        recipes.value = read.concat(before.filter(rec => !shown.has(rec.id)))
+    }
 
-        loadRecipes().catch(err => {
-            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-        })
-    }).catch(err => {
-        if (err?.response?.status == 404) {
-            // no toast: the page says it, and stays
-            loadError.value = 'notfound'
-        } else {
-            loadError.value = 'error'
-            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-        }
-    })
-}
-
-/**
- * the entries of the book and then the recipes matched by its saved filter; each page is shown as soon as it arrives
- */
-async function loadRecipes() {
     await fetchAllPages(async page => {
         const r = await api().apiRecipeBookEntryList({book: props.bookId as unknown as number, page, pageSize: 50})
-        recipes.value.push(...r.results.map(entry => entry.recipeContent))
+        if (signal.aborted) return r
+        show(r.results.map(entry => entry.recipeContent))
         manualItems.value = r.count
         return r
     })
 
     const filter = book.value.filter
-    if (!filter) return
-    await fetchAllPages(async page => {
-        const r = await api().apiRecipeList({filter: filter.id!, page, pageSize: 50})
-        const existingIds = new Set(recipes.value.map(rec => rec.id))
-        recipes.value = recipes.value.concat(r.results.filter(rec => !existingIds.has(rec.id)))
-        filterItems.value = recipes.value.length - manualItems.value
-        return r
-    })
+    if (filter && !signal.aborted) {
+        await fetchAllPages(async page => {
+            const r = await api().apiRecipeList({filter: filter.id!, page, pageSize: 50})
+            if (signal.aborted) return r
+            show(r.results)
+            filterItems.value = recipes.value.length - manualItems.value
+            return r
+        })
+    }
+    // what is not there any more goes
+    recipes.value = read
+    filterItems.value = read.length - manualItems.value
+    return read
 }
 
 </script>

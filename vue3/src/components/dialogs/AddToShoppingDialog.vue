@@ -4,7 +4,7 @@
                                   :on-before-commit="props.onBeforeCommit" v-model:servings="servings" v-model:dirty="dirty"
                                   @created="dialog = false; emit('created')"></recipe-shopping-preview>
         <template #actions>
-            <v-btn color="success" variant="tonal" prepend-icon="$shopping" data-test="add-to-shopping" :loading="preview?.loading" @click="preview?.createShoppingListRecipe()">
+            <v-btn color="success" variant="tonal" prepend-icon="$shopping" data-test="add-to-shopping" :loading="preview?.loading" :disabled="preview?.failed" @click="preview?.createShoppingListRecipe()">
                 {{ $t('Add_to_Shopping') }}
             </v-btn>
         </template>

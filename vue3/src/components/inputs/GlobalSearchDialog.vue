@@ -63,6 +63,7 @@ import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {SearchResult} from "@/types/SearchTypes";
 import {Recipe, RecipeFlat, RecipeOverview} from "@/openapi";
 import {api} from "@/api/client";
+import {apiErrorInfo} from "@/utils/apiError";
 import {useRouter} from "vue-router";
 import {useDisplay} from "vuetify";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
@@ -202,7 +203,7 @@ watch(debouncedSearchQuery, (val) => {
         api().apiRecipeList({query: val, makenowBadge: false}, {signal: requestSignal}).then(r => {
             asyncSearchResults.value = r.results
         }).catch(err => {
-            if (err.name !== 'AbortError' && err.cause.name !== 'AbortError') {
+            if (!apiErrorInfo(err).aborted) {
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
             }
         }).finally(() => {

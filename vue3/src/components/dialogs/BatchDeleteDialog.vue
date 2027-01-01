@@ -8,6 +8,8 @@
                   :loading="loading">
         {{ $t('BatchDeleteWarning') }}
 
+        <request-state :request="summaryRead" bar-only></request-state>
+
         <v-list>
             <v-list-item v-for="item in itemsToDelete" :key="item.id">
                 <template #prepend>
@@ -34,7 +36,7 @@
         </v-list>
 
         <template #actions>
-            <v-btn color="error" @click="deleteAll()" :loading="loading || checking" :disabled="checking || !chosen.length">{{ !excluded.length && !blockedCount ? $t('Delete_All') : $t('Delete') }} ({{ chosen.length }})</v-btn>
+            <v-btn color="error" @click="deleteAll()" :loading="loading || checking" :disabled="unchecked || !chosen.length">{{ !excluded.length && !blockedCount ? $t('Delete_All') : $t('Delete') }} ({{ chosen.length }})</v-btn>
         </template>
     </dialog-shell>
 
@@ -52,7 +54,9 @@ import DialogShell from "@/components/dialogs/DialogShell.vue";
 import {useI18n} from "vue-i18n";
 import SidePanel from "@/components/common/SidePanel.vue";
 import DeleteAffectedList from "@/components/display/DeleteAffectedList.vue";
-import {deleteSummaries} from "@/utils/delete_summary";
+import {fetchDeleteSummaries} from "@/utils/delete_summary";
+import RequestState from "@/components/common/RequestState.vue";
+import {useApiRequest} from "@/composables/useApiRequest";
 import {DeleteSummary} from "@/openapi";
 
 const emit = defineEmits(['change'])
@@ -72,9 +76,14 @@ const genericModel = getGenericModelFromString(props.model, t) || getGenericMode
 const {items: itemsToDelete, failedItems, updatedItems, excluded, chosen, loading, setIncluded, reset, runEach}
     = useBatchSelection<EditorSupportedTypes>(item => !isBlocked(item))
 
+const summaryRead = useApiRequest((_signal, ids: number[]) => fetchDeleteSummaries(genericModel.model.name, ids),
+    // the bar in the dialog says it, with Retry
+    {keep: 'clear', onError: false})
 /** what each item would touch, by id; only the models with a delete check have it */
-const summaries = ref(new Map<number, DeleteSummary>())
-const checking = ref(false)
+const summaries = computed(() => new Map<number, DeleteSummary>((summaryRead.data ?? []).map(row => [row.id!, row])))
+const checking = computed(() => summaryRead.state === 'loading')
+/** nothing can be deleted until it is known which items are blocked */
+const unchecked = computed(() => checking.value || summaryRead.state === 'error')
 const affected = ref<EditorSupportedTypes | null>(null)
 
 const isBlocked = (item: EditorSupportedTypes) => (summaries.value.get(item.id!)?.protecting ?? 0) > 0
@@ -88,14 +97,9 @@ function countsOf(item: EditorSupportedTypes): string[] {
         .map(([key, count]) => t(key, {count}))
 }
 
-/** nothing can be deleted until it is known which items are blocked */
 function loadSummaries() {
-    summaries.value = new Map()
     if (!genericModel.model.isAdvancedDelete) return
-    checking.value = true
-    deleteSummaries(genericModel.model.name, itemsToDelete.value.map(item => item.id!))
-        .then(rows => summaries.value = new Map(rows.map(row => [row.id!, row])))
-        .finally(() => checking.value = false)
+    summaryRead.run(itemsToDelete.value.map(item => item.id!))
 }
 
 watch(dialog, (newValue, oldValue) => {
