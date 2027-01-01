@@ -13,14 +13,14 @@ USES = re.compile(r'^\s*(?:-\s+)?uses:\s*(\S+?)@(\S+)', re.MULTILINE)
 SHA = re.compile(r'^[0-9a-f]{40}$')
 
 FIRST_PARTY = 'an action from GitHub itself'
-NO_SECRET = 'receives no secret: it only prepares the runner or reads public data'
+NO_SECRET = 'takes no secret of its own: it prepares the runner or reads public data'
 ALLOWED_UNPINNED = {
     'actions/': FIRST_PARTY,
     'github/codeql-action/': FIRST_PARTY,
     'docker/setup-qemu-action': NO_SECRET,
     'docker/setup-buildx-action': NO_SECRET,
     'docker/metadata-action': NO_SECRET,
-    'docker/build-push-action': NO_SECRET + ' (the registry login is a separate, pinned step)',
+    'docker/build-push-action': 'runs after the pinned registry login and pushes with the login that step left on the runner; accepted as a risk, a moved tag would run with it',
 }
 
 
