@@ -15,7 +15,9 @@ import FoodAmount from '@/components/display/FoodAmount.vue'
 /** what the component puts into the element around it (a table cell, say), without Vue's placeholder comments */
 function written(amount: number, factor = 1) {
     const wrapper = mount({components: {FoodAmount}, template: `<div><food-amount :amount="${amount}" :factor="${factor}"></food-amount></div>`})
-    return wrapper.element.innerHTML.replace(/<!--.*?-->/g, '')
+    const copy = wrapper.element.cloneNode(true) as HTMLElement
+    Array.from(copy.childNodes).filter(node => node.nodeType === Node.COMMENT_NODE).forEach(node => node.remove())
+    return copy.innerHTML
 }
 
 describe('FoodAmount', () => {
