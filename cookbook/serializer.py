@@ -1906,6 +1906,14 @@ class RecipeBookSerializer(SharedWithSpaceMembersMixin, SpacedModelSerializer, W
     filter = CustomFilterSerializer(allow_null=True, required=False)
     image = UserFileViewSerializer(required=False, allow_null=True)
 
+    def validate_filter(self, value):
+        # the nested serializer finds a saved filter by its id and rewrites it: a book may only take and change the filters of its own user
+        sent = self.initial_data.get('filter') if isinstance(self.initial_data, dict) else None
+        sent_id = sent.get('id') if isinstance(sent, dict) else None
+        if sent_id and not CustomFilter.objects.filter(pk=sent_id, space=self.context['request'].space, created_by=self.context['request'].user).exists():
+            raise ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=sent_id))
+        return value
+
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
         return super().create(validated_data)
