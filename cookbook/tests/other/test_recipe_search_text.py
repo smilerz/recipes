@@ -385,3 +385,16 @@ class TestEmptyQuery:
         req = make_search_request(u1_s1)
         results = do_search(req, space_1)
         assert results.count() == 13
+
+
+def test_a_text_search_finds_nothing_when_no_search_field_is_configured(space_1, recipe_1_s1):
+    from types import SimpleNamespace
+
+    from django_scopes import scopes_disabled
+
+    from cookbook.models import Recipe, SearchFields
+    config = SimpleNamespace(string='zzz', icontains_fields=[], istartswith_fields=[], unaccent_fields=[], use_postgres=False)
+    with scopes_disabled():
+        SearchFields.objects.all().delete()
+        assert Recipe.objects.filter(space=space_1).exists()
+        assert not Recipe.objects.filter(space=space_1).by_text(config).exists()

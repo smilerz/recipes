@@ -26,10 +26,6 @@ ALLOWLIST = {
         1,
         'only called by add_to_relation and set_relation, which filter both id lists to the current space first',
         ['test_add_to_relation_skips_related_ids_from_another_space', 'test_add_to_relation_skips_base_ids_from_another_space', 'test_set_relation_skips_related_ids_from_another_space']),
-    'cookbook/views/api.py::FoodViewSet.batch_update::update_fk_id': (
-        1,
-        'category is checked against the request space (null clears it)',
-        ['test_batch_update_rejects_category_from_another_space']),
     'cookbook/views/api.py::UserSpaceViewSet.batch_update::update_fk_id': (
         1,
         'household is checked against the request space (null clears it)',

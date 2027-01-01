@@ -722,6 +722,14 @@ class ShoppingListSerializer(SpacedModelSerializer, WritableNestedModelSerialize
         obj, created = ShoppingList.objects.get_or_create(name__iexact=validated_data['name'], space=space, defaults=validated_data)
         return obj
 
+    def validate_name(self, value):
+        # a rename to a name the space already has would make two lists of one name (a create with a taken name returns that list instead)
+        if self.instance is not None:
+            taken = ShoppingList.objects.filter(name__iexact=value.strip(), space=self.context['request'].space).exclude(pk=self.instance.pk)
+            if taken.exists():
+                raise serializers.ValidationError(f'{value} already exists')
+        return value
+
     class Meta:
         model = ShoppingList
         fields = ('id', 'name', 'description', 'color',)

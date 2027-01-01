@@ -1448,3 +1448,14 @@ def test_auto_plan_end_a_few_hours_before_the_start_is_a_400(u1_s1, meal_type, r
     )
 
     assert r.status_code == 400
+
+
+def test_a_plan_outside_the_default_window_can_be_read_changed_and_deleted_by_its_id(u1_s1, space_1, recipe_1_s1, meal_type):
+    when = timezone.now() - timedelta(days=200)
+    with scopes_disabled():
+        plan = MealPlan.objects.create(recipe=recipe_1_s1, space=space_1, meal_type=meal_type, from_date=when, to_date=when,
+                                       created_by=auth.get_user(u1_s1), servings=1)
+
+    assert u1_s1.get(reverse(DETAIL_URL, args=[plan.id])).status_code == 200
+    assert u1_s1.patch(reverse(DETAIL_URL, args=[plan.id]), {'title': 'late'}, content_type='application/json').status_code == 200
+    assert u1_s1.delete(reverse(DETAIL_URL, args=[plan.id])).status_code == 204

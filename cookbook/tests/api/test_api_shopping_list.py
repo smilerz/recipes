@@ -2,6 +2,7 @@ import json
 
 import pytest
 from django.urls import reverse
+from django_scopes import scopes_disabled
 
 from cookbook.models import ShoppingList
 
@@ -65,3 +66,13 @@ def test_create_without_a_name_makes_a_list_with_an_empty_name(u1_s1, space_1):
 
     assert r.status_code == 201
     assert json.loads(r.content)['name'] == ''
+
+
+def test_a_shopping_list_cannot_be_renamed_to_the_name_of_another_in_any_case(u1_s1, space_1):
+    with scopes_disabled():
+        ShoppingList.objects.create(name='Weekly', space=space_1)
+        other = ShoppingList.objects.create(name='Party', space=space_1)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[other.id]), {'name': 'weekly'}, content_type='application/json')
+
+    assert r.status_code == 400

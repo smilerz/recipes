@@ -1783,8 +1783,8 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
         if recipe is None:
             return Response({'error': 'recipe is required and must exist in the current space'}, status=status.HTTP_400_BAD_REQUEST)
 
-        name = request.data.get('name') or recipe.name
-        existing = Food.objects.filter(name=name, space=request.space).first()
+        name = (request.data.get('name') or recipe.name).strip()
+        existing = Food.objects.filter(name__iexact=name, space=request.space).first()
         if existing is not None and existing.recipe_id is not None and existing.recipe_id != recipe.id:
             return Response(
                 {'error': 'a food with this name is already linked to a different recipe; choose a different name'},
@@ -1975,6 +1975,14 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
                 return Response(response, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+    @staticmethod
+    def _save_each(foods, **fields):
+        """one save per food, so the save signal hands the change on to the children that inherit it (queryset.update() sends none)"""
+        for food in foods:
+            for name, value in fields.items():
+                setattr(food, name, value)
+            food.save()
+
     @decorators.action(detail=False, methods=['PUT'], serializer_class=FoodBatchUpdateSerializer)
     @transaction.atomic
     def batch_update(self, request):
@@ -2002,14 +2010,15 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
                 if parent_food is None:
                     return invalid_id_response('parent_set', parent_set)
 
+            changes = {}
             if 'category' in serializer.validated_data:
                 category = serializer.validated_data['category']
                 if category is not None and not SupermarketCategory.objects.filter(id=category, space=request.space).exists():
                     return invalid_id_response('category', category)
-                foods.update(supermarket_category_id=category)
+                changes['supermarket_category_id'] = category
 
             if 'ignore_shopping' in serializer.validated_data and serializer.validated_data['ignore_shopping'] is not None:
-                foods.update(ignore_shopping=serializer.validated_data['ignore_shopping'])
+                changes['ignore_shopping'] = serializer.validated_data['ignore_shopping']
 
             if on_hand is not None:
                 shared_users = User.objects.filter(id__in=get_household_user_ids(request.user_space))
@@ -2021,10 +2030,13 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
                                         household=household, shared_users=shared_users, location=location)
 
             if 'substitute_children' in serializer.validated_data and serializer.validated_data['substitute_children'] is not None:
-                foods.update(substitute_children=serializer.validated_data['substitute_children'])
+                changes['substitute_children'] = serializer.validated_data['substitute_children']
 
             if 'substitute_siblings' in serializer.validated_data and serializer.validated_data['substitute_siblings'] is not None:
-                foods.update(substitute_siblings=serializer.validated_data['substitute_siblings'])
+                changes['substitute_siblings'] = serializer.validated_data['substitute_siblings']
+
+            if changes:
+                self._save_each(foods, **changes)  # one save per food whatever the number of fields
 
             # ---------- relations -------------
             vd = serializer.validated_data
@@ -2206,13 +2218,14 @@ class MealPlanViewSet(DeleteSummaryMixin, viewsets.ModelViewSet):
                                         Q(created_by_id__in=get_household_user_ids(self.request.user_space))).filter(
             space=self.request.space).distinct().all()
 
-        from_date = self._date_param('from_date', timezone.now() - datetime.timedelta(days=90))
-        if from_date is not None:
-            queryset = queryset.filter(to_date__date__gte=from_date)
+        if not self.detail:  # one plan by its id is found whatever its date, the window is for lists
+            from_date = self._date_param('from_date', timezone.now() - datetime.timedelta(days=90))
+            if from_date is not None:
+                queryset = queryset.filter(to_date__date__gte=from_date)
 
-        to_date = self._date_param('to_date', timezone.now() + datetime.timedelta(days=360))
-        if to_date is not None:
-            queryset = queryset.filter(from_date__date__lte=to_date)
+            to_date = self._date_param('to_date', timezone.now() + datetime.timedelta(days=360))
+            if to_date is not None:
+                queryset = queryset.filter(from_date__date__lte=to_date)
 
         meal_type = self.request.query_params.getlist('meal_type', [])
         if meal_type:
@@ -3204,12 +3217,14 @@ class ShoppingListEntryViewSet(OrderingMixin, viewsets.ModelViewSet):
                 except ValueError:
                     self.queryset = self.queryset.none()
 
-        try:
-            if updated_after:
-                updated_after = parse_datetime(updated_after)
-                self.queryset = self.queryset.filter(updated_at__gte=updated_after)
-        except Exception:
-            traceback.print_exc()
+        if updated_after:
+            try:
+                parsed_after = parse_datetime(updated_after)
+            except ValueError:
+                parsed_after = None
+            if parsed_after is None:
+                raise DRFValidationError({'updated_after': [f'{updated_after} is not a timestamp']})
+            self.queryset = self.queryset.filter(updated_at__gte=parsed_after)
 
         if self.detail:
             return self.queryset

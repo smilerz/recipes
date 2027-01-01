@@ -310,6 +310,8 @@ class RecipeQuerySet(models.QuerySet):
             for f in SearchFields.objects.all().values_list('field', flat=True):
                 lookup = f'{f}__unaccent__iexact' if f in config.unaccent_fields else f'{f}__iexact'
                 query_filter |= Q(**{lookup: config.string})
+            if not query_filter:
+                return self.none()  # an empty Q matches every recipe
             return self.filter(query_filter)
 
         query_filter = Q()
