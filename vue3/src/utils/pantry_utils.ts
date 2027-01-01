@@ -27,8 +27,8 @@ export type PantryGroup = 'expired' | 'expiring' | 'instock'
 /**
  * Classify an inventory lot's expiry relative to `now` (day-granular):
  * - `none`    — no expiry date
- * - `expired` — expired before today (red)
- * - `soon`    — expires today, the last day it is good, or within EXPIRING_SOON_DAYS (amber)
+ * - `expired` — expires today or in the past (red)
+ * - `soon`    — expires within EXPIRING_SOON_DAYS (amber)
  * - `ok`      — expires later (neutral)
  */
 export function expiryStatus(expires: Date | null | undefined, now: Date = new Date()): ExpiryStatus {
@@ -39,7 +39,7 @@ export function expiryStatus(expires: Date | null | undefined, now: Date = new D
     const e = DateTime.fromJSDate(expires, {zone: 'utc'})
     const expiryDay = DateTime.local(e.year, e.month, e.day)
     const days = expiryDay.diff(DateTime.fromJSDate(now).startOf('day'), 'days').days
-    if (days < 0) return 'expired'
+    if (days <= 0) return 'expired'
     if (days <= EXPIRING_SOON_DAYS) return 'soon'
     return 'ok'
 }
@@ -437,7 +437,7 @@ export interface JarStateResult {
 
 /**
  * Resolve the read-only pantry jar state (FR-E2) from a food's in-inventory flag and earliest lot
- * expiry: absent (not on hand) / expired (before today) / expiring (today or within the window) / in-stock.
+ * expiry: absent (not on hand) / expired (today or past) / expiring (within the window) / in-stock.
  * One shared resolver for the shopping, recipe, and food surfaces (FR-E5).
  */
 export function pantryJarState(inInventory: boolean, earliestExpiry: Date | null | undefined, now: Date = new Date()): JarStateResult {
