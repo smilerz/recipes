@@ -252,7 +252,12 @@ const props = defineProps(modelEditorProps<Food>())
 const emit = defineEmits(modelEditorEmits)
 const {initialize, saveObject, loading, editingObj, editorBase, isUpdate, editingObjChanged, modelClass} = useModelEditorFunctions<Food>('Food', emit)
 // saving a food also saves its unit conversions
-const foodBase = computed(() => ({...editorBase.value, onSave: () => { saveObject(); saveObjectConversions() }}))
+const foodBase = computed(() => ({...editorBase.value, onSave: () => {
+    // a save under way already writes both: a second press from the keyboard reaches here
+    if (loading.value) return
+    saveObject()
+    saveObjectConversions()
+}}))
 
 // object specific data (for selects/display)
 
