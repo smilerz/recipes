@@ -1,7 +1,7 @@
 """A view that writes must not do it for a plain GET: a link preview, a prefetch or a crawler follows links and would make the change.
 
 Detected: a function view (first argument `request`) that calls a write (save, create, update, delete, ...) and neither checks
-`request.method` nor is limited by a decorator (require_POST, require_http_methods, api_view, action), and a class based view's
+`request.method` nor is limited by a decorator (require_POST, require_http_methods, action, or api_view with a method other than GET, HEAD, OPTIONS), and a class based view's
 `get` method that calls a write. API viewsets are not covered here: their writes live in create/update/destroy or in actions
 with an explicit method. Every view found is listed by function with the reason; a new one fails.
 """
@@ -29,12 +29,29 @@ def checks_the_method(function):
     return any(isinstance(n, ast.Attribute) and n.attr == 'method' for n in ast.walk(function))
 
 
+SAFE_METHODS = {'GET', 'HEAD', 'OPTIONS'}
+
+
+def api_view_allows_a_write(decorator):
+    """@api_view without a list, or a list of only GET/HEAD/OPTIONS, limits nothing: the view still answers plain GETs"""
+    if not isinstance(decorator, ast.Call) or not decorator.args:
+        return False
+    methods = decorator.args[0]
+    if not isinstance(methods, (ast.List, ast.Tuple)):
+        return True
+    return any(isinstance(m, ast.Constant) and str(m.value).upper() not in SAFE_METHODS for m in methods.elts)
+
+
 def decorated_with_a_method_limit(function):
-    names = set()
     for decorator in function.decorator_list:
         target = decorator.func if isinstance(decorator, ast.Call) else decorator
-        names.add(target.attr if isinstance(target, ast.Attribute) else getattr(target, 'id', ''))
-    return bool(names & METHOD_DECORATORS)
+        name = target.attr if isinstance(target, ast.Attribute) else getattr(target, 'id', '')
+        if name == 'api_view':
+            if api_view_allows_a_write(decorator):
+                return True
+        elif name in METHOD_DECORATORS:
+            return True
+    return False
 
 
 def writes_on_get(node):
@@ -50,6 +67,10 @@ def writes_on_get(node):
 ALLOWLIST = {
     'cookbook/templatetags/custom_tags.py::bookmarklet::' + KIND: Allowed(
         1, 'a template tag, not a view: it creates the user\'s API token the first time a page shows the bookmarklet, so rendering that page on GET writes'),
+    'cookbook/views/api.py::get_external_file_link::' + KIND: Allowed(
+        1, 'an API view the recipe page calls with GET; the first call stores the storage provider\'s share link on the recipe, later calls only read it (the same result when repeated)'),
+    'cookbook/views/api.py::share_link::' + KIND: Allowed(
+        1, 'an API view the share dialog calls with GET; every call creates a new share link for the recipe, so a prefetch makes one (audit row: moving it to POST changes the API and the web client)'),
     'cookbook/views/import_export.py::export_file::' + KIND: Allowed(
         1, 'when the exported file is gone from the cache it marks the export log as expired (a flag, the same result when repeated)'),
     'cookbook/views/telegram.py::hook::' + KIND: Allowed(
