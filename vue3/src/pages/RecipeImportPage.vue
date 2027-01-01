@@ -690,16 +690,15 @@ onMounted(() => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
 
-    // handle manifest share intend passing url to import page
-    if (params.url && typeof params.url === "string") {
-        importUrl.value = params.url
-        loadRecipeFromUrl({url: importUrl.value})
-    }
+    // handle manifest share intend passing url to import page; shared text comes first when there is both
     if (params.text && typeof params.text === "string") {
         // shared text is often a sentence with the address in it
         // without the punctuation the sentence puts after it; text with no address is tried as it is, which says what is wrong with it
         const url = addressIn(params.text)
         importUrl.value = url ?? params.text
+        loadRecipeFromUrl({url: importUrl.value})
+    } else if (params.url && typeof params.url === "string") {
+        importUrl.value = params.url
         loadRecipeFromUrl({url: importUrl.value})
     }
 
@@ -719,10 +718,15 @@ function addressIn(text: string): string | undefined {
     return url
 }
 
+// a URL, source or AI request is on its way: Enter pressed again must not send a second one
+let readingSource = false
+
 /**
  * call server to load recipe from a given URl
  */
 function loadRecipeFromUrl(recipeFromSourceRequest: RecipeFromSource) {
+    if (readingSource) return
+    readingSource = true
     let api = new ApiApi()
     loading.value = true
     importResponse.value = {} as RecipeFromSourceResponse
@@ -745,14 +749,19 @@ function loadRecipeFromUrl(recipeFromSourceRequest: RecipeFromSource) {
             }
         }
     }).catch(err => {
-        err.response.json().then((r: any) => {
+        // no answer at all, or one that is not JSON: there is no reason to show but the error itself
+        const body: Promise<any> = err?.response ? err.response.json() : Promise.reject(err)
+        return body.then((r: any) => {
             if (r.error) {
                 importResponse.value = r
             } else {
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, r)
             }
+        }, () => {
+            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
         })
     }).finally(() => {
+        readingSource = false
         loading.value = false
     })
 }
@@ -761,6 +770,7 @@ function loadRecipeFromUrl(recipeFromSourceRequest: RecipeFromSource) {
  * upload file to conversion endpoint
  */
 function loadRecipeFromAiImport() {
+    if (readingSource) return
     let request = null
 
     if (selectedAiProvider.value == undefined) {
@@ -777,8 +787,10 @@ function loadRecipeFromAiImport() {
     }
 
     if (request != null) {
+        readingSource = true
         loading.value = true
         request.then(r => {
+            readingSource = false
             loading.value = false
             importResponse.value = r
 
@@ -790,6 +802,7 @@ function loadRecipeFromAiImport() {
                 }
             }
         }).catch(err => {
+            readingSource = false
             loading.value = false
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
         })

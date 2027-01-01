@@ -143,6 +143,8 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
 
         }).catch((err) => {
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+            loading.value = false
+            currently_updating.value = [new Date(0), new Date(0)]
         })
     }
 
@@ -367,7 +369,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
         })
     }
 
-    return {plans, invalidateCache, currently_updating, planList, loading, prepGaps, prepGapSubs, missingFoods, missingFoodIds, refreshPrepGaps, relatedOf, plannedFor, invalidateRecipePlans, upsertRecipePlans, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
+    return {plans, invalidateCache, currently_updating, planList, loading, prepGaps, prepGapSubs, missingFoods, missingFoodIds, refreshPrepGaps, relatedOf, plannedFor, invalidateRecipePlans, upsertRecipePlans, removeRecipePlan, refreshFromAPI, loadRange, createObject, updateObject, deleteObject, refreshLastUpdatedPeriod, createOrUpdate}
 })
 
 // enable hot reload for store

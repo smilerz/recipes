@@ -33,6 +33,7 @@ export function useBatchSelection<T extends {id?: number}>(isSelectable: (item: 
     async function runEach(action: (item: T) => Promise<unknown>, afterSuccess?: (item: T) => Promise<unknown>) {
         loading.value = true
         for (const item of [...chosen.value]) {
+            failedItems.value = failedItems.value.filter(failed => failed !== item)  // tried again: the old mark goes
             try {
                 await action(item)
             } catch {

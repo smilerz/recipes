@@ -58,6 +58,7 @@
                         <model-select
                             :model="MODEL_FOR_MODE[section.mode]"
                             v-model="section._filterObj"
+                            @update:model-value="(picked: any) => section.filter_id = picked?.id"
                             density="compact"
                             hide-details
                             search-on-load
@@ -343,12 +344,14 @@ const changed = computed(() => savedSnapshot.value !== '' && currentSnapshot() !
 async function save() {
     try {
         const serialized = serializeSections()
+        // what is being sent: a change made while it is on its way is not saved by it
+        const sent = currentSnapshot()
 
         // Save sections and default page
         userPrefs.userSettings.startPageSections = serialized
         userPrefs.userSettings.defaultPage = defaultPage.value as DefaultPageEnum
-        await userPrefs.updateUserSettings()
-        savedSnapshot.value = currentSnapshot()
+        if (await userPrefs.updateUserSettings() === false) return
+        savedSnapshot.value = sent
     } catch (err: any) {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
     }
@@ -379,7 +382,9 @@ async function resolveFilterObjects() {
             const genericModel = getGenericModelFromString(MODEL_FOR_MODE[section.mode], t)
             if (genericModel) {
                 try {
-                    section._filterObj = await genericModel.retrieve(section.filter_id!) as LocalSection['_filterObj']
+                    const asked = section.filter_id!
+                    const found = await genericModel.retrieve(asked) as LocalSection['_filterObj']
+                    if (section.filter_id === asked) section._filterObj = found  // not cleared or replaced meanwhile
                 } catch { /* item may have been deleted */ }
             }
         })

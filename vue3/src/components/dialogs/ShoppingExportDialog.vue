@@ -118,6 +118,13 @@ function formatHeader() {
     return ''
 }
 
+/** a field that would break the row apart (it holds the delimiter, a quote or a line break) is quoted, its quotes doubled */
+function csvField(value: string) {
+    const delimiter = csvDelim.value
+    if (!/["\r\n]/.test(value) && !(delimiter && value.includes(delimiter))) return value
+    return `"${value.replace(/"/g, '""')}"`
+}
+
 /**
  * format category lines depending on the mode
  * @param categoryName name of the category
@@ -128,7 +135,7 @@ function formatCategory(categoryName: string) {
     } else if (mode.value == 'md_table') {
         return `|${categoryName}|`
     } else if (mode.value == 'csv') {
-        return `${categoryName}${csvDelim.value}${csvDelim.value}`
+        return `${csvField(categoryName)}${csvDelim.value}${csvDelim.value}`
     }
     return ''
 }
@@ -143,7 +150,7 @@ function formatEntry(entry: ShoppingListEntry) {
     } else if (mode.value == 'md_table') {
         return `|${entry.amount}|${(entry.unit) ? entry.unit.name : ''}|${entry.food?.name}|`
     } else if (mode.value == 'csv') {
-        return `${entry.amount}${csvDelim.value}${(entry.unit) ? entry.unit.name : ''}${csvDelim.value}${entry.food?.name}`
+        return [entry.amount, entry.unit?.name ?? '', entry.food?.name].map(field => csvField(String(field))).join(csvDelim.value)
     }
     return ''
 }
@@ -152,7 +159,8 @@ function formatEntry(entry: ShoppingListEntry) {
  * encode the exportText into a URI and trigger browser to download the export as a file
  */
 function downloadExport() {
-    let data = encodeURI("data:text/text;charset=utf-8," + exportText.value)
+    // encodeURIComponent: a # left as it is would end the file there
+    let data = "data:text/text;charset=utf-8," + encodeURIComponent(exportText.value)
     let link = document.createElement("a")
     link.setAttribute("href", data)
 

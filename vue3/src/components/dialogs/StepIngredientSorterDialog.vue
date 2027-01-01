@@ -45,6 +45,11 @@ watch(() => props.ingredientIndex, () => {
     editingIngredientIndex.value = props.ingredientIndex
 })
 
+// opened again on the same place, after a move had followed the ingredient elsewhere
+watch(dialog, open => {
+    if (open) editingIngredientIndex.value = props.ingredientIndex
+})
+
 const editingIngredientIndex = ref(0)
 
 /**

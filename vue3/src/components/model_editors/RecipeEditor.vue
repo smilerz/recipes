@@ -10,7 +10,7 @@
             </tab-strip>
         </template>
         <template #body>
-            <v-card-text v-if="!isSpaceAtRecipeLimit(useUserPreferenceStore().activeSpace)">
+            <v-card-text v-if="!atRecipeLimit">
                 <v-tabs-window v-model="tab">
                     <v-tabs-window-item value="recipe">
 
@@ -146,7 +146,7 @@
                 </v-tabs-window>
             </v-card-text>
         </template>
-        <v-card-text v-if="isSpaceAtRecipeLimit(useUserPreferenceStore().activeSpace)">
+        <v-card-text v-if="atRecipeLimit">
             <v-alert color="warning" icon="fa-solid fa-triangle-exclamation">
                 {{ $t('SpaceLimitReached') }}
                 <v-btn color="primary" variant="flat" :to="{name: 'SpaceSettings'}">{{ $t('SpaceSettings') }}</v-btn>
@@ -174,7 +174,7 @@
 
 <script setup lang="ts">
 
-import {onMounted, ref, watch} from "vue";
+import {computed, onMounted, ref, watch} from "vue";
 import {ApiApi, Food, Ingredient, Recipe, Step} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
@@ -208,6 +208,9 @@ const modelEditorFunctions = useModelEditorFunctions<Recipe>('Recipe', emit)
 const {setupState, loading, editingObj, editorBase, isUpdate} = modelEditorFunctions
 
 const model = defineModel<typeof modelEditorFunctions>()
+
+// the limit is on how many recipes a space holds: one that is already there can still be edited
+const atRecipeLimit = computed(() => !isUpdate() && isSpaceAtRecipeLimit(useUserPreferenceStore().activeSpace))
 model.value = modelEditorFunctions
 
 /**

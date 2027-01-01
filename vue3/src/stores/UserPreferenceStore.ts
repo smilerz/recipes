@@ -171,8 +171,9 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
 
     /**
      * persist changes to user settings to DB
+     * @return whether they were saved (a failure is reported here, the caller has no error to catch)
      */
-    function updateUserSettings(silent: boolean = false) {
+    function updateUserSettings(silent: boolean = false): Promise<boolean | void> {
         let api = new ApiApi()
 
         return api.apiUserPreferencePartialUpdate({user: userSettings.value.user.id!, patchedUserPreference: userSettings.value}).then(r => {
@@ -182,8 +183,10 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
             if (!silent) {
                 useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
             }
+            return true
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
+            return false
         })
     }
 

@@ -91,6 +91,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['cookLogSaved'])
+const messages = useMessageStore()
 
 const newCookLog = ref({} as CookLog);
 // v-rating's v-model wants number|string|undefined; CookLog.rating is number|null|undefined
@@ -127,6 +128,9 @@ function recLoadCookLog(recipeId: number, page: number = 1) {
                 loading.value = false
             }
         }
+    }).catch(err => {
+        loading.value = false
+        messages.addError(ErrorMessageType.FETCH_ERROR, err)
     })
 }
 
