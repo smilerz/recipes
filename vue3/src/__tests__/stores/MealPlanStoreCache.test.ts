@@ -252,6 +252,19 @@ describe('MealPlanStore keeps what it loaded', () => {
         expect(ids(store)).toEqual([1])
     })
 
+    it('forgets a failed load when the space changes', async () => {
+        signIn()
+        apiMock.apiMealPlanList.mockRejectedValue(new Error('boom'))
+        const store = useMealPlanStore()
+        await store.loadRange(DEC10, DEC12)
+        expect(store.failureIn(DEC10, DEC12)).toBeDefined()
+
+        storedRefs.get(ACTIVE_SPACE_KEY)!.value = {id: 4}
+        await nextTick()
+
+        expect(store.failureIn(DEC10, DEC12)).toBeUndefined()
+    })
+
     it('does not keep or use anything while it does not know who is signed in', async () => {
         apiMock.apiMealPlanList.mockResolvedValue({results: [plan(1)], next: null})
         const store = useMealPlanStore()

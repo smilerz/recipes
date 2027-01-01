@@ -2,7 +2,9 @@
     <v-row class="h-100">
         <v-col class="pb-0">
             <!-- the list is scrolled by the page: a card of fixed height that clips would stop its bar from staying in view -->
-            <v-card :class="showList ? 'overflow-visible' : 'h-100'" :loading="useMealPlanStore().loading">
+            <v-card :class="showList ? 'overflow-visible' : ['h-100', {'meal-plan-failed d-flex flex-column': calendarState.state === 'error'}]" :loading="useMealPlanStore().loading">
+                <!-- the day list says this for its own days -->
+                <request-state v-if="!showList && calendarState.state === 'error'" bar-only :request="calendarState"></request-state>
                 <!-- TODO add hint about CTRL key while drag/drop -->
                 <!-- TODO multi selection? date range selection ? -->
                 <meal-plan-agenda-list v-if="showList" @add="addPlanOnDate" @edit="editPlan">
@@ -74,7 +76,7 @@ import "vue-simple-calendar/dist/css/default.css"
 
 import MealPlanCalendarItem from "@/components/display/MealPlanCalendarItem.vue";
 import {IMealPlanCalendarItem, IMealPlanNormalizedCalendarItem} from "@/types/MealPlan";
-import {computed, onMounted, ref, watch} from "vue";
+import {computed, onMounted, ref, shallowRef, watch} from "vue";
 import {DateTime} from "luxon";
 import {useDisplay} from "vuetify";
 import {useMealPlanStore} from "@/stores/MealPlanStore";
@@ -86,6 +88,7 @@ import MealPlanAgendaList from "@/components/display/MealPlanAgendaList.vue";
 import MealPlanViewToggle from "@/components/display/MealPlanViewToggle.vue";
 import MealPlanSettingsDrawer from "@/components/display/MealPlanSettingsDrawer.vue";
 import MealPlanShoppingDialog from "@/components/dialogs/MealPlanShoppingDialog.vue";
+import RequestState from "@/components/common/RequestState.vue";
 import {useI18n} from "vue-i18n";
 
 const {lgAndUp, mobile} = useDisplay()
@@ -190,12 +193,27 @@ function refreshVisiblePeriod(startDateUnknown: boolean) {
     let days = useUserPreferenceStore().deviceSettings.mealplan_displayPeriodCount * daysInPeriod
 
     // load backwards to as on initial
-    if (startDateUnknown) {
-        useMealPlanStore().refreshFromAPI(DateTime.fromJSDate(calendarDate.value).minus({days: days}).toJSDate(), DateTime.fromJSDate(calendarDate.value).plus({days: days}).toJSDate())
-    } else {
-        useMealPlanStore().refreshFromAPI(calendarDate.value, DateTime.fromJSDate(calendarDate.value).plus({days: days}).toJSDate())
-    }
+    const from = startDateUnknown ? DateTime.fromJSDate(calendarDate.value).minus({days: days}).toJSDate() : calendarDate.value
+    const to = DateTime.fromJSDate(calendarDate.value).plus({days: days}).toJSDate()
+    calendarPeriod.value = [from, to]
+    useMealPlanStore().refreshFromAPI(from, to)
 }
+
+// the days the calendar last asked for
+const calendarPeriod = shallowRef<[Date, Date]>()
+
+const calendarState = computed(() => {
+    const period = calendarPeriod.value
+    const failure = period && useMealPlanStore().failureIn(...period)
+    return {
+        data: true,
+        state: failure ? 'error' as const : 'ready' as const,
+        error: failure?.error,
+        retry: async () => {
+            if (period) await useMealPlanStore().refreshFromAPI(period[0], period[1], true)
+        },
+    }
+})
 
 /**
  * handle drop event for calendar items on fields
@@ -254,6 +272,11 @@ function dropCalendarItemOnDate(undefinedItem: IMealPlanNormalizedCalendarItem, 
 .slide-fade-leave-to {
     transform: translateY(10px);
     opacity: 0;
+}
+
+/* with the failure bar above it the calendar takes the height that is left */
+.meal-plan-failed :deep(.cv-wrapper) {
+    min-height: 0;
 }
 
 .calender-row {
