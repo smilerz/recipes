@@ -18,6 +18,7 @@ import type {TandoorPlugin} from "@/types/Plugins.ts";
 import {canRouteToModel, ModelRouteOperation} from "@/types/Models.ts";
 import {setupChunkReloadRecovery} from "@/utils/chunk_reload_utils.ts";
 import {installSelectionClickGuard} from "@/utils/selection_click_guard.ts";
+import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 
 let routes: RouteRecordRaw[] = [
     {path: '/', component: () => import("@/pages/StartPage.vue"), name: 'StartPage'},
@@ -115,22 +116,20 @@ const DEFAULT_PAGE_ROUTES: Record<string, string> = {
     SHOPPING: 'ShoppingListPage',
 }
 
+const pinia = createPinia()
+
+// at the first navigation the settings are the copy the store cached on this device (none on a new one, where Django has already redirected)
 router.beforeEach((to) => {
     if (to.name !== 'StartPage') return
-    try {
-        const stored = localStorage.getItem('TANDOOR_USER_PREFERENCE')
-        if (!stored) return
-        const prefs = JSON.parse(stored)
-        const target = DEFAULT_PAGE_ROUTES[prefs.defaultPage]
-        if (target) return {name: target, replace: true}
-    } catch { /* ignore parse errors */ }
+    const target = DEFAULT_PAGE_ROUTES[useUserPreferenceStore(pinia).userSettings?.defaultPage ?? '']
+    if (target) return {name: target, replace: true}
 })
 
 let i18n = setupI18n()
 
 const app = createApp(App)
 
-app.use(createPinia())
+app.use(pinia)
 app.use(vuetify)
 app.use(createRulesPlugin({ /* options */}, vuetify.locale))
 app.use(router)

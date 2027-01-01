@@ -389,9 +389,13 @@ if (props.servings === undefined) {
     })
 }
 
+// keep the screen on while viewing a recipe, unless this device has that switched off
+watch(() => deviceSettings.recipe_keepScreenOn, on => {
+    if (on) request("screen")
+    else release()
+})
 onMounted(() => {
-    //keep screen on while viewing a recipe
-    request("screen")
+    if (deviceSettings.recipe_keepScreenOn) request("screen")
 })
 
 onBeforeUnmount(() => {

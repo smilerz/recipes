@@ -10,6 +10,10 @@ import en from '@/locales/en.json'
 vi.mock('vue-i18n', () => ({
     useI18n: () => ({t: (key: string) => key}),
 }))
+vi.mock('vue-router', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useRouter: () => ({push: vi.fn()}),
+}))
 
 const partialUpdate = vi.hoisted(() => vi.fn())
 const addError = vi.hoisted(() => vi.fn())
@@ -19,10 +23,13 @@ vi.mock('@/openapi', async (importOriginal) => ({
 }))
 vi.mock('@/stores/MessageStore', async (importOriginal) => ({
     ...(await importOriginal<any>()),
-    useMessageStore: () => ({addError}),
+    useMessageStore: () => ({addError, addPreparedMessage: vi.fn()}),
 }))
 
+import {computed, ref} from 'vue'
 import {AUTOMATION_FILTER_DEFS, AUTOMATION_ACTION_DEFS} from '@/composables/modellist/AutomationList'
+import {useModelListActions} from '@/composables/modellist/useModelListActions'
+import {getGenericModelFromString, type GenericModel} from '@/types/Models'
 
 describe('AutomationList behaviour', () => {
     const toggle = AUTOMATION_ACTION_DEFS.find(a => a.key === 'toggle-disabled')!
@@ -44,25 +51,45 @@ describe('AutomationList behaviour', () => {
         expect(AUTOMATION_FILTER_DEFS.filter(d => d.type === 'select').map(d => d.key)).toEqual([parameter])
     })
 
-    it('saves the flipped disabled state and then shows it', async () => {
-        partialUpdate.mockResolvedValue({})
+    /** runs the toggle as the list page does, noting what the row shows each time the page is told of it */
+    function runToggle(item: any) {
+        const model = getGenericModelFromString('Automation', (key: string) => key) as GenericModel
+        const shown: boolean[] = []
+        const {executeAction} = useModelListActions(
+            computed(() => model.model), ref(model) as any, ref('Automation'), undefined,
+            (row) => shown.push(row.disabled))
+        return {done: executeAction('toggle-disabled', item), shown}
+    }
+
+    it('shows the flipped disabled state at once and saves it', async () => {
         for (const disabled of [false, true]) {
+            let saved: (v: unknown) => void = () => {}
+            partialUpdate.mockReturnValue(new Promise(resolve => { saved = resolve }))
             const item = {id: 6, disabled} as any
-            await toggle.handler!(item, {})
-            expect(partialUpdate).toHaveBeenLastCalledWith({id: 6, patchedAutomation: {disabled: !disabled}})
+            const {done, shown} = runToggle(item)
             expect(item.disabled).toBe(!disabled)
+            expect(shown).toEqual([!disabled])
+            expect(partialUpdate).toHaveBeenLastCalledWith({id: 6, patchedAutomation: {disabled: !disabled}})
+
+            saved({})
+            await done
+
+            expect(item.disabled).toBe(!disabled)
+            expect(shown).toEqual([!disabled])
         }
         expect(addError).not.toHaveBeenCalled()
     })
 
-    it('keeps the state and says so when saving it fails', async () => {
+    it('puts the state back and says so when saving it fails', async () => {
         const failure = new Error('no')
         partialUpdate.mockRejectedValue(failure)
         const item = {id: 6, disabled: false} as any
 
-        await toggle.handler!(item, {})
+        const {done, shown} = runToggle(item)
+        await done
 
         expect(item.disabled).toBe(false)
+        expect(shown).toEqual([true, false])
         expect(addError.mock.calls).toEqual([['UPDATE_ERROR', failure]])
     })
 

@@ -197,7 +197,7 @@ const {
     formLoading, editTab, food, inventoryEntry, inventoryLocation, subLocation, code, amount, unit, expires,
     entryOriginalAmount, entryOriginalUnit, amountChanged, commonUnits,
     bookingConfirmEntry, selectedCopyOptions,
-    loadCommonUnits, addInventory, editInventory, inventoryEntrySelected, resetForm, copyConfirmEntry, loadEntry,
+    loadCommonUnits, addInventory, inventoryEntrySelected, resetForm, copyConfirmEntry, loadEntry,
 } = form
 
 // table
@@ -242,12 +242,6 @@ onMounted(() => {
  */
 function save() {
     form.save(bookingMode.value)
-}
-
-/** Thin wrapper kept only so existing tests can call `editEntry()` by name — the actual PATCH
- * logic lives in useInventoryEntryForm.ts's editInventory(). */
-function editEntry() {
-    editInventory()
 }
 
 /**

@@ -88,11 +88,11 @@ describe('InventoryBookingPage', () => {
         w.unmount()
     })
 
-    // #2: Remove/Move/Edit collapsed into a single editEntry() that PATCHes only whichever fields
+    // #2: Remove/Move/Edit collapsed into a single editInventory() that PATCHes only whichever fields
     // actually changed (amount/unit from the Amount tab, location/subLocation from the Location
     // tab) — same never-touch-expires pattern as the old moveInventory(), now also covering the
     // freeze/thaw recompute toast that moveInventory had but the old removeInventory() lacked.
-    it('editEntry sends a partial update that omits expires, not a full PUT', async () => {
+    it('editInventory sends a partial update that omits expires, not a full PUT', async () => {
         const w = mountPage()
         await flushPromises()
 
@@ -105,7 +105,7 @@ describe('InventoryBookingPage', () => {
         ;(w.vm as any).inventoryLocation = {id: 2, name: 'Pantry', isFreezer: false}
         apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue({...entry, inventoryLocation: {id: 2, name: 'Pantry', isFreezer: false}, expires: new Date('2026-08-13')})
 
-        ;(w.vm as any).editEntry()
+        ;(w.vm as any).form.editInventory()
         await flushPromises()
 
         expect(apiMock.apiInventoryEntryUpdate).not.toHaveBeenCalled()
@@ -118,7 +118,7 @@ describe('InventoryBookingPage', () => {
         w.unmount()
     })
 
-    it('editEntry patches both amount and location in one call when both changed', async () => {
+    it('editInventory patches both amount and location in one call when both changed', async () => {
         const w = mountPage()
         await flushPromises()
 
@@ -133,7 +133,7 @@ describe('InventoryBookingPage', () => {
         ;(w.vm as any).inventoryLocation = {id: 2, name: 'Freezer', isFreezer: true}
         apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue({...entry, amount: 5, inventoryLocation: {id: 2, name: 'Freezer', isFreezer: true}})
 
-        ;(w.vm as any).editEntry()
+        ;(w.vm as any).form.editInventory()
         await flushPromises()
 
         expect(apiMock.apiInventoryEntryPartialUpdate).toHaveBeenCalledTimes(1)
@@ -149,7 +149,7 @@ describe('InventoryBookingPage', () => {
     // Reconsidered post-UAT: leaving Location blank-on-select (the original #4 fix) was judged
     // counter-intuitive — a user editing a lot expects to see where it currently is. Pre-populating
     // with the newly selected entry's own location/subLocation also structurally prevents the
-    // original cross-entry corruption bug (the dirty-check in editEntry() compares by reference/
+    // original cross-entry corruption bug (the dirty-check in editInventory() compares by reference/
     // value against whatever is currently loaded, which is now always the CURRENT entry's own data,
     // never a leftover from a previously edited entry).
     it('inventoryEntrySelected pre-populates inventoryLocation/subLocation with the newly selected entry\'s own values, not a stale value from a previous entry', async () => {
@@ -184,7 +184,7 @@ describe('InventoryBookingPage', () => {
         ;(w.vm as any).amount = 5
         apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue({...entryB, amount: 5})
 
-        ;(w.vm as any).editEntry()
+        ;(w.vm as any).form.editInventory()
         await flushPromises()
 
         const [call] = apiMock.apiInventoryEntryPartialUpdate.mock.calls
@@ -222,7 +222,7 @@ describe('InventoryBookingPage', () => {
         w.unmount()
     })
 
-    it('editEntry sends nothing when nothing changed', async () => {
+    it('editInventory sends nothing when nothing changed', async () => {
         const w = mountPage()
         await flushPromises()
 
@@ -234,7 +234,7 @@ describe('InventoryBookingPage', () => {
         ;(w.vm as any).inventoryEntry = entry
         ;(w.vm as any).inventoryEntrySelected()
 
-        ;(w.vm as any).editEntry()
+        ;(w.vm as any).form.editInventory()
         await flushPromises()
 
         expect(apiMock.apiInventoryEntryPartialUpdate).not.toHaveBeenCalled()
@@ -253,7 +253,7 @@ describe('InventoryBookingPage', () => {
         ;(w.vm as any).inventoryEntrySelected()
         ;(w.vm as any).amount = 2
 
-        ;(w.vm as any).editEntry()
+        ;(w.vm as any).form.editInventory()
         await flushPromises()
 
         expect(addError).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, failure)

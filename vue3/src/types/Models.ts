@@ -209,6 +209,8 @@ export type Model = {
     statDefs?: StatDef[],
     listSettings?: ListSettings,
     sortDefs?: SortDef[],
+    /** the page a click on a row of the list opens; a list without it has rows that do nothing */
+    rowRoute?: (item: any) => {name: string, params: Record<string, any>},
 }
 export let SUPPORTED_MODELS = new Map<string, Model>()
 
@@ -849,6 +851,7 @@ export const TViewLog = {
     ],
     listSettings: VIEWLOG_LIST_SETTINGS,
     sortDefs: VIEWLOG_SORT_OPTIONS,
+    rowRoute: (item: any): {name: string, params: Record<string, any>} => ({name: 'RecipeViewPage', params: {id: item.recipe}}),
 } as Model
 registerModel(TViewLog)
 
