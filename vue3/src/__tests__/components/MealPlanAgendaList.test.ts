@@ -440,6 +440,15 @@ describe('MealPlanAgendaList', () => {
             expect(w.text()).toContain('Eat out')
         })
 
+        // the list opens scrolled to today, so anything above the days is off the screen
+        it('says so in the bar that stays in view', async () => {
+            apiMock.apiMealPlanList.mockRejectedValue(new Error('offline'))
+            const w = mountList({messages: true})
+            await flushPromises()
+
+            expect(retry(w.findComponent({name: 'ScrollChromeBar'}))).toBeDefined()
+        })
+
         it('says so when "Load more" fails', async () => {
             const w = mountList({messages: true})
             await flushPromises()
