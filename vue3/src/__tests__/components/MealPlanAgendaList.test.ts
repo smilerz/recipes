@@ -23,11 +23,12 @@ vi.mock('vue-router', () => ({
 
 import MealPlanAgendaList from '@/components/display/MealPlanAgendaList.vue'
 import {useMealPlanStore} from '@/stores/MealPlanStore'
+import {useMessageStore} from '@/stores/MessageStore'
 import {SWIPE_END_DELAY} from '@/composables/useScrollChrome'
 
 const at = (iso: string) => DateTime.fromISO(iso).toJSDate()
 
-function mountList({realImage = false, errorHandler}: {realImage?: boolean, errorHandler?: (err: unknown) => void} = {}) {
+function mountList({realImage = false, errorHandler, messages = false}: {realImage?: boolean, errorHandler?: (err: unknown) => void, messages?: boolean} = {}) {
     const pinia = createPinia()
     setActivePinia(pinia)
     const i18n = createI18n({
@@ -37,6 +38,8 @@ function mountList({realImage = false, errorHandler}: {realImage?: boolean, erro
             AgendaAddEntryFor: 'Add entry for {date}', PrepNotPlanned: 'Not planned: {names}', MissingFoods: 'Missing: {names}', AgendaEntryLabel: '{mealType}, {title}', OpenRecipe: 'Open recipe {name}',
         }},
     })
+    // the app has made the message store long before a load can fail; a test of a failure has to do the same, from within a setup
+    if (messages) mount({setup() { useMessageStore() }, template: '<div/>'}, {global: {plugins: [pinia, i18n]}})
     return mount(MealPlanAgendaList, {
         attachTo: document.body,
         global: {
@@ -415,6 +418,50 @@ describe('MealPlanAgendaList', () => {
             await entry.find('[data-test="agenda-entry-recipe"]').trigger('keydown.enter')
 
             expect(w.emitted('edit')).toBeUndefined()
+        })
+    })
+
+    describe('when the days cannot be loaded', () => {
+        const retry = (w: any) => w.findAll('button').find((b: any) => b.text() === 'Retry')
+
+        it('says so above the days, and Retry asks again for the days shown', async () => {
+            apiMock.apiMealPlanList.mockRejectedValueOnce(new Error('offline'))
+                .mockResolvedValue({results: [makeMealPlan({id: 1, title: 'Eat out', recipe: undefined, fromDate: at('2026-11-24T12:00'), toDate: at('2026-11-24T12:00')})], next: null})
+            const w = mountList({messages: true})
+            await flushPromises()
+            expect(retry(w)).toBeDefined()
+            expect(days(w)).toHaveLength(3)
+
+            await retry(w).trigger('click')
+            await flushPromises()
+
+            expect(apiMock.apiMealPlanList.mock.calls[1][0]).toMatchObject({fromDate: '2026-11-23', toDate: '2026-11-25'})
+            expect(retry(w)).toBeUndefined()
+            expect(w.text()).toContain('Eat out')
+        })
+
+        it('says so when "Load more" fails', async () => {
+            const w = mountList({messages: true})
+            await flushPromises()
+            expect(retry(w)).toBeUndefined()
+            apiMock.apiMealPlanList.mockRejectedValueOnce(new Error('offline'))
+
+            await w.get('[data-test="agenda-load-more"]').trigger('click')
+            await flushPromises()
+
+            expect(retry(w)).toBeDefined()
+        })
+
+        it('no longer says so once another day is shown', async () => {
+            apiMock.apiMealPlanList.mockRejectedValueOnce(new Error('offline'))
+            const w = mountList({messages: true})
+            await flushPromises()
+            expect(retry(w)).toBeDefined()
+
+            ;(w.vm as any).jumpTo(at('2026-12-10T08:00'))
+            await flushPromises()
+
+            expect(retry(w)).toBeUndefined()
         })
     })
 

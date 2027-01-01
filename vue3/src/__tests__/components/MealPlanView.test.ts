@@ -29,8 +29,9 @@ vi.mock('vue-simple-calendar', () => ({
 import MealPlanView from '@/components/display/MealPlanView.vue'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {useMealPlanStore} from '@/stores/MealPlanStore'
+import {useMessageStore} from '@/stores/MessageStore'
 
-function mountView(view?: 'auto' | 'list' | 'calendar', settings: Record<string, unknown> = {}) {
+function mountView(view?: 'auto' | 'list' | 'calendar', settings: Record<string, unknown> = {}, {messages = false} = {}) {
     const pinia = createPinia()
     setActivePinia(pinia)
     if (view) (useUserPreferenceStore().deviceSettings as any).mealplan_view = view
@@ -38,6 +39,8 @@ function mountView(view?: 'auto' | 'list' | 'calendar', settings: Record<string,
     // Vuetify reads the window width when it is created: 500 is a phone (md breakpoint), 1400 a desktop
     window.innerWidth = display.mobile ? 500 : 1400
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {List: 'List', Calendar: 'Calendar', Settings: 'Settings'}}, missingWarn: false, fallbackWarn: false})
+    // the app has made the message store long before a load can fail; a test of a failure has to do the same, from within a setup
+    if (messages) mount({setup() { useMessageStore() }, template: '<div/>'}, {global: {plugins: [pinia, i18n]}})
     return mount(MealPlanView, {
         attachTo: document.body,
         global: {
@@ -261,6 +264,41 @@ describe('MealPlanView', () => {
         const opened = w.findAll('.stub-model-edit-dialog').filter(d => d.attributes('data-open') === 'true')
         expect(opened).toHaveLength(1)
         expect(opened[0].attributes('data-item-id')).toBe('5')
+    })
+
+    describe('when the calendar cannot load its period', () => {
+        const retry = (w: any) => w.findAll('button').find((b: any) => b.text() === 'Retry')
+
+        it('says so above the calendar, and Retry asks for the same period again', async () => {
+            display.mobile = false
+            apiMock.apiMealPlanList.mockRejectedValueOnce(new Error('offline'))
+            const w = mountView('calendar', {}, {messages: true})
+            await flushPromises()
+            expect(retry(w)).toBeDefined()
+            expect(w.find('.stub-calendar').exists()).toBe(true)
+
+            await retry(w).trigger('click')
+            await flushPromises()
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(2)
+            expect(apiMock.apiMealPlanList.mock.calls[1][0]).toEqual(apiMock.apiMealPlanList.mock.calls[0][0])
+            expect(retry(w)).toBeUndefined()
+            w.unmount()
+        })
+
+        it("leaves the calendar's failure behind when the day list takes its place", async () => {
+            display.mobile = false
+            apiMock.apiMealPlanList.mockRejectedValueOnce(new Error('offline'))
+            const w = mountView('calendar', {}, {messages: true})
+            await flushPromises()
+            expect(retry(w)).toBeDefined()
+
+            ;(useUserPreferenceStore().deviceSettings as any).mealplan_view = 'list'
+            await flushPromises()
+
+            expect(retry(w)).toBeUndefined()
+            w.unmount()
+        })
     })
 
     describe('dragging an entry to another day', () => {

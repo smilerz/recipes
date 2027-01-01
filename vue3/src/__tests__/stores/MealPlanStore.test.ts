@@ -598,4 +598,72 @@ describe('MealPlanStore', () => {
             expect(store.loading).toBe(false)
         })
     })
+
+    // what the screens that show these days ask, to offer a Retry
+    describe('failureIn', () => {
+        const day = (d: number) => new Date(2026, 10, d)
+        const offline = new Error('offline')
+        const empty = {results: [], next: null}
+
+        it.each(['loadRange', 'refreshFromAPI'] as const)('reports a failed %s for the days it asked for, and no others', async (method) => {
+            const store = useMealPlanStore()
+            apiMock.apiMealPlanList.mockRejectedValue(offline)
+
+            await store[method](day(10), day(12))
+
+            expect(store.failureIn(day(10), day(12))).toEqual({error: offline})
+            expect(store.failureIn(day(12), day(20))).toEqual({error: offline})
+            expect(store.failureIn(day(13), day(20))).toBeUndefined()
+        })
+
+        it('forgets a failure for the days a later load brings, and keeps it for the others', async () => {
+            const store = useMealPlanStore()
+            apiMock.apiMealPlanList.mockRejectedValueOnce(offline).mockResolvedValue(empty)
+            await store.loadRange(day(10), day(12))
+            expect(store.failureIn(day(10), day(12))).toBeDefined()
+
+            await store.loadRange(day(11), day(15))
+
+            expect(store.failureIn(day(11), day(15))).toBeUndefined()
+            expect(store.failureIn(day(10), day(10))).toEqual({error: offline})
+        })
+
+        it('has none while the days are being asked for again', async () => {
+            const store = useMealPlanStore()
+            apiMock.apiMealPlanList.mockRejectedValueOnce(offline).mockReturnValue(new Promise(() => {}))
+            await store.loadRange(day(10), day(12))
+            expect(store.failureIn(day(10), day(12))).toBeDefined()
+
+            store.loadRange(day(10), day(12))
+
+            expect(store.failureIn(day(10), day(12))).toBeUndefined()
+        })
+
+        it('ignores the failure of a load that a newer one of the same days has overtaken', async () => {
+            const store = useMealPlanStore()
+            let failOlder!: (err: Error) => void
+            apiMock.apiMealPlanList.mockReturnValueOnce(new Promise((_, reject) => { failOlder = reject })).mockResolvedValue(empty)
+            const older = store.loadRange(day(10), day(12))
+            await store.loadRange(day(10), day(11))
+
+            failOlder(offline)
+            await older
+
+            expect(store.failureIn(day(10), day(11))).toBeUndefined()
+            expect(store.failureIn(day(12), day(12))).toEqual({error: offline})
+        })
+
+        it('asks for fresh days again when loadRange is forced, so a failed forced refresh can be retried', async () => {
+            const store = useMealPlanStore()
+            apiMock.apiMealPlanList.mockResolvedValueOnce(empty).mockRejectedValueOnce(offline).mockResolvedValue(empty)
+            await store.loadRange(day(10), day(12))
+            await store.refreshFromAPI(day(10), day(12), true)
+            expect(store.failureIn(day(10), day(12))).toBeDefined()
+
+            await store.loadRange(day(10), day(12), true)
+
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(3)
+            expect(store.failureIn(day(10), day(12))).toBeUndefined()
+        })
+    })
 })
