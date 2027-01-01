@@ -122,6 +122,19 @@ describe('ShoppingExportDialog', () => {
         expect(copied).toEqual([exported(wrapper)])
     })
 
+    it('copies on a page without a clipboard API, as over plain http', async () => {
+        Reflect.deleteProperty(navigator, 'clipboard')
+        expect('clipboard' in navigator).toBe(false)
+        const copied: string[] = []
+        document.execCommand = vi.fn(() => { copied.push((document.querySelector('body > textarea') as HTMLTextAreaElement).value); return true })
+        const wrapper = mountDialog()
+
+        await footerButton(wrapper, 'Copy').trigger('click')
+        await flushPromises()
+
+        expect(copied).toEqual([exported(wrapper)])
+    })
+
     it('downloads the export as a markdown file, or as csv in csv mode', async () => {
         const downloads: {name: string | null, href: string | null}[] = []
         vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
