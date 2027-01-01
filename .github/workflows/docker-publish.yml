@@ -20,6 +20,11 @@ on:
     branches: [preview]
   workflow_dispatch:
 
+# Two pushes close together must not both compute the day's release tag before either has pushed it.
+concurrency:
+  group: docker-publish
+  cancel-in-progress: false
+
 jobs:
   build-container:
     name: Build and Publish
