@@ -1628,3 +1628,72 @@ def test_batch_update_without_the_list_of_ids_answers_400(name, a1_s1, space_1):
     r = a1_s1.put(reverse(name), {}, content_type='application/json')
 
     assert r.status_code == 400
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# A nested object sent as a bare id (D49, c1195)
+# ---------------------------------------------------------------------------------------------------------------------
+
+def _patch_keywords(client, recipe, keywords):
+    return client.patch(reverse(DETAIL_URL, args=[recipe.id]), {'keywords': keywords}, content_type='application/json')
+
+
+def _recipe_keyword_ids(recipe):
+    with scopes_disabled():
+        return sorted(recipe.keywords.values_list('id', flat=True))
+
+
+def test_a_bare_keyword_id_that_does_not_exist_fails_the_save(u1_s1, space_1, recipe_1_s1):
+    with scopes_disabled():
+        own = Keyword.objects.create(name='own', space=space_1)
+
+    r = _patch_keywords(u1_s1, recipe_1_s1, [own.id, 987654321])
+
+    assert r.status_code == 400
+    assert json.loads(r.content) == {'keywords': 'This object does not exist in your space.'}
+    assert _recipe_keyword_ids(recipe_1_s1) == []
+
+
+def test_a_bare_keyword_id_of_another_space_fails_the_save(u1_s1, space_1, space_2, recipe_1_s1):
+    with scopes_disabled():
+        foreign = Keyword.objects.create(name='foreign', space=space_2)
+
+    r = _patch_keywords(u1_s1, recipe_1_s1, [foreign.id])
+
+    assert r.status_code == 400
+    assert json.loads(r.content) == {'keywords': 'This object does not exist in your space.'}
+    assert _recipe_keyword_ids(recipe_1_s1) == []
+
+
+def test_bare_keyword_ids_of_the_own_space_are_saved(u1_s1, space_1, recipe_1_s1):
+    with scopes_disabled():
+        a = Keyword.objects.create(name='a', space=space_1)
+        b = Keyword.objects.create(name='b', space=space_1)
+
+    r = _patch_keywords(u1_s1, recipe_1_s1, [a.id, b.id])
+
+    assert r.status_code == 200
+    assert _recipe_keyword_ids(recipe_1_s1) == sorted([a.id, b.id])
+
+
+def test_a_keyword_sent_as_true_is_not_read_as_the_id_one(u1_s1, recipe_1_s1):
+    r = _patch_keywords(u1_s1, recipe_1_s1, [True])
+
+    assert r.status_code == 400
+    assert _recipe_keyword_ids(recipe_1_s1) == []
+
+
+def test_the_sent_data_is_not_changed_by_reading_bare_ids(space_1):
+    from cookbook.serializer import RecipeSerializer
+
+    with scopes_disabled():
+        own = Keyword.objects.create(name='own', space=space_1)
+    sent = {'keywords': [own.id, {'name': 'new'}]}
+
+    with scopes_disabled():
+        try:
+            RecipeSerializer().to_internal_value(sent)
+        except Exception:
+            pass
+
+    assert sent == {'keywords': [own.id, {'name': 'new'}]}
