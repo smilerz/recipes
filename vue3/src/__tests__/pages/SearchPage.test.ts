@@ -344,6 +344,55 @@ describe('SearchPage (Phase 3 rewrite)', () => {
         })
     })
 
+    describe('a search that fails or is overtaken', () => {
+        const none = {results: [], count: 0, next: null, previous: null}
+
+        it('says the search failed, not that nothing matches, and Retry asks again', async () => {
+            apiMock.apiRecipeList = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(none)
+            const {wrapper} = await mountSearchPage()
+
+            expect(wrapper.find('.state-block--error').exists()).toBe(true)
+            expect(wrapper.find('.state-block--empty').exists()).toBe(false)
+
+            await wrapper.get('[data-test="error-state-retry"]').trigger('click')
+            await flushPromises()
+
+            expect(apiMock.apiRecipeList).toHaveBeenCalledTimes(2)
+            expect(wrapper.find('.state-block--error').exists()).toBe(false)
+            expect(wrapper.find('.state-block--empty').exists()).toBe(true)
+            wrapper.unmount()
+        })
+
+        it('keeps the progress bar of the newer request when the older one is aborted', async () => {
+            apiMock.apiRecipeList = vi.fn().mockImplementation((_params: any, init: any) => new Promise((_resolve, reject) => {
+                init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), {name: 'AbortError'})))
+            }))
+            const {wrapper} = await mountSearchPage()
+
+            ;(wrapper.vm as any).searchRecipes()
+            await flushPromises()
+
+            expect(wrapper.find('.v-container > .v-progress-linear').exists()).toBe(true)
+            expect(wrapper.find('.state-block--empty').exists()).toBe(false)
+            wrapper.unmount()
+        })
+
+        it('does not show a late failure of an overtaken request over the newer answer', async () => {
+            let fail!: (e: unknown) => void
+            apiMock.apiRecipeList = vi.fn().mockReturnValueOnce(new Promise((_, reject) => fail = reject)).mockResolvedValue(none)
+            const {wrapper} = await mountSearchPage()
+            ;(wrapper.vm as any).searchRecipes()
+            await flushPromises()
+
+            fail(new Error('late'))
+            await flushPromises()
+
+            expect(wrapper.find('.state-block--error').exists()).toBe(false)
+            expect(wrapper.find('.state-block--empty').exists()).toBe(true)
+            wrapper.unmount()
+        })
+    })
+
     describe('direct URL params', () => {
         it('fires exactly one apiRecipeList call on mount', async () => {
             await mountSearchPage({keywords: '1,2'})

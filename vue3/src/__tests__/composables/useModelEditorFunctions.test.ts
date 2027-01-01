@@ -236,6 +236,47 @@ describe('useModelEditorFunctions', () => {
         })
     })
 
+    describe('a save that the server refuses', () => {
+        it('keeps an existing object marked as changed', async () => {
+            apiMock.apiFoodUpdate.mockRejectedValue(new Error('invalid'))
+            const { composable } = mountWithComposable()
+            await composable.setupState(makeFood({ id: 1 }), undefined)
+            composable.editingObj.value.name = 'Typed'
+            await nextTick()
+
+            await composable.saveObject()
+            await nextTick()
+
+            expect(composable.editingObjChanged.value).toBe(true)
+            expect(composable.loading.value).toBe(false)
+        })
+
+        it('keeps a new object marked as changed', async () => {
+            apiMock.apiFoodCreate.mockRejectedValue(new Error('invalid'))
+            const { composable } = mountWithComposable()
+            await composable.setupState(null, undefined)
+            await nextTick()
+            composable.editingObj.value.name = 'Typed'
+            await nextTick()
+
+            await composable.saveObject()
+            await nextTick()
+
+            expect(composable.editingObjChanged.value).toBe(true)
+        })
+
+        it('does not mark a saved object when what follows the save fails', async () => {
+            apiMock.apiFoodUpdate.mockResolvedValue(makeFood({ id: 1, name: 'Updated' }))
+            const { composable } = mountWithComposable()
+            await composable.setupState(makeFood({ id: 1 }), undefined, { onAfterSave: () => Promise.reject(new Error('after')) })
+
+            await composable.saveObject()
+            await nextTick()
+
+            expect(composable.editingObjChanged.value).toBe(false)
+        })
+    })
+
     describe('page-leave warning cleanup', () => {
         // a double-click on the "+" create button opens then
         // immediately re-closes the dialog (see ModelListCreateButton's own fix),

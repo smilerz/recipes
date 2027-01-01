@@ -317,6 +317,37 @@ describe('ModelMergeDialog automation and guards', () => {
         wrapper.unmount()
     })
 
+    const pickOwn = async (wrapper: Awaited<ReturnType<typeof opened>>, id: number) => {
+        wrapper.findComponent({name: 'ModelSelect'}).vm.$emit('update:modelValue', {id, name: 'Butter'})
+        await flushPromises()
+    }
+
+    it('does not merge the target into itself', async () => {
+        const wrapper = await opened()
+        await pickOwn(wrapper, 1)
+        expect(mergeButton().textContent!.trim()).toBe('Merge (1)')
+
+        await pressMerge()
+
+        expect(merge.mock.calls.map(c => [c[0].id, c[0].target])).toEqual([[2, 1]])
+        wrapper.unmount()
+    })
+
+    it('reports no change when nothing could be merged, and shows a retry that works as merged', async () => {
+        merge.mockRejectedValueOnce(new Error('in use')).mockRejectedValueOnce(new Error('in use'))
+        const wrapper = await opened()
+        await pickTarget(wrapper)
+
+        await pressMerge()
+        expect(wrapper.emitted('change')).toBeUndefined()
+
+        await pressMerge()
+        expect(wrapper.emitted('change')).toHaveLength(1)
+        expect(document.body.querySelectorAll('.v-list-item .fa-xmark')).toHaveLength(0)
+        expect(document.body.querySelectorAll('.v-list-item .fa-check')).toHaveLength(2)
+        wrapper.unmount()
+    })
+
     // merges into one target raced each other: the tree models move children without a transaction
     it('merges one item at a time', async () => {
         let finishFirst: () => void = () => {}

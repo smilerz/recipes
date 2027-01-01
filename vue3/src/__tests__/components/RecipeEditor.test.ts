@@ -383,6 +383,19 @@ describe('RecipeEditor - a space at its recipe limit', () => {
     })
 })
 
+describe('RecipeEditor - an existing recipe in a space at its recipe limit', () => {
+    it('can still be edited, with no limit warning', async () => {
+        resetApiMock()
+        const w = mountEditor({id: 7, name: 'Soup', steps: [], keywords: []})
+        useUserPreferenceStore().activeSpace = {recipeCount: 5, maxRecipes: 5} as any
+        await flushPromises()
+
+        expect(w.findAll('label.v-label').some(l => l.text() === 'Name')).toBe(true)
+        expect(w.text()).not.toContain('SpaceLimitReached')
+        w.unmount()
+    })
+})
+
 describe('RecipeEditor - a new recipe', () => {
     beforeEach(() => {
         resetApiMock()

@@ -29,6 +29,7 @@ vi.mock('@vueuse/router', () => ({
 }))
 
 import BooksPage from '@/pages/BooksPage.vue'
+import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {ErrorMessageType} from '@/stores/MessageStore'
 
 describe('BooksPage', () => {
@@ -154,6 +155,44 @@ describe('BooksPage', () => {
         await flushPromises()
         expect(wrapper.find('.state-block--empty').exists()).toBe(true)
         expect(wrapper.find('.v-card-subtitle').exists()).toBe(false)
+        wrapper.unmount()
+    })
+})
+
+describe('BooksPage failed load and books of others', () => {
+    beforeEach(() => {
+        resetApiMock()
+        addError.mockReset()
+    })
+
+    it('says the load failed, not that there are no books, and Retry asks again', async () => {
+        apiMock.apiRecipeBookList.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ results: [], count: 0 })
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+
+        expect(wrapper.find('.state-block--error').exists()).toBe(true)
+        expect(wrapper.find('.state-block--empty').exists()).toBe(false)
+
+        await wrapper.get('[data-test="error-state-retry"]').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiRecipeBookList).toHaveBeenCalledTimes(2)
+        expect(wrapper.find('.state-block--error').exists()).toBe(false)
+        expect(wrapper.find('.state-block--empty').exists()).toBe(true)
+        wrapper.unmount()
+    })
+
+    it('offers Edit on the books of the user only, since the server refuses the others', async () => {
+        apiMock.apiRecipeBookList.mockResolvedValue({ results: [
+            makeRecipeBook({ id: 1, name: 'Mine', createdBy: makeUser({ id: 1 }) }),
+            makeRecipeBook({ id: 2, name: 'Shared', createdBy: makeUser({ id: 2 }) }),
+        ], count: 2 })
+        const wrapper = mountPage(BooksPage)
+        useUserPreferenceStore().userSettings = { user: { id: 1 } } as any
+        await flushPromises()
+
+        const buttons = wrapper.findAll('.v-card-actions').map(a => a.findAll('.v-btn').map(b => b.text()))
+        expect(buttons).toEqual([['Edit', 'View'], ['View']])
         wrapper.unmount()
     })
 })

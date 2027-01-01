@@ -24,6 +24,7 @@ vi.mock('@vueuse/router', () => ({useRouteQuery: (_k: string, d: any) => ref(d)}
 vi.mock('@/openapi', async (imp) => ({...(await imp<any>()), ApiApi: class { constructor() { return apiMock } }}))
 
 import RecipeActivity from '@/components/display/RecipeActivity.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 function mountActivity() {
     const prePopulate: PiniaPlugin = ({store}) => {
@@ -58,6 +59,24 @@ describe('RecipeActivity (E-10)', () => {
         resetApiMock()
         addError.mockClear()
         apiMock.apiCookLogList.mockResolvedValue({results: [], next: null} as any)
+    })
+
+    it.each([
+        ['first', 1],
+        ['a later', 2],
+    ])('reports a failure on %s page of the cook log and stops loading', async (_which, failing) => {
+        const failure = new Error('offline')
+        apiMock.apiCookLogList.mockReset()
+        if (failing === 2) apiMock.apiCookLogList.mockResolvedValueOnce({results: [], next: 'page2'} as any)
+        apiMock.apiCookLogList.mockRejectedValue(failure)
+
+        const wrapper = mountActivity()
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+        // the card that shows the bar is not drawn without a signed-in user, so its flag is read
+        expect((wrapper.vm as any).loading).toBe(false)
+        wrapper.unmount()
     })
 
     it('emits cookLogSaved after a successful create', async () => {

@@ -571,4 +571,31 @@ describe('MealPlanStore', () => {
             expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(1)
         })
     })
+
+    describe('a load that fails', () => {
+        const from = new Date(2026, 10, 26)
+        const to = new Date(2026, 10, 29)
+
+        it('is not left loading after a failed refresh, and the same days can be asked for again', async () => {
+            const store = useMealPlanStore()
+            apiMock.apiMealPlanList.mockRejectedValue(new Error('offline'))
+
+            await store.refreshFromAPI(from, to)
+            expect(store.loading).toBe(false)
+
+            store.refreshFromAPI(from, to)
+            expect(apiMock.apiMealPlanList).toHaveBeenCalledTimes(2)
+        })
+
+        it('is not left loading after a later page of a range fails', async () => {
+            const store = useMealPlanStore()
+            apiMock.apiMealPlanList
+                .mockResolvedValueOnce({ results: [makeMealPlan({ id: 1 })], next: 'page2' })
+                .mockRejectedValueOnce(new Error('offline'))
+
+            await store.loadRange(from, to)
+
+            expect(store.loading).toBe(false)
+        })
+    })
 })
