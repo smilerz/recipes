@@ -206,3 +206,13 @@ def test_the_system_page_updates_a_plugin_with_a_post_form_and_not_a_link(s1_s1)
 
     assert '<form method="post" action="' + reverse('view_plugin_update') + '?module=demo"' in page
     assert 'csrfmiddlewaretoken' in page
+
+
+def test_the_system_page_sets_up_and_removes_a_telegram_bot_with_post_forms(s1_s1, space_1):
+    bot = _telegram_bot(space_1, s1_s1)
+
+    page = s1_s1.get(reverse('view_system')).content.decode()
+
+    assert '<form method="post" action="' + reverse('telegram_setup', args=[bot.pk]) + '"' in page
+    assert '<form method="post" action="' + reverse('telegram_remove', args=[bot.pk]) + '"' in page
+    assert 'secret-bot-token' not in page
