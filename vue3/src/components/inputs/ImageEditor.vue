@@ -69,12 +69,6 @@ import CropImage from "@/components/display/CropImage.vue"
 import {centredSquare, constrainCropSelection, cropFromSelection, type CropSelection, type ImageBounds, initialCropSelection} from "@/utils/image_crop"
 import type {CropData} from "@/openapi"
 
-const previewContexts = [
-    {label: 'Card', ratio: 16 / 9, previewWidth: 120, previewHeight: 68},
-    {label: 'Banner', ratio: 3 / 1, previewWidth: 150, previewHeight: 50},
-    {label: 'Square', ratio: 1, previewWidth: 64, previewHeight: 64},
-]
-
 const props = withDefaults(defineProps<{
     imageSrc?: string | null
     allowedExtensions?: string[]
@@ -92,6 +86,12 @@ const emit = defineEmits<{
 }>()
 
 const {t} = useI18n()
+// computed: the language file can arrive, or the language change, after this is set up
+const previewContexts = computed(() => [
+    {label: t('Card'), ratio: 16 / 9, previewWidth: 120, previewHeight: 68},
+    {label: t('Banner'), ratio: 3 / 1, previewWidth: 150, previewHeight: 50},
+    {label: t('Square'), ratio: 1, previewWidth: 64, previewHeight: 64},
+])
 const imgRef = ref<HTMLImageElement | null>(null)
 const cropperInstance = ref<CropperType | null>(null)
 let CropperCtor: typeof CropperType | null = null

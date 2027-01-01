@@ -2,7 +2,7 @@
     <model-editor-base v-bind="editorBase" :dialog="dialog">
         <v-row>
             <v-col cols="10">
-                <v-text-field label="Token" v-model="editingObj.token" :title="editingObj.token" class="token-field" disabled></v-text-field>
+                <v-text-field :label="$t('Token')" v-model="editingObj.token" :title="editingObj.token" class="token-field" disabled></v-text-field>
             </v-col>
             <v-col cols="2">
                 <btn-copy :copy-value="editingObj.token" class="me-1"></btn-copy>

@@ -46,16 +46,19 @@ import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.v
 import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 
 import {computed, onMounted, ref} from "vue";
+import {useI18n} from "vue-i18n";
 import {ApiApi, SearchFields, SearchPreference} from "@/openapi";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 
-const searchMethods = ref([
-    {title: 'Simple', value: 'plain'},
-    {title: 'Phrase', value: 'phrase'},
-    {title: 'Web', value: 'websearch'},
-    {title: 'Raw', value: 'raw'},
+const {t} = useI18n()
+
+const searchMethods = computed(() => [
+    {title: t('SearchMethodSimple'), value: 'plain'},
+    {title: t('SearchMethodPhrase'), value: 'phrase'},
+    {title: t('SearchMethodWeb'), value: 'websearch'},
+    {title: t('SearchMethodRaw'), value: 'raw'},
 ])
 
 const loading = ref(false)

@@ -172,6 +172,7 @@ import PageHeader from '@/components/common/PageHeader.vue'
 
 import {ApiApi, Space} from "@/openapi";
 import {onMounted, ref} from "vue";
+import {useI18n} from "vue-i18n";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import OpenDataImportSettings from "@/components/settings/OpenDataImportSettings.vue";
@@ -180,6 +181,7 @@ import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import {RouteLocationRaw, useRouter} from "vue-router";
 
 const router = useRouter()
+const {t} = useI18n()
 
 const space = ref<undefined | Space>(undefined)
 const stepper = ref("1")
@@ -203,7 +205,7 @@ function finishWelcome(target: RouteLocationRaw = {name: 'StartPage'}) {
             loading.value = false
         })
     } else {
-        useMessageStore().addMessage(MessageType.ERROR, "Space not loaded yet", 5000)
+        useMessageStore().addMessage(MessageType.ERROR, t('SpaceNotLoaded'), 5000)
     }
 }
 

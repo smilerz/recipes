@@ -6,7 +6,7 @@
         </template>
         <template v-else>{{ $t('List') }}</template>
 
-        <tab-switch-menu :items="shoppingLists.map(sl => ({id: sl.id!, name: sl.name ?? ''}))" :selected-ids="selectedListIds" clear-label="All" multiple
+        <tab-switch-menu :items="shoppingLists.map(sl => ({id: sl.id!, name: sl.name ?? ''}))" :selected-ids="selectedListIds" :clear-label="$t('All')" multiple
                          @select="ids => selectedListIds = ids">
             <template #footer="{close}">
                 <template v-if="!hideCreate || showUpdate">

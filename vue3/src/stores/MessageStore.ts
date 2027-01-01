@@ -211,7 +211,8 @@ export const useMessageStore = defineStore('message_store', () => {
         messages.value = [] as Message[]
     }
 
-    return {snackbarQueue, messages, addMessage, addError, addPreparedMessage, deleteAllMessages}
+    // `t` is for the plain functions that report through this store and, being outside a component, have no useI18n() of their own
+    return {snackbarQueue, messages, addMessage, addError, addPreparedMessage, deleteAllMessages, t}
 })
 
 // enable hot reload for store

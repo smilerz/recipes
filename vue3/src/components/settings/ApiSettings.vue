@@ -21,7 +21,7 @@
 
         <v-row>
             <v-col>
-                <v-alert color="warning" variant="tonal">Make sure to save your token after creation as they cannot be viewed afterwards.</v-alert>
+                <v-alert color="warning" variant="tonal">{{ $t('SaveTokenAfterCreation') }}</v-alert>
             </v-col>
 
         </v-row>

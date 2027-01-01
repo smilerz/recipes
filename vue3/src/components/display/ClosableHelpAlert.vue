@@ -19,6 +19,9 @@
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {MessageType, useMessageStore} from "@/stores/MessageStore";
 import {computed} from "vue";
+import {useI18n} from "vue-i18n";
+
+const {t} = useI18n()
 
 // emit click if action is clicked, actual effect must come from parent component
 const emit = defineEmits(['click'])
@@ -55,7 +58,7 @@ function closeAlert() {
     if (!useUserPreferenceStore().deviceSettings.general_closedHelpAlerts.includes(alertHash.value)) {
         useUserPreferenceStore().deviceSettings.general_closedHelpAlerts.push(alertHash.value)
     } else {
-        useMessageStore().addMessage(MessageType.ERROR, 'Trying to close already closed alert', 0, props.text)
+        useMessageStore().addMessage(MessageType.ERROR, t('AlertAlreadyClosed'), 0, props.text)
     }
 }
 

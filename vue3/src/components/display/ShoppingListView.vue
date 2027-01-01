@@ -21,7 +21,7 @@
                     <i class="fa-solid fa-store fa-fw"></i> <span class="d-none d-md-block ms-1">{{ supermarketLabel }}</span>
                     <span class="ms-1" data-test="switch-supermarket" @click.stop>
                         <v-icon icon="fa-solid fa-caret-down" size="small"></v-icon>
-                        <tab-switch-menu :items="supermarketItems" :selected-ids="selectedSupermarketIds" clear-label="None" :create-route="{name: 'ModelEditPage', params: {model: 'Supermarket'}}"
+                        <tab-switch-menu :items="supermarketItems" :selected-ids="selectedSupermarketIds" :clear-label="$t('None')" :create-route="{name: 'ModelEditPage', params: {model: 'Supermarket'}}"
                                          @select="chooseSupermarket"></tab-switch-menu>
                     </span>
                 </v-tab>
@@ -29,7 +29,7 @@
                     <i class="fa-solid fa-list fa-fw"></i> <span class="d-none d-md-block ms-1">{{ listsLabel }}</span>
                     <span class="ms-1" data-test="switch-lists" @click.stop>
                         <v-icon icon="fa-solid fa-caret-down" size="small"></v-icon>
-                        <tab-switch-menu :items="listItems" :selected-ids="selectedListIds" clear-label="All" :none-id="-1" multiple @select="chooseLists"></tab-switch-menu>
+                        <tab-switch-menu :items="listItems" :selected-ids="selectedListIds" :clear-label="$t('All')" :none-id="-1" multiple @select="chooseLists"></tab-switch-menu>
                     </span>
                 </v-tab>
             </tab-strip>
@@ -162,10 +162,10 @@
                                     <v-switch color="primary" hide-details :label="$t('CreatedBy')" v-model="useUserPreferenceStore().deviceSettings.shopping_item_info_created_by"></v-switch>
                                 </v-list-item>
                                 <v-list-item>
-                                    <v-switch color="primary" hide-details label="New Input" v-model="useUserPreferenceStore().deviceSettings.shopping_input_autocomplete"></v-switch>
+                                    <v-switch color="primary" hide-details :label="$t('NewInput')" v-model="useUserPreferenceStore().deviceSettings.shopping_input_autocomplete"></v-switch>
                                 </v-list-item>
                                 <v-list-item v-if="useUserPreferenceStore().serverSettings.debug">
-                                    <v-switch color="primary" hide-details label="Show Debug Info" v-model="useUserPreferenceStore().deviceSettings.shopping_show_debug"></v-switch>
+                                    <v-switch color="primary" hide-details :label="$t('ShowDebugInfo')" v-model="useUserPreferenceStore().deviceSettings.shopping_show_debug"></v-switch>
                                 </v-list-item>
                             </v-list>
                         </collapsible-section>

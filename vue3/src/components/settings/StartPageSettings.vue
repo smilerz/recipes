@@ -47,7 +47,7 @@
                     class="drag-handle flex-shrink-0"
                     icon="$dragHandle"
                     size="small"
-                    aria-label="Drag to reorder"
+                    :aria-label="$t('DragToReorder')"
                 />
 
                 <div class="flex-grow-1 d-flex flex-column ga-1" style="min-height: 48px" @click.stop @mousedown.stop>
@@ -413,7 +413,7 @@ onMounted(async () => {
     }
 
     new ApiApi().apiUserList({}).then(users => {
-        availableUsers.value = users.map(u => ({value: u.id!, label: u.displayName ?? `User #${u.id}`}))
+        availableUsers.value = users.map(u => ({value: u.id!, label: u.displayName ?? `${t('User')} #${u.id}`}))
     }).catch(() => {})
 
     loadFromStore()

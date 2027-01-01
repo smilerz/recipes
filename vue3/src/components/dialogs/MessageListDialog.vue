@@ -1,11 +1,11 @@
 <template>
     <dialog-shell v-model="listDialog" dismiss="close" max-width="70vw" min-height="80vh" :activator="activator" :title="$t('Messages')">
-        <h4>Filter</h4>
+        <h4>{{ $t('Filter') }}</h4>
 
         <v-text-field
             class="mt-2"
             v-model="search"
-            label="Search"
+            :label="$t('Search')"
             prepend-inner-icon="$search"
             clearable
             hide-details
@@ -71,9 +71,7 @@
         </v-data-table>
 
         <template #actions>
-            <v-btn @click="useMessageStore().deleteAllMessages()" color="error">{{$t('Delete_All')}}</v-btn>
-            <!--<v-btn @click="addTestMessage()" color="warning">{{$t('Add')}}</v-btn>-->
-        </template>
+            <v-btn @click="useMessageStore().deleteAllMessages()" color="error">{{$t('Delete_All')}}</v-btn>        </template>
     </dialog-shell>
 
     <dialog-shell v-model="showDetailDialog" dismiss="close" max-width="50vw">
@@ -152,14 +150,6 @@ const page = ref(1)
 const pageSize = 10
 // a different selection of messages starts at its first page
 watch([search, typeFilter], () => page.value = 1)
-
-/**
- * create test message (for testing message framework)
- */
-function addTestMessage() {
-    let types = [MessageType.SUCCESS, MessageType.ERROR, MessageType.INFO, MessageType.WARNING]
-    useMessageStore().addMessage(types[Math.floor(Math.random() * types.length)], {title: 'Test', text: `Lorem Ipsum Lorem Ipsum Lorem Ipsum LINEBREAK \n Lorem Ipsum Lorem Ipsum Lorem Ipsum Lorem Ipsum Lorem Ipsum Lorem Ipsum ${Math.random() * 1000}`}, 5000, {json: "data", 'msg': 'whatever', data: 1})
-}
 
 </script>
 
