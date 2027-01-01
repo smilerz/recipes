@@ -47,14 +47,14 @@
                 </v-card>
             </v-card>
 
-            <v-card class="mt-1" v-if="deviceSettings.recipe_showTimeChips || deviceSettings.recipe_showServings">
+            <v-card class="mt-1" v-if="showChipRow">
                 <v-container>
                     <v-row class="text-center text-body-medium">
-                        <v-col class="pt-1 pb-1" v-if="deviceSettings.recipe_showTimeChips">
+                        <v-col class="pt-1 pb-1" v-if="showWorkingTime">
                             <i class="fas fa-cogs fa-fw mr-1"></i> {{ recipe.workingTime }} {{ $t('min') }}<br/>
                             <div class="text-grey">{{ $t('WorkingTime') }}</div>
                         </v-col>
-                        <v-col class="pt-1 pb-1" v-if="deviceSettings.recipe_showTimeChips">
+                        <v-col class="pt-1 pb-1" v-if="showWaitingTime">
                             <div><i class="fas fa-hourglass-half fa-fw mr-1"></i> {{ recipe.waitingTime }} {{ $t('min') }}</div>
                             <div class="text-grey">{{ $t('WaitingTime') }}</div>
                         </v-col>
@@ -114,12 +114,12 @@
 
                         </v-card-text>
 
-                        <v-row class="text-center text-body-medium mb-1 flex-grow-0" v-if="deviceSettings.recipe_showTimeChips || deviceSettings.recipe_showServings">
-                            <v-col v-if="deviceSettings.recipe_showTimeChips">
+                        <v-row class="text-center text-body-medium mb-1 flex-grow-0" v-if="showChipRow">
+                            <v-col v-if="showWorkingTime">
                                 <i class="fas fa-cogs fa-fw mr-1"></i> {{ recipe.workingTime }} {{ $t('min') }}<br/>
                                 <div class="text-grey">{{ $t('WorkingTime') }}</div>
                             </v-col>
-                            <v-col v-if="deviceSettings.recipe_showTimeChips">
+                            <v-col v-if="showWaitingTime">
                                 <div><i class="fas fa-hourglass-half fa-fw mr-1"></i> {{ recipe.waitingTime }} {{ $t('min') }}</div>
                                 <div class="text-grey">{{ $t('WaitingTime') }}</div>
                             </v-col>
@@ -318,6 +318,11 @@ function setStepElement(component: any, index: number) {
 }
 
 const deviceSettings = useUserPreferenceStore().deviceSettings
+
+// a time that was never entered is zero and gets no chip
+const showWorkingTime = computed(() => deviceSettings.recipe_showTimeChips && !!recipe.value.workingTime)
+const showWaitingTime = computed(() => deviceSettings.recipe_showTimeChips && !!recipe.value.waitingTime)
+const showChipRow = computed(() => showWorkingTime.value || showWaitingTime.value || deviceSettings.recipe_showServings)
 
 const displayServingsText = computed(() => {
     const t = recipe.value.servingsText

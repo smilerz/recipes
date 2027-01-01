@@ -60,9 +60,12 @@
             </template>
 
             <template v-slot:item.actions="{ item }">
-                <v-icon icon="$search" @click="showDetailDialog = true; detailItem = item"></v-icon>
-                <v-icon class="ms-1" icon="$copy"
-                        @click="copy(JSON.stringify({'type': item.type, 'createdAt': item.createdAt, 'msg': item.msg, 'data': item.data}));"></v-icon>
+                <div class="d-flex justify-end ga-1">
+                    <v-btn icon="$search" variant="plain" size="small" :aria-label="$t('Details')" :title="$t('Details')"
+                           @click="showDetailDialog = true; detailItem = item"></v-btn>
+                    <btn-copy variant="plain" color="" size="small" :aria-label="$t('Copy')" :title="$t('Copy')"
+                              :copy-value="JSON.stringify({'type': item.type, 'createdAt': item.createdAt, 'msg': item.msg, 'data': item.data})"></btn-copy>
+                </div>
             </template>
 
             <template #bottom>
@@ -71,7 +74,7 @@
         </v-data-table>
 
         <template #actions>
-            <v-btn @click="useMessageStore().deleteAllMessages()" color="error">{{$t('Delete_All')}}</v-btn>
+            <v-btn @click="deleteAll()" color="error">{{$t('Delete_All')}}</v-btn>
         </template>
     </dialog-shell>
 
@@ -95,6 +98,7 @@
         <pre style="white-space: pre-wrap;" v-if="detailItem.data != null">{{ detailItem.data }}</pre>
     </dialog-shell>
 
+    <action-confirm-dialog ref="confirmDialog" />
 </template>
 
 <script setup lang="ts">
@@ -103,11 +107,17 @@ import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {computed, ref, watch} from 'vue'
 import {Message, MessageType, useMessageStore} from "@/stores/MessageStore";
 import {DateTime} from "luxon";
-import {useClipboard} from "@vueuse/core";
 import {useI18n} from "vue-i18n";
+import BtnCopy from "@/components/buttons/BtnCopy.vue";
+import ActionConfirmDialog from "@/components/dialogs/ActionConfirmDialog.vue";
+import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 
-const {copy} = useClipboard()
 const {t} = useI18n()
+const {confirmDialog, askDelete} = useDeleteConfirm()
+
+async function deleteAll() {
+    if (await askDelete(t('Messages'))) useMessageStore().deleteAllMessages()
+}
 
 const props = defineProps({
     activator: {default: 'parent'}
