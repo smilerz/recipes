@@ -394,6 +394,38 @@ describe('ModelListPage', () => {
         })
     })
 
+    // the rows of before stay, so the page has to say they are not what was asked for
+    it('says a failed load above the list and loads it again on Retry', async () => {
+        const wrapper = mountPage(ModelListPage, {props: {model: 'Food'}})
+        await flushPromises()
+        mockList.mockClear().mockRejectedValueOnce(new Error('server down'))
+        routeQueryRefs['query'].value = 'x'
+        await flushPromises()
+
+        expect(wrapper.find('.request-state__bar').exists()).toBe(true)
+        expect(wrapper.find('.v-data-table-rows-no-data').exists()).toBe(false)
+        await wrapper.get('.request-state__bar button').trigger('click')
+        await flushPromises()
+
+        expect(mockList).toHaveBeenCalledTimes(2)
+        expect(mockList.mock.calls[1]![0]).toEqual(mockList.mock.calls[0]![0])
+        expect(wrapper.find('.request-state__bar').exists()).toBe(false)
+    })
+
+    it('does not keep the numbers of the list of before when the model changes', async () => {
+        const wrapper = mountPage(ModelListPage, {props: {model: 'Food'}})
+        await flushPromises()
+        ;(wrapper.vm as any).stats = {totalCount: 7}
+        ;(wrapper.vm as any).rawItems = [{id: 1, name: 'Flour'}]
+        mockList.mockImplementation(() => new Promise(() => {}))
+
+        await wrapper.setProps({model: 'Unit'})
+        await flushPromises()
+
+        expect((wrapper.vm as any).stats).toEqual({})
+        expect((wrapper.vm as any).rawItems).toEqual([])
+    })
+
     // switching space is something you do, so it is a button; the chip beside it only says which space is the current one
     it('offers a button to switch to another space', async () => {
         mockTreeModel.model.name = 'Space'

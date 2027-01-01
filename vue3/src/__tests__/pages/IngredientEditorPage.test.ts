@@ -253,6 +253,28 @@ describe('IngredientEditorPage on a desktop', () => {
     })
 })
 
+describe('IngredientEditorPage a list that cannot be read', () => {
+    beforeEach(() => {
+        resetApiMock()
+        apiMock.apiFoodRetrieve.mockResolvedValue(makeFood({ id: 1, name: 'Flour' }))
+    })
+
+    it('says so above the table and loads it again on Retry', async () => {
+        apiMock.apiIngredientList
+            .mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValue({ results: [makeIngredient({ id: 3 })], count: 1 })
+        const wrapper = mountPage(IngredientEditorPage, { global: { plugins: [], stubs: { ...PICKER_STUBS } } })
+        await flushPromises()
+
+        expect(wrapper.find('.request-state__bar').exists()).toBe(true)
+        await wrapper.get('.request-state__bar button').trigger('click')
+        await flushPromises()
+
+        expect((wrapper.vm as any).items.map((i: any) => i.id)).toEqual([3])
+        expect(wrapper.find('.request-state__bar').exists()).toBe(false)
+    })
+})
+
 // deleting the food or the unit this page was opened for asks first, naming it, and only a yes deletes it
 describe('IngredientEditorPage deleting the food or the unit it is about', () => {
     const open = vi.fn()

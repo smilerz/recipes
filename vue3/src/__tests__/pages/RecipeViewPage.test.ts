@@ -220,6 +220,46 @@ describe('RecipeViewPage', () => {
         expect(wrapper.findComponent({ name: 'RecipeView' }).props('modelValue')).toEqual(second)
     })
 
+    // a refused recipe used to leave the skeleton up for good
+    it('shows an error state for a recipe that is refused', async () => {
+        apiMock.apiRecipeRetrieve.mockRejectedValue({ response: { status: 403 } })
+        const wrapper = mountSignedIn('7')
+        await flushPromises()
+
+        expect(wrapper.get('[data-test="recipe-not-found"]').classes()).toContain('state-block--error')
+        expect(wrapper.find('.stub-recipe-view').exists()).toBe(false)
+    })
+
+    it('loads the recipe on Retry after a failure', async () => {
+        const recipe = makeRecipe({ id: 7, name: 'Soup' })
+        apiMock.apiRecipeRetrieve.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(recipe)
+        apiMock.apiViewLogCreate.mockResolvedValue({})
+        const wrapper = mountPage(RecipeViewPage, {
+            props: { id: '7' },
+            global: { stubs: { RecipeView: { name: 'RecipeView', props: ['modelValue'], template: '<div class="stub-recipe-view"/>' } } },
+        })
+        await flushPromises()
+
+        await wrapper.get('[data-test="recipe-retry"]').trigger('click')
+        await flushPromises()
+
+        expect(wrapper.find('[data-test="recipe-not-found"]').exists()).toBe(false)
+        expect(wrapper.findComponent({ name: 'RecipeView' }).props('modelValue')).toEqual(recipe)
+    })
+
+    // someone reading through a share link is refused the log; that is no failure of the page
+    it('keeps quiet when the view cannot be logged', async () => {
+        const refused = Promise.reject({ response: { status: 400 } })
+        const caught = vi.spyOn(refused, 'catch')
+        refused.then(undefined, () => {})
+        apiMock.apiRecipeRetrieve.mockResolvedValue(makeRecipe({ id: 7 }))
+        apiMock.apiViewLogCreate.mockReturnValue(refused)
+        mountSignedIn('7')
+        await flushPromises()
+
+        expect(caught).toHaveBeenCalledTimes(1)
+    })
+
     it('shows an error state and reports the error when the server fails', async () => {
         const failure = { response: { status: 500 } }
         apiMock.apiRecipeRetrieve.mockRejectedValue(failure)

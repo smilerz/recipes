@@ -1239,6 +1239,23 @@ describe('ModelSelect — Create from the keyboard (U5)', () => {
     })
 })
 
+describe('ModelSelect a list that cannot be read', () => {
+    it('says so in the menu, not that there is nothing, and asks again on a click', async () => {
+        listSpy.mockReset().mockRejectedValueOnce(new Error('network down')).mockResolvedValue(envelope([{id: 2, name: 'Pear'}]))
+        const {wrapper} = mountAutocomplete()
+        await openMenu(wrapper)
+
+        expect(document.body.textContent).not.toContain('No results')
+        const again = document.body.querySelector('[data-test="model-select-retry"]') as HTMLElement
+        expect(again).not.toBeNull()
+        again.click()
+        await flushPromises()
+
+        expect(itemsOf(wrapper).map(i => i.name)).toEqual(['Pear'])
+        wrapper.unmount()
+    })
+})
+
 describe('ModelSelect answers out of order', () => {
     afterEach(() => vi.useRealTimers())
 
