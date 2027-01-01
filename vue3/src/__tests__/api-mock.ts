@@ -52,6 +52,7 @@ const API_METHODS = [
     'apiFoodList',
     'apiFoodCreate',
     'apiFoodCreateFromRecipeCreate',
+    'apiFoodFdcCreate',
     'apiFoodDestroy',
     'apiUnitRetrieve',
     'apiIngredientList',

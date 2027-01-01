@@ -379,4 +379,33 @@ describe('ModelEditorBase Ctrl+S', () => {
         expect(event.defaultPrevented).toBe(false)
         w.unmount()
     })
+
+    it.each([['loading', {loading: true}], ['without its record', {loadFailed: true}]])('saves nothing while the editor is %s', async (_name, state) => {
+        const w = await mountBase(state)
+
+        press({code: 'KeyS', ctrlKey: true})
+
+        expect(w.emitted('save')).toBeUndefined()
+        w.unmount()
+    })
+})
+
+describe('ModelEditorBase when the record could not be read', () => {
+    const slots = {default: () => h('input', {class: 'field'}), toolbar: () => h('div', {class: 'my-tabs'})}
+
+    it('shows the failure with Retry in place of the fields, and no way to create, save or delete', async () => {
+        const w = await mountBase({dialog: true, loadFailed: true, isUpdate: false}, {'v-closable-card-title': false}, {slots})
+        const labels = () => w.findAll('.v-card-actions .v-btn').map(b => b.text())
+
+        expect(w.find('.state-block--error').exists()).toBe(true)
+        expect(w.find('.field').exists()).toBe(false)
+        expect(w.find('.my-tabs').exists()).toBe(false)
+        expect(labels()).toEqual(['Cancel'])
+        await w.setProps({isUpdate: true})
+        expect(labels()).toEqual(['Cancel'])
+
+        await w.get('[data-test="editor-load-retry"]').trigger('click')
+        expect(w.emitted('retry')).toHaveLength(1)
+        w.unmount()
+    })
 })
