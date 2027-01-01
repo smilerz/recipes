@@ -142,6 +142,19 @@ describe('usePoll', () => {
         job.stop()
     })
 
+    it('forgets the answer of the job before on a new start', async () => {
+        const read = vi.fn()
+            .mockResolvedValueOnce({running: false, n: 1})
+            .mockReturnValue(new Promise<Job>(() => {}))
+        const {job} = setup(read)
+        job.start()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(job.data).toEqual({running: false, n: 1})
+        job.start()
+        expect(job.data).toBeUndefined()
+        job.stop()
+    })
+
     it('stops with its owner, and cannot be started again after', async () => {
         const read = running()
         const {job, scope} = setup(read)

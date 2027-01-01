@@ -194,6 +194,51 @@ describe('useApiRequest', () => {
         expect(addError).not.toHaveBeenCalled()
     })
 
+    it('says it was cancelled when abort() leaves nothing to show, until it is run again', async () => {
+        const {request, calls} = setup()
+        expect(request.cancelled).toBe(false)
+        request.run(1)
+        request.abort()
+        expect(request.cancelled).toBe(true)
+        const again = request.retry()
+        expect(request.cancelled).toBe(false)
+        calls[1]!.answer.resolve('one')
+        await again
+        request.run(2)
+        request.abort()
+        expect(request.cancelled).toBe(false)
+    })
+
+    it('says so too for an abort from elsewhere', async () => {
+        const {request, calls} = setup()
+        const done = request.run(1)
+        calls[0]!.answer.reject(new DOMException('aborted', 'AbortError'))
+        await done
+        expect(request.cancelled).toBe(true)
+    })
+
+    it('goes back to the earlier failure when a retry of it is aborted', async () => {
+        const {request, calls} = setup()
+        const first = request.run(1)
+        calls[0]!.answer.reject(serverError)
+        await first
+        request.retry()
+        request.abort()
+        expect(request.state).toBe('error')
+        expect(request.error).toStrictEqual(serverError)
+        expect(request.cancelled).toBe(false)
+    })
+
+    it('sends nothing once its owner is gone', async () => {
+        const {request, calls, scope} = setup()
+        request.run(1)
+        scope.stop()
+        await request.run(2)
+        await request.retry()
+        expect(calls).toHaveLength(1)
+        expect(request.state).not.toBe('loading')
+    })
+
     it('takes a request that throws at once as a failed one', async () => {
         const scope = effectScope()
         const request = scope.run(() => useApiRequest(() => {

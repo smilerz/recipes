@@ -92,6 +92,14 @@ describe('RequestState', () => {
         expect(retryButton()).toBeUndefined()
     })
 
+    it('offers to try again, with no spinner, when cancelled before there was anything to show', async () => {
+        const {wrapper, req, block, retryButton} = setup({state: 'idle', cancelled: true} as any)
+        expect(block().props('state')).toBe('error')
+        expect(wrapper.attributes('aria-busy')).toBe('false')
+        await retryButton()!.trigger('click')
+        expect(req.retry).toHaveBeenCalledTimes(1)
+    })
+
     it('follows the request as it changes', async () => {
         const {wrapper, req} = setup({state: 'loading'})
         expect(wrapper.find('.content').exists()).toBe(false)
