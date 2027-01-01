@@ -12,7 +12,10 @@
         </template>
     </page-header>
     <v-container >
-        <state-block v-if="!loading && !books.length" state="empty" icon="$books" :message="$t('No_Results')"></state-block>
+        <state-block v-if="!loading && !books.length && loadFailed" state="error">
+            <v-btn data-test="error-state-retry" color="primary" variant="tonal" @click="loadBooks()">{{ $t('Retry') }}</v-btn>
+        </state-block>
+        <state-block v-else-if="!loading && !books.length" state="empty" icon="$books" :message="$t('No_Results')"></state-block>
         <v-row>
             <v-col cols="12" md="3" v-for="(b, i) in books">
                 <v-card>
@@ -26,7 +29,7 @@
                         {{ b.description }}
                     </v-card-text>
                     <v-card-actions>
-                        <v-btn>
+                        <v-btn v-if="canEdit(b)">
                             {{ $t('Edit') }}
                             <model-edit-dialog model="RecipeBook" :item="books[i]"
                                                @delete="(arg: RecipeBook) => { books.splice(books.findIndex((value: RecipeBook) => value.id == arg.id!),1)}"></model-edit-dialog>
@@ -57,8 +60,19 @@ import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import CropImage from "@/components/display/CropImage.vue";
 import {useDebouncedSearch} from "@/composables/useDebouncedSearch";
+import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
+
+const messages = useMessageStore()
 
 const loading = ref(false)
+const loadFailed = ref(false)
+const userPreferences = useUserPreferenceStore()
+
+/** the server lets only the one who made a book change it; a book shared with the user can be viewed */
+function canEdit(book: RecipeBook) {
+    const userId = userPreferences.userSettings.user?.id
+    return userId === undefined || book.createdBy.id === userId
+}
 
 const books = ref([] as RecipeBook[])
 const PAGE_SIZE = 50
@@ -85,12 +99,15 @@ function showPage(next: number) {
 function loadBooks() {
     const api = new ApiApi()
     loading.value = true
+    loadFailed.value = false
     const request = signal.value
     api.apiRecipeBookList({query: debouncedQuery.value, page: page.value, pageSize: PAGE_SIZE}, {signal: request}).then(r => {
         books.value = r.results
         bookCount.value = r.count
     }).catch(err => {
-        if (err.name !== 'AbortError' && err.cause?.name !== 'AbortError') useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        if (err.name === 'AbortError' || err.cause?.name === 'AbortError') return
+        loadFailed.value = true
+        messages.addError(ErrorMessageType.FETCH_ERROR, err)
     }).finally(() => {
         if (!request.aborted) loading.value = false
     })

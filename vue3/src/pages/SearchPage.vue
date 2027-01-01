@@ -182,7 +182,10 @@
 
         <v-row v-if="recipes.length === 0 && !loading">
             <v-col cols="12" md="6" offset-md="3">
-                <state-block state="empty" icon="fa-solid fa-utensils" :message="$t('NoRecipesMatch')" :hint="$t('NoRecipesMatchHint')">
+                <state-block v-if="loadFailed" state="error">
+                    <v-btn data-test="error-state-retry" color="primary" variant="tonal" @click="searchRecipes()">{{ $t('Retry') }}</v-btn>
+                </state-block>
+                <state-block v-else state="empty" icon="fa-solid fa-utensils" :message="$t('NoRecipesMatch')" :hint="$t('NoRecipesMatchHint')">
                     <v-btn
                         data-test="empty-state-reset"
                         color="primary"
@@ -586,6 +589,8 @@ const inlineGroups = computed(() => {
 
 // ─── Local UI state ─────────────────────────────────────────────────────
 const loading = ref(false)
+// the last search asked for failed: with nothing to show that is said, rather than that nothing matches
+const loadFailed = ref(false)
 const recipes = ref<RecipeOverview[]>([])
 const tableItemCount = ref(0)
 const selectedItems = ref<EditorSupportedTypes[]>([])
@@ -708,9 +713,10 @@ function searchRecipes(opts?: {page?: number}) {
     selectedItems.value = []
     useUserPreferenceStore().deviceSettings.search_itemsPerPage = pageSize.value
 
-    requestRecipes().finally(() => {
-        loading.value = false
-        window.scrollTo({top: 0, behavior: 'smooth'})
+    const done = requestRecipes()
+    const request = abortController
+    done.finally(() => {
+        if (request === abortController) window.scrollTo({top: 0, behavior: 'smooth'})
     })
 }
 
@@ -721,16 +727,23 @@ function searchRecipes(opts?: {page?: number}) {
 function requestRecipes() {
     abortController.abort()
     abortController = new AbortController()
+    const request = abortController
+    loadFailed.value = false
 
-    return new ApiApi().apiRecipeList(buildSearchParams(), {signal: abortController.signal})
+    return new ApiApi().apiRecipeList(buildSearchParams(), {signal: request.signal})
         .then((r) => {
             recipes.value = r.results
             tableItemCount.value = r.count
         })
         .catch((err) => {
             if (err.name !== 'AbortError' && err?.cause?.name !== 'AbortError') {
+                if (request === abortController) loadFailed.value = true
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
             }
+        })
+        .finally(() => {
+            // an overtaken request leaves the progress bar to the one that overtook it
+            if (request === abortController) loading.value = false
         })
 }
 

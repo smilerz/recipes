@@ -30,6 +30,18 @@ const button = (wrapper: Awaited<ReturnType<typeof mountDialog>>['wrapper'], tex
 const names = (ingredients: any[]) => ingredients.map(i => i.food.name)
 
 describe('StepIngredientSorterDialog', () => {
+    it('moves the ingredient at the asked place when it is opened there again', async () => {
+        const {wrapper, recipe} = await mountDialog(0)
+        await button(wrapper, 'Down').trigger('click')
+        await wrapper.setProps({modelValue: false})
+
+        await wrapper.setProps({modelValue: true})
+        await button(wrapper, 'Last').trigger('click')
+
+        // what is first now is Eggs: it is the one asked for, not Flour, which the dialog moved before
+        expect(names(recipe.steps[0].ingredients)).toEqual(['Flour', 'Milk', 'Eggs'])
+    })
+
     it('names the ingredient being moved in its sub title', async () => {
         const {wrapper} = await mountDialog(1)
 

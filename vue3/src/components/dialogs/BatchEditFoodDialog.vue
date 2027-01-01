@@ -32,8 +32,8 @@
                             <v-checkbox :label="$t('RemoveAllType', {type: $t('Substitutes')})" hide-details
                                         v-model="batchUpdateRequest.foodBatchUpdate.substituteRemoveAll"></v-checkbox>
 
-                            <v-select :items="boolUpdateOptions" :label="$t('substitute_siblings')" clearable v-model="batchUpdateRequest.foodBatchUpdate.substituteChildren"></v-select>
-                            <v-select :items="boolUpdateOptions" :label="$t('substitute_children')" clearable v-model="batchUpdateRequest.foodBatchUpdate.substituteSiblings"></v-select>
+                            <v-select :items="boolUpdateOptions" :label="$t('substitute_siblings')" clearable v-model="batchUpdateRequest.foodBatchUpdate.substituteSiblings"></v-select>
+                            <v-select :items="boolUpdateOptions" :label="$t('substitute_children')" clearable v-model="batchUpdateRequest.foodBatchUpdate.substituteChildren"></v-select>
 
                         </v-card-text>
                     </v-card>

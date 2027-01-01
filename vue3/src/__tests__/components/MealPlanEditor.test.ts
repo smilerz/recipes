@@ -877,4 +877,67 @@ describe('MealPlanEditor wiring to ModelEditorBase', () => {
         expect((apiMock as any).apiMealPlanUpdate).not.toHaveBeenCalled()
         w.unmount()
     })
+
+    const dinner = {id: 2, name: 'Dinner', time: '18:00:00'} as any
+    const lunch = {id: 3, name: 'Lunch', time: '11:15:00'} as any
+    const clock = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+    const saveAndReadTimes = async (w: ReturnType<typeof mountEditor>) => {
+        w.findComponent(ModelEditorBase).vm.$emit('save')
+        await flushPromises()
+        const sent = (apiMock as any).apiMealPlanUpdate.mock.lastCall[0].mealPlan
+        return [clock(sent.fromDate), clock(sent.toDate)]
+    }
+    const at = (hour: number, minute: number) => new Date(2026, 10, 26, hour, minute)
+
+    it('leaves an existing plan at its own time of day, also after switching to another plan', async () => {
+        ;(apiMock as any).apiMealPlanUpdate = vi.fn().mockImplementation(async ({mealPlan}: any) => mealPlan)
+        const w = mountEditor(makeMealPlan({id: 8, mealType: dinner, fromDate: at(12, 30), toDate: at(12, 30)}))
+        await flushPromises()
+        expect(await saveAndReadTimes(w)).toEqual(['12:30', '12:30'])
+
+        await w.setProps({item: makeMealPlan({id: 9, mealType: lunch, fromDate: at(9, 45), toDate: at(9, 45)})})
+        await flushPromises()
+
+        expect(await saveAndReadTimes(w)).toEqual(['9:45', '9:45'])
+        w.unmount()
+    })
+
+    it('moves an existing plan to the time of a meal type that is then chosen', async () => {
+        ;(apiMock as any).apiMealPlanUpdate = vi.fn().mockImplementation(async ({mealPlan}: any) => mealPlan)
+        const w = mountEditor(makeMealPlan({id: 8, mealType: dinner, fromDate: at(12, 30), toDate: at(12, 30)}))
+        await flushPromises()
+
+        ;(w.vm as any).$.setupState.editingObj.mealType = lunch
+        await flushPromises()
+
+        expect(await saveAndReadTimes(w)).toEqual(['11:15', '11:15'])
+        w.unmount()
+    })
+
+    it('forgets the deleted plan among the planned days of its recipe', async () => {
+        const plan = makeMealPlan({id: 8, recipe: makeRecipeOverview({id: 3}), fromDate: new Date(), toDate: new Date()})
+        ;(apiMock as any).apiMealPlanDestroy = vi.fn().mockResolvedValue({})
+        apiMock.apiMealPlanList.mockResolvedValue({results: [plan], next: null})
+        const w = mountEditor(plan)
+        await flushPromises()
+        const store = useMealPlanStore()
+        expect((await store.plannedFor([3], new Date(), new Date())).get(3)).toHaveLength(1)
+
+        w.findComponent(ModelEditorBase).vm.$emit('delete')
+        await flushPromises()
+
+        expect((await store.plannedFor([3], new Date(), new Date())).get(3)).toHaveLength(0)
+        w.unmount()
+    })
+
+    it('keeps a plan on the calendar when the server refuses to delete it', async () => {
+        const {w, base} = await mounted()
+        ;(apiMock as any).apiMealPlanDestroy = vi.fn().mockRejectedValue(new Error('refused'))
+
+        base.vm.$emit('delete')
+        await flushPromises()
+
+        expect(useMealPlanStore().plans.has(8)).toBe(true)
+        w.unmount()
+    })
 })

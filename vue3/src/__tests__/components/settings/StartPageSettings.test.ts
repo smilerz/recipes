@@ -230,6 +230,55 @@ describe('StartPageSettings through its buttons', () => {
         expect(await save()).toEqual([meal, recent, {...keyword, filter_id: 9}])
     })
 
+    it('saves a cleared filter as no filter', async () => {
+        await mountPage()
+
+        wrapper.findComponent(ModelSelectStub).vm.$emit('update:modelValue', null)
+        await flushPromises()
+
+        expect(saveDisabled()).toBe(false)
+        const {filter_id: _cleared, ...unfiltered} = keyword
+        expect(await save()).toEqual([meal, recent, unfiltered])
+    })
+
+    it('does not bring back a cleared filter when its name arrives late', async () => {
+        let answer!: (r: unknown) => void
+        apiMock.apiKeywordRetrieve = vi.fn().mockReturnValue(new Promise(resolve => answer = resolve))
+        await mountPage()
+
+        wrapper.findComponent(ModelSelectStub).vm.$emit('update:modelValue', null)
+        answer({id: 7, name: 'Dessert'})
+        await flushPromises()
+
+        expect(wrapper.findComponent(ModelSelectStub).props('modelValue')).toBeNull()
+        const {filter_id: _cleared, ...unfiltered} = keyword
+        expect(await save()).toEqual([meal, recent, unfiltered])
+    })
+
+    it('can be saved again when the save failed', async () => {
+        await mountPage()
+        update.mockResolvedValue(false)
+
+        await wrapper.get('.v-switch input').setValue(false)
+        await save()
+
+        expect(saveDisabled()).toBe(false)
+    })
+
+    it('counts a change made while saving as not saved', async () => {
+        await mountPage()
+        let answer!: (r: unknown) => void
+        update.mockReturnValue(new Promise(resolve => answer = resolve))
+
+        await wrapper.get('.v-switch input').setValue(false)
+        await button('Save').trigger('click')
+        await wrapper.get('.v-switch input').setValue(true)
+        answer(true)
+        await flushPromises()
+
+        expect(saveDisabled()).toBe(false)
+    })
+
     it('appends the chosen section and saves it', async () => {
         await mountPage()
         expect(button('add_section').attributes('disabled')).toBeDefined()

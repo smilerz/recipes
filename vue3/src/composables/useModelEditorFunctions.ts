@@ -222,9 +222,12 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
     function saveObject() {
         loading.value = true
 
+        // a refused save leaves the unsaved mark: what was typed is still only here
+        let saved = false
         const executeSave = () => {
             if (isUpdate()) {
                 return modelClass.value.update(editingObj.value.id, editingObj.value).then((r: T) => {
+                    saved = true
                     emit('save', r)
                     editingObj.value = r
                     useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
@@ -236,11 +239,12 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
                     console.error(err)
                     useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
                 }).finally(() => {
-                    editingObjChanged.value = false
+                    if (saved) editingObjChanged.value = false
                     loading.value = false
                 })
             } else {
                 return modelClass.value.create(editingObj.value).then((r: T) => {
+                    saved = true
                     emit('create', r)
                     editingObj.value = r
                     useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
@@ -253,7 +257,7 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
                     console.error(err)
                     useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
                 }).finally(() => {
-                    editingObjChanged.value = false
+                    if (saved) editingObjChanged.value = false
                     loading.value = false
                 })
             }

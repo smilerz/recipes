@@ -23,6 +23,20 @@ function mountDialog() {
 }
 
 describe('BatchEditFoodDialog', () => {
+    it.each([
+        ['substitute_siblings', 'substituteSiblings', 'substituteChildren'],
+        ['substitute_children', 'substituteChildren', 'substituteSiblings'],
+    ])('sends the %s switch as %s', async (label, sent, other) => {
+        const w = await openedWith([{id: 3}])
+        apiMock.apiFoodBatchUpdateUpdate.mockResolvedValue({})
+
+        w.findAllComponents({name: 'VSelect'}).find(s => s.props('label') === label)!.vm.$emit('update:modelValue', true)
+        await pressUpdate(w)
+
+        const body = apiMock.apiFoodBatchUpdateUpdate.mock.calls[0]![0].foodBatchUpdate
+        expect([body[sent], body[other]]).toEqual([true, undefined])
+    })
+
     it('has a header pinned to the top of the dialog that carries its title and close button', () => {
         const w = mountDialog()
         expect(w.get('.chrome-bar--top').text()).toContain('Batch edit')

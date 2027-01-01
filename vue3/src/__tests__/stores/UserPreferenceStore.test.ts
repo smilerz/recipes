@@ -294,6 +294,19 @@ describe('UserPreferenceStore', () => {
             expect(store.userSettingsDirty).toBe(false)
         })
 
+        it('tells the caller whether the settings were saved', async () => {
+            const store = useUserPreferenceStore()
+            const prefs = makeUserPreference()
+            apiMock.apiUserPreferenceList.mockResolvedValue([prefs])
+            apiMock.apiUnitList.mockResolvedValue({ results: [] })
+            await store.loadUserSettings()
+
+            apiMock.apiUserPreferencePartialUpdate.mockResolvedValueOnce(prefs).mockRejectedValueOnce(new Error('offline'))
+
+            expect(await store.updateUserSettings(true)).toBe(true)
+            expect(await store.updateUserSettings(true)).toBe(false)
+        })
+
         it('is not dirty before any settings were loaded', () => {
             expect(useUserPreferenceStore().userSettingsDirty).toBe(false)
         })

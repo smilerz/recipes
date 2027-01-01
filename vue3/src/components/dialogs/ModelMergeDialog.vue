@@ -72,7 +72,9 @@ const automate = ref(false)
 const genericModel = getGenericModelFromStringOrDefault(props.model, t)
 const target = ref<null | EditorSupportedTypes>(null)
 
-const {items: sourceItems, failedItems, updatedItems, excluded, chosen, loading, setIncluded, reset, runEach} = useBatchSelection<EditorSupportedTypes>()
+// the target itself can be among the checked items: it is not merged into itself
+const {items: sourceItems, failedItems, updatedItems, excluded, chosen, loading, setIncluded, reset, runEach} = useBatchSelection<EditorSupportedTypes>(
+    item => item.id !== target.value?.id)
 
 watch(dialog, (newValue, oldValue) => {
     if (!oldValue && newValue) {
@@ -91,6 +93,7 @@ async function mergeModel() {
     if (target.value == null) return
     const mergeTarget: EditorSupportedTypes = target.value
 
+    const mergedBefore = updatedItems.value.length
     await runEach(sourceItem => genericModel.merge(sourceItem, mergeTarget), async sourceItem => {
         if (automate.value && Object.prototype.hasOwnProperty.call(sourceItem, 'name') && Object.prototype.hasOwnProperty.call(mergeTarget, 'name')) {
             const automation = {
@@ -105,7 +108,7 @@ async function mergeModel() {
         }
     })
 
-    emit('change')
+    if (updatedItems.value.length > mergedBefore) emit('change')
 }
 
 </script>

@@ -1102,3 +1102,94 @@ describe('RecipeImportPage source that cannot be loaded', () => {
         expect(vm.importResponse).toEqual({})
     })
 })
+
+describe('RecipeImportPage pressing Enter twice, and a server that cannot be reached', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        addErrorMock.mockReset()
+        doAiImportMock.mockReset()
+        fromSourceMock.mockReset()
+    })
+    afterEach(() => window.history.replaceState(null, '', '/'))
+
+    function aiPage() {
+        const {wrapper} = mountPage()
+        const vm = wrapper.vm as any
+        vm.importType = 'ai'
+        vm.stepper = 'url'
+        vm.selectedAiProvider = {id: 9, name: 'Model'}
+        vm.aiMode = 'text'
+        vm.sourceImportText = 'two eggs'
+        return vm
+    }
+
+    it('sends one AI import while the first is unanswered, and another once it has answered', async () => {
+        let fail!: (e: unknown) => void
+        doAiImportMock.mockReturnValueOnce(new Promise((_, reject) => fail = reject)).mockResolvedValue({error: true, msg: 'no'})
+        const vm = aiPage()
+
+        vm.loadRecipeFromAiImport()
+        vm.loadRecipeFromAiImport()
+        expect(doAiImportMock).toHaveBeenCalledTimes(1)
+
+        fail(new Error('network'))
+        await flushPromises()
+        vm.loadRecipeFromAiImport()
+        await flushPromises()
+        vm.loadRecipeFromAiImport()
+
+        expect(doAiImportMock).toHaveBeenCalledTimes(3)
+    })
+
+    it('asks for an address once while the first request is unanswered, and again once it has answered', async () => {
+        let answer!: (r: unknown) => void
+        fromSourceMock.mockReturnValueOnce(new Promise(resolve => answer = resolve)).mockReturnValue(new Promise(() => {}))
+        const vm = mountPage().wrapper.vm as any
+
+        vm.loadRecipeFromUrl({url: 'https://example.com/x'})
+        vm.loadRecipeFromUrl({url: 'https://example.com/x'})
+        expect(fromSourceMock).toHaveBeenCalledTimes(1)
+
+        answer({error: true, recipe: null})
+        await flushPromises()
+        vm.loadRecipeFromUrl({url: 'https://example.com/x'})
+
+        expect(fromSourceMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('loads the address in the shared text when the share also has a url', async () => {
+        fromSourceMock.mockReturnValue(new Promise(() => {}))
+        window.history.replaceState(null, '', '/?url=' + encodeURIComponent('https://example.com/a') + '&text=' + encodeURIComponent('see https://example.com/b'))
+
+        mountPage()
+        await flushPromises()
+
+        expect(fromSourceMock.mock.calls).toEqual([[{recipeFromSource: {url: 'https://example.com/b'}}]])
+    })
+
+    it('loads the url of the share when the shared text holds no address', async () => {
+        fromSourceMock.mockReturnValue(new Promise(() => {}))
+        window.history.replaceState(null, '', '/?url=' + encodeURIComponent('https://example.com/a') + '&text=' + encodeURIComponent('a good soup'))
+
+        mountPage()
+        await flushPromises()
+
+        expect(fromSourceMock.mock.calls).toEqual([[{recipeFromSource: {url: 'https://example.com/a'}}]])
+    })
+
+    it.each([
+        ['the server cannot be reached', new TypeError('network')],
+        ['the refusal is not JSON', {response: {json: () => Promise.reject(new SyntaxError('<html>'))}}],
+    ])('says so when %s, and can be tried again', async (_name, failure) => {
+        fromSourceMock.mockRejectedValue(failure)
+        const vm = mountPage().wrapper.vm as any
+
+        vm.loadRecipeFromUrl({url: 'https://example.com/x'})
+        await flushPromises()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+        expect(vm.loading).toBe(false)
+        vm.loadRecipeFromUrl({url: 'https://example.com/x'})
+        expect(fromSourceMock).toHaveBeenCalledTimes(2)
+    })
+})

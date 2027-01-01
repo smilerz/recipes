@@ -47,6 +47,30 @@ function restoreGlobals() {
 }
 
 describe('ShoppingExportDialog', () => {
+    it('quotes a CSV field that holds the delimiter, a quote or a line break, and no other', async () => {
+        entriesByGroup.splice(0, entriesByGroup.length, group('Fruit; dried', entry(1, 'Fig "black"', 'bag;big'), entry(2, 'Date\npitted'), entry(3, 'Plum')))
+        const wrapper = mountDialog()
+
+        await modeButtons(wrapper)[2].trigger('click')
+
+        expect(exported(wrapper).slice(exported(wrapper).indexOf('\n') + 1))
+            .toBe('"Fruit; dried";;\n1;"bag;big";"Fig ""black"""\n2;;"Date\npitted"\n3;;Plum')
+    })
+
+    it('downloads the whole text when a name holds a #', async () => {
+        entriesByGroup.splice(0, entriesByGroup.length, group('Spice', entry(1, '#5 curry'), entry(2, 'Salt')))
+        const hrefs: string[] = []
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+            hrefs.push(this.getAttribute('href')!)
+        })
+        const wrapper = mountDialog()
+
+        await footerButton(wrapper, 'Download').trigger('click')
+
+        expect(hrefs[0]).not.toContain('#')
+        expect(decodeURIComponent(hrefs[0].slice(hrefs[0].indexOf(',') + 1))).toBe(exported(wrapper))
+    })
+
     beforeEach(() => {
         entriesByGroup.length = 0
         entriesByGroup.push(

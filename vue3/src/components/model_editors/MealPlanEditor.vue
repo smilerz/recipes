@@ -232,8 +232,9 @@ const dateRangeValue = ref([] as Date[])
 const timePickerMenu = ref(false)
 const mealPlanTime = ref('12:00')
 
-watch(() => editingObj.value.mealType, (newType, oldType) => {
-    if (newType?.time && newType?.time !== oldType?.time) {
+// a meal type that is chosen moves the plan to its time; a plan that is only opened keeps the time it has
+watch([() => editingObj.value, () => editingObj.value.mealType], ([plan, newType], [oldPlan, oldType]) => {
+    if (plan === oldPlan && newType?.time && newType?.time !== oldType?.time) {
         mealPlanTime.value = newType.time.substring(0, 5)
         applyTimeToEditingDates()
     }
@@ -323,8 +324,13 @@ const mealPlanBase = computed(() => ({
     'is-changed': editingObjChanged.value || shoppingChoices.value,
     onSave,
     onDelete: () => {
-        useMealPlanStore().plans.delete(editingObj.value.id!)
-        deleteObject()
+        const store = useMealPlanStore()
+        const plan = editingObj.value
+        return deleteObject().then(() => {
+            if (editingObj.value === plan) return  // refused: the plan is still there
+            store.plans.delete(plan.id!)
+            store.removeRecipePlan(plan)
+        })
     },
 }))
 watch(() => [editingObjChanged.value, shoppingChoices.value], ([planChanged, choices]) => emit('changedState', !!(planChanged || choices)))
