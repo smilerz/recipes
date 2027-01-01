@@ -73,4 +73,13 @@ describe('calculateFoodAmount', () => {
     it('returns the rounded number for zero, which has no fraction', () => {
         expect(calculateFoodAmount(0, 5, true)).toBe(0)
     })
+
+    // the amounts are drawn with v-html: __tests__/sinks.test.ts lists those places on the strength of this
+    it.each([true, false])('writes digits and its own fraction tags, whatever it is given (fractions: %s)', useFractions => {
+        for (const amount of [0, 0.5, 1.25, 3, -1.5, 1e21, Infinity, NaN, '<img src=x onerror=alert(1)>', '2<b>', null, undefined, {}]) {
+            const written = String(calculateFoodAmount(amount as number, 1, useFractions))
+            const text = ['<sup>', '</sup>', '<sub>', '</sub>', '&frasl;'].reduce((rest, own) => rest.split(own).join(' '), written)
+            expect(text, `for ${String(amount)}`).not.toMatch(/[<>&"']/)
+        }
+    })
 })

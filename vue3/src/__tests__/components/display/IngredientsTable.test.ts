@@ -445,7 +445,18 @@ describe('IngredientsTable rows: amounts, links, header rows and ticking off', (
         ])
     })
 
-    it.each(layouts)('ticks the line off and on again when its row is clicked (%s)', async (_layout, mobile) => {
+    it.each(layouts)('shows a food whose stored address is not a web address as text, not as a link (%s)', (_layout, mobile) => {
+        const w = mountRows([
+            makeIngredient({id: 1, food: {id: 1, name: 'Miso', url: 'javascript:alert(1)'}}),
+            makeIngredient({id: 2, food: {id: 2, name: 'Salt', url: 'data:text/html,<p>x</p>'}}),
+        ], {mobile})
+
+        expect(w.findAll('a[href]')).toHaveLength(0)
+        expect(w.text()).toContain('Miso')
+        expect(w.text()).toContain('Salt')
+    })
+
+    it.each(layouts)('ticks the line off and on again when its row is clicked (%s)',async (_layout, mobile) => {
         const ingredient = reactive(makeIngredient())
         const w = mountRows([ingredient], {mobile})
         const box = () => w.get('input[type="checkbox"]').element as HTMLInputElement

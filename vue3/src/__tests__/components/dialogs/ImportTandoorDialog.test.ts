@@ -49,4 +49,17 @@ describe('ImportTandoorDialog', () => {
 
         expect(dialog.find('input').exists()).toBe(true)
     })
+
+    it('links the self hosted import only to a web address, never to a script typed into the field', async () => {
+        const w = mountDialog()
+        const dialog = await open(w)
+        await dialog.findAll('.chrome-bar--top .v-tab')[1].trigger('click')
+        await w.vm.$nextTick()
+
+        await dialog.get('input').setValue('javascript:alert(1)//')
+        expect(dialog.findAll('a[href^="javascript:"]')).toHaveLength(0)
+
+        await dialog.get('input').setValue('https://recipes.example.test')
+        expect(dialog.findAll('a').map(a => a.attributes('href'))).toContain(`https://recipes.example.test/recipe/import/?url=${location.href}`)
+    })
 })
