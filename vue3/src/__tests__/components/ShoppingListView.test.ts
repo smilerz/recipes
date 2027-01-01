@@ -174,6 +174,41 @@ describe('ShoppingListView', () => {
             w.unmount()
         })
 
+        const answerWith = (...results: any[]) => {
+            ;(apiMock as any).apiShoppingListEntryList = vi.fn().mockResolvedValue({count: results.length, next: null, results, timestamp: new Date()})
+        }
+        const entry = (over: Record<string, any>) => ({id: 1, amount: 1, checked: false, food: {id: 1, name: 'Milk'}, createdBy: {id: 1, displayName: 'a'}, shoppingLists: [], ...over})
+
+        it('does not call the list empty when its entries are only hidden', async () => {
+            answerWith(entry({delayUntil: new Date(Date.now() + 3600_000)}))
+            const w = mountView()
+            await flushPromises()
+
+            expect(emptyState(w).exists()).toBe(false)
+            w.unmount()
+        })
+
+        it('says the list is empty when everything on it is ticked off', async () => {
+            answerWith(entry({checked: true}))
+            const w = mountView()
+            await flushPromises()
+
+            expect(emptyState(w).exists()).toBe(true)
+            w.unmount()
+        })
+
+        it('does not call the list empty when reloading it failed', async () => {
+            const w = mountView()
+            await flushPromises()
+            ;(apiMock as any).apiShoppingListEntryList = vi.fn().mockRejectedValue(new Error('offline'))
+
+            useShoppingStore().refreshFromAPI()
+            await flushPromises()
+
+            expect(emptyState(w).exists()).toBe(false)
+            w.unmount()
+        })
+
         it('reloads the list from its Refresh menu item', async () => {
             const w = mountView()
             await flushPromises()

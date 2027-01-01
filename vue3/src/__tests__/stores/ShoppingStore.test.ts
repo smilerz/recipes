@@ -550,6 +550,41 @@ describe('ShoppingStore sync queue and paging', () => {
         expect([...store.entries.keys()].sort()).toEqual([1, 3])
     })
 
+    it('keeps the shown entries and the time of the last full load when a later page of a reload fails', async () => {
+        const store = useShoppingStore()
+        apiMock.apiSupermarketCategoryList.mockResolvedValue({results: []})
+        apiMock.apiSupermarketList.mockResolvedValue({results: []})
+        apiMock.apiShoppingListEntryList.mockImplementation(async ({page}: any) => ({results: [makeShoppingListEntry({id: page})], count: 150, next: page < 3 ? 'more' : null}))
+        store.refreshFromAPI()
+        await flushPromises()
+        const loadedAt = new Date(Date.UTC(2026, 0, 1))
+        store.autoSyncLastTimestamp = loadedAt
+
+        apiMock.apiShoppingListEntryList.mockImplementation(async ({page}: any) => {
+            if (page === 2) throw new Error('boom')
+            return {results: [makeShoppingListEntry({id: page})], count: 150, next: page < 3 ? 'more' : null}
+        })
+        store.refreshFromAPI()
+        await flushPromises()
+
+        expect([...store.entries.keys()].sort()).toEqual([1, 2, 3])
+        expect(store.autoSyncLastTimestamp).toEqual(loadedAt)
+    })
+
+    it('goes back to the time of the last full load when a load fails', async () => {
+        const store = useShoppingStore()
+        const loadedAt = new Date(Date.UTC(2026, 0, 1))
+        store.autoSyncLastTimestamp = loadedAt
+        apiMock.apiShoppingListEntryList.mockRejectedValue(new Error('offline'))
+        apiMock.apiSupermarketCategoryList.mockResolvedValue({results: []})
+        apiMock.apiSupermarketList.mockResolvedValue({results: []})
+
+        store.refreshFromAPI()
+        await flushPromises()
+
+        expect(store.autoSyncLastTimestamp).toEqual(loadedAt)
+    })
+
     it('asks for at most four pages at once', async () => {
         vi.useFakeTimers()
         let open = 0

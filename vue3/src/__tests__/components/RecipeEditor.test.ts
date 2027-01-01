@@ -519,6 +519,54 @@ describe('RecipeEditor - working on the steps', () => {
         w.unmount()
     })
 
+    it('brings back an ingredient taken out of the first step after split all', async () => {
+        const {w, steps, button} = await onSteps()
+        await button('.fa-maximize').trigger('click')
+        steps()[0].ingredients.splice(0, 1)
+
+        offered()!.callback()
+
+        expect(steps()[0].ingredients.map((i: any) => i.id)).toEqual([11])
+        w.unmount()
+    })
+
+    it('still undoes split all after the steps were put in another order', async () => {
+        const {w, steps, button} = await onSteps()
+        await button('.fa-maximize').trigger('click')
+        ;(w.vm as any).editingObj.steps = [...steps()].reverse()
+
+        offered()!.callback()
+
+        expect(steps().map(s => s.instruction)).toEqual(['chop\nfry', 'boil', 'serve'])
+        w.unmount()
+    })
+
+    it('says that nothing was undone when the recipe was loaded again meanwhile', async () => {
+        const {w, button} = await onSteps()
+        await button('.fa-minimize').trigger('click')
+        const undo = offered()!
+        ;(w.vm as any).editingObj = recipe()
+
+        undo.callback()
+
+        expect(useMessageStore().snackbarQueue.at(-1)?.msg.text).toBe('UndoNotPossible')
+        w.unmount()
+    })
+
+    it('deletes nothing when the recipe was loaded again while the question was open', async () => {
+        const {w, steps} = await onSteps()
+        let answer: (confirmed: boolean) => void = () => {}
+        confirmOpen.mockReset().mockReturnValue(new Promise<boolean>(resolve => answer = resolve))
+        w.findAllComponents(StepStub)[1].vm.$emit('delete')
+        ;(w.vm as any).editingObj = recipe()
+
+        answer(true)
+        await flushPromises()
+
+        expect(steps().map(s => s.id)).toEqual([1, 2, 3])
+        w.unmount()
+    })
+
     it('offers no undo when split all changes nothing', async () => {
         const {w, steps, button} = await onSteps()
         steps()[0].instruction = 'chop'

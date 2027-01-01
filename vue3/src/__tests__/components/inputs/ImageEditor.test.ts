@@ -214,6 +214,20 @@ describe('ImageEditor picking, pasting and cropping a file', () => {
         expect(w.emitted('file-selected')).toBeUndefined()
     })
 
+    it('keeps the photo already chosen when one over 20 MB is pasted on top of it', async () => {
+        w = mountEditor()
+        const first = photo()
+        paste([first])
+        await loaded()
+
+        paste([sized(LIMIT + 1)])
+        await flushPromises()
+
+        expect(addMessage.mock.calls).toEqual([['error', 'ImageTooLarge', 7000]])
+        expect(api().getFile()).toBe(first)
+        expect(image().exists()).toBe(true)
+    })
+
     it('keeps a photo of exactly 20 MB as it is', async () => {
         w = mountEditor()
         const file = sized(LIMIT)

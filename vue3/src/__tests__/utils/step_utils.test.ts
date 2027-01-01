@@ -182,6 +182,24 @@ describe('step_utils with a blank or missing instruction', () => {
     })
 })
 
+describe('splitting keeps what else a step has', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        settings.showStepIngredients = true
+    })
+
+    const kept = {id: 7, order: 3, file: {id: 2}, stepRecipe: 5, showAsHeader: true, showIngredientsTable: false, ingredients: []}
+
+    it.each([['mix', ['mix']], ['mix\n\n', ['mix']], ['mix\nbake', ['mix', 'bake']]])('on the first step of %j', (instruction, parts) => {
+        const steps: any[] = [{...kept, instruction}]
+
+        splitAllSteps(steps, '\n')
+
+        expect(steps.map(s => s.instruction)).toEqual(parts)
+        expect(steps[0]).toEqual({...kept, instruction: parts[0]})
+    })
+})
+
 describe('splitStep for a step that is not among the steps', () => {
     it('leaves every step as it is', () => {
         const steps = [{instruction: 'a'}, {instruction: 'b'}]
