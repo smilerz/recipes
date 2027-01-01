@@ -157,6 +157,7 @@ watch(range, async days => {
     const mine = ++request
     if (!days?.length) {
         entries.value = []
+        loading.value = false
         return
     }
     const times = days.map(d => d.getTime())

@@ -2,7 +2,7 @@
     <model-editor-base v-bind="editorBase" :dialog="dialog">
         <v-row>
             <v-col>
-                <model-select model="Food" v-model="editingObj.food" :label="$t('Food')"></model-select>
+                <model-select model="Food" v-model="editingObj.food" :label="$t('Food')" :disabled="props.disabledFields.includes('food')"></model-select>
             </v-col>
         </v-row>
         <v-row>
@@ -40,6 +40,7 @@
 <script setup lang="ts">
 
 
+import {PropType} from "vue";
 import {UnitConversion} from "@/openapi";
 
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -47,7 +48,11 @@ import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 
-const props = defineProps(modelEditorProps<UnitConversion>())
+const props = defineProps({
+    ...modelEditorProps<UnitConversion>(),
+    /** fields the caller has settled, e.g. the food when the conversion is edited from that food */
+    disabledFields: {type: Array as PropType<string[]>, default: () => []},
+})
 
 const emit = defineEmits(modelEditorEmits)
 const {initialize, editingObj, editorBase} = useModelEditorFunctions<UnitConversion>('UnitConversion', emit)

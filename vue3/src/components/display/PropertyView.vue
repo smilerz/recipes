@@ -81,6 +81,7 @@ import {ApiApi, PropertyType, Recipe} from "@/openapi";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
+import {useLatestRequest} from "@/composables/useLatestRequest";
 import {roundDecimals} from "@/utils/number_utils.ts";
 
 type PropertyWrapper = {
@@ -191,6 +192,8 @@ const dialog = ref(false)
 const dialogProperty = ref<undefined | PropertyWrapper>(undefined)
 
 const loading = ref(false)
+const startRefresh = useLatestRequest()
+const messageStore = useMessageStore()
 
 onMounted(() => {
     if (!hasFoodProperties.value) {
@@ -202,10 +205,12 @@ onMounted(() => {
  * refresh recipe data to pull updated conversions/properties
  */
 function refreshRecipe() {
+    const isLatest = startRefresh()
     let api = new ApiApi()
     loading.value = true
 
     api.apiRecipeRetrieve({id: recipe.value.id!}).then(r => {
+        if (!isLatest()) return
         recipe.value = r
 
         nextTick(() => {
@@ -221,7 +226,9 @@ function refreshRecipe() {
             loading.value = false
         })
     }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        if (!isLatest()) return
+        loading.value = false
+        messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
     })
 }
 

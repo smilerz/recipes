@@ -790,6 +790,7 @@ function loadRecipeFromAiImport() {
                 }
             }
         }).catch(err => {
+            loading.value = false
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
         })
     }
@@ -830,10 +831,11 @@ function createRecipeFromImport() {
     if (importResponse.value.recipe && !creatingRecipe) {
         creatingRecipe = true
         loading.value = true
-        importResponse.value.recipe.keywords = (importResponse.value.recipe.keywords ?? []).filter(k => k.importKeyword)
+        // a copy: the unticked ones stay on the page, to be chosen again when the create fails
+        const ticked = {...importResponse.value.recipe, keywords: (importResponse.value.recipe.keywords ?? []).filter(k => k.importKeyword)}
 
         // see the SourceImportRecipe -> Recipe cast note in doListImport() above
-        api.apiRecipeCreate({recipe: importResponse.value.recipe as unknown as Recipe}).then(recipe => {
+        api.apiRecipeCreate({recipe: ticked as unknown as Recipe}).then(recipe => {
             const navigate = () => {
                 creatingRecipe = false
                 if (editAfterImport.value) {

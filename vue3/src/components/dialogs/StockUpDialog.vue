@@ -2,6 +2,9 @@
     <dialog-shell v-model="showDialog" :dirty="dirty" :fullscreen="mobile" max-width="640px" :title="$t('StockUp')" icon="$pantry">
         <lookback-period-select class="mb-3" :model-value="days" :options="options" @update:model-value="onPeriodChange"></lookback-period-select>
         <state-block v-if="loading" state="loading"></state-block>
+        <state-block v-else-if="loadFailed" state="error">
+            <v-btn color="primary" variant="tonal" @click="load()">{{ $t('Retry') }}</v-btn>
+        </state-block>
         <state-block v-else-if="rows.length === 0" state="empty" :message="$t('NoRecentPurchases')"></state-block>
         <template v-else>
             <closable-help-alert :title="$t('StockUp')" :text="$t('StockUpHelp')"></closable-help-alert>
@@ -85,6 +88,7 @@ import {stockUpItemsFromRows, stockUpRowsFromEntries} from "@/utils/pantry_utils
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useShoppingStore} from "@/stores/ShoppingStore";
 import {useLookbackPeriod} from "@/composables/useLookbackPeriod.ts";
+import {useLatestRequest} from "@/composables/useLatestRequest";
 
 interface Row {
     food: FoodShopping
@@ -103,6 +107,9 @@ const emit = defineEmits(['stocked'])
 
 const showDialog = ref(false)
 const loading = ref(false)
+const loadFailed = ref(false)
+const startLoad = useLatestRequest()
+const messageStore = useMessageStore()
 const saving = ref(false)
 const rows = ref<Row[]>([])
 const locations = ref<InventoryLocation[]>([])
@@ -192,8 +199,11 @@ function onPeriodChange(newDays: number) {
 }
 
 async function load() {
+    const isLatest = startLoad()
     loading.value = true
+    loadFailed.value = false
     rows.value = []
+    loadedSnapshot.value = editsSnapshot()
     olderCount.value = 0
     const api = new ApiApi()
     try {
@@ -204,6 +214,7 @@ async function load() {
             // locations are optional (null -> backend default); their failure must not kill seeding
             fetchAllPages((page, pageSize) => api.apiInventoryLocationList({page, pageSize})).catch((): InventoryLocation[] => []),
         ])
+        if (!isLatest()) return
         // lowest id first — mirrors the server's default-location pick (FR-B5)
         locations.value = locationRows.sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
         const defaultLocation = locations.value[0] ?? null
@@ -229,9 +240,11 @@ async function load() {
         olderCount.value = Math.max(0, (checked.count ?? 0) - (checked.results ?? []).length)
         loadedSnapshot.value = editsSnapshot()
     } catch (err) {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        if (!isLatest()) return
+        loadFailed.value = true
+        messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
     } finally {
-        loading.value = false
+        if (isLatest()) loading.value = false
     }
 }
 

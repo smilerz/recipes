@@ -121,7 +121,10 @@ const boolUpdateOptions = ref([
  */
 watch(dialog, (newValue, oldValue) => {
     if (!oldValue && newValue && props.items != undefined) {
-        batchUpdateRequest.value.recipeBatchUpdate.recipes = props.items.flatMap(r => r.id!)
+        // what was set for the last batch is not meant for this one
+        batchUpdateRequest.value = {recipeBatchUpdate: {servingsText: '', recipes: props.items.flatMap(r => r.id!)}} as ApiRecipeBatchUpdateUpdateRequest
+        updateServings.value = false
+        selectedBook.value = null
         updateItems.value = JSON.parse(JSON.stringify(props.items))
     }
 })
