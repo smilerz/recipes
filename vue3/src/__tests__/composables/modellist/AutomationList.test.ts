@@ -63,12 +63,19 @@ describe('AutomationList behaviour', () => {
 
     it('shows the flipped disabled state at once and saves it', async () => {
         for (const disabled of [false, true]) {
-            partialUpdate.mockReturnValue(new Promise(() => {}))
+            let saved: (v: unknown) => void = () => {}
+            partialUpdate.mockReturnValue(new Promise(resolve => { saved = resolve }))
             const item = {id: 6, disabled} as any
-            const {shown} = runToggle(item)
+            const {done, shown} = runToggle(item)
             expect(item.disabled).toBe(!disabled)
             expect(shown).toEqual([!disabled])
             expect(partialUpdate).toHaveBeenLastCalledWith({id: 6, patchedAutomation: {disabled: !disabled}})
+
+            saved({})
+            await done
+
+            expect(item.disabled).toBe(!disabled)
+            expect(shown).toEqual([!disabled])
         }
         expect(addError).not.toHaveBeenCalled()
     })

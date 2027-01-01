@@ -109,8 +109,8 @@ describe('the start page for a user with a default page', () => {
         expect((await go('/shopping')).name).toBe('ShoppingListPage')
     })
 
-    it.each([['nothing stored', null], ['a broken value', '{not json']])('stays on the start page with %s', async (_name, stored) => {
-        cachePreference(stored)
+    it('stays on the start page with nothing stored', async () => {
+        cachePreference(null)
 
         expect((await go('/')).name).toBe('StartPage')
     })
@@ -129,6 +129,23 @@ describe('the addresses the app has', () => {
 
     it('mounts the app on the page\'s #app', () => {
         expect(app.mount.mock.calls).toEqual([['#app']])
+    })
+})
+
+// the store has to find the broken value when it is made, so the app is built anew over it
+describe('the start page over a broken cached copy', () => {
+    it('stays on the start page with a broken value', async () => {
+        localStorage.setItem(PREFERENCE, '{not json')
+        vi.resetModules()
+        app.used.length = 0
+        await import('@/apps/tandoor/main')
+        const fresh: Router = app.used.find(plugin => plugin && typeof plugin.beforeEach === 'function')
+        for (const route of fresh.getRoutes()) route.components = {default: {template: '<div/>'}}
+        await fresh.push('/help')
+
+        await fresh.push('/')
+
+        expect(fresh.currentRoute.value.name).toBe('StartPage')
     })
 })
 
