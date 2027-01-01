@@ -3,11 +3,8 @@
  */
 
 import type {FilterDef, ActionDef, StatDef, ListSettings, SortDef, ModelItem} from './types'
-import {ApiApi, AutomationTypeEnum} from '@/openapi'
-import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
+import {AutomationTypeEnum} from '@/openapi'
 import {EDIT_ACTION, DELETE_ACTION} from './commonActions'
-
-const api = new ApiApi()
 
 /** Build select options from AutomationTypeEnum values with matching i18n keys. */
 const AUTOMATION_TYPE_OPTIONS: {value: string, labelKey: string}[] = Object.values(AutomationTypeEnum).map(v => ({
@@ -24,14 +21,6 @@ export const AUTOMATION_ACTION_DEFS: ActionDef[] = [
     {key: 'toggle-disabled', labelKey: 'Disabled', icon: 'fa-solid fa-toggle-off', isToggle: true, toggleField: 'disabled', activeColor: 'error', inactiveColor: '', group: 'Status',
         isActive: (item: ModelItem) => item.disabled,
         colorResolver: (item: ModelItem) => item.disabled ? 'error' : 'success',
-        handler: async (item: ModelItem) => {
-            try {
-                await api.apiAutomationPartialUpdate({id: item.id, patchedAutomation: {disabled: !item.disabled}})
-                item.disabled = !item.disabled
-            } catch (err) {
-                useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-            }
-        },
     },
     EDIT_ACTION,
     DELETE_ACTION,

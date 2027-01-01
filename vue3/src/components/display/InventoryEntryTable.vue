@@ -1,5 +1,7 @@
 <template>
     <div>
+        <v-progress-linear v-if="loading" indeterminate color="primary" class="mb-2"></v-progress-linear>
+
         <state-block v-if="!loading && items.length === 0" state="empty" data-test="pantry-empty"
                      :message="isFiltered ? t('PantryNoMatches') : t('NoPantryEntries')"
                      :hint="isFiltered && unstockedMatches ? t('PantryFoodsNotStocked', {count: unstockedMatches}) : ''"></state-block>

@@ -42,6 +42,7 @@ export type DeviceSettings = {
     recipe_showFootCreatedDate: boolean,
     recipe_showFootUpdatedDate: boolean,
     recipe_showFootImportedFrom: boolean,
+    recipe_keepScreenOn: boolean,
 
     search_itemsPerPage: number,
     search_viewMode: 'table'|'grid',

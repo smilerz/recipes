@@ -164,6 +164,11 @@
                             :label="$t('Show_Imported_From')"
                             hide-details density="compact" color="primary"
                         />
+                        <v-switch
+                            v-model="deviceSettings.recipe_keepScreenOn"
+                            :label="$t('KeepScreenOn')"
+                            hide-details density="compact" color="primary"
+                        />
                     </v-expansion-panel-text>
                 </v-expansion-panel>
 

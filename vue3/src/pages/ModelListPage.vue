@@ -91,6 +91,8 @@
                     @update:options="loadItems"
                     @action="handleActionWithConfirmation"
                     @load-more="loadMoreChildren"
+                    :row-clickable="!!currentModel?.rowRoute"
+                    @open="openRow"
                 >
                     <template #before-footer>
                         <model-list-stats-footer v-if="statsAvailable && showStats" v-bind="statsFooterProps" />
@@ -112,6 +114,7 @@
                     :page="page"
                     :items-per-page="pageSize"
                     disable-sort
+                    v-bind="rowClickProps"
                 >
                     <!-- Non-paginated models (e.g. User/Group) return a bare array, not a server
                          page — suppress VDataTableServer's server-pagination footer for them. -->
@@ -346,6 +349,16 @@ const {isPinned, showStats, showColumnHeaders, quickActionKeys, desktopSubtitleK
 provide(MODEL_LIST_SETTINGS_KEY, settings)
 const useMobileList = computed(() => mobile.value && hasEnhancedList.value && !!currentModel.value?.listSettings?.mobileList)
 const statsAvailable = computed(() => !!currentModel.value?.listSettings?.statsFooter)
+
+function openRow(item: ModelItem) {
+    const route = currentModel.value?.rowRoute?.(item)
+    if (route) router.push(route)
+}
+
+// the table of a list whose rows open a page; while rows are being selected a click opens nothing
+const rowClickProps = computed(() => currentModel.value?.rowRoute && !selectMode.value
+    ? {hover: true, class: 'clickable-rows', 'onClick:row': (_event: MouseEvent, {item}: {item: ModelItem}) => openRow(item)}
+    : {})
 // what the stats card shows, for the table's footer and for the list of a phone
 const statsFooterProps = computed(() => ({
     pageCount: rawItems.value.length,
@@ -764,5 +777,8 @@ async function executeHeaderAction(handler: () => Promise<void> | void) {
 }
 .tree-expand-btn i {
     transition: transform 0.2s;
+}
+:deep(.clickable-rows tbody tr) {
+    cursor: pointer;
 }
 </style>

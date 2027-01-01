@@ -1379,6 +1379,7 @@
   "ReplaceTokenNow": "Replace now: the current token stops working",
   "KeepOldTokenOneDay": "Keep the current token working for 1 day",
   "KeepOldTokenDays": "Keep the current token working for {days} days",
+  "KeepScreenOn": "Keep the screen on",
   "ApiToken": "API token",
   "TokenScopes": "Scopes",
   "TokenScopesHelp": "A token can only do what its scopes allow.",

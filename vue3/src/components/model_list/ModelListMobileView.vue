@@ -132,7 +132,7 @@
                     @touchcancel.passive="swipeActive && swipe.onTouchCancel($event, item.id)"
                 >
                     <!-- in tree view the chevron column stands in the row's own left padding, so the names are not pushed further in -->
-                    <v-list-item density="compact" :class="{'tree-row': treeActive}">
+                    <v-list-item density="compact" :class="{'tree-row': treeActive}" v-on="rowClickable && !selectMode ? {click: () => $emit('open', item)} : {}">
                         <template #prepend>
                             <div class="d-flex align-center" :style="treeActive ? { paddingLeft: ((item._depth ?? 0) * 20) + 'px' } : undefined">
                                 <v-checkbox-btn
@@ -234,6 +234,8 @@ const props = withDefaults(defineProps<{
     toggleExpand: (id: number) => void,
     settingsKey: string,
     labelField?: string,
+    /** a click on a row is reported as `open`; not in select mode */
+    rowClickable?: boolean,
 }>(), {
     labelField: 'name',
 })
@@ -245,6 +247,7 @@ const emit = defineEmits<{
     'update:options': [options: { page: number, itemsPerPage: number }],
     action: [key: string, item: ModelItem],
     'load-more': [parentId: number],
+    open: [item: ModelItem],
 }>()
 
 /** Resolve action keys to action defs, filtering out missing/invisible */

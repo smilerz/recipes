@@ -315,6 +315,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
             recipe_showFootCreatedDate: true,
             recipe_showFootUpdatedDate: true,
             recipe_showFootImportedFrom: true,
+            recipe_keepScreenOn: true,
 
             search_itemsPerPage: 50,
             search_viewMode: 'grid',
