@@ -584,7 +584,7 @@ def _second_space(client, space, group_name):
 def test_switching_over_the_api_returns_the_user_space_and_makes_it_the_only_active_one(u1_s1, space_1, space_2):
     user = _second_space(u1_s1, space_2, 'user')
 
-    r = u1_s1.get(reverse(SWITCH_URL, args=[space_2.id]))
+    r = u1_s1.post(reverse(SWITCH_URL, args=[space_2.id]))
 
     assert r.status_code == 200
     assert r.json()['space'] == space_2.id
@@ -593,7 +593,7 @@ def test_switching_over_the_api_returns_the_user_space_and_makes_it_the_only_act
 
 
 def test_switching_over_the_api_to_a_space_the_user_is_not_in_gives_404_and_keeps_the_active_space(u1_s1, space_1, space_2):
-    r = u1_s1.get(reverse(SWITCH_URL, args=[space_2.id]))
+    r = u1_s1.post(reverse(SWITCH_URL, args=[space_2.id]))
 
     assert r.status_code == 404
     with scopes_disabled():
@@ -613,3 +613,13 @@ def test_an_answer_about_group_permission_does_not_survive_a_switch_of_the_activ
         switch_user_active_space(user, space_2)
 
     assert not has_group_permission(user, ('user',))
+
+
+def test_switching_over_the_api_answers_405_to_a_get_and_keeps_the_active_space(u1_s1, space_1, space_2):
+    _second_space(u1_s1, space_2, 'user')
+
+    r = u1_s1.get(reverse(SWITCH_URL, args=[space_2.id]))
+
+    assert r.status_code == 405
+    with scopes_disabled():
+        assert UserSpace.objects.get(user=auth.get_user(u1_s1), space=space_1).active
