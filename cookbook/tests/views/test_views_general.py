@@ -59,13 +59,13 @@ def test_a_view_for_users_only_sends_others_to_the_no_permission_page(fixture, r
     assert response['Location'].startswith(reverse('view_no_perm'))
 
 
-def _telegram_bot(space, owner_client):
+def _telegram_bot(space, owner_client, chat_id=''):
     from django.contrib import auth
     from django_scopes import scopes_disabled
 
     from cookbook.models import TelegramBot
     with scopes_disabled():
-        return TelegramBot.objects.create(token='secret-bot-token', created_by=auth.get_user(owner_client), space=space)
+        return TelegramBot.objects.create(token='secret-bot-token', created_by=auth.get_user(owner_client), space=space, chat_id=chat_id)
 
 
 def _telegram_answer():
@@ -141,21 +141,122 @@ def _telegram_post(client, bot, text):
     return client.post(reverse('telegram_hook', args=[bot.webhook_token]), json.dumps({'message': {'chat': {'id': 123}, 'text': text}}), content_type='application/json')
 
 
-def test_the_first_telegram_message_claims_the_bot_and_is_not_dropped(u1_s1, space_1):
+def _telegram_bot_entries(space):
     from django_scopes import scopes_disabled
 
     from cookbook.models import ShoppingListEntry
-    bot = _telegram_bot(space_1, u1_s1)
-    _telegram_post(u1_s1, bot, '2 apples')
     with scopes_disabled():
-        assert ShoppingListEntry.objects.filter(space=space_1, created_by=bot.created_by).count() == 1
+        return ShoppingListEntry.objects.filter(space=space).count()
+
+
+def _telegram_bot_now(bot):
+    from django_scopes import scopes_disabled
+
+    from cookbook.models import TelegramBot
+    with scopes_disabled():
+        return TelegramBot.objects.get(pk=bot.pk)
+
+
+def test_a_message_from_a_claimed_chat_is_added_to_the_shopping_list(u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1, chat_id='123')
+
+    _telegram_post(u1_s1, bot, '2 apples')
+
+    assert _telegram_bot_entries(space_1) == 1
+
+
+def test_setup_gives_the_one_time_code_of_a_bot_that_has_no_chat_yet(u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+
+    with _telegram_answer():
+        r = u1_s1.post(reverse('telegram_setup', args=[bot.pk]))
+
+    code = json.loads(r.content)['setup_code']
+    assert len(code) >= 8
+    assert _telegram_bot_now(bot).setup_code == code
+
+
+def test_setup_gives_a_new_code_each_time(u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+
+    with _telegram_answer():
+        first = json.loads(u1_s1.post(reverse('telegram_setup', args=[bot.pk])).content)['setup_code']
+        second = json.loads(u1_s1.post(reverse('telegram_setup', args=[bot.pk])).content)['setup_code']
+
+    assert first != second
+    assert _telegram_bot_now(bot).setup_code == second
+
+
+def test_setup_gives_no_code_to_a_bot_that_already_has_a_chat(u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1, chat_id='123')
+
+    with _telegram_answer():
+        r = u1_s1.post(reverse('telegram_setup', args=[bot.pk]))
+
+    assert 'setup_code' not in json.loads(r.content)
+    assert _telegram_bot_now(bot).setup_code == ''
+
+
+@pytest.mark.parametrize("form", ['{code}', '/start {code}'])
+def test_the_message_with_the_code_claims_the_bot_and_adds_nothing(form, u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+    with _telegram_answer():
+        code = json.loads(u1_s1.post(reverse('telegram_setup', args=[bot.pk])).content)['setup_code']
+
+    _telegram_post(u1_s1, bot, form.format(code=code))
+
+    bot = _telegram_bot_now(bot)
+    assert (bot.chat_id, bot.setup_code) == ('123', '')
+    assert _telegram_bot_entries(space_1) == 0
+
+
+@pytest.mark.parametrize("text", ['2 apples', 'wrong-code', ''])
+def test_a_message_without_the_code_does_not_claim_the_bot_and_adds_nothing(text, u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+    with _telegram_answer():
+        u1_s1.post(reverse('telegram_setup', args=[bot.pk]))
+
+    _telegram_post(u1_s1, bot, text)
+
+    assert _telegram_bot_now(bot).chat_id == ''
+    assert _telegram_bot_entries(space_1) == 0
+
+
+def test_a_message_to_a_bot_that_was_never_set_up_does_not_claim_it(u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+
+    _telegram_post(u1_s1, bot, '2 apples')
+    _telegram_post(u1_s1, bot, '')
+
+    assert _telegram_bot_now(bot).chat_id == ''
+    assert _telegram_bot_entries(space_1) == 0
+
+
+def test_the_code_cannot_be_used_again_after_it_claimed_the_bot(u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+    with _telegram_answer():
+        code = json.loads(u1_s1.post(reverse('telegram_setup', args=[bot.pk])).content)['setup_code']
+    _telegram_post(u1_s1, bot, code)
+
+    u1_s1.post(reverse('telegram_hook', args=[bot.webhook_token]), json.dumps({'message': {'chat': {'id': 999}, 'text': code}}), content_type='application/json')
+
+    assert _telegram_bot_now(bot).chat_id == '123'
+
+
+def test_remove_drops_an_unused_code(u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+    with _telegram_answer():
+        u1_s1.post(reverse('telegram_setup', args=[bot.pk]))
+        u1_s1.post(reverse('telegram_remove', args=[bot.pk]))
+
+    assert _telegram_bot_now(bot).setup_code == ''
 
 
 def test_a_telegram_message_keeps_a_fractional_amount_and_defaults_to_one(u1_s1, space_1):
     from django_scopes import scopes_disabled
 
     from cookbook.models import ShoppingListEntry
-    bot = _telegram_bot(space_1, u1_s1)
+    bot = _telegram_bot(space_1, u1_s1, chat_id='123')
     _telegram_post(u1_s1, bot, '0.5 kg flour')
     _telegram_post(u1_s1, bot, 'rice')
     with scopes_disabled():
