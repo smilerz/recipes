@@ -2010,14 +2010,15 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
                 if parent_food is None:
                     return invalid_id_response('parent_set', parent_set)
 
+            changes = {}
             if 'category' in serializer.validated_data:
                 category = serializer.validated_data['category']
                 if category is not None and not SupermarketCategory.objects.filter(id=category, space=request.space).exists():
                     return invalid_id_response('category', category)
-                self._save_each(foods, supermarket_category_id=category)
+                changes['supermarket_category_id'] = category
 
             if 'ignore_shopping' in serializer.validated_data and serializer.validated_data['ignore_shopping'] is not None:
-                self._save_each(foods, ignore_shopping=serializer.validated_data['ignore_shopping'])
+                changes['ignore_shopping'] = serializer.validated_data['ignore_shopping']
 
             if on_hand is not None:
                 shared_users = User.objects.filter(id__in=get_household_user_ids(request.user_space))
@@ -2029,10 +2030,13 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
                                         household=household, shared_users=shared_users, location=location)
 
             if 'substitute_children' in serializer.validated_data and serializer.validated_data['substitute_children'] is not None:
-                self._save_each(foods, substitute_children=serializer.validated_data['substitute_children'])
+                changes['substitute_children'] = serializer.validated_data['substitute_children']
 
             if 'substitute_siblings' in serializer.validated_data and serializer.validated_data['substitute_siblings'] is not None:
-                self._save_each(foods, substitute_siblings=serializer.validated_data['substitute_siblings'])
+                changes['substitute_siblings'] = serializer.validated_data['substitute_siblings']
+
+            if changes:
+                self._save_each(foods, **changes)  # one save per food whatever the number of fields
 
             # ---------- relations -------------
             vd = serializer.validated_data
