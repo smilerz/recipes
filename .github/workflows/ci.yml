@@ -74,7 +74,7 @@ jobs:
               if: steps.relevant.outputs.build == 'true'
               timeout-minutes: 5
               run: sudo apt-get update
-            - uses: awalsh128/cache-apt-pkgs-action@v2.1.0
+            - uses: awalsh128/cache-apt-pkgs-action@e2386ded6683564b40299d8b8e2ecd74275cd899  # v2.1.0
               if: steps.relevant.outputs.build == 'true'
               with:
                   packages: libsasl2-dev python3-dev libxml2-dev libxmlsec1-dev libxslt1-dev libldap2-dev libssl-dev gcc musl-dev libwebp-dev libffi-dev cargo python3-dev g++ curl
@@ -228,7 +228,7 @@ jobs:
             # One upload per push/PR is enough - coverage doesn't vary by matrix leg.
             - name: Upload backend coverage to Codecov
               if: steps.relevant.outputs.build == 'true' && matrix.python-version == '3.13' && matrix.node-version == '24'
-              uses: codecov/codecov-action@v7
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32  # v7
               with:
                   token: ${{ secrets.CODECOV_TOKEN }}
                   files: ./docs/reports/coverage/coverage.xml
