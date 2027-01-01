@@ -24,36 +24,39 @@
 </template>
 
 <script setup lang="ts">
-import {onMounted, PropType, ref, watch} from "vue";
+import {computed, onMounted, PropType, ref, watch} from "vue";
 import {DateTime} from "luxon";
 import {MealPlan, Recipe, RecipeOverview} from "@/openapi";
 import {api} from "@/api/client";
-import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
+import {useApiRequest} from "@/composables/useApiRequest";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 
 const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeOverview>, required: true},
 })
 
-const planned = ref<MealPlan[]>([])
+// nothing here draws a failure, so a plan that is not found is reported too
+const planRead = useApiRequest(async () => {
+    if (props.recipe.id == undefined) return []
+    const result = await api().apiMealPlanList({recipe: [String(props.recipe.id)], fromDate: DateTime.now().toISODate()!, pageSize: 50})
+    return [...(result.results ?? [])].sort((a, b) => a.fromDate.getTime() - b.fromDate.getTime())
+}, {report404: true})
+/** the entries of this recipe from today on, soonest first; those read before stay while they are read again */
+const planned = computed<MealPlan[]>(() => planRead.data ?? [])
 const addDialog = ref(false)
 
 function shortDate(date: Date): string {
     return DateTime.fromJSDate(date).toFormat('ccc M/d')
 }
 
-/** the entries of this recipe from today on, soonest first */
-async function load() {
-    planned.value = []
-    if (props.recipe.id == undefined) return
-    try {
-        const result = await api().apiMealPlanList({recipe: [String(props.recipe.id)], fromDate: DateTime.now().toISODate()!, pageSize: 50})
-        planned.value = [...(result.results ?? [])].sort((a, b) => a.fromDate.getTime() - b.fromDate.getTime())
-    } catch (err) {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    }
+function load() {
+    return planRead.run()
 }
 
 onMounted(load)
-watch(() => props.recipe.id, load)
+watch(() => props.recipe.id, () => {
+    // the plan of the recipe before is not this one's
+    planRead.data = undefined
+    load()
+})
 </script>

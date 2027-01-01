@@ -128,6 +128,8 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
             })
         } catch (err) {
             messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
+            // a node whose children could not be read is not open: one more press reads them again
+            if (!loaded && parentId !== null) removeFromExpandedIds(parentId)
         } finally {
             removeFromLoadingIds(key)
         }

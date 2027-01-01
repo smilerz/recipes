@@ -30,6 +30,8 @@
             <model-edit-dialog model="AccessToken" @create="loadAccessTokens()" :close-after-create="false"></model-edit-dialog>
         </v-btn>
 
+        <request-state v-if="tokensRead.state === 'error'" :request="tokensRead" :empty="!accessTokenList.length" inline></request-state>
+
         <v-list class="mt-2" border>
             <v-list-item v-for="at in accessTokenList" :key="at.id" data-test="token-row">
                 <v-list-item-title class="font-weight-bold">{{ $t(describeToken(at.scope).nameKey) }}</v-list-item-title>
@@ -58,7 +60,9 @@
 <script setup lang="ts">
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 
-import {computed, onMounted, ref} from "vue";
+import {computed, onMounted} from "vue";
+import RequestState from "@/components/common/RequestState.vue";
+import {useApiRequest} from "@/composables/useApiRequest";
 import {AccessToken} from "@/openapi";
 import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
@@ -72,18 +76,15 @@ import ApiTokenHelpDialog from "@/components/dialogs/ApiTokenHelpDialog.vue";
 import {useI18n} from "vue-i18n";
 
 const {t} = useI18n()
-const accessTokenList = ref([] as AccessToken[])
+const tokensRead = useApiRequest(() => api().apiAccessTokenList())
+const accessTokenList = computed<AccessToken[]>(() => tokensRead.data ?? [])
 
 onMounted(() => {
     loadAccessTokens()
 })
 
 function loadAccessTokens() {
-    api().apiAccessTokenList().then(r => {
-        accessTokenList.value = r
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    })
+    tokensRead.run()
 }
 
 /** the newest token of each kind of link (the calendar feed, the bookmarklet): the one to use */

@@ -3,6 +3,8 @@
     <v-container>
         <v-card :loading="recipeLoading || propertyTypesLoading">
             <v-card-text>
+                <request-state v-if="typesRead.state === 'error'" :request="typesRead" inline></request-state>
+                <request-state v-if="recipeRead.state === 'error'" :request="recipeRead" inline></request-state>
                 <model-select model="Recipe" v-model="recipe" @update:model-value="recipeSelected()">
                     <template #append>
                         <v-btn :aria-label="$t('Open')" :title="$t('Open')" icon="fa-solid fa-arrow-up-right-from-square" :to="{name : 'RecipeViewPage', params: {id: recipe.id }}" v-if="recipe != undefined"></v-btn>
@@ -174,7 +176,9 @@
 <script setup lang="ts">
 import PageHeader from '@/components/common/PageHeader.vue'
 
-import {computed, onMounted, ref} from "vue";
+import {computed, onMounted, ref, watch} from "vue";
+import RequestState from "@/components/common/RequestState.vue";
+import {useApiRequest} from "@/composables/useApiRequest";
 import {Food, Ingredient, Property, PropertyType, Recipe, Unit} from "@/openapi";
 import {api} from "@/api/client";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -213,8 +217,26 @@ const recipe = ref<undefined | Recipe>()
 const propertyTypes = ref([] as PropertyType[])
 const ingredients = ref(new Map<number, IngredientLoading>())
 
-const recipeLoading = ref(false)
-const propertyTypesLoading = ref(false)
+const recipeRead = useApiRequest((_signal, id: number) => api().apiRecipeRetrieve({id}), {keep: 'clear'})
+const typesRead = useApiRequest(() => api().apiPropertyTypeList(), {keep: 'clear'})
+const recipeLoading = computed(() => recipeRead.state === 'loading')
+const propertyTypesLoading = computed(() => typesRead.state === 'loading')
+
+// the foods are only laid out once the types are there: laying them out over no types would drop the values they have
+let propertyTypesLoaded = false
+
+watch(() => recipeRead.data, read => {
+    if (!read) return
+    recipe.value = read
+    buildIngredientMap()
+}, {flush: 'sync'})
+
+watch(() => typesRead.data, read => {
+    if (!read) return
+    propertyTypes.value = read.results
+    propertyTypesLoaded = true
+    buildIngredientMap()
+}, {flush: 'sync'})
 
 onMounted(() => {
     loadPropertyTypes()
@@ -231,15 +253,10 @@ onMounted(() => {
  * @param id recipe id
  */
 function loadRecipe(id: number) {
-    recipeLoading.value = true
-    api().apiRecipeRetrieve({id: id}).then(r => {
-        recipe.value = r
-        buildIngredientMap()
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    }).finally(() => {
-        recipeLoading.value = false
-    })
+    // the foods of the recipe before are not those of the one now picked
+    recipeRead.data = undefined
+    ingredients.value = new Map<number, IngredientLoading>()
+    recipeRead.run(id)
 }
 
 /** the picker's choice: load the recipe that was picked, or empty the table when it was cleared */
@@ -247,33 +264,24 @@ function recipeSelected() {
     if (recipe.value) {
         loadRecipe(recipe.value.id!)
     } else {
+        recipeRead.abort()
         buildIngredientMap()
     }
 }
 
 /** a newly created property type also gets its cell on every food */
 function addPropertyType(propertyType: PropertyType) {
+    // a list that could not be read is not complete with the new one added to it
+    if (typesRead.state === 'error') return loadPropertyTypes()
     propertyTypes.value.push(propertyType)
     buildIngredientMap()
 }
-
-// the foods are only laid out once the types are there: laying them out over no types would drop the values they have
-let propertyTypesLoaded = false
 
 /**
  * load property types from server, if successful trigger building of food map
  */
 function loadPropertyTypes() {
-    propertyTypesLoading.value = true
-    api().apiPropertyTypeList().then(r => {
-        propertyTypes.value = r.results
-        propertyTypesLoaded = true
-        buildIngredientMap()
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    }).finally(() => {
-        propertyTypesLoading.value = false
-    })
+    typesRead.run()
 }
 
 /**

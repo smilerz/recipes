@@ -74,6 +74,9 @@ export function useModelListTree(
             return
         }
 
+        // pressed again while its children are on their way
+        if (loadingIds.value.has(id)) return
+
         // Expand: fetch children if not cached
         if (!childrenCache.has(id)) {
             loadingIds.value.add(id)

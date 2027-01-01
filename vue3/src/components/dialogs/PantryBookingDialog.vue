@@ -1,6 +1,8 @@
 <template>
     <dialog-shell v-model="dialog" :dismiss="bookingMode == 'confirm' ? 'none' : undefined" max-width="900" activator="model" icon="fas fa-jar" :title="dialogTitle">
-        <v-row v-if="['add','edit'].includes(bookingMode)">
+        <!-- a lot that is on its way or could not be read is not an empty form -->
+        <request-state v-if="entryUnread" :request="form.entryRead" inline></request-state>
+        <v-row v-else-if="['add','edit'].includes(bookingMode)">
             <v-col>
                 <v-form>
                     <inventory-entry-form-fields :form="form" :booking-mode="bookingMode"></inventory-entry-form-fields>
@@ -17,7 +19,7 @@
                 <v-btn color="warning" prepend-icon="$close" @click="dialog = false; resetForm()">{{ $t('Close') }}</v-btn>
                 <v-btn color="success" prepend-icon="$copy" @click="form.copyConfirmEntry">{{ $t('Copy') }}</v-btn>
             </template>
-            <v-btn v-else color="success" prepend-icon="$save" @click="save">{{ $t('Save') }}</v-btn>
+            <v-btn v-else color="success" prepend-icon="$save" :disabled="entryUnread" @click="save">{{ $t('Save') }}</v-btn>
         </template>
     </dialog-shell>
 </template>
@@ -25,6 +27,7 @@
 <script setup lang="ts">
 
 import DialogShell from '@/components/dialogs/DialogShell.vue'
+import RequestState from '@/components/common/RequestState.vue'
 import InventoryEntryFormFields from "@/components/inputs/InventoryEntryFormFields.vue";
 import InventoryEntryConfirmStep from "@/components/inputs/InventoryEntryConfirmStep.vue";
 import {useI18n} from "vue-i18n";
@@ -60,6 +63,9 @@ const form = useInventoryEntryForm(t, {
         bookingMode.value = 'add'
     },
 })
+
+// only an edit of a lot waits for one: an Add on a dialog that failed to read a lot before has its form
+const entryUnread = computed(() => bookingMode.value === 'edit' && !!props.inventoryEntryId && (form.entryRead.state === 'loading' || form.entryRead.state === 'error'))
 
 const {
     editTab, food, inventoryEntry, inventoryLocation, subLocation, code, amount, unit, expires,
