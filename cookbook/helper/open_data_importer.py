@@ -8,7 +8,7 @@ from cookbook.models import (Food, FoodProperty, Property, PropertyType, Superma
                              SupermarketCategory, SupermarketCategoryRelation, Unit, UnitConversion)
 import re
 
-from recipes.settings import DEBUG
+from django.conf import settings
 
 
 class OpenDataImportResponse:
@@ -318,7 +318,7 @@ class OpenDataImporter:
                         od_response.total_updated += 1
                     except IntegrityError:
                         od_response.total_errored += 1
-                        if DEBUG:
+                        if settings.DEBUG:
                             traceback.print_exc()
 
         if len(create_list) > 0:
@@ -329,7 +329,7 @@ class OpenDataImporter:
                     od_response.total_created += 1
                 except IntegrityError:
                     od_response.total_errored += 1
-                    if DEBUG:
+                    if settings.DEBUG:
                         traceback.print_exc()
 
         # --------------- PROPERTY STUFF -----------------------

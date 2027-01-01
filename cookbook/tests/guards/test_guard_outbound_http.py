@@ -1,6 +1,6 @@
 """Outbound HTTP goes through safe_request (cookbook/helper/HelperFunctions.py), which refuses requests to internal addresses.
 
-Importing a raw HTTP client (requests, httpx, aiohttp, urllib.request, urllib3, http.client) or an AI client that makes its own
+Importing a raw HTTP client (requests, httpx, aiohttp, urllib.request, urllib3, http.client), the WebDAV client (webdav3) or an AI client that makes its own
 requests (litellm) anywhere else means a request that is not SSRF-filtered. Every such import in the code is listed here with the
 reason; a new one fails until it goes through safe_request or is reviewed and listed.
 """
@@ -8,7 +8,7 @@ import ast
 
 from cookbook.tests.guards.framework import Allowed, assert_guard, count_by_scope, read_test_sources, scan_files
 
-CLIENTS = {'requests', 'httpx', 'aiohttp', 'urllib3', 'litellm', 'http.client', 'urllib.request'}
+CLIENTS = {'requests', 'httpx', 'aiohttp', 'urllib3', 'litellm', 'http.client', 'urllib.request', 'webdav3'}
 
 
 def client_of(module):
@@ -41,8 +41,10 @@ ALLOWLIST = {
         1, 'imports the callback base class (CustomLogger) only, the file makes no request; the AI features are being reworked'),
     'cookbook/helper/hcaptcha/fields.py::<module>::import urllib.request': Allowed(
         1, 'verifies the captcha answer against the hCaptcha service at a fixed address (through the configured proxy)'),
+    'cookbook/provider/nextcloud.py::<module>::import webdav3': Allowed(
+        1, 'the Nextcloud storage talks WebDAV to the address the user configured for the storage; the client makes its own requests, so they are not SSRF-filtered (audit row c995 tracks moving it behind safe_request)'),
     'cookbook/provider/nextcloud.py::<module>::import requests': Allowed(
-        1, 'imports HTTPBasicAuth only; the requests themselves go through safe_request'),
+        1, 'imports HTTPBasicAuth only; the calls the provider makes itself go through safe_request (the WebDAV client is listed separately)'),
     'cookbook/views/api.py::<module>::import litellm': Allowed(
         3, 'the AI endpoints call the provider the space configured; the AI features are being reworked'),
     'cookbook/views/api.py::<module>::import requests': Allowed(
@@ -73,6 +75,11 @@ def test_detector_finds_each_way_of_importing_a_client():
         ('<module>', 'import litellm'): 1,
         ('f', 'import http.client'): 2,
     }
+
+
+def test_detector_finds_the_webdav_client_which_makes_its_own_requests():
+    source = 'import webdav3.client as wc\nfrom webdav3.client import Client\nimport webdav3\n'
+    assert count_by_scope(source, imports_http_client) == {('<module>', 'import webdav3'): 3}
 
 
 def test_detector_ignores_the_safe_client_and_other_imports():

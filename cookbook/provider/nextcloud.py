@@ -7,7 +7,7 @@ from cookbook.helper.HelperFunctions import safe_request
 from cookbook.provider.provider import Provider
 from requests.auth import HTTPBasicAuth
 
-from recipes.settings import DEBUG
+from django.conf import settings
 
 
 class Nextcloud(Provider):
@@ -28,12 +28,12 @@ class Nextcloud(Provider):
     def import_all(monitor):
         client = Nextcloud.get_client(monitor.storage)
 
-        if DEBUG:
+        if settings.DEBUG:
             print(f'TANDOOR_PROVIDER_DEBUG checking path  {monitor.path} with client {client}')
 
         files = client.list(monitor.path)
 
-        if DEBUG:
+        if settings.DEBUG:
             print(f'TANDOOR_PROVIDER_DEBUG file list  {files}')
 
         return Nextcloud.import_new(monitor, Nextcloud._listed(monitor, files))
@@ -41,7 +41,7 @@ class Nextcloud(Provider):
     @staticmethod
     def _listed(monitor, files):
         for file in files:
-            if DEBUG:
+            if settings.DEBUG:
                 print(f'TANDOOR_PROVIDER_DEBUG importing file {file}')
             yield monitor.path + '/' + file, os.path.splitext(file)[0], {}
 
