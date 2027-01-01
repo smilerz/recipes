@@ -2,8 +2,8 @@
 
 A tag such as `@v4` can be moved by whoever owns the action, and the step then runs the new code with the secrets the job hands it
 (registry login, upload token, permission to delete runs). A 40 character commit in `uses:` cannot move; Dependabot keeps it current
-and reads the `# v4` comment after it. Actions from GitHub itself (`actions/`, `github/`) and the Docker set-up actions that get no
-secret stay on tags and are listed with the reason; any other action must be pinned, or reviewed and listed.
+and reads the `# v4` comment after it. Actions from GitHub itself (`actions/`, `github/`) and the Docker actions listed
+below stay on tags, each with its reason; any other action must be pinned, or reviewed and listed.
 """
 import pathlib
 import re
