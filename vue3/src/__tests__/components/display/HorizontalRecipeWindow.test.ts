@@ -562,6 +562,23 @@ describe('HorizontalRecipeWindow — sections built from one thing, a saved sear
         expect(shown()).toContain(5)
     })
 
+    it('meal_plan: asks for no recipes, the start page shows that section with its own component', async () => {
+        await mountSection({mode: 'meal_plan', filterId: 3})
+
+        expect(apiMock.apiRecipeList).not.toHaveBeenCalled()
+    })
+
+    it.each<[StartPageSectionMode, string, Record<string, unknown>]>([
+        ['new', 'not flagged as new', {_new: false}],
+        ['recent', 'marked as never viewed', {_new: true, recent: '0'}],
+    ])('%s: leaves out a recipe %s', async (mode, _why, unwanted) => {
+        apiMock.apiRecipeList = vi.fn().mockResolvedValue({count: 2, results: [{id: 1, name: 'Kept', _new: true}, {id: 2, name: 'Left out', ...unwanted}]})
+
+        const {shown} = await mountSection({mode})
+
+        expect(shown()).toEqual([1])
+    })
+
     it('books: an older answer that comes late does not replace a newer one', async () => {
         ;(apiMock as any).apiRecipeBookRetrieve = vi.fn().mockResolvedValue({id: 5, name: 'Book', filter: null})
         const pending: Array<(v: unknown) => void> = []

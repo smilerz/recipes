@@ -14,7 +14,14 @@ vi.mock('@/openapi', async (importOriginal) => ({
     ApiApi: class { constructor() { return apiMock } },
 }))
 
+const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError}),
+}))
+
 import PropertyView from '@/components/display/PropertyView.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 // shows its content only while open, like the real dialog (which teleports it)
 const DialogStub = defineComponent({
@@ -59,11 +66,15 @@ async function openDialog(editStub: any = true) {
 }
 
 describe('PropertyView detail dialog', () => {
-    it('is closed until a property row asks for its details', async () => {
+    it('is closed until a property row asks for its details, and working the rows out writes nothing to the console', async () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {})
         const wrapper = mountView()
         await flushPromises()
 
+        expect(wrapper.findAll('tbody tr')).toHaveLength(2)
         expect(wrapper.find('.dialog-stub').text()).toBe('')
+        expect(log).not.toHaveBeenCalled()
+        log.mockRestore()
     })
 
     it('titles the dialog with the rounded total, unit and name of the clicked property', async () => {
@@ -119,6 +130,18 @@ describe('PropertyView detail dialog', () => {
         expect(wrapper.find('.dialog-stub').text()).toBe('')
     })
 
+    it('reports a recipe that cannot be reloaded', async () => {
+        resetApiMock()
+        const failure = new Error('offline')
+        apiMock.apiRecipeRetrieve.mockRejectedValue(failure)
+        const wrapper = await openDialog(EditStub)
+
+        await wrapper.find('.edit-stub').trigger('click')
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.FETCH_ERROR, failure]])
+    })
+
     it('reloads the recipe when a missing conversion has been created', async () => {
         resetApiMock()
         apiMock.apiRecipeRetrieve.mockResolvedValue(recipe({servings: 4}))
@@ -128,16 +151,6 @@ describe('PropertyView detail dialog', () => {
         await flushPromises()
 
         expect(apiMock.apiRecipeRetrieve).toHaveBeenCalledWith({id: 7})
-    })
-
-    it('does not write to the console while it works out what the recipe lacks', async () => {
-        const log = vi.spyOn(console, 'log').mockImplementation(() => {})
-
-        mountView()
-        await flushPromises()
-
-        expect(log).not.toHaveBeenCalled()
-        log.mockRestore()
     })
 })
 
@@ -172,6 +185,13 @@ describe('PropertyView table: source, order and colours', () => {
 
         await toggle(wrapper, 'Food')
         expect(table(wrapper)[0][0]).toBe('Iron')
+        wrapper.unmount()
+    })
+
+    it('shows no card for a recipe with neither calculated values nor values of its own', async () => {
+        const wrapper = await mountWith(recipe({properties: [], foodProperties: {1: calculated(1, 'Zinc', 2, 0)}}))
+
+        expect(wrapper.find('.v-card').exists()).toBe(false)
         wrapper.unmount()
     })
 

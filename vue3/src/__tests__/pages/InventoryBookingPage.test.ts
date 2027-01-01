@@ -180,31 +180,7 @@ describe('InventoryBookingPage', () => {
         expect((w.vm as any).inventoryLocation).toEqual({id: 3, name: 'Garage', isFreezer: false})
         expect((w.vm as any).subLocation).toBe('')
 
-        w.unmount()
-    })
-
-    it('editing a different entry after touching Location on a prior one does not patch the wrong location', async () => {
-        const w = mountPage()
-        await flushPromises()
-
-        const entryA = {
-            id: 5, food: {id: 1, name: 'Peas'}, unit: null, amount: 1,
-            inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false},
-            expires: null, subLocation: '',
-        }
-        ;(w.vm as any).inventoryEntry = entryA
-        ;(w.vm as any).inventoryEntrySelected()
-        ;(w.vm as any).inventoryLocation = {id: 2, name: 'Freezer', isFreezer: true}
-
-        // switch to an unrelated entry B and only change its amount — its real location (Garage)
-        // must not be overwritten by entry A's leftover Freezer selection
-        const entryB = {
-            id: 6, food: {id: 2, name: 'Carrots'}, unit: null, amount: 3,
-            inventoryLocation: {id: 3, name: 'Garage', isFreezer: false},
-            expires: null, subLocation: '',
-        }
-        ;(w.vm as any).inventoryEntry = entryB
-        ;(w.vm as any).inventoryEntrySelected()
+        // and only changing B's amount patches only that: nothing of A's Freezer comes along
         ;(w.vm as any).amount = 5
         apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue({...entryB, amount: 5})
 
@@ -266,6 +242,26 @@ describe('InventoryBookingPage', () => {
         w.unmount()
     })
 
+    it('reports an edit the server refuses, and keeps what was typed', async () => {
+        const failure = new Error('rejected')
+        apiMock.apiInventoryEntryPartialUpdate.mockRejectedValue(failure)
+        const w = mountPage()
+        await flushPromises()
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+        ;(w.vm as any).bookingMode = 'edit'
+        ;(w.vm as any).inventoryEntry = {id: 5, food: {id: 1, name: 'Peas'}, unit: null, amount: 4, inventoryLocation: {id: 1, name: 'Pantry'}, expires: null, subLocation: ''}
+        ;(w.vm as any).inventoryEntrySelected()
+        ;(w.vm as any).amount = 2
+
+        ;(w.vm as any).editEntry()
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.UPDATE_ERROR, failure)
+        expect((w.vm as any).amount).toBe(2)
+        addError.mockRestore()
+        w.unmount()
+    })
+
     // #13/#2: the Current Stock table only had icon buttons per row for the old Remove/Move —
     // click:row now starts the unified Edit on that entry.
     it('clicking a Current Stock row starts an Edit on that entry (#13/#2)', async () => {
@@ -322,15 +318,19 @@ describe('InventoryBookingPage', () => {
     })
 
     // #2: Add + tabbed Edit only — Remove/Move no longer exist as separate modes.
+    const chooseMode = async (w: ReturnType<typeof mountPage>, mode: 'Add' | 'Edit') => {
+        await w.findAll('[data-test="section-book"] .v-btn-toggle .v-btn').find(b => b.text() === mode)!.trigger('click')
+        await flushPromises()
+    }
+
     it('defaults to the Amount tab in Edit mode', async () => {
         const w = mountPage()
         await flushPromises()
 
-        ;(w.vm as any).bookingMode = 'edit'
-        await flushPromises()
+        await chooseMode(w, 'Edit')
 
-        expect((w.vm as any).editTab).toBe('amount')
         const book = w.get('[data-test="section-book"]')
+        expect(book.findAll('.v-tab--selected').map(t => t.text())).toEqual(['Amount'])
         expect(book.find('[data-test="consume-lot-btn"]').exists()).toBe(true)
         expect(book.text()).not.toContain('SubLocation')
 
@@ -384,43 +384,28 @@ describe('InventoryBookingPage', () => {
     // New defect found during UAT: the Current Stock table's Food-column expiry chip and the
     // Edit-mode "selected entry" summary card both formatted `expires` unconditionally, so a
     // lot with no expiry rendered a literal "Invalid DateTime" chip instead of showing nothing.
-    it('does not render "Invalid DateTime" for a Current Stock entry with no expiry', async () => {
-        apiMock.apiInventoryEntryList.mockResolvedValue({
-            results: [{
-                id: 9, food: {id: 1, name: 'Peas'}, unit: null, amount: 2,
-                inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false},
-                expires: null, code: 'ABC', subLocation: '',
-            }],
-            count: 1,
+    // the row with a date shows that the chip is there to be seen, so its absence on the other one means something
+    it.each([['no expiry', 0, 'Peas', 0], ['an expiry', 1, 'Rice', 1]])('shows an expiry chip, and never "Invalid DateTime", as the lot with %s has one', async (_, index, food, chips) => {
+        const lot = (id: number, name: string, expires: Date | null) => ({
+            id, food: {id, name}, unit: null, amount: 2, inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false}, expires, code: 'ABC', subLocation: '',
         })
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [lot(9, 'Peas', null), lot(10, 'Rice', new Date(2027, 2, 1))], count: 2} as any)
         const w = mountPage()
-        ;(w.vm as any).food = {id: 1, name: 'Peas'}
         ;(w.vm as any).loadItems({page: 1, itemsPerPage: 10})
         await flushPromises()
 
-        expect(w.find('tbody').text()).toContain('Peas')
-        expect(w.find('tbody').text()).not.toContain('Invalid DateTime')
-        expect(w.find('tbody [data-test="expiry-chip"]').exists()).toBe(false)
+        const row = w.findAll('tbody tr')[index]!
+        expect(row.text()).toContain(food)
+        expect(row.findAll('[data-test="expiry-chip"]')).toHaveLength(chips)
 
-        w.unmount()
-    })
-
-    it('does not render "Invalid DateTime" in the selected-entry summary card for a lot with no expiry', async () => {
-        const w = mountPage()
-        await flushPromises()
-
-        ;(w.vm as any).inventoryEntry = {
-            id: 9, food: {id: 1, name: 'Peas'}, unit: null, amount: 2,
-            inventoryLocation: {id: 1, name: 'Pantry', isFreezer: false},
-            expires: null, code: 'ABC', subLocation: '',
-        }
-        ;(w.vm as any).bookingMode = 'edit'
+        // the same lot in the summary card of the form, once picked for editing
+        await row.trigger('click')
         await flushPromises()
 
         const card = w.get('[data-test="section-book"] .v-card--variant-outlined')
-        expect(card.text()).toContain('Peas')
+        expect(card.text()).toContain(food)
+        expect(card.findAll('[data-test="expiry-chip"]')).toHaveLength(chips)
         expect(w.text()).not.toContain('Invalid DateTime')
-        expect(card.find('[data-test="expiry-chip"]').exists()).toBe(false)
 
         w.unmount()
     })
@@ -428,24 +413,14 @@ describe('InventoryBookingPage', () => {
     // The page has its own help box and the form fields add the CodeHelp one in Add mode, so look at the text, not just the box.
     const helpTexts = (w: ReturnType<typeof mountPage>) => w.findAll('.stub-help-alert').map(box => box.text())
 
-    it('shows the CodeHelp alert in Add mode', async () => {
+    it('shows the CodeHelp alert in Add mode, and not in Edit mode', async () => {
         const w = mountPage()
         await flushPromises()
-
         expect(helpTexts(w)).toContain('CodeHelp')
 
-        w.unmount()
-    })
-
-    it('hides the CodeHelp alert in Edit mode', async () => {
-        const w = mountPage()
-        await flushPromises()
-
-        ;(w.vm as any).bookingMode = 'edit'
-        await flushPromises()
+        await chooseMode(w, 'Edit')
 
         expect(helpTexts(w)).not.toContain('CodeHelp')
-
         w.unmount()
     })
 
@@ -458,8 +433,7 @@ describe('InventoryBookingPage', () => {
         expect(box).toHaveLength(1)
         expect(box[0].element.closest('[data-test^="section-"]')).toBeNull()
 
-        ;(w.vm as any).bookingMode = 'edit'
-        await flushPromises()
+        await chooseMode(w, 'Edit')
         expect(helpTexts(w)).toContain('InventoryBookingHelp')
 
         w.unmount()
@@ -627,6 +601,8 @@ describe('InventoryBookingPage', () => {
             await flushPromises()
             expect(w.find('.chrome-bar--top [aria-label="Pantry"]').exists()).toBe(false)
             const top = w.get('.chrome-bar--top')
+            // nothing but the way back and the three tabs
+            expect(top.findAll('button, a').map(b => b.text() || b.attributes('aria-label'))).toEqual(['Back', 'InventoryBooking', 'Stock', 'History'])
             expect(top.text()).toContain('InventoryBooking')
             expect(top.text()).not.toContain('Pantry')
         })

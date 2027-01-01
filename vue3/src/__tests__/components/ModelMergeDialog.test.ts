@@ -271,4 +271,65 @@ describe('ModelMergeDialog automation and guards', () => {
         expect(mergeButton().disabled).toBe(false)
         wrapper.unmount()
     })
+
+    const ticks = () => [...document.body.querySelectorAll('.v-list-item input[type="checkbox"]')] as HTMLInputElement[]
+    const targetRow = () => [...document.body.querySelectorAll('.v-list-item')].at(-1)!.textContent!.trim()
+    const reopen = async (wrapper: Awaited<ReturnType<typeof opened>>) => {
+        await wrapper.setProps({modelValue: false})
+        await wrapper.setProps({modelValue: true})
+        await flushPromises()
+    }
+
+    // The list page mounts this dialog once and reuses it, so state from the previous merge
+    // (picked target, per-item result icons, automate) used to survive into the next open.
+    it('clears the previous target, results and Automate when reopened', async () => {
+        merge.mockRejectedValueOnce(new Error('in use'))
+        const wrapper = await opened()
+        await pickTarget(wrapper)
+        automate()!.click()
+        await flushPromises()
+        await pressMerge()
+        expect(document.body.querySelectorAll('.v-list-item .fa-xmark, .v-list-item .fa-check')).toHaveLength(2)
+
+        await reopen(wrapper)
+
+        expect(targetRow()).toBe('?')
+        expect(document.body.querySelectorAll('.v-list-item .fa-xmark, .v-list-item .fa-check')).toHaveLength(0)
+        expect(automate()!.checked).toBe(false)
+        wrapper.unmount()
+    })
+
+    // the list is where items are left out of the merge; their names are not repeated above it
+    it('leaves an unticked item out of the merge, and counts it in again when reopened', async () => {
+        const wrapper = await opened()
+        expect(wrapper.findComponent({name: 'DialogShell'}).props('subTitle')).toBeFalsy()
+        ticks()[0]!.click()
+        await flushPromises()
+        await pickTarget(wrapper)
+        expect(mergeButton().textContent!.trim()).toBe('Merge (1)')
+
+        await pressMerge()
+        expect(merge.mock.calls.map(c => c[0].id)).toEqual([2])
+
+        await reopen(wrapper)
+        expect(ticks().map(box => box.checked)).toEqual([true, true])
+        expect(mergeButton().textContent!.trim()).toBe('Merge (2)')
+        wrapper.unmount()
+    })
+
+    // merges into one target raced each other: the tree models move children without a transaction
+    it('merges one item at a time', async () => {
+        let finishFirst: () => void = () => {}
+        merge.mockImplementationOnce(() => new Promise<any>(resolve => finishFirst = () => resolve({})))
+        const wrapper = await opened()
+        await pickTarget(wrapper)
+
+        await pressMerge()
+        expect(merge).toHaveBeenCalledTimes(1)
+
+        finishFirst()
+        await flushPromises()
+        expect(merge).toHaveBeenCalledTimes(2)
+        wrapper.unmount()
+    })
 })

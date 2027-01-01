@@ -101,5 +101,8 @@ describe('MealPlanIcalDialog', () => {
 
         expect(wrapper.get('.v-card-title .text-truncate').text()).toBe('Calendar feed')
         expect(wrapper.get('.v-card-text p').text()).toBe('Use the following URL to synchronize your meal plan with your calendar.')
+        // "Calendar" alone is the meal plan's view toggle: the feed is never called by that name
+        expect(wrapper.text()).toContain('Calendar URL')
+        expect(wrapper.text()).not.toMatch(/Calendar(?! feed| URL)/)
     })
 })

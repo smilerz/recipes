@@ -78,9 +78,9 @@ describe('MealPlanSettingsDrawer', () => {
         const w = mountDrawer(true)
         await flushPromises()
         expect(w.get('.stub-ical').attributes('data-open')).toBe('false')
-        const row = w.findAll('.v-list-item').find(item => item.text().includes('Calendar feed'))
-        expect(row).toBeDefined()
-        await row!.trigger('click')
+        const rows = w.findAll('.v-list-item').filter(item => item.text().includes('Calendar feed'))
+        expect(rows).toHaveLength(1)
+        await rows[0]!.trigger('click')
         expect(w.get('.stub-ical').attributes('data-open')).toBe('true')
     })
 

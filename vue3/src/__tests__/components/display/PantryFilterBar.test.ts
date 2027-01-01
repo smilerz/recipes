@@ -99,6 +99,33 @@ describe('PantryFilterBar', () => {
         expect(state.setFilter).not.toHaveBeenCalled()
     })
 
+    it('sets no Food filter for a ?food_id= that is not a number', async () => {
+        routeState.query = {food_id: 'milk'}
+        mountBar()
+        await flushPromises()
+
+        expect(state.setFilter).not.toHaveBeenCalled()
+    })
+
+    it('gives the drawer\'s filter panel the same filter functions', async () => {
+        const wrapper = mountBar()
+        await flushPromises()
+
+        const panel = wrapper.findComponent({name: 'FilterPanel'}).vm.$attrs
+        expect([panel['get-filter'], panel['set-filter'], panel['clear-filter'], panel['clear-all-filters']])
+            .toEqual([state.getFilter, state.setFilter, state.clearFilter, state.clearAllFilters])
+    })
+
+    it('phone: picking the descending field once more goes back to the list\'s own order', async () => {
+        const wrapper = mountBar({sortField: 'amount', sortDescending: true}, 600)
+        await flushPromises()
+
+        wrapper.findComponent({name: 'ListToolbar'}).vm.$emit('update:ordering', '-amount')
+
+        expect(wrapper.emitted('update:sortField')).toEqual([[null]])
+        expect(wrapper.emitted('update:sortDescending')).toEqual([[false]])
+    })
+
     it('emits the active filters', async () => {
         const wrapper = mountBar()
         await flushPromises()
@@ -109,13 +136,13 @@ describe('PantryFilterBar', () => {
         expect(lastUpdate(wrapper)).toEqual({query: '', filters: {expired: true}})
     })
 
-    it('offers select mode and reflects whether it is on', async () => {
-        const wrapper = mountBar({selectMode: true})
+    it.each([true, false])('offers select mode and reflects whether it is on (%s)', async (selectMode) => {
+        const wrapper = mountBar({selectMode})
         await flushPromises()
 
         const toolbar = wrapper.findComponent({name: 'ListToolbar'})
         expect(toolbar.props('hasMultiSelect')).toBe(true)
-        expect(toolbar.props('selectMode')).toBe(true)
+        expect(toolbar.props('selectMode')).toBe(selectMode)
     })
 
     it('passes the toolbar\'s select toggle up to the page', async () => {
@@ -182,13 +209,6 @@ describe('PantryFilterBar', () => {
 
             expect(state.setFilter).toHaveBeenCalledWith('foodId', undefined)
         })
-
-        it('has no Add button of its own: the page\'s + adds', async () => {
-            const wrapper = mountBar()
-            await flushPromises()
-
-            expect(wrapper.find('[data-test="pantry-add"]').exists()).toBe(false)
-        })
     })
 
     describe('layout: Food and Location on one line, Filters and Select with them', () => {
@@ -201,6 +221,8 @@ describe('PantryFilterBar', () => {
 
             expect(toolbar(wrapper).findComponent({name: 'PantryFields'}).exists()).toBe(true)
             expect(toolbar(wrapper).props('sortOptions')).toEqual([])
+            // the bar adds no button of its own to the toolbar's and the pickers': the page's + adds
+            expect(wrapper.findAll('button, a, .v-btn')).toHaveLength(0)
         })
 
         it('phone: the toolbar is the one the other lists have, with the pantry sort fields, and the fields get their own row below it', async () => {
@@ -210,6 +232,7 @@ describe('PantryFilterBar', () => {
             expect(toolbar(wrapper).props('sortOptions')).toEqual(PANTRY_SORT_OPTIONS)
             expect(toolbar(wrapper).findComponent({name: 'PantryFields'}).exists()).toBe(false)
             expect(fields(wrapper).exists()).toBe(true)
+            expect(wrapper.findAll('button, a, .v-btn')).toHaveLength(0)
         })
 
         it('phone: picking a sort field tells the page, starting ascending', async () => {
@@ -237,13 +260,14 @@ describe('PantryFilterBar', () => {
             expect(toolbar(wrapper).props('ordering')).toBe('-amount')
         })
 
-        it('passes the chosen location up to the page', async () => {
-            const wrapper = mountBar()
+        it.each([1400, 600])('passes the location picked in the Location picker up to the page (%i px wide)', async (width) => {
+            const wrapper = mountBar({}, width)
             await flushPromises()
+            const location = wrapper.findAllComponents({name: 'ModelSelect'}).find(s => s.props('model') === 'InventoryLocation')!
 
-            fields(wrapper).vm.$emit('update:inventoryLocation', {id: 4, name: 'Fridge'})
+            location.vm.$emit('update:modelValue', {id: 4, name: 'Fridge'})
 
-            expect(wrapper.emitted('update:inventoryLocation')![0]).toEqual([{id: 4, name: 'Fridge'}])
+            expect(wrapper.emitted('update:inventoryLocation')).toEqual([[{id: 4, name: 'Fridge'}]])
         })
     })
 

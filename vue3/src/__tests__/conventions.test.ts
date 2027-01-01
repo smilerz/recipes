@@ -6,6 +6,10 @@
  * not a parser. An exception that is no longer needed, or has no reason, fails too.
  */
 import {describe, expect, it} from 'vitest'
+import {aliases as vuetifyFaAliases} from 'vuetify/iconsets/fa'
+import {vuetifyOptions} from '@/vuetify'
+
+const ICON_ALIASES = new Set([...Object.keys(vuetifyFaAliases), ...Object.keys(vuetifyOptions.icons.aliases)])
 
 const sources = import.meta.glob(['../**/*.vue', '!../__tests__/**'], {query: '?raw', import: 'default', eager: true}) as Record<string, string>
 const relative = (key: string) => key.replace(/^\.\.\//, '')
@@ -25,6 +29,11 @@ type Rule = {name: string, advice: string, count: (text: string) => number, /** 
 
 /** no violations now, none allowed (a file listed in EXCEPTIONS is excused, with the reason) */
 const STRICT: Rule[] = [
+    {
+        name: 'an icon alias that is not defined',
+        advice: 'Vuetify draws nothing for an unknown $alias and logs "Could not find aliased icon": use one defined in vuetify.ts or by the Font Awesome set',
+        count: text => [...section(text, 'template').matchAll(/icon[\w-]*="\$(\w+)"/g)].filter(m => !ICON_ALIASES.has(m[1]!)).length,
+    },
     {
         name: 'a Vuetify 3 typography class',
         advice: 'text-h1..h6, text-subtitle-1/2, text-body-1/2, text-caption and text-overline are not defined in Vuetify 4 and do nothing: use text-display-*, text-headline-*, text-title-*, text-body-{large,medium,small} or text-label-*',
@@ -172,6 +181,10 @@ const tpl = (body: string) => `<template>${body}</template>`
 const style = (body: string) => `<style scoped>${body}</style>`
 type Fixture = {bad: string, found: number, good: string, path?: string, ignored?: string}
 const FIXTURES: Record<string, Fixture> = {
+    'an icon alias that is not defined': {
+        bad: tpl('<v-icon icon="$nope"></v-icon><v-btn prepend-icon="$alsoNope" title="x"></v-btn>'), found: 2,
+        good: tpl('<v-icon icon="$edit"></v-icon><v-btn prepend-icon="$download" append-icon="$next">x</v-btn><v-icon icon="fa-solid fa-nope"></v-icon>'),
+    },
     'a Vuetify 3 typography class': {
         bad: tpl('<p class="text-h1 text-h6 text-subtitle-2 text-body-1 text-caption text-overline"></p>'), found: 6,
         good: tpl('<p class="text-body-large text-title-large my-text-h1 text-h7"></p>'),
