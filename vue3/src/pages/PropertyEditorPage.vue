@@ -286,7 +286,8 @@ function buildIngredientMap() {
     ingredients.value = new Map<number, IngredientLoading>()
 
     if (recipe.value && propertyTypesLoaded) {
-        recipe.value.steps.forEach(step => {
+        // the picker's choice has no steps until the full recipe has been loaded
+        recipe.value.steps?.forEach(step => {
             step.ingredients.forEach(ingredient => {
                 if (ingredient.food && !ingredients.value.has(ingredient.food.id!)) {
                     let i: IngredientLoading = buildIngredientFoodProperties(ingredient as IngredientLoading)

@@ -42,9 +42,13 @@ const dialog = defineModel<boolean>({default: false})
 const loading = ref(false)
 const exportLog = ref({} as ExportLog)
 
+/** counts how often the dialog was opened: what was asked for before the latest opening is nobody's any more */
+let opening = 0
+
 /** reset so re-opening the dialog on a new selection starts a fresh export, not a stale one */
 watch(dialog, (newValue, oldValue) => {
     if (!oldValue && newValue) {
+        opening++
         exportLog.value = {} as ExportLog
         loading.value = false
     }
@@ -52,14 +56,17 @@ watch(dialog, (newValue, oldValue) => {
 
 function doExport() {
     const api = new ApiApi()
+    const askedIn = opening
     loading.value = true
 
     api.apiExportCreate({
         exportRequest: {all: false, type: 'LDJSON', recipes: props.items as unknown as RecipeSimple[], customFilter: null},
     }).then(r => {
+        if (askedIn !== opening) return
         exportLog.value = r
         pollExportLog()
     }).catch(err => {
+        if (askedIn !== opening) return
         loading.value = false
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
     })
@@ -77,6 +84,7 @@ function pollExportLog() {
             loading.value = false
         }
     }, err => {
+        if (!wanted()) return
         loading.value = false
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
