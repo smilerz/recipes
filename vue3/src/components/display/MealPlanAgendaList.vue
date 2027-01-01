@@ -1,7 +1,7 @@
 <template>
     <!-- the phone's meal plan: a list of days instead of a calendar grid. Scrolled so today is at the top, which leaves
          "Load previous" just above the first screen; "Load more" is at the end. -->
-    <div ref="container" class="agenda-list" data-test="agenda-list">
+    <div ref="container" class="agenda-list" :class="{'agenda-list--failed': loadState.state === 'error'}" data-test="agenda-list">
         <!-- the bar of the list: it follows the scroll of the page like the other bars -->
         <scroll-chrome-bar edge="top">
             <div class="agenda-toolbar d-flex align-center">
@@ -23,11 +23,12 @@
                 </v-btn>
                 <slot name="toolbar-end"></slot>
             </div>
+            <!-- in the bar, not among the days: the list opens scrolled to today, which leaves what is above it off screen -->
+            <request-state v-if="loadState.state === 'error'" bar-only :request="loadState"></request-state>
         </scroll-chrome-bar>
 
         <!-- at least as tall as the list itself, so there is always room to scroll today to the top, even with few days -->
         <div class="agenda-content">
-        <request-state v-if="loadState.state === 'error'" bar-only :request="loadState"></request-state>
         <v-btn block variant="text" size="large" class="text-none" :loading="loadingPrevious" data-test="agenda-load-previous" @click="loadPrevious">
             {{ $t('LoadPrevious') }}
         </v-btn>
@@ -249,6 +250,11 @@ defineExpose({jumpTo})
 .agenda-day {
     /* below the app bar and the list's own bar */
     scroll-margin-top: calc(var(--v-layout-top, 0px) + 48px);
+}
+
+.agenda-list--failed .agenda-day {
+    /* the failure is part of the bar */
+    scroll-margin-top: calc(var(--v-layout-top, 0px) + 108px);
 }
 
 .agenda-day-header {
