@@ -50,6 +50,14 @@ const unsent = (model: string, defs: FilterDef[]) => {
     return defs.flatMap(parametersOf).filter(parameter => !request?.has(parameter)).map(parameter => `${model}.${parameter}`)
 }
 
+/** the column of each row's buttons, which the page draws itself */
+const MENU_COLUMN = 'action'
+
+/** columns that read no field of the record, each with what draws it: may only shrink */
+const NOT_A_FIELD: Record<string, string> = {
+    'Space.active': 'ModelListPage draws it: a chip on the space in use, a Select button on the others',
+}
+
 /** filters that change the address and the chips, and nothing in the list: may only shrink */
 const NOT_SENT: Record<string, string> = {
     'Automation.disabled': 'NOT FIXED (audit R3-FS04-2): the endpoint filters on type only, so it needs the server, or the filter is dropped',
@@ -66,6 +74,13 @@ describe('the model registry', () => {
         expect(model.toStringKeys, 'getLabel needs toStringKeys').toBeDefined()
         expect(model.toStringKeys.length).toBeGreaterThan(0)
         expect(model.toStringKeys.filter(key => !hasField(name, key))).toEqual([])
+    })
+
+    it('shows every column from a field the record has', () => {
+        const blank = MODELS.flatMap(model => (model.tableHeaders ?? [])
+            .filter(header => header.key !== MENU_COLUMN && !hasField(model.name, header.field ?? header.key))
+            .map(header => `${model.name}.${header.field ?? header.key}`))
+        expect(blank.sort()).toEqual(Object.keys(NOT_A_FIELD).sort())
     })
 
     it('sends every filter to its list endpoint', () => {

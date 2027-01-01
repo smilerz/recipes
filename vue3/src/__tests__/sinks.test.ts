@@ -53,9 +53,15 @@ function expressionAt(text: string, from: number): string {
 const matches = (text: string, pattern: RegExp) => [...text.matchAll(pattern)]
 /** each match with the expression that follows it */
 const followed = (text: string, pattern: RegExp) => matches(text, pattern).map(m => `${oneLine(m[0])} ${expressionAt(text, m.index! + m[0].length)}`)
-const lineFrom = (text: string, from: number) => {
-    const end = text.indexOf('\n', from)
-    return oneLine(text.slice(from, end < 0 ? text.length : end))
+/** from `from`, just inside an opening bracket, up to the bracket that closes it (brackets are counted, quotes are not read) */
+function upToClose(text: string, from: number): string {
+    let depth = 0
+    let i = from
+    for (; i < text.length; i++) {
+        if (text[i] === '(') depth++
+        else if (text[i] === ')' && depth-- === 0) break
+    }
+    return text.slice(from, i)
 }
 
 /** is `expression` one call of `name`, with nothing after it? */
@@ -134,13 +140,16 @@ const RULES: Rule[] = [
     {
         name: 'an address put into a CSS url()',
         advice: 'use cssUrl() (utils/url_utils): a quote in the address would otherwise end the url() and start another',
-        find: text => matches(text, /url\(\s*(?:\\?["'])?\s*(?:\$\{|["'`]\s*\+)/g).map(m => lineFrom(text, m.index!)),
+        find: text => matches(text, /(?<![\w$])url\(/g)
+            .map(m => upToClose(text, m.index! + m[0].length))
+            .filter(inside => /\$\{|["'`]\s*\+|\+\s*["'`]/.test(inside))
+            .map(inside => oneLine(`url(${inside})`)),
     },
     {
         name: 'a script element, or code from another site',
         advice: 'the app and its bookmarklet run only what is built into it: import it, do not load it from an address',
         find: text => matches(text,
-            /(?:createElement|\bh)\(\s*["'`]script["'`]|(?:\.src\s*=|\bimportScripts\s*\(|\bimport\s*\(|<script\b[^>]*?\bsrc=|\bfrom)\s*["'`](?:https?:)?\/\/[^"'`\n]*/g).map(m => oneLine(m[0])),
+            /(?:createElement|\bh)\(\s*["'`]script["'`]|(?:\.src\s*=|\bimportScripts\s*\(|\bimport\s*\(|\bimport(?=\s*["'`])|<script\b[^>]*?\bsrc=|\bfrom)\s*["'`](?:https?:)?\/\/[^"'`\n]*/g).map(m => oneLine(m[0])),
     },
 ]
 
@@ -197,7 +206,7 @@ const EXCEPTIONS: Record<string, Record<string, Exception>> = {
         'utils/fdc.ts': {reason: 'the FoodData Central site, written in fdcFoodUrl, with a food number', found: ['window.open( fdcFoodUrl(fdcId)']},
     },
     'an address put into a CSS url()': {
-        'utils/url_utils.ts': {reason: 'cssUrl itself, which escapes the address first (url_utils.test.ts)', found: ['url("\' + escaped + \'")\'']},
+        'utils/url_utils.ts': {reason: 'cssUrl itself, which escapes the address first (url_utils.test.ts)', found: ['url("\' + escaped + \'")']},
     },
     'a script element, or code from another site': {
         'pages/RecipeImportPage.vue': {reason: 'the bookmarklet\'s own text: it adds this site\'s built script to the page it is clicked on', found: ['createElement("script"']},
@@ -263,13 +272,15 @@ const FIXTURES: Record<string, {bad: string, found: number, good: string}> = {
             + script(SAFE_IMPORT + '\nconst props = defineProps({href: {type: String}})\nif (location.href === x) go()'),
     },
     'an address put into a CSS url()': {
-        bad: script('a = `url("${x}")`\nb = `url(${y})`\nc = "url(\'" + z + "\')"') + tpl('<div :style="\'background: url(\' + w + \')\'"></div>'),
-        found: 4,
-        good: script('a = cssUrl(x)\nb = "url(data:font/woff;base64,AA)"\nc = "url(#a)"'),
+        bad: script('a = `url("${x}")`\nb = `url(${y})`\nc = "url(\'" + z + "\')"') + tpl('<div :style="\'background: url(\' + w + \')\'"></div>')
+            // the value further inside the url()
+            + script('d = `url(/media/${id}.jpg)`\ne = "url(\'/media/" + v + "\')"\nf = `url(\n  ${u}\n)`'),
+        found: 7,
+        good: script('a = cssUrl(x)\nb = "url(data:font/woff;base64,AA+/b)"\nc = "url(#a)" + x\nd = `url(/media/a(1).jpg) ${size}`\ne = getUrl("a" + x)'),
     },
     'a script element, or code from another site': {
-        bad: script('document.createElement("script")\ns.src = "https://cdn.test/a.js"\ns.src = "//cdn.test/b.js"\nimport("https://cdn.test/c.js")\nimportScripts("https://cdn.test/d.js")\nimport e from "https://cdn.test/e.js"'),
-        found: 6,
+        bad: script('document.createElement("script")\ns.src = "https://cdn.test/a.js"\ns.src = "//cdn.test/b.js"\nimport("https://cdn.test/c.js")\nimportScripts("https://cdn.test/d.js")\nimport e from "https://cdn.test/e.js"\nimport "https://cdn.test/f.js"\nimport\'//cdn.test/g.js\''),
+        found: 8,
         good: script('import a from "@/assets/a.js?url"\nimg.src = "/media/a.jpg"\nimport("@/pages/A.vue")'),
     },
 }
