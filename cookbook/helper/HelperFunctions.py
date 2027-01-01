@@ -74,12 +74,12 @@ def match_or_fuzzymatch(check_string: str, key_dict: dict) -> tuple[str, int]:
     :return:
     """
     score = (None, 0)
-    for key in key_dict:
-        key_dict[key].append(key)
-        if check_string.lower() in [match.lower() for match in key_dict[key]]:
+    terms = {key: [*key_dict[key], key] for key in key_dict}  # the dictionary of the caller is left as it was
+    for key in terms:
+        if check_string.lower() in [match.lower() for match in terms[key]]:
             return (key, 100)
-    for key in key_dict:
-        best_score = round(fuzz_process.extractOne(check_string, key_dict[key], scorer=fuzz.partial_token_sort_ratio, processor=_normalize_for_fuzzy_match)[1])
+    for key in terms:
+        best_score = round(fuzz_process.extractOne(check_string, terms[key], scorer=fuzz.partial_token_sort_ratio, processor=_normalize_for_fuzzy_match)[1])
         if best_score > score[1]:
             score = (key, best_score)
     return score

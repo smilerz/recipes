@@ -14,7 +14,7 @@ def request_household(request):
     return getattr(getattr(request, 'user_space', None), 'household', None)
 
 
-def _household_lots(household, *, expired_before=None):
+def _household_lots(household, *, expired_before=None, food_field='id'):
     """Correlated on-hand-lot subquery (``amount>0``) for a food, scoped to ``household``.
 
     ``InventoryLocation.household`` is a required FK, so ``household=None`` compiles to an
@@ -22,7 +22,7 @@ def _household_lots(household, *, expired_before=None):
     without a household (and, unlike an empty ``__in``, never raises ``EmptyResultSet``).
     ``expired_before`` narrows to lots already past that date.
     """
-    qs = InventoryEntry.objects.filter(food=OuterRef('id'), amount__gt=0, inventory_location__household=household)
+    qs = InventoryEntry.objects.filter(food=OuterRef(food_field), amount__gt=0, inventory_location__household=household)
     if expired_before is not None:
         qs = qs.filter(expires__lt=expired_before)
     return qs
@@ -44,6 +44,13 @@ def annotate_food_inventory(qs, household, today, *, with_expiry=False):
         earliest = _household_lots(household).filter(expires__isnull=False).order_by('expires').values('expires')[:1]
         qs = qs.annotate(earliest_expiry=Subquery(earliest))
     return qs
+
+
+def has_stock(household, food_field='id'):
+    """Condition for exclude() and filter(): the food has a lot with stock in the household, asked for in one subquery so that the
+    amount and the household are matched on the same lot (exclude() over the lots relation matches them on different lots).
+    food_field is the field of the queried model that holds the food's id."""
+    return Exists(_household_lots(household, food_field=food_field))
 
 
 def _is_available(household, prefix=''):

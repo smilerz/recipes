@@ -7,7 +7,7 @@ from django.utils.translation import gettext as _
 
 from cookbook.connectors.connector_manager import ActionType, ConnectorManager
 from cookbook.helper.food_availability_helper import (
-    _is_available, _substitute_available, children_substitute_filter, sibling_substitute_filter,
+    has_stock, _substitute_available, children_substitute_filter, sibling_substitute_filter,
 )
 from cookbook.helper.permission_helper import get_household_user_ids, visible_recipes_q
 from cookbook.models import Food, Ingredient, MealPlan, Recipe, ShoppingListEntry, ShoppingListRecipe
@@ -35,7 +35,7 @@ class RecipeShoppingEditor():
 
         self.recipe = getattr(self._shopping_list_recipe, 'recipe', None) or self._kwargs.get('recipe', None) or getattr(self.mealplan, 'recipe', None)
         if type(self.recipe) in [int, float]:
-            self.recipe = Recipe.objects.filter(id=self.recipe, space=self.space)
+            self.recipe = Recipe.objects.filter(id=self.recipe, space=self.space).first()
 
         try:
             self.servings = float(self._kwargs.get('servings', None))
@@ -49,7 +49,9 @@ class RecipeShoppingEditor():
 
     @property
     def _servings_factor(self):
-        return Decimal(self.servings) / Decimal(self._recipe_servings)
+        if not self._recipe_servings:
+            return Decimal(1)  # nothing to scale by
+        return Decimal(str(self.servings)) / Decimal(str(self._recipe_servings))
 
     def _step_recipe_scale(self, ingredient):
         """ingredients of a recipe embedded in a step are scaled by that step's step_recipe_scale (summed when embedded in several steps)"""
@@ -81,7 +83,7 @@ class RecipeShoppingEditor():
             # substitute_siblings) has stock - same resolution Food.objects.cookable() uses for the
             # makenow badge (managers.py), otherwise the auto-generated list re-adds foods the
             # household can already cover with what they have.
-            available = _is_available(household, prefix='food__')
+            available = has_stock(household, food_field='food_id')
             substitute_available = Food.objects.filter(_substitute_available(household))
             children_available = children_substitute_filter(household)
             siblings_available = sibling_substitute_filter(household)

@@ -51,7 +51,7 @@ def hook(request, token):
         data = json.loads(request.body.decode())
 
         if tb.chat_id == '':
-            tb.chat_id = data['message']['chat']['id']
+            tb.chat_id = str(data['message']['chat']['id'])
             tb.save()
 
         if tb.chat_id == str(data['message']['chat']['id']):
@@ -62,7 +62,7 @@ def hook(request, token):
             f = ingredient_parser.get_food(food)
             u = ingredient_parser.get_unit(unit)
 
-            ShoppingListEntry.objects.create(food=f, unit=u, amount=max(1, amount), created_by=request.user, space=request.space)
+            ShoppingListEntry.objects.create(food=f, unit=u, amount=amount or 1, created_by=request.user, space=request.space)
 
             return JsonResponse({'data': data['message']['text']})
     except Exception:

@@ -110,9 +110,10 @@ def update_food_inheritance(sender, instance=None, created=False, **kwargs):
 
     # apply changes to direct children - depend on save signals for those objects to cascade inheritance down
     for child in instance.get_children().filter(inherit_fields__in=Food.inheritable_fields):
-        # set inherited field values
+        # set inherited field values, the ones the child itself inherits
+        child_fields = set(child.inherit_fields.values_list('field', flat=True))
         for field in ['ignore_shopping', 'substitute_children', 'substitute_siblings']:
-            if field in instance.inherit_fields.values_list('field', flat=True):
+            if field in child_fields:
                 setattr(child, field, getattr(instance, field, None))
 
         child.save()
