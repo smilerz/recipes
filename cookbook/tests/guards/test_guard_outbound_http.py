@@ -44,7 +44,7 @@ ALLOWLIST = {
     'cookbook/provider/nextcloud.py::<module>::import webdav3': Allowed(
         1, 'the Nextcloud storage talks WebDAV to the address the user configured for the storage; the client makes its own requests, so they are not SSRF-filtered (audit row c995 tracks moving it behind safe_request)'),
     'cookbook/provider/nextcloud.py::<module>::import requests': Allowed(
-        1, 'imports HTTPBasicAuth only; the requests themselves go through safe_request'),
+        1, 'imports HTTPBasicAuth only; the calls the provider makes itself go through safe_request (the WebDAV client is listed separately)'),
     'cookbook/views/api.py::<module>::import litellm': Allowed(
         3, 'the AI endpoints call the provider the space configured; the AI features are being reworked'),
     'cookbook/views/api.py::<module>::import requests': Allowed(

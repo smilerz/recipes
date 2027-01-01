@@ -4,8 +4,8 @@ Three things break that, and each fails here until it is fixed or reviewed and l
 
 * importing `gettext` from the standard library (`from gettext import gettext as _`): it knows nothing of Django's language, so the
   text always stays English; use django.utils.translation,
-* calling `_()` (or gettext) in the body of a module or class: it runs once at import, in the language of that moment, and the
-  result is kept for every user; use gettext_lazy there,
+* calling the eager `_()` (or gettext) in the body of a module or class, or as a default value: it runs once at import, in the language of
+  that moment, and the result is kept for every user; use gettext_lazy there (decorators, which hold API schema texts, are not counted),
 * giving `_()` a text that is put together first (an f-string, `%` or `.format`): the finished sentence is never in the
   translation files; give `_()` the fixed sentence and fill it in afterwards.
 """
@@ -22,16 +22,11 @@ TRANSLATORS = {'_', 'gettext'}
 
 STDLIB_REASON = 'reviewed: the text stays English for every user; moving to django.utils.translation makes strings that were always English translated, a visible change the owner decides (audit rows c1005, c1290)'
 AT_IMPORT_REASON = 'reviewed: the text is translated once at import, in the language active then, and kept; the fix is gettext_lazy (audit row c1052)'
+SCHEMA_REASON = 'reviewed: these four texts are the descriptions of the meal plan query parameters in the API schema (views/api.py, MealPlanViewQueryParameters); they only reach the OpenAPI file, built in one language'
 BUILT_REASON = 'reviewed: the sentence is put together before it is translated, so the finished sentence is in no translation file (audit row c1267)'
 
 ALLOWLIST = {
-    'cookbook/forms.py::AllAuthSignupForm::translates at import': Allowed(1, AT_IMPORT_REASON),
-    'cookbook/forms.py::AllAuthSocialSignupForm::translates at import': Allowed(1, AT_IMPORT_REASON),
-    'cookbook/forms.py::ImportExportBase::translates at import': Allowed(1, AT_IMPORT_REASON),
-    'cookbook/forms.py::ImportForm::translates at import': Allowed(1, AT_IMPORT_REASON),
     'cookbook/helper/AllAuthCustomAdapter.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
-    'cookbook/helper/drf_writable_nested/mixins.py::NestedUpdateMixin::translates at import': Allowed(1, AT_IMPORT_REASON),
-    'cookbook/helper/hcaptcha/fields.py::hCaptchaField::translates at import': Allowed(3, AT_IMPORT_REASON),
     'cookbook/helper/permission_helper.py::CustomAiProviderPermission::translates at import': Allowed(1, AT_IMPORT_REASON),
     'cookbook/helper/permission_helper.py::CustomIsAdmin::translates at import': Allowed(1, AT_IMPORT_REASON),
     'cookbook/helper/permission_helper.py::CustomIsGuest::translates at import': Allowed(1, AT_IMPORT_REASON),
@@ -46,9 +41,6 @@ ALLOWLIST = {
     'cookbook/integration/mealie1.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
     'cookbook/integration/melarecipes.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
     'cookbook/integration/paprika.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
-    'cookbook/management/commands/fix_duplicate_properties.py::Command::translates at import': Allowed(1, AT_IMPORT_REASON),
-    'cookbook/management/commands/fix_migrations.py::Command::translates at import': Allowed(1, AT_IMPORT_REASON),
-    'cookbook/management/commands/rebuildindex.py::Command::translates at import': Allowed(1, AT_IMPORT_REASON),
     'cookbook/models.py::Automation::translates at import': Allowed(10, AT_IMPORT_REASON),
     'cookbook/models.py::CustomFilter::translates at import': Allowed(3, AT_IMPORT_REASON),
     'cookbook/models.py::InventoryLog::translates at import': Allowed(4, AT_IMPORT_REASON),
@@ -59,7 +51,7 @@ ALLOWLIST = {
     'cookbook/serializer.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
     'cookbook/serializer.py::RecipeShoppingUpdateSerializer::translates at import': Allowed(3, AT_IMPORT_REASON),
     'cookbook/templatetags/custom_tags.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
-    'cookbook/views/api.py::<module>::translates at import': Allowed(4, AT_IMPORT_REASON),
+    'cookbook/views/api.py::<module>::translates at import': Allowed(4, SCHEMA_REASON),
     'cookbook/views/api.py::FoodViewSet.shopping::translates a text built before the call': Allowed(2, BUILT_REASON),
     'cookbook/views/api.py::MergeMixin.merge::translates a text built before the call': Allowed(5, BUILT_REASON),
     'cookbook/views/api.py::RecipeViewSet.shopping::translates a text built before the call': Allowed(1, BUILT_REASON),
@@ -89,10 +81,21 @@ def translates_a_built_text(node):
             return BUILT
 
 
+def eager_names(tree) -> set:
+    """the names this module binds to a translation function that answers at once (gettext from Django or the standard library);
+    `gettext_lazy as _` is not among them, a call of it at import is right"""
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module in ('django.utils.translation', 'gettext') and node.level == 0:
+            names.update(alias.asname or alias.name for alias in node.names if alias.name == 'gettext')
+    return names
+
+
 def calls_at_import(source: str, filename: str = '<unknown>') -> dict:
     """{(module or class name, kind): number of calls} for translation calls run when the module is imported: in the body of the
-    module or of a class, or in a default value of a function (not inside a function body, a lambda or a decorator: the API schema texts in
-    decorators are written in English on purpose)"""
+    module or of a class, or in a default value of a function (not inside a function body, a lambda or a decorator or class base: about 90 API schema descriptions sit in the decorators of
+    views/api.py, they end in the OpenAPI file, built in one language, and would make the count change with every endpoint text)
+    and only for names bound to the eager gettext, not gettext_lazy"""
     found = collections.Counter()
 
     def visit(node, scope):
@@ -106,12 +109,14 @@ def calls_at_import(source: str, filename: str = '<unknown>') -> dict:
             for statement in node.body:
                 visit(statement, scope + [node.name])
             return
-        if is_translation_call(node):
+        if is_translation_call(node) and node.func.id in eager:
             found[('.'.join(scope) or '<module>', AT_IMPORT)] += 1
         for child in ast.iter_child_nodes(node):
             visit(child, scope)
 
-    visit(ast.parse(source, filename=filename), [])
+    tree = ast.parse(source, filename=filename)
+    eager = eager_names(tree)
+    visit(tree, [])
     return dict(found)
 
 
@@ -138,6 +143,7 @@ def test_detector_ignores_the_django_translation_functions():
 
 def test_detector_finds_translation_calls_that_run_at_import():
     source = (
+        'from django.utils.translation import gettext as _\n'
         'A = _("module level")\n'
         'class C:\n'
         '    label = _("class level")\n'
@@ -149,9 +155,14 @@ def test_detector_finds_translation_calls_that_run_at_import():
         'def f():\n'
         '    return _("inside, fine")\n'
         'g = lambda: _("inside a lambda, fine")\n'
-        'B = gettext("also module level")\n'
+        'B = gettext("not imported here, so not this module\'s translation")\n'
     )
-    assert calls_at_import(source) == {('<module>', AT_IMPORT): 2, ('C', AT_IMPORT): 2}
+    assert calls_at_import(source) == {('<module>', AT_IMPORT): 1, ('C', AT_IMPORT): 2}
+
+
+def test_detector_ignores_calls_at_import_of_the_lazy_function():
+    source = 'from django.utils.translation import gettext_lazy as _\nclass C:\n    label = _("lazy, right")\n'
+    assert calls_at_import(source) == {}
 
 
 def test_detector_finds_a_text_built_before_it_is_translated():

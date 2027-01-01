@@ -9,7 +9,7 @@ import ast
 from cookbook.tests.guards.framework import Allowed, assert_guard, count_by_scope, read_test_sources, scan_files
 
 KIND = 'compares the ENGINE setting to a string'
-REASON = 'reviewed, not yet moved to connection.vendor (audit row c1185); behaves the same for the plain postgres and sqlite engines the project supports'
+REASON = 'reviewed, not yet moved to connection.vendor (audit row c1185); correct for the two stock engines (postgres and sqlite); an engine set in DB_ENGINE that wraps the postgres one would take the wrong branch'
 ALLOWLIST = {
     'cookbook/admin.py::RecipeAdmin::' + KIND: Allowed(1, REASON),
     'cookbook/helper/recipe_search.py::_is_postgres::' + KIND: Allowed(1, REASON),

@@ -2,7 +2,8 @@
 
 `from recipes.settings import DEBUG` copies the value when the module is first imported, so a change of the setting afterwards
 (a test that turns it on or off, override_settings) is ignored by that code. `from django.conf import settings` reads it when used.
-A new import of DEBUG from recipes.settings fails until it reads the setting through django.conf.
+A new import of DEBUG from recipes.settings fails until it reads the setting through django.conf. Only this direct import is checked: views/api.py and
+custom_tags.py read `settings.DEBUG` from the recipes.settings module itself (`from recipes import settings`), which is not caught here.
 """
 import ast
 

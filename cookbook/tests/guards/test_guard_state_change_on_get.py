@@ -32,8 +32,10 @@ def checks_the_method(function):
 SAFE_METHODS = {'GET', 'HEAD', 'OPTIONS'}
 
 
-def api_view_allows_a_write(decorator):
-    """@api_view without a list, or a list of only GET/HEAD/OPTIONS, limits nothing: the view still answers plain GETs"""
+def api_view_is_not_limited_to_a_write_method(decorator):
+    """True when an api_view limits the view to a method that writes (a list with POST, PUT, PATCH or DELETE). False for @api_view without a list or with
+    only GET/HEAD/OPTIONS: the view still answers plain GETs. Not covered: a list with GET and POST counts as limited even if the view writes before
+    checking the method, and a list that is not written out in the decorator counts as limited"""
     if not isinstance(decorator, ast.Call) or not decorator.args:
         return False
     methods = decorator.args[0]
@@ -47,7 +49,7 @@ def decorated_with_a_method_limit(function):
         target = decorator.func if isinstance(decorator, ast.Call) else decorator
         name = target.attr if isinstance(target, ast.Attribute) else getattr(target, 'id', '')
         if name == 'api_view':
-            if api_view_allows_a_write(decorator):
+            if api_view_is_not_limited_to_a_write_method(decorator):
                 return True
         elif name in METHOD_DECORATORS:
             return True
