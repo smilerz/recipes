@@ -28,6 +28,9 @@ vi.mock('vue-i18n', async (importOriginal) => ({
 
 vi.mock('vue-router', () => ({
     useRouter: () => ({push: vi.fn().mockResolvedValue(undefined)}),
+    // the real ModelEditorBase guards leaving the page
+    onBeforeRouteLeave: vi.fn(),
+    onBeforeRouteUpdate: vi.fn(),
 }))
 
 vi.mock('@vueuse/router', () => ({
@@ -379,6 +382,16 @@ describe('RecipeEditor - a space at its recipe limit', () => {
         await flushPromises()
 
         expect(w.findAll('label.v-label').some(l => l.text() === 'Name')).toBe(offered)
+        w.unmount()
+    })
+
+    it('says that the limit is reached in place of the fields of a new recipe', async () => {
+        // the real frame: which of its slots is drawn is what is at stake
+        const w = mountEditor(null, {ModelEditorBase: false, VClosableCardTitle: true, ActionConfirmDialog: ConfirmStub, RouterLink: true})
+        useUserPreferenceStore().activeSpace = {recipeCount: 5, maxRecipes: 5} as any
+        await flushPromises()
+
+        expect(w.findComponent(ModelEditorBase).find('.v-alert').text()).toContain('SpaceLimitReached')
         w.unmount()
     })
 })

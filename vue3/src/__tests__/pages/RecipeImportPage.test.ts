@@ -1167,6 +1167,16 @@ describe('RecipeImportPage pressing Enter twice, and a server that cannot be rea
         expect(fromSourceMock.mock.calls).toEqual([[{recipeFromSource: {url: 'https://example.com/b'}}]])
     })
 
+    it('loads the url of the share when the shared text holds no address', async () => {
+        fromSourceMock.mockReturnValue(new Promise(() => {}))
+        window.history.replaceState(null, '', '/?url=' + encodeURIComponent('https://example.com/a') + '&text=' + encodeURIComponent('a good soup'))
+
+        mountPage()
+        await flushPromises()
+
+        expect(fromSourceMock.mock.calls).toEqual([[{recipeFromSource: {url: 'https://example.com/a'}}]])
+    })
+
     it.each([
         ['the server cannot be reached', new TypeError('network')],
         ['the refusal is not JSON', {response: {json: () => Promise.reject(new SyntaxError('<html>'))}}],
