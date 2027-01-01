@@ -1,6 +1,6 @@
 """Outbound HTTP goes through safe_request (cookbook/helper/HelperFunctions.py), which refuses requests to internal addresses.
 
-Importing a raw HTTP client (requests, httpx, aiohttp, urllib.request, urllib3, http.client) or an AI client that makes its own
+Importing a raw HTTP client (requests, httpx, aiohttp, urllib.request, urllib3, http.client), the WebDAV client (webdav3) or an AI client that makes its own
 requests (litellm) anywhere else means a request that is not SSRF-filtered. Every such import in the code is listed here with the
 reason; a new one fails until it goes through safe_request or is reviewed and listed.
 """
@@ -8,7 +8,7 @@ import ast
 
 from cookbook.tests.guards.framework import Allowed, assert_guard, count_by_scope, read_test_sources, scan_files
 
-CLIENTS = {'requests', 'httpx', 'aiohttp', 'urllib3', 'litellm', 'http.client', 'urllib.request'}
+CLIENTS = {'requests', 'httpx', 'aiohttp', 'urllib3', 'litellm', 'http.client', 'urllib.request', 'webdav3'}
 
 
 def client_of(module):
@@ -41,6 +41,8 @@ ALLOWLIST = {
         1, 'imports the callback base class (CustomLogger) only, the file makes no request; the AI features are being reworked'),
     'cookbook/helper/hcaptcha/fields.py::<module>::import urllib.request': Allowed(
         1, 'verifies the captcha answer against the hCaptcha service at a fixed address (through the configured proxy)'),
+    'cookbook/provider/nextcloud.py::<module>::import webdav3': Allowed(
+        1, 'the Nextcloud storage talks WebDAV to the address the user configured for the storage; the client makes its own requests, so they are not SSRF-filtered (audit row c995 tracks moving it behind safe_request)'),
     'cookbook/provider/nextcloud.py::<module>::import requests': Allowed(
         1, 'imports HTTPBasicAuth only; the requests themselves go through safe_request'),
     'cookbook/views/api.py::<module>::import litellm': Allowed(
