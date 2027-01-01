@@ -295,3 +295,25 @@ def test_set_food_onhand_clears_the_legacy_onhand_users_it_is_given_and_no_other
         _set_onhand(space_1, pantry, True, shared_users=[sharer])
 
         assert set(pantry['food'].onhand_users.all()) == {bystander}
+
+
+@pytest.mark.django_db
+def test_default_location_is_not_a_freezer_when_the_household_has_another(space_1):
+    """A food added without a location goes to the pantry, not to the freezer that happens to have the lowest id."""
+    with scopes_disabled():
+        household = HouseholdFactory(space=space_1)
+        user = UserFactory(space=space_1)
+        InventoryLocationFactory(space=space_1, household=household, created_by=user, is_freezer=True)
+        pantry = InventoryLocationFactory(space=space_1, household=household, created_by=user, is_freezer=False)
+
+        assert get_or_create_default_inventory_location(household, user, space_1) == pantry
+
+
+@pytest.mark.django_db
+def test_default_location_is_the_freezer_when_it_is_the_only_one(space_1):
+    with scopes_disabled():
+        household = HouseholdFactory(space=space_1)
+        user = UserFactory(space=space_1)
+        freezer = InventoryLocationFactory(space=space_1, household=household, created_by=user, is_freezer=True)
+
+        assert get_or_create_default_inventory_location(household, user, space_1) == freezer
