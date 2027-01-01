@@ -1,7 +1,8 @@
 import {acceptHMRUpdate, defineStore} from 'pinia'
 import {useStorage} from "@vueuse/core";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
-import {ApiApi, ServerSettings, Space, Unit, UserPreference, UserSpace} from "@/openapi";
+import {ServerSettings, Space, Unit, UserPreference, UserSpace} from "@/openapi";
+import {api} from "@/api/client";
 import {ShoppingGroupingOptions} from "@/types/Shopping";
 import {computed, ComputedRef, ref} from "vue";
 import {DeviceSettings} from "@/types/settings";
@@ -129,8 +130,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
      * retrieve user settings from DB
      */
     function loadUserSettings() {
-        let api = new ApiApi()
-        return api.apiUserPreferenceList().then(r => {
+        return api().apiUserPreferenceList().then(r => {
             if (r.length == 1) {
                 userSettings.value = r[0]
                 savedUserSettings.value = JSON.stringify(userSettings.value)
@@ -152,10 +152,8 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
      * TODO migrate to nested serializer but requires actually creating the unit as currently its possible the default unit does not exist yet
      */
     function loadDefaultUnit() {
-        let api = new ApiApi()
-
         if (userSettings.value.defaultUnit) {
-            api.apiUnitList({query: userSettings.value.defaultUnit}).then(r => {
+            api().apiUnitList({query: userSettings.value.defaultUnit}).then(r => {
                 r.results.forEach(u => {
                     if (u.name == userSettings.value.defaultUnit) {
                         defaultUnitObj.value = u
@@ -174,9 +172,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
      * @return whether they were saved (a failure is reported here, the caller has no error to catch)
      */
     function updateUserSettings(silent: boolean = false): Promise<boolean | void> {
-        let api = new ApiApi()
-
-        return api.apiUserPreferencePartialUpdate({user: userSettings.value.user.id!, patchedUserPreference: userSettings.value}).then(r => {
+        return api().apiUserPreferencePartialUpdate({user: userSettings.value.user.id!, patchedUserPreference: userSettings.value}).then(r => {
             userSettings.value = r
             savedUserSettings.value = JSON.stringify(userSettings.value)
             updateTheme()
@@ -194,8 +190,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
      * retrieves server settings from API
      */
     function loadServerSettings() {
-        let api = new ApiApi()
-        return api.apiServerSettingsCurrentRetrieve().then(r => {
+        return api().apiServerSettingsCurrentRetrieve().then(r => {
             serverSettings.value = r
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
@@ -206,8 +201,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
      * load data for currently active space
      */
     function loadActiveSpace() {
-        let api = new ApiApi()
-        return api.apiSpaceCurrentRetrieve().then(r => {
+        return api().apiSpaceCurrentRetrieve().then(r => {
             activeSpace.value = r
         }).catch(err => {
             if (err.response.status != 403) {
@@ -220,8 +214,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
      * load user spaces (permission mapping ot space)
      */
     function loadUserSpaces() {
-        let api = new ApiApi()
-        return api.apiUserSpaceAllPersonalList().then(r => {
+        return api().apiUserSpaceAllPersonalList().then(r => {
             userSpaces.value = r
         }).catch(err => {
             if (err.response.status != 403) {
@@ -235,9 +228,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
      */
     // TODO maybe change userspace api to include space as nested property to make this call redundant
     function loadSpaces() {
-        let api = new ApiApi()
-
-        return api.apiSpaceList().then(r => {
+        return api().apiSpaceList().then(r => {
             spaces.value = r.results
         }).catch(err => {
             if (err.response.status != 403) {
@@ -250,9 +241,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
      * switch to the given space
      */
     function switchSpace(space: Space) {
-        let api = new ApiApi()
-
-        api.apiSwitchActiveSpaceRetrieve({spaceId: space.id!}).then(r => {
+        api().apiSwitchActiveSpaceRetrieve({spaceId: space.id!}).then(r => {
             loadActiveSpace().then(() => {
                 router.push({name: 'StartPage'}).then(() => {
                     location.reload()

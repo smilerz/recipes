@@ -191,7 +191,8 @@ import ScrollChromeBar from '@/components/common/ScrollChromeBar.vue'
 
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
-import {ApiApi, ApiIngredientListRequest, Food, Ingredient, Unit} from "@/openapi";
+import {ApiIngredientListRequest, Food, Ingredient, Unit} from "@/openapi";
+import {api} from "@/api/client";
 import {computed, onMounted, type Ref, ref} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
@@ -276,9 +277,8 @@ function updateAllIngredients() {
  * @param ingredient
  */
 function updateIngredient(ingredient: EditorIngredient) {
-    let api = new ApiApi()
     ingredient.loading = true
-    return api.apiIngredientUpdate({id: ingredient.id!, ingredient: ingredient}).then(r => {
+    return api().apiIngredientUpdate({id: ingredient.id!, ingredient: ingredient}).then(r => {
 
         items.value = items.value.map(i => i.id == ingredient.id ? {...r, changed: false, loading: false} : i)
     }).catch(err => {
@@ -294,9 +294,8 @@ function updateIngredient(ingredient: EditorIngredient) {
  * @param ingredient
  */
 function deleteIngredient(ingredient: EditorIngredient) {
-    let api = new ApiApi()
     ingredient.loading = true
-    api.apiIngredientDestroy({id: ingredient.id!}).then(r => {
+    api().apiIngredientDestroy({id: ingredient.id!}).then(r => {
         const rest = items.value.filter(i => i.id != ingredient.id)
         // the row is no longer listed when another food or page was chosen meanwhile: that count is not this one
         if (rest.length === items.value.length) return
@@ -317,18 +316,17 @@ function deleteIngredient(ingredient: EditorIngredient) {
  * use URL parameters to retrieve associated food or unit, after that load table data
  */
 function getAndLoadParameters() {
-    let api = new ApiApi()
     let promises: Promise<any>[] = []
     filtersLoading.value = true
 
     if (params.food_id && !Number.isNaN(params.food_id)) {
-        promises.push(api.apiFoodRetrieve({id: Number(params.food_id)}).then(r => {
+        promises.push(api().apiFoodRetrieve({id: Number(params.food_id)}).then(r => {
             selectedFood.value = r
         }))
     }
 
     if (params.unit_id && !Number.isNaN(params.unit_id)) {
-        promises.push(api.apiUnitRetrieve({id: Number(params.unit_id)}).then(r => {
+        promises.push(api().apiUnitRetrieve({id: Number(params.unit_id)}).then(r => {
             selectedUnit.value = r
         }))
     }
@@ -382,7 +380,6 @@ function loadItems({page, itemsPerPage}: VDataTableUpdateOptions) {
         return
     }
 
-    let api = new ApiApi()
     ingredientsLoading.value = true
 
     let requestParameters: ApiIngredientListRequest = {page: page, pageSize: itemsPerPage}
@@ -394,7 +391,7 @@ function loadItems({page, itemsPerPage}: VDataTableUpdateOptions) {
         requestParameters.unit = selectedUnit.value.id!
     }
 
-    api.apiIngredientList(requestParameters).then(r => {
+    api().apiIngredientList(requestParameters).then(r => {
         if (!isLatest()) return
         items.value = r.results.map(i => {
             return {...i, changed: false, loading: false}
@@ -426,11 +423,11 @@ function deleteSelected(selected: Ref<null | Food | Unit>, destroy: (id: number)
 }
 
 async function confirmDeleteFood() {
-    if (await askDelete(t('Food'), selectedFood.value?.name)) deleteSelected(selectedFood, id => new ApiApi().apiFoodDestroy({id}))
+    if (await askDelete(t('Food'), selectedFood.value?.name)) deleteSelected(selectedFood, id => api().apiFoodDestroy({id}))
 }
 
 async function confirmDeleteUnit() {
-    if (await askDelete(t('Unit'), selectedUnit.value?.name)) deleteSelected(selectedUnit, id => new ApiApi().apiUnitDestroy({id}))
+    if (await askDelete(t('Unit'), selectedUnit.value?.name)) deleteSelected(selectedUnit, id => api().apiUnitDestroy({id}))
 }
 
 async function confirmDeleteIngredient(ingredient: EditorIngredient) {

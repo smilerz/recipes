@@ -224,7 +224,8 @@
 <script setup lang="ts">
 
 import {computed, nextTick, ref, watch} from "vue";
-import {ApiApi, Food, Unit, UnitConversion} from "@/openapi";
+import {Food, Unit, UnitConversion} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import UserFileField from "@/components/inputs/UserFileField.vue";
@@ -392,14 +393,13 @@ initialize(props, {
  * saves the edited object in the database
  */
 async function saveObjectConversions() {
-    const api = new ApiApi()
     unitConversions.value.forEach((uc) => {
         if (uc.id) {
-            api.apiUnitConversionUpdate({id: uc.id, unitConversion: uc}).catch(err => {
+            api().apiUnitConversionUpdate({id: uc.id, unitConversion: uc}).catch(err => {
                 useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
             })
         } else {
-            api.apiUnitConversionCreate({unitConversion: uc}).catch(err => {
+            api().apiUnitConversionCreate({unitConversion: uc}).catch(err => {
                 useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
             })
         }
@@ -414,8 +414,7 @@ async function saveObjectConversions() {
  * load conversions for currently editing food from API
  */
 function loadConversions() {
-    const api = new ApiApi()
-    api.apiUnitConversionList({foodId: editingObj.value.id}).then(r => {
+    api().apiUnitConversionList({foodId: editingObj.value.id}).then(r => {
         unitConversions.value = r.results
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
@@ -431,8 +430,7 @@ function deleteUnitConversion(unitConversion: UnitConversion, database = false) 
     const index = unitConversions.value.indexOf(unitConversion)
     unitConversions.value.splice(index, 1)
     if (database && unitConversion.id) {
-        const api = new ApiApi()
-        api.apiUnitConversionDestroy({id: unitConversion.id}).then(() => {
+        api().apiUnitConversionDestroy({id: unitConversion.id}).then(() => {
             useMessageStore().addMessage(MessageType.SUCCESS, {title: t('Deleted'), text: ''}, 6000, {}, {
                 label: t('Undo'),
                 callback: () => restoreUnitConversion(unitConversion, index),
@@ -448,10 +446,9 @@ function deleteUnitConversion(unitConversion: UnitConversion, database = false) 
  * undo a deleteUnitConversion by creating the conversion again and putting it back at its position
  */
 function restoreUnitConversion(unitConversion: UnitConversion, index: number) {
-    const api = new ApiApi()
     // the create also writes the food it is handed: read it again, the one held may be out of date by now
-    api.apiFoodRetrieve({id: unitConversion.food!.id!}).then(food => {
-        return api.apiUnitConversionCreate({unitConversion: {...unitConversion, id: undefined, food}})
+    api().apiFoodRetrieve({id: unitConversion.food!.id!}).then(food => {
+        return api().apiUnitConversionCreate({unitConversion: {...unitConversion, id: undefined, food}})
     }).then(r => {
         insertUnitConversion(r, index)
     }).catch(err => {
@@ -467,12 +464,11 @@ function insertUnitConversion(unitConversion: UnitConversion, index: number) {
  * Update the food FDC data on the server and update the editing object
  */
 function updateFoodFdcData() {
-    let api = new ApiApi()
     if (editingObj.value.fdcId) {
         saveObject().then(() => {
 
             loading.value = true
-            api.apiFoodFdcCreate({id: editingObj.value.id!, food: editingObj.value}).then(r => {
+            api().apiFoodFdcCreate({id: editingObj.value.id!, food: editingObj.value}).then(r => {
                 editingObj.value = r
             }).catch(err => {
                 useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)

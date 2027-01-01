@@ -79,6 +79,7 @@ import {computed, ref} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {ApiApi, type FoodSimple, type InventoryEntryGroup, type Unit, type UnitSimple} from "@/openapi";
+import {api} from "@/api/client";
 import PaginationBar from "@/components/common/PaginationBar.vue";
 import {usePageSize} from "@/composables/usePageSize";
 import {fetchAllPages} from "@/utils/paging_utils";
@@ -225,18 +226,18 @@ async function open(opts?: {foodIds?: number[], title?: string}) {
     startOver()
     scoped.value = opts?.foodIds != null
     title.value = opts?.title ?? t('UseUp')
-    const api = new ApiApi()
+    const client = api()
     try {
         if (opts?.foodIds) {
-            const substituteInfo = await resolveSubstituteInfo(api, opts.foodIds)
+            const substituteInfo = await resolveSubstituteInfo(client, opts.foodIds)
             const acceptableFoodIds = new Set(opts.foodIds)
             for (const info of substituteInfo.values()) for (const id of info.subIds) acceptableFoodIds.add(id)
-            const grouped = await loadAllGroups(api, {foodIds: [...acceptableFoodIds]})
+            const grouped = await loadAllGroups(client, {foodIds: [...acceptableFoodIds]})
             rows.value = groupUseUpBySubstituteSlot(grouped.map(toUseUpGroup), opts.foodIds, substituteInfo).map(g => ({...g, newUnit: null}))
             return
         }
 
-        await loadPantry(api)
+        await loadPantry(client)
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     } finally {
@@ -293,7 +294,7 @@ async function loadRestPage(page: number) {
         return
     }
     try {
-        await readRestPage(new ApiApi(), page)
+        await readRestPage(api(), page)
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }
@@ -311,7 +312,7 @@ function startOver() {
 async function reloadPantry() {
     startOver()
     try {
-        await loadPantry(new ApiApi())
+        await loadPantry(api())
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     } finally {
@@ -385,7 +386,7 @@ async function confirm() {
     saving.value = true
     const items = useUpItemsFromRows(rows.value)
     try {
-        await new ApiApi().apiInventoryEntryDrawDownCreate({drawDown: {items}})
+        await api().apiInventoryEntryDrawDownCreate({drawDown: {items}})
         // DEC-8 (see goesBackOnList), once per food, unless the user switched it off on the row's chip.
         // Add-back failures must NOT look like a failed save: the draw-down is already committed, and
         // a retry would double-decrement — so they get their own catch and a targeted warning instead.

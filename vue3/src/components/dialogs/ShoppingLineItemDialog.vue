@@ -113,7 +113,8 @@
 <script setup lang="ts">
 
 import {computed, ref} from "vue";
-import {ApiApi, PatchedShoppingListEntry, ShoppingList, ShoppingListEntry, SupermarketCategory} from "@/openapi";
+import {PatchedShoppingListEntry, ShoppingList, ShoppingListEntry, SupermarketCategory} from "@/openapi";
+import {api} from "@/api/client";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ScalableNumberInput from "@/components/inputs/ScalableNumberInput.vue";
 import {IShoppingListFood} from "@/types/Shopping";
@@ -157,7 +158,6 @@ const isShoppingLineDelayed = computed(() => {
  * @param shoppingLists
  */
 function shoppingListUpdate(shoppingLists: ShoppingList[]) {
-    const api = new ApiApi()
     const promises: Promise<any>[] = []
     shoppingListUpdateLoading.value = true
 
@@ -166,7 +166,7 @@ function shoppingListUpdate(shoppingLists: ShoppingList[]) {
     if (useUserPreferenceStore().userSettings.shoppingUpdateFoodLists){
         shoppingListFood.value.food.shoppingLists = shoppingLists
         // only the lists: the rest of the food here is the shopping list's copy of it, which may be out of date
-        promises.push(api.apiFoodPartialUpdate({id: shoppingListFood.value.food.id!, patchedFood: {shoppingLists}}).then(r => {
+        promises.push(api().apiFoodPartialUpdate({id: shoppingListFood.value.food.id!, patchedFood: {shoppingLists}}).then(r => {
 
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
@@ -215,18 +215,17 @@ async function updateEntryAmount(entry: ShoppingListEntry) {
     const busy = wantedAmounts.has(id)
     wantedAmounts.set(id, entry.amount)
     if (busy) return
-    const api = new ApiApi()
 
     try {
         let sent: number
         do {
             sent = wantedAmounts.get(id)!
-            await api.apiShoppingListEntryPartialUpdate({id, patchedShoppingListEntry: {amount: sent} as PatchedShoppingListEntry})
+            await api().apiShoppingListEntryPartialUpdate({id, patchedShoppingListEntry: {amount: sent} as PatchedShoppingListEntry})
         } while (wantedAmounts.get(id) !== sent)
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
         // show what the server has, not the change that was not saved
-        await api.apiShoppingListEntryRetrieve({id}).then(r => (shoppingListFood.value.entries.get(id) ?? entry).amount = r.amount).catch(() => {})
+        await api().apiShoppingListEntryRetrieve({id}).then(r => (shoppingListFood.value.entries.get(id) ?? entry).amount = r.amount).catch(() => {})
     } finally {
         wantedAmounts.delete(id)
     }

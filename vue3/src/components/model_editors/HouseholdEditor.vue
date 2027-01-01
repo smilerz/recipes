@@ -14,7 +14,8 @@
 <script setup lang="ts">
 
 import {ref} from "vue";
-import {ApiApi, Household} from "@/openapi";
+import {Household} from "@/openapi";
+import {api} from "@/api/client";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
 import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps";
@@ -37,11 +38,9 @@ initialize(props, {itemDefaults: props.itemDefaults, onAfterSave: onAfterSave})
 function onAfterSave() {
     let userSpace = useUserPreferenceStore().activeUserSpace
     if (joinAfterSave.value && userSpace) {
-        let api = new ApiApi()
-
         loading.value = true
         userSpace.household = editingObj.value
-        api.apiUserSpaceUpdate({id: userSpace.id!, userSpace: userSpace}).then(r => {
+        api().apiUserSpaceUpdate({id: userSpace.id!, userSpace: userSpace}).then(r => {
              // activeUserSpace is a computed derived from userSpaces (matched by active space id),
              // not directly settable - update the underlying entry it's derived from instead.
              const store = useUserPreferenceStore()

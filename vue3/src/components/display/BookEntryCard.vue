@@ -21,7 +21,8 @@
 <script setup lang="ts">
 
 import RecipeCard from "@/components/display/RecipeCard.vue";
-import {ApiApi, Ingredient, Recipe, RecipeOverview} from "@/openapi";
+import {Ingredient, Recipe, RecipeOverview} from "@/openapi";
+import {api} from "@/api/client";
 import {onMounted, PropType, ref} from "vue";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import IngredientsTable from "@/components/display/IngredientsTable.vue";
@@ -43,11 +44,9 @@ onMounted(() => {
 })
 
 function loadRecipe() {
-    let api = new ApiApi()
-
     loading.value = true
 
-    api.apiRecipeRetrieve({id: props.recipeOverview.id!}).then(r => {
+    api().apiRecipeRetrieve({id: props.recipeOverview.id!}).then(r => {
         recipe.value = r
         ingredients.value = getRecipeIngredients(recipe.value, t,{showStepHeaders: true})
     }).catch(err => {

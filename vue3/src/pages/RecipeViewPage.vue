@@ -23,7 +23,8 @@
 <script setup lang="ts">
 import StateBlock from "@/components/common/StateBlock.vue";
 import {computed, onMounted, ref, watch} from 'vue'
-import {ApiApi, ApiRecipeRetrieveRequest, Recipe, ViewLog} from "@/openapi";
+import {ApiRecipeRetrieveRequest, Recipe, ViewLog} from "@/openapi";
+import {api} from "@/api/client";
 import RecipeView from "@/components/display/RecipeView.vue";
 import {useDisplay} from "vuetify";
 import {useTitle, useUrlSearchParams} from "@vueuse/core";
@@ -67,7 +68,6 @@ const startLoad = useLatestRequest()
 
 function refreshData(recipeId: string) {
     const isLatest = startLoad()
-    const api = new ApiApi()
     recipe.value = {} as Recipe
     loadError.value = null
 
@@ -79,7 +79,7 @@ function refreshData(recipeId: string) {
         requestParameters.share = params.share as string
     }
 
-    api.apiRecipeRetrieve(requestParameters).then(r => {
+    api().apiRecipeRetrieve(requestParameters).then(r => {
         if (!isLatest()) return
         recipe.value = r
         title.value = recipe.value.name
@@ -91,7 +91,7 @@ function refreshData(recipeId: string) {
         }, 500)
 
         if (useUserPreferenceStore().isAuthenticated) {
-            api.apiViewLogCreate({viewLog: {recipe: Number(recipeId)} as ViewLog})
+            api().apiViewLogCreate({viewLog: {recipe: Number(recipeId)} as ViewLog})
         }
     }).catch(err => {
         if (!isLatest()) return

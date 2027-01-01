@@ -170,7 +170,8 @@
 import PageHeader from '@/components/common/PageHeader.vue'
 
 
-import {ApiApi, Space} from "@/openapi";
+import {Space} from "@/openapi";
+import {api} from "@/api/client";
 import {onMounted, ref} from "vue";
 import {useI18n} from "vue-i18n";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore.ts";
@@ -213,9 +214,7 @@ function finishWelcome(target: RouteLocationRaw = {name: 'StartPage'}) {
  * load active space data
  */
 function loadSpace() {
-    let api = new ApiApi()
-
-    api.apiSpaceCurrentRetrieve().then(r => {
+    api().apiSpaceCurrentRetrieve().then(r => {
         space.value = r
         originalSpaceName = r.name
     }).catch(err => {
@@ -245,8 +244,7 @@ function updateSpaceAndUserSettings() {
  * update space in database
  */
 function updateSpace() {
-    let api = new ApiApi()
-    return api.apiSpacePartialUpdate({id: space.value!.id!, patchedSpace: space.value!}).then(r => {
+    return api().apiSpacePartialUpdate({id: space.value!.id!, patchedSpace: space.value!}).then(r => {
         space.value = r
         useUserPreferenceStore().activeSpace = Object.assign({}, space.value)
     }).catch(err => {

@@ -44,6 +44,7 @@ import {computed, onMounted, ref, watch} from 'vue'
 import RecipeCard from "@/components/display/RecipeCard.vue";
 import {useDisplay} from "vuetify";
 import {ApiApi, ApiRecipeListRequest, Recipe, RecipeOverview} from "@/openapi";
+import {api} from "@/api/client";
 import {homePageCols} from "@/utils/breakpoint_utils";
 import {getOrMintStoredSeed, mintSeed} from "@/utils/randomSeed";
 import {useI18n} from "vue-i18n";
@@ -106,7 +107,7 @@ const router = useRouter()
 const messageStore = useMessageStore()
 const {name} = useDisplay()
 
-const api = new ApiApi()
+const client = api()
 const deviceSettings = useUserPreferenceStore().deviceSettings
 
 // the random sample of this window, so loading again (a setting changed) shows the same recipes
@@ -150,7 +151,7 @@ function loadEntitySection(requestParameters: ApiRecipeListRequest, isCurrent: (
     if (!config) return
 
     if (props.filterId) {
-        config.retrieve(api, props.filterId).then((r) => {
+        config.retrieve(client, props.filterId).then((r) => {
             entityName.value = r.label ?? r.displayName ?? r.name ?? ''
             if (config.param === 'createdby') {
                 requestParameters.createdby = r.id
@@ -161,7 +162,7 @@ function loadEntitySection(requestParameters: ApiRecipeListRequest, isCurrent: (
             doRecipeRequest(requestParameters, isCurrent)
         }).catch((err) => failLoad(err, isCurrent))
     } else if (props.mode === 'keyword') {
-        api.apiKeywordList({random: "true", limit: "1"}).then((r) => {
+        client.apiKeywordList({random: "true", limit: "1"}).then((r) => {
             if (r.count > 0) {
                 entityName.value = r.results[0].label ?? r.results[0].name ?? ''
                 requestParameters.keywords = [r.results[0].id!]
@@ -172,7 +173,7 @@ function loadEntitySection(requestParameters: ApiRecipeListRequest, isCurrent: (
             }
         }).catch((err) => failLoad(err, isCurrent))
     } else if (props.mode === 'created_by') {
-        api.apiUserList({}).then((r) => {
+        client.apiUserList({}).then((r) => {
             if (r.length > 0) {
                 const user = r[Math.floor(Math.random() * r.length)]
                 entityName.value = t('CreatedBy') + ' ' + user.displayName
@@ -247,7 +248,7 @@ requestParameters.random = 'true' as any
         }
         case 'saved_search':
             if (props.filterId) {
-                api.apiCustomFilterRetrieve({id: props.filterId}).then((r) => {
+                client.apiCustomFilterRetrieve({id: props.filterId}).then((r) => {
                     entityName.value = r.name
                     requestParameters.filter = props.filterId
                     queryParams.value = {}
@@ -280,16 +281,16 @@ function loadBooksSection(isCurrent: () => boolean) {
         loading.value = false
         return
     }
-    api.apiRecipeBookRetrieve({id: props.filterId}).then((book) => {
+    client.apiRecipeBookRetrieve({id: props.filterId}).then((book) => {
         entityName.value = book.name ?? ''
         // "More" jumps to the filter for a saved-search-backed book (its dynamic content), else
         // to the book's manual entries.
         queryParams.value = book.filter ? {filter: book.filter.id!} : {books: book.id!}
 
         const randomFlag = useRandom.value ? {random: 'true' as any, seed: sampleSeed} : {}
-        const requests = [api.apiRecipeList({books: [book.id!], pageSize: 16, ...randomFlag})]
+        const requests = [client.apiRecipeList({books: [book.id!], pageSize: 16, ...randomFlag})]
         if (book.filter) {
-            requests.push(api.apiRecipeList({filter: book.filter.id, pageSize: 16, ...randomFlag}))
+            requests.push(client.apiRecipeList({filter: book.filter.id, pageSize: 16, ...randomFlag}))
         }
         Promise.all(requests).then((results) => {
             if (!isCurrent()) return
@@ -313,7 +314,7 @@ function loadBooksSection(isCurrent: () => boolean) {
  * @param params
  */
 function doRecipeRequest(params: ApiRecipeListRequest, isCurrent: () => boolean) {
-    api.apiRecipeList(params).then((r) => {
+    client.apiRecipeList(params).then((r) => {
         if (!isCurrent()) return
         if (props.mode == 'new') {
             recipes.value = r.results.filter(r => r._new)

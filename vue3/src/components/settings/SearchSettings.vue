@@ -47,7 +47,8 @@ import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 
 import {computed, onMounted, ref} from "vue";
 import {useI18n} from "vue-i18n";
-import {ApiApi, SearchFields, SearchPreference} from "@/openapi";
+import {SearchFields, SearchPreference} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -77,9 +78,8 @@ onMounted(() => {
  * load search preferences from DB
  */
 function loadSearchSettings() {
-    let api = new ApiApi()
     loading.value = true
-    api.apiSearchPreferenceList().then(r => {
+    api().apiSearchPreferenceList().then(r => {
         if (r.length == 1) {
             searchPreferences.value = r[0]
             savedSearchPreferences.value = JSON.stringify(r[0])
@@ -96,12 +96,10 @@ function loadSearchSettings() {
  * update search preferences in DB
  */
 function updateSearchSettings() {
-    let api = new ApiApi()
-
     loading.value = true
     if (searchPreferences.value != undefined) {
 
-        api.apiSearchPreferencePartialUpdate({patchedSearchPreference: searchPreferences.value, user: useUserPreferenceStore().userSettings.user.id!}).then(r => {
+        api().apiSearchPreferencePartialUpdate({patchedSearchPreference: searchPreferences.value, user: useUserPreferenceStore().userSettings.user.id!}).then(r => {
             searchPreferences.value = r
             savedSearchPreferences.value = JSON.stringify(r)
             useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
@@ -114,9 +112,7 @@ function updateSearchSettings() {
 }
 
 function loadSearchFields() {
-    let api = new ApiApi()
-
-    api.apiSearchFieldsList().then(r => {
+    api().apiSearchFieldsList().then(r => {
         searchFields.value = r
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

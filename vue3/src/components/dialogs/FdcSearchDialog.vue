@@ -19,7 +19,8 @@
 
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {ref} from "vue";
-import {ApiApi, FdcQuery} from "@/openapi";
+import {FdcQuery} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 
 const emit = defineEmits(['selected'])
@@ -37,9 +38,8 @@ const fdcDataTypeSelection = ref(['Foundation','Survey (FNDDS)','SR Legacy'])
  * perform search in fdc database
  */
 function fdcSearch() {
-    let api = new ApiApi()
     loading.value = true
-    api.apiFdcSearchRetrieve({query: query.value, dataType: fdcDataTypeSelection.value }).then(r => {
+    api().apiFdcSearchRetrieve({query: query.value, dataType: fdcDataTypeSelection.value }).then(r => {
         fdcQueryResults.value = r
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

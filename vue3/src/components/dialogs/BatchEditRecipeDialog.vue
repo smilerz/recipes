@@ -89,7 +89,8 @@ import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromString, 
 import BatchActionDialog from '@/components/dialogs/BatchActionDialog.vue'
 import {useUnsavedInput} from '@/composables/useUnsavedInput'
 import {useI18n} from "vue-i18n";
-import {ApiApi, ApiRecipeBatchUpdateUpdateRequest, Recipe, RecipeBook, RecipeOverview} from "@/openapi";
+import {ApiRecipeBatchUpdateUpdateRequest, Recipe, RecipeBook, RecipeOverview} from "@/openapi";
+import {api} from "@/api/client";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 
 const emit = defineEmits(['change'])
@@ -140,7 +141,7 @@ function batchUpdateRecipes() {
 
     batchUpdateRequest.value.recipeBatchUpdate.bookAdd = selectedBook.value?.id
 
-    return new ApiApi().apiRecipeBatchUpdateUpdate(batchUpdateRequest.value)
+    return api().apiRecipeBatchUpdateUpdate(batchUpdateRequest.value)
 }
 
 </script>

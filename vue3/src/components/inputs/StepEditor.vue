@@ -234,7 +234,8 @@
 
 <script setup lang="ts">
 import {nextTick, ref} from 'vue'
-import {ApiApi, Ingredient, Recipe, Step} from "@/openapi";
+import {Ingredient, Recipe, Step} from "@/openapi";
+import {api} from "@/api/client";
 import StepMarkdownEditor from "@/components/inputs/StepMarkdownEditor.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import CropImage from "@/components/display/CropImage.vue";
@@ -291,11 +292,10 @@ function sortIngredients() {
  * parse ingredients from text input and add them as ingredients
  */
 function parseAndInsertIngredients() {
-    let api = new ApiApi()
     let ingredientList = ingredientTextInput.value.split(/\r?\n/)
     ingredientParserLoading.value = true
 
-    api.apiIngredientParserPostCreate({ingredientParserRequest: {ingredients: ingredientList}}).then(r => {
+    api().apiIngredientParserPostCreate({ingredientParserRequest: {ingredients: ingredientList}}).then(r => {
         // clear empty non-header ingredients before pasting; preserve headline rows (isHeader=true) even when empty
         step.value.ingredients = step.value.ingredients.filter(i => i.isHeader || i.food != null || i.note != null || i.amount != 0)
 

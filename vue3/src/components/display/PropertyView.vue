@@ -77,7 +77,8 @@
 <script setup lang="ts">
 
 import {computed, nextTick, onMounted, ref} from "vue";
-import {ApiApi, PropertyType, Recipe} from "@/openapi";
+import {PropertyType, Recipe} from "@/openapi";
+import {api} from "@/api/client";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
@@ -206,10 +207,9 @@ onMounted(() => {
  */
 function refreshRecipe() {
     const isLatest = startRefresh()
-    let api = new ApiApi()
     loading.value = true
 
-    api.apiRecipeRetrieve({id: recipe.value.id!}).then(r => {
+    api().apiRecipeRetrieve({id: recipe.value.id!}).then(r => {
         if (!isLatest()) return
         recipe.value = r
 

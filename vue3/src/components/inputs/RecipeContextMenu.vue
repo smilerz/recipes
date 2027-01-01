@@ -104,7 +104,8 @@
 <script setup lang="ts">
 import {deletesOnlyItself} from "@/utils/delete_summary";
 import {computed, nextTick, PropType, ref, watch} from 'vue'
-import {ApiApi, Recipe, RecipeFlat, RecipeOverview, RecipeSimple} from "@/openapi";
+import {Recipe, RecipeFlat, RecipeOverview, RecipeSimple} from "@/openapi";
+import {api} from "@/api/client";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import RecipeShareDialog from "@/components/dialogs/RecipeShareDialog.vue";
 import AddToShoppingDialog from "@/components/dialogs/AddToShoppingDialog.vue";
@@ -174,8 +175,7 @@ function openUseUp() {
 }
 
 function openPhotoEditor() {
-    const api = new ApiApi()
-    api.apiRecipeRetrieve({id: props.recipe.id!}).then(r => {
+    api().apiRecipeRetrieve({id: props.recipe.id!}).then(r => {
         photoEditorImages.value = r.images ?? []
         photoEditorDialog.value = true
     }).catch(() => {
@@ -193,7 +193,7 @@ function openPhotoEditor() {
 watch(photoEditorDialog, (open) => {
     if (!open && props.recipe.id) {
         const given = props.recipe
-        new ApiApi().apiRecipeRetrieve({id: given.id!}).then(updated => {
+        api().apiRecipeRetrieve({id: given.id!}).then(updated => {
             emit('update:recipe', {...given, ...updated})
         }).catch(() => {})
     }
@@ -203,9 +203,8 @@ watch(photoEditorDialog, (open) => {
  * create a duplicate of the recipe by pulling its current data and creating a new recipe with the same data
  */
 function duplicateRecipe() {
-    let api = new ApiApi()
     duplicateLoading.value = true
-    api.apiRecipeRetrieve({id: props.recipe.id!}).then(originalRecipe => {
+    api().apiRecipeRetrieve({id: props.recipe.id!}).then(originalRecipe => {
 
         let recipe = {...originalRecipe, name: originalRecipe.name + `(${t('Copy')})`}
         delete recipe.id
@@ -230,7 +229,7 @@ function duplicateRecipe() {
             })
         }
 
-        api.apiRecipeCreate({recipe: recipe}).then(newRecipe => {
+        api().apiRecipeCreate({recipe: recipe}).then(newRecipe => {
             // TODO: copy RecipeImage records server-side during recipe duplication
             router.push({name: 'RecipeViewPage', params: {id: newRecipe.id!}})
         }).catch(err => {
@@ -244,9 +243,8 @@ function duplicateRecipe() {
 }
 
 function exportRecipe() {
-    let api = new ApiApi()
     exportLoading.value = true
-    api.apiExportCreate({
+    api().apiExportCreate({
         exportRequest: {
             type: 'DEFAULT',
             all: false,
@@ -275,8 +273,7 @@ async function confirmDeleteRecipe() {
 }
 
 function deleteRecipe() {
-    let api = new ApiApi()
-    api.apiRecipeDestroy({id: props.recipe.id!}).then(() => {
+    api().apiRecipeDestroy({id: props.recipe.id!}).then(() => {
         useMessageStore().addPreparedMessage(PreparedMessage.DELETE_SUCCESS)
         if (isOnRecipeView.value) {
             router.push({name: 'SearchPage'})

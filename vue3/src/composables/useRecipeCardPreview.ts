@@ -4,7 +4,8 @@
  * whatever the real recipe is, and given as many keywords as the card is set to show.
  */
 import {computed, ref} from "vue";
-import {ApiApi, type RecipeOverview} from "@/openapi";
+import {type RecipeOverview} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 
 /** keywords of the sample when the card is set to show all of them, which is no number to match */
@@ -43,7 +44,7 @@ export function useRecipeCardPreview(options: {maxKeywords: () => number, sample
         if (requested) return
         requested = true
         // makenowBadge false: the answer is made up below, so the server does not need to work it out
-        new ApiApi().apiRecipeList({pageSize: 1, random: true, makenowBadge: false}).then(r => {
+        api().apiRecipeList({pageSize: 1, random: true, makenowBadge: false}).then(r => {
             if (r.results?.length) {
                 const recipe = {...r.results[0]}
                 recipe._new = true

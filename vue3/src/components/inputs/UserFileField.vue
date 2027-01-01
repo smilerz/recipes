@@ -117,7 +117,7 @@
 <script setup lang="ts">
 import TabStrip from "@/components/common/TabStrip.vue"
 import PaginationBar from '@/components/common/PaginationBar.vue'
-import {ApiApi} from "@/openapi"
+import {api} from "@/api/client"
 import type {CropData, UserFile} from "@/openapi"
 import {ref, watch} from "vue"
 import {DateTime} from "luxon"
@@ -213,8 +213,7 @@ function loadItems(options: TableOptions) {
     page.value = options.page
     pageSize.value = options.itemsPerPage
     loading.value = true
-    const api = new ApiApi()
-    api.apiUserFileList({
+    api().apiUserFileList({
         page: options.page,
         pageSize: options.itemsPerPage,
         ...(tableSearch.value ? {query: tableSearch.value} : {}),

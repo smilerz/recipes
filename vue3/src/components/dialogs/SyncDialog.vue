@@ -20,7 +20,8 @@
 import StateBlock from "@/components/common/StateBlock.vue";
 
 import {type PropType, ref, computed, watch} from "vue";
-import {ApiApi, Sync, SyncLog} from "@/openapi";
+import {Sync, SyncLog} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {DateTime} from "luxon";
@@ -48,10 +49,9 @@ const loading = ref(false)
 const syncLog = ref<undefined | SyncLog>(undefined)
 
 function performSync() {
-    let api = new ApiApi()
     loading.value = true
 
-    api.apiSyncQuerySyncedFolderCreate({id: props.sync.id!, sync: props.sync}).then(r => {
+    api().apiSyncQuerySyncedFolderCreate({id: props.sync.id!, sync: props.sync}).then(r => {
         syncLog.value = r
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)

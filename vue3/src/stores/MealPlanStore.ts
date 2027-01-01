@@ -1,5 +1,6 @@
 import {acceptHMRUpdate, defineStore} from "pinia"
-import {ApiApi, MealPlan} from "@/openapi";
+import {MealPlan} from "@/openapi";
+import {api} from "@/api/client";
 import {computed, ref, watch} from "vue";
 import {useStorage} from "@vueuse/core";
 import {DateTime} from "luxon";
@@ -114,8 +115,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
      *  and an entry deleted elsewhere goes; null adds each page to the entries as it arrives
      */
     function recLoadMealPlans(from_date: Date, to_date: Date, page: number = 1, collected: MealPlan[] | null = null): Promise<any> {
-        const api = new ApiApi()
-        return api.apiMealPlanList({
+        return api().apiMealPlanList({
             fromDate: DateTime.fromJSDate(from_date).toISODate() as string,
             toDate: DateTime.fromJSDate(to_date).toISODate() as string,
             pageSize: 100,
@@ -162,7 +162,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     function relatedOf(recipeId: number): Promise<PrepSub[]> {
         let lookup = relatedLookups.get(recipeId)
         if (!lookup) {
-            lookup = new ApiApi().apiRecipeRelatedList({id: recipeId}).then(list => {
+            lookup = api().apiRecipeRelatedList({id: recipeId}).then(list => {
                 const related = list.map(r => ({id: r.id!, name: r.name}))
                 relatedCache.set(recipeId, related)
                 return related
@@ -184,10 +184,9 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     let plannedQueue: Promise<unknown> = Promise.resolve()
 
     async function fetchPlansOf(recipeIds: number[], from: DateTime, to: DateTime): Promise<MealPlan[]> {
-        const api = new ApiApi()
         const found: MealPlan[] = []
         for (let page = 1; ; page++) {
-            const r = await api.apiMealPlanList({
+            const r = await api().apiMealPlanList({
                 recipe: recipeIds.map(String),
                 fromDate: from.toISODate()!,
                 toDate: to.toISODate()!,
@@ -269,7 +268,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     /** What is on hand against the dishes of these days, asked fresh each time (the pantry changes without the plan). Never an error: without it there is just no cue. */
     async function readinessOf(from: DateTime, to: DateTime) {
         try {
-            return await new ApiApi().apiMealPlanReadinessRetrieve({fromDate: from.toISODate()!, toDate: to.toISODate()!})
+            return await api().apiMealPlanReadinessRetrieve({fromDate: from.toISODate()!, toDate: to.toISODate()!})
         } catch (err) {
             return null
         }
@@ -330,9 +329,8 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     }
 
     function createObject(object: MealPlan) {
-        const api = new ApiApi()
         loading.value = true
-        return api.apiMealPlanCreate({mealPlan: object}).then((r) => {
+        return api().apiMealPlanCreate({mealPlan: object}).then((r) => {
             useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
             plans.value.set(r.id!, r)
             upsertRecipePlans([r])
@@ -345,8 +343,7 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     }
 
     function updateObject(object: MealPlan) {
-        const api = new ApiApi()
-        return api.apiMealPlanUpdate({id: object.id!, mealPlan: object}).then((r) => {
+        return api().apiMealPlanUpdate({id: object.id!, mealPlan: object}).then((r) => {
             useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
             plans.value.set(r.id!, r)
             upsertRecipePlans([r])
@@ -356,9 +353,8 @@ export const useMealPlanStore = defineStore(_STORE_ID, () => {
     }
 
     function deleteObject(object: MealPlan) {
-        const api = new ApiApi()
         loading.value = true
-        return api.apiMealPlanDestroy({id: object.id!}).then((r) => {
+        return api().apiMealPlanDestroy({id: object.id!}).then((r) => {
             useMessageStore().addPreparedMessage(PreparedMessage.DELETE_SUCCESS)
             plans.value.delete(object.id!)
             removeRecipePlan(object)

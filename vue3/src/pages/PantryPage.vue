@@ -74,7 +74,8 @@ import {usePageSize} from "@/composables/usePageSize";
 import StateBlock from "@/components/common/StateBlock.vue";
 import PageHeaderActions, {type PageMenuItem} from "@/components/common/PageHeaderActions.vue";
 import {useI18n} from "vue-i18n";
-import {ApiApi, ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
+import {ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore";
 import {useInventoryActions} from "@/composables/useInventoryActions";
 import {usePantryBatchActions} from "@/composables/usePantryBatchActions";
@@ -109,7 +110,7 @@ watch(() => filters.value.foodId, id => {
         food.value = undefined
         return
     }
-    new ApiApi().apiFoodRetrieve({id}).then(r => {
+    api().apiFoodRetrieve({id}).then(r => {
         if (isLatest()) food.value = r
     }).catch(err => {
         if (isLatest()) useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

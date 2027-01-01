@@ -1,4 +1,5 @@
 import {ApiApi, type InventoryEntry, type InventoryLocation, type PatchedInventoryEntry} from '@/openapi'
+import {api} from '@/api/client'
 import {pickedDayToApiDate} from '@/utils/pantry_utils'
 import {useShoppingActions} from '@/composables/useShoppingActions'
 import {settleAll} from '@/utils/utils'
@@ -29,25 +30,25 @@ export function usePantryBatchActions() {
 
     /** Move every selected lot that is not already at the location. */
     async function moveLots(lots: InventoryEntry[], location: InventoryLocation): Promise<{updated: number, failed: number}> {
-        const api = new ApiApi()
+        const client = api()
         const toMove = lots.filter(l => l.inventoryLocation.id !== location.id)
         const {ok, failed} = await settleAll(toMove, lot =>
-            save(api, lot, {inventoryLocation: location}))
+            save(client, lot, {inventoryLocation: location}))
         return {updated: ok, failed}
     }
 
     /** Set (or, with null, clear) the expiry of every selected lot. The day is sent like the Add/Edit forms send it. */
     async function setLotsExpiry(lots: InventoryEntry[], date: Date | null): Promise<{updated: number, failed: number}> {
-        const api = new ApiApi()
+        const client = api()
         const expires = date ? pickedDayToApiDate(date) : null
         const {ok, failed} = await settleAll(lots, lot =>
-            save(api, lot, {expires}))
+            save(client, lot, {expires}))
         return {updated: ok, failed}
     }
 
     async function deleteLots(lots: InventoryEntry[]): Promise<{deleted: number, failed: number}> {
-        const api = new ApiApi()
-        const {ok, failed} = await settleAll(lots, lot => api.apiInventoryEntryDestroy({id: lot.id!}))
+        const client = api()
+        const {ok, failed} = await settleAll(lots, lot => client.apiInventoryEntryDestroy({id: lot.id!}))
         return {deleted: ok, failed}
     }
 

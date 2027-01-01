@@ -26,7 +26,8 @@
 <script setup lang="ts">
 import {onMounted, PropType, ref, watch} from "vue";
 import {DateTime} from "luxon";
-import {ApiApi, MealPlan, Recipe, RecipeOverview} from "@/openapi";
+import {MealPlan, Recipe, RecipeOverview} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 
@@ -46,7 +47,7 @@ async function load() {
     planned.value = []
     if (props.recipe.id == undefined) return
     try {
-        const result = await new ApiApi().apiMealPlanList({recipe: [String(props.recipe.id)], fromDate: DateTime.now().toISODate()!, pageSize: 50})
+        const result = await api().apiMealPlanList({recipe: [String(props.recipe.id)], fromDate: DateTime.now().toISODate()!, pageSize: 50})
         planned.value = [...(result.results ?? [])].sort((a, b) => a.fromDate.getTime() - b.fromDate.getTime())
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

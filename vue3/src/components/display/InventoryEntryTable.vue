@@ -93,7 +93,8 @@ import StateBlock from "@/components/common/StateBlock.vue";
 import LotSummary from "@/components/display/LotSummary.vue"
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
 
-import {ApiApi, ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
+import {ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
+import {api} from "@/api/client";
 import {computed, onMounted, PropType, ref, watch} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
@@ -257,7 +258,7 @@ function openLot(item: InventoryEntry) {
         useMessageStore().addMessage(MessageType.INFO, openTitle(item), 4000)
         return
     }
-    new ApiApi().apiInventoryEntryOpenCreate({id: item.id!}).then(r => {
+    api().apiInventoryEntryOpenCreate({id: item.id!}).then(r => {
         Object.assign(item, r)
         const text = item.inventoryLocation.isFreezer ? t('OpenedStillFrozen') : t('OpenedExpiryUpdated', {date: expiryDateLabel(r.expires!)})
         useMessageStore().addMessage(MessageType.SUCCESS, {title: t('Opened'), text} as StructuredMessage, 4000)
@@ -269,7 +270,7 @@ function openLot(item: InventoryEntry) {
 /** Undo: clear opened_at. The lot's expiry reverts to whatever the sealed-state formula gives it
  * for its current location — no hidden "original date" snapshot to restore. */
 function unopenLot(item: InventoryEntry) {
-    new ApiApi().apiInventoryEntryOpenDestroy({id: item.id!}).then(r => {
+    api().apiInventoryEntryOpenDestroy({id: item.id!}).then(r => {
         Object.assign(item, r)
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
@@ -293,7 +294,7 @@ async function countUnstockedMatches() {
     unstockedMatches.value = 0
     if (items.value.length || !query) return
     try {
-        unstockedMatches.value = (await new ApiApi().apiFoodList({query, pageSize: 1})).count ?? 0
+        unstockedMatches.value = (await api().apiFoodList({query, pageSize: 1})).count ?? 0
     } catch {
         // only a hint — the empty message stands without it
     }
@@ -307,7 +308,7 @@ function load() {
         pageSize: pageSize.value,
         pantryOrdering: sortField.value ? `${sortDescending.value ? '-' : ''}${sortField.value}` : 'default',
     }
-    new ApiApi().apiInventoryEntryList(parameters).then(async (r) => {
+    api().apiInventoryEntryList(parameters).then(async (r) => {
         items.value = r.results ?? []
         itemCount.value = r.count
         await countUnstockedMatches()

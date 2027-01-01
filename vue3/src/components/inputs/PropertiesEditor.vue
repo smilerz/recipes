@@ -41,7 +41,8 @@
 
 <script setup lang="ts">
 
-import {ApiApi, Food, Property, Recipe, Unit} from "@/openapi";
+import {Food, Property, Recipe, Unit} from "@/openapi";
+import {api} from "@/api/client";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {computed, nextTick, onMounted, ref} from "vue";
@@ -77,15 +78,13 @@ function deleteProperty(property: Property) {
  * in the list to the list
  */
 function addAllProperties() {
-    const api = new ApiApi()
-
     // if (editingObj.value.properties) {
     //     editingObj.value.properties = []
     // }
 
     addPropertiesFoodUnit()
 
-    api.apiPropertyTypeList().then(r => {
+    api().apiPropertyTypeList().then(r => {
         const properties = editingObj.value.properties ??= []
         r.results.forEach(pt => {
             if (properties.findIndex(x => x.propertyType.name == pt.name) == -1) {
@@ -96,11 +95,10 @@ function addAllProperties() {
 }
 
 function propertiesFromAi(providerId: number) {
-    const api = new ApiApi()
     aiLoading.value = true
 
     if (isFood.value) {
-        api.apiFoodAipropertiesCreate({id: editingObj.value.id!, food: editingObj.value as Food, provider: providerId}).then(r => {
+        api().apiFoodAipropertiesCreate({id: editingObj.value.id!, food: editingObj.value as Food, provider: providerId}).then(r => {
             editingObj.value = r
             nextTick(() => {
                 addPropertiesFoodUnit()
@@ -111,7 +109,7 @@ function propertiesFromAi(providerId: number) {
             aiLoading.value = false
         })
     } else {
-        api.apiRecipeAipropertiesCreate({id: editingObj.value.id!, recipe: editingObj.value as Recipe, provider: providerId}).then(r => {
+        api().apiRecipeAipropertiesCreate({id: editingObj.value.id!, recipe: editingObj.value as Recipe, provider: providerId}).then(r => {
             editingObj.value = r
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

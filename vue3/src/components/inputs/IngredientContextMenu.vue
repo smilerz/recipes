@@ -84,7 +84,8 @@
 <script lang="ts" setup>
 import {ref, computed, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
-import {ApiApi, type Ingredient} from '@/openapi'
+import {type Ingredient} from '@/openapi'
+import {api} from '@/api/client'
 import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
 import InventoryQuickAddDialog from '@/components/dialogs/InventoryQuickAddDialog.vue'
 import NumberScalerDialog from '@/components/inputs/NumberScalerDialog.vue'
@@ -261,7 +262,7 @@ async function toggleIgnoreShopping() {
 
     const newValue = !localIgnoreShopping.value
     try {
-        await new ApiApi().apiFoodPartialUpdate({id: food.id, patchedFood: {ignoreShopping: newValue}})
+        await api().apiFoodPartialUpdate({id: food.id, patchedFood: {ignoreShopping: newValue}})
         localIgnoreShopping.value = newValue
         emit('update:foodStatus', {ignoreShopping: newValue})
     } catch (err) {

@@ -175,7 +175,8 @@
 <script setup lang="ts">
 
 import {computed, onMounted, ref, watch} from "vue";
-import {ApiApi, Food, Ingredient, Recipe, Step} from "@/openapi";
+import {Food, Ingredient, Recipe, Step} from "@/openapi";
+import {api} from "@/api/client";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -271,8 +272,7 @@ function checkLinkedFood() {
         linkedFood.value = null
         return
     }
-    let api = new ApiApi()
-    api.apiFoodList({recipe: editingObj.value.id}).then(r => {
+    api().apiFoodList({recipe: editingObj.value.id}).then(r => {
         linkedFood.value = r.results?.[0] ?? null
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
@@ -285,8 +285,7 @@ function checkLinkedFood() {
  */
 function createFoodFromRecipe() {
     creatingFood.value = true
-    let api = new ApiApi()
-    api.apiFoodCreateFromRecipeCreate({foodFromRecipe: {recipe: editingObj.value.id!, name: createFoodName.value}}).then(r => {
+    api().apiFoodCreateFromRecipeCreate({foodFromRecipe: {recipe: editingObj.value.id!, name: createFoodName.value}}).then(r => {
         linkedFood.value = r
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
@@ -351,9 +350,8 @@ async function confirmDeleteExternalFile() {
 }
 
 function deleteExternalFile() {
-    let api = new ApiApi()
     loading.value = true
-    api.apiRecipeDeleteExternalPartialUpdate({id: editingObj.value.id!, patchedRecipe: editingObj.value}).then(r => {
+    api().apiRecipeDeleteExternalPartialUpdate({id: editingObj.value.id!, patchedRecipe: editingObj.value}).then(r => {
         editingObj.value = r
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
@@ -367,9 +365,8 @@ function deleteExternalFile() {
  * @param providerId provider to use for request
  */
 function aiStepSort(providerId: number) {
-    let api = new ApiApi()
     aiStepSortLoading.value = true
-    api.apiAiStepSortCreate({recipe: editingObj.value, provider: providerId}).then(r => {
+    api().apiAiStepSortCreate({recipe: editingObj.value, provider: providerId}).then(r => {
         editingObj.value = r
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

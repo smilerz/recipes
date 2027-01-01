@@ -34,7 +34,8 @@ import {resolveStartingDay} from '@/utils/mealplan_agenda'
 
 import {useI18n} from "vue-i18n";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
-import {ApiApi, AutoMealPlan, KeywordModeEnum} from "@/openapi";
+import {AutoMealPlan, KeywordModeEnum} from "@/openapi";
+import {api} from "@/api/client";
 import {onMounted, ref} from "vue";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {useUnsavedInput} from '@/composables/useUnsavedInput'
@@ -92,7 +93,6 @@ function initializeRequest() {
  * perform auto plan creation
  */
 function doAutoPlan() {
-    let api = new ApiApi()
     loading.value = true
 
     autoMealPlan.value.startDate = dateRangeValue.value[0]
@@ -106,7 +106,7 @@ function doAutoPlan() {
     // this function's own field assignments above; startDate/endDate/keywords/keywordMode/servings
     // are all set by the time this fires. mealTypeId stays genuinely optional here
     // (no required marker on its model-select) - matches the existing, already-shipping payload.
-    api.apiAutoPlanCreate({autoMealPlan: autoMealPlan.value as AutoMealPlan}).then(r => {
+    api().apiAutoPlanCreate({autoMealPlan: autoMealPlan.value as AutoMealPlan}).then(r => {
         dialog.value = false
         useMealPlanStore().refreshLastUpdatedPeriod()
         initializeRequest()

@@ -33,7 +33,8 @@
 <script setup lang="ts">
 
 import {onMounted, ref, computed} from "vue";
-import {ApiApi, Localization} from "@/openapi";
+import {Localization} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useI18n} from "vue-i18n";
 import {SUPPORT_LOCALES, resolveLocale, localeCoverage} from "@/i18n.ts";
@@ -69,9 +70,7 @@ function coverageColor(pct: number): string {
 }
 
 onMounted(() => {
-    const api = new ApiApi()
-
-    api.apiLocalizationList().then(r => {
+    api().apiLocalizationList().then(r => {
         availableLocalizations.value = r.filter(l => l.code && resolveLocale(l.code) !== null)
             .map(l => {
                 const resolved = resolveLocale(l.code!)!

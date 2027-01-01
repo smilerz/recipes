@@ -111,7 +111,8 @@ import DialogShell from '@/components/dialogs/DialogShell.vue'
 import ExpiryPresetDialog from '@/components/dialogs/ExpiryPresetDialog.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
 import {useI18n} from 'vue-i18n'
-import {ApiApi, type InventoryEntry, type Unit} from '@/openapi'
+import {type InventoryEntry, type Unit} from '@/openapi'
+import {api} from '@/api/client'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 import {fetchAllPages} from '@/utils/paging_utils'
 import {announcePantryAdd} from '@/composables/useInventoryActions'
@@ -250,8 +251,7 @@ async function openManage(opts: OpenOptions & {foodId: number, foodName: string}
 
     loadingEntries.value = true
     try {
-        const api = new ApiApi()
-        existingEntries.value = await fetchAllPages((page, pageSize) => api.apiInventoryEntryList({foodId: opts.foodId, page, pageSize}))
+        existingEntries.value = await fetchAllPages((page, pageSize) => api().apiInventoryEntryList({foodId: opts.foodId, page, pageSize}))
     } catch (err) {
         // Fall back to an empty list so the dialog still opens, but signal the
         // failure — a silent empty list is indistinguishable from a genuinely
@@ -275,7 +275,7 @@ function resolveCurrentState(): {hasEntries: boolean} {
 async function handleDeleteEntry(entryId: number) {
     deletingId.value = entryId
     try {
-        await new ApiApi().apiInventoryEntryDestroy({id: entryId})
+        await api().apiInventoryEntryDestroy({id: entryId})
         existingEntries.value = existingEntries.value.filter(e => e.id !== entryId)
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
@@ -289,7 +289,7 @@ async function handleManageAdd() {
     addingEntry.value = true
     try {
         const locationItem = locationItems.value.find(l => l.value === selectedLocationId.value)
-        const entry = await new ApiApi().apiInventoryEntryCreate({
+        const entry = await api().apiInventoryEntryCreate({
             inventoryEntry: {
                 // household + non-blank name are required by the backend nested
                 // serializers (InventoryLocationSerializer / FoodSerializer).
