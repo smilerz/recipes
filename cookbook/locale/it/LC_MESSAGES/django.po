@@ -2247,12 +2247,6 @@ msgstr ""
 "Campo di testo per memorizzare i dati che vengono trasferiti allo spazio "
 "utente creato dal collegamento di invito"
 
-#: .\cookbook\views\api.py:2484
-msgid "Only return InviteLinks that have not been used yet."
-msgstr ""
-"Restituisci solo i collegamenti di invito che non sono ancora stati "
-"utilizzati."
-
 #: .\cookbook\views\api.py:2511
 msgid "Return the CustomFilters matching the model type.  Repeat for multiple."
 msgstr ""

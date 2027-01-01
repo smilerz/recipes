@@ -2088,10 +2088,6 @@ msgid ""
 "from the InviteLink"
 msgstr "用于存储数据的文本字段，该数据会传递到通过邀请链接创建的用户空间。"
 
-#: .\cookbook\views\api.py:2484
-msgid "Only return InviteLinks that have not been used yet."
-msgstr "仅返回尚未使用的邀请链接。"
-
 #: .\cookbook\views\api.py:2511
 msgid "Return the CustomFilters matching the model type.  Repeat for multiple."
 msgstr "返回与模型类型匹配的自定义筛选器。允许多个值。"

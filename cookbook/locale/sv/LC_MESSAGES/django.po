@@ -2157,10 +2157,6 @@ msgid ""
 "from the InviteLink"
 msgstr "Lagrar data som följer med till det nya utrymmet via inbjudningslänken"
 
-#: .\cookbook\views\api.py:2484
-msgid "Only return InviteLinks that have not been used yet."
-msgstr "Visa endast oanvända inbjudningslänkar."
-
 #: .\cookbook\views\api.py:2511
 msgid "Return the CustomFilters matching the model type.  Repeat for multiple."
 msgstr "Hämtar filter baserat på modelltyp. Kan upprepas för flera värden."

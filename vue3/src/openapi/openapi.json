@@ -4732,11 +4732,6 @@ paths:
           type: string
         description: randomly orders entries (only works together with limit)
       - in: query
-        name: unused
-        schema:
-          type: boolean
-        description: Only return InviteLinks that have not been used yet.
-      - in: query
         name: updated_at
         schema:
           type: string
@@ -4746,6 +4741,12 @@ paths:
           DateFormat:
             value: '1972-12-05'
             summary: Date Format
+      - in: query
+        name: used
+        schema:
+          type: boolean
+        description: Also return the InviteLinks that have been used. Without it,
+          or with false, only unused links are returned.
       tags:
       - api
       security:

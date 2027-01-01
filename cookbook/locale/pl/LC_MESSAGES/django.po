@@ -2267,11 +2267,6 @@ msgstr ""
 "Pole tekstowe służące do przechowywania danych, które są przenoszone do "
 "przestrzeni użytkownika utworzonej na podstawie linku zaproszeniowego"
 
-#: .\cookbook\views\api.py:2484
-msgid "Only return InviteLinks that have not been used yet."
-msgstr ""
-"Zwróć tylko te linki zaproszeniowe, które nie zostały jeszcze wykorzystane."
-
 #: .\cookbook\views\api.py:2511
 msgid "Return the CustomFilters matching the model type.  Repeat for multiple."
 msgstr ""

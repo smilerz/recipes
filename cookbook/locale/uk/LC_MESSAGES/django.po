@@ -2220,10 +2220,6 @@ msgstr ""
 "Текстове поле для даних, що переносяться у простір користувача (UserSpace), "
 "створений за посиланням-запрошенням"
 
-#: .\cookbook\views\api.py:2484
-msgid "Only return InviteLinks that have not been used yet."
-msgstr "Повертає лише посилання-запрошення, які ще не використовувалися."
-
 #: .\cookbook\views\api.py:2511
 msgid "Return the CustomFilters matching the model type.  Repeat for multiple."
 msgstr ""

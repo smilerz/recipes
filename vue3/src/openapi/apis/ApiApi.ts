@@ -1263,8 +1263,8 @@ export interface ApiInviteLinkListRequest {
     pageSize?: number;
     query?: string;
     random?: string;
-    unused?: boolean;
     updatedAt?: string;
+    used?: boolean;
 }
 
 export interface ApiInviteLinkPartialUpdateRequest {
@@ -9170,12 +9170,12 @@ export class ApiApi extends runtime.BaseAPI {
             queryParameters['random'] = requestParameters['random'];
         }
 
-        if (requestParameters['unused'] != null) {
-            queryParameters['unused'] = requestParameters['unused'];
-        }
-
         if (requestParameters['updatedAt'] != null) {
             queryParameters['updated_at'] = requestParameters['updatedAt'];
+        }
+
+        if (requestParameters['used'] != null) {
+            queryParameters['used'] = requestParameters['used'];
         }
 
         const headerParameters: runtime.HTTPHeaders = {};
