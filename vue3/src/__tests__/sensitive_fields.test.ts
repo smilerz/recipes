@@ -15,7 +15,11 @@ const everything = import.meta.glob(['../**/*.{vue,ts,js}', '../../*.{ts,js,mjs,
 
 const NAME = '(?:password|passwd|secret|token|api_?key)'
 const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].length
-const uncommented = (text: string) => text.replace(/<!--[\s\S]*?-->/g, '')
+/** without its HTML comments; again until none is left, as removing one can join up another */
+const uncommented = (text: string): string => {
+    const once = text.replace(/<!--[\s\S]*?-->/g, '')
+    return once === text ? text : uncommented(once)
+}
 
 const FIELD = /<(?:v-text-field|v-textarea|v-combobox|input)\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g
 /** bound to a property whose own name (the last part) says it is a secret */
