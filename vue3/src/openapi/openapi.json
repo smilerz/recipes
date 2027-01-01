@@ -10789,8 +10789,8 @@ paths:
                   $ref: '#/components/schemas/DeleteSummary'
           description: ''
   /api/switch-active-space/{spaceId}/:
-    get:
-      operationId: apiSwitchActiveSpaceRetrieve
+    post:
+      operationId: apiSwitchActiveSpaceCreate
       description: api endpoint to switch space function
       parameters:
       - in: path

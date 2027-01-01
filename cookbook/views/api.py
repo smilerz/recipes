@@ -4273,7 +4273,7 @@ def reset_food_inheritance(request):
         return Response({}, status=status.HTTP_400_BAD_REQUEST)
 
 
-@api_view(['GET'])
+@api_view(['POST'])
 # @schema(AutoSchema()) #TODO add proper schema
 @permission_classes([CustomIsGuest & CustomTokenHasReadWriteScope])
 # TODO add rate limiting

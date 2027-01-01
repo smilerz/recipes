@@ -333,7 +333,7 @@ def test_deleting_a_userspace_that_does_not_exist_answers_404(a1_s1):
 
 
 def test_switching_to_a_space_that_does_not_exist_answers_404(u1_s1):
-    assert u1_s1.get(reverse('api_switch_active_space', args=[987654321])).status_code == 404
+    assert u1_s1.post(reverse('api_switch_active_space', args=[987654321])).status_code == 404
 
 
 def test_the_owner_cannot_make_a_second_user_space_of_a_member_active(a1_s1, u1_s1, space_1, space_2):
