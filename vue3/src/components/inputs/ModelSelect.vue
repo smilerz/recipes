@@ -62,7 +62,9 @@
 
         <template #no-data>
             <!-- the menu must stay enabled while loading (Vuetify closes a disabled one and never reopens it), so only the text changes -->
-            <v-list-item :title="loading ? $t('Loading') : $t('No_Results')"></v-list-item>
+            <v-list-item v-if="listRead.state === 'error'" data-test="model-select-retry" prepend-icon="fa-solid fa-triangle-exclamation"
+                         :title="$t('err_fetching_resource')" :subtitle="$t('Retry')" @click="listRead.retry()"></v-list-item>
+            <v-list-item v-else :title="loading ? $t('Loading') : $t('No_Results')"></v-list-item>
         </template>
 
         <template v-if="hasMoreItems && !loading" #append-item>
@@ -72,11 +74,11 @@
 </template>
 
 <script lang="ts" setup>
-import {useLatestRequest} from '@/composables/useLatestRequest'
+import {useApiRequest} from '@/composables/useApiRequest'
 import {useTightFieldIcons} from "@/composables/useTightFieldIcons"
 import {FIELD_ICONS_WIDTH, INLINE_FIELD_ICONS_WIDTH} from "@/utils/field_fit"
 import {menuPlacement} from "@/utils/menu_placement"
-import {computed, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, useTemplateRef, watch} from "vue"
+import {computed, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, toRaw, useTemplateRef, watch} from "vue"
 import {useI18n} from "vue-i18n"
 import {EditorSupportedModels, GenericModel, getGenericModelFromString} from "@/types/Models"
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore"
@@ -141,7 +143,6 @@ const menu = ref(false)
 const menuMaxWidth = ref<number | undefined>(undefined)
 const menuPlace = ref<{ location?: 'bottom' | 'top', maxHeight?: number }>({})
 const search = ref('')
-const loading = ref(false)
 const hasMoreItems = ref(false)
 const fetchedItems = shallowRef<any[]>([])
 /** The last result for an empty search, so clearing the typed text never shows a blank list while the next fetch runs. */
@@ -272,26 +273,28 @@ const listedAfterPinned = computed(() => {
 
 const displayedItems = computed(() => createItem.value ? [createItem.value, ...visibleItems.value] : [...pinnedBlock.value, ...listedAfterPinned.value])
 
-const startRequest = useLatestRequest()
+const listRead = useApiRequest(async (_signal, query: string) => {
+    const result = await modelClass.list({query: query, page: 1, pageSize: props.limit})
+    return {query, results: result.results, next: result.next}
+}, {keep: 'clear'})
+const loading = computed(() => listRead.state === 'loading')
 
-async function fetchItems(query: string) {
-    const isLatest = startRequest()
-    loading.value = true
-    try {
-        const result = await modelClass.list({query: query, page: 1, pageSize: props.limit})
-        if (!isLatest()) return
-        fetchedItems.value = result.results
-        if (query === '') browseItems.value = result.results
-        hasMoreItems.value = !!result.next
-    } catch (err: any) {
-        if (!isLatest()) return
-        fetchedItems.value = []
-        hasMoreItems.value = false
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    } finally {
-        if (isLatest()) loading.value = false
-    }
-}
+watch(() => listRead.data, answer => {
+    if (!answer) return
+    const {query, results, next} = toRaw(answer)
+    fetchedItems.value = results
+    if (query === '') browseItems.value = results
+    hasMoreItems.value = !!next
+}, {flush: 'sync'})
+
+// rows of another search are no answer to this one
+watch(() => listRead.state, state => {
+    if (state !== 'error') return
+    fetchedItems.value = []
+    hasMoreItems.value = false
+}, {flush: 'sync'})
+
+const fetchItems = (query: string) => listRead.run(query)
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 

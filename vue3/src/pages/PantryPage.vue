@@ -54,7 +54,7 @@
 </template>
 
 <script setup lang="ts">
-import {useLatestRequest} from '@/composables/useLatestRequest'
+import {useApiRequest} from '@/composables/useApiRequest'
 
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
@@ -76,7 +76,7 @@ import PageHeaderActions, {type PageMenuItem} from "@/components/common/PageHead
 import {useI18n} from "vue-i18n";
 import {ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
 import {api} from "@/api/client";
-import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore";
+import {MessageType, useMessageStore} from "@/stores/MessageStore";
 import {useInventoryActions} from "@/composables/useInventoryActions";
 import {usePantryBatchActions} from "@/composables/usePantryBatchActions";
 import {lotDetail} from '@/utils/pantry_utils'
@@ -103,18 +103,18 @@ function onFilterUpdate(value: {query: string, filters: Partial<ApiInventoryEntr
 }
 
 // The Food chosen in the drawer is also what "Add" quick-adds, so keep the full Food (shelf lives and all).
-const startFoodLoad = useLatestRequest()
+const foodRead = useApiRequest(async (_signal, id: number) => ({food: await api().apiFoodRetrieve({id})}), {keep: 'clear'})
+// a read that failed leaves no food: Add must never book the one chosen before
+watch(() => foodRead.data, answer => {
+    food.value = answer?.food
+}, {flush: 'sync'})
 watch(() => filters.value.foodId, id => {
-    const isLatest = startFoodLoad()
     if (!id) {
+        foodRead.abort()
         food.value = undefined
         return
     }
-    api().apiFoodRetrieve({id}).then(r => {
-        if (isLatest()) food.value = r
-    }).catch(err => {
-        if (isLatest()) useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    })
+    foodRead.run(id)
 })
 
 // Select mode: a selection of lots acted on together (the same toolbar toggle -> selection bar pattern as the model lists).

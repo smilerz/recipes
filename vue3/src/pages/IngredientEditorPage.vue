@@ -92,6 +92,8 @@
             </v-sheet>
         </scroll-chrome-bar>
 
+        <request-state v-if="selectedFood || selectedUnit" class="mt-2" :request="ingredientRead" bar-only/>
+
         <v-card class="mt-2" ref="tableCard" data-test="ingredient-table" :class="{'table-fade--left': canScrollLeft, 'table-fade--right': canScrollRight}">
             <v-data-table-server
                 @update:options="loadItems"
@@ -103,6 +105,7 @@
                 :row-props="rowProps"
                 :page="tablePage"
                 :loading="ingredientsLoading"
+                :hide-no-data="ingredientRead.state === 'error'"
                 disable-sort
             >
                 <template v-slot:header.action="{ column }">
@@ -180,7 +183,8 @@
 </template>
 
 <script setup lang="ts">
-import {useLatestRequest} from '@/composables/useLatestRequest'
+import {useApiRequest} from '@/composables/useApiRequest'
+import RequestState from '@/components/common/RequestState.vue'
 import {ingredientToString} from "@/utils/model_utils";
 import {shoppingNote} from "@/utils/delete_summary";
 import {usePageSize} from "@/composables/usePageSize"
@@ -193,7 +197,7 @@ import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {ApiIngredientListRequest, Food, Ingredient, Unit} from "@/openapi";
 import {api} from "@/api/client";
-import {computed, onMounted, type Ref, ref} from "vue";
+import {computed, onMounted, type Ref, ref, watch} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
@@ -230,7 +234,10 @@ const tablePage = ref(1)
 const tablePageSize = usePageSize('IngredientEditor')
 const tableItemCount = ref(0)
 
-const ingredientsLoading = ref(false)
+const ingredientRead = useApiRequest(async (signal, request: ApiIngredientListRequest) => {
+    return {...await api().apiIngredientList(request, {signal}), page: request.page!}
+})
+const ingredientsLoading = computed(() => ingredientRead.state === 'loading')
 // the page the rows on screen came from: after a failed load it is not the one asked for, and the pager stays with the rows
 const shownPage = ref(1)
 const pagerPage = computed(() => ingredientsLoading.value ? tablePage.value : shownPage.value)
@@ -238,7 +245,15 @@ const filtersLoading = ref(true)
 
 const selectedFood = ref<null | Food>(null)
 const selectedUnit = ref<null | Unit>(null)
-const startLoad = useLatestRequest()
+
+watch(() => ingredientRead.data, answer => {
+    if (!answer) return
+    items.value = answer.results.map(i => {
+        return {...i, changed: false, loading: false}
+    })
+    tableItemCount.value = answer.count
+    shownPage.value = answer.page
+}, {flush: 'sync'})
 
 const deleteConfirmDialog = ref(false)
 
@@ -370,17 +385,14 @@ function goToPage(page: number) {
  * @param groupBy
  */
 function loadItems({page, itemsPerPage}: VDataTableUpdateOptions) {
-    const isLatest = startLoad()
     tablePage.value = page
     // never load unfiltered, only load if at least one filter is set
     if (!selectedFood.value && !selectedUnit.value) {
+        ingredientRead.abort()
         items.value = []
         shownPage.value = page
-        ingredientsLoading.value = false
         return
     }
-
-    ingredientsLoading.value = true
 
     let requestParameters: ApiIngredientListRequest = {page: page, pageSize: itemsPerPage}
     if (selectedFood.value) {
@@ -391,18 +403,7 @@ function loadItems({page, itemsPerPage}: VDataTableUpdateOptions) {
         requestParameters.unit = selectedUnit.value.id!
     }
 
-    api().apiIngredientList(requestParameters).then(r => {
-        if (!isLatest()) return
-        items.value = r.results.map(i => {
-            return {...i, changed: false, loading: false}
-        })
-        tableItemCount.value = r.count
-        shownPage.value = page
-    }).catch(err => {
-        if (isLatest()) useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    }).finally(() => {
-        if (isLatest()) ingredientsLoading.value = false
-    })
+    ingredientRead.run(requestParameters)
 }
 
 /**

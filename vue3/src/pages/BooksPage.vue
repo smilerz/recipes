@@ -12,12 +12,9 @@
         </template>
     </page-header>
     <v-container >
-        <state-block v-if="!loading && !books.length && loadFailed" state="error">
-            <v-btn data-test="error-state-retry" color="primary" variant="tonal" @click="loadBooks()">{{ $t('Retry') }}</v-btn>
-        </state-block>
-        <state-block v-else-if="!loading && !books.length" state="empty" icon="$books" :message="$t('No_Results')"></state-block>
+        <request-state :request="bookList" :empty="!books.length" empty-icon="$books">
         <v-row>
-            <v-col cols="12" md="3" v-for="(b, i) in books">
+            <v-col cols="12" md="3" v-for="(b, i) in books" :key="b.id">
                 <v-card>
                     <crop-image v-if="b.image?.preview" :src="b.image.preview" :crop-data="b.image?.cropData" height="150px" />
                     <v-card-title>
@@ -41,6 +38,7 @@
                 </v-card>
             </v-col>
         </v-row>
+        </request-state>
 
     </v-container>
 
@@ -51,22 +49,18 @@
 <script setup lang="ts">
 import PageHeader from '@/components/common/PageHeader.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
-import StateBlock from '@/components/common/StateBlock.vue'
+import RequestState from '@/components/common/RequestState.vue'
 
 
 import {onMounted, ref, watch} from "vue";
 import {RecipeBook} from "@/openapi";
 import {api} from "@/api/client";
-import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
+import {useApiRequest} from "@/composables/useApiRequest";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import CropImage from "@/components/display/CropImage.vue";
 import {useDebouncedSearch} from "@/composables/useDebouncedSearch";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 
-const messages = useMessageStore()
-
-const loading = ref(false)
-const loadFailed = ref(false)
 const userPreferences = useUserPreferenceStore()
 
 /** the server lets only the one who made a book change it; a book shared with the user can be viewed */
@@ -80,7 +74,15 @@ const PAGE_SIZE = 50
 const page = ref(1)
 const bookCount = ref(0)
 
-const {inputValue: query, debouncedValue: debouncedQuery, signal} = useDebouncedSearch()
+const {inputValue: query, debouncedValue: debouncedQuery} = useDebouncedSearch()
+
+const bookList = useApiRequest((signal, params: {query: string, page: number}) => api().apiRecipeBookList({...params, pageSize: PAGE_SIZE}, {signal}))
+// the cards are edited in place (created, deleted), so they are the page's own copy of the answer
+watch(() => bookList.data, answer => {
+    if (!answer) return
+    books.value = answer.results
+    bookCount.value = answer.count
+}, {flush: 'sync'})
 
 onMounted(() => {
     loadBooks()
@@ -98,19 +100,7 @@ function showPage(next: number) {
 }
 
 function loadBooks() {
-    loading.value = true
-    loadFailed.value = false
-    const request = signal.value
-    api().apiRecipeBookList({query: debouncedQuery.value, page: page.value, pageSize: PAGE_SIZE}, {signal: request}).then(r => {
-        books.value = r.results
-        bookCount.value = r.count
-    }).catch(err => {
-        if (err.name === 'AbortError' || err.cause?.name === 'AbortError') return
-        loadFailed.value = true
-        messages.addError(ErrorMessageType.FETCH_ERROR, err)
-    }).finally(() => {
-        if (!request.aborted) loading.value = false
-    })
+    bookList.run({query: debouncedQuery.value, page: page.value})
 }
 
 </script>
