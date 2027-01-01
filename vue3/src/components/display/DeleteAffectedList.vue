@@ -3,7 +3,7 @@
     <template v-for="section in sections" :key="section.key">
         <!-- a list that could not be read says so under its own title: nothing blocking is not the same as not knowing -->
         <div v-if="section.read.state === 'error'">
-            <div class="text-body-medium px-4">{{ $t(section.title) }}</div>
+            <div v-if="!section.read.data?.count" class="text-body-medium px-4">{{ $t(section.title) }}</div>
             <request-state :request="section.read" :empty="!section.read.data?.count" inline></request-state>
         </div>
         <div v-if="(section.read.data?.count ?? 0) > 0" :data-test="`affected-${section.key}`">

@@ -4,7 +4,7 @@
         <v-card :loading="recipeLoading || propertyTypesLoading">
             <v-card-text>
                 <request-state v-if="typesRead.state === 'error'" :request="typesRead" inline></request-state>
-                <request-state v-if="recipeRead.state === 'error'" :request="recipeRead" inline></request-state>
+                <request-state v-if="recipeRead.state === 'error' && !recipeCleared" :request="recipeRead" inline></request-state>
                 <model-select model="Recipe" v-model="recipe" @update:model-value="recipeSelected()">
                     <template #append>
                         <v-btn :aria-label="$t('Open')" :title="$t('Open')" icon="fa-solid fa-arrow-up-right-from-square" :to="{name : 'RecipeViewPage', params: {id: recipe.id }}" v-if="recipe != undefined"></v-btn>
@@ -217,6 +217,7 @@ const recipe = ref<undefined | Recipe>()
 const propertyTypes = ref([] as PropertyType[])
 const ingredients = ref(new Map<number, IngredientLoading>())
 
+const recipeCleared = ref(false)
 const recipeRead = useApiRequest((_signal, id: number) => api().apiRecipeRetrieve({id}), {keep: 'clear'})
 const typesRead = useApiRequest(() => api().apiPropertyTypeList(), {keep: 'clear'})
 const recipeLoading = computed(() => recipeRead.state === 'loading')
@@ -254,6 +255,7 @@ onMounted(() => {
  */
 function loadRecipe(id: number) {
     // the foods of the recipe before are not those of the one now picked
+    recipeCleared.value = false
     recipeRead.data = undefined
     ingredients.value = new Map<number, IngredientLoading>()
     recipeRead.run(id)
@@ -265,6 +267,8 @@ function recipeSelected() {
         loadRecipe(recipe.value.id!)
     } else {
         recipeRead.abort()
+        // a failure of the recipe that was picked says nothing about an empty picker
+        recipeCleared.value = true
         buildIngredientMap()
     }
 }
