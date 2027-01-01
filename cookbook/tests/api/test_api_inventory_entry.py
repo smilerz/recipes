@@ -904,7 +904,7 @@ def pantry_lots(u1_s1, space_1):
 @pytest.mark.parametrize('ordering, expected', [
     # expired, then expiring soon (a lot that expires today is still good, so it is in this group), then the rest by name
     ('default', ['gone', 'today', 'soon', 'apple', 'mango', 'zucchini']),
-    ('name', ['gone', 'today', 'soon', 'apple', 'mango', 'zucchini']),
+    ('name', ['gone', 'soon', 'today', 'apple', 'mango', 'zucchini']),
     ('-name', ['gone', 'today', 'soon', 'zucchini', 'mango', 'apple']),
     ('amount', ['gone', 'today', 'soon', 'zucchini', 'mango', 'apple']),
     ('-amount', ['gone', 'soon', 'today', 'apple', 'mango', 'zucchini']),
