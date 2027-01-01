@@ -1,5 +1,5 @@
 <template>
-    <div :aria-busy="props.request.state === 'idle' || props.request.state === 'loading'">
+    <div :aria-busy="props.request.state === 'loading' || (props.request.state === 'idle' && !props.request.cancelled)">
         <state-block v-if="blockState" :state="blockState" :inline="props.inline" :message="blockState === 'empty' ? props.emptyMessage || t('No_Results') : ''"
                      role="status" :aria-label="blockState === 'loading' ? t('Loading') : undefined">
             <template v-if="blockState === 'error'" #default>
@@ -31,7 +31,7 @@ import type {ApiRequest} from '@/composables/useApiRequest'
 import {apiErrorInfo} from '@/utils/apiError'
 
 const props = defineProps({
-    request: {type: Object as PropType<Pick<ApiRequest<any, unknown>, 'data' | 'state' | 'error' | 'retry'>>, required: true},
+    request: {type: Object as PropType<Pick<ApiRequest<any, unknown>, 'data' | 'state' | 'error' | 'retry'> & {cancelled?: boolean}>, required: true},
     /** whether the answer has nothing in it */
     empty: {type: Boolean, default: false},
     emptyMessage: {type: String, default: ''},
@@ -48,6 +48,8 @@ const blockState = computed(() => {
         if (!nothingToShow) return undefined
         return apiErrorInfo(error).status === 404 ? 'notfound' : 'error'
     }
+    // nothing is under way and nothing came: a spinner would turn for good, so offer to ask again
+    if (state === 'idle' && props.request.cancelled) return 'error'
     // before the first answer, and while asking again after an empty one, there is no telling that there is nothing
     if (state !== 'ready' && nothingToShow) return 'loading'
     return props.empty ? 'empty' : undefined

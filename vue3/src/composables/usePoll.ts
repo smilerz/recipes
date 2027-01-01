@@ -70,6 +70,8 @@ export function usePoll<T extends {running?: boolean}>(read: () => Promise<T>, o
         // a caller may only get here once its component is gone, after waiting for the job to be created
         if (disposed) return
         halt()
+        // the answer of the job before would pass for this one's
+        poll.data = undefined
         poll.state = 'polling'
         round(isCurrent, Math.min(every, max), 0)
     }

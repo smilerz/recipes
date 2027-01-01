@@ -23,6 +23,8 @@ export interface ApiRequest<P, T> {
     /** runs again with the arguments of the last run */
     retry: () => Promise<void>
     abort: () => void
+    /** the last run was cancelled with nothing to show for it, neither an answer nor a failure */
+    cancelled: boolean
 }
 
 export function useApiRequest<T, P = void>(fetcher: (signal: AbortSignal, params: P) => Promise<T>, options: ApiRequestOptions = {}): ApiRequest<P, T> {
@@ -33,12 +35,25 @@ export function useApiRequest<T, P = void>(fetcher: (signal: AbortSignal, params
     let controller: AbortController | undefined
     let last: {params: P} | undefined
     let answered = false
+    let failure: {error: unknown} | undefined
+    let disposed = false
 
-    const request = reactive({data: undefined, state: 'idle', error: undefined, run, retry, abort}) as unknown as ApiRequest<P, T>
+    const request = reactive({data: undefined, state: 'idle', error: undefined, cancelled: false, run, retry, abort}) as unknown as ApiRequest<P, T>
 
-    const settled = () => answered ? 'ready' : 'idle'
+    /** back to how the last run that finished left it */
+    function restore() {
+        if (failure) {
+            request.error = failure.error
+            request.state = 'error'
+        } else {
+            request.state = answered ? 'ready' : 'idle'
+            request.cancelled = !answered
+        }
+    }
 
     async function run(params: P) {
+        // a caller may only get here once its component is gone, after waiting for something else
+        if (disposed) return
         controller?.abort()
         controller = new AbortController()
         const isLatest = startRequest()
@@ -46,23 +61,26 @@ export function useApiRequest<T, P = void>(fetcher: (signal: AbortSignal, params
         last = {params}
         request.state = 'loading'
         request.error = undefined
+        request.cancelled = false
         try {
             const data = await fetcher(signal, params)
             if (!isLatest()) return
             request.data = data
             answered = true
+            failure = undefined
             request.state = 'ready'
         } catch (err) {
             if (!isLatest()) return
             const {aborted, status} = apiErrorInfo(err)
             if (aborted) {
-                request.state = settled()
+                restore()
                 return
             }
             if (keep === 'clear') {
                 request.data = undefined
                 answered = false
             }
+            failure = {error: err}
             request.error = err
             request.state = 'error'
             if (onError !== false && status !== 404) messages.addError(onError, err)
@@ -77,10 +95,13 @@ export function useApiRequest<T, P = void>(fetcher: (signal: AbortSignal, params
         // a newer "request" that never asks, so that the answer under way is ignored
         startRequest()
         controller?.abort()
-        if (request.state === 'loading') request.state = settled()
+        if (request.state === 'loading') restore()
     }
 
-    if (getCurrentScope()) onScopeDispose(abort)
+    if (getCurrentScope()) onScopeDispose(() => {
+        abort()
+        disposed = true
+    })
 
     return request
 }
