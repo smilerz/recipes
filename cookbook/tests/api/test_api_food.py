@@ -2472,3 +2472,59 @@ def test_a_batch_update_of_ignore_shopping_reaches_the_children_that_inherit_it(
     assert r.status_code == 200
     with scopes_disabled():
         assert Food.objects.get(id=child.id).ignore_shopping is True
+
+
+@pytest.mark.parametrize('field, value', [('substitute_children', True), ('substitute_siblings', True)])
+def test_a_batch_update_of_a_switch_reaches_the_children_that_inherit_it(u1_s1, space_1, field, value):
+    from cookbook.models import FoodInheritField
+    with scopes_disabled():
+        parent, child = FoodFactory.create_batch(2, space=space_1, **{field: False})
+        child.move(parent, node_location)
+        parent, child = Food.objects.get(id=parent.id), Food.objects.get(id=child.id)
+        inherited = FoodInheritField.objects.get(field=field)
+        parent.inherit_fields.set([inherited])
+        child.inherit_fields.set([inherited])
+
+    r = u1_s1.put(reverse('api:food-batch-update'), {'foods': [parent.id], field: value}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert getattr(Food.objects.get(id=child.id), field) is value
+
+
+def test_a_batch_update_of_the_category_reaches_the_children_that_inherit_it(u1_s1, space_1):
+    from cookbook.models import FoodInheritField, SupermarketCategory
+    with scopes_disabled():
+        category = SupermarketCategory.objects.create(name='Produce', space=space_1)
+        parent, child = FoodFactory.create_batch(2, space=space_1, supermarket_category=None)
+        child.move(parent, node_location)
+        parent, child = Food.objects.get(id=parent.id), Food.objects.get(id=child.id)
+        inherited = FoodInheritField.objects.get(field='supermarket_category')
+        parent.inherit_fields.set([inherited])
+        child.inherit_fields.set([inherited])
+
+    r = u1_s1.put(reverse('api:food-batch-update'), {'foods': [parent.id], 'category': category.id}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert Food.objects.get(id=child.id).supermarket_category_id == category.id
+
+
+def test_a_batch_update_that_sets_several_fields_reaches_the_inheriting_child_in_all_of_them(u1_s1, space_1):
+    from cookbook.models import FoodInheritField
+    with scopes_disabled():
+        parent, child = FoodFactory.create_batch(2, space=space_1, ignore_shopping=False, substitute_children=False)
+        child.move(parent, node_location)
+        parent, child = Food.objects.get(id=parent.id), Food.objects.get(id=child.id)
+        both = list(FoodInheritField.objects.filter(field__in=['ignore_shopping', 'substitute_children']))
+        parent.inherit_fields.set(both)
+        child.inherit_fields.set(both)
+
+    r = u1_s1.put(reverse('api:food-batch-update'),
+                  {'foods': [parent.id], 'ignore_shopping': True, 'substitute_children': True}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        child = Food.objects.get(id=child.id)
+        assert child.ignore_shopping is True
+        assert child.substitute_children is True
