@@ -1647,6 +1647,7 @@ class TelegramBot(models.Model, PermissionModelMixin):
     token = models.CharField(max_length=256)
     name = models.CharField(max_length=128, default='', blank=True)
     chat_id = models.CharField(max_length=128, default='', blank=True)
+    setup_code = models.CharField(max_length=64, default='', blank=True)
     created_by = models.ForeignKey(User, on_delete=models.CASCADE)
     webhook_token = models.UUIDField(default=uuid.uuid4)
 

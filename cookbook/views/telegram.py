@@ -1,4 +1,6 @@
+import hmac
 import json
+import secrets
 import traceback
 
 from django.http import Http404, JsonResponse
@@ -27,10 +29,16 @@ def setup_bot(request, pk):
 
     hook_url = f'{request.build_absolute_uri("/")}telegram/hook/{bot.webhook_token}/'
 
+    answer = {'hook_url': hook_url}
+    if not bot.chat_id:
+        bot.setup_code = secrets.token_urlsafe(8)
+        bot.save(update_fields=['setup_code'])
+        answer['setup_code'] = bot.setup_code
+
     create_response = safe_request('GET', f'https://api.telegram.org/bot{bot.token}/setWebhook?url={hook_url}')
     info_response = safe_request('GET', f'https://api.telegram.org/bot{bot.token}/getWebhookInfo')
 
-    return JsonResponse({'hook_url': hook_url, 'create_response': json.loads(create_response.content.decode()),
+    return JsonResponse({**answer, 'create_response': json.loads(create_response.content.decode()),
                         'info_response': json.loads(info_response.content.decode())}, json_dumps_params={'indent': 4})
 
 
@@ -38,12 +46,22 @@ def setup_bot(request, pk):
 @group_required('user')
 def remove_bot(request, pk):
     bot = _own_bot(request, pk)
+    bot.setup_code = ''
+    bot.save(update_fields=['setup_code'])
 
     remove_response = safe_request('GET', f'https://api.telegram.org/bot{bot.token}/deleteWebhook')
     info_response = safe_request('GET', f'https://api.telegram.org/bot{bot.token}/getWebhookInfo')
 
     return JsonResponse({'remove_response': json.loads(remove_response.content.decode()),
                         'info_response': json.loads(info_response.content.decode())}, json_dumps_params={'indent': 4})
+
+
+def _is_the_setup_code(bot, text):
+    """The first chat to send the code that setup gave claims the bot; the code is the whole message or the argument of /start."""
+    if not bot.setup_code:
+        return False
+    sent = text.strip().removeprefix('/start').strip()
+    return hmac.compare_digest(sent.encode(), bot.setup_code.encode())
 
 
 @csrf_exempt
@@ -54,8 +72,11 @@ def hook(request, token):
         data = json.loads(request.body.decode())
 
         if tb.chat_id == '':
-            tb.chat_id = str(data['message']['chat']['id'])
-            tb.save()
+            if _is_the_setup_code(tb, data['message']['text']):
+                tb.chat_id = str(data['message']['chat']['id'])
+                tb.setup_code = ''
+                tb.save(update_fields=['chat_id', 'setup_code'])
+            return JsonResponse({})
 
         if tb.chat_id == str(data['message']['chat']['id']):
             request.space = tb.space  # TODO this is likely a bad idea. Verify and test
