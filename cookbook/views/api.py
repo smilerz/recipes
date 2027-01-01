@@ -1076,7 +1076,7 @@ class InventoryEntryViewSet(viewsets.ModelViewSet, DeleteRelationMixing):
                 default=F('expires'), output_field=DateField()),
         ).annotate(
             pantry_group=Case(
-                When(live_expires__lte=today, then=Value(0)),
+                When(live_expires__lt=today, then=Value(0)),
                 When(live_expires__lte=today + datetime.timedelta(days=self.PANTRY_EXPIRING_SOON_DAYS), then=Value(1)),
                 default=Value(2), output_field=DjangoIntegerField()),
         )

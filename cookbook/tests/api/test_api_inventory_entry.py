@@ -902,14 +902,14 @@ def pantry_lots(u1_s1, space_1):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize('ordering, expected', [
-    # expired, then expiring soon (both soonest first), then the rest by name
+    # expired, then expiring soon (a lot that expires today is still good, so it is in this group), then the rest by name
     ('default', ['gone', 'today', 'soon', 'apple', 'mango', 'zucchini']),
-    ('name', ['gone', 'today', 'soon', 'apple', 'mango', 'zucchini']),
-    ('-name', ['today', 'gone', 'soon', 'zucchini', 'mango', 'apple']),
-    ('amount', ['today', 'gone', 'soon', 'zucchini', 'mango', 'apple']),
-    ('-amount', ['gone', 'today', 'soon', 'apple', 'mango', 'zucchini']),
-    ('location', ['gone', 'today', 'soon', 'mango', 'apple', 'zucchini']),
-    ('-expires', ['today', 'gone', 'soon', 'zucchini', 'mango', 'apple']),
+    ('name', ['gone', 'soon', 'today', 'apple', 'mango', 'zucchini']),
+    ('-name', ['gone', 'today', 'soon', 'zucchini', 'mango', 'apple']),
+    ('amount', ['gone', 'today', 'soon', 'zucchini', 'mango', 'apple']),
+    ('-amount', ['gone', 'soon', 'today', 'apple', 'mango', 'zucchini']),
+    ('location', ['gone', 'soon', 'today', 'mango', 'apple', 'zucchini']),
+    ('-expires', ['gone', 'soon', 'today', 'zucchini', 'mango', 'apple']),
 ])
 def test_list_pantry_ordering_keeps_the_groups_together_across_pages(u1_s1, pantry_lots, ordering, expected):
     names = {lot_id: name for name, lot_id in pantry_lots.items()}
