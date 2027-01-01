@@ -15,11 +15,12 @@ const everything = import.meta.glob(['../**/*.{vue,ts,js}', '../../*.{ts,js,mjs,
 
 const NAME = '(?:password|passwd|secret|token|api_?key)'
 const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].length
-/** without its HTML comments; again until none is left, as removing one can join up another */
-const uncommented = (text: string): string => {
-    const once = text.replace(/<!--[\s\S]*?-->/g, '')
-    return once === text ? text : uncommented(once)
-}
+/** without its HTML comments; a comment that is never closed stays, so nothing after it goes unread */
+const uncommented = (text: string): string => text.split('<!--').map((part, i) => {
+    if (i === 0) return part
+    const end = part.indexOf('-->')
+    return end < 0 ? part : part.slice(end + 3)
+}).join('')
 
 const FIELD = /<(?:v-text-field|v-textarea|v-combobox|input)\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g
 /** bound to a property whose own name (the last part) says it is a secret */
