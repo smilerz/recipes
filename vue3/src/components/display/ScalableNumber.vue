@@ -1,12 +1,12 @@
 <template>
     <span class="step__scalable-num"
           :class="[props.factor===1 ? 'step__scalable-num_scaled_false' : (props.factor > 1 ? 'step__scalable-num_scaled_up':'step__scalable-num_scaled_down')]"
-          v-html="calculateAmount(number!)"></span>
+    ><food-amount :amount="number!" :factor="props.factor"></food-amount></span>
 </template>
 
 <script lang="ts" setup>
 
-import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
+import FoodAmount from "@/components/display/FoodAmount.vue";
 
 const props = defineProps({
     number: Number,
@@ -15,15 +15,4 @@ const props = defineProps({
         default: 4
     },
 })
-
-import {calculateFoodAmount} from "@/utils/number_utils.ts";
-
-/**
- * call external calculateFoodAmount function
- * @param x
- * @return {number | string}
- */
-function calculateAmount(x: number) {
-    return calculateFoodAmount(x, props.factor, useUserPreferenceStore().userSettings.useFractions)
-}
 </script>

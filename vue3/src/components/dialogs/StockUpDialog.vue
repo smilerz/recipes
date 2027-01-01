@@ -8,7 +8,16 @@
         <state-block v-else-if="rows.length === 0" state="empty" :message="$t('NoRecentPurchases')"></state-block>
         <template v-else>
             <closable-help-alert :title="$t('StockUp')" :text="$t('StockUpHelp')"></closable-help-alert>
-            <div class="d-flex justify-end mb-1">
+            <div class="d-flex flex-wrap justify-end mb-1">
+                <v-btn v-if="locations.length > 0" variant="text" size="small" class="text-none" append-icon="fa-solid fa-caret-down"
+                       data-test="set-location-selected" :disabled="checkedCount === 0">
+                    {{ $t('SetLocationForSelected') }}
+                    <v-menu activator="parent" close-on-content-click>
+                        <v-list density="compact">
+                            <v-list-item v-for="location in locations" :key="location.id" :title="location.name" @click="setCheckedLocation(location)"></v-list-item>
+                        </v-list>
+                    </v-menu>
+                </v-btn>
                 <v-btn variant="text" size="small" class="text-none" append-icon="fa-solid fa-caret-down">
                     {{ $t('Select') }}
                     <v-menu activator="parent" close-on-content-click>
@@ -144,6 +153,14 @@ const groupedRows = computed(() => {
 
 function setAllChecked(value: boolean) {
     for (const r of rows.value) r.checked = value
+}
+
+/** puts the selected rows, and no other, into one location */
+function setCheckedLocation(location: InventoryLocation) {
+    for (const row of rows.value.filter(r => r.checked)) {
+        row.location = location
+        onRowLocationChange(row)
+    }
 }
 
 // One shared ExpiryPresetDialog targets whichever row's snowflake was tapped; it v-models a JS

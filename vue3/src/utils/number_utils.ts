@@ -26,29 +26,27 @@ export function removeFloatNoise(num: number) {
  * @param amount food amount to calculate based upon
  * @param factor factor to scale food amount by
  * @param useFractions if the returned value should be a fraction or not
+ * @returns a rounded number, the whole number as text, or the parts of a fraction (FoodAmount.vue draws them)
  */
-export function calculateFoodAmount(amount: number, factor: number, useFractions: boolean = false) {
+export function calculateFoodAmount(amount: number, factor: number, useFractions: boolean = false): number | string | FoodFraction {
     if (useFractions) {
-        let return_string = ""
-        let fraction = frac(amount * factor, 16, true)
+        const [whole, numerator, denominator] = frac(amount * factor, 16, true) as [number, number, number]
 
-        if (fraction[0] === 0 && fraction[1] === 0 && fraction[2] === 1) {
+        if (whole === 0 && numerator === 0 && denominator === 1) {
             return roundDecimals(amount * factor)
         }
 
-        if (fraction[0] > 0) {
-            return_string += fraction[0]
+        if (numerator > 0) {
+            return {whole, numerator, denominator}
         }
 
-        if (fraction[1] > 0) {
-            return_string += ` <sup>${fraction[1]}</sup>&frasl;<sub>${fraction[2]}</sub>`
-        }
-
-        return return_string
+        return whole > 0 ? String(whole) : ''
     } else {
         return roundDecimals(amount * factor)
     }
 }
+
+export type FoodFraction = {whole: number, numerator: number, denominator: number}
 
 
 /* frac.js (C) 2012-present SheetJS -- http://sheetjs.com */

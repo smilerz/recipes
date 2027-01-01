@@ -27,7 +27,7 @@
                                                 @update:model-value="toggleSelected(item, $event)"></v-checkbox-btn>
                             </td>
                             <td>{{ item.food.name }}</td>
-                            <td>{{ qtyLabel(item) }}</td>
+                            <td>{{ amountWithUnit(item) }}</td>
                             <td>
                                 {{ item.inventoryLocation.name }}
                                 <v-icon v-if="item.inventoryLocation.isFreezer" icon="fa-solid fa-snowflake" size="x-small" class="ms-1"></v-icon>
@@ -99,7 +99,7 @@ import InventoryEntryLogDialog from "@/components/dialogs/InventoryEntryLogDialo
 import SortableHeader from "@/components/common/SortableHeader.vue";
 import {nextSort} from "@/utils/sort";
 import PantryBookingDialog from "@/components/dialogs/PantryBookingDialog.vue";
-import {expiryColor, expiryDateLabel, expiryStatus, inventoryListParams, pantryGroup, type PantrySortKey, effectiveExpires} from "@/utils/pantry_utils.ts";
+import {amountWithUnit, expiryColor,expiryDateLabel, expiryStatus, inventoryListParams, pantryGroup, type PantrySortKey, effectiveExpires} from "@/utils/pantry_utils.ts";
 import {ErrorMessageType, MessageType, StructuredMessage, useMessageStore} from "@/stores/MessageStore.ts";
 import {useShoppingActions} from "@/composables/useShoppingActions";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
@@ -200,10 +200,6 @@ const groups = computed(() => [
         items: sortGroup(items.value.filter(i => pantryGroup(effectiveExpires(i), now) === 'instock'), byName),
     },
 ])
-
-function qtyLabel(item: InventoryEntry): string {
-    return item.unit?.name ? `${item.amount} ${item.unit.name}` : String(item.amount)
-}
 
 /** "Open" only applies to a food that has an opened shelf life configured — otherwise the concept
  * doesn't mean anything for it (e.g. non-perishables with no opened-vs-sealed distinction). The
