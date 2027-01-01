@@ -154,15 +154,9 @@ const RULES: Rule[] = [
 ]
 
 type Exception = {found: string[], reason: string}
-const AMOUNT = 'amount only: calculateFoodAmount builds its markup from numbers alone (number_utils_amounts.test.ts); whether to draw text nodes instead is Q2'
 const SERVER_FILE = 'the file\'s download address, which the server builds (a read-only field of the serializer)'
 const ROUTER = 'an address of the app\'s own router'
 const EXCEPTIONS: Record<string, Record<string, Exception>> = {
-    'markup made from a string': {
-        'components/display/IngredientsTable.vue': {reason: AMOUNT, found: Array(2).fill('v-html="calculateFoodAmount(i.amount, props.ingredientFactor, useUserPreferenceStore().userSettings.useFractions)"')},
-        'components/display/RecipeShoppingPreview.vue': {reason: AMOUNT, found: ['v-html="calculateFoodAmount(item.entry!.amount, entryFactor(item.entry!), useUserPreferenceStore().userSettings.useFractions)"']},
-        'components/display/ScalableNumber.vue': {reason: AMOUNT, found: ['v-html="calculateAmount(number!)"']},
-    },
     'code compiled at run time': {
         'components/display/Instructions.vue': {
             reason: 'the instructions_markdown of a step, cleaned by the server (render_instructions: tag and attribute allow-list, every brace removed; test_template_helper.py)',
@@ -297,13 +291,13 @@ describe('each sink rule', () => {
     })
 
     it('tells a second sink, a changed one and a gone one from the one that is listed', () => {
-        const rule = RULES[0]!
-        const path = 'components/display/ScalableNumber.vue'
+        const rule = RULES.find(r => r.name === 'a link to an address that is not checked')!
+        const path = 'components/display/StepView.vue'
         const found = (template: string) => compare(rule, {[path]: tpl(template)}).found[path]
         const listed = EXCEPTIONS[rule.name]![path]!.found
-        expect(found('<i v-html="calculateAmount(number!)"></i>')).toEqual(listed)
-        expect(found('<i v-html="calculateAmount(number!)"></i><i v-html="note"></i>')).not.toEqual(listed)
-        expect(found('<i v-html="note"></i>')).not.toEqual(listed)
-        expect(found('<i>{{ note }}</i>')).toBeUndefined()
+        expect(found('<a :href="step.file.fileDownload"></a>')).toEqual(listed)
+        expect(found('<a :href="step.file.fileDownload"></a><a :href="note"></a>')).not.toEqual(listed)
+        expect(found('<a :href="note"></a>')).not.toEqual(listed)
+        expect(found('<a>{{ note }}</a>')).toBeUndefined()
     })
 })

@@ -53,16 +53,16 @@ describe('calculateFoodAmount', () => {
     })
 
     it('writes a half as a fraction when fractions are on', () => {
-        expect(calculateFoodAmount(0.5, 1, true)).toBe(' <sup>1</sup>&frasl;<sub>2</sub>')
+        expect(calculateFoodAmount(0.5, 1, true)).toEqual({whole: 0, numerator: 1, denominator: 2})
     })
 
     it('writes a mixed number with the whole part first', () => {
-        expect(calculateFoodAmount(1, 1.5, true)).toBe('1 <sup>1</sup>&frasl;<sub>2</sub>')
-        expect(calculateFoodAmount(2.75, 1, true)).toBe('2 <sup>3</sup>&frasl;<sub>4</sub>')
+        expect(calculateFoodAmount(1, 1.5, true)).toEqual({whole: 1, numerator: 1, denominator: 2})
+        expect(calculateFoodAmount(2.75, 1, true)).toEqual({whole: 2, numerator: 3, denominator: 4})
     })
 
     it('scales before it makes the fraction', () => {
-        expect(calculateFoodAmount(0.25, 2, true)).toBe(' <sup>1</sup>&frasl;<sub>2</sub>')
+        expect(calculateFoodAmount(0.25, 2, true)).toEqual({whole: 0, numerator: 1, denominator: 2})
         expect(calculateFoodAmount(1 / 3, 3, true)).toBe('1')
     })
 
@@ -74,12 +74,10 @@ describe('calculateFoodAmount', () => {
         expect(calculateFoodAmount(0, 5, true)).toBe(0)
     })
 
-    // the amounts are drawn with v-html: __tests__/sinks.test.ts lists those places on the strength of this
-    it.each([true, false])('writes digits and its own fraction tags, whatever it is given (fractions: %s)', useFractions => {
+    it.each([true, false])('returns numbers or plain text, never markup, whatever it is given (fractions: %s)', useFractions => {
         for (const amount of [0, 0.5, 1.25, 3, -1.5, 1e21, Infinity, NaN, '<img src=x onerror=alert(1)>', '2<b>', null, undefined, {}]) {
-            const written = String(calculateFoodAmount(amount as number, 1, useFractions))
-            const text = ['<sup>', '</sup>', '<sub>', '</sub>', '&frasl;'].reduce((rest, own) => rest.split(own).join(' '), written)
-            expect(text, `for ${String(amount)}`).not.toMatch(/[<>&"']/)
+            const written = JSON.stringify(calculateFoodAmount(amount as number, 1, useFractions))
+            expect(written, `for ${String(amount)}`).not.toMatch(/[<>&']/)
         }
     })
 })

@@ -380,6 +380,7 @@ describe('InventoryQuickAddDialog manage-mode entry labels', () => {
             {id: 1, amount: 2, unit: {name: 'kg'}, inventoryLocation: {name: 'Cellar'}},
             {id: 2, amount: 0, unit: null, inventoryLocation: {name: 'Shelf'}},
             {id: 3, amount: 3, unit: null, inventoryLocation: {}},
+            {id: 4, unit: null, inventoryLocation: {name: 'Shelf'}},
         ]})
         const wrapper = mountDialog()
 
@@ -387,7 +388,7 @@ describe('InventoryQuickAddDialog manage-mode entry labels', () => {
         await flushPromises()
 
         const labels = [...document.querySelectorAll('.v-list-item-title')].map(e => e.textContent!.trim())
-        expect(labels).toEqual(['2 kg · Cellar', '· Shelf', '3'])
+        expect(labels).toEqual(['2 kg · Cellar', '0 · Shelf', '3', '· Shelf'])
         wrapper.unmount()
     })
 })

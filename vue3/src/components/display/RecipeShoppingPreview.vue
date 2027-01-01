@@ -27,8 +27,7 @@
                                 <v-checkbox-btn v-if="!liveMode" v-model="item.entry!.checked" color="success"></v-checkbox-btn>
                                 <v-checkbox-btn v-else :model-value="item.entry!.checked" color="success" @click.stop="toggleEntry(item.entry!)"></v-checkbox-btn>
                             </td>
-                            <td style="width: 1%; text-wrap: nowrap" class="pr-1"
-                                v-html="calculateFoodAmount(item.entry!.amount, entryFactor(item.entry!), useUserPreferenceStore().userSettings.useFractions)"></td>
+                            <td style="width: 1%; text-wrap: nowrap" class="pr-1"><food-amount :amount="item.entry!.amount" :factor="entryFactor(item.entry!)"></food-amount></td>
                             <td style="width: 1%; text-wrap: nowrap" class="pr-1">
                                 <template v-if="item.entry!.unit"> {{ ingredientToUnitString(item.entry!.ingredient!, entryFactor(item.entry!)) }}</template>
                             </td>
@@ -65,8 +64,7 @@ import {computed, nextTick, onMounted, PropType, ref, watch} from "vue";
 import {ApiApi, MealPlan, Recipe, RecipeFlat, RecipeOverview, ShoppingList, ShoppingListEntry, type ShoppingListEntryBulkCreate, ShoppingListRecipe} from "@/openapi";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {ShoppingDialogRecipe, ShoppingDialogRecipeEntry} from "@/types/Shopping";
-import {calculateFoodAmount} from "@/utils/number_utils";
-import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
+import FoodAmount from "@/components/display/FoodAmount.vue";
 import {useShoppingStore} from "@/stores/ShoppingStore";
 import {ingredientToUnitString, ingredientToFoodString} from "@/utils/model_utils.ts";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";

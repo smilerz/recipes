@@ -13,9 +13,7 @@
                     <!-- display calculated food amount or empty cell -->
                     <td style="width: 1%; text-wrap: nowrap"
                         class="pr-1"
-                        v-html="calculateFoodAmount(i.amount, props.ingredientFactor, useUserPreferenceStore().userSettings.useFractions)"
-                        v-if="!i.noAmount && i.amount != 0">
-                    </td>
+                        v-if="!i.noAmount && i.amount != 0"><food-amount :amount="i.amount" :factor="props.ingredientFactor"></food-amount></td>
                     <td style="width: 1%; text-wrap: nowrap" class="pr-1" v-else></td>
 
                     <td style="width: 1%; text-wrap: nowrap" class="pr-1">
@@ -80,7 +78,7 @@
                     <v-checkbox-btn v-model="i.checked" color="success" density="compact" @click.stop></v-checkbox-btn>
                 </template>
                 <v-list-item-title>
-                    <span v-if="!i.noAmount && i.amount != 0" class="text-medium-emphasis text-no-wrap mr-2"><span v-html="calculateFoodAmount(i.amount, props.ingredientFactor, useUserPreferenceStore().userSettings.useFractions)"></span><span v-if="i.unit" class="ms-2">{{ ingredientToUnitString(i, ingredientFactor) }}</span></span><wbr>
+                    <span v-if="!i.noAmount && i.amount != 0" class="text-medium-emphasis text-no-wrap mr-2"><span><food-amount :amount="i.amount" :factor="props.ingredientFactor"></food-amount></span><span v-if="i.unit" class="ms-2">{{ ingredientToUnitString(i, ingredientFactor) }}</span></span><wbr>
                     <template v-if="i.food">
                         <router-link v-if="i.food.recipe" :to="{name: 'RecipeViewPage', params: {id: i.food.recipe.id}}" @click.stop>{{ ingredientToFoodString(i, ingredientFactor) }}</router-link>
                         <a v-else-if="safeHref(i.food.url)" :href="safeHref(i.food.url)" target="_blank" @click.stop>{{ ingredientToFoodString(i, ingredientFactor) }}</a>
@@ -116,7 +114,7 @@
 <script lang="ts" setup>
 import {computed, reactive, ref} from 'vue'
 import {Ingredient} from "@/openapi";
-import {calculateFoodAmount} from "../../utils/number_utils";
+import FoodAmount from "@/components/display/FoodAmount.vue";
 import {safeHref} from "@/utils/url_utils";
 import {useUserPreferenceStore} from "../../stores/UserPreferenceStore";
 import {ingredientToFoodString, ingredientToUnitString, parseBooleanAnnotation} from "@/utils/model_utils.ts";

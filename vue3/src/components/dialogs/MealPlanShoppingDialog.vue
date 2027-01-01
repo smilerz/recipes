@@ -31,7 +31,7 @@
                                     :aria-label="line.food?.name" @update:model-value="setMergedLineChecked(line, !line.checked)"></v-checkbox-btn>
                 </template>
                 <v-list-item-title>
-                    {{ [amountText(line), line.unit?.name, line.food?.name].filter(Boolean).join(' ') }}<food-status-cues :food="line.food as Food"></food-status-cues>
+                    {{ [mergedAmount(line), line.food?.name].filter(Boolean).join(' ') }}<food-status-cues :food="line.food as Food"></food-status-cues>
                 </v-list-item-title>
                 <v-list-item-subtitle>{{ line.sources.join(', ') }}</v-list-item-subtitle>
             </v-list-item>
@@ -95,6 +95,7 @@ import PrepToggleButton from '@/components/display/PrepToggleButton.vue'
 import {ErrorMessageType, PreparedMessage, useMessageStore} from '@/stores/MessageStore'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {fetchAllPages} from '@/utils/paging_utils'
+import {amountWithUnit} from '@/utils/pantry_utils'
 import {mergeShoppingRows, setMergedLineChecked, type MergedLine} from '@/utils/mealplan_shopping'
 
 const {t} = useI18n()
@@ -139,7 +140,7 @@ const prepLines = computed(() => {
 // the Prep tab goes when nothing offers a sub-recipe any more (the entries were unticked): the view falls back to the foods
 watch(prepLines, lines => { if (!lines.length && view.value === 'prep') view.value = 'merged' })
 const setPrep = (line: {recipe: Recipe, entryIds: number[]}, make: boolean) => line.entryIds.forEach(id => previews.get(id)?.setMake(line.recipe.id!, make))
-const amountText = (line: MergedLine) => String(Number(line.amount.toFixed(2)))
+const mergedAmount = (line: MergedLine) => amountWithUnit({amount: Number(line.amount.toFixed(2)), unit: line.unit})
 
 function week(start: Date): Date[] {
     return Array.from({length: 7}, (_, i) => DateTime.fromJSDate(start).plus({days: i}).toJSDate())

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest'
 import {DateTime, Settings} from 'luxon'
-import {expiryStatus, expiryColor, expiryDateLabel, pantryGroup, EXPIRING_SOON_DAYS, shelfLifeToDays, shelfLifeFromDays, isoDateToApiDate, stockUpRowFromFood, stockUpRowsFromEntries, stockUpItemsFromRows, useUpItemsFromRows, groupUseUpBySubstituteSlot, distinctRecentRecipes, recipeFoodIds, groupUseUpRowsByRecipe, pantryJarState, EXPIRY_PRESET_DAYS, formatShelfLifeDuration, daysFromNow, suggestedExpiryForNewLot, inventoryListParams, apiDateToLocalNoon, expiryPatchValue, substituteAvailableLabel, effectiveExpires, lotDetail} from '@/utils/pantry_utils'
+import {expiryStatus, expiryColor, expiryDateLabel, pantryGroup, EXPIRING_SOON_DAYS, shelfLifeToDays, shelfLifeFromDays, isoDateToApiDate, stockUpRowFromFood, stockUpRowsFromEntries, stockUpItemsFromRows, useUpItemsFromRows, groupUseUpBySubstituteSlot, distinctRecentRecipes, recipeFoodIds, groupUseUpRowsByRecipe, pantryJarState, EXPIRY_PRESET_DAYS, formatShelfLifeDuration, daysFromNow, suggestedExpiryForNewLot, inventoryListParams, apiDateToLocalNoon, expiryPatchValue, substituteAvailableLabel, effectiveExpires, lotDetail, amountWithUnit} from '@/utils/pantry_utils'
 
 const NOW = new Date('2026-07-15T12:00:00')
 const day = (iso: string) => new Date(iso)
@@ -624,8 +624,30 @@ describe('lotDetail', () => {
     it('says how much and where, leaving out what is missing', () => {
         const inventoryLocation = {name: 'Cellar'}
 
-        expect(lotDetail({amount: 2, unit: {name: 'kg'}, inventoryLocation})).toBe('2 · kg · Cellar')
+        expect(lotDetail({amount: 2, unit: {name: 'kg'}, inventoryLocation})).toBe('2 kg · Cellar')
         expect(lotDetail({inventoryLocation})).toBe('Cellar')
+    })
+
+    it('shows an amount of zero, with its unit when it has one', () => {
+        const inventoryLocation = {name: 'Cellar'}
+
+        expect(lotDetail({amount: 0, unit: {name: 'g'}, inventoryLocation})).toBe('0 g · Cellar')
+        expect(lotDetail({amount: 0, unit: null, inventoryLocation})).toBe('0 · Cellar')
+    })
+})
+
+describe('amountWithUnit', () => {
+    it('shows an amount of zero with its unit', () => {
+        expect(amountWithUnit({amount: 0, unit: {name: 'g'}})).toBe('0 g')
+    })
+
+    it('shows the amount alone when there is no unit', () => {
+        expect(amountWithUnit({amount: 0})).toBe('0')
+        expect(amountWithUnit({amount: 2, unit: null})).toBe('2')
+    })
+
+    it('is empty when there is neither an amount nor a unit', () => {
+        expect(amountWithUnit({})).toBe('')
     })
 })
 

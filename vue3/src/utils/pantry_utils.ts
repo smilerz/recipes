@@ -542,12 +542,12 @@ export function effectiveExpires(item: InventoryEntry): Date | null | undefined 
     return isFrozenWithoutSuggestion(item) ? null : item.expires
 }
 
-/** "2 kg": an amount with its unit, leaving out what is missing (an amount of 0 counts as missing). */
+/** "2 kg": an amount with its unit, leaving out what is missing. An amount of 0 is shown ("0 g"). */
 export function amountWithUnit(item: {amount?: number, unit?: {name?: string} | null}): string {
-    return [item.amount, item.unit?.name].filter(Boolean).join(' ')
+    return [item.amount, item.unit?.name].filter(part => part != null && part !== '').join(' ')
 }
 
 /** What tells a lot apart from another of the same food: how much, and where. */
 export function lotDetail(lot: {amount?: number, unit?: {name?: string} | null, inventoryLocation: {name?: string}}): string {
-    return [lot.amount, lot.unit?.name, lot.inventoryLocation.name].filter(Boolean).join(' · ')
+    return [amountWithUnit(lot), lot.inventoryLocation.name].filter(Boolean).join(' · ')
 }

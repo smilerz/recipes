@@ -308,6 +308,7 @@
   "StockedN": "Stocked {count} item(s)",
   "StockUpHelp": "Pre-filled from what you checked off — amounts and units come from your shopping list, expiry from each food's shelf life. Edit or uncheck rows, then confirm.",
   "Location": "Location",
+  "SetLocationForSelected": "Set location for selected",
   "NoRecentPurchases": "No recently checked-off items to stock up.",
   "JarExpired": "In pantry — expired",
   "JarExpiringSoon": "In pantry — expiring soon",

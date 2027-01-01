@@ -1,6 +1,6 @@
 <template>
     <div>
-        <div class="text-body-large">{{ item.unit?.name ? `${item.amount} ${item.unit.name}` : item.amount }} {{ item.food.name }}</div>
+        <div class="text-body-large">{{ amountWithUnit(item) }} {{ item.food.name }}</div>
         <div class="d-flex flex-wrap ga-1 mt-1">
             <v-chip v-if="item.code" data-test="lot-code" size="small" label color="warning" prepend-icon="fa-solid fa-barcode">{{ item.code }}</v-chip>
             <v-chip data-test="lot-location" size="small" label color="info" :prepend-icon="TInventoryLocation.icon">
@@ -25,7 +25,7 @@ import {PropType} from 'vue'
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
 import {InventoryEntry} from '@/openapi'
 import {TInventoryLocation} from '@/types/Models'
-import {effectiveExpires, expiryDateLabel} from '@/utils/pantry_utils'
+import {amountWithUnit, effectiveExpires, expiryDateLabel} from '@/utils/pantry_utils'
 
 defineProps({
     item: {type: Object as PropType<InventoryEntry>, required: true},
