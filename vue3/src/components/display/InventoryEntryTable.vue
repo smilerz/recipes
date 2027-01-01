@@ -2,7 +2,10 @@
     <div>
         <v-progress-linear v-if="loading" indeterminate color="primary" class="mb-2"></v-progress-linear>
 
-        <state-block v-if="!loading && items.length === 0" state="empty" data-test="pantry-empty"
+        <!-- a pantry that could not be read is not an empty one -->
+        <request-state v-if="listRead.state === 'error'" :request="listRead" :empty="!items.length"></request-state>
+
+        <state-block v-else-if="!loading && items.length === 0" state="empty" data-test="pantry-empty"
                      :message="isFiltered ? t('PantryNoMatches') : t('NoPantryEntries')"
                      :hint="isFiltered && unstockedMatches ? t('PantryFoodsNotStocked', {count: unstockedMatches}) : ''"></state-block>
 
@@ -92,6 +95,9 @@
 import StateBlock from "@/components/common/StateBlock.vue";
 import LotSummary from "@/components/display/LotSummary.vue"
 import ExpiryChip from '@/components/display/ExpiryChip.vue'
+import RequestState from '@/components/common/RequestState.vue'
+import {useApiRequest} from '@/composables/useApiRequest'
+import {apiErrorInfo} from '@/utils/apiError'
 
 import {ApiInventoryEntryListRequest, Food, InventoryEntry, InventoryLocation} from "@/openapi";
 import {api} from "@/api/client";
@@ -142,8 +148,13 @@ const itemCount = defineModel<number>('itemCount', {default: 0})
 const pageSize = defineModel<number>('pageSize', {default: 10})
 
 const now = new Date()
-const items = ref<InventoryEntry[]>([])
-const loading = ref(false)
+
+const listRead = useApiRequest(async (_signal, parameters: ApiInventoryEntryListRequest) => {
+    const answer = await api().apiInventoryEntryList(parameters)
+    return {lots: answer.results ?? [], count: answer.count, unstocked: answer.results?.length ? 0 : await countUnstockedMatches(parameters.query)}
+})
+const items = computed<InventoryEntry[]>(() => listRead.data?.lots ?? [])
+const loading = computed(() => listRead.state === 'loading')
 
 const entryLogDialog = ref(false)
 const entryLogEntry = ref<InventoryEntry | null>(null)
@@ -285,44 +296,41 @@ function openBooking(item: InventoryEntry) {
     bookingDialog.value = true
 }
 
-const unstockedMatches = ref(0)
+const unstockedMatches = computed(() => listRead.data?.unstocked ?? 0)
 const isFiltered = computed(() => !!props.query?.trim() || Object.keys(props.filters ?? {}).length > 0 || !!props.food || !!props.inventoryLocation)
 
 /** After an empty search, count the foods that match the text but have no stock — so a correct "nothing here" doesn't read as a broken search. */
-async function countUnstockedMatches() {
-    const query = props.query?.trim()
-    unstockedMatches.value = 0
-    if (items.value.length || !query) return
+async function countUnstockedMatches(text: string | undefined): Promise<number> {
+    const query = text?.trim()
+    if (!query) return 0
     try {
-        unstockedMatches.value = (await api().apiFoodList({query, pageSize: 1})).count ?? 0
+        return (await api().apiFoodList({query, pageSize: 1})).count ?? 0
     } catch {
         // only a hint — the empty message stands without it
+        return 0
     }
 }
 
 function load() {
-    loading.value = true
     const parameters: ApiInventoryEntryListRequest = {
         ...inventoryListParams({food: props.food, inventoryLocation: props.inventoryLocation, query: props.query, filters: props.filters}),
         page: page.value,
         pageSize: pageSize.value,
         pantryOrdering: sortField.value ? `${sortDescending.value ? '-' : ''}${sortField.value}` : 'default',
     }
-    api().apiInventoryEntryList(parameters).then(async (r) => {
-        items.value = r.results ?? []
-        itemCount.value = r.count
-        await countUnstockedMatches()
-    }).catch((err) => {
-        // the last lot of the last page was used up or moved: that page is gone
-        if (err.response?.status === 404 && page.value > 1) {
-            page.value -= 1
-            return
-        }
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    }).finally(() => {
-        loading.value = false
-    })
+    listRead.run(parameters)
 }
+
+watch(() => listRead.data, answer => {
+    if (answer) itemCount.value = answer.count
+})
+// a 404 is not reported by the request itself
+watch(() => listRead.error, err => {
+    if (apiErrorInfo(err).status !== 404) return
+    // the last lot of the last page was used up or moved: that page is gone
+    if (page.value > 1) page.value -= 1
+    else useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+})
 
 // a different list or order starts at its first page
 watch(() => JSON.stringify([props.food?.id, props.inventoryLocation?.id, props.query, props.filters, sortField.value, sortDescending.value, pageSize.value]), () => {

@@ -1,4 +1,5 @@
-import {computed, ref} from 'vue'
+import {computed, ref, watch} from 'vue'
+import {useApiRequest} from '@/composables/useApiRequest'
 import {DateTime} from 'luxon'
 import {type Food, type InventoryEntry, type InventoryLocation, type PatchedInventoryEntry, type Unit} from '@/openapi'
 import {api} from '@/api/client'
@@ -193,16 +194,21 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
         }
     }
 
+    // the booking page draws no failure of its own, so a lot that is gone is reported too
+    const entryRead = useApiRequest((_signal, id: number) => api().apiInventoryEntryRetrieve({id}), {keep: 'clear', report404: true})
+    // Retry comes back here too
+    watch(() => entryRead.data, entry => {
+        if (!entry) return
+        inventoryEntry.value = entry
+        inventoryEntrySelected()
+    }, {flush: 'sync'})
+
     /** Fetch a lot by id and fill the form with it. False when it could not be fetched, which is reported. */
-    function loadEntry(id: number): Promise<boolean> {
-        return api().apiInventoryEntryRetrieve({id}).then(r => {
-            inventoryEntry.value = r
-            inventoryEntrySelected()
-            return true
-        }).catch(err => {
-            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-            return false
-        })
+    async function loadEntry(id: number): Promise<boolean> {
+        entryRead.data = undefined
+        await entryRead.run(id)
+        // (the cast: TypeScript still takes it for the undefined set above)
+        return (entryRead.data as InventoryEntry | undefined)?.id === id
     }
 
     /** Save what the booking mode says; nothing while a save is still under way. */
@@ -225,6 +231,8 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
         if (resetInventoryLocation) {
             inventoryLocation.value = inventoryActions.getDefaultLocation() as InventoryLocation | null
         }
+        // a lot still on its way must not fill the reset form
+        entryRead.abort()
         inventoryEntry.value = null
         subLocation.value = ''
         amount.value = 1
@@ -271,6 +279,6 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
         formLoading, editTab, food, inventoryEntry, inventoryLocation, subLocation, code, amount, unit, expires,
         entryOriginalAmount, entryOriginalUnit, amountChanged, commonUnits,
         bookingConfirmEntry, copyOptions, selectedCopyOptions,
-        loadCommonUnits, addInventory, editInventory, inventoryEntrySelected, resetForm, copyConfirmEntry, loadEntry, save,
+        loadCommonUnits, addInventory, editInventory, inventoryEntrySelected, resetForm, copyConfirmEntry, loadEntry, entryRead, save,
     }
 }

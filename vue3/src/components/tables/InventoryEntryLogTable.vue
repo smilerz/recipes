@@ -1,5 +1,7 @@
 <template>
 
+    <request-state v-if="logRead.state === 'error'" :request="logRead" :empty="!items.length" inline></request-state>
+
     <v-data-table-server
         return-object
         @update:options="loadItems"
@@ -83,7 +85,8 @@ import {ApiInventoryLogListRequest, InventoryEntry, InventoryLog} from "@/openap
 import {api} from "@/api/client";
 import {DateTime} from "luxon";
 import {VDataTableUpdateOptions} from "@/vuetify.ts";
-import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
+import RequestState from "@/components/common/RequestState.vue";
+import {useApiRequest} from "@/composables/useApiRequest";
 import {useI18n} from "vue-i18n";
 import {useDisplay} from "vuetify";
 
@@ -95,10 +98,11 @@ const props = defineProps({
     updateTrigger: {type: Boolean, required: false},
 })
 
-const tableLoading = ref(false)
+const logRead = useApiRequest((_signal, parameters: ApiInventoryLogListRequest) => api().apiInventoryLogList(parameters))
+const tableLoading = computed(() => logRead.state === 'loading')
 
-const items = ref([] as InventoryLog[])
-const itemCount = ref(0)
+const items = computed<InventoryLog[]>(() => logRead.data?.results ?? [])
+const itemCount = computed(() => logRead.data?.count ?? 0)
 const page = ref(1)
 const pageSize = ref(10)
 
@@ -128,8 +132,6 @@ watch(() => props.updateTrigger, () => {
  * load logs for selected inventory entry
  */
 function loadItems(options: VDataTableUpdateOptions) {
-    tableLoading.value = true
-
     page.value = options.page
     if (options.itemsPerPage != null) {
         pageSize.value = options.itemsPerPage
@@ -140,15 +142,7 @@ function loadItems(options: VDataTableUpdateOptions) {
         parameters.entryId = props.inventoryEntry.id!
     }
 
-    api().apiInventoryLogList(parameters).then((r: any) => {
-        items.value = r.results
-        itemCount.value = r.count
-    }).catch((err: any) => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    }).finally(() => {
-        tableLoading.value = false
-    })
-
+    logRead.run(parameters)
 }
 
 </script>

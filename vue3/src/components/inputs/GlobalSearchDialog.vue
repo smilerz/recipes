@@ -81,6 +81,8 @@ const flatRecipes = ref([] as RecipeFlat[])
 const {inputValue: searchQuery, debouncedValue: debouncedSearchQuery, signal, reset: resetSearch} = useDebouncedSearch()
 const selectedResult = ref(0)
 const asyncSearchResults = ref([] as RecipeOverview[])
+// the text the server's results answer: those of another text are not listed
+const asyncSearchText = ref('')
 
 const flatListLoading = ref(false)
 const asyncLoading = ref(false)
@@ -97,7 +99,7 @@ const searchResults = computed(() => {
             searchResults.push({name: r.name, image: r.image, recipeId: r.id, type: "recipe"} as SearchResult)
         })
 
-        if (searchResults.length < 3) {
+        if (searchResults.length < 3 && asyncSearchText.value === searchQuery.value) {
             asyncSearchResults.value.slice(0, 5).forEach(r => {
                 if (searchResults.findIndex(x => x.recipeId == r.id) == -1) {
                     searchResults.push({name: r.name, image: r.image, recipeId: r.id, type: "recipe"})
@@ -202,6 +204,7 @@ watch(debouncedSearchQuery, (val) => {
         // the results are names, no cards, so nothing needs the make now answer
         api().apiRecipeList({query: val, makenowBadge: false}, {signal: requestSignal}).then(r => {
             asyncSearchResults.value = r.results
+            asyncSearchText.value = val
         }).catch(err => {
             if (!apiErrorInfo(err).aborted) {
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

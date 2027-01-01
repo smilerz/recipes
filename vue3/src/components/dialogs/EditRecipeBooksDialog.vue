@@ -7,6 +7,7 @@
                 </v-btn>
             </template>
         </model-select>
+        <request-state v-if="booksRead.state === 'error'" :request="booksRead" inline></request-state>
         <v-list v-if="entries.length > 0">
             <v-list-item v-for="entry in entries" :key="entry.id" prepend-icon="$books">
                 <span data-testid="book-name">{{ entry.bookContent?.name }}</span>
@@ -27,6 +28,8 @@ import {ErrorMessageType, MessageType, PreparedMessage, useMessageStore} from "@
 import {fetchAllPages} from "@/utils/paging_utils";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
+import RequestState from "@/components/common/RequestState.vue";
+import {useApiRequest} from "@/composables/useApiRequest";
 
 const props = defineProps({
     recipe: {type: Object as PropType<Recipe | RecipeOverview>, required: true},
@@ -44,12 +47,22 @@ const dialog = computed({
 
 const selectedBook = ref<RecipeBook | null>(null)
 const entries = ref([] as RecipeBookEntry[])
-const loading = ref(false)
+const adding = ref(false)
+
+const booksRead = useApiRequest((_signal, recipe: number) =>
+    fetchAllPages((page, pageSize) => api().apiRecipeBookEntryList({recipe, page, pageSize, makenowBadge: false})), {keep: 'clear'})
+const loading = computed(() => adding.value || booksRead.state === 'loading')
+watch(() => booksRead.data, rows => {
+    if (rows) entries.value = rows
+}, {flush: 'sync'})
 
 const removing = new Set<number>()
 
 watch(() => [props.modelValue, props.recipe.id], ([open]) => {
     entries.value = []
+    // a closed dialog, or another recipe, wants no answer of the read before
+    booksRead.abort()
+    booksRead.data = undefined
     if (open) loadEntries()
 }, {immediate: true})
 
@@ -57,15 +70,7 @@ watch(() => [props.modelValue, props.recipe.id], ([open]) => {
  * load the books the recipe is in
  */
 function loadEntries() {
-    const recipeId = props.recipe.id!
-    loading.value = true
-    fetchAllPages((page, pageSize) => api().apiRecipeBookEntryList({recipe: recipeId, page, pageSize, makenowBadge: false})).then(rows => {
-        if (recipeId === props.recipe.id) entries.value = rows
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    }).finally(() => {
-        loading.value = false
-    })
+    booksRead.run(props.recipe.id!)
 }
 
 /**
@@ -80,16 +85,18 @@ function addToBook() {
         useMessageStore().addMessage(MessageType.WARNING, t('WarningRecipeBookEntryDuplicate'), 5000)
         return
     }
-    loading.value = true
+    adding.value = true
     api().apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe: props.recipe.id!}}).then(r => {
-        entries.value.push(r)
+        // the list that could not be read is not complete with this one added to it
+        if (booksRead.state === 'error') loadEntries()
+        else entries.value.push(r)
         selectedBook.value = null
         shell.value?.markClean() // the picked book is added, nothing is left to lose
         useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
     }).finally(() => {
-        loading.value = false
+        adding.value = false
     })
 }
 

@@ -68,6 +68,7 @@
             <!-- Search existing tab -->
             <v-tabs-window-item value="search">
                 <v-text-field :label="$t('Search')" prepend-inner-icon="$search" v-model="tableSearch" clearable />
+                <request-state v-if="filesRead.state === 'error'" :request="filesRead" :empty="!userFiles.length" inline></request-state>
                 <v-data-table-server
                     density="compact"
                     :headers="tableHeaders"
@@ -118,8 +119,10 @@
 import TabStrip from "@/components/common/TabStrip.vue"
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import {api} from "@/api/client"
-import type {CropData, UserFile} from "@/openapi"
-import {ref, watch} from "vue"
+import type {ApiUserFileListRequest, CropData, UserFile} from "@/openapi"
+import RequestState from "@/components/common/RequestState.vue"
+import {useApiRequest} from "@/composables/useApiRequest"
+import {computed, ref, watch} from "vue"
 import {DateTime} from "luxon"
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore"
 import {useI18n} from "vue-i18n"
@@ -157,11 +160,12 @@ const allowedExtensions = props.imageOnly ? IMAGE_EXTENSIONS : ALL_EXTENSIONS
 const dialog = ref(false)
 const tab = ref<string>('new')
 const newFileName = ref('')
-const userFiles = ref([] as UserFile[])
-const itemCount = ref(0)
+const filesRead = useApiRequest((_signal, parameters: ApiUserFileListRequest) => api().apiUserFileList(parameters))
+const userFiles = computed<UserFile[]>(() => filesRead.data?.results ?? [])
+const itemCount = computed(() => filesRead.data?.count ?? 0)
 const page = ref(1)
 const pageSize = ref(25)
-const loading = ref(false)
+const loading = computed(() => filesRead.state === 'loading')
 const uploading = ref(false)
 const recropActive = ref(false)
 
@@ -212,18 +216,10 @@ function onNonImageFileSelected(file: File, _cropData: CropData | null) {
 function loadItems(options: TableOptions) {
     page.value = options.page
     pageSize.value = options.itemsPerPage
-    loading.value = true
-    api().apiUserFileList({
+    filesRead.run({
         page: options.page,
         pageSize: options.itemsPerPage,
         ...(tableSearch.value ? {query: tableSearch.value} : {}),
-    }).then(r => {
-        userFiles.value = r.results
-        itemCount.value = r.count
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    }).finally(() => {
-        loading.value = false
     })
 }
 
