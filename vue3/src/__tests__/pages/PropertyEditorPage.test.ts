@@ -100,6 +100,23 @@ describe('PropertyEditorPage loading, property types and recipe', () => {
         expect(propertyCells(wrapper)).toEqual(['9.00', '81.00', 'add'])
     })
 
+    it('takes a new property type while the picked recipe is still loading', async () => {
+        let answer: (r: unknown) => void = () => {}
+        apiMock.apiRecipeRetrieve.mockReturnValue(new Promise(resolve => { answer = resolve }))
+        window.history.replaceState({}, '', '/')
+        const wrapper = mountPage(PropertyEditorPage, {global: {stubs: {ModelSelect: true, ModelEditDialog: true, FdcSearchDialog: true}}})
+        await flushPromises()
+        // what the picker hands over is the short form of a recipe, without its steps
+        wrapper.findComponent({name: 'ModelSelect'}).vm.$emit('update:modelValue', {id: 3})
+        const create = wrapper.findAllComponents({name: 'ModelEditDialog'}).find(d => !d.props('item'))!
+
+        expect(() => create.vm.$emit('create', SALT)).not.toThrow()
+        answer(recipe())
+        await flushPromises()
+
+        expect(propertyCells(wrapper)).toEqual(['9.00', '81.00', 'add'])
+    })
+
     it('empties the table when the recipe is cleared', async () => {
         const wrapper = mountEditor()
         await flushPromises()
