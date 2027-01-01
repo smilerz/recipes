@@ -89,3 +89,109 @@ def test_a_regex_rule_that_compiles_is_created(u1_s1):
     r = u1_s1.post(reverse(LIST_URL), {'type': Automation.FOOD_REPLACE, 'name': 'good rule', 'param_1': '.*', 'param_2': '(a|b)+', 'param_3': 'c'}, content_type='application/json')
 
     assert r.status_code == 201
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The cap of enabled rules of a type (D52): the helper applies no more, so no more are accepted
+# ---------------------------------------------------------------------------------------------------------------------
+
+CAPPED_TYPES = [Automation.TRANSPOSE_WORDS, Automation.DESCRIPTION_REPLACE, Automation.INSTRUCTION_REPLACE, Automation.FOOD_REPLACE, Automation.UNIT_REPLACE,
+                Automation.NAME_REPLACE]
+
+
+@pytest.fixture
+def cap_of_two():
+    from unittest.mock import patch
+    with patch('cookbook.helper.automation_helper.MAX_RULES_PER_TYPE', 2, create=True):
+        yield 2
+
+
+def _rules_of(space, automation_type, user, count, **extra):
+    with scopes_disabled():
+        for i in range(count):
+            Automation.objects.create(name=f'{automation_type} {i}', type=automation_type, param_1='a', param_2='b', created_by=user, space=space, **extra)
+
+
+def _post_rule(client, automation_type, **extra):
+    return client.post(reverse(LIST_URL), {'type': automation_type, 'name': 'one more', 'param_1': 'a', 'param_2': 'b', **extra}, content_type='application/json')
+
+
+@pytest.mark.parametrize('automation_type', CAPPED_TYPES)
+def test_a_rule_of_a_capped_type_is_refused_when_the_space_has_the_most_enabled(automation_type, u1_s1, space_1, cap_of_two):
+    _rules_of(space_1, automation_type, auth.get_user(u1_s1), 2)
+
+    r = _post_rule(u1_s1, automation_type)
+
+    assert r.status_code == 400
+    assert '2' in json.loads(r.content)['type'][0]
+    with scopes_disabled():
+        assert Automation.objects.filter(space=space_1, type=automation_type).count() == 2
+
+
+@pytest.mark.parametrize('automation_type', CAPPED_TYPES)
+def test_a_rule_of_a_capped_type_is_created_below_the_cap(automation_type, u1_s1, space_1, cap_of_two):
+    _rules_of(space_1, automation_type, auth.get_user(u1_s1), 1)
+
+    assert _post_rule(u1_s1, automation_type).status_code == 201
+
+
+@pytest.mark.parametrize('automation_type', [Automation.FOOD_ALIAS, Automation.UNIT_ALIAS, Automation.KEYWORD_ALIAS, Automation.NEVER_UNIT])
+def test_alias_rules_are_not_capped(automation_type, u1_s1, space_1, cap_of_two):
+    _rules_of(space_1, automation_type, auth.get_user(u1_s1), 3)
+
+    assert _post_rule(u1_s1, automation_type).status_code == 201
+
+
+def test_disabled_rules_do_not_count_towards_the_cap(u1_s1, space_1, cap_of_two):
+    _rules_of(space_1, Automation.NAME_REPLACE, auth.get_user(u1_s1), 3, disabled=True)
+
+    assert _post_rule(u1_s1, Automation.NAME_REPLACE).status_code == 201
+
+
+def test_a_rule_created_disabled_is_allowed_at_the_cap(u1_s1, space_1, cap_of_two):
+    _rules_of(space_1, Automation.NAME_REPLACE, auth.get_user(u1_s1), 2)
+
+    assert _post_rule(u1_s1, Automation.NAME_REPLACE, disabled=True).status_code == 201
+
+
+def test_the_rules_of_another_type_or_space_do_not_count_towards_the_cap(u1_s1, u1_s2, space_1, space_2, cap_of_two):
+    _rules_of(space_1, Automation.FOOD_REPLACE, auth.get_user(u1_s1), 2)
+    _rules_of(space_2, Automation.NAME_REPLACE, auth.get_user(u1_s2), 2)
+
+    assert _post_rule(u1_s1, Automation.NAME_REPLACE).status_code == 201
+
+
+def test_a_rule_at_the_cap_can_still_be_edited(u1_s1, space_1, cap_of_two):
+    _rules_of(space_1, Automation.NAME_REPLACE, auth.get_user(u1_s1), 2)
+    with scopes_disabled():
+        rule = Automation.objects.filter(space=space_1).first()
+
+    r = u1_s1.patch(reverse('api:automation-detail', args=[rule.id]), {'name': 'renamed'}, content_type='application/json')
+
+    assert r.status_code == 200
+
+
+def test_a_disabled_rule_cannot_be_enabled_at_the_cap(u1_s1, space_1, cap_of_two):
+    _rules_of(space_1, Automation.NAME_REPLACE, auth.get_user(u1_s1), 2)
+    _rules_of(space_1, Automation.NAME_REPLACE, auth.get_user(u1_s1), 1, disabled=True)
+    with scopes_disabled():
+        rule = Automation.objects.get(space=space_1, disabled=True)
+
+    r = u1_s1.patch(reverse('api:automation-detail', args=[rule.id]), {'disabled': False}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert Automation.objects.get(pk=rule.id).disabled is True
+
+
+def test_a_rule_cannot_change_into_a_full_capped_type(u1_s1, space_1, cap_of_two):
+    _rules_of(space_1, Automation.NAME_REPLACE, auth.get_user(u1_s1), 2)
+    _rules_of(space_1, Automation.FOOD_REPLACE, auth.get_user(u1_s1), 1)
+    with scopes_disabled():
+        rule = Automation.objects.get(space=space_1, type=Automation.FOOD_REPLACE)
+
+    r = u1_s1.patch(reverse('api:automation-detail', args=[rule.id]), {'type': Automation.NAME_REPLACE}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert Automation.objects.get(pk=rule.id).type == Automation.FOOD_REPLACE

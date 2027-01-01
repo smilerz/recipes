@@ -503,3 +503,36 @@ def test_cached_regex_rules_are_kept_for_30_seconds_and_a_hit_renews_that(u1_s1,
         _apply(u1_s1, 'Soup', _engine(u1_s1, use_cache=True))
         assert cache_set.call_count == 1
         assert [c.args[1] for c in cache_touch.call_args_list] == [30]
+
+
+@pytest.mark.parametrize("use_cache", [False, True])
+@pytest.mark.parametrize("rules_before,applied", [(1, True), (2, False)])
+def test_the_rule_cap_constant_sets_how_many_regex_rules_are_used(rules_before, applied, use_cache, u1_s1, empty_rule_cache):
+    space = _space_of(u1_s1)
+    user = auth.get_user(u1_s1)
+    with scope(space=space):
+        Automation.objects.bulk_create(
+            [Automation(name=f'filler {i}', type=Automation.NAME_REPLACE, param_1='.*', param_2='nomatch', param_3='x', order=i, created_by=user, space=space)
+             for i in range(rules_before)]
+            + [Automation(name='last', type=Automation.NAME_REPLACE, param_1='.*', param_2='soup', param_3='Stew', order=rules_before, created_by=user, space=space)]
+        )
+
+    with patch('cookbook.helper.automation_helper.MAX_RULES_PER_TYPE', 2, create=True):
+        assert (_apply(u1_s1, 'Soup', _engine(u1_s1, use_cache=use_cache)) == 'Stew') is applied
+
+
+@pytest.mark.parametrize("rules_before,applied", [(1, True), (2, False)])
+def test_the_rule_cap_constant_sets_how_many_transpose_rules_are_used(rules_before, applied, u1_s1, empty_rule_cache):
+    space = _space_of(u1_s1)
+    user = auth.get_user(u1_s1)
+    with scope(space=space):
+        Automation.objects.bulk_create(
+            [Automation(name=f'filler {i}', type=Automation.TRANSPOSE_WORDS, param_1=f'x{i}', param_2=f'y{i}', order=i, created_by=user, space=space)
+             for i in range(rules_before)]
+            + [Automation(name='last', type=Automation.TRANSPOSE_WORDS, param_1='second', param_2='first', order=rules_before, created_by=user, space=space)]
+        )
+
+    with patch('cookbook.helper.automation_helper.MAX_RULES_PER_TYPE', 2, create=True):
+        result = _call(u1_s1, _engine(u1_s1, use_cache=True), 'apply_transpose_automation', 'second first')
+
+    assert (result == 'first second') is applied
