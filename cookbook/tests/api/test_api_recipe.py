@@ -1697,3 +1697,15 @@ def test_the_sent_data_is_not_changed_by_reading_bare_ids(space_1):
             pass
 
     assert sent == {'keywords': [own.id, {'name': 'new'}]}
+
+
+def test_a_bare_unit_id_inside_a_step_ingredient_is_saved(u1_s1, space_1, recipe_1_s1):
+    with scopes_disabled():
+        unit = Unit.objects.create(name='cup', space=space_1)
+    step = {'instruction': 'stir', 'ingredients': [{'food': {'name': 'flour'}, 'unit': unit.id, 'amount': 2, 'note': ''}]}
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[recipe_1_s1.id]), {'steps': [step]}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert list(Ingredient.objects.filter(step__recipe=recipe_1_s1).values_list('unit_id', flat=True)) == [unit.id]

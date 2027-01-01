@@ -98,33 +98,47 @@ class WritableNestedModelSerializer(WNMS):
         return (model_class._default_manager.filter(pk=pk).exists()
                 and not self._objects_the_requester_may_point_at(model_class).filter(pk=pk).exists())
 
+    @staticmethod
+    def _is_bare_id(value):
+        return isinstance(value, int) and not isinstance(value, bool)
+
     # overload to_internal_value to allow using PK only on nested object
     def to_internal_value(self, data):
+        replaced = {}
         # iterate through every field on the posted object
         for f in list(data):
             if f not in self.fields:
                 continue
             elif issubclass(self.fields[f].__class__, serializers.Serializer):
                 # if the field is a serializer and an integer, assume its an ID of an existing object
-                if isinstance(data[f], int):
+                if self._is_bare_id(data[f]):
                     # only retrieve serializer required fields
                     required_fields = ['id'] + [field_name for field_name, field in self.fields[f].__class__().fields.items() if field.required]
                     related = self._objects_the_requester_may_point_at(self.fields[f].Meta.model).filter(id=data[f]).first()
                     if related is None:
                         raise ValidationError({f: _('This object does not exist in your space.')})
-                    data[f] = model_to_dict(related, fields=required_fields)
+                    replaced[f] = model_to_dict(related, fields=required_fields)
             elif issubclass(self.fields[f].__class__, serializers.ListSerializer):
                 # if the field is a ListSerializer get dict values of PKs provided
                 if data[f] is None:
                     raise ValidationError({f: 'This field may not be null.'})
-                if any(isinstance(x, int) for x in data[f]):
+                if any(self._is_bare_id(x) for x in data[f]):
                     # only retrieve serializer required fields
                     required_fields = ['id'] + [field_name for field_name, field in self.fields[f].child.__class__().fields.items() if field.required]
                     # filter values to integer values
-                    pk_data = [x for x in data[f] if isinstance(x, int)]
+                    pk_data = [x for x in data[f] if self._is_bare_id(x)]
+                    related = list(self._objects_the_requester_may_point_at(self.fields[f].child.Meta.model).filter(id__in=pk_data).values(*required_fields))
+                    if {row['id'] for row in related} != set(pk_data):
+                        raise ValidationError({f: _('This object does not exist in your space.')})
                     # merge non-pk values with retrieved values
-                    data[f] = [x for x in data[f] if not isinstance(x, int)] \
-                        + list(self._objects_the_requester_may_point_at(self.fields[f].child.Meta.model).filter(id__in=pk_data).values(*required_fields))
+                    replaced[f] = [x for x in data[f] if not self._is_bare_id(x)] + related
+        if replaced:
+            # the nested writer reads the converted objects from initial_data: this serializer gets its own copy, what the caller sent stays as sent
+            data = data.copy()
+            for f, value in replaced.items():
+                data[f] = value
+            if getattr(self, 'initial_data', None) is not None:
+                self.initial_data = data
         return super().to_internal_value(data)
 
 
