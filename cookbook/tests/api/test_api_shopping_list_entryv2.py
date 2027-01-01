@@ -856,3 +856,9 @@ def test_the_timestamp_of_a_list_is_taken_before_the_rows_are_read(u1_s1, space_
     stamp = datetime.fromisoformat(json.loads(r.content)['timestamp'])
     with scopes_disabled():
         assert stamp <= ShoppingListEntry.objects.get(id=changed['entry'].id).updated_at
+
+
+def test_an_updated_after_that_is_no_timestamp_answers_400(u1_s1):
+    r = u1_s1.get(reverse('api:shoppinglistentry-list') + '?updated_after=garbage')
+
+    assert r.status_code == 400

@@ -2455,3 +2455,20 @@ def test_create_from_recipe_refuses_a_name_that_differs_only_in_case_from_a_food
     r = u1_s1.post(reverse('api:food-create-from-recipe'), {'recipe': recipe_2_s1.id, 'name': 'tomato'}, content_type='application/json')
 
     assert r.status_code == 400
+
+
+def test_a_batch_update_of_ignore_shopping_reaches_the_children_that_inherit_it(u1_s1, space_1):
+    from cookbook.models import FoodInheritField
+    with scopes_disabled():
+        parent, child = FoodFactory.create_batch(2, space=space_1, ignore_shopping=False)
+        child.move(parent, node_location)
+        parent, child = Food.objects.get(id=parent.id), Food.objects.get(id=child.id)
+        field = FoodInheritField.objects.get(field='ignore_shopping')
+        parent.inherit_fields.set([field])
+        child.inherit_fields.set([field])
+
+    r = u1_s1.put(reverse('api:food-batch-update'), {'foods': [parent.id], 'ignore_shopping': True}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert Food.objects.get(id=child.id).ignore_shopping is True
