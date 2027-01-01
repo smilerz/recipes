@@ -1709,3 +1709,16 @@ def test_a_bare_unit_id_inside_a_step_ingredient_is_saved(u1_s1, space_1, recipe
     assert r.status_code == 200
     with scopes_disabled():
         assert list(Ingredient.objects.filter(step__recipe=recipe_1_s1).values_list('unit_id', flat=True)) == [unit.id]
+
+
+def test_a_unit_sent_as_true_is_not_read_as_the_id_one(u1_s1, space_1, recipe_1_s1):
+    with scopes_disabled():
+        Unit.objects.filter(pk=1).delete()
+        Unit.objects.create(pk=1, name='one', space=space_1)
+    step = {'instruction': 'stir', 'ingredients': [{'food': {'name': 'flour'}, 'unit': True, 'amount': 2, 'note': ''}]}
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[recipe_1_s1.id]), {'steps': [step]}, content_type='application/json')
+
+    assert r.status_code == 400
+    with scopes_disabled():
+        assert not Ingredient.objects.filter(step__recipe=recipe_1_s1, unit_id=1).exists()
