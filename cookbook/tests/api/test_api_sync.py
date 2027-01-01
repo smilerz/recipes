@@ -258,3 +258,27 @@ def test_import_all_of_found_recipes_is_all_or_nothing(a1_s1, obj_1, space_1):
     with scopes_disabled():
         assert RecipeImport.objects.filter(space=space_1).count() == 2
         assert not Recipe.objects.filter(space=space_1, file_uid__in=['first', 'second']).exists()
+
+
+def test_the_sync_of_all_folders_answers_405_to_a_get_and_imports_nothing(u1_s1, obj_1):
+    with scopes_disabled():
+        obj_1.storage.method = Storage.LOCAL
+        obj_1.storage.save()
+
+    with patch('cookbook.views.api.Local.import_all', return_value=True) as import_all:
+        r = u1_s1.get(reverse('api_sync'))
+
+    assert r.status_code == 405
+    import_all.assert_not_called()
+
+
+def test_the_sync_of_all_folders_by_post_imports_every_active_folder(u1_s1, obj_1):
+    with scopes_disabled():
+        obj_1.storage.method = Storage.LOCAL
+        obj_1.storage.save()
+
+    with patch('cookbook.views.api.Local.import_all', return_value=True) as import_all:
+        r = u1_s1.post(reverse('api_sync'))
+
+    assert r.status_code == 302
+    import_all.assert_called_once()
