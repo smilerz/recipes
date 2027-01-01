@@ -41,7 +41,8 @@ export function splitAllSteps<T extends StepLike>(orig_steps: T[], split_charact
         })
         orig_steps.splice(0, orig_steps.length, ...steps) // replace all steps with the split steps
     } else {
-        useMessageStore().addMessage(MessageType.ERROR, "no steps found to split")
+        const {addMessage, t} = useMessageStore()
+        addMessage(MessageType.ERROR, t('NoStepsToSplit'))
     }
 
 }
@@ -59,7 +60,8 @@ export function splitStep<T extends StepLike>(steps: T[], step: T, split_charact
         let new_steps = splitStepObject(step, split_character)
         steps.splice(old_index, 1, ...new_steps)
     } else {
-        useMessageStore().addMessage(MessageType.ERROR, "no steps found to split")
+        const {addMessage, t} = useMessageStore()
+        addMessage(MessageType.ERROR, t('NoStepsToSplit'))
     }
 }
 
@@ -85,7 +87,8 @@ export function mergeAllSteps<T extends StepLike>(steps: T[]): T[] {
         steps[0].ingredients = steps.flatMap(s => s.ingredients ?? [])
         steps = [steps[0]]
     } else {
-        useMessageStore().addMessage(MessageType.ERROR, "no steps found to split")
+        const {addMessage, t} = useMessageStore()
+        addMessage(MessageType.ERROR, t('NoStepsToMerge'))
     }
 
     return steps

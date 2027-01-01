@@ -113,6 +113,7 @@ import {resolveStartingDay} from '@/utils/mealplan_agenda'
 import StateBlock from "@/components/common/StateBlock.vue";
 
 import {computed, nextTick, onMounted, ref, toRaw, watch} from "vue";
+import {useI18n} from "vue-i18n";
 import {ApiApi, MealPlan, MealType, ShoppingListRecipe} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
@@ -136,6 +137,7 @@ import type {ShoppingListEntry} from "@/openapi";
 const props = defineProps(modelEditorProps<MealPlan>())
 
 const emit = defineEmits(modelEditorEmits)
+const {t} = useI18n()
 const {setupState, deleteObject, saveObject, applyItemDefaults, loading, editingObj, editingObjChanged, keepChangedState, editorBase, isUpdate} = useModelEditorFunctions<MealPlan>('MealPlan', emit)
 
 /**
@@ -431,7 +433,7 @@ function updateDate() {
         }
         applyTimeToEditingDates()
     } else {
-        useMessageStore().addMessage(MessageType.WARNING, 'Missing Date', 7000)
+        useMessageStore().addMessage(MessageType.WARNING, t('Missing Date'), 7000)
     }
 }
 

@@ -219,7 +219,7 @@ const logUpdateTrigger = ref(false)
 
 const tableHeaders = ref([
     {title: t('Food'), key: 'food'},
-    {title: 'Actions', key: 'action', align: 'end' as const},
+    {title: t('Actions'), key: 'action', align: 'end' as const},
 ])
 
 watch([() => food.value, () => inventoryLocation.value], () => {

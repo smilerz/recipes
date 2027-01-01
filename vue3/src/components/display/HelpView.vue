@@ -466,7 +466,7 @@
                                             icon="$edit"
                                             :href="weblateUrl(lang.filename)"
                                             target="_blank"
-                                            :aria-label="'Translate ' + lang.name" :title="'Translate ' + lang.name"
+                                            :aria-label="$t('TranslateLanguage', {language: lang.name})" :title="$t('TranslateLanguage', {language: lang.name})"
                                         ></v-btn>
                                     </td>
                                 </tr>

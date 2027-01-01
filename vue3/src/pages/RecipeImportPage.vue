@@ -921,7 +921,7 @@ function mergeStep(step: SourceImportStep) {
             showIngredientsTable: useUserPreferenceStore().userSettings.showStepIngredients!
         })
     } else {
-        useMessageStore().addMessage(MessageType.ERROR, "no steps found to split")
+        useMessageStore().addMessage(MessageType.ERROR, t('NoStepsToSplit'))
     }
 
 }
@@ -973,7 +973,7 @@ function autoSortIngredients() {
              */
         })
     } else {
-        useMessageStore().addMessage(MessageType.ERROR, "no steps found to split")
+        useMessageStore().addMessage(MessageType.ERROR, t('NoStepsToSplit'))
     }
 }
 

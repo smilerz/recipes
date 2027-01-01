@@ -138,6 +138,14 @@ describe('step_utils', () => {
             expect(merged[0].instruction).toBe('one\ntwo\nthree')
             expect(merged[0].ingredients).toEqual([{id: 1}, {id: 2}])
         })
+
+        it('says there is nothing to merge, not nothing to split, when there is only one step', () => {
+            const steps: TestStep[] = [{instruction: 'one'}]
+            expect(mergeAllSteps(steps)).toBe(steps)
+            const messages = useMessageStore().messages
+            expect(messages).toHaveLength(1)
+            expect(messages[0].msg.text).toBe('NoStepsToMerge')
+        })
     })
 })
 

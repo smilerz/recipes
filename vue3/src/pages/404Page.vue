@@ -7,7 +7,7 @@
     <v-row>
         <v-col class="text-center">
             <h1>404</h1>
-            Oops, there is nothing here.
+            {{ $t('NothingHere') }}
         </v-col>
     </v-row>
 

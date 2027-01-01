@@ -22,7 +22,7 @@
                     v-model="searchQuery"
                     autocomplete="off"
                     clearable
-                    placeholder="Search"
+                    :placeholder="$t('Search')"
                     prepend-inner-icon="fas fa-search"
                     variant="solo"
                 ></v-text-field>
