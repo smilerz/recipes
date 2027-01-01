@@ -75,6 +75,18 @@ describe('markOutToList', () => {
         )
     })
 
+    it("shops the lot's original amount and unit", async () => {
+        apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue({})
+        apiMock.apiShoppingListEntryCreate.mockResolvedValue({id: 5})
+        const unit = {id: 2, name: 'kg'} as any
+
+        await useInventoryActions().markOutToList({id: 7, food: {id: 42, name: 'Flour'}, amount: 2.5, unit}, t)
+
+        expect(apiMock.apiShoppingListEntryCreate).toHaveBeenCalledWith(
+            {shoppingListEntry: {food: {id: 42, name: 'Flour'}, amount: 2.5, unit}},
+        )
+    })
+
     it('offers an undo action that restores the lot and removes the shopping entry', async () => {
         apiMock.apiInventoryEntryPartialUpdate.mockResolvedValue({})
         apiMock.apiShoppingListEntryCreate.mockResolvedValue({id: 5})

@@ -21,9 +21,10 @@ vi.mock('vue-router', () => ({
     useRoute: () => ({query: {}}),
     useRouter: () => ({push: vi.fn()}),
 }))
-const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
+const {addError, addMessage} = vi.hoisted(() => ({addError: vi.fn(), addMessage: vi.fn()}))
 vi.mock('@/stores/MessageStore', () => ({
-    useMessageStore: () => ({addError, addPreparedMessage: vi.fn()}),
+    useMessageStore: () => ({addError, addMessage, addPreparedMessage: vi.fn()}),
+    MessageType: {ERROR: 'error'},
     ErrorMessageType: {VALIDATION_ERROR: 'VALIDATION_ERROR', CREATE_ERROR: 'CREATE_ERROR'},
     PreparedMessage: {},
 }))
@@ -94,6 +95,7 @@ describe('ImageEditor picking, pasting and cropping a file', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
         addError.mockReset()
+        addMessage.mockReset()
         zoomSpy.mockReset()
         centerSpy.mockReset()
         // a 200x100 image at the top left of the canvas
@@ -193,6 +195,34 @@ describe('ImageEditor picking, pasting and cropping a file', () => {
         expect(addError.mock.calls).toEqual([['CREATE_ERROR', unreadable]])
         expect(api().getFile()).toBeNull()
         expect(image().exists()).toBe(false)
+    })
+
+    const sized = (bytes: number) => Object.defineProperty(photo(), 'size', {value: bytes}) as File
+    const LIMIT = 20 * 1024 * 1024
+
+    it.each(['picked', 'pasted'])('rejects a %s photo over 20 MB with a message', async (how) => {
+        w = mountEditor()
+        const file = sized(LIMIT + 1)
+
+        if (how === 'pasted') paste([file])
+        else w.findComponent({name: 'VFileInput'}).vm.$emit('update:modelValue', file)
+        await flushPromises()
+
+        expect(addMessage.mock.calls).toEqual([['error', 'ImageTooLarge', 7000]])
+        expect(api().getFile()).toBeNull()
+        expect(image().exists()).toBe(false)
+        expect(w.emitted('file-selected')).toBeUndefined()
+    })
+
+    it('keeps a photo of exactly 20 MB as it is', async () => {
+        w = mountEditor()
+        const file = sized(LIMIT)
+
+        paste([file])
+        await loaded()
+
+        expect(addMessage).not.toHaveBeenCalled()
+        expect(api().getFile()).toBe(file)
     })
 
     it('forgets the picked picture on reset', async () => {

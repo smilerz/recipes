@@ -87,6 +87,23 @@ describe('ShoppingStore', () => {
             expect(store.entries.size).toBe(1)
             expect(store.entries.get(1)).toEqual(entry)
         })
+
+        it('keeps the list that was shown when reloading it fails', async () => {
+            const store = useShoppingStore()
+            const entry = makeShoppingListEntry({ id: 1 })
+            apiMock.apiShoppingListEntryList.mockResolvedValueOnce({results: [entry], count: 1, next: null})
+            apiMock.apiSupermarketCategoryList.mockResolvedValue({ results: [] })
+            apiMock.apiSupermarketList.mockResolvedValue({ results: [] })
+            store.refreshFromAPI()
+            await vi.waitFor(() => expect(store.initialized).toBe(true))
+
+            apiMock.apiShoppingListEntryList.mockRejectedValueOnce(new Error('offline'))
+            store.refreshFromAPI()
+            await flushPromises()
+
+            expect(store.initialized).toBe(true)
+            expect(store.entries.get(1)).toEqual(entry)
+        })
     })
 
     describe('createObject', () => {

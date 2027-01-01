@@ -325,6 +325,21 @@ describe('RecipeImportPage step split/merge (#12)', () => {
         expect(result[1].instruction).toBe('combine')
     })
 
+    it.each([['Merge', '.fa-minimize'], ['Split', '.fa-maximize']])('offers to undo %s all, which puts the steps back as they were', async (_, icon) => {
+        const page = await openStepEditor()
+
+        addMessageMock.mockClear()
+        await page.wrapper.findAll('button').find(b => b.find(icon).exists())!.trigger('click')
+        const undo = addMessageMock.mock.calls.at(-1)?.[4]
+        expect(undo?.label).toBe('Undo')
+        undo!.callback()
+
+        const result = await importedSteps(page)
+        expect(result.map((s: any) => s.instruction)).toEqual(['chop\nonions', 'boil water', 'combine'])
+        expect(result.map((s: any) => s.ingredients.length)).toEqual([1, 1, 0])
+        page.wrapper.unmount()
+    })
+
     it('merges a step with the previous one from its Merge With Previous menu entry', async () => {
         const page = await openStepEditor()
         await chooseInStepMenu(page, 2, 'merge-previous')

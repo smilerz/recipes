@@ -472,6 +472,8 @@ describe('RecipeEditor - working on the steps', () => {
 
     it('deletes the step that asks to be deleted', async () => {
         const {w, steps} = await onSteps()
+        // the step has content, so it is asked about first
+        confirmOpen.mockReset().mockResolvedValue(true)
 
         w.findAllComponents(StepStub)[1].vm.$emit('delete')
         await flushPromises()
@@ -488,6 +490,72 @@ describe('RecipeEditor - working on the steps', () => {
         expect(steps()).toHaveLength(1)
         expect(steps()[0].instruction).toBe('chop\nfry\nboil\nserve')
         expect(steps()[0].ingredients.map((i: any) => i.id)).toEqual([11, 12])
+        w.unmount()
+    })
+
+    // the action of the newest message, as the snackbar shows it
+    const offered = () => useMessageStore().snackbarQueue.at(-1)?.action
+
+    it.each([['merge', '.fa-minimize'], ['split', '.fa-maximize']])('offers to undo %s all, which puts the steps back as they were', async (_, icon) => {
+        const {w, steps, button} = await onSteps()
+        const before = JSON.parse(JSON.stringify(steps()))
+
+        await button(icon).trigger('click')
+        expect(offered()?.label).toBe('Undo')
+        offered()!.callback()
+
+        expect(JSON.parse(JSON.stringify(steps()))).toEqual(before)
+        w.unmount()
+    })
+
+    it('leaves the steps of a recipe loaded meanwhile alone when undo is picked late', async () => {
+        const {w, steps, button} = await onSteps()
+        await button('.fa-minimize').trigger('click')
+        ;(w.vm as any).editingObj = recipe()
+
+        offered()!.callback()
+
+        expect(steps()).toHaveLength(3)
+        w.unmount()
+    })
+
+    it('offers no undo when split all changes nothing', async () => {
+        const {w, steps, button} = await onSteps()
+        steps()[0].instruction = 'chop'
+
+        await button('.fa-maximize').trigger('click')
+
+        expect(offered()).toBeUndefined()
+        w.unmount()
+    })
+
+    it.each([
+        ['a name', {name: 'a', instruction: '', ingredients: []}],
+        ['an instruction', {instruction: 'boil', ingredients: []}],
+        ['ingredients', {instruction: '', ingredients: [{food: {name: 'salt'}, amount: 0}]}],
+    ])('asks before deleting a step with %s, and keeps it when the answer is no', async (_, content) => {
+        const {w, steps} = await onSteps()
+        Object.assign(steps()[1], {name: '', ...content})
+        confirmOpen.mockReset().mockResolvedValue(false)
+
+        w.findAllComponents(StepStub)[1].vm.$emit('delete')
+        await flushPromises()
+
+        expect(confirmOpen).toHaveBeenCalledTimes(1)
+        expect(steps()).toHaveLength(3)
+        w.unmount()
+    })
+
+    it('deletes an empty step without asking, with the blank ingredient row of a new recipe', async () => {
+        const {w, steps} = await onSteps()
+        Object.assign(steps()[1], {name: '', instruction: ' ', ingredients: [{food: null, unit: {name: 'cup'}, amount: 0}]})
+        confirmOpen.mockReset()
+
+        w.findAllComponents(StepStub)[1].vm.$emit('delete')
+        await flushPromises()
+
+        expect(confirmOpen).not.toHaveBeenCalled()
+        expect(steps().map(s => s.id)).toEqual([1, 3])
         w.unmount()
     })
 
