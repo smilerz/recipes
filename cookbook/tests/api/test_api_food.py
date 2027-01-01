@@ -2446,3 +2446,12 @@ def test_a_child_takes_from_its_parent_only_the_fields_the_child_inherits(space_
         child = Food.objects.get(id=child.id)
         assert child.ignore_shopping is True
         assert child.substitute_siblings is False
+
+
+def test_create_from_recipe_refuses_a_name_that_differs_only_in_case_from_a_food_of_another_recipe(u1_s1, space_1, recipe_1_s1, recipe_2_s1):
+    with scopes_disabled():
+        Food.objects.create(name='Tomato', space=space_1, recipe=recipe_1_s1)
+
+    r = u1_s1.post(reverse('api:food-create-from-recipe'), {'recipe': recipe_2_s1.id, 'name': 'tomato'}, content_type='application/json')
+
+    assert r.status_code == 400
