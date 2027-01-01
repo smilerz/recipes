@@ -5,7 +5,7 @@
             <v-expansion-panel-title>{{ $t('ExternalRecipe') }}</v-expansion-panel-title>
             <v-expansion-panel-text>
                 <v-card class="mt-1 h-100">
-                    <iframe width="100%" height="700px" :src="externalUrl" v-if="isPdf"></iframe>
+                    <iframe width="100%" height="700px" :src="externalUrl" :title="$t('ExternalRecipe')" v-if="isPdf"></iframe>
                     <v-img :src="externalUrl" v-if="isImage"></v-img>
                 </v-card>
             </v-expansion-panel-text>

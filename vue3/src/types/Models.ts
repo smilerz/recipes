@@ -531,7 +531,7 @@ export const TRecipeBookEntry = {
     icon: 'fa-solid fa-book-bookmark',
 
     isPaginated: true,
-    toStringKeys: ['book.name', 'recipe.name'],
+    toStringKeys: ['bookContent.name', 'recipeContent.name'],
 
 
     tableHeaders: [
@@ -931,7 +931,7 @@ export const TInviteLink = {
 
     disableSearch: true,
     isPaginated: true,
-    toStringKeys: ['email', 'role'],
+    toStringKeys: ['email', 'group.name'],
 
     tableHeaders: [
         {title: 'Email', key: 'email'},
@@ -1060,6 +1060,7 @@ export const TInventoryLog = {
     disableCreate: true,
     disableDelete: true,
     disableUpdate: true,
+    toStringKeys: ['entry.food.name', 'bookingType'],
 
     tableHeaders: [
         {title: 'Food', key: 'entry.food.name'},
@@ -1222,7 +1223,7 @@ export const TAiLog = {
     localizationKeyDescription: 'AiLogHelp',
     icon: 'fa-solid fa-wand-magic-sparkles',
 
-    toStringKeys: ['aiProvider.name', 'function', 'created_at'],
+    toStringKeys: ['aiProvider.name', '_function', 'createdAt'],
     isPaginated: true,
 
     disableCreate: true,

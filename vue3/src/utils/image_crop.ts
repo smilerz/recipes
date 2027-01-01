@@ -1,4 +1,5 @@
 import type { CropData } from '@/openapi'
+import { cssUrl } from '@/utils/url_utils'
 
 /**
  * Computes an object-position string from UserFile.cropData for use with
@@ -44,7 +45,7 @@ export function cropPreviewStyle(
 ): Record<string, string> {
     if (!cropData || !src) {
         return {
-            backgroundImage: `url("${src}")`,
+            backgroundImage: cssUrl(src),
             backgroundSize: 'cover',
             backgroundPosition: 'center',
         }
@@ -61,7 +62,7 @@ export function cropPreviewStyle(
         const focalX = Math.round((x + w / 2) * 100) / 100
         const focalY = Math.round((y + h / 2) * 100) / 100
         return {
-            backgroundImage: `url("${src}")`,
+            backgroundImage: cssUrl(src),
             backgroundSize: 'cover',
             backgroundPosition: `${focalX}% ${focalY}%`,
         }
@@ -108,7 +109,7 @@ export function cropPreviewStyle(
     }
 
     return {
-        backgroundImage: `url("${src}")`,
+        backgroundImage: cssUrl(src),
         backgroundSize,
         backgroundPosition: `${posX}% ${posY}%`,
         backgroundRepeat: 'no-repeat',

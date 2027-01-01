@@ -217,7 +217,7 @@
                             :title="$t('Imported_From')"
                             prepend-icon="$import">
                             <template #subtitle>
-                                <a v-if="sourceIsWebAddress" :href="recipe.sourceUrl" target="_blank" style="overflow-wrap: anywhere;">{{ recipe.sourceUrl }}</a>
+                                <a v-if="safeHref(recipe.sourceUrl)" :href="safeHref(recipe.sourceUrl)"target="_blank" style="overflow-wrap: anywhere;">{{ recipe.sourceUrl }}</a>
                                 <span v-else style="overflow-wrap: anywhere;">{{ recipe.sourceUrl }}</span>
                             </template>
                         </v-card>
@@ -263,6 +263,7 @@ import PropertyView from "@/components/display/PropertyView.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useFileApi} from "@/composables/useFileApi.ts";
+import {safeHref} from "@/utils/url_utils";
 import PrivateRecipeBadge from "@/components/display/PrivateRecipeBadge.vue";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import RecipeScalingDialog from "@/components/dialogs/RecipeScalingDialog.vue";
@@ -323,9 +324,6 @@ const displayServingsText = computed(() => {
     if (!t) return ''
     return t.trim().toLowerCase() === 'none' ? '' : t
 })
-
-// the source is free text: only a web address is something to click, and a javascript: one must never be
-const sourceIsWebAddress = computed(() => /^\s*https?:\/\//i.test(recipe.value.sourceUrl ?? ''))
 
 const anyFootVisible = computed(() =>
     deviceSettings.recipe_showFootCreatedBy ||

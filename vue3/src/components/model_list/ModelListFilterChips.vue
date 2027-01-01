@@ -131,8 +131,12 @@ function chipLabel(def: FilterDef, value: string): string {
         const name = nameCache.get(`${def.modelName}:${value}`)
         return name ? `${t(def.labelKey)}: ${name}` : t(def.labelKey)
     }
-    if (def.type === 'text') {
+    if (def.type === 'text' || def.type === 'rating-half' || def.type === 'rating-unrated') {
         return `${t(def.labelKey)}: ${value}`
+    }
+    if (def.type === 'select') {
+        const choice = def.options?.find(o => o.value === value)
+        return `${t(def.labelKey)}: ${choice ? t(choice.labelKey) : value}`
     }
     if (def.type === 'number') {
         const suffix = def.suffixKey ? ` ${t(def.suffixKey).toLowerCase()}` : ''
