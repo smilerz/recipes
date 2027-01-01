@@ -63,7 +63,7 @@ describe('PantryJarIndicator at the edges of the expiring window', () => {
 
     it.each([
         ['2026-05-09', 'error', 'In pantry — expired'],
-        ['2026-05-10', 'error', 'In pantry — expired'],
+        ['2026-05-10', 'warning', 'In pantry — expiring soon'],
         ['2026-05-11', 'warning', 'In pantry — expiring soon'],
         ['2026-05-15', 'warning', 'In pantry — expiring soon'],
         ['2026-05-16', 'success', 'On hand'],
