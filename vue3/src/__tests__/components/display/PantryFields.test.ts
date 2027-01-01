@@ -20,8 +20,13 @@ describe('PantryFields — Food and Location on one line', () => {
     }
     const selects = (w: any) => w.findAllComponents({name: 'ModelSelect'})
 
-    it('has the Food picker and the Location picker, in that order', () => {
-        expect(selects(mountFields()).map((s: any) => s.props('model'))).toEqual(['Food', 'InventoryLocation'])
+    // nothing else on the line: the page's + adds (and quick-adds a filtered food), the pickers have no Add of their own
+    it.each([1400, 600])('is the Food picker and then the Location picker, and no button (%i px wide)', (width) => {
+        const w = mountFields({}, width)
+
+        expect(selects(w).map((s: any) => s.props('model'))).toEqual(['Food', 'InventoryLocation'])
+        expect(w.element.children).toHaveLength(2)
+        expect(w.findAll('button, a, .v-btn')).toHaveLength(0)
     })
 
     it('shows the chosen food, and reports a new one', () => {
@@ -47,12 +52,6 @@ describe('PantryFields — Food and Location on one line', () => {
         expect(selects(w)[1].props('modelValue')).toEqual(location)
         selects(w)[1].vm.$emit('update:modelValue', {id: 4, name: 'Fridge'})
         expect(w.emitted('update:inventoryLocation')).toEqual([[{id: 4, name: 'Fridge'}]])
-    })
-
-    // the page's + adds (and quick-adds a filtered food): the pickers have no Add of their own
-    it('has no Add button', () => {
-        expect(mountFields({}, 1400).find('[data-test="pantry-add"]').exists()).toBe(false)
-        expect(mountFields({}, 600).find('[data-test="pantry-add"]').exists()).toBe(false)
     })
 
     it('is a narrow bar on desktop and the full width on a phone', () => {

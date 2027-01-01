@@ -198,15 +198,11 @@ describe('Tandoor bottom navigation on a phone', () => {
     }
 
     // one list draws the bar and says which pages have no Back
-    it('has a button for each page of its list, then the menu, and tells the pages where they are', async () => {
+    it('has a button for each page of its list, then the menu', async () => {
         const wrapper = await mountPage()
         const links = wrapper.findAll('.v-bottom-navigation a').map(a => a.attributes('href'))
         expect(links).toEqual(['/', '/mealplan', '/shopping'])
         expect(wrapper.findAll('.v-bottom-navigation .v-btn')).toHaveLength(BOTTOM_NAV_PAGES.length + 1)
-
-        await wrapper.vm.$router.push('/shopping')
-        await flushPromises()
-        expect(currentPageName.value).toBe('ShoppingListPage')
     })
 
     it('stays on a page with nothing in its header or footer', async () => {

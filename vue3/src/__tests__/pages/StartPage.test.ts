@@ -125,6 +125,14 @@ describe('legacy start_showMealPlan migration', () => {
         expect(apiMock.apiUserPreferencePartialUpdate).not.toHaveBeenCalled()
     })
 
+    it('shows the meal_plan section with the meal plan window, not with a recipe scroller', async () => {
+        const wrapper = mountWithPrefs({ user: { id: 1 }, startPageSections: [{ mode: 'meal_plan', enabled: true }] }, {})
+        await flushPromises()
+
+        expect(wrapper.findAll('.stub-horizontal-meal-plan-window')).toHaveLength(1)
+        expect(wrapper.find('.stub-horizontal-recipe-scroller').exists()).toBe(false)
+    })
+
     it('still applies the migration when no real sections have ever been saved', async () => {
         apiMock.apiUserPreferencePartialUpdate.mockImplementation((params: any) => Promise.resolve(params.patchedUserPreference))
         const wrapper = mountWithPrefs(

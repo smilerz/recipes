@@ -45,6 +45,8 @@ describe('FilterField — rating-unrated (unified rating + unrated control)', ()
         expect(mountField(RATING_DEF, {ratingGte: '3.5'}).wrapper.findComponent(VRating).props('modelValue')).toBe(3.5)
         // nothing chosen, nothing to clear
         expect(wrapper.find('.rating-clear').exists()).toBe(false)
+        // the ban glyph already separates the two: no divider between them
+        expect(wrapper.find('.v-divider').exists()).toBe(false)
     })
 
     it('setting the stars back to nothing clears the rating only', () => {
@@ -114,13 +116,6 @@ describe('FilterField — rating-unrated (unified rating + unrated control)', ()
         await wrapper.find('.rating-clear').trigger('click')
         expect(clearFilter).toHaveBeenCalledWith('ratingGte')
         expect(clearFilter).toHaveBeenCalledWith('unrated')
-    })
-
-    // Item 2: the vertical divider between the ban toggle and the stars was a
-    // stray artifact — the ban glyph already separates the two visually.
-    it('renders no vertical divider between the unrated toggle and the stars', () => {
-        const {wrapper} = mountField(RATING_DEF)
-        expect(wrapper.find('.v-divider').exists()).toBe(false)
     })
 
     // The ban toggle stays a boxless text-variant icon (no filled button box) so it shares the

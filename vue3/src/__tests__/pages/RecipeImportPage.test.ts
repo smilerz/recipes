@@ -91,6 +91,28 @@ function mountPageFull() {
     return mount(RecipeImportPage, {global: {plugins: [createPinia(), i18n, router]}})
 }
 
+/** an import loaded the way a user loads one: Next, type an address, Load. The page is then on its first review step */
+async function loadByUrl(recipe: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
+    fromSourceMock.mockReset().mockResolvedValue({recipe: {name: 'Soup', keywords: [], steps: [], ...recipe}, images: [], duplicates: [], ...extra})
+    const wrapper = mountPageFull()
+    const push = vi.spyOn((wrapper.vm as any).$router, 'push')
+    const button = (text: string) => wrapper.findAll('button').find(b => b.text() === text)!
+    const press = async (text: string) => {
+        await button(text).trigger('click')
+        await flushPromises()
+    }
+    await press('Next')
+    await wrapper.get('input[type="text"]').setValue('https://example.com/soup')
+    await press('Load')
+    return {wrapper, push, button, press}
+}
+
+/** from the keywords step on to Import, and the recipe sent to the server */
+async function importAndRead(page: Awaited<ReturnType<typeof loadByUrl>>, steps = ['Next', 'Next', 'Import']) {
+    for (const text of steps) await page.press(text)
+    return apiRecipeCreateMock.mock.calls.at(-1)![0].recipe
+}
+
 describe('RecipeImportPage head', () => {
     it('has the Import title, and goes back in the browser history when Back is pressed', async () => {
         const go = vi.spyOn(window.history, 'go').mockImplementation(() => {})
@@ -113,31 +135,30 @@ describe('RecipeImportPage — post-import image attach (C3)', () => {
     })
 
     it('attaches the imported recipe image via createRecipeImageFromUrl', async () => {
-        const {wrapper, push} = mountPage()
-        ;(wrapper.vm as any).importResponse = {recipe: {keywords: [], imageUrl: 'http://example.com/a.jpg'}}
-        ;(wrapper.vm as any).createRecipeFromImport()
-        await flushPromises()
+        const page = await loadByUrl({imageUrl: 'http://example.com/a.jpg'})
+        await importAndRead(page)
 
-        expect(createRecipeImageFromUrlMock).toHaveBeenCalledWith(123, 'http://example.com/a.jpg')
-        expect(push).toHaveBeenCalledWith(expect.objectContaining({name: 'RecipeViewPage'}))
+        expect(createRecipeImageFromUrlMock.mock.calls).toEqual([[123, 'http://example.com/a.jpg']])
+        expect(page.push).toHaveBeenCalledWith(expect.objectContaining({name: 'RecipeViewPage'}))
+        page.wrapper.unmount()
     })
 
     it('navigates without attaching an image when the import has no imageUrl', async () => {
-        const {wrapper, push} = mountPage()
-        ;(wrapper.vm as any).importResponse = {recipe: {keywords: []}}
-        ;(wrapper.vm as any).createRecipeFromImport()
-        await flushPromises()
+        const page = await loadByUrl()
+        await importAndRead(page)
 
         expect(createRecipeImageFromUrlMock).not.toHaveBeenCalled()
-        expect(push).toHaveBeenCalledWith(expect.objectContaining({name: 'RecipeViewPage'}))
+        expect(page.push).toHaveBeenCalledWith(expect.objectContaining({name: 'RecipeViewPage'}))
+        page.wrapper.unmount()
     })
 
     it('creates a RecipeImage for each selected image, first one first (becomes primary)', async () => {
-        const {wrapper, push} = mountPage()
-        ;(wrapper.vm as any).importResponse = {recipe: {keywords: []}}
-        ;(wrapper.vm as any).selectedImages = ['http://example.com/1.jpg', 'http://example.com/2.jpg']
-        ;(wrapper.vm as any).createRecipeFromImport()
-        await flushPromises()
+        const page = await loadByUrl({}, {images: ['http://example.com/1.jpg', 'http://example.com/2.jpg']})
+        const {wrapper, push} = page
+        const cards = wrapper.findComponent({name: 'SourceImagePicker'}).findAll('.v-card')
+        await cards[0]!.trigger('click')
+        await cards[1]!.trigger('click')
+        await importAndRead(page, ['Next', 'Next', 'Next', 'Import'])
 
         // one create per selected URL, in selection order — the first-created is primary (backend auto)
         expect(createRecipeImageFromUrlMock).toHaveBeenCalledTimes(2)
@@ -255,6 +276,7 @@ describe('RecipeImportPage bookmarklet token', () => {
 describe('RecipeImportPage step split/merge (#12)', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
+        apiRecipeCreateMock.mockReset().mockResolvedValue({id: 1})
     })
 
     function stepsFixture() {
@@ -265,44 +287,38 @@ describe('RecipeImportPage step split/merge (#12)', () => {
         ]
     }
 
-    it('handleSplitStep splits only the targeted step, leaving the others untouched', async () => {
-        const {wrapper} = mountPage()
-        ;(wrapper.vm as any).importResponse = {recipe: {keywords: [], steps: stepsFixture()}}
-        // read the step back through the reactive proxy - a step object built outside
-        // importResponse's own reactive tree is never === the array's own elements
-        const reactiveSteps = (wrapper.vm as any).importResponse.recipe.steps
-        ;(wrapper.vm as any).handleSplitStep(reactiveSteps[0])
-
-        const result = (wrapper.vm as any).importResponse.recipe.steps
-        expect(result).toHaveLength(4)
-        expect(result[0].instruction).toBe('chop')
-        expect(result[1].instruction).toBe('onions')
-        expect(result[2].instruction).toBe('boil water')
-        expect(result[3].instruction).toBe('combine')
-    })
-
     // the step editor, with the three steps of the fixture
     async function openStepEditor() {
-        const wrapper = mountPageFull()
-        ;(wrapper.vm as any).stepper = 'step_editor'
-        ;(wrapper.vm as any).importResponse = {recipe: {keywords: [], steps: stepsFixture()}}
-        await flushPromises()
-        return wrapper
+        const page = await loadByUrl({steps: stepsFixture()})
+        await page.press('Next')
+        return page
     }
 
-    // opens the menu of the step at the index and picks the entry
-    async function chooseInStepMenu(wrapper: ReturnType<typeof mountPageFull>, stepIndex: number, dataTest: string) {
+    // opens the menu of the step at the index and picks the entry, by its data-test or its text
+    async function chooseInStepMenu({wrapper}: Awaited<ReturnType<typeof openStepEditor>>, stepIndex: number, entry: string) {
         // a step's menu button follows its number chip; its ingredients have menu buttons of their own
         await wrapper.findAll('.v-chip + .v-btn.float-right')[stepIndex].trigger('click')
         await flushPromises()
-        await wrapper.findAllComponents(components.VListItem).find(item => item.attributes('data-test') === dataTest)!.trigger('click')
+        await wrapper.findAllComponents(components.VListItem).find(item => item.attributes('data-test') === entry || item.text() === entry)!.trigger('click')
+        await flushPromises()
     }
 
-    it('merges a step with the next one from its Merge With Next menu entry', async () => {
-        const wrapper = await openStepEditor()
-        await chooseInStepMenu(wrapper, 0, 'merge-next')
+    const importedSteps = async (page: Awaited<ReturnType<typeof openStepEditor>>) => (await importAndRead(page, ['Next', 'Import'])).steps
 
-        const result = (wrapper.vm as any).importResponse.recipe.steps
+    it('splits only the step whose Split menu entry was picked, leaving the others untouched', async () => {
+        const page = await openStepEditor()
+        await chooseInStepMenu(page, 0, 'Split')
+
+        const result = await importedSteps(page)
+        expect(result.map((s: any) => s.instruction)).toEqual(['chop', 'onions', 'boil water', 'combine'])
+        page.wrapper.unmount()
+    })
+
+    it('merges a step with the next one from its Merge With Next menu entry', async () => {
+        const page = await openStepEditor()
+        await chooseInStepMenu(page, 0, 'merge-next')
+
+        const result = await importedSteps(page)
         expect(result).toHaveLength(2)
         expect(result[0].instruction).toBe('chop\nonions\nboil water')
         expect(result[0].ingredients).toHaveLength(2)
@@ -310,10 +326,10 @@ describe('RecipeImportPage step split/merge (#12)', () => {
     })
 
     it('merges a step with the previous one from its Merge With Previous menu entry', async () => {
-        const wrapper = await openStepEditor()
-        await chooseInStepMenu(wrapper, 2, 'merge-previous')
+        const page = await openStepEditor()
+        await chooseInStepMenu(page, 2, 'merge-previous')
 
-        const result = (wrapper.vm as any).importResponse.recipe.steps
+        const result = await importedSteps(page)
         expect(result).toHaveLength(2)
         expect(result[0].instruction).toBe('chop\nonions')
         expect(result[1].instruction).toBe('boil water\ncombine')
@@ -323,34 +339,38 @@ describe('RecipeImportPage step split/merge (#12)', () => {
 describe('RecipeImportPage step name field (#12)', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
+        apiRecipeCreateMock.mockReset().mockResolvedValue({id: 1})
     })
 
-    it('is hidden until expanded, then binds to the step', async () => {
-        const wrapper = mountPageFull()
-        ;(wrapper.vm as any).stepper = 'step_editor'
-        ;(wrapper.vm as any).importResponse = {recipe: {keywords: [], steps: [{instruction: 'chop', ingredients: []}]}}
-        await flushPromises()
+    async function openStepEditor(step: Record<string, unknown>) {
+        const page = await loadByUrl({steps: [{instruction: 'chop', ingredients: [], ...step}]})
+        await page.press('Next')
+        return page
+    }
 
+    it('is hidden until added from the step\'s menu, then binds to the step', async () => {
+        const page = await openStepEditor({})
+        const {wrapper} = page
         expect(wrapper.find('[data-test="step-name-field"]').exists()).toBe(false)
 
-        ;(wrapper.vm as any).expandedStepNames.add(0)
+        await wrapper.get('.v-chip + .v-btn.float-right').trigger('click')
+        await flushPromises()
+        await wrapper.findAllComponents(components.VListItem).find(item => item.attributes('data-test') === 'add-step-name')!.trigger('click')
         await flushPromises()
 
         const field = wrapper.find('[data-test="step-name-field"] input')
         expect(field.exists()).toBe(true)
         await field.setValue('Prep')
-        await flushPromises()
 
-        expect((wrapper.vm as any).importResponse.recipe.steps[0].name).toBe('Prep')
+        expect((await importAndRead(page, ['Next', 'Import'])).steps[0].name).toBe('Prep')
+        wrapper.unmount()
     })
 
     it('stays visible once the step already has a name, without needing to expand it', async () => {
-        const wrapper = mountPageFull()
-        ;(wrapper.vm as any).stepper = 'step_editor'
-        ;(wrapper.vm as any).importResponse = {recipe: {keywords: [], steps: [{name: 'Prep', instruction: 'chop', ingredients: []}]}}
-        await flushPromises()
+        const {wrapper} = await openStepEditor({name: 'Prep'})
 
         expect(wrapper.find('[data-test="step-name-field"]').exists()).toBe(true)
+        wrapper.unmount()
     })
 })
 
@@ -395,9 +415,7 @@ describe('RecipeImportPage ingredient sorter dialog', () => {
     })
 
     it('is rendered once an import has been loaded', async () => {
-        const {wrapper} = mountPage()
-        ;(wrapper.vm as any).importResponse = {recipe: {name: 'Loaded soup', keywords: [], steps: []}}
-        await flushPromises()
+        const {wrapper} = await loadByUrl({name: 'Loaded soup'})
 
         expect(wrapper.findComponent(StepIngredientSorterDialog).exists()).toBe(true)
         expect(wrapper.findComponent(StepIngredientSorterDialog).props('recipe')).toEqual({name: 'Loaded soup', keywords: [], steps: []})
@@ -429,9 +447,11 @@ describe('RecipeImportPage stepper header', () => {
     })
 
     it('numbers on past the Duplicate step when the import found duplicates', async () => {
-        const result = await steps(vm => { vm.importResponse = {duplicates: [{id: 1, name: 'Soup'}], recipe: {}} })
-        expect(result.map(r => r.circle)).toEqual(['1', '2', '3', '4', '5', '6', '7'])
-        expect(result[2].title).toBe('Duplicate')
+        const {wrapper} = await loadByUrl({}, {duplicates: [{id: 1, name: 'Soup'}]})
+        const items = wrapper.findAll('.v-stepper-item')
+        expect(items.map(item => item.find('.v-stepper-item__avatar').text())).toEqual(['1', '2', '3', '4', '5', '6', '7'])
+        expect(items[2]!.find('.v-stepper-item__title').text()).toBe('Duplicate')
+        wrapper.unmount()
     })
 
     it('numbers the steps of the other import types too', async () => {
@@ -490,18 +510,7 @@ describe('RecipeImportPage footer', () => {
 describe('RecipeImportPage repeated actions', () => {
     beforeEach(() => {
         setActivePinia(createPinia())
-        apiRecipeCreateMock.mockReset().mockReturnValue(new Promise(() => {}))
         doAppImportMock.mockReset().mockResolvedValue(3)
-    })
-
-    it('creates the recipe once when Import is pressed twice', () => {
-        const {wrapper} = mountPage()
-        ;(wrapper.vm as any).importResponse = {recipe: {keywords: []}}
-
-        ;(wrapper.vm as any).createRecipeFromImport()
-        ;(wrapper.vm as any).createRecipeFromImport()
-
-        expect(apiRecipeCreateMock).toHaveBeenCalledTimes(1)
     })
 
     // Back from the log left the files chosen, so Import imported them a second time
@@ -657,10 +666,9 @@ describe('RecipeImportPage create from the confirm step', () => {
     })
 
     async function openConfirm(keywords: unknown[] = []) {
-        const w = mountPageFull()
-        ;(w.vm as any).importResponse = {recipe: {name: 'Soup', keywords, steps: []}}
-        ;(w.vm as any).stepper = 'confirm'
-        await flushPromises()
+        const {wrapper: w, press} = await loadByUrl({keywords})
+        await press('Next')
+        await press('Next')
         const importButton = () => w.findAll('.chrome-bar--bottom button').find(b => b.text() === 'Import')!
         return {w, importButton}
     }

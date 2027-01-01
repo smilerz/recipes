@@ -91,18 +91,10 @@ describe('UserPreferenceStore', () => {
     })
 
     describe('initial state', () => {
-        it('starts unauthenticated', () => {
+        it('starts signed out and not initialised, with the default device settings', () => {
             const store = useUserPreferenceStore()
             expect(store.isAuthenticated).toBe(false)
-        })
-
-        it('starts with initCompleted false', () => {
-            const store = useUserPreferenceStore()
             expect(store.initCompleted).toBe(false)
-        })
-
-        it('has default device settings', () => {
-            const store = useUserPreferenceStore()
             expect(store.deviceSettings.shopping_show_checked_entries).toBe(false)
             expect(store.deviceSettings.mealplan_displayPeriod).toBe('week')
             // the meal plan opens on one week that starts yesterday
