@@ -2218,11 +2218,6 @@ msgstr ""
 "Tekstiväli andmete salvestamiseks, mis kantakse üle InviteLinkist loodud "
 "UserSpace’i"
 
-#: .\cookbook\views\api.py:2484
-msgid "Only return InviteLinks that have not been used yet."
-msgstr ""
-"Tagasta ainult need kutselingid (InviteLinks), mida ei ole veel kasutatud."
-
 #: .\cookbook\views\api.py:2511
 msgid "Return the CustomFilters matching the model type.  Repeat for multiple."
 msgstr ""

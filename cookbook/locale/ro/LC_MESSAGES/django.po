@@ -2214,10 +2214,6 @@ msgid ""
 "from the InviteLink"
 msgstr ""
 
-#: .\cookbook\views\api.py:2484
-msgid "Only return InviteLinks that have not been used yet."
-msgstr ""
-
 #: .\cookbook\views\api.py:2511
 msgid "Return the CustomFilters matching the model type.  Repeat for multiple."
 msgstr ""

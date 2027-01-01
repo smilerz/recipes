@@ -2237,10 +2237,6 @@ msgstr ""
 "Textfeld zum Speichern von Daten, die an den über den Einladungslink "
 "erstellten UserSpace übergeben werden."
 
-#: .\cookbook\views\api.py:2484
-msgid "Only return InviteLinks that have not been used yet."
-msgstr "Zeige ungenutzte Einladungslinks."
-
 #: .\cookbook\views\api.py:2511
 msgid "Return the CustomFilters matching the model type.  Repeat for multiple."
 msgstr ""

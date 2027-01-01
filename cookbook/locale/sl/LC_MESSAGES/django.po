@@ -2207,10 +2207,6 @@ msgstr ""
 "Besedilno polje za shranjevanje podatkov, ki se prenesejo v uporabniški "
 "prostor, ustvarjen iz InviteLink"
 
-#: .\cookbook\views\api.py:2484
-msgid "Only return InviteLinks that have not been used yet."
-msgstr "Vrni samo povezave InviteLink, ki še niso bile uporabljene."
-
 #: .\cookbook\views\api.py:2511
 msgid "Return the CustomFilters matching the model type.  Repeat for multiple."
 msgstr ""

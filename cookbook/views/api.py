@@ -54,7 +54,7 @@ from oauth2_provider.models import AccessToken
 from recipe_scrapers import scrape_html
 from recipe_scrapers._exceptions import NoSchemaFoundInWildMode
 from rest_framework import decorators, status, viewsets
-from rest_framework import mixins
+from rest_framework import mixins, serializers
 from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import ParseError, PermissionDenied
@@ -3536,7 +3536,7 @@ class AutomationViewSet(OrderingMixin, FuzzyFilterMixin):
 
 @extend_schema_view(list=extend_schema(parameters=[
     OpenApiParameter(name='internal_note', description=_('Text field to store data that gets carried over to the UserSpace created from the InviteLink'), type=str),
-    OpenApiParameter(name='unused', description=_('Only return InviteLinks that have not been used yet.'), type=bool),
+    OpenApiParameter(name='used', description=_('Also return the InviteLinks that have been used. Without it, or with false, only unused links are returned.'), type=bool),
 ]))
 class InviteLinkViewSet(ProtectedDestroyMixin, StandardFilterModelViewSet):
     queryset = InviteLink.objects
@@ -3549,7 +3549,10 @@ class InviteLinkViewSet(ProtectedDestroyMixin, StandardFilterModelViewSet):
         if internal_note is not None:
             self.queryset = self.queryset.filter(internal_note=internal_note)
 
-        used = self.request.query_params.get('used', False)
+        try:
+            used = serializers.BooleanField(allow_null=True).to_internal_value(self.request.query_params.get('used', ''))
+        except serializers.ValidationError:
+            raise serializers.ValidationError({'used': _('Must be true or false.')})
         if not used:
             self.queryset = self.queryset.filter(used_by=None)
 
