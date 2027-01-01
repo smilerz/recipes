@@ -1783,8 +1783,8 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
         if recipe is None:
             return Response({'error': 'recipe is required and must exist in the current space'}, status=status.HTTP_400_BAD_REQUEST)
 
-        name = request.data.get('name') or recipe.name
-        existing = Food.objects.filter(name=name, space=request.space).first()
+        name = (request.data.get('name') or recipe.name).strip()
+        existing = Food.objects.filter(name__iexact=name, space=request.space).first()
         if existing is not None and existing.recipe_id is not None and existing.recipe_id != recipe.id:
             return Response(
                 {'error': 'a food with this name is already linked to a different recipe; choose a different name'},
