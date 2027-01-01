@@ -45,7 +45,7 @@ jobs:
     steps:
       # CI on PRs — PRs churn fast; keep recent for blame.
       - name: Cleanup ci.yml runs
-        uses: Mattraks/delete-workflow-runs@v2
+        uses: Mattraks/delete-workflow-runs@93cc6b310f2e1f16ade2cf51be59f08a95475721  # v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -56,7 +56,7 @@ jobs:
 
       # vue-ci.yml — same rationale as ci.yml; per-branch Vitest CI.
       - name: Cleanup vue-ci.yml runs
-        uses: Mattraks/delete-workflow-runs@v2
+        uses: Mattraks/delete-workflow-runs@93cc6b310f2e1f16ade2cf51be59f08a95475721  # v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -68,7 +68,7 @@ jobs:
       # docker-publish.yml — preview-exclusive image publish; deployment
       # history. Renamed from docker-build-preview.yml in 0b4feb889.
       - name: Cleanup docker-publish.yml runs
-        uses: Mattraks/delete-workflow-runs@v2
+        uses: Mattraks/delete-workflow-runs@93cc6b310f2e1f16ade2cf51be59f08a95475721  # v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -81,7 +81,7 @@ jobs:
       # retain_days: 60 kept 900+ runs (only 13 deleted per cycle). Tightened
       # to 14 days; recent scans are what matter for security trending.
       - name: Cleanup codeql-analysis.yml runs
-        uses: Mattraks/delete-workflow-runs@v2
+        uses: Mattraks/delete-workflow-runs@93cc6b310f2e1f16ade2cf51be59f08a95475721  # v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -94,7 +94,7 @@ jobs:
       # the workflow has been stable since 2026-04-23 (3+ weeks); 504 runs
       # accumulated by 2026-04-27. Treat like CI churn.
       - name: Cleanup auto-merge.yml runs
-        uses: Mattraks/delete-workflow-runs@v2
+        uses: Mattraks/delete-workflow-runs@93cc6b310f2e1f16ade2cf51be59f08a95475721  # v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -107,7 +107,7 @@ jobs:
       # action matches them by path substring. Both fire on every push/PR and
       # accumulated 1779 + 659 runs by 2026-05-28 with no cleanup at all.
       - name: Cleanup auto-submission runs
-        uses: Mattraks/delete-workflow-runs@v2
+        uses: Mattraks/delete-workflow-runs@93cc6b310f2e1f16ade2cf51be59f08a95475721  # v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -117,7 +117,7 @@ jobs:
           dry_run: ${{ inputs.dry_run || false }}
 
       - name: Cleanup dependabot-updates runs
-        uses: Mattraks/delete-workflow-runs@v2
+        uses: Mattraks/delete-workflow-runs@93cc6b310f2e1f16ade2cf51be59f08a95475721  # v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -131,7 +131,7 @@ jobs:
       # preview-orchestrator.yml + docker-build-preview.yml; future runs
       # should find few orphans unless we delete more workflow files.
       - name: Cleanup runs from deleted workflows
-        uses: Mattraks/delete-workflow-runs@v2
+        uses: Mattraks/delete-workflow-runs@93cc6b310f2e1f16ade2cf51be59f08a95475721  # v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -146,7 +146,7 @@ jobs:
       # skipped runs only — success/failure history is untouched here and
       # still governed by the per-workflow retention steps above.
       - name: Cleanup ALL skipped runs (any workflow, any age)
-        uses: Mattraks/delete-workflow-runs@v2
+        uses: Mattraks/delete-workflow-runs@93cc6b310f2e1f16ade2cf51be59f08a95475721  # v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}

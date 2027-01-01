@@ -105,7 +105,7 @@ jobs:
       # One upload per push/PR is enough - coverage doesn't vary by Node version.
       - name: Upload frontend coverage to Codecov
         if: steps.relevant.outputs.vue == 'true' && matrix.node-version == '24'
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32  # v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./vue3/coverage/lcov.info
