@@ -279,6 +279,49 @@ describe('GlobalSearchDialog results and keyboard', () => {
         expect(wrapper.find('input#id_global_search_input').exists()).toBe(false)
     })
 
+    const loading = (w: ReturnType<typeof mount>) => w.findComponent({name: 'VTextField'}).props('loading')
+
+    it('shows on the search box that the recipe list is still loading', async () => {
+        let arrive: (recipes: any[]) => void = () => {}
+        apiMock.apiRecipeFlatList.mockReturnValue(new Promise(resolve => { arrive = resolve }))
+        const {wrapper} = await mountSearch()
+        await press('k', {ctrlKey: true})
+        expect(loading(wrapper)).toBe(true)
+
+        arrive([])
+        await flushPromises()
+
+        expect(loading(wrapper)).toBe(false)
+    })
+
+    it('shows on the search box that a search is running, also after one it replaced was aborted', async () => {
+        apiMock.apiRecipeList.mockImplementation((_request: any, init: {signal: AbortSignal}) => new Promise((_resolve, reject) => {
+            init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), {name: 'AbortError'})))
+        }))
+        const {wrapper} = await openAndType('so')
+        expect(loading(wrapper)).toBe(true)
+
+        await wrapper.get('input#id_global_search_input').setValue('soup')
+        await vi.advanceTimersByTimeAsync(2000)
+        await flushPromises()
+
+        expect(apiMock.apiRecipeList).toHaveBeenCalledTimes(2)
+        expect(loading(wrapper)).toBe(true)
+    })
+
+    it('stops showing a running search once the box is emptied', async () => {
+        apiMock.apiRecipeList.mockImplementation((_request: any, init: {signal: AbortSignal}) => new Promise((_resolve, reject) => {
+            init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), {name: 'AbortError'})))
+        }))
+        const {wrapper} = await openAndType('so')
+
+        await wrapper.get('input#id_global_search_input').setValue('')
+        await vi.advanceTimersByTimeAsync(2000)
+        await flushPromises()
+
+        expect(loading(wrapper)).toBe(false)
+    })
+
     it('opens the advanced search with the typed text from its row', async () => {
         const {wrapper, push} = await openAndType('stew')
 

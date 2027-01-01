@@ -112,6 +112,22 @@ describe('SearchSettings presets and saving', () => {
         w.unmount()
     })
 
+    it('reports search fields that could not be loaded as a loading error', async () => {
+        const failure = new Error('down')
+        ;(apiMock as any).apiSearchFieldsList.mockRejectedValue(failure)
+        const w = await mountSettings()
+
+        expect(addError.mock.calls).toEqual([['FETCH_ERROR', failure]])
+        w.unmount()
+    })
+
+    it('has one form, not a form inside a form', async () => {
+        const w = await mountSettings()
+
+        expect(w.findAll('form')).toHaveLength(1)
+        w.unmount()
+    })
+
     it('reports a failed save, keeps the change marked as unsaved and stops loading', async () => {
         const failure = new Error('boom')
         patch().mockRejectedValue(failure)

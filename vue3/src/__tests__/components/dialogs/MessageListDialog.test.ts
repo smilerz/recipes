@@ -43,6 +43,54 @@ function mountDialog() {
 
 const stubs = (w: ReturnType<typeof mountDialog>['wrapper']) => w.findAllComponents(DialogStub)
 const buttonWithText = (root: any, text: string) => root.findAll('button').find((b: any) => b.text().trim() === text)
+// the "delete this?" dialog comes after the list and the detail dialog
+const confirmation = (w: ReturnType<typeof mountDialog>['wrapper']) => stubs(w).at(-1)!
+
+describe('MessageListDialog actions', () => {
+    beforeEach(() => { localStorage.clear() })
+
+    async function openWithOne() {
+        const {wrapper, store} = mountDialog()
+        store.addMessage(MessageType.INFO, 'apples are red')
+        await stubs(wrapper)[0].vm.$emit('update:modelValue', true)
+        await flushPromises()
+        return {wrapper, store, row: () => stubs(wrapper)[0].get('tbody tr td:last-child')}
+    }
+
+    it('keeps the messages when Delete all is cancelled', async () => {
+        const {wrapper, store} = await openWithOne()
+
+        await buttonWithText(stubs(wrapper)[0], 'Delete_All')!.trigger('click')
+        await flushPromises()
+        await buttonWithText(confirmation(wrapper), 'Cancel')!.trigger('click')
+        await flushPromises()
+
+        expect(store.messages).toHaveLength(1)
+    })
+
+    it('has the details and copy actions of a row as named buttons', async () => {
+        const {row} = await openWithOne()
+
+        expect(row().findAll('button').map(b => b.attributes('aria-label'))).toEqual(['Details', 'Copy'])
+    })
+
+    it('copies the message and says that it did', async () => {
+        // jsdom has no clipboard: one that may not be written to sends the copy the old way, through a selected text area
+        Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {}})
+        let copied = ''
+        document.execCommand = vi.fn(() => { copied = document.querySelector<HTMLTextAreaElement>('textarea[readonly]')!.value; return true })
+        const {row} = await openWithOne()
+
+        await row().get('button[aria-label="Copy"]').trigger('click')
+        await flushPromises()
+
+        expect(JSON.parse(copied)).toMatchObject({type: 'info', msg: {title: '', text: 'apples are red'}})
+        expect(document.body.textContent).toContain('Copied')
+        delete (document as any).execCommand
+        delete (navigator as any).clipboard
+        document.body.innerHTML = ''
+    })
+})
 
 describe('MessageListDialog', () => {
     beforeEach(() => { localStorage.clear() })
@@ -69,6 +117,10 @@ describe('MessageListDialog', () => {
         const deleteAll = vi.spyOn(store, 'deleteAllMessages')
         expect(deleteAll).not.toHaveBeenCalled()
         await buttonWithText(list, 'Delete_All')!.trigger('click')
+        await flushPromises()
+        // it asks first, and nothing goes until that is answered
+        expect(deleteAll).not.toHaveBeenCalled()
+        await buttonWithText(confirmation(wrapper), 'Delete')!.trigger('click')
         await flushPromises()
         expect(deleteAll).toHaveBeenCalledTimes(1)
         deleteAll.mockRestore()

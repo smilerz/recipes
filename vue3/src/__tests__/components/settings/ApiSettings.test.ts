@@ -150,6 +150,13 @@ describe('ApiSettings dialogs, help and failures', () => {
         w.unmount()
     })
 
+    it('names the edit button of a token, which shows only an icon', async () => {
+        const w = await mountPage([tokenOf(1, 'read')])
+
+        expect(w.get('[data-test="token-row"]').get('button.bg-info').attributes('aria-label')).toBe('Edit')
+        w.unmount()
+    })
+
     it('says so when the tokens could not be loaded', async () => {
         const failure = new Error('down')
         apiMock.apiAccessTokenList.mockRejectedValue(failure)
