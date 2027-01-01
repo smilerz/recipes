@@ -101,7 +101,7 @@ export function codeText(code: string, keysAreTitles = false): string[] {
         if (ts.isObjectLiteralExpression(node)) {
             const names = node.properties.map(property => nameOf(property.name))
             const title = node.properties.find(property => nameOf(property.name) === 'title')
-            const beside = ['value', 'to', 'text', ...(keysAreTitles ? [] : ['key'])]
+            const beside = ['value', 'to', 'href', 'onClick', 'text',...(keysAreTitles ? [] : ['key'])]
             if (title && ts.isPropertyAssignment(title) && names.some(name => beside.includes(name))) {
                 found.push(...shown(title.initializer).map(text => `title: ${text}`))
             }
@@ -349,6 +349,11 @@ describe('the detector', () => {
     it('finds the title of a choice, a menu entry, a column header and a message object', () => {
         const code = 'const a = [{title: \'Simple\', value: \'plain\'}, {title: \'Home\', to: {name: \'Start\'}}, {title: \'Actions\', key: \'action\'}, {title: \'Oops\', text: x}]'
         expect(codeText(code)).toEqual(['title: Simple', 'title: Home', 'title: Actions', 'title: Oops'])
+    })
+
+    it('finds the title of a menu entry that is a link or runs an action', () => {
+        const code = 'const a = [{title: \'Logout\', href: url}, {title: \'Print it\', onClick: () => print()}]'
+        expect(codeText(code)).toEqual(['title: Logout', 'title: Print it'])
     })
 
     it('finds a label that is not a translation key', () => {
