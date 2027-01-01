@@ -1,12 +1,7 @@
 <template>
     <dialog-shell v-model="showDialog" :dirty="dirty" :fullscreen="mobile" max-width="640px" :title="$t('StockUp')" icon="$pantry">
         <lookback-period-select class="mb-3" :model-value="days" :options="options" @update:model-value="onPeriodChange"></lookback-period-select>
-        <state-block v-if="loading" state="loading"></state-block>
-        <state-block v-else-if="loadFailed" state="error">
-            <v-btn color="primary" variant="tonal" @click="load()">{{ $t('Retry') }}</v-btn>
-        </state-block>
-        <state-block v-else-if="rows.length === 0" state="empty" :message="$t('NoRecentPurchases')"></state-block>
-        <template v-else>
+        <request-state :request="stockRead" :empty="rows.length === 0" :empty-message="$t('NoRecentPurchases')">
             <closable-help-alert :title="$t('StockUp')" :text="$t('StockUpHelp')"></closable-help-alert>
             <div class="d-flex flex-wrap justify-end mb-1">
                 <v-btn v-if="locations.length > 0" variant="text" size="small" class="text-none" append-icon="fa-solid fa-caret-down"
@@ -65,7 +60,7 @@
                 {{ $t('StockUpOlderNotShown', {count: olderCount}) }}
             </div>
             <expiry-preset-dialog v-model="freezerDialog" v-model:date="freezerDate"></expiry-preset-dialog>
-        </template>
+        </request-state>
         <action-confirm-dialog ref="confirmDialog"></action-confirm-dialog>
 
         <template #actions>
@@ -77,13 +72,13 @@
 </template>
 
 <script setup lang="ts">
-import StateBlock from "@/components/common/StateBlock.vue";
+import RequestState from "@/components/common/RequestState.vue";
 
-import {computed, ref} from "vue";
+import {computed, ref, toRaw, watch} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {DateTime} from "luxon";
-import {FoodShopping, InventoryLocation, Unit} from "@/openapi";
+import {FoodShopping, InventoryLocation, PaginatedShoppingListEntryList, Unit} from "@/openapi";
 import {api} from "@/api/client";
 import {fetchAllPages} from "@/utils/paging_utils";
 import {parseBooleanAnnotation} from "@/utils/model_utils";
@@ -98,7 +93,7 @@ import {stockUpItemsFromRows, stockUpRowsFromEntries} from "@/utils/pantry_utils
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useShoppingStore} from "@/stores/ShoppingStore";
 import {useLookbackPeriod} from "@/composables/useLookbackPeriod.ts";
-import {useLatestRequest} from "@/composables/useLatestRequest";
+import {useApiRequest} from "@/composables/useApiRequest";
 
 interface Row {
     food: FoodShopping
@@ -116,10 +111,17 @@ const {mobile} = useDisplay()
 const emit = defineEmits(['stocked'])
 
 const showDialog = ref(false)
-const loading = ref(false)
-const loadFailed = ref(false)
-const startLoad = useLatestRequest()
-const messageStore = useMessageStore()
+const stockRead = useApiRequest(async signal => {
+    // unbounded checked=true history reads years-old purchases (FR-F1 regression); bound it to the chosen
+    // period, newest first so the page holds the latest purchases when the period has more than fit.
+    const [checked, locationRows] = await Promise.all([
+        api().apiShoppingListEntryList({checked: true, pageSize: PAGE_SIZE, updatedAfter: since(), ordering: '-completed_at'}, {signal}),
+        // locations are optional (null -> backend default); their failure must not kill seeding
+        fetchAllPages((page, pageSize) => api().apiInventoryLocationList({page, pageSize})).catch((): InventoryLocation[] => []),
+    ])
+    return {checked, locationRows}
+}, {keep: 'clear'})
+const loading = computed(() => stockRead.state === 'loading')
 const saving = ref(false)
 const rows = ref<Row[]>([])
 const locations = ref<InventoryLocation[]>([])
@@ -216,53 +218,43 @@ function onPeriodChange(newDays: number) {
     })
 }
 
+/** the rows are the dialog's own form: built once from each answer, then edited */
+function seedRows({checked, locationRows}: {checked: PaginatedShoppingListEntryList, locationRows: InventoryLocation[]}) {
+    // lowest id first — mirrors the server's default-location pick (FR-B5)
+    locations.value = locationRows.sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
+    const defaultLocation = locations.value[0] ?? null
+    const entries = (checked.results ?? []).filter(e => e.food?.id != null)
+    // the nested food now carries pack + shelf life + in_inventory, so seed straight from the
+    // list response — no per-food refetch (was an N+1 that made the dialog slow to open)
+    const foodById = new Map(entries.map(e => [e.food!.id!, e.food!]))
+    rows.value = stockUpRowsFromEntries(entries, id => foodById.get(id)).map(seed => {
+        const iso = seed.expires ? DateTime.fromJSDate(seed.expires).toISODate() : null
+        const row: Row = {
+            food: seed.food,
+            checked: seed.checked, // in-pantry foods seed unchecked (bought but not run out)
+            amount: seed.amount,
+            unit: seed.unit,
+            expires: iso,
+            seedExpires: iso,
+            location: defaultLocation,
+            completedAt: seed.completedAt,
+        }
+        onRowLocationChange(row) // a freezer default location mutes the suggestion immediately
+        return row
+    })
+    olderCount.value = Math.max(0, (checked.count ?? 0) - (checked.results ?? []).length)
+    loadedSnapshot.value = editsSnapshot()
+}
+
+watch(() => stockRead.data, answer => {
+    if (answer) seedRows(toRaw(answer))
+}, {flush: 'sync'})
+
 async function load() {
-    const isLatest = startLoad()
-    loading.value = true
-    loadFailed.value = false
     rows.value = []
     loadedSnapshot.value = editsSnapshot()
     olderCount.value = 0
-    try {
-        // unbounded checked=true history reads years-old purchases (FR-F1 regression); bound it to the chosen
-        // period, newest first so the page holds the latest purchases when the period has more than fit.
-        const [checked, locationRows] = await Promise.all([
-            api().apiShoppingListEntryList({checked: true, pageSize: PAGE_SIZE, updatedAfter: since(), ordering: '-completed_at'}),
-            // locations are optional (null -> backend default); their failure must not kill seeding
-            fetchAllPages((page, pageSize) => api().apiInventoryLocationList({page, pageSize})).catch((): InventoryLocation[] => []),
-        ])
-        if (!isLatest()) return
-        // lowest id first — mirrors the server's default-location pick (FR-B5)
-        locations.value = locationRows.sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
-        const defaultLocation = locations.value[0] ?? null
-        const entries = (checked.results ?? []).filter(e => e.food?.id != null)
-        // the nested food now carries pack + shelf life + in_inventory, so seed straight from the
-        // list response — no per-food refetch (was an N+1 that made the dialog slow to open)
-        const foodById = new Map(entries.map(e => [e.food!.id!, e.food!]))
-        rows.value = stockUpRowsFromEntries(entries, id => foodById.get(id)).map(seed => {
-            const iso = seed.expires ? DateTime.fromJSDate(seed.expires).toISODate() : null
-            const row: Row = {
-                food: seed.food,
-                checked: seed.checked, // in-pantry foods seed unchecked (bought but not run out)
-                amount: seed.amount,
-                unit: seed.unit,
-                expires: iso,
-                seedExpires: iso,
-                location: defaultLocation,
-                completedAt: seed.completedAt,
-            }
-            onRowLocationChange(row) // a freezer default location mutes the suggestion immediately
-            return row
-        })
-        olderCount.value = Math.max(0, (checked.count ?? 0) - (checked.results ?? []).length)
-        loadedSnapshot.value = editsSnapshot()
-    } catch (err) {
-        if (!isLatest()) return
-        loadFailed.value = true
-        messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
-    } finally {
-        if (isLatest()) loading.value = false
-    }
+    await stockRead.run()
 }
 
 async function confirm() {

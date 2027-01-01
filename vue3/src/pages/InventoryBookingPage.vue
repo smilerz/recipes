@@ -44,6 +44,7 @@
 
         <v-row v-show="tab === 'stock'" justify="center" data-test="section-stock">
             <v-col cols="12" v-bind="pageSpan">
+                <request-state :request="stockRead" bar-only/>
                 <v-card :loading="tableLoading">
                     <v-card-text>
                         <v-data-table-server
@@ -55,6 +56,7 @@
                             :items="items"
                             :items-length="itemCount"
                             :loading="tableLoading"
+                            :hide-no-data="stockRead.state === 'error'"
                             :headers="tableHeaders"
                             :page="page"
                             :items-per-page="pageSize"
@@ -124,7 +126,8 @@
 </template>
 
 <script setup lang="ts">
-import {useLatestRequest} from '@/composables/useLatestRequest'
+import {useApiRequest} from '@/composables/useApiRequest'
+import RequestState from '@/components/common/RequestState.vue'
 import {useTabScroll} from '@/composables/useTabScroll'
 import {providePageSpan} from '@/composables/usePageSpan'
 import TabStrip from "@/components/common/TabStrip.vue"
@@ -135,7 +138,7 @@ import PaginationBar from '@/components/common/PaginationBar.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
-import {onMounted, ref, watch} from "vue";
+import {computed, onMounted, ref, watch} from "vue";
 import {ApiInventoryEntryListRequest, InventoryEntry} from "@/openapi";
 import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
@@ -202,11 +205,17 @@ const {
 } = form
 
 // table
-const tableLoading = ref(false)
-const startLoad = useLatestRequest()
+const stockRead = useApiRequest((_signal, parameters: ApiInventoryEntryListRequest) => api().apiInventoryEntryList(parameters))
+const tableLoading = computed(() => stockRead.state === 'loading')
 
 const items = ref([] as InventoryEntry[])
 const itemCount = ref(0)
+// rows are edited in place (onEdited), so they are the page's own copy of the answer
+watch(() => stockRead.data, answer => {
+    if (!answer) return
+    items.value = answer.results
+    itemCount.value = answer.count
+}, {flush: 'sync'})
 const page = ref(1)
 const pageSize = usePageSize('InventoryBooking')
 
@@ -277,8 +286,6 @@ function loadItems(options: VDataTableUpdateOptions) {
         parameters.inventoryLocationId = inventoryLocation.value.id!
     }
 
-    tableLoading.value = true
-
     page.value = options.page
     if (options.itemsPerPage != null) {
         pageSize.value = options.itemsPerPage
@@ -287,16 +294,7 @@ function loadItems(options: VDataTableUpdateOptions) {
     parameters.page = page.value
     parameters.pageSize = pageSize.value
 
-    const isLatest = startLoad()
-    api().apiInventoryEntryList(parameters).then((r: any) => {
-        if (!isLatest()) return
-        items.value = r.results
-        itemCount.value = r.count
-    }).catch((err: any) => {
-        if (isLatest()) useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    }).finally(() => {
-        if (isLatest()) tableLoading.value = false
-    })
+    stockRead.run(parameters)
 }
 
 </script>

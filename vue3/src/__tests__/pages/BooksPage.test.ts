@@ -159,6 +159,42 @@ describe('BooksPage', () => {
     })
 })
 
+describe('BooksPage read states', () => {
+    beforeEach(() => {
+        resetApiMock()
+        addError.mockReset()
+    })
+
+    it('does not say there are no books before the first answer', () => {
+        apiMock.apiRecipeBookList.mockReturnValue(new Promise(() => {}))
+        const wrapper = mountPage(BooksPage)
+        expect(wrapper.find('.state-block--empty').exists()).toBe(false)
+        expect(wrapper.find('.state-block--loading').exists()).toBe(true)
+        wrapper.unmount()
+    })
+
+    it('says a later page failed, above the books that stay, and Retry asks for it again', async () => {
+        apiMock.apiRecipeBookList
+            .mockResolvedValueOnce({ results: [makeRecipeBook({ id: 1, name: 'Favorites' })], count: 120 })
+            .mockRejectedValueOnce(new Error('server down'))
+            .mockResolvedValue({ results: [makeRecipeBook({ id: 2, name: 'Second page' })], count: 120 })
+        const wrapper = mountPage(BooksPage)
+        await flushPromises()
+        await wrapper.get('[data-test="page-next"]').trigger('click')
+        await flushPromises()
+
+        expect(wrapper.find('.request-state__bar').exists()).toBe(true)
+        expect(wrapper.text()).toContain('Favorites')
+        await wrapper.get('.request-state__bar button').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiRecipeBookList.mock.lastCall![0]).toMatchObject({ page: 2 })
+        expect(wrapper.text()).toContain('Second page')
+        expect(wrapper.find('.request-state__bar').exists()).toBe(false)
+        wrapper.unmount()
+    })
+})
+
 describe('BooksPage failed load and books of others', () => {
     beforeEach(() => {
         resetApiMock()
@@ -193,6 +229,25 @@ describe('BooksPage failed load and books of others', () => {
 
         const buttons = wrapper.findAll('.v-card-actions').map(a => a.findAll('.v-btn').map(b => b.text()))
         expect(buttons).toEqual([['Edit', 'View'], ['View']])
+        wrapper.unmount()
+    })
+})
+
+describe('BooksPage a book created after the list failed', () => {
+    it('shows the books again', async () => {
+        resetApiMock()
+        addError.mockReset()
+        apiMock.apiRecipeBookList
+            .mockRejectedValueOnce(new Error('server down'))
+            .mockResolvedValue({ results: [makeRecipeBook({ id: 9, name: 'Brand new' })], count: 1 })
+        const EditDialog = defineComponent({ name: 'ModelEditDialog', props: ['item', 'model'], emits: ['create', 'delete'], template: '<div/>' })
+        const wrapper = mountPage(BooksPage, { global: { stubs: { ModelEditDialog: EditDialog } } })
+        await flushPromises()
+
+        wrapper.findComponent(EditDialog).vm.$emit('create', makeRecipeBook({ id: 9, name: 'Brand new' }))
+        await flushPromises()
+
+        expect(wrapper.text()).toContain('Brand new')
         wrapper.unmount()
     })
 })

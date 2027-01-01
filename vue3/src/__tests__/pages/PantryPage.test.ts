@@ -474,6 +474,35 @@ describe('PantryPage — Food lives in the filter drawer', () => {
 
     const filterBar = (w: any) => w.findComponent({name: 'PantryFilterBar'})
 
+    // Add books the food that is kept here: it must never be the one chosen before
+    it('forgets the food chosen before when the read of the newly chosen one fails', async () => {
+        apiMock.apiFoodRetrieve.mockResolvedValueOnce({id: 5, name: 'Flour'}).mockRejectedValue(new Error('offline'))
+        const w = mountPage()
+        await flushPromises()
+        filterBar(w).vm.$emit('update', {query: '', filters: {foodId: 5}})
+        await flushPromises()
+
+        filterBar(w).vm.$emit('update', {query: '', filters: {foodId: 6}})
+        await flushPromises()
+
+        expect((w.vm as any).food).toBeUndefined()
+        w.unmount()
+    })
+
+    // no part of the page shows that the chosen food is gone, so it has to be said
+    it('says so when the chosen food is not found', async () => {
+        apiMock.apiFoodRetrieve.mockRejectedValue({response: {status: 404, clone: () => ({json: async () => ({})})}})
+        const w = mountPage()
+        await flushPromises()
+        addError.mockReset()
+
+        filterBar(w).vm.$emit('update', {query: '', filters: {foodId: 5}})
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledTimes(1)
+        w.unmount()
+    })
+
     it('says nothing when the read of the food chosen before fails late', async () => {
         const fail: Array<(e: any) => void> = []
         apiMock.apiFoodRetrieve.mockImplementation((() => new Promise((_, reject) => fail.push(reject))) as any)

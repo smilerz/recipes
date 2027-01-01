@@ -192,7 +192,7 @@
             </template>
         </v-list>
 
-        <state-block v-else-if="!loading" state="empty" :message="$t('No_Results')"></state-block>
+        <state-block v-else-if="!loading && !failed" state="empty" :message="$t('No_Results')"></state-block>
 
         <!-- what belongs above the footer, such as the stats of the list -->
         <slot name="before-footer"></slot>
@@ -219,6 +219,8 @@ const props = withDefaults(defineProps<{
     items: ModelItem[],
     itemsLength: number,
     loading: boolean,
+    /** the load failed: nothing on screen is then no word that there is nothing */
+    failed?: boolean,
     page: number,
     itemsPerPage: number,
     selectMode: boolean,

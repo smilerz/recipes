@@ -19,7 +19,8 @@ export function apiErrorInfo(err: unknown): ApiErrorInfo {
     const error = err as any
     // the generated client wraps what fetch threw, an abort included, in a FetchError
     const thrown = error?.name === 'FetchError' ? error.cause : error
-    const aborted = thrown?.name === 'AbortError'
+    // a wrapper of another name that carries the abort as its cause is a cancellation all the same
+    const aborted = thrown?.name === 'AbortError' || error?.cause?.name === 'AbortError'
     return {
         status: error?.response?.status,
         offline: !aborted && (error?.name === 'FetchError' || (thrown instanceof TypeError && NO_ANSWER.test(thrown.message))),

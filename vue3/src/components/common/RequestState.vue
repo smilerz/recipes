@@ -1,9 +1,9 @@
 <template>
     <div :aria-busy="props.request.state === 'loading' || (props.request.state === 'idle' && !props.request.cancelled)">
         <state-block v-if="blockState" :state="blockState" :inline="props.inline" :message="blockState === 'empty' ? props.emptyMessage || t('No_Results') : ''"
-                     role="status" :aria-label="blockState === 'loading' ? t('Loading') : undefined">
+                     :icon="blockState === 'empty' ? props.emptyIcon : ''" role="status" :aria-label="blockState === 'loading' ? t('Loading') : undefined">
             <template v-if="blockState === 'error'" #default>
-                <v-btn color="primary" @click="props.request.retry()">{{ t('Retry') }}</v-btn>
+                <v-btn color="primary" data-test="error-state-retry" @click="props.request.retry()">{{ t('Retry') }}</v-btn>
             </template>
         </state-block>
         <template v-else>
@@ -35,13 +35,17 @@ const props = defineProps({
     /** whether the answer has nothing in it */
     empty: {type: Boolean, default: false},
     emptyMessage: {type: String, default: ''},
+    emptyIcon: {type: String, default: ''},
     inline: {type: Boolean, default: false},
+    /** only the failure, above content that is always there: a server table stays mounted, as it is what asks for its rows */
+    barOnly: {type: Boolean, default: false},
 })
 
 const {t} = useI18n()
 
 /** the state to draw in place of the content, or nothing when the content is to be shown */
 const blockState = computed(() => {
+    if (props.barOnly) return undefined
     const {state, data, error} = props.request
     const nothingToShow = data === undefined || props.empty
     if (state === 'error') {

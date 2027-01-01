@@ -169,6 +169,19 @@ describe('PropertyView detail dialog', () => {
         expect(wrapper.emitted('update:modelValue')?.map((e: any) => e[0].servings)).toEqual([4])
     })
 
+    // nothing is drawn where the reload failed, so a recipe that is gone has to be said
+    it('says so when the recipe to reload is not found', async () => {
+        resetApiMock()
+        addError.mockReset()
+        apiMock.apiRecipeRetrieve.mockRejectedValue({response: {status: 404, clone: () => ({json: async () => ({})})}})
+        const wrapper = await openDialog(EditStub)
+        await wrapper.find('.edit-stub').trigger('click')
+        await flushPromises()
+
+        expect(addError).toHaveBeenCalledTimes(1)
+        wrapper.unmount()
+    })
+
     it('reloads the recipe when a missing conversion has been created', async () => {
         resetApiMock()
         apiMock.apiRecipeRetrieve.mockResolvedValue(recipe({servings: 4}))

@@ -100,6 +100,27 @@ describe('RequestState', () => {
         expect(req.retry).toHaveBeenCalledTimes(1)
     })
 
+    // a server table stays mounted whatever happens (it is what asks for its rows), so only the failure is drawn
+    it.each(['idle', 'loading', 'ready'])('draws nothing but the content when it is the bar only (%s)', state => {
+        const {wrapper, block} = setup({state}, {barOnly: true, empty: true})
+        expect(block().exists()).toBe(false)
+        expect(wrapper.find('.content').exists()).toBe(true)
+        expect(wrapper.find('.request-state__bar').exists()).toBe(false)
+    })
+
+    it('says a failure in the bar, even with nothing to show, when it is the bar only', async () => {
+        const {wrapper, req, block, retryButton} = setup(failed, {barOnly: true})
+        expect(block().exists()).toBe(false)
+        expect(wrapper.find('.request-state__bar').exists()).toBe(true)
+        await retryButton()!.trigger('click')
+        expect(req.retry).toHaveBeenCalledTimes(1)
+    })
+
+    it('draws the icon given for an empty list', () => {
+        const {block} = setup({state: 'ready', data: []}, {empty: true, emptyIcon: '$books'})
+        expect(block().props('icon')).toBe('$books')
+    })
+
     it('follows the request as it changes', async () => {
         const {wrapper, req} = setup({state: 'loading'})
         expect(wrapper.find('.content').exists()).toBe(false)

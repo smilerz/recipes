@@ -644,6 +644,24 @@ describe('InventoryBookingPage opened from a link', () => {
         w.unmount()
     })
 
+    it('says the stock could not be read and loads it again on Retry', async () => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [], count: 0} as any)
+        apiMock.apiInventoryEntryList.mockRejectedValueOnce(new Error('offline'))
+        const w = mountPage()
+        await flushPromises()
+
+        expect(w.find('.request-state__bar').exists()).toBe(true)
+        const asked = apiMock.apiInventoryEntryList.mock.calls.length
+        await w.get('.request-state__bar button').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiInventoryEntryList.mock.calls.length).toBe(asked + 1)
+        expect(w.find('.request-state__bar').exists()).toBe(false)
+        w.unmount()
+    })
+
     it('keeps the newest stock list when an older request answers after it', async () => {
         setActivePinia(createPinia())
         resetApiMock()

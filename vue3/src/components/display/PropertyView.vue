@@ -76,13 +76,12 @@
 
 <script setup lang="ts">
 
-import {computed, nextTick, onMounted, ref} from "vue";
+import {computed, nextTick, onMounted, ref, toRaw, watch} from "vue";
 import {PropertyType, Recipe} from "@/openapi";
 import {api} from "@/api/client";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
-import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
-import {useLatestRequest} from "@/composables/useLatestRequest";
+import {useApiRequest} from "@/composables/useApiRequest";
 import {roundDecimals} from "@/utils/number_utils.ts";
 
 type PropertyWrapper = {
@@ -192,9 +191,24 @@ const sourceSelectedToShow = ref<'recipe' | 'food'>("food")
 const dialog = ref(false)
 const dialogProperty = ref<undefined | PropertyWrapper>(undefined)
 
-const loading = ref(false)
-const startRefresh = useLatestRequest()
-const messageStore = useMessageStore()
+const refresh = useApiRequest(async () => ({recipe: await api().apiRecipeRetrieve({id: recipe.value.id!})}), {keep: 'clear', report404: true})
+const loading = computed(() => refresh.state === 'loading')
+
+watch(() => refresh.data, answer => {
+    if (!answer) return
+    recipe.value = toRaw(answer).recipe
+
+    nextTick(() => {
+        const currentId = dialogProperty.value?.id
+        if (currentId != undefined && dialog.value) {
+            propertyList.value.forEach(pLE => {
+                if (currentId == pLE.id) {
+                    dialogProperty.value = pLE
+                }
+            })
+        }
+    })
+}, {flush: 'sync'})
 
 onMounted(() => {
     if (!hasFoodProperties.value) {
@@ -206,30 +220,7 @@ onMounted(() => {
  * refresh recipe data to pull updated conversions/properties
  */
 function refreshRecipe() {
-    const isLatest = startRefresh()
-    loading.value = true
-
-    api().apiRecipeRetrieve({id: recipe.value.id!}).then(r => {
-        if (!isLatest()) return
-        recipe.value = r
-
-        nextTick(() => {
-            const currentId = dialogProperty.value?.id
-            if (currentId != undefined && dialog.value) {
-                propertyList.value.forEach(pLE => {
-                    if (currentId == pLE.id) {
-                        dialogProperty.value = pLE
-                    }
-                })
-            }
-
-            loading.value = false
-        })
-    }).catch(err => {
-        if (!isLatest()) return
-        loading.value = false
-        messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
-    })
+    refresh.run()
 }
 
 /**

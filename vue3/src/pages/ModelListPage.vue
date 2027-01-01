@@ -66,12 +66,15 @@
              toolbar and the filter chips, in one bar that steps aside while the page scrolls down -->
         <v-row>
             <v-col>
+                <!-- the rows of before stay, under a word that they are not what was asked for -->
+                <request-state :request="listRead" bar-only/>
                 <model-list-mobile-view
                     v-if="useMobileList"
                     :key="props.model + '-mobile'"
                     :items="items"
                     :items-length="itemCount"
                     :loading="loading"
+                    :failed="listRead.state === 'error'"
                     :page="page"
                     :items-per-page="pageSize"
                     :select-mode="selectMode"
@@ -109,6 +112,7 @@
                     :items="items"
                     :items-length="itemCount"
                     :loading="loading || anyItemLoading"
+                    :hide-no-data="listRead.state === 'error'"
                     :headers="visibleHeaders"
                     :show-select="selectMode"
                     :page="page"
@@ -225,11 +229,12 @@
 </template>
 
 <script setup lang="ts">
-import {useLatestRequest} from '@/composables/useLatestRequest'
+import {useApiRequest} from '@/composables/useApiRequest'
+import RequestState from '@/components/common/RequestState.vue'
 import StateBlock from "@/components/common/StateBlock.vue";
 
 
-import {computed, h, onBeforeMount, provide, ref, shallowRef, toRef, triggerRef, watch, type Ref} from "vue";
+import {computed, h, onBeforeMount, provide, ref, shallowRef, toRaw, toRef, triggerRef, watch, type Ref} from "vue";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useI18n} from "vue-i18n";
 import {EditorSupportedModels, GenericModel, getGenericModelFromString, Model, ModelTableHeaders} from "@/types/Models";
@@ -325,8 +330,7 @@ function handleBatchAction(key: string) {
 }
 
 // data
-const loading = ref(false);
-const statsLoading = ref(false);
+const loading = computed(() => listRead.state === 'loading')
 const rawItems = shallowRef([] as Array<any>)
 const itemCount = ref(0)
 const stats = ref<Record<string, number>>({})
@@ -608,7 +612,15 @@ const columnSlots = computed(() => {
 watch(() => props.model, (newValue, oldValue) => {
     if (newValue !== oldValue) {
         genericModel.value = getGenericModelFromString(props.model, t) || genericModel.value
+        title.value = t(genericModel.value.model.localizationKey)
+        // nothing read or opened for the model of before belongs to this one, and a failed load must not leave it standing
+        rawItems.value = []
+        itemCount.value = 0
+        statsRead.abort()
+        stats.value = {}
+        clearTreeState()
         loadItems({page: 1})
+        loadStats()
     }
 })
 
@@ -664,12 +676,34 @@ function reloadAfterMutation() {
     loadStats()
 }
 
-const startLoad = useLatestRequest()
-/** the address asks for a page the list does not have */
+/** what the newest load was asked for: its failure is handled by what it was */
+let lastLoad: {options: VDataTableUpdateOptions, afterTask: boolean}
+
+const listRead = useApiRequest((_signal, params: Record<string, any>) => genericModel.value.list(params as any)
+    .then((r: any) => ({results: r.results, count: r.count})), {onError: false})
+
+watch(() => listRead.data, answer => {
+    if (!answer) return
+    const {results, count} = toRaw(answer)
+    rawItems.value = results
+    itemCount.value = count
+}, {flush: 'sync'})
+
+watch(() => listRead.error, (err: any) => {
+    if (!err) return
+    const {options, afterTask} = lastLoad
+    // the page number comes from the URL, so it can point past the end of the list (a bookmark, a reload, an emptied last page):
+    // the first page is shown and the address corrected, and unless a task emptied the page it says so
+    if (err.response?.status === 404 && options.page > 1) {
+        loadItems({...options, page: 1})
+        if (!afterTask) useMessageStore().addPreparedMessage(PreparedMessage.NOT_FOUND)
+        return
+    }
+    useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+})
 
 /** `afterTask` — the reload after a delete or a merge, which steps back on its own if it emptied the page */
 function loadItems(options: VDataTableUpdateOptions, afterTask = false) {
-    loading.value = true
     selectedItems.value = []
 
     const pageChanged = options.page !== page.value
@@ -696,34 +730,19 @@ function loadItems(options: VDataTableUpdateOptions, afterTask = false) {
         pageSize: pageSize.value,
         ordering: effectiveOrdering,
     }
-    const isLatest = startLoad()
-    genericModel.value.list(listParams).then((r: any) => {
-        if (!isLatest()) return // a newer search or page is on its way: this answer is out of date
-        rawItems.value = r.results
-        itemCount.value = r.count
-    }).finally(() => {
-        // before the catch, so that the retry it may start keeps its own loading state
-        if (isLatest()) loading.value = false
-    }).catch((err: any) => {
-        if (!isLatest()) return
-        // the page number comes from the URL, so it can point past the end of the list (a bookmark, a reload, an emptied last page):
-        // the first page is shown and the address corrected, and unless a task emptied the page it says so
-        if (err?.response?.status === 404 && options.page > 1) {
-            loadItems({...options, page: 1})
-            if (!afterTask) useMessageStore().addPreparedMessage(PreparedMessage.NOT_FOUND)
-            return
-        }
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    })
+    lastLoad = {options, afterTask}
+    listRead.run(listParams)
 }
+
+const statsRead = useApiRequest(() => genericModel.value.stats(), {keep: 'clear', report404: true})
+const statsLoading = computed(() => statsRead.state === 'loading')
+watch(() => statsRead.data, answer => {
+    if (answer) stats.value = toRaw(answer) as Record<string, number>
+}, {flush: 'sync'})
 
 function loadStats() {
     if (!showStats.value || !statsAvailable.value) return
-    statsLoading.value = true
-    genericModel.value.stats()
-        .then((r: Record<string, number>) => { stats.value = r })
-        .catch((err: any) => { useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err) })
-        .finally(() => { statsLoading.value = false })
+    statsRead.run()
 }
 
 /** the header actions this user may use: some are refused by the backend to anyone but admins or the space owner */
