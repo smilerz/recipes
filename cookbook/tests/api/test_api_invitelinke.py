@@ -298,3 +298,49 @@ def test_accepting_an_invite_link_drops_the_permission_answer_of_the_old_space(u
     u1_s1.get(reverse('view_invite', args=[str(link.uuid)]))
 
     assert not has_group_permission(user, ('user',))
+
+
+def _a_fresh_and_a_used_link(client, space):
+    _make_owner(space, client)
+    with scopes_disabled():
+        fresh = InviteLink.objects.create(group_id=_guest_group_id(), created_by=auth.get_user(client), space=space)
+        used = InviteLink.objects.create(group_id=_guest_group_id(), created_by=auth.get_user(client), space=space, used_by=auth.get_user(client))
+    return fresh, used
+
+
+@pytest.mark.parametrize("value", ['false', 'False', '0', 'no', ''])
+def test_used_read_as_false_leaves_out_the_used_links(value, a1_s1, space_1):
+    fresh, used = _a_fresh_and_a_used_link(a1_s1, space_1)
+
+    r = a1_s1.get(reverse(LIST_URL), {'used': value})
+
+    assert r.status_code == 200
+    assert {x['id'] for x in json.loads(r.content)['results']} == {fresh.id}
+
+
+@pytest.mark.parametrize("value", ['true', 'True', 'TRUE', '1', 'yes'])
+def test_used_read_as_true_also_returns_the_used_links(value, a1_s1, space_1):
+    fresh, used = _a_fresh_and_a_used_link(a1_s1, space_1)
+
+    r = a1_s1.get(reverse(LIST_URL), {'used': value})
+
+    assert r.status_code == 200
+    assert {x['id'] for x in json.loads(r.content)['results']} == {fresh.id, used.id}
+
+
+def test_used_that_is_not_a_boolean_is_refused(a1_s1, space_1):
+    _a_fresh_and_a_used_link(a1_s1, space_1)
+
+    r = a1_s1.get(reverse(LIST_URL), {'used': 'maybe'})
+
+    assert r.status_code == 400
+
+
+def test_the_invite_link_list_declares_used_and_not_unused():
+    from drf_spectacular.generators import SchemaGenerator
+
+    schema = SchemaGenerator().get_schema(request=None, public=True)
+    params = {p['name']: p for p in schema['paths']['/api/invite-link/']['get'].get('parameters', [])}
+
+    assert 'unused' not in params
+    assert params['used']['schema']['type'] == 'boolean'
