@@ -290,3 +290,12 @@ def test_a_user_file_without_a_file_can_be_saved(u1_s1, space_1):
 
     with scopes_disabled():
         assert UserFile.objects.filter(pk=user_file.pk).exists()
+
+
+def test_a_crop_change_of_a_user_file_whose_file_is_gone_from_disk_is_saved(u1_s1, space_1):
+    user_file = UserFile.objects.create(name='gone', file=_make_file('gone.txt'), created_by=auth.get_user(u1_s1), space=space_1)
+    user_file.file.storage.delete(user_file.file.name)
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[user_file.id]), {'crop_data': {'x': 1, 'y': 1, 'width': 50, 'height': 50}}, content_type='application/json')
+
+    assert r.status_code == 200

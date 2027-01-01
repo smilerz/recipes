@@ -1605,3 +1605,26 @@ def test_a_member_of_the_space_with_a_bad_share_link_reads_the_recipe_by_normal_
     import uuid
     assert u1_s1.get(reverse(DETAIL_URL, args=[recipe_1_s1.pk]) + f'?share={uuid.uuid4()}').status_code == 200
     assert u1_s1.get(reverse(DETAIL_URL, args=[recipe_1_s1.pk]) + '?share=invalid-uuid').status_code == 200
+
+
+def test_batch_update_shared_set_with_only_foreign_users_keeps_the_existing_shares(u1_s1, u2_s1, u1_s2, space_1):
+    recipe = _batch_recipe(space_1, u1_s1)
+    member = auth.get_user(u2_s1)
+    with scopes_disabled():
+        recipe.shared.add(member)
+
+    assert _batch(u1_s1, [recipe], shared_set=[auth.get_user(u1_s2).id]).status_code == 200
+
+    assert _shared_ids(recipe) == {member.id}
+
+
+@pytest.mark.parametrize('name', ['api:recipe-batch-update', 'api:food-batch-update', 'api:userspace-batch-update'])
+def test_batch_update_without_the_list_of_ids_answers_400(name, a1_s1, space_1):
+    with scopes_disabled():
+        space_1.created_by = auth.get_user(a1_s1)  # only the owner of the space may batch update its members
+        space_1.save()
+    a1_s1.raise_request_exception = False
+
+    r = a1_s1.put(reverse(name), {}, content_type='application/json')
+
+    assert r.status_code == 400
