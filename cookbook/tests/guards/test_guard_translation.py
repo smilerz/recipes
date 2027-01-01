@@ -13,14 +13,58 @@ import ast
 import collections
 import pathlib
 
-from cookbook.tests.guards.framework import CODE_ROOT, SKIPPED_DIRS, assert_guard, count_by_scope, read_test_sources, scan_files
+from cookbook.tests.guards.framework import CODE_ROOT, SKIPPED_DIRS, Allowed, assert_guard, count_by_scope, read_test_sources, scan_files
 
 STDLIB = 'imports gettext from the standard library'
 AT_IMPORT = 'translates at import'
 BUILT = 'translates a text built before the call'
 TRANSLATORS = {'_', 'gettext'}
 
-ALLOWLIST = {}
+STDLIB_REASON = 'reviewed: the text stays English for every user; moving to django.utils.translation makes strings that were always English translated, a visible change the owner decides (audit rows c1005, c1290)'
+AT_IMPORT_REASON = 'reviewed: the text is translated once at import, in the language active then, and kept; the fix is gettext_lazy (audit row c1052)'
+BUILT_REASON = 'reviewed: the sentence is put together before it is translated, so the finished sentence is in no translation file (audit row c1267)'
+
+ALLOWLIST = {
+    'cookbook/forms.py::AllAuthSignupForm::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/forms.py::AllAuthSocialSignupForm::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/forms.py::ImportExportBase::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/forms.py::ImportForm::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/AllAuthCustomAdapter.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
+    'cookbook/helper/drf_writable_nested/mixins.py::NestedUpdateMixin::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/hcaptcha/fields.py::hCaptchaField::translates at import': Allowed(3, AT_IMPORT_REASON),
+    'cookbook/helper/permission_helper.py::CustomAiProviderPermission::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/permission_helper.py::CustomIsAdmin::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/permission_helper.py::CustomIsGuest::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/permission_helper.py::CustomIsHousehold::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/permission_helper.py::CustomIsOwner::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/permission_helper.py::CustomIsShared::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/permission_helper.py::CustomIsSpaceOwner::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/permission_helper.py::CustomIsUser::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/permission_helper.py::CustomRecipePermission::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/permission_helper.py::CustomUserPermission::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/helper/template_helper.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
+    'cookbook/integration/mealie1.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
+    'cookbook/integration/melarecipes.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
+    'cookbook/integration/paprika.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
+    'cookbook/management/commands/fix_duplicate_properties.py::Command::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/management/commands/fix_migrations.py::Command::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/management/commands/rebuildindex.py::Command::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/models.py::Automation::translates at import': Allowed(10, AT_IMPORT_REASON),
+    'cookbook/models.py::CustomFilter::translates at import': Allowed(3, AT_IMPORT_REASON),
+    'cookbook/models.py::InventoryLog::translates at import': Allowed(4, AT_IMPORT_REASON),
+    'cookbook/models.py::PropertyType::translates at import': Allowed(5, AT_IMPORT_REASON),
+    'cookbook/models.py::SearchPreference::translates at import': Allowed(4, AT_IMPORT_REASON),
+    'cookbook/models.py::Space::translates at import': Allowed(1, AT_IMPORT_REASON),
+    'cookbook/models.py::UserPreference::translates at import': Allowed(5, AT_IMPORT_REASON),
+    'cookbook/serializer.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
+    'cookbook/serializer.py::RecipeShoppingUpdateSerializer::translates at import': Allowed(3, AT_IMPORT_REASON),
+    'cookbook/templatetags/custom_tags.py::<module>::imports gettext from the standard library': Allowed(1, STDLIB_REASON),
+    'cookbook/views/api.py::<module>::translates at import': Allowed(4, AT_IMPORT_REASON),
+    'cookbook/views/api.py::FoodViewSet.shopping::translates a text built before the call': Allowed(2, BUILT_REASON),
+    'cookbook/views/api.py::MergeMixin.merge::translates a text built before the call': Allowed(5, BUILT_REASON),
+    'cookbook/views/api.py::RecipeViewSet.shopping::translates a text built before the call': Allowed(1, BUILT_REASON),
+    'cookbook/views/api.py::TreeMixin.move::translates a text built before the call': Allowed(3, BUILT_REASON),
+}
 
 
 def imports_stdlib_gettext(node):
