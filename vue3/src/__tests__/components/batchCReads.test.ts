@@ -177,6 +177,18 @@ describe('PantryBookingDialog reading', () => {
     })
 })
 
+describe('PantryBookingDialog saving a lot that is not there', () => {
+    it('cannot be saved while the lot could not be read', async () => {
+        api.apiInventoryEntryList.mockResolvedValue({results: []})
+        api.apiInventoryEntryRetrieve.mockRejectedValue(down())
+        const w = show(PantryBookingDialog, {modelValue: true, bookingMode: 'edit', inventoryEntryId: 7}, {DialogShell: Shell, InventoryEntryFormFields: true})
+        await flushPromises()
+
+        const save = w.findAll('button').find(b => b.text() === 'Save')!
+        expect(save.attributes('disabled')).toBeDefined()
+    })
+})
+
 describe('InventoryEntryTable reading', () => {
     const lot = (name: string) => ({id: name.length, amount: 1, unit: null, food: {id: 1, name}, inventoryLocation: {id: 1, name: 'Shelf'}, expires: null})
     const table = () => show(InventoryEntryTable, {query: ''}, {PantryBookingDialog: true, InventoryEntryLogDialog: true})
@@ -341,6 +353,42 @@ describe('PropertyEditorPage reading', () => {
     })
 })
 
+describe('PropertyEditorPage changing the recipe', () => {
+    const recipe = (id: number, food: string) => ({id, name: food, steps: [{ingredients: [{id, food: {id, name: food, properties: []}}]}]})
+    const page = () => {
+        window.history.replaceState({}, '', '/?recipe=3')
+        const w = mountPage(PropertyEditorPage, {global: {stubs: {ModelSelect: true, ModelEditDialog: true, FdcSearchDialog: true}}})
+        mounted.push(w)
+        return w
+    }
+    beforeEach(() => api.apiPropertyTypeList = vi.fn().mockResolvedValue({results: []}))
+
+    it('does not show the foods of the recipe before while the next one is read', async () => {
+        api.apiRecipeRetrieve.mockResolvedValueOnce(recipe(3, 'Butter')).mockReturnValue(deferred().promise)
+        const w = page()
+        await flushPromises()
+        expect(w.text()).toContain('Butter')
+
+        ;(w.vm as any).recipe = {id: 4}
+        ;(w.vm as any).recipeSelected()
+        await flushPromises()
+
+        expect(w.text()).not.toContain('Butter')
+    })
+
+    it('drops the failure when the recipe picker is cleared', async () => {
+        api.apiRecipeRetrieve.mockRejectedValue(down())
+        const w = page()
+        await flushPromises()
+
+        ;(w.vm as any).recipe = undefined
+        ;(w.vm as any).recipeSelected()
+        await flushPromises()
+
+        expect(retry(w)).toBeUndefined()
+    })
+})
+
 describe('RecipeShareDialog link', () => {
     it('does not show the link of the recipe before', async () => {
         api.apiShareLinkRetrieve = vi.fn().mockResolvedValueOnce({link: 'https://t.test/one'}).mockReturnValue(deferred().promise)
@@ -353,6 +401,21 @@ describe('RecipeShareDialog link', () => {
 
         expect((w.find('input').element as HTMLInputElement).value).toBe('')
         expect(w.find('input').attributes('readonly')).toBeDefined()
+    })
+})
+
+describe('RecipeShareDialog sharing', () => {
+    afterEach(() => { delete (navigator as any).share })
+
+    it('cannot share before there is a link', async () => {
+        Object.defineProperty(navigator, 'share', {value: vi.fn(), configurable: true})
+        api.apiShareLinkRetrieve = vi.fn().mockReturnValue(deferred().promise)
+        const w = show(RecipeShareDialog, {recipe: {id: 7, name: 'Soup'}, modelValue: false}, {DialogShell: Shell, BtnCopy: true})
+        await w.setProps({modelValue: true})
+        await flushPromises()
+
+        const share = w.findAll('button').find(b => b.text() === 'Share')!
+        expect(share.attributes('disabled')).toBeDefined()
     })
 })
 
@@ -429,5 +492,21 @@ describe('ApiSettings reading', () => {
         await flushPromises()
 
         expect(w.text()).toContain('tda_1')
+    })
+})
+
+describe('DeleteAffectedList a later page that fails', () => {
+    it('keeps one title above the rows of before', async () => {
+        api.apiFoodProtectingList = vi.fn().mockResolvedValueOnce({results: [{id: 1, model: 'MealPlan', name: 'Soup'}], count: 99}).mockRejectedValue(down())
+        api.apiFoodCascadingList = vi.fn().mockResolvedValue({results: [], count: 0})
+        api.apiFoodNullingList = vi.fn().mockResolvedValue({results: [], count: 0})
+        const w = show(DeleteAffectedList, {model: 'Food', itemId: 2})
+        await flushPromises()
+
+        w.findComponent({name: 'PaginationBar'}).vm.$emit('update:page', 2)
+        await flushPromises()
+
+        expect(retry(w)).toBeDefined()
+        expect(w.find('.text-body-medium.px-4').exists()).toBe(false)
     })
 })
