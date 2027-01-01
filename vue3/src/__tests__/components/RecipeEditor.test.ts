@@ -530,6 +530,21 @@ describe('RecipeEditor - working on the steps', () => {
         w.unmount()
     })
 
+    it.each([['merge', '.fa-minimize'], ['split', '.fa-maximize']])('undoes what was changed in an ingredient after %s all', async (_, icon) => {
+        const {w, steps, button} = await onSteps()
+        Object.assign(steps()[0].ingredients[0], {note: 'fine', order: 0, food: {name: 'salt'}, unit: {name: 'g'}})
+        await button(icon).trigger('click')
+        const ingredient = steps()[0].ingredients[0]
+        Object.assign(ingredient, {amount: 9, note: 'coarse', order: 4})
+        ingredient.food.name = 'pepper'
+        ingredient.unit.name = 'kg'
+
+        offered()!.callback()
+
+        expect(steps()[0].ingredients[0]).toMatchObject({amount: 2, note: 'fine', order: 0, food: {name: 'salt'}, unit: {name: 'g'}})
+        w.unmount()
+    })
+
     it('still undoes split all after the steps were put in another order', async () => {
         const {w, steps, button} = await onSteps()
         await button('.fa-maximize').trigger('click')
