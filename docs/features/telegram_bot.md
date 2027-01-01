@@ -23,7 +23,7 @@ To get a shopping bot follow these steps
    - space: your space (usually Default)
    - user: to the user the bot is meant for (determines the shopping list used)
    - chat id: if you know where messages will be sent from enter the chat ID, otherwise it is set to the first chat the bot received a message from
-4. Visit your installation at `recipes.mydomin.tld/telegram/setup/<botid>` with botid being the ID of the bot you just created
+4. Open the system page of your installation (`recipes.mydomin.tld/system/`, superusers only) and press `Setup` beside the bot you just created
    You should see the following message:
     ```
     {
@@ -49,4 +49,4 @@ To get a shopping bot follow these steps
 You should now be able to send messages to the bot and have the entries appear in your latest shopping list.
 
 ### Resetting
-To reset a bot open `recipes.mydomin.tld/telegram/remove/<botid>`
+To reset a bot press `Remove` beside it on the system page (`recipes.mydomin.tld/system/`)
