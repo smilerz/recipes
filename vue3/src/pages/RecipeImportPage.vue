@@ -533,7 +533,7 @@ import {useLinkToken} from "@/composables/useLinkToken";
 import {useDjangoUrls} from "@/composables/useDjangoUrls";
 import bookmarkletJs from '@/assets/bookmarklet_v3?url'
 import StepIngredientSorterDialog from "@/components/dialogs/StepIngredientSorterDialog.vue";
-import {mergeAllSteps, splitAllSteps, splitStep} from "@/utils/step_utils.ts";
+import {changeStepsWithUndo, mergeAllSteps, splitAllSteps, splitStep} from "@/utils/step_utils.ts";
 
 /** the pause between two addresses of a list import */
 const LIST_IMPORT_PAUSE_MS = 500
@@ -883,14 +883,18 @@ function deleteStep(step: SourceImportStep) {
 }
 
 function handleMergeAllSteps(): void {
-    if (importResponse.value.recipe && importResponse.value.recipe.steps) {
-        importResponse.value.recipe.steps = mergeAllSteps(importResponse.value.recipe.steps)
+    const recipe = importResponse.value.recipe
+    if (recipe && recipe.steps) {
+        changeStepsWithUndo(() => importResponse.value.recipe, () => {
+            recipe.steps = mergeAllSteps(recipe.steps)
+        }, {done: t('StepsMerged'), undo: t('Undo'), gone: t('UndoNotPossible')})
     }
 }
 
 function handleSplitAllSteps(): void {
-    if (importResponse.value.recipe && importResponse.value.recipe.steps) {
-        splitAllSteps(importResponse.value.recipe.steps, '\n')
+    const recipe = importResponse.value.recipe
+    if (recipe && recipe.steps) {
+        changeStepsWithUndo(() => importResponse.value.recipe, () => splitAllSteps(recipe.steps, '\n'), {done: t('StepsSplit'), undo: t('Undo'), gone: t('UndoNotPossible')})
     }
 }
 

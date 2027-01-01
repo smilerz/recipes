@@ -182,6 +182,68 @@ describe('step_utils with a blank or missing instruction', () => {
     })
 })
 
+describe('splitting keeps what else a step has', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        settings.showStepIngredients = true
+    })
+
+    const kept = {id: 7, order: 0, file: {id: 2}, stepRecipe: 5, showAsHeader: true, showIngredientsTable: false, ingredients: []}
+
+    it.each([['mix', ['mix']], ['mix\n\n', ['mix']], ['mix\nbake', ['mix', 'bake']]])('on the first step of %j', (instruction, parts) => {
+        const steps: any[] = [{...kept, instruction}]
+
+        splitAllSteps(steps, '\n')
+
+        expect(steps.map(s => s.instruction)).toEqual(parts)
+        expect(steps[0]).toEqual({...kept, instruction: parts[0]})
+    })
+})
+
+// the server reads steps and ingredients by order, then by id: the order sent has to be the order shown
+describe('order after splitting and merging', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        settings.showStepIngredients = true
+    })
+
+    const orders = (items: any[]) => items.map(i => i.order)
+
+    it.each([[[0, 0, 0]], [[0, 1, 2]]])('numbers every step by its place after split all, from orders %j', (from) => {
+        const steps: any[] = ['a\nb', 'c', 'd'].map((instruction, i) => ({id: i + 1, instruction, order: from[i], ingredients: []}))
+
+        splitAllSteps(steps, '\n')
+
+        expect(steps.map(s => s.instruction)).toEqual(['a', 'b', 'c', 'd'])
+        expect(orders(steps)).toEqual([0, 1, 2, 3])
+    })
+
+    it('numbers every step by its place after one step is split', () => {
+        const steps: any[] = [{instruction: 'a\nb', order: 0}, {instruction: 'c', order: 1}]
+
+        splitStep(steps, steps[0], '\n')
+
+        expect(orders(steps)).toEqual([0, 1, 2])
+    })
+
+    const two = () => [
+        {instruction: 'a', order: 0, ingredients: [{id: 5, order: 0}, {id: 6, order: 1}]},
+        {instruction: 'b', order: 1, ingredients: [{id: 1, order: 0}, {order: 0}]},
+    ] as any[]
+
+    it('numbers the ingredients by their place after merge all', () => {
+        const [merged] = mergeAllSteps(two())
+
+        expect(merged.ingredients!.map((i: any) => [i.id, i.order])).toEqual([[5, 0], [6, 1], [1, 2], [undefined, 3]])
+    })
+
+    it('numbers the ingredients by their place after two steps are merged', () => {
+        const [first, second] = two()
+
+        expect(orders(mergeStep(first, second).ingredients)).toEqual([0, 1, 2, 3])
+    })
+})
+
 describe('splitStep for a step that is not among the steps', () => {
     it('leaves every step as it is', () => {
         const steps = [{instruction: 'a'}, {instruction: 'b'}]

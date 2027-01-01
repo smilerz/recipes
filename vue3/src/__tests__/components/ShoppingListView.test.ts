@@ -162,6 +162,88 @@ describe('ShoppingListView', () => {
         })
     })
 
+    describe('empty list, refresh and retry', () => {
+        const emptyState = (w: any) => w.find('[data-test="shopping-empty"]')
+
+        it('says the list is empty once it has loaded with nothing in it', async () => {
+            const w = mountView()
+            expect(emptyState(w).exists()).toBe(false)
+            await flushPromises()
+
+            expect(emptyState(w).exists()).toBe(true)
+            w.unmount()
+        })
+
+        const answerWith = (...results: any[]) => {
+            ;(apiMock as any).apiShoppingListEntryList = vi.fn().mockResolvedValue({count: results.length, next: null, results, timestamp: new Date()})
+        }
+        const entry = (over: Record<string, any>) => ({id: 1, amount: 1, checked: false, food: {id: 1, name: 'Milk'}, createdBy: {id: 1, displayName: 'a'}, shoppingLists: [], ...over})
+
+        it('does not call the list empty when its entries are only hidden', async () => {
+            answerWith(entry({delayUntil: new Date(Date.now() + 3600_000)}))
+            const w = mountView()
+            await flushPromises()
+
+            expect(emptyState(w).exists()).toBe(false)
+            w.unmount()
+        })
+
+        it('says the list is empty when everything on it is ticked off', async () => {
+            answerWith(entry({checked: true}))
+            const w = mountView()
+            await flushPromises()
+
+            expect(emptyState(w).exists()).toBe(true)
+            w.unmount()
+        })
+
+        it('does not call the list empty when reloading it failed', async () => {
+            const w = mountView()
+            await flushPromises()
+            ;(apiMock as any).apiShoppingListEntryList = vi.fn().mockRejectedValue(new Error('offline'))
+
+            useShoppingStore().refreshFromAPI()
+            await flushPromises()
+
+            expect(emptyState(w).exists()).toBe(false)
+            w.unmount()
+        })
+
+        it('reloads the list from its Refresh menu item', async () => {
+            const w = mountView()
+            await flushPromises()
+            const list = (apiMock as any).apiShoppingListEntryList
+            list.mockClear()
+
+            const menu = w.findComponent(PageHeaderActions).props('menu') as any[]
+            menu.find(i => i.key === 'refresh').action()
+            await flushPromises()
+
+            expect(list.mock.calls).toEqual([[{pageSize: 50, page: 1}]])
+            w.unmount()
+        })
+
+        it('offers Retry where the sync has failed, which sends the queue at once', async () => {
+            const send = vi.fn().mockResolvedValue({timestamp: new Date()})
+            ;(apiMock as any).apiShoppingListEntryBulkCreate = send
+            const w = mountView()
+            await flushPromises()
+            useShoppingStore().itemCheckSyncQueue = [{ids: [1], checked: true, status: 'waiting_failed_before'}] as any
+            await flushPromises()
+
+            vi.useFakeTimers()
+            try {
+                await w.find('[data-test="shopping-sync-retry"]').trigger('click')
+                await vi.advanceTimersByTimeAsync(0)
+
+                expect(send).toHaveBeenCalledTimes(1)
+            } finally {
+                vi.useRealTimers()
+                w.unmount()
+            }
+        })
+    })
+
     it('stops its auto sync loop when it is unmounted, so no timer outlives it', async () => {
         const pending: Array<() => void> = []
         const realSetTimeout = window.setTimeout.bind(window)

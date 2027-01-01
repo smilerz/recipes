@@ -189,6 +189,7 @@
                             {{ $t('ShoppingBackgroundSyncWarning') }}
                             <template #append>
                                 {{ useShoppingStore().itemCheckSyncQueue.length }}
+                                <v-btn variant="text" class="ms-2" data-test="shopping-sync-retry" @click="useShoppingStore().retrySync()">{{ $t('Retry') }}</v-btn>
                             </template>
                         </v-alert>
 
@@ -228,6 +229,9 @@
 
                             </template>
                         </v-list>
+
+                        <!-- the meal plan's list is left out: its entries are not grouped by this store -->
+                        <state-block v-if="trulyEmpty" state="empty" icon="$shopping" :message="$t('ShoppingListEmpty')" data-test="shopping-empty"></state-block>
 
                         <!-- TODO remove once append to body for model select is working properly -->
                         <v-spacer style="margin-top: 120px;"></v-spacer>
@@ -385,6 +389,7 @@ import {Recipe, ResponseError, ShoppingList, ShoppingListEntry, ShoppingListReci
 import {api} from "@/api/client";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import TabStrip from "@/components/common/TabStrip.vue"
+import StateBlock from "@/components/common/StateBlock.vue"
 import ShoppingLineItem from "@/components/display/ShoppingLineItem.vue";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -458,6 +463,16 @@ const shoppingListItems = computed(() => {
     } else {
         return useShoppingStore().entriesByGroup
     }
+})
+
+/**
+ * nothing is shown and nothing is left to buy: not merely hidden by a filter or a delay, and the load got everything.
+ * Never for a meal plan's list, whose entries are not grouped by the store.
+ */
+const trulyEmpty = computed(() => {
+    const store = useShoppingStore()
+    return props.mealPlanId == undefined && store.initialized && !store.loadFailed && shoppingListItems.value.length === 0
+        && Array.from(store.entries.values()).every(e => e.checked)
 })
 
 // search and filters, same controls as the other list pages; applied on the client to the loaded list
@@ -654,6 +669,7 @@ const headerMenu = computed<PageMenuItem[]>(() => [
     {key: 'stockup', label: 'StockUp', icon: 'fa-solid fa-boxes-stacked fa-fw', action: () => stockUpDialog.value?.open()},
     {key: 'mealplan', label: 'MealPlanShoppingTitle', icon: 'fa-solid fa-calendar-plus fa-fw', action: () => { mealPlanShoppingOpen.value = true }},
     {key: 'select', label: 'Select', icon: 'fa-regular fa-square-check fa-fw', action: toggleSelectMode},
+    {key: 'refresh', label: 'Refresh', icon: 'fa-solid fa-arrows-rotate fa-fw', action: () => useShoppingStore().refreshFromAPI()},
     {divider: true},
     {key: 'supermarkets', label: 'Supermarket', icon: 'fa-solid fa-store fa-fw', to: {name: 'ModelListPage', params: {model: 'Supermarket'}}},
     {key: 'export', label: 'Export', icon: 'fa-solid fa-download fa-fw', action: () => { exportDialog.value = true }},

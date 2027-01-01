@@ -472,6 +472,8 @@ describe('RecipeEditor - working on the steps', () => {
 
     it('deletes the step that asks to be deleted', async () => {
         const {w, steps} = await onSteps()
+        // the step has content, so it is asked about first
+        confirmOpen.mockReset().mockResolvedValue(true)
 
         w.findAllComponents(StepStub)[1].vm.$emit('delete')
         await flushPromises()
@@ -488,6 +490,135 @@ describe('RecipeEditor - working on the steps', () => {
         expect(steps()).toHaveLength(1)
         expect(steps()[0].instruction).toBe('chop\nfry\nboil\nserve')
         expect(steps()[0].ingredients.map((i: any) => i.id)).toEqual([11, 12])
+        w.unmount()
+    })
+
+    // the action of the newest message, as the snackbar shows it
+    const offered = () => useMessageStore().snackbarQueue.at(-1)?.action
+
+    it.each([['merge', '.fa-minimize'], ['split', '.fa-maximize']])('offers to undo %s all, which puts the steps back as they were', async (_, icon) => {
+        const {w, steps, button} = await onSteps()
+        const before = JSON.parse(JSON.stringify(steps()))
+
+        await button(icon).trigger('click')
+        expect(offered()?.label).toBe('Undo')
+        offered()!.callback()
+
+        expect(JSON.parse(JSON.stringify(steps()))).toEqual(before)
+        w.unmount()
+    })
+
+    it('leaves the steps of a recipe loaded meanwhile alone when undo is picked late', async () => {
+        const {w, steps, button} = await onSteps()
+        await button('.fa-minimize').trigger('click')
+        ;(w.vm as any).editingObj = recipe()
+
+        offered()!.callback()
+
+        expect(steps()).toHaveLength(3)
+        w.unmount()
+    })
+
+    it('brings back an ingredient taken out of the first step after split all', async () => {
+        const {w, steps, button} = await onSteps()
+        await button('.fa-maximize').trigger('click')
+        steps()[0].ingredients.splice(0, 1)
+
+        offered()!.callback()
+
+        expect(steps()[0].ingredients.map((i: any) => i.id)).toEqual([11])
+        w.unmount()
+    })
+
+    it.each([['merge', '.fa-minimize'], ['split', '.fa-maximize']])('undoes what was changed in an ingredient after %s all', async (_, icon) => {
+        const {w, steps, button} = await onSteps()
+        Object.assign(steps()[0].ingredients[0], {note: 'fine', order: 0, food: {name: 'salt'}, unit: {name: 'g'}})
+        await button(icon).trigger('click')
+        const ingredient = steps()[0].ingredients[0]
+        Object.assign(ingredient, {amount: 9, note: 'coarse', order: 4})
+        ingredient.food.name = 'pepper'
+        ingredient.unit.name = 'kg'
+
+        offered()!.callback()
+
+        expect(steps()[0].ingredients[0]).toMatchObject({amount: 2, note: 'fine', order: 0, food: {name: 'salt'}, unit: {name: 'g'}})
+        w.unmount()
+    })
+
+    it('still undoes split all after the steps were put in another order', async () => {
+        const {w, steps, button} = await onSteps()
+        await button('.fa-maximize').trigger('click')
+        ;(w.vm as any).editingObj.steps = [...steps()].reverse()
+
+        offered()!.callback()
+
+        expect(steps().map(s => s.instruction)).toEqual(['chop\nfry', 'boil', 'serve'])
+        w.unmount()
+    })
+
+    it('says that nothing was undone when the recipe was loaded again meanwhile', async () => {
+        const {w, button} = await onSteps()
+        await button('.fa-minimize').trigger('click')
+        const undo = offered()!
+        ;(w.vm as any).editingObj = recipe()
+
+        undo.callback()
+
+        expect(useMessageStore().snackbarQueue.at(-1)?.msg.text).toBe('UndoNotPossible')
+        w.unmount()
+    })
+
+    it('deletes nothing when the recipe was loaded again while the question was open', async () => {
+        const {w, steps} = await onSteps()
+        let answer: (confirmed: boolean) => void = () => {}
+        confirmOpen.mockReset().mockReturnValue(new Promise<boolean>(resolve => answer = resolve))
+        w.findAllComponents(StepStub)[1].vm.$emit('delete')
+        ;(w.vm as any).editingObj = recipe()
+
+        answer(true)
+        await flushPromises()
+
+        expect(steps().map(s => s.id)).toEqual([1, 2, 3])
+        w.unmount()
+    })
+
+    it('offers no undo when split all changes nothing', async () => {
+        const {w, steps, button} = await onSteps()
+        steps()[0].instruction = 'chop'
+
+        await button('.fa-maximize').trigger('click')
+
+        expect(offered()).toBeUndefined()
+        w.unmount()
+    })
+
+    it.each([
+        ['a name', {name: 'a', instruction: '', ingredients: []}],
+        ['an instruction', {instruction: 'boil', ingredients: []}],
+        ['ingredients', {instruction: '', ingredients: [{food: {name: 'salt'}, amount: 0}]}],
+    ])('asks before deleting a step with %s, and keeps it when the answer is no', async (_, content) => {
+        const {w, steps} = await onSteps()
+        Object.assign(steps()[1], {name: '', ...content})
+        confirmOpen.mockReset().mockResolvedValue(false)
+
+        w.findAllComponents(StepStub)[1].vm.$emit('delete')
+        await flushPromises()
+
+        expect(confirmOpen).toHaveBeenCalledTimes(1)
+        expect(steps()).toHaveLength(3)
+        w.unmount()
+    })
+
+    it('deletes an empty step without asking, with the blank ingredient row of a new recipe', async () => {
+        const {w, steps} = await onSteps()
+        Object.assign(steps()[1], {name: '', instruction: ' ', ingredients: [{food: null, unit: {name: 'cup'}, amount: 0}]})
+        confirmOpen.mockReset()
+
+        w.findAllComponents(StepStub)[1].vm.$emit('delete')
+        await flushPromises()
+
+        expect(confirmOpen).not.toHaveBeenCalled()
+        expect(steps().map(s => s.id)).toEqual([1, 3])
         w.unmount()
     })
 
