@@ -12,7 +12,10 @@
         ></date-input>
         <model-select model="ShoppingList" mode="tags" :label="$t('Shopping_list')" :hint="$t('LeaveEmptyForDefaultList')" v-model="lists"></model-select>
 
-        <v-alert v-if="!loading && entries.length === 0" type="info" variant="tonal" density="compact" class="mt-3" data-test="no-entries">
+        <!-- a list that could not be read says so: it is not known that nothing is planned -->
+        <request-state v-if="planRead.state === 'error' && range?.length" :request="planRead" inline></request-state>
+
+        <v-alert v-else-if="!loading && entries.length === 0" type="info" variant="tonal" density="compact" class="mt-3" data-test="no-entries">
             {{ $t('MealPlanShoppingNothing') }}
         </v-alert>
 
@@ -93,7 +96,9 @@ import ModelSelect from '@/components/inputs/ModelSelect.vue'
 import RecipeShoppingPreview from '@/components/display/RecipeShoppingPreview.vue'
 import FoodStatusCues from '@/components/display/FoodStatusCues.vue'
 import PrepToggleButton from '@/components/display/PrepToggleButton.vue'
-import {ErrorMessageType, PreparedMessage, useMessageStore} from '@/stores/MessageStore'
+import {PreparedMessage, useMessageStore} from '@/stores/MessageStore'
+import RequestState from '@/components/common/RequestState.vue'
+import {useApiRequest} from '@/composables/useApiRequest'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {fetchAllPages} from '@/utils/paging_utils'
 import {amountWithUnit} from '@/utils/pantry_utils'
@@ -106,8 +111,11 @@ const dialog = defineModel<boolean>({default: false})
 const range = ref<Date[]>([])
 const lists = ref<ShoppingList[]>([])
 const entries = ref<MealPlan[]>([])
-const loading = ref(false)
 const adding = ref(false)
+
+const planRead = useApiRequest((_signal, params: {fromDate: string, toDate: string}) =>
+    fetchAllPages((page, pageSize) => api().apiMealPlanList({...params, page, pageSize})), {keep: 'clear'})
+const loading = computed(() => planRead.state === 'loading')
 
 /** whether an entry goes on the list: an entry that already has shopping starts out left off, and one just added cannot be added again */
 const included = reactive<Record<number, boolean>>({})
@@ -153,30 +161,25 @@ watch(dialog, opened => {
     range.value = week(DateTime.now().minus({days: 1}).startOf('day').toJSDate())
 }, {immediate: true})
 
-let request = 0
-watch(range, async days => {
+// a read that failed leaves no entries: those of the dates before must not be added
+watch(() => planRead.data, rows => {
+    entries.value = (rows ?? []).filter(r => r.recipe != null)
+    if (!rows) return
+    Object.keys(included).forEach(k => delete included[Number(k)])
+    entries.value.forEach(e => { included[e.id!] = !e.shopping })
+}, {flush: 'sync'})
+
+watch(range, days => {
     if (!dialog.value) return
-    const mine = ++request
     if (!days?.length) {
+        planRead.abort()
         entries.value = []
-        loading.value = false
         return
     }
     const times = days.map(d => d.getTime())
     const fromDate = DateTime.fromMillis(Math.min(...times)).toISODate()!
     const toDate = DateTime.fromMillis(Math.max(...times)).toISODate()!
-    loading.value = true
-    try {
-        const rows = await fetchAllPages((page, pageSize) => api().apiMealPlanList({fromDate, toDate, page, pageSize}))
-        if (mine !== request) return
-        entries.value = rows.filter(r => r.recipe != null)
-        Object.keys(included).forEach(k => delete included[Number(k)])
-        entries.value.forEach(e => { included[e.id!] = !e.shopping })
-    } catch (err) {
-        if (mine === request) useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
-    } finally {
-        if (mine === request) loading.value = false
-    }
+    planRead.run({fromDate, toDate})
 }, {immediate: true})
 
 function meta(e: MealPlan): string {

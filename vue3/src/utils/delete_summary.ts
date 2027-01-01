@@ -1,11 +1,16 @@
 import {DeleteSummary} from "@/openapi";
 import {api} from "@/api/client";
 
-/** what deleting each of these items would touch; none when the server cannot be asked */
-export async function deleteSummaries(model: string, ids: number[]): Promise<DeleteSummary[]> {
+/** what deleting each of these items would touch */
+export async function fetchDeleteSummaries(model: string, ids: number[]): Promise<DeleteSummary[]> {
+    const client = api() as unknown as Record<string, (params: {ids: number[]}) => Promise<DeleteSummary[]>>
+    return await client[`api${model}DeleteSummaryList`]({ids})
+}
+
+/** the same, with none when the server cannot be asked */
+async function deleteSummaries(model: string, ids: number[]): Promise<DeleteSummary[]> {
     try {
-        const client = api() as unknown as Record<string, (params: {ids: number[]}) => Promise<DeleteSummary[]>>
-        return await client[`api${model}DeleteSummaryList`]({ids})
+        return await fetchDeleteSummaries(model, ids)
     } catch {
         return []
     }

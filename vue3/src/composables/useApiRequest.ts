@@ -31,8 +31,8 @@ export interface ApiRequest<P, T> {
 
 export function useApiRequest<T, P = void>(fetcher: (signal: AbortSignal, params: P) => Promise<T>, options: ApiRequestOptions = {}): ApiRequest<P, T> {
     const {onError = ErrorMessageType.FETCH_ERROR, keep = 'previous', report404 = false} = options
-    // taken now: a store cannot always be made once the answer is there
-    const messages = useMessageStore()
+    // taken now: a store cannot always be made once the answer is there. A request that reports nothing needs none
+    const messages = onError === false ? undefined : useMessageStore()
     const startRequest = useLatestRequest()
     let controller: AbortController | undefined
     let last: {params: P} | undefined
@@ -85,7 +85,7 @@ export function useApiRequest<T, P = void>(fetcher: (signal: AbortSignal, params
             failure = {error: err}
             request.error = err
             request.state = 'error'
-            if (onError !== false && (status !== 404 || report404)) messages.addError(onError, err)
+            if (onError !== false && (status !== 404 || report404)) messages?.addError(onError, err)
         }
     }
 

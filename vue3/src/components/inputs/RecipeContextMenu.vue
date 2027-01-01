@@ -106,6 +106,7 @@ import {deletesOnlyItself} from "@/utils/delete_summary";
 import {computed, nextTick, PropType, ref, watch} from 'vue'
 import {Recipe, RecipeFlat, RecipeOverview, RecipeSimple} from "@/openapi";
 import {api} from "@/api/client";
+import {useApiRequest} from "@/composables/useApiRequest";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import RecipeShareDialog from "@/components/dialogs/RecipeShareDialog.vue";
 import AddToShoppingDialog from "@/components/dialogs/AddToShoppingDialog.vue";
@@ -175,14 +176,16 @@ function openUseUp() {
 }
 
 function openPhotoEditor() {
-    api().apiRecipeRetrieve({id: props.recipe.id!}).then(r => {
-        photoEditorImages.value = r.images ?? []
-        photoEditorDialog.value = true
-    }).catch(() => {
-        photoEditorImages.value = []
-        photoEditorDialog.value = true
-    })
+    return photoRead.run(props.recipe.id!)
 }
+
+// nothing here draws a failure, so a recipe that is gone is reported too. Without its photos the editor stays shut
+const photoRead = useApiRequest((_signal, id: number) => api().apiRecipeRetrieve({id}), {keep: 'clear', report404: true})
+watch(() => photoRead.data, read => {
+    if (!read) return
+    photoEditorImages.value = read.images ?? []
+    photoEditorDialog.value = true
+}, {flush: 'sync'})
 
 // Refresh recipe image when photo editor closes. Look the recipe up by
 // id rather than name — name is not unique and apiRecipeList could easily

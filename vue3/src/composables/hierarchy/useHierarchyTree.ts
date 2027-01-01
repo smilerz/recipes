@@ -1,6 +1,7 @@
 import {computed, type ComputedRef, type Ref, ref, shallowReactive, shallowRef, watch} from "vue"
 import type {EditorSupportedTypes, GenericModel} from "@/types/Models"
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore"
+import {useApiRequest} from "@/composables/useApiRequest"
 import type {FlatTreeNode, BreadcrumbItem, HierarchyCacheEntry} from "./types"
 
 const PAGE_SIZE = 25
@@ -285,26 +286,29 @@ export function useHierarchyTree(options: UseHierarchyTreeOptions) {
 
     let searchTimeout: ReturnType<typeof setTimeout> | null = null
 
+    // a failed search leaves no results: those of the query before are no matches for this one. Nothing draws the failure, so a 404 is reported too
+    const searchRead = useApiRequest(async (_signal, query: string) => await getModel().list({query, page: 1, pageSize: 20}),
+        {keep: 'clear', report404: true})
+    watch(() => searchRead.data, response => {
+        searchResults.value = response?.results ?? []
+    }, {flush: 'sync'})
+    watch(() => searchRead.state, state => {
+        if (state !== 'loading') searching.value = false
+    }, {flush: 'sync'})
+
     async function doSearch(query: string): Promise<void> {
         if (searchTimeout) clearTimeout(searchTimeout)
+        // the answer of the query before no longer counts
+        searchRead.abort()
 
         if (!query || query.length < 2) {
             searchResults.value = []
+            searching.value = false
             return
         }
 
         searching.value = true
-        searchTimeout = setTimeout(async () => {
-            try {
-                const gm = getModel()
-                const response = await gm.list({query, page: 1, pageSize: 20})
-                searchResults.value = response.results ?? []
-            } catch (err) {
-                messageStore.addError(ErrorMessageType.FETCH_ERROR, err)
-            } finally {
-                searching.value = false
-            }
-        }, 300)
+        searchTimeout = setTimeout(() => searchRead.run(query), 300)
     }
 
     // --- Hierarchy Operations ---
