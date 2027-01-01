@@ -2758,7 +2758,7 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
                                    servings=servings)
 
         with transaction.atomic():  # the list recipe and its entries are one change: a failure part way leaves nothing behind
-            if servings is not None and servings <= 0:
+            if list_recipe and servings is not None and servings <= 0:
                 result = SLR.delete()
             elif list_recipe:
                 result = SLR.edit(servings=servings, ingredients=ingredients)

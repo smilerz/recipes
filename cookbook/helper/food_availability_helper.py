@@ -86,7 +86,7 @@ def _tree_substitute_filter(household, *, tree_field, tree_q):
     # exclude() over a multi-valued relation matches the amount and the household on different lots, so the lots are asked for in a subquery
     unavailable = Food.objects.all()
     if household is not None:
-        direct_stock = Exists(_household_lots(household))
+        direct_stock = has_stock(household)
         substitute_stock = Exists(Food.substitute.through.objects.filter(
             from_food_id=OuterRef('pk'),
             to_food__inventoryentry__amount__gt=0,
