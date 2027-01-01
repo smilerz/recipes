@@ -475,6 +475,7 @@ describe('useInventoryActions remaining branches', () => {
         apiMock.apiInventoryEntryList.mockResolvedValue({results: [
             {id: 1, amount: 2, unit: {name: 'kg'}, inventoryLocation: {name: 'Cellar'}, createdAt},
             {id: 2, amount: 0},
+            {id: 3},
         ]})
         const dialog = confirm(false)
 
@@ -483,7 +484,8 @@ describe('useInventoryActions remaining branches', () => {
         expect(apiMock.apiInventoryEntryList).toHaveBeenCalledWith({foodId: 42, pageSize: 100})
         expect(dialog.setEntries.mock.calls).toEqual([[[
             {id: 1, text: '2 kg', subtext: `Cellar · ${createdAt.toLocaleString()}`, icon: '$pantry'},
-            {id: 2, text: 'Pantry', subtext: undefined, icon: '$pantry'},
+            {id: 2, text: '0', subtext: undefined, icon: '$pantry'},
+            {id: 3, text: 'Pantry', subtext: undefined, icon: '$pantry'},
         ]]])
     })
 

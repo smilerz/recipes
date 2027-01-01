@@ -136,6 +136,7 @@ describe('removeFromShopping', () => {
             {id: 1, amount: 2, unit: {name: 'kg'}, listRecipeData: {recipeData: {name: 'Bread'}}, createdBy: {displayName: 'Ann', username: 'ann1'}, createdAt},
             {id: 2, checked: true, amount: 5},
             {id: 3, amount: 0, createdBy: {username: 'bob'}},
+            {id: 4},
         ]})
         const confirm = dialog(false)
 
@@ -145,7 +146,8 @@ describe('removeFromShopping', () => {
         expect(apiMock.apiShoppingListEntryList).toHaveBeenCalledWith({food: 42, pageSize: 100})
         expect(confirm.setEntries.mock.calls).toEqual([[[
             {id: 1, text: '2 kg', subtext: ['Bread', 'Ann', createdAt.toLocaleString()].join(' · '), icon: 'fa-solid fa-cart-shopping'},
-            {id: 3, text: 'Shopping', subtext: 'bob', icon: 'fa-solid fa-cart-shopping'},
+            {id: 3, text: '0', subtext: 'bob', icon: 'fa-solid fa-cart-shopping'},
+            {id: 4, text: 'Shopping', subtext: undefined,icon: 'fa-solid fa-cart-shopping'},
         ]]])
     })
 

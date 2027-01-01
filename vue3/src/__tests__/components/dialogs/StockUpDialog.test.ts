@@ -563,3 +563,76 @@ describe('StockUpDialog choosing and saving rows', () => {
         wrapper.unmount()
     })
 })
+
+describe('StockUpDialog setting the location of the selected rows', () => {
+    const PANTRY = {id: 3, name: 'Pantry', isFreezer: false}
+    const FREEZER = {id: 9, name: 'Chest freezer', isFreezer: true}
+    const control = () => document.querySelector('[data-test="set-location-selected"]') as HTMLButtonElement
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiInventoryLocationList.mockResolvedValue({results: [FREEZER, PANTRY]})
+        apiMock.apiShoppingListEntryList.mockResolvedValue({count: 3, results: [
+            {food: {id: 1, name: 'Basil', shelfLifeDays: 7}, amount: 1, unit: null, checked: true},
+            {food: {id: 2, name: 'Milk', shelfLifeDays: 7}, amount: 2, unit: L, checked: true},
+            {food: {id: 3, name: 'Peas', shelfLifeDays: 7}, amount: 1, unit: null, checked: true},
+        ]})
+        confirmMock.mockReset()
+        document.body.innerHTML = ''
+    })
+
+    async function openDialog() {
+        const wrapper = mountDialog()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+        return wrapper
+    }
+
+    async function setSelectedTo(name: string) {
+        control().click()
+        await flushPromises()
+        ;[...document.querySelectorAll('.v-overlay__content .v-list-item')].find(i => i.textContent!.trim() === name)!.dispatchEvent(new MouseEvent('click', {bubbles: true}))
+        await flushPromises()
+    }
+
+    const rows = (wrapper: any) => wrapper.vm.rows as any[]
+
+    it('SU-25: changes the location of the selected rows and of no other row', async () => {
+        const wrapper = await openDialog()
+        await wrapper.findAllComponents({name: 'VCheckbox'})[1]!.find('input').setValue(false)
+        const seeded = rows(wrapper)[0].expires
+
+        await setSelectedTo('Chest freezer')
+
+        expect(rows(wrapper).map(r => r.location.id)).toEqual([9, 3, 9])
+        // a freezer mutes the shelf life suggestion, as choosing it on the row does
+        expect(rows(wrapper).map(r => r.expires)).toEqual([null, seeded, null])
+        expect((wrapper.vm as any).dirty).toBe(true)
+        wrapper.unmount()
+    })
+
+    it('SU-26: can be used again, and the rows start at the lowest-id location as before', async () => {
+        const wrapper = await openDialog()
+        expect(rows(wrapper).map(r => r.location.id)).toEqual([3, 3, 3])
+        const seeded = rows(wrapper)[0].expires
+
+        await setSelectedTo('Chest freezer')
+        await setSelectedTo('Pantry')
+
+        expect(rows(wrapper).map(r => r.location.id)).toEqual([3, 3, 3])
+        expect(rows(wrapper).map(r => r.expires)).toEqual([seeded, seeded, seeded])
+        wrapper.unmount()
+    })
+
+    it('SU-27: is disabled when no row is selected', async () => {
+        const wrapper = await openDialog()
+        expect(control().disabled).toBe(false)
+
+        rows(wrapper).forEach(r => r.checked = false)
+        await flushPromises()
+
+        expect(control().disabled).toBe(true)
+        wrapper.unmount()
+    })
+})
