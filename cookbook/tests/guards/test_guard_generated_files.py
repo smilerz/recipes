@@ -1,8 +1,8 @@
 """Files a test run writes are not kept in git.
 
 pytest-html and the JUnit writer leave `pytest.xml`, `tests.html` and their `assets/style.css` under a `docs/reports` or `docs/tests`
-folder. They were committed once by mistake (nine of them, from old runs), went stale at once and made every diff of them noise.
-A tracked file like that fails here until it is removed from git (`git rm`); the folders stay in .gitignore.
+folder. They were committed once by mistake (ten of them, from old runs), went stale at once and made every diff of them noise.
+A tracked file like that fails here until it is removed from git (`git rm`); the `docs/reports` folders stay in .gitignore.
 """
 import pathlib
 import re
