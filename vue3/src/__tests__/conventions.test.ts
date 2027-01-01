@@ -137,11 +137,34 @@ const STRICT: Rule[] = [
         advice: 'a list pages with PaginationBar (first, previous, the range, next, last), not numbered pages',
         count: text => count(section(text, 'template'), /<v-pagination/g),
     },
+    {
+        name: 'a theme token used as a colour without rgb()',
+        advice: 'a theme token is an "r,g,b" triple, so var(--v-theme-<token>) on its own is not a colour and does nothing: write rgb(var(--v-theme-<token>))',
+        count: text => count(markup(text), /(?<!rgba?\(\s*)var\(\s*--v-theme-/g),
+    },
+    {
+        name: 'an icon alias as the class of an <i>',
+        advice: 'a $alias resolves only inside v-icon (or an icon prop), so <i class="$edit"> draws nothing: write <v-icon icon="$edit"></v-icon>',
+        count: text => count(section(text, 'template'), /<i\b[^>]*?(?<![\w:-])class="[^"]*\$\w/g),
+    },
+    {
+        name: 'an unscoped style block',
+        advice: 'a <style> without scoped applies to the whole app: write <style scoped> (with :deep() to reach into a child)',
+        count: text => count(text, /^<style(?![^>]*\bscoped\b)[^>]*>/gm),
+    },
 ]
 const VENDORED_MARKDOWN = 'a vendored copy of the GitHub markdown stylesheet (its own colours and sizes), not first-party styling'
 const DARK_OVERRIDES = 'the dark-theme overrides of third-party widgets, which the design rules put in Tandoor.vue'
 const CALENDAR_THEME = 'the theme stylesheet of the calendar widget'
 const EXCEPTIONS: Record<string, Record<string, string>> = {
+    // the five blocks that were unscoped when the rule was written (2026-12-31): take one out when it is scoped, add none
+    'an unscoped style block': {
+        'apps/tandoor/Tandoor.vue': 'app-wide rules in the app shell: root variables, html, and the dark overrides of third-party widgets',
+        'components/display/Instructions.vue': 'LEAK (audit c1364): p, ol, ul, li and blockquote are styled app-wide; to be scoped with :deep()',
+        'components/display/RecipeCard.vue': 'its one rule starts at a class the search page puts on the wrapper around the card',
+        'components/display/ShoppingLineItem.vue': 'NOT CHECKED: unscoped when the rule was written, class names of its own',
+        'components/inputs/LanguageSelect.vue': 'NOT CHECKED: reaches into Vuetify field parts under .language-select; :deep() would do',
+    },
     'an icon-only button without a name': {
         'components/buttons/AiActionButton.vue': 'a wrapper that passes its props to the button: its callers give the text (none uses the icon prop), so there is no icon-only AI button',
     },
@@ -255,6 +278,18 @@ const FIXTURES: Record<string, Fixture> = {
         good: tpl('<v-btn><v-progress-circular></v-progress-circular></v-btn>'),
     },
     'a raw v-pagination': {bad: tpl('<v-pagination :length="3"></v-pagination>'), found: 1, good: tpl('<pagination-bar></pagination-bar>')},
+    'a theme token used as a colour without rgb()': {
+        bad: tpl('<div style="color: var(--v-theme-warning)"></div>') + style('a { border-color: var( --v-theme-primary); }'), found: 2,
+        good: tpl('<div style="color: rgb(var(--v-theme-warning))"></div>') + style('a { color: rgba(var(--v-theme-primary), .5); b: var(--v-shadow-color); }'),
+    },
+    'an icon alias as the class of an <i>': {
+        bad: tpl('<i class="$create"></i><i @click="go" class="me-1 $edit"></i>'), found: 2,
+        good: tpl('<v-icon icon="$create"></v-icon><i class="fa-solid fa-minus"></i><i :class="`fa ${icon}`"></i>'),
+    },
+    'an unscoped style block': {
+        bad: '<style>\na {}\n</style>\n<style lang="scss">\n</style>', found: 2,
+        good: style('a {}') + '\n<style lang="scss" scoped>\n</style>',
+    },
 }
 
 describe('each convention rule', () => {
