@@ -734,7 +734,7 @@ function loadItems(options: VDataTableUpdateOptions, afterTask = false) {
     listRead.run(listParams)
 }
 
-const statsRead = useApiRequest(() => genericModel.value.stats(), {keep: 'clear'})
+const statsRead = useApiRequest(() => genericModel.value.stats(), {keep: 'clear', report404: true})
 const statsLoading = computed(() => statsRead.state === 'loading')
 watch(() => statsRead.data, answer => {
     if (answer) stats.value = toRaw(answer) as Record<string, number>

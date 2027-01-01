@@ -12,6 +12,8 @@ export interface ApiRequestOptions {
     onError?: ErrorMessageType | `${ErrorMessageType}` | false
     /** what a failure does with the answer of before: a list keeps it, a single record (a recipe, an editor) does not */
     keep?: 'previous' | 'clear'
+    /** also report a 404, where nothing on the screen shows the failure in place */
+    report404?: boolean
 }
 
 export interface ApiRequest<P, T> {
@@ -28,7 +30,7 @@ export interface ApiRequest<P, T> {
 }
 
 export function useApiRequest<T, P = void>(fetcher: (signal: AbortSignal, params: P) => Promise<T>, options: ApiRequestOptions = {}): ApiRequest<P, T> {
-    const {onError = ErrorMessageType.FETCH_ERROR, keep = 'previous'} = options
+    const {onError = ErrorMessageType.FETCH_ERROR, keep = 'previous', report404 = false} = options
     // taken now: a store cannot always be made once the answer is there
     const messages = useMessageStore()
     const startRequest = useLatestRequest()
@@ -83,7 +85,7 @@ export function useApiRequest<T, P = void>(fetcher: (signal: AbortSignal, params
             failure = {error: err}
             request.error = err
             request.state = 'error'
-            if (onError !== false && status !== 404) messages.addError(onError, err)
+            if (onError !== false && (status !== 404 || report404)) messages.addError(onError, err)
         }
     }
 

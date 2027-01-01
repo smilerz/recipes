@@ -103,7 +103,7 @@ function onFilterUpdate(value: {query: string, filters: Partial<ApiInventoryEntr
 }
 
 // The Food chosen in the drawer is also what "Add" quick-adds, so keep the full Food (shelf lives and all).
-const foodRead = useApiRequest(async (_signal, id: number) => ({food: await api().apiFoodRetrieve({id})}), {keep: 'clear'})
+const foodRead = useApiRequest(async (_signal, id: number) => ({food: await api().apiFoodRetrieve({id})}), {keep: 'clear', report404: true})
 // a read that failed leaves no food: Add must never book the one chosen before
 watch(() => foodRead.data, answer => {
     food.value = answer?.food

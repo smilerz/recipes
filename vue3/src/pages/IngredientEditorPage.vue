@@ -105,7 +105,7 @@
                 :row-props="rowProps"
                 :page="tablePage"
                 :loading="ingredientsLoading"
-                :hide-no-data="ingredientRead.state === 'error'"
+                :hide-no-data="ingredientRead.state === 'error' && !!(selectedFood || selectedUnit)"
                 disable-sort
             >
                 <template v-slot:header.action="{ column }">

@@ -191,7 +191,7 @@ const sourceSelectedToShow = ref<'recipe' | 'food'>("food")
 const dialog = ref(false)
 const dialogProperty = ref<undefined | PropertyWrapper>(undefined)
 
-const refresh = useApiRequest(async () => ({recipe: await api().apiRecipeRetrieve({id: recipe.value.id!})}), {keep: 'clear'})
+const refresh = useApiRequest(async () => ({recipe: await api().apiRecipeRetrieve({id: recipe.value.id!})}), {keep: 'clear', report404: true})
 const loading = computed(() => refresh.state === 'loading')
 
 watch(() => refresh.data, answer => {

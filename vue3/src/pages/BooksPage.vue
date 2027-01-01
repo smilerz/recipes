@@ -4,7 +4,7 @@
         <template #actions>
             <v-btn icon color="success" size="small" :aria-label="$t('Create')">
                 <v-icon icon="$create"></v-icon>
-                <model-edit-dialog model="RecipeBook" @create="(arg: RecipeBook) => {books.push(arg); bookCount++}"></model-edit-dialog>
+                <model-edit-dialog model="RecipeBook" @create="addBook"></model-edit-dialog>
             </v-btn>
         </template>
         <template #search>
@@ -70,6 +70,13 @@ function canEdit(book: RecipeBook) {
 }
 
 const books = ref([] as RecipeBook[])
+
+function addBook(book: RecipeBook) {
+    books.value.push(book)
+    bookCount.value++
+    // a list that never loaded shows its error over the books: read it, the new one with it
+    if (bookList.state === 'error') bookList.retry()
+}
 const PAGE_SIZE = 50
 const page = ref(1)
 const bookCount = ref(0)
