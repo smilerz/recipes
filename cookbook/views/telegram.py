@@ -4,6 +4,7 @@ import traceback
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
 from cookbook.helper.ingredient_parser import IngredientParser
 from cookbook.helper.HelperFunctions import safe_request
@@ -19,6 +20,7 @@ def _own_bot(request, pk):
     return bot
 
 
+@require_POST
 @group_required('user')
 def setup_bot(request, pk):
     bot = _own_bot(request, pk)
@@ -32,6 +34,7 @@ def setup_bot(request, pk):
                         'info_response': json.loads(info_response.content.decode())}, json_dumps_params={'indent': 4})
 
 
+@require_POST
 @group_required('user')
 def remove_bot(request, pk):
     bot = _own_bot(request, pk)

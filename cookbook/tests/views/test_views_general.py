@@ -131,7 +131,7 @@ def test_telegram_bot_of_another_space_is_not_set_up_or_removed(name, u1_s1, a1_
     bot = _telegram_bot(space_1, u1_s1)
 
     with _telegram_answer() as safe_request:
-        r = a1_s2.get(reverse(name, args=[bot.pk]))
+        r = a1_s2.post(reverse(name, args=[bot.pk]))
 
     assert r.status_code == 404
     safe_request.assert_not_called()

@@ -17,6 +17,7 @@ from django.http import HttpResponseRedirect, JsonResponse, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.templatetags.static import static
 from django.urls import reverse, reverse_lazy
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django_scopes import scopes_disabled
@@ -25,7 +26,7 @@ from drf_spectacular.views import SpectacularRedocView, SpectacularSwaggerView
 from cookbook.forms import UserCreateForm
 from cookbook.helper.HelperFunctions import str2bool
 from cookbook.helper.permission_helper import CustomIsGuest, GroupRequiredMixin, has_group_permission, permission_version_key, share_link_valid
-from cookbook.models import InviteLink, Recipe, ShareLink, Space, User, UserPreference, UserSpace
+from cookbook.models import InviteLink, Recipe, ShareLink, Space, TelegramBot, User, UserPreference, UserSpace
 from cookbook.templatetags.theming_tags import get_theming_values
 from cookbook.version_info import VERSION_INFO
 from recipes.settings import PLUGINS, BASE_DIR
@@ -214,6 +215,7 @@ def system(request):
             'postgres_message': database_message,
             'version_info': VERSION_INFO,
             'plugins': PLUGINS,
+            'telegram_bots': TelegramBot.objects.filter(space=request.space),
             'secret_key': secret_key,
             'orphans': orphans,
             'migration_info': migration_info,
@@ -224,6 +226,7 @@ def system(request):
         })
 
 
+@require_POST
 def plugin_update(request):
     if not request.user.is_superuser:
         raise PermissionDenied

@@ -53,13 +53,26 @@
         {% endblocktrans %}
     {% endif %}
 
+    <h3 class="mt-5">Telegram</h3>
+    <table class="table table-bordered">
+        {% for bot in telegram_bots %}
+            <tr>
+                <td>{{ bot.name|default:bot.pk }}</td>
+                <td>
+                    <form method="post" action="{% url 'telegram_setup' bot.pk %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-primary">Setup</button></form>
+                    <form method="post" action="{% url 'telegram_remove' bot.pk %}" class="d-inline">{% csrf_token %}<button type="submit" class="btn btn-danger">Remove</button></form>
+                </td>
+            </tr>
+        {% endfor %}
+    </table>
+
     <h3 class="mt-5">{% trans 'Plugins' %}</h3>
     Clone the plugin using git into the <code>recipe/plugin/</code> folder (Docker mount <code>/opt/recipe/recipes/plugins</code> to the host system and clone into it).
     <table class="table table-bordered">
         {% for p in plugins %}
             <tr>
                 <td><a href="{{ p.github }}">{{ p.name }}</a> <br/>{{ p.base_path }}</td>
-                <td><a href="{% url 'view_plugin_update' %}?module={{ p.module }}" class="btn btn-primary">Git Pull</a></td>
+                <td><form method="post" action="{% url 'view_plugin_update' %}?module={{ p.module }}">{% csrf_token %}<button type="submit" class="btn btn-primary">Git Pull</button></form></td>
             </tr>
         {% endfor %}
     </table>
