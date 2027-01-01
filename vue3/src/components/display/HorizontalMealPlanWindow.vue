@@ -5,6 +5,8 @@
     <!--        </v-col>-->
     <!--    </v-row>-->
 
+    <request-state v-if="loadState.state === 'error'" bar-only :request="loadState"></request-state>
+
     <v-row class="mt-0" v-if="mealPlanWindows.length > 0">
         <v-col>
             <v-window v-model="currentWindowIndex">
@@ -80,6 +82,7 @@ import {useMealPlanStore} from "@/stores/MealPlanStore";
 import {DateTime} from "luxon";
 import {homePageCols} from "@/utils/breakpoint_utils";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
+import RequestState from "@/components/common/RequestState.vue";
 import {useRouter} from "vue-router";
 
 const router = useRouter()
@@ -137,11 +140,27 @@ let mealPlanWindows = computed(() => {
     return windows
 })
 
-onMounted(() => {
+function load(force = false) {
     loading.value = true
-    useMealPlanStore().refreshFromAPI(DateTime.now().toJSDate(), DateTime.now().plus({days: 7}).toJSDate()).finally(() => {
+    return useMealPlanStore().refreshFromAPI(DateTime.now().toJSDate(), DateTime.now().plus({days: 7}).toJSDate(), force).finally(() => {
         loading.value = false
     })
+}
+
+const loadState = computed(() => {
+    const failure = useMealPlanStore().failureIn(DateTime.now().toJSDate(), DateTime.now().plus({days: 7}).toJSDate())
+    return {
+        data: true,
+        state: failure ? 'error' as const : 'ready' as const,
+        error: failure?.error,
+        retry: async () => {
+            await load(true)
+        },
+    }
+})
+
+onMounted(() => {
+    load()
 })
 
 function clickMealPlan(plan: MealPlan) {
