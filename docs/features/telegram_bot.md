@@ -53,4 +53,5 @@ To get a shopping bot follow these steps
 You should now be able to send messages to the bot and have the entries appear in your latest shopping list.
 
 ### Resetting
-To reset a bot press `Remove` beside it on the system page (`recipes.mydomin.tld/system/`)
+To reset a bot press `Remove` beside it on the system page (`recipes.mydomin.tld/system/`).
+Remove does not clear the chat id: to claim the bot from another chat, clear the chat id of the bot in the admin, then press `Setup` again to get a new code.

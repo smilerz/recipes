@@ -30,9 +30,9 @@ def setup_bot(request, pk):
     hook_url = f'{request.build_absolute_uri("/")}telegram/hook/{bot.webhook_token}/'
 
     answer = {'hook_url': hook_url}
-    if not bot.chat_id:
-        bot.setup_code = secrets.token_urlsafe(8)
-        bot.save(update_fields=['setup_code'])
+    bot.setup_code = '' if bot.chat_id else secrets.token_urlsafe(8)
+    bot.save(update_fields=['setup_code'])
+    if bot.setup_code:
         answer['setup_code'] = bot.setup_code
 
     create_response = safe_request('GET', f'https://api.telegram.org/bot{bot.token}/setWebhook?url={hook_url}')
