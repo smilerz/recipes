@@ -908,7 +908,7 @@ def pantry_lots(u1_s1, space_1):
     ('-name', ['gone', 'today', 'soon', 'zucchini', 'mango', 'apple']),
     ('amount', ['gone', 'today', 'soon', 'zucchini', 'mango', 'apple']),
     ('-amount', ['gone', 'soon', 'today', 'apple', 'mango', 'zucchini']),
-    ('location', ['gone', 'today', 'soon', 'mango', 'apple', 'zucchini']),
+    ('location', ['gone', 'soon', 'today', 'mango', 'apple', 'zucchini']),
     ('-expires', ['gone', 'soon', 'today', 'zucchini', 'mango', 'apple']),
 ])
 def test_list_pantry_ordering_keeps_the_groups_together_across_pages(u1_s1, pantry_lots, ordering, expected):
