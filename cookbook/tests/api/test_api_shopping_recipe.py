@@ -339,3 +339,16 @@ def test_a_put_with_zero_servings_removes_the_recipe_from_the_list(u1_s1, space_
     assert r.status_code == 200
     with scopes_disabled():
         assert not ShoppingListRecipe.objects.filter(id=list_recipe.id).exists()
+
+
+def test_a_put_with_zero_servings_and_no_list_recipe_adds_the_recipe_as_before(u1_s1, space_1):
+    from cookbook.models import ShoppingListRecipe
+    user = auth.get_user(u1_s1)
+    with scopes_disabled():
+        recipe = RecipeFactory(created_by=user, space=space_1)
+
+    r = u1_s1.put(reverse(SHOPPING_RECIPE_URL, args={recipe.id}), {'servings': 0}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert ShoppingListRecipe.objects.filter(recipe=recipe).exists()
