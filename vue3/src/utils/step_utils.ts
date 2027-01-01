@@ -9,6 +9,15 @@ interface StepLike {
 }
 
 /**
+ * Steps and ingredients are read back by order, then by id, so after moving them around the order must be their place in the list.
+ * Returns numbered copies. A list in which nothing has an order is all new and is saved in the order it is sent: left as it is.
+ */
+function inListOrder<T>(items: T[]): T[] {
+    if (!items.some(item => (item as {order?: number | null}).order != null)) return items
+    return items.map((item, order) => ({...item, order}))
+}
+
+/**
  * utility function used by splitAllSteps and splitStep to split a single step object into multiple step objects
  * @param step step to split
  * @param split_character character to use as a delimiter between steps
@@ -37,7 +46,7 @@ export function splitAllSteps<T extends StepLike>(orig_steps: T[], split_charact
         orig_steps.forEach(step => {
             steps = steps.concat(splitStepObject(step, split_character))
         })
-        orig_steps.splice(0, orig_steps.length, ...steps) // replace all steps with the split steps
+        orig_steps.splice(0, orig_steps.length, ...inListOrder(steps)) // replace all steps with the split steps
     } else {
         const {addMessage, t} = useMessageStore()
         addMessage(MessageType.ERROR, t('NoStepsToSplit'))
@@ -53,8 +62,9 @@ export function splitAllSteps<T extends StepLike>(orig_steps: T[], split_charact
  */
 export function changeStepsWithUndo<T extends StepLike>(recipe: () => {steps: T[]} | undefined, change: () => void, texts: {done: string, undo: string, gone: string}) {
     const target = recipe()!
-    // copies: merging writes into the first step object, and ingredients are moved within and between the lists
-    const before = target.steps.map(step => ({...step, ...(step.ingredients ? {ingredients: [...step.ingredients]} : {})}))
+    // copies down to the food and unit: steps and ingredients are edited in place, and so is an imported food's or unit's name
+    const copyIngredient = (i: any) => ({...i, ...(i.food ? {food: {...i.food}} : {}), ...(i.unit ? {unit: {...i.unit}} : {})})
+    const before = target.steps.map(step => ({...step, ...(step.ingredients ? {ingredients: step.ingredients.map(copyIngredient)} : {})}))
     change()
     if (target.steps.length === before.length && target.steps.every((step, i) => step.instruction === before[i].instruction)) return
 
@@ -83,6 +93,7 @@ export function splitStep<T extends StepLike>(steps: T[], step: T, split_charact
         if (old_index === -1) return
         let new_steps = splitStepObject(step, split_character)
         steps.splice(old_index, 1, ...new_steps)
+        steps.splice(0, steps.length, ...inListOrder(steps))
     } else {
         const {addMessage, t} = useMessageStore()
         addMessage(MessageType.ERROR, t('NoStepsToSplit'))
@@ -98,7 +109,7 @@ export function mergeStep(step1: Step, step2: Step) {
     if (step2.instruction){
         step1.instruction = [step1.instruction, step2.instruction].filter(Boolean).join('\n')
     }
-    step1.ingredients = step1.ingredients.concat(step2.ingredients)
+    step1.ingredients = inListOrder(step1.ingredients.concat(step2.ingredients))
     return step1
 }
 
@@ -108,7 +119,7 @@ export function mergeStep(step1: Step, step2: Step) {
 export function mergeAllSteps<T extends StepLike>(steps: T[]): T[] {
     if (steps.length > 1) {
         steps[0].instruction = steps.map(s => s.instruction).join('\n')
-        steps[0].ingredients = steps.flatMap(s => s.ingredients ?? [])
+        steps[0].ingredients = inListOrder(steps.flatMap(s => s.ingredients ?? []))
         steps = [steps[0]]
     } else {
         const {addMessage, t} = useMessageStore()
