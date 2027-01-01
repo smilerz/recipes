@@ -217,7 +217,8 @@
                             :title="$t('Imported_From')"
                             prepend-icon="$import">
                             <template #subtitle>
-                                <a :href="recipe.sourceUrl" target="_blank" style="overflow-wrap: anywhere;">{{ recipe.sourceUrl }}</a>
+                                <a v-if="sourceIsWebAddress" :href="recipe.sourceUrl" target="_blank" style="overflow-wrap: anywhere;">{{ recipe.sourceUrl }}</a>
+                                <span v-else style="overflow-wrap: anywhere;">{{ recipe.sourceUrl }}</span>
                             </template>
                         </v-card>
                     </v-col>
@@ -322,6 +323,9 @@ const displayServingsText = computed(() => {
     if (!t) return ''
     return t.trim().toLowerCase() === 'none' ? '' : t
 })
+
+// the source is free text: only a web address is something to click, and a javascript: one must never be
+const sourceIsWebAddress = computed(() => /^\s*https?:\/\//i.test(recipe.value.sourceUrl ?? ''))
 
 const anyFootVisible = computed(() =>
     deviceSettings.recipe_showFootCreatedBy ||

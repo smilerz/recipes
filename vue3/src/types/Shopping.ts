@@ -42,15 +42,6 @@ export type ShoppingLineAmount = {
 }
 
 /**
- * flat representation of a shopping list entry used for exports
- */
-export interface IShoppingExportEntry {
-    amount: number,
-    unit: string,
-    food: string,
-}
-
-/**
  * data holder for sync queue items containing lists of ShoppingListEntry id's
  */
 export interface IShoppingSyncQueueEntry {

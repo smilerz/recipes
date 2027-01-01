@@ -46,6 +46,7 @@ const exportLog = ref({} as ExportLog)
 watch(dialog, (newValue, oldValue) => {
     if (!oldValue && newValue) {
         exportLog.value = {} as ExportLog
+        loading.value = false
     }
 })
 
@@ -65,11 +66,19 @@ function doExport() {
 }
 
 function pollExportLog() {
-    pollWhileRunning(() => new ApiApi().apiExportLogRetrieve({id: exportLog.value.id!}), r => {
+    const id = exportLog.value.id!
+    // nobody waits for an export any more once the dialog is closed, or was opened again for another one
+    const wanted = () => !!dialog.value && exportLog.value.id === id
+
+    pollWhileRunning(async () => wanted() ? new ApiApi().apiExportLogRetrieve({id}) : {running: false} as ExportLog, r => {
+        if (!wanted()) return
         exportLog.value = r
         if (!r.running) {
             loading.value = false
         }
+    }, err => {
+        loading.value = false
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
 }
 </script>

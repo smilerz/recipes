@@ -146,7 +146,8 @@ function formatCategory(categoryName: string) {
  */
 function formatEntry(entry: ShoppingListEntry) {
     if (mode.value == 'md_list') {
-        return `${useUserPreferenceStore().userSettings.csvPrefix} ${entry.amount} ${(entry.unit) ? entry.unit.name : ''} ${entry.food?.name}`
+        // an entry without a unit (or a list without a prefix) leaves no gap behind
+        return [useUserPreferenceStore().userSettings.csvPrefix, entry.amount, entry.unit?.name, entry.food?.name].filter(part => part != null && part !== '').join(' ')
     } else if (mode.value == 'md_table') {
         return `|${entry.amount}|${(entry.unit) ? entry.unit.name : ''}|${entry.food?.name}|`
     } else if (mode.value == 'csv') {

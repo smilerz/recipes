@@ -8,6 +8,8 @@
                           @click:append-inner="showPassword = !showPassword"></v-text-field>
             <v-text-field v-model="email" :label="$t('Email')" type="email" autocomplete="off" data-test="create-user-email"></v-text-field>
             <v-select v-model="group" @update:model-value="shell?.markEdited()" :label="$t('Group')" :items="groups" data-test="create-user-group"></v-select>
+            <!-- the Create button sits outside the form; without a submit button inside it, Enter in a field would do nothing -->
+            <button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>
         </v-form>
 
         <template #actions>

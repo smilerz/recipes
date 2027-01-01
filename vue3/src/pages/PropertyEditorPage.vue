@@ -3,7 +3,7 @@
     <v-container>
         <v-card :loading="recipeLoading || propertyTypesLoading">
             <v-card-text>
-                <model-select model="Recipe" v-model="recipe" @update:model-value="recipe != undefined && loadRecipe(recipe.id!)">
+                <model-select model="Recipe" v-model="recipe" @update:model-value="recipeSelected()">
                     <template #append>
                         <v-btn :aria-label="$t('Open')" :title="$t('Open')" icon="fa-solid fa-arrow-up-right-from-square" :to="{name : 'RecipeViewPage', params: {id: recipe.id }}" v-if="recipe != undefined"></v-btn>
                     </template>
@@ -39,7 +39,7 @@
                         <th>
                             <v-btn color="success" class="mt-1 float-right">
                                 <v-icon icon="$create"></v-icon>
-                                <model-edit-dialog model="PropertyType" @create="(pt:PropertyType) => propertyTypes.push(pt)"></model-edit-dialog>
+                                <model-edit-dialog model="PropertyType" @create="(pt:PropertyType) => addPropertyType(pt)"></model-edit-dialog>
                             </v-btn>
                         </th>
                     </tr>
@@ -242,6 +242,24 @@ function loadRecipe(id: number) {
     })
 }
 
+/** the picker's choice: load the recipe that was picked, or empty the table when it was cleared */
+function recipeSelected() {
+    if (recipe.value) {
+        loadRecipe(recipe.value.id!)
+    } else {
+        buildIngredientMap()
+    }
+}
+
+/** a newly created property type also gets its cell on every food */
+function addPropertyType(propertyType: PropertyType) {
+    propertyTypes.value.push(propertyType)
+    buildIngredientMap()
+}
+
+// the foods are only laid out once the types are there: laying them out over no types would drop the values they have
+let propertyTypesLoaded = false
+
 /**
  * load property types from server, if successful trigger building of food map
  */
@@ -250,6 +268,7 @@ function loadPropertyTypes() {
     propertyTypesLoading.value = true
     api.apiPropertyTypeList().then(r => {
         propertyTypes.value = r.results
+        propertyTypesLoaded = true
         buildIngredientMap()
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
@@ -266,7 +285,7 @@ function loadPropertyTypes() {
 function buildIngredientMap() {
     ingredients.value = new Map<number, IngredientLoading>()
 
-    if (recipe.value != undefined) {
+    if (recipe.value && propertyTypesLoaded) {
         recipe.value.steps.forEach(step => {
             step.ingredients.forEach(ingredient => {
                 if (ingredient.food && !ingredients.value.has(ingredient.food.id!)) {
