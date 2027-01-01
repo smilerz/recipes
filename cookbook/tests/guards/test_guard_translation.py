@@ -1,0 +1,128 @@
+"""Translated text is marked in a way that is translated when it is shown, in the user's language.
+
+Three things break that, and each fails here until it is fixed or reviewed and listed with a reason:
+
+* importing `gettext` from the standard library (`from gettext import gettext as _`): it knows nothing of Django's language, so the
+  text always stays English; use django.utils.translation,
+* calling `_()` (or gettext) in the body of a module or class: it runs once at import, in the language of that moment, and the
+  result is kept for every user; use gettext_lazy there,
+* giving `_()` a text that is put together first (an f-string, `%` or `.format`): the finished sentence is never in the
+  translation files; give `_()` the fixed sentence and fill it in afterwards.
+"""
+import ast
+import collections
+import pathlib
+
+from cookbook.tests.guards.framework import CODE_ROOT, SKIPPED_DIRS, assert_guard, count_by_scope, read_test_sources, scan_files
+
+STDLIB = 'imports gettext from the standard library'
+AT_IMPORT = 'translates at import'
+BUILT = 'translates a text built before the call'
+TRANSLATORS = {'_', 'gettext'}
+
+ALLOWLIST = {}
+
+
+def imports_stdlib_gettext(node):
+    if isinstance(node, ast.ImportFrom) and node.module == 'gettext' and node.level == 0:
+        return STDLIB
+    if isinstance(node, ast.Import) and any(alias.name == 'gettext' for alias in node.names):
+        return STDLIB
+
+
+def is_translation_call(node):
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in TRANSLATORS
+
+
+def translates_a_built_text(node):
+    if is_translation_call(node) and node.args:
+        text = node.args[0]
+        if isinstance(text, ast.JoinedStr):
+            return BUILT
+        if isinstance(text, ast.BinOp) and isinstance(text.op, ast.Mod) and isinstance(text.left, (ast.Constant, ast.JoinedStr)):
+            return BUILT
+        if isinstance(text, ast.Call) and isinstance(text.func, ast.Attribute) and text.func.attr == 'format' and isinstance(text.func.value, ast.Constant):
+            return BUILT
+
+
+def calls_at_import(source: str, filename: str = '<unknown>') -> dict:
+    """{(module or class name, kind): number of calls} for translation calls run when the module is imported: in the body of the
+    module or of a class, or in a default value of a function (not inside a function body, a lambda or a decorator: the API schema texts in
+    decorators are written in English on purpose)"""
+    found = collections.Counter()
+
+    def visit(node, scope):
+        if isinstance(node, ast.Lambda):
+            return  # runs when called
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for part in [*node.args.defaults, *[d for d in node.args.kw_defaults if d is not None]]:
+                visit(part, scope)
+            return  # the body runs when called
+        if isinstance(node, ast.ClassDef):
+            for statement in node.body:
+                visit(statement, scope + [node.name])
+            return
+        if is_translation_call(node):
+            found[('.'.join(scope) or '<module>', AT_IMPORT)] += 1
+        for child in ast.iter_child_nodes(node):
+            visit(child, scope)
+
+    visit(ast.parse(source, filename=filename), [])
+    return dict(found)
+
+
+def scan_calls_at_import(root: pathlib.Path = CODE_ROOT, prefix: str = 'cookbook') -> dict:
+    counts = {}
+    for path in sorted(root.rglob('*.py')):
+        relative = path.relative_to(root)
+        if SKIPPED_DIRS & set(relative.parts):
+            continue
+        for (where, kind), n in calls_at_import(path.read_text(encoding='utf-8'), filename=str(path)).items():
+            counts[f'{prefix}/{relative.as_posix()}::{where}::{kind}'] = n
+    return counts
+
+
+def test_detector_finds_the_standard_library_gettext():
+    source = 'from gettext import gettext as _\nimport gettext\ndef f():\n    from gettext import gettext\n'
+    assert count_by_scope(source, imports_stdlib_gettext) == {('<module>', STDLIB): 2, ('f', STDLIB): 1}
+
+
+def test_detector_ignores_the_django_translation_functions():
+    source = 'from django.utils.translation import gettext as _\nfrom django.utils.translation import gettext_lazy\nimport gettext_tools\n'
+    assert count_by_scope(source, imports_stdlib_gettext) == {}
+
+
+def test_detector_finds_translation_calls_that_run_at_import():
+    source = (
+        'A = _("module level")\n'
+        'class C:\n'
+        '    label = _("class level")\n'
+        '    def method(self, default=_("a default")):\n'
+        '        return _("inside, fine")\n'
+        '    @decorate(_("a decorator, left out: API schema texts are written in English on purpose"))\n'
+        '    def other(self):\n'
+        '        pass\n'
+        'def f():\n'
+        '    return _("inside, fine")\n'
+        'g = lambda: _("inside a lambda, fine")\n'
+        'B = gettext("also module level")\n'
+    )
+    assert calls_at_import(source) == {('<module>', AT_IMPORT): 2, ('C', AT_IMPORT): 2}
+
+
+def test_detector_finds_a_text_built_before_it_is_translated():
+    source = (
+        'def f(x):\n'
+        '    _(f"hello {x}")\n'
+        '    _("hello %s" % x)\n'
+        '    _("hello {}".format(x))\n'
+        '    _("hello") % x\n'
+        '    _("hello")\n'
+    )
+    assert count_by_scope(source, translates_a_built_text) == {('f', BUILT): 3}
+
+
+def test_translation_is_marked_so_that_it_follows_the_language_of_the_user():
+    found = {**scan_files(imports_stdlib_gettext), **scan_files(translates_a_built_text), **scan_calls_at_import()}
+    assert_guard('Translation is marked in a way that does not follow the language of the user. Use django.utils.translation, gettext_lazy at import time, '
+                 'and a fixed sentence in _():', found, ALLOWLIST, read_test_sources())
