@@ -22,7 +22,15 @@ vi.mock('@vueuse/router', () => ({
     useRouteQuery: () => ({ value: false }),
 }))
 
+// the real store calls useI18n() while it is created, which only works inside a component's setup
+const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({
+    ...(await importOriginal<any>()),
+    useMessageStore: () => ({addError}),
+}))
+
 import StartPage from '@/pages/StartPage.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
 
 describe('StartPage', () => {
     beforeEach(() => {
@@ -40,6 +48,23 @@ describe('StartPage', () => {
         apiMock.apiRecipeList.mockResolvedValue({ results: [], count: 0 })
         const wrapper = mountPage(StartPage)
         await flushPromises()
+        expect(wrapper.text()).toContain('search_no_recipes')
+    })
+
+    it('says the load failed instead of showing a blank page, and Retry asks again', async () => {
+        const failure = new Error('offline')
+        apiMock.apiRecipeList.mockRejectedValueOnce(failure).mockResolvedValue({ results: [], count: 0 })
+        const wrapper = mountPage(StartPage)
+        await flushPromises()
+
+        expect(wrapper.find('.state-block--error').exists()).toBe(true)
+        expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
+
+        await wrapper.get('[data-test="error-state-retry"]').trigger('click')
+        await flushPromises()
+
+        expect(apiMock.apiRecipeList).toHaveBeenCalledTimes(2)
+        expect(wrapper.find('.state-block--error').exists()).toBe(false)
         expect(wrapper.text()).toContain('search_no_recipes')
     })
 

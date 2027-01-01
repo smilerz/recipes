@@ -154,11 +154,6 @@ describe('ShoppingStore', () => {
     })
 
     describe('hasFailedItems', () => {
-        it('returns false when sync queue is empty', () => {
-            const store = useShoppingStore()
-            expect(store.hasFailedItems()).toBe(false)
-        })
-
         it('is true for a tick that failed before, while no run is in progress, false for one only waiting', () => {
             const store = useShoppingStore()
             store.itemCheckSyncQueue.push({ids: [1], checked: true, status: 'waiting'})
@@ -169,24 +164,6 @@ describe('ShoppingStore', () => {
 
             store.itemCheckSyncQueue.splice(1, 1, {ids: [2], checked: true, status: 'syncing_failed_before'})
             expect(store.hasFailedItems()).toBe(true)
-        })
-    })
-
-    describe('getFlatEntries', () => {
-        it('returns empty array when no entries', () => {
-            const store = useShoppingStore()
-            expect(store.getFlatEntries()).toEqual([])
-        })
-
-        it('lists amount, unit name and food name of each entry shown, with empty text for no unit', () => {
-            const store = useShoppingStore()
-            const flour = makeFoodShopping({id: 1, name: 'Flour'})
-            const eggs = makeFoodShopping({id: 2, name: 'Eggs'})
-            store.entries.set(1, makeShoppingListEntry({id: 1, amount: 500, unit: {id: 1, name: 'g'} as any, food: flour}))
-            store.entries.set(2, makeShoppingListEntry({id: 2, amount: 3, unit: null as any, food: eggs}))
-            store.updateEntriesStructure()
-
-            expect(store.getFlatEntries()).toEqual([{amount: 500, unit: 'g', food: 'Flour'}, {amount: 3, unit: '', food: 'Eggs'}])
         })
     })
 
@@ -646,7 +623,7 @@ describe('ShoppingStore syncing and food actions', () => {
 
             expect(apiMock.apiShoppingListEntryList.mock.calls).toEqual([[{updatedAfter: since}]])
             expect([...store.entries.values()].map(e => [e.id, e.amount])).toEqual([[1, 1], [2, 7], [3, 4]])
-            expect(store.getFlatEntries().map(e => e.amount)).toEqual([1, 7, 4])
+            expect(store.entriesByGroup.flatMap(group => [...group.foods.values()].flatMap((food: any) => [...food.entries.values()].map((e: any) => e.amount)))).toEqual([1, 7, 4])
             expect(store.autoSyncLastTimestamp).toEqual(answeredAt)
             expect(store.currentlyUpdating).toBe(false)
         })

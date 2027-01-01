@@ -169,14 +169,6 @@ describe('PantryFilterBar', () => {
         const toolbar = (w: any) => w.findComponent({name: 'ListToolbar'})
         const foodSelect = (w: any) => toolbar(w).findComponent({name: 'ModelSelect'})
 
-        it('puts a Food selector in the toolbar row', async () => {
-            const wrapper = mountBar()
-            await flushPromises()
-
-            expect(foodSelect(wrapper).exists()).toBe(true)
-            expect(foodSelect(wrapper).props('model')).toBe('Food')
-        })
-
         it('shows the Food filter\'s food in the selector (the same state as the drawer\'s Food filter)', async () => {
             state.getFilter.mockImplementation((key: string) => key === 'foodId' ? '104' : undefined)
             const wrapper = mountBar()

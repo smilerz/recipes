@@ -125,14 +125,12 @@ describe('BatchActionDialog', () => {
     })
 
     it('hands the options it does not know to the dialog, so each keeps its own size and activator', () => {
-        const wrapper = mountDialog({}, {})
         const withAttrs = mount(BatchActionDialog, {
             props: {modelValue: true, title: 't', submit: vi.fn()},
             attrs: {'max-width': '1200px', activator: 'parent'},
             global: {plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})], stubs: {VDialog: defineComponent({inheritAttrs: false, setup(_, {attrs, slots}) { return () => h('div', {class: 'dialog-stub', ...attrs}, slots.default?.()) }})}},
         })
 
-        expect(wrapper.exists()).toBe(true)
         expect(withAttrs.get('.dialog-stub').attributes('max-width')).toBe('1200px')
         expect(withAttrs.get('.dialog-stub').attributes('activator')).toBe('parent')
     })

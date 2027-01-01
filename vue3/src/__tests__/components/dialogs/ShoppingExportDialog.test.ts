@@ -87,7 +87,8 @@ describe('ShoppingExportDialog', () => {
     it('lists visible entries per category as a markdown list, skipping checked-off ones', () => {
         const wrapper = mountDialog()
 
-        expect(exported(wrapper)).toContain('- 2 kg Carrot\n- 1  Leek\n\nNoCategory\n- 3  Candle')
+        // one space between the parts, also where there is no unit
+        expect(exported(wrapper)).toContain('- 2 kg Carrot\n- 1 Leek\n\nNoCategory\n- 3 Candle')
         expect(exported(wrapper)).not.toContain('Salt')
         expect(exported(wrapper)).not.toContain('Hidden')
     })

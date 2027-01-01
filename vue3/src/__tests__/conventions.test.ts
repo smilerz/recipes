@@ -286,6 +286,9 @@ describe('strict conventions', () => {
             expect(found, `${rule.advice}. Found in: ${found.map(([p, n]) => `${p} (${n})`).join(', ')}`).toEqual([])
         })
 
+        // only a rule with exceptions has something to check here: a test over none could not fail
+        if (!EXCEPTIONS[rule.name]) continue
+
         it(`${rule.name}: the exceptions are still needed, and have a reason`, () => {
             for (const [path, reason] of Object.entries(EXCEPTIONS[rule.name] ?? {})) {
                 const key = Object.keys(sources).find(k => relative(k) === path)

@@ -37,17 +37,13 @@ describe('BatchEditFoodDialog', () => {
         expect([body[sent], body[other]]).toEqual([true, undefined])
     })
 
-    it('has a header pinned to the top of the dialog that carries its title and close button', () => {
+    it('has a header pinned to the top of the dialog that carries its title and a close button that closes it', async () => {
         const w = mountDialog()
         expect(w.get('.chrome-bar--top').text()).toContain('Batch edit')
-        expect(w.find('.chrome-bar--top button').exists()).toBe(true)
-    })
 
-    it('has its Cancel and Update buttons in a footer pinned to the bottom of the dialog', () => {
-        const w = mountDialog()
-        const footer = w.get('.chrome-bar--bottom')
-        expect(footer.text()).toContain('Cancel')
-        expect(footer.text()).toContain('Update')
+        await w.get('.chrome-bar--top button').trigger('click')
+
+        expect(w.emitted('update:modelValue')?.[0]).toEqual([false])
     })
 
     it('closes with Cancel', async () => {

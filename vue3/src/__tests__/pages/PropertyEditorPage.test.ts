@@ -69,6 +69,49 @@ describe('PropertyEditorPage property values', () => {
     })
 })
 
+describe('PropertyEditorPage loading, property types and recipe', () => {
+    beforeEach(() => {
+        resetApiMock()
+        apiMock.apiPropertyTypeList = vi.fn().mockResolvedValue({results: [PROTEIN, FAT]})
+        apiMock.apiRecipeRetrieve.mockResolvedValue(recipe())
+    })
+    afterEach(() => window.history.replaceState({}, '', '/'))
+
+    it('keeps the food\'s values when the recipe answers before the property types do', async () => {
+        let answer: (r: unknown) => void = () => {}
+        apiMock.apiPropertyTypeList = vi.fn().mockReturnValue(new Promise(resolve => { answer = resolve }))
+        const wrapper = mountEditor()
+        await flushPromises()
+
+        answer({results: [PROTEIN, FAT]})
+        await flushPromises()
+
+        expect(propertyCells(wrapper)).toEqual(['9.00', '81.00'])
+    })
+
+    it('gives every food a cell for a property type that is then created', async () => {
+        const wrapper = mountEditor()
+        await flushPromises()
+        const create = wrapper.findAllComponents({name: 'ModelEditDialog'}).find(d => !d.props('item'))!
+
+        create.vm.$emit('create', SALT)
+        await flushPromises()
+
+        expect(propertyCells(wrapper)).toEqual(['9.00', '81.00', 'add'])
+    })
+
+    it('empties the table when the recipe is cleared', async () => {
+        const wrapper = mountEditor()
+        await flushPromises()
+        expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+
+        wrapper.findComponent({name: 'ModelSelect'}).vm.$emit('update:modelValue', null)
+        await flushPromises()
+
+        expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+    })
+})
+
 describe('PropertyEditorPage calculator', () => {
     beforeEach(() => {
         resetApiMock()

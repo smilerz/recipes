@@ -3,65 +3,29 @@ import { describe, it, expect } from 'vitest'
 import { frac, removeFloatNoise } from '@/utils/number_utils'
 
 describe('frac', () => {
-    it('returns [0, 0, 1] for zero', () => {
-        expect(frac(0, 16, false)).toEqual([0, 0, 1])
-    })
-
-    it('returns whole number as improper fraction', () => {
-        expect(frac(3, 16, false)).toEqual([0, 3, 1])
-    })
-
-    it('returns whole number as mixed fraction', () => {
-        expect(frac(3, 16, true)).toEqual([3, 0, 1])
-    })
-
-    it('converts 0.5 to 1/2', () => {
-        expect(frac(0.5, 16, false)).toEqual([0, 1, 2])
-    })
-
-    it('converts 0.5 to 0 1/2 in mixed mode', () => {
-        expect(frac(0.5, 16, true)).toEqual([0, 1, 2])
-    })
-
-    it('converts 1.5 to 3/2 in improper mode', () => {
-        expect(frac(1.5, 16, false)).toEqual([0, 3, 2])
-    })
-
-    it('converts 1.5 to 1 1/2 in mixed mode', () => {
-        expect(frac(1.5, 16, true)).toEqual([1, 1, 2])
-    })
-
-    it('converts 0.25 to 1/4', () => {
-        expect(frac(0.25, 16, false)).toEqual([0, 1, 4])
-    })
-
-    it('converts 0.333... to 1/3 with max denominator 16', () => {
-        expect(frac(1 / 3, 16, false)).toEqual([0, 1, 3])
-    })
-
-    it('converts 0.75 to 3/4', () => {
-        expect(frac(0.75, 16, false)).toEqual([0, 3, 4])
-    })
-
-    it('converts 2.75 to 2 3/4 in mixed mode', () => {
-        expect(frac(2.75, 16, true)).toEqual([2, 3, 4])
+    // [number, mixed, the fraction as [whole, numerator, denominator]] with a largest denominator of 16
+    it.each([
+        ['zero', 0, false, [0, 0, 1]],
+        ['a whole number, improper', 3, false, [0, 3, 1]],
+        ['a whole number, mixed', 3, true, [3, 0, 1]],
+        ['a half', 0.5, false, [0, 1, 2]],
+        ['a half, mixed', 0.5, true, [0, 1, 2]],
+        ['one and a half, improper', 1.5, false, [0, 3, 2]],
+        ['one and a half, mixed', 1.5, true, [1, 1, 2]],
+        ['a quarter', 0.25, false, [0, 1, 4]],
+        ['a third', 1 / 3, false, [0, 1, 3]],
+        ['three quarters', 0.75, false, [0, 3, 4]],
+        ['two and three quarters, mixed', 2.75, true, [2, 3, 4]],
+        ['an eighth', 0.125, false, [0, 1, 8]],
+        ['three sixteenths', 3 / 16, false, [0, 3, 16]],
+    ])('writes %s', (_name, value, mixed, expected) => {
+        expect(frac(value as number, 16, mixed as boolean)).toEqual(expected)
     })
 
     it('respects max denominator constraint', () => {
-        const result = frac(1 / 7, 8, false)
-        // With max denominator 8, 1/7 approximates to 1/7 or nearby
-        expect(result[2]).toBeLessThanOrEqual(8)
-        expect(result).toEqual([0, 1, 7])
+        expect(frac(1 / 7, 8, false)).toEqual([0, 1, 7])
         // 3/16 is exact only with a denominator of 16; held to 8 the nearest is 1/5
         expect(frac(3 / 16, 8, false)).toEqual([0, 1, 5])
-    })
-
-    it('handles 1/8', () => {
-        expect(frac(0.125, 16, false)).toEqual([0, 1, 8])
-    })
-
-    it('handles 3/16', () => {
-        expect(frac(3 / 16, 16, false)).toEqual([0, 3, 16])
     })
 })
 

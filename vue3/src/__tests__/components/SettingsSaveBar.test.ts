@@ -12,6 +12,7 @@ const updateGuards: Array<(to: {path: string}, from: {path: string}) => unknown>
 vi.mock('vue-router', () => ({onBeforeRouteLeave: (fn: () => unknown) => { guards.push(fn) }, onBeforeRouteUpdate: (fn: any) => { updateGuards.push(fn) }}))
 
 import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
+import DialogActions from '@/components/dialogs/DialogActions.vue'
 
 let answer = true
 const ConfirmStub = defineComponent({
@@ -48,8 +49,8 @@ describe('SettingsSaveBar', () => {
     // Save is an action of the page: it sits in the footer row that stays in reach, as on the editors
     it('has Save in a footer bar', () => {
         const w = mountBar({dirty: true})
-        expect(w.find('.chrome-bar--bottom button').exists()).toBe(true)
-        expect(w.get('.chrome-bar--bottom button').text()).toBe('Save')
+        // DialogActions is that footer row
+        expect(w.findComponent(DialogActions).findAll('button').map(b => b.text())).toEqual(['Save'])
     })
 
     it('lets the page be left without asking when nothing changed', async () => {

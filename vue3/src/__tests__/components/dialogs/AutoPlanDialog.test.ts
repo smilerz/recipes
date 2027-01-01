@@ -1,6 +1,5 @@
 /**
  * Regression coverage (written after the dialog moved onto DialogShell, not test-first).
- * Renders the dialog, which the logic-only AutoPlanDialog test in components/ does not.
  * AutoPlanDialog: asks the server to fill the meal plan for a date range from recipes matching keywords.
  */
 import {beforeEach, describe, expect, it, vi} from 'vitest'
@@ -9,7 +8,6 @@ import {flushPromises, mount} from '@vue/test-utils'
 import {createPinia, type PiniaPlugin} from 'pinia'
 import {createI18n} from 'vue-i18n'
 import {createMemoryHistory, createRouter} from 'vue-router'
-import {DateTime} from 'luxon'
 import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 import {makeUserPreference} from '@/__tests__/factories'
 
@@ -52,16 +50,23 @@ describe('AutoPlanDialog', () => {
     })
 
     it('plans the coming week for one serving, matching all keywords, and never asks the server to add to shopping', async () => {
+        vi.useFakeTimers({toFake: ['Date']})
+        vi.setSystemTime(new Date(2026, 4, 10, 12))
         apiMock.apiAutoPlanCreate.mockResolvedValue({})
         const wrapper = mountDialog()
 
+        await flushPromises()
+        expect(wrapper.findComponent({name: 'VNumberInput'}).props('modelValue')).toBe(1)
         await button(wrapper, 'Create').trigger('click')
         await flushPromises()
+        vi.useRealTimers()
 
         const request = apiMock.apiAutoPlanCreate.mock.calls[0][0].autoMealPlan
         expect(request).toMatchObject({servings: 1, keywords: [], keywordMode: 'and'})
         expect(request.addshopping).toBeUndefined()
-        expect(DateTime.fromJSDate(request.endDate).diff(DateTime.fromJSDate(request.startDate), 'days').days).toBeCloseTo(6, 0)
+        // from tomorrow, seven days
+        expect(request.startDate).toEqual(new Date(2026, 4, 11, 12))
+        expect(request.endDate).toEqual(new Date(2026, 4, 17, 12))
     })
 
     it('sends the chosen meal type, keywords and the OR mode', async () => {
