@@ -162,7 +162,11 @@ def test_a_message_from_a_claimed_chat_is_added_to_the_shopping_list(u1_s1, spac
 
     _telegram_post(u1_s1, bot, '2 apples')
 
-    assert _telegram_bot_entries(space_1) == 1
+    from django_scopes import scopes_disabled
+
+    from cookbook.models import ShoppingListEntry
+    with scopes_disabled():
+        assert ShoppingListEntry.objects.filter(space=space_1, created_by=bot.created_by).count() == 1
 
 
 def test_setup_gives_the_one_time_code_of_a_bot_that_has_no_chat_yet(u1_s1, space_1):
@@ -237,10 +241,40 @@ def test_the_code_cannot_be_used_again_after_it_claimed_the_bot(u1_s1, space_1):
     with _telegram_answer():
         code = json.loads(u1_s1.post(reverse('telegram_setup', args=[bot.pk])).content)['setup_code']
     _telegram_post(u1_s1, bot, code)
+    from django_scopes import scopes_disabled
+
+    from cookbook.models import TelegramBot
+    with scopes_disabled():
+        TelegramBot.objects.filter(pk=bot.pk).update(chat_id='')
 
     u1_s1.post(reverse('telegram_hook', args=[bot.webhook_token]), json.dumps({'message': {'chat': {'id': 999}, 'text': code}}), content_type='application/json')
 
-    assert _telegram_bot_now(bot).chat_id == '123'
+    assert _telegram_bot_now(bot).chat_id == ''
+
+
+def test_setup_drops_a_code_that_is_left_on_a_bot_that_has_a_chat(u1_s1, space_1):
+    from django_scopes import scopes_disabled
+
+    from cookbook.models import TelegramBot
+    bot = _telegram_bot(space_1, u1_s1, chat_id='123')
+    with scopes_disabled():
+        TelegramBot.objects.filter(pk=bot.pk).update(setup_code='left-over')
+
+    with _telegram_answer():
+        u1_s1.post(reverse('telegram_setup', args=[bot.pk]))
+
+    assert _telegram_bot_now(bot).setup_code == ''
+
+
+@pytest.mark.parametrize("message", [{'chat': {'id': 123}}, {'chat': {'id': 123}, 'text': 5}])
+def test_a_message_without_text_does_not_claim_the_bot(message, u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+    with _telegram_answer():
+        u1_s1.post(reverse('telegram_setup', args=[bot.pk]))
+
+    u1_s1.post(reverse('telegram_hook', args=[bot.webhook_token]), json.dumps({'message': message}), content_type='application/json')
+
+    assert _telegram_bot_now(bot).chat_id == ''
 
 
 def test_remove_drops_an_unused_code(u1_s1, space_1):
