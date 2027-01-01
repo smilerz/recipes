@@ -52,7 +52,8 @@ import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {computed, onMounted, ref, watch} from "vue";
-import {ApiApi, User} from "@/openapi";
+import {User} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {useDjangoUrls} from "@/composables/useDjangoUrls";
@@ -69,9 +70,7 @@ const savedUser = ref('')
 const userChanged = computed(() => savedUser.value !== '' && JSON.stringify(user.value) !== savedUser.value)
 
 onMounted(() => {
-    let api = new ApiApi()
-
-    api.apiUserRetrieve({id: useUserPreferenceStore().userSettings.user.id!}).then(r => {
+    api().apiUserRetrieve({id: useUserPreferenceStore().userSettings.user.id!}).then(r => {
         user.value = r
         savedUser.value = JSON.stringify(r)
     }).catch(err => {
@@ -94,8 +93,7 @@ watch(() => userPrefs.userSettings.image?.id, (newId, oldId) => {
 })
 
 function save() {
-    let api = new ApiApi()
-    api.apiUserPartialUpdate({id: user.value.id!, patchedUser: user.value}).then(r => {
+    api().apiUserPartialUpdate({id: user.value.id!, patchedUser: user.value}).then(r => {
         user.value = r
         savedUser.value = JSON.stringify(r)
         return userPrefs.updateUserSettings(true)

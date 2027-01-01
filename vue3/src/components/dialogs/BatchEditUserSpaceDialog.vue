@@ -30,7 +30,8 @@ import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromString, 
 import BatchActionDialog from '@/components/dialogs/BatchActionDialog.vue'
 import {useUnsavedInput} from '@/composables/useUnsavedInput'
 import {useI18n} from "vue-i18n";
-import {ApiApi, ApiFoodBatchUpdateUpdateRequest, ApiRecipeBatchUpdateUpdateRequest, ApiUserSpaceBatchUpdateUpdateRequest, Food, Recipe, RecipeOverview, UserSpace} from "@/openapi";
+import {ApiFoodBatchUpdateUpdateRequest, ApiRecipeBatchUpdateUpdateRequest, ApiUserSpaceBatchUpdateUpdateRequest, Food, Recipe, RecipeOverview, UserSpace} from "@/openapi";
+import {api} from "@/api/client";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 
 const emit = defineEmits(['change'])
@@ -65,7 +66,7 @@ watch(dialog, (newValue, oldValue) => {
  * the batch request, run by BatchActionDialog
  */
 function batchUpdateUserSpaces() {
-    return new ApiApi().apiUserSpaceBatchUpdateUpdate(batchUpdateRequest.value)
+    return api().apiUserSpaceBatchUpdateUpdate(batchUpdateRequest.value)
 }
 
 </script>

@@ -44,7 +44,8 @@
 <script setup lang="ts">
 import {computed, PropType, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
-import {ApiApi, type MealPlan} from "@/openapi";
+import {type MealPlan} from "@/openapi";
+import {api} from "@/api/client";
 import AddToShoppingDialog from "@/components/dialogs/AddToShoppingDialog.vue";
 import InventoryQuickAddDialog from "@/components/dialogs/InventoryQuickAddDialog.vue";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
@@ -116,7 +117,7 @@ async function markSubsOnHand() {
     try {
         const {quickAddToInventory} = useInventoryActions()
         for (const sub of props.subs) {
-            const food = (await new ApiApi().apiFoodList({recipe: sub.id, pageSize: 1})).results[0]
+            const food = (await api().apiFoodList({recipe: sub.id, pageSize: 1})).results[0]
             if (!food) {
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, new Error(t('PrepNoFoodToStock', {name: sub.name})))
                 continue
@@ -156,7 +157,7 @@ async function planNext() {
     planning.value = true
     try {
         // the related list does not carry servings, so ask for the sub-recipe as the prep section does
-        const recipe = await new ApiApi().apiRecipeRetrieve({id: sub.id})
+        const recipe = await api().apiRecipeRetrieve({id: sub.id})
         planDefaults.value = {
             recipe,
             servings: prepServings({subServings: recipe.servings, dishServings: dish.servings, dishRecipeServings: dish.recipe?.servings}),

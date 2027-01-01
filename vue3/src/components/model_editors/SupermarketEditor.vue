@@ -88,7 +88,8 @@
 <script setup lang="ts">
 
 import {computed, ref, watch} from "vue";
-import {ApiApi, Supermarket, SupermarketCategory, SupermarketCategoryRelation} from "@/openapi";
+import {Supermarket, SupermarketCategory, SupermarketCategoryRelation} from "@/openapi";
+import {api} from "@/api/client";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -133,8 +134,7 @@ initialize(props, {
     },
 }, {
     before: () => {
-        const api = new ApiApi()
-        return fetchAllPages((page, pageSize) => api.apiSupermarketCategoryList({page, pageSize})).then(rows => {
+        return fetchAllPages((page, pageSize) => api().apiSupermarketCategoryList({page, pageSize})).then(rows => {
             supermarketCategories.value = rows
         })
     },
@@ -173,10 +173,9 @@ function sortCategoryRelations(startIndex: number = 0) {
 }
 
 async function saveOrder(relations: SupermarketCategoryRelation[]) {
-    const api = new ApiApi()
     try {
         for (const sc of relations) {
-            await api.apiSupermarketCategoryRelationUpdate({id: sc.id!, supermarketCategoryRelation: sc})
+            await api().apiSupermarketCategoryRelationUpdate({id: sc.id!, supermarketCategoryRelation: sc})
         }
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
@@ -188,7 +187,7 @@ async function saveOrder(relations: SupermarketCategoryRelation[]) {
 
 /** part of a new order may be saved: show what the server has */
 async function reloadOrder() {
-    await new ApiApi().apiSupermarketRetrieve({id: editingObj.value.id!})
+    await api().apiSupermarketRetrieve({id: editingObj.value.id!})
         .then(r => editingObjectSupermarketCategoriesRelations.value = r.categoryToSupermarket)
         .catch(e => useMessageStore().addError(ErrorMessageType.FETCH_ERROR, e))
     // and what was dragged while it was loading was based on the old list
@@ -201,8 +200,6 @@ async function reloadOrder() {
  * @param sCR SupermarketCategoryRelation to add
  */
 function addCategoryRelation(sCR: SupermarketCategoryRelation) {
-    let api = new ApiApi()
-
     preventSort.value = true
 
     let relationIndex = editingObjectSupermarketCategoriesRelations.value.findIndex(e => e.category.id == sCR.category.id)
@@ -217,7 +214,7 @@ function addCategoryRelation(sCR: SupermarketCategoryRelation) {
         sCR.order = editingObjectSupermarketCategoriesRelations.value[editingObjectSupermarketCategoriesRelations.value.length - 1].order! + 1
     }
 
-    api.apiSupermarketCategoryRelationCreate({supermarketCategoryRelation: sCR}).then(r => {
+    api().apiSupermarketCategoryRelationCreate({supermarketCategoryRelation: sCR}).then(r => {
 
         // add to / update in client list
         if (relationIndex != -1) {
@@ -241,8 +238,6 @@ function addCategoryRelation(sCR: SupermarketCategoryRelation) {
  * @param sCR SupermarketCategoryRelation to remove
  */
 function removeCategoryRelation(sCR: SupermarketCategoryRelation) {
-    let api = new ApiApi()
-
     // remove from client list
     let relationIndex = editingObjectSupermarketCategoriesRelations.value.findIndex(e => e.category.id == sCR.category.id)
     if (relationIndex != -1) {
@@ -253,7 +248,7 @@ function removeCategoryRelation(sCR: SupermarketCategoryRelation) {
     if (sCR.id) {
         const id = sCR.id
         // behind the saves on their way, which may still name this relation
-        sortSaves = sortSaves.then(() => api.apiSupermarketCategoryRelationDestroy({id}).catch((err: any) => {
+        sortSaves = sortSaves.then(() => api().apiSupermarketCategoryRelationDestroy({id}).catch((err: any) => {
             useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
         }))
     }

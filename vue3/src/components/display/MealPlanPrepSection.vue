@@ -64,7 +64,8 @@ import {computed, onMounted, PropType, ref, watch} from "vue";
 import {DateTime} from "luxon";
 import {useI18n} from "vue-i18n";
 import DateInput from '@/components/inputs/DateInput.vue'
-import {ApiApi, MealPlan, MealType, Recipe, RecipeOverview} from "@/openapi";
+import {MealPlan, MealType, Recipe, RecipeOverview} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import PrepToggleButton from "@/components/display/PrepToggleButton.vue";
@@ -153,9 +154,8 @@ async function load() {
     editing.value = {}
     loaded.value = undefined
     if (!props.recipe?.id) return
-    const api = new ApiApi()
     try {
-        const [dish, related] = await Promise.all([api.apiRecipeRetrieve({id: props.recipe.id}), store.relatedOf(props.recipe.id)])
+        const [dish, related] = await Promise.all([api().apiRecipeRetrieve({id: props.recipe.id}), store.relatedOf(props.recipe.id)])
         dishRecipeServings.value = dish.servings
         const foodRecipeIds = new Set(dish.steps.flatMap(step => step.ingredients.map(i => i.food?.recipe?.id)).filter((id): id is number => id != undefined))
         // opening is where the choice between adding to a plan and making a new one is made: ask fresh, not from a copy another device may
@@ -163,7 +163,7 @@ async function load() {
         store.invalidateRecipePlans(related.map(rel => rel.id))
         // each sub-recipe is a request of its own; the plans of all of them are one
         const [subs, planned] = await Promise.all([
-            Promise.all(related.map(rel => api.apiRecipeRetrieve({id: rel.id}))),
+            Promise.all(related.map(rel => api().apiRecipeRetrieve({id: rel.id}))),
             plannedOf(related.map(rel => rel.id)),
         ])
         const loadedRows = subs.map((sub): PrepRow => {
@@ -334,7 +334,6 @@ async function onEditClosed(open: boolean | undefined) {
  * the next save makes only what is still missing. A failure is reported, then thrown with `touched` for what was made before it
  */
 async function commit(): Promise<MealPlan[]> {
-    const api = new ApiApi()
     const touched: MealPlan[] = []
     let failure: unknown
     try {
@@ -342,7 +341,7 @@ async function commit(): Promise<MealPlan[]> {
             for (const plan of row.planned) {
                 const extra = pending.value[plan.id!]
                 if (!extra) continue
-                touched.push(await api.apiMealPlanPartialUpdate({
+                touched.push(await api().apiMealPlanPartialUpdate({
                     id: plan.id!,
                     patchedMealPlan: {servings: plan.servings + extra, note: appendDishToNote(plan.note, props.dishName, props.fromDate)},
                 }))
@@ -350,7 +349,7 @@ async function commit(): Promise<MealPlan[]> {
                 delete followsDish.value[plan.id!]
             }
             for (const entry of [...row.entries]) {
-                touched.push(await api.apiMealPlanCreate({
+                touched.push(await api().apiMealPlanCreate({
                     mealPlan: {
                         recipe: row.recipe as unknown as RecipeOverview,
                         servings: entry.servings,

@@ -503,7 +503,6 @@ import {useI18n} from "vue-i18n";
 import {computed, onMounted, ref, watch} from "vue";
 import {
     AiProvider,
-    ApiApi,
     ImportLog,
     Recipe,
     type RecipeFromSource,
@@ -514,6 +513,7 @@ import {
     type SourceImportUnit,
     Step
 } from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, MessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useRouter} from "vue-router";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
@@ -549,7 +549,6 @@ async function doListImport() {
     listImportRunning = true
     loading.value = true
 
-    const api = new ApiApi()
     const urls = urlListImportInput.value.split('\n').filter(url => url.trim() != '')
     urlListImportInput.value = urls.join('\n')
     let saved = 0
@@ -560,7 +559,7 @@ async function doListImport() {
 
         let source: RecipeFromSourceResponse
         try {
-            source = await api.apiRecipeFromSourceCreate({recipeFromSource: {url}})
+            source = await api().apiRecipeFromSourceCreate({recipeFromSource: {url}})
             // a link shared from a Tandoor is saved by the request itself
             if (!source.recipe && source.recipeId == null) throw new Error(source.msg)
         } catch (err: any) {
@@ -578,7 +577,7 @@ async function doListImport() {
         if (!source.recipe) {
             saved++
             try {
-                urlListImportedRecipes.value.push(await api.apiRecipeRetrieve({id: source.recipeId!}))
+                urlListImportedRecipes.value.push(await api().apiRecipeRetrieve({id: source.recipeId!}))
             } catch (err) {
                 useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
             }
@@ -590,7 +589,7 @@ async function doListImport() {
             // recipe-create write shape - the one intentional looseness is
             // ingredient.order allowing null (vs number|undefined on write), which the
             // backend already defaults if omitted; this call has shipped as-is.
-            const recipe = await api.apiRecipeCreate({recipe: source.recipe as unknown as Recipe})
+            const recipe = await api().apiRecipeCreate({recipe: source.recipe as unknown as Recipe})
             saved++
             urlListImportedRecipes.value.push(recipe)
             // Attach the scraped image if there is one; the batch goes on whether or not that succeeds.
@@ -725,11 +724,10 @@ let readingSource = false
 function loadRecipeFromUrl(recipeFromSourceRequest: RecipeFromSource) {
     if (readingSource) return
     readingSource = true
-    let api = new ApiApi()
     loading.value = true
     importResponse.value = {} as RecipeFromSourceResponse
 
-    api.apiRecipeFromSourceCreate({recipeFromSource: recipeFromSourceRequest}).then(r => {
+    api().apiRecipeFromSourceCreate({recipeFromSource: recipeFromSourceRequest}).then(r => {
         if (r.recipeId != null) {
             router.push({name: 'RecipeViewPage', params: {id: r.recipeId}})
             return
@@ -823,7 +821,7 @@ function appImport() {
 }
 
 function recLoadImportLog(importLogId: number) {
-    pollWhileRunning(() => new ApiApi().apiImportLogRetrieve({id: importLogId}), r => {
+    pollWhileRunning(() => api().apiImportLogRetrieve({id: importLogId}), r => {
         appImportLog.value = r
     }, err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
@@ -837,8 +835,6 @@ let creatingRecipe = false
  * create recipe in database
  */
 function createRecipeFromImport() {
-    let api = new ApiApi()
-
     if (importResponse.value.recipe && !creatingRecipe) {
         creatingRecipe = true
         loading.value = true
@@ -846,7 +842,7 @@ function createRecipeFromImport() {
         const ticked = {...importResponse.value.recipe, keywords: (importResponse.value.recipe.keywords ?? []).filter(k => k.importKeyword)}
 
         // see the SourceImportRecipe -> Recipe cast note in doListImport() above
-        api.apiRecipeCreate({recipe: ticked as unknown as Recipe}).then(recipe => {
+        api().apiRecipeCreate({recipe: ticked as unknown as Recipe}).then(recipe => {
             const navigate = () => {
                 creatingRecipe = false
                 if (editAfterImport.value) {

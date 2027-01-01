@@ -1,13 +1,13 @@
 import type {ActionConfirmEntry} from '@/components/dialogs/ActionConfirmDialog.vue'
 import type {InventoryQuickAddResult} from '@/components/dialogs/InventoryQuickAddDialog.vue'
 import type {ActionConfirmDialogInstance, FoodRef, TranslateFunc} from '@/composables/modellist/types'
-import {ApiApi, type Food, type InventoryEntry, type InventoryLocation, type Unit} from '@/openapi'
+import {type Food, type InventoryEntry, type InventoryLocation, type Unit} from '@/openapi'
+import {api} from '@/api/client'
 import {ErrorMessageType, MessageType, useMessageStore} from '@/stores/MessageStore'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {confirmRemoveEntries} from '@/composables/confirmRemoveEntries'
 import {amountWithUnit, expiryDateLabel, isoDateToApiDate} from '@/utils/pantry_utils'
 
-const api = new ApiApi()
 
 /**
  * FR-D6: surface an add-to-pantry, including the (possibly auto-set) expiry, so the date is never
@@ -54,7 +54,7 @@ export type InventoryQuickAddDialogInstance = {
 async function loadInventoryLocations(t: TranslateFunc): Promise<InventoryLocationRef[] | null> {
     let locations: InventoryLocationRef[]
     try {
-        const result = await api.apiInventoryLocationList({pageSize: 100})
+        const result = await api().apiInventoryLocationList({pageSize: 100})
         locations = (result.results ?? []).filter(l => l.id != null).map(l => ({
             id: l.id!,
             name: l.name,
@@ -81,7 +81,7 @@ export function useInventoryActions() {
     async function addToInventory(food: FoodRef, location: InventoryLocationRef, amount: number = 1, unit?: Unit | null, expires?: string | null): Promise<InventoryEntry> {
         const store = useUserPreferenceStore()
         try {
-            return await api.apiInventoryEntryCreate({
+            return await api().apiInventoryEntryCreate({
                 inventoryEntry: {
                     food: {id: food.id, name: food.name} as Food,
                     inventoryLocation: {id: location.id, name: location.name, household: location.household} as InventoryLocation,
@@ -158,7 +158,7 @@ export function useInventoryActions() {
             message: t('RemoveFromInventoryConfirm', {name: food.name}),
             icon: '$pantry',
             load: async () => {
-                const result = await api.apiInventoryEntryList({foodId: food.id, pageSize: 100})
+                const result = await api().apiInventoryEntryList({foodId: food.id, pageSize: 100})
                 return (result.results ?? []).map((e: InventoryEntry) => {
                     const text = amountWithUnit(e) || t('Pantry')
                     const subtextParts: string[] = []
@@ -167,7 +167,7 @@ export function useInventoryActions() {
                     return {id: e.id!, text, subtext: subtextParts.join(' · ') || undefined, icon: '$pantry'} as ActionConfirmEntry
                 })
             },
-            destroy: id => api.apiInventoryEntryDestroy({id}),
+            destroy: id => api().apiInventoryEntryDestroy({id}),
         })
         return !!removal && removal.failed < removal.selected
     }
@@ -228,9 +228,9 @@ export function useInventoryActions() {
     async function undoMarkOut(entryId: number, amount: number, shoppingEntryId?: number): Promise<void> {
         try {
             // TODO: regenerate OpenAPI schema — PatchedInventoryEntry.amount accepts a plain number
-            await api.apiInventoryEntryPartialUpdate({id: entryId, patchedInventoryEntry: {amount} as any})
+            await api().apiInventoryEntryPartialUpdate({id: entryId, patchedInventoryEntry: {amount} as any})
             if (shoppingEntryId != null) {
-                await api.apiShoppingListEntryDestroy({id: shoppingEntryId})
+                await api().apiShoppingListEntryDestroy({id: shoppingEntryId})
             }
         } catch (err) {
             useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
@@ -248,13 +248,13 @@ export function useInventoryActions() {
         const originalAmount = entry.amount ?? 1
         try {
             // TODO: regenerate OpenAPI schema — PatchedInventoryEntry.amount accepts a plain number
-            await api.apiInventoryEntryPartialUpdate({id: entry.id, patchedInventoryEntry: {amount: 0} as any})
+            await api().apiInventoryEntryPartialUpdate({id: entry.id, patchedInventoryEntry: {amount: 0} as any})
         } catch (err) {
             useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
             return false
         }
         try {
-            const created = await api.apiShoppingListEntryCreate({
+            const created = await api().apiShoppingListEntryCreate({
                 shoppingListEntry: {food: {id: entry.food.id, name: entry.food.name}, amount: 1, unit: entry.unit ?? undefined} as any,
             })
             useMessageStore().addMessage(
@@ -285,7 +285,7 @@ export function useInventoryActions() {
      */
     async function checkInventoryStatus(foodId: number): Promise<boolean> {
         try {
-            const result = await api.apiInventoryEntryList({foodId, pageSize: 1})
+            const result = await api().apiInventoryEntryList({foodId, pageSize: 1})
             return (result.count ?? 0) > 0
         } catch {
             return false

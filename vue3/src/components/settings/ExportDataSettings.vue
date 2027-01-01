@@ -50,7 +50,8 @@ import DialogActions from '@/components/dialogs/DialogActions.vue'
 import {computed, ref} from "vue";
 import {INTEGRATIONS} from "@/utils/integration_utils.ts";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
-import {ApiApi, CustomFilter, ExportLog, Recipe, RecipeSimple} from "@/openapi";
+import {CustomFilter, ExportLog, Recipe, RecipeSimple} from "@/openapi";
+import {api} from "@/api/client";
 import {useDjangoUrls} from "@/composables/useDjangoUrls.ts";
 import {pollWhileRunning} from "@/composables/usePolling.ts";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
@@ -86,11 +87,10 @@ const exportFormats = computed(() => {
 })
 
 function doExport() {
-    let api = new ApiApi()
     exportLog.value = {} as ExportLog
     loading.value = true
 
-    api.apiExportCreate({exportRequest: {all: allRecipes.value, type: exportType.value, recipes: selectedRecipes.value as unknown as RecipeSimple[], customFilter: selectedFilter.value}}).then(r => {
+    api().apiExportCreate({exportRequest: {all: allRecipes.value, type: exportType.value, recipes: selectedRecipes.value as unknown as RecipeSimple[], customFilter: selectedFilter.value}}).then(r => {
         exportLog.value = r
         recRefreshExportLog()
     }).catch(err => {
@@ -102,11 +102,10 @@ function doExport() {
 }
 
 function doPortableExport() {
-    const api = new ApiApi()
     portableLoading.value = true
     portableSummary.value = null
 
-    api.apiExportPortableDataCreate({
+    api().apiExportPortableDataCreate({
         portableDataExportRequest: {includeFoods: includeFoods.value, includeKeywords: includeKeywords.value, includeBooks: includeBooks.value},
     }).then(r => {
         const content = (r as any).content ?? {foods: [], keywords: [], books: []}
@@ -130,7 +129,7 @@ function downloadJson(data: object, filename: string) {
 }
 
 function recRefreshExportLog() {
-    pollWhileRunning(() => new ApiApi().apiExportLogRetrieve({id: exportLog.value.id!}), r => {
+    pollWhileRunning(() => api().apiExportLogRetrieve({id: exportLog.value.id!}), r => {
         exportLog.value = r
         if (!r.running) {
             loading.value = false

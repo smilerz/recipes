@@ -1,5 +1,6 @@
 import {ref} from 'vue'
-import {AccessToken, ApiApi} from '@/openapi'
+import {AccessToken} from '@/openapi'
+import {api} from '@/api/client'
 
 const FIVE_YEARS_MS = 5 * 365 * 24 * 60 * 60 * 1000
 
@@ -12,8 +13,6 @@ const pending = new Map<string, Promise<AccessToken>>()
  * the old one keeps working.
  */
 export function useLinkToken(scope: 'mealplan' | 'bookmarklet') {
-    const api = new ApiApi()
-
     const id = ref<number | undefined>()
     const token = ref('')
     const created = ref<Date | undefined>()
@@ -29,11 +28,11 @@ export function useLinkToken(scope: 'mealplan' | 'bookmarklet') {
 
     async function findOrCreate(): Promise<AccessToken> {
         const now = Date.now()
-        const current = (await api.apiAccessTokenList())
+        const current = (await api().apiAccessTokenList())
             .filter(t => t.scope === scope && t.expires.getTime() > now)
             .sort((a, b) => b.created.getTime() - a.created.getTime())[0]
 
-        return current ?? await api.apiAccessTokenCreate({accessToken: {scope, expires: new Date(now + FIVE_YEARS_MS)} as AccessToken})
+        return current ?? await api().apiAccessTokenCreate({accessToken: {scope, expires: new Date(now + FIVE_YEARS_MS)} as AccessToken})
     }
 
     /** The newest token of this scope that is still valid, or a new one when there is none. */
@@ -55,7 +54,7 @@ export function useLinkToken(scope: 'mealplan' | 'bookmarklet') {
     async function rotate(graceDays: number) {
         loading.value = true
         try {
-            use(await api.apiAccessTokenRotateCreate({id: id.value!, accessTokenRotate: {graceDays}}))
+            use(await api().apiAccessTokenRotateCreate({id: id.value!, accessTokenRotate: {graceDays}}))
         } finally {
             loading.value = false
         }

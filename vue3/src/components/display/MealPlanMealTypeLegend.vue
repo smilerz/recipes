@@ -11,7 +11,8 @@
 
 <script setup lang="ts">
 import {computed, onMounted, ref} from "vue";
-import {ApiApi, MealType} from "@/openapi";
+import {MealType} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import {fetchAllPages} from "@/utils/paging_utils";
 
@@ -20,8 +21,7 @@ const loaded = ref<MealType[]>([])
 const mealTypes = computed(() => [...loaded.value].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)))
 
 onMounted(() => {
-    const api = new ApiApi()
-    fetchAllPages((page, pageSize) => api.apiMealTypeList({page, pageSize})).then(rows => {
+    fetchAllPages((page, pageSize) => api().apiMealTypeList({page, pageSize})).then(rows => {
         loaded.value = rows
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

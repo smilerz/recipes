@@ -61,7 +61,8 @@
 
 import {computed, onMounted, onUnmounted, ref, watch} from 'vue'
 import {SearchResult} from "@/types/SearchTypes";
-import {ApiApi, Recipe, RecipeFlat, RecipeOverview} from "@/openapi";
+import {Recipe, RecipeFlat, RecipeOverview} from "@/openapi";
+import {api} from "@/api/client";
 import {useRouter} from "vue-router";
 import {useDisplay} from "vuetify";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
@@ -179,8 +180,7 @@ function loadFlatRecipes() {
     if (flatListRequested) return
     flatListRequested = true
     flatListLoading.value = true
-    const api = new ApiApi()
-    api.apiRecipeFlatList().then(r => {
+    api().apiRecipeFlatList().then(r => {
         flatRecipes.value = r
     }).catch(err => {
         flatListRequested = false
@@ -197,10 +197,9 @@ watch(debouncedSearchQuery, (val) => {
     // an emptied box has nothing running: the search it replaced is aborted
     asyncLoading.value = val != null && val != ''
     if (val != null && val != '') {
-        let api = new ApiApi()
         const requestSignal = signal.value
         // the results are names, no cards, so nothing needs the make now answer
-        api.apiRecipeList({query: val, makenowBadge: false}, {signal: requestSignal}).then(r => {
+        api().apiRecipeList({query: val, makenowBadge: false}, {signal: requestSignal}).then(r => {
             asyncSearchResults.value = r.results
         }).catch(err => {
             if (err.name !== 'AbortError' && err.cause.name !== 'AbortError') {

@@ -54,7 +54,8 @@ import {EditorSupportedModels, EditorSupportedTypes, getGenericModelFromStringOr
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {useI18n} from "vue-i18n";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
-import {ApiApi, Automation} from "@/openapi";
+import {Automation} from "@/openapi";
+import {api} from "@/api/client";
 
 const emit = defineEmits(['change'])
 
@@ -88,8 +89,6 @@ watch(dialog, (newValue, oldValue) => {
  * merge source into selected target, one after another: merges into one target sent together race each other on the server
  */
 async function mergeModel() {
-    const api = new ApiApi()
-
     if (target.value == null) return
     const mergeTarget: EditorSupportedTypes = target.value
 
@@ -102,7 +101,7 @@ async function mergeModel() {
                 param2: (mergeTarget as any).name,
                 type: genericModel.model.mergeAutomation
             } as Automation
-            await api.apiAutomationCreate({automation: automation}).catch(err => {
+            await api().apiAutomationCreate({automation: automation}).catch(err => {
                 useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
             })
         }

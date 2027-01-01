@@ -83,7 +83,8 @@ import {computed, ref} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 import {DateTime} from "luxon";
-import {ApiApi, FoodShopping, InventoryLocation, Unit} from "@/openapi";
+import {FoodShopping, InventoryLocation, Unit} from "@/openapi";
+import {api} from "@/api/client";
 import {fetchAllPages} from "@/utils/paging_utils";
 import {parseBooleanAnnotation} from "@/utils/model_utils";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -222,14 +223,13 @@ async function load() {
     rows.value = []
     loadedSnapshot.value = editsSnapshot()
     olderCount.value = 0
-    const api = new ApiApi()
     try {
         // unbounded checked=true history reads years-old purchases (FR-F1 regression); bound it to the chosen
         // period, newest first so the page holds the latest purchases when the period has more than fit.
         const [checked, locationRows] = await Promise.all([
-            api.apiShoppingListEntryList({checked: true, pageSize: PAGE_SIZE, updatedAfter: since(), ordering: '-completed_at'}),
+            api().apiShoppingListEntryList({checked: true, pageSize: PAGE_SIZE, updatedAfter: since(), ordering: '-completed_at'}),
             // locations are optional (null -> backend default); their failure must not kill seeding
-            fetchAllPages((page, pageSize) => api.apiInventoryLocationList({page, pageSize})).catch((): InventoryLocation[] => []),
+            fetchAllPages((page, pageSize) => api().apiInventoryLocationList({page, pageSize})).catch((): InventoryLocation[] => []),
         ])
         if (!isLatest()) return
         // lowest id first — mirrors the server's default-location pick (FR-B5)
@@ -269,7 +269,7 @@ async function confirm() {
     saving.value = true
     const items = stockUpItemsFromRows(rows.value)
     try {
-        await new ApiApi().apiInventoryEntryStockUpCreate({stockUp: {items}})
+        await api().apiInventoryEntryStockUpCreate({stockUp: {items}})
         useMessageStore().addMessage(MessageType.SUCCESS, t('StockedN', {count: items.length}), 3000)
         // listed in the shopping undo history, greyed out: undo never removes inventory
         useShoppingStore().registerNote('PANTRY_ADD', items.length)

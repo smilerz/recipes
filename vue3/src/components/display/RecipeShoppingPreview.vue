@@ -61,7 +61,8 @@
 <script setup lang="ts">
 
 import {computed, nextTick, onMounted, PropType, ref, watch} from "vue";
-import {ApiApi, MealPlan, Recipe, RecipeFlat, RecipeOverview, ShoppingList, ShoppingListEntry, type ShoppingListEntryBulkCreate, ShoppingListRecipe} from "@/openapi";
+import {MealPlan, Recipe, RecipeFlat, RecipeOverview, ShoppingList, ShoppingListEntry, type ShoppingListEntryBulkCreate, ShoppingListRecipe} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {ShoppingDialogRecipe, ShoppingDialogRecipeEntry} from "@/types/Shopping";
 import FoodAmount from "@/components/display/FoodAmount.vue";
@@ -290,7 +291,6 @@ function rememberLoadedChoices() {
  * load data for the given recipe and all of its related recipes
  */
 function loadRecipeData() {
-    let api = new ApiApi()
     loading.value = true
 
     // the opener already has them (the meal plan's Prep section loaded the same recipes): nothing to fetch
@@ -305,7 +305,7 @@ function loadRecipeData() {
         return
     }
 
-    let recipeRequest = api.apiRecipeRetrieve({id: props.recipe.id!}).then(r => {
+    let recipeRequest = api().apiRecipeRetrieve({id: props.recipe.id!}).then(r => {
         recipe.value = r
         servings.value = props.mealPlan?.servings || (r.servings ? r.servings : 1)
         panel.value = r.id!
@@ -313,8 +313,8 @@ function loadRecipeData() {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
 
-    api.apiRecipeRelatedList({id: props.recipe.id!}).then(r => {
-        const relatedRequests = Promise.allSettled(r.map(rs => api.apiRecipeRetrieve({id: rs.id!})))
+    api().apiRecipeRelatedList({id: props.recipe.id!}).then(r => {
+        const relatedRequests = Promise.allSettled(r.map(rs => api().apiRecipeRetrieve({id: rs.id!})))
 
         Promise.all([recipeRequest, relatedRequests]).then(([, results]) => {
             // in the order the server relates them, not the order they answered in
@@ -341,7 +341,6 @@ function bulkEntry(entry: ShoppingDialogRecipeEntry) {
  * being made becomes the shopping list of its prep entry instead
  */
 async function createShoppingListRecipe(): Promise<boolean> {
-    let api = new ApiApi()
     loading.value = true
 
     // read now: saving the plan makes the opener create the prep entries, which changes what is being made
@@ -386,15 +385,15 @@ async function createShoppingListRecipe(): Promise<boolean> {
     // what this press has made, so a failure can take it back: a half-filled list would be added again by the next try
     const made: number[] = []
     try {
-        const slr = await api.apiShoppingListRecipeCreate({shoppingListRecipe: shoppingListRecipe})
+        const slr = await api().apiShoppingListRecipeCreate({shoppingListRecipe: shoppingListRecipe})
         made.push(slr.id!)
-        await api.apiShoppingListRecipeBulkCreateEntriesCreate({id: slr.id!, shoppingListEntryBulkCreate: shoppingListEntries})
+        await api().apiShoppingListRecipeBulkCreateEntriesCreate({id: slr.id!, shoppingListEntryBulkCreate: shoppingListEntries})
         for (const list of prepLists) {
             const prepEntry = props.prepEntryFor?.(list.recipeId)
             if (!prepEntry?.id || list.entries.length === 0) continue
-            const prepSlr = await api.apiShoppingListRecipeCreate({shoppingListRecipe: {recipe: list.recipeId, servings: list.servings, mealplan: prepEntry.id} as ShoppingListRecipe})
+            const prepSlr = await api().apiShoppingListRecipeCreate({shoppingListRecipe: {recipe: list.recipeId, servings: list.servings, mealplan: prepEntry.id} as ShoppingListRecipe})
             made.push(prepSlr.id!)
-            await api.apiShoppingListRecipeBulkCreateEntriesCreate({id: prepSlr.id!, shoppingListEntryBulkCreate: {entries: list.entries, shoppingListsIds} as ShoppingListEntryBulkCreate})
+            await api().apiShoppingListRecipeBulkCreateEntriesCreate({id: prepSlr.id!, shoppingListEntryBulkCreate: {entries: list.entries, shoppingListsIds} as ShoppingListEntryBulkCreate})
         }
         if (!props.quiet) useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
         emit('created')
@@ -402,7 +401,7 @@ async function createShoppingListRecipe(): Promise<boolean> {
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
         for (const id of made) {
-            await api.apiShoppingListRecipeDestroy({id}).catch(e => useMessageStore().addError(ErrorMessageType.DELETE_ERROR, e))
+            await api().apiShoppingListRecipeDestroy({id}).catch(e => useMessageStore().addError(ErrorMessageType.DELETE_ERROR, e))
         }
         return false
     } finally {

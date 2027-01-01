@@ -63,7 +63,8 @@
 import {usePageSize} from "@/composables/usePageSize"
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import {ref} from "vue";
-import {ApiApi, Recipe, RecipeBook, RecipeBookEntry, SharedUser} from "@/openapi";
+import {Recipe, RecipeBook, RecipeBookEntry, SharedUser} from "@/openapi";
+import {api} from "@/api/client";
 import {VDataTableUpdateOptions} from "@/vuetify";
 
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -121,14 +122,13 @@ async function addRecipeToBook() {
     const recipe = selectedRecipe.value?.id
     if (recipe == undefined) return
 
-    const api = new ApiApi()
     const book = editingObj.value.id!
 
     let duplicateFound = recipeBookEntries.value.some(rBE => rBE.recipe == recipe)
     // the table holds one page: ask the server about the rest of the book
     if (!duplicateFound && itemCount.value > recipeBookEntries.value.length) {
         try {
-            duplicateFound = (await api.apiRecipeBookEntryList({book, recipe, pageSize: 1, makenowBadge: false})).count > 0
+            duplicateFound = (await api().apiRecipeBookEntryList({book, recipe, pageSize: 1, makenowBadge: false})).count > 0
         } catch (err) {
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
             return
@@ -141,7 +141,7 @@ async function addRecipeToBook() {
         return
     }
 
-    api.apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe}}).then(r => {
+    api().apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe}}).then(r => {
         // the server answers a second add of the same recipe with the entry it already made
         if (!recipeBookEntries.value.some(rBE => rBE.id == r.id)) {
             recipeBookEntries.value.push(r)
@@ -158,13 +158,11 @@ async function addRecipeToBook() {
  * @param recipeBookEntry
  */
 function removeRecipeFromBook(recipeBookEntry: RecipeBookEntry) {
-    let api = new ApiApi()
-
     // capture for undo before deleting
     const book = recipeBookEntry.book
     const recipe = recipeBookEntry.recipe
 
-    api.apiRecipeBookEntryDestroy({id: recipeBookEntry.id!}).then((r) => {
+    api().apiRecipeBookEntryDestroy({id: recipeBookEntry.id!}).then((r) => {
         // looked up now: another remove or a page change may have moved the rows since the click
         const index = recipeBookEntries.value.findIndex(rBE => rBE.id! == recipeBookEntry.id!)
         if (index >= 0) recipeBookEntries.value.splice(index, 1)
@@ -189,9 +187,7 @@ function removeRecipeFromBook(recipeBookEntry: RecipeBookEntry) {
  * undo a removeRecipeFromBook by recreating the entry and putting it back at its original position
  */
 function restoreRecipeToBook(book: number, recipe: number, read: number, index: number) {
-    let api = new ApiApi()
-
-    api.apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe}}).then(r => {
+    api().apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe}}).then(r => {
         if (pagesRead == read) {
             recipeBookEntries.value.splice(Math.min(index, recipeBookEntries.value.length), 0, r)
             itemCount.value++
@@ -209,8 +205,6 @@ function restoreRecipeToBook(book: number, recipe: number, read: number, index: 
  * @param options
  */
 function loadRecipeBookEntries(options: VDataTableUpdateOptions) {
-    let api = new ApiApi()
-
     loading.value = true
     window.scrollTo({top: 0, behavior: 'smooth'})
 
@@ -219,7 +213,7 @@ function loadRecipeBookEntries(options: VDataTableUpdateOptions) {
     }
 
     pagesRead++
-    api.apiRecipeBookEntryList({page: options.page, pageSize: options.itemsPerPage ?? pageSize.value, book: editingObj.value.id, makenowBadge: false}).then((r: any) => {
+    api().apiRecipeBookEntryList({page: options.page, pageSize: options.itemsPerPage ?? pageSize.value, book: editingObj.value.id, makenowBadge: false}).then((r: any) => {
         pagesRead++
         recipeBookEntries.value = r.results
         itemCount.value = r.count

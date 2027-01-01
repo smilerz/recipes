@@ -84,7 +84,7 @@ import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.v
 import DialogActions from '@/components/dialogs/DialogActions.vue'
 
 import {ref} from "vue"
-import {ApiApi} from "@/openapi"
+import {api} from "@/api/client"
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts"
 import {useI18n} from "vue-i18n"
 
@@ -176,10 +176,9 @@ function runAnalyze() {
     if (!envelope.value) {
         return
     }
-    const api = new ApiApi()
     analyzing.value = true
 
-    api.apiImportPortableDataCreate({
+    api().apiImportPortableDataCreate({
         portableDataImportRequest: {mode: 'analyze', _export: envelope.value, mergePolicy: mergePolicy.value},
     }).then(r => {
         analysis.value = r as unknown as AnalyzeReport
@@ -202,10 +201,9 @@ function doImport() {
     if (!envelope.value || importing.value || report.value) {
         return
     }
-    const api = new ApiApi()
     importing.value = true
 
-    api.apiImportPortableDataCreate({
+    api().apiImportPortableDataCreate({
         portableDataImportRequest: {mode: 'apply', _export: envelope.value, mergePolicy: mergePolicy.value},
     }).then(r => {
         report.value = r as unknown as ApplyReport

@@ -29,7 +29,8 @@
 
 <script setup lang="ts">
 
-import {AiProvider, ApiApi} from "@/openapi";
+import {AiProvider} from "@/openapi";
+import {api} from "@/api/client";
 import {ref, watch} from "vue";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
@@ -55,9 +56,7 @@ watch(() => useUserPreferenceStore().activeSpace.aiEnabled, enabled => {
 }, {immediate: true})
 
 function loadAiProviders() {
-    let api = new ApiApi()
-
-    api.apiAiProviderList().then(r => {
+    api().apiAiProviderList().then(r => {
         aiProviders.value = r.results
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

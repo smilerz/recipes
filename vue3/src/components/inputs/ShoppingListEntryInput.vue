@@ -42,7 +42,8 @@
 
 import {onBeforeUnmount, PropType, ref} from "vue";
 import {SEARCH_DEBOUNCE_MS} from "@/utils/utils";
-import {ApiApi, Food, FoodSimple,  ShoppingListEntry, Unit} from "@/openapi";
+import {Food, FoodSimple,  ShoppingListEntry, Unit} from "@/openapi";
+import {api} from "@/api/client";
 import {useShoppingStore} from "@/stores/ShoppingStore";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
@@ -88,10 +89,9 @@ function addIngredient(amount: number, unit: Unit | null, food: Food|FoodSimple 
 }
 
 function parseIngredient() {
-    const api = new ApiApi()
     loading.value = true
 
-    api.apiIngredientParserPostCreate({ingredientParserRequest: {ingredient: ingredientInput.value}}).then(r => {
+    api().apiIngredientParserPostCreate({ingredientParserRequest: {ingredient: ingredientInput.value}}).then(r => {
         if (r.ingredient) {
             addIngredient(r.ingredient.amount, r.ingredient.unit, r.ingredient.food)
         } else {
@@ -152,7 +152,7 @@ let latestSearch = 0
 function searchFoods(query: string) {
     const request = ++latestSearch
     loading.value = true
-    return new ApiApi().apiFoodList({query: query, page: 1, pageSize: 25}).then(r => {
+    return api().apiFoodList({query: query, page: 1, pageSize: 25}).then(r => {
         if (request === latestSearch) foodOptions.value = r.results
     }).catch((err: any) => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

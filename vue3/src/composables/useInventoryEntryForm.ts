@@ -1,6 +1,7 @@
 import {computed, ref} from 'vue'
 import {DateTime} from 'luxon'
-import {ApiApi, type Food, type InventoryEntry, type InventoryLocation, type PatchedInventoryEntry, type Unit} from '@/openapi'
+import {type Food, type InventoryEntry, type InventoryLocation, type PatchedInventoryEntry, type Unit} from '@/openapi'
+import {api} from '@/api/client'
 import type {TranslateFunc} from '@/composables/modellist/types'
 import {useInventoryActions} from '@/composables/useInventoryActions'
 import {ErrorMessageType, MessageType, PreparedMessage, type StructuredMessage, useMessageStore} from '@/stores/MessageStore'
@@ -66,8 +67,7 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
 
     /** Most-used units across the space's current inventory, for the Unit field's quick-pick chips. */
     function loadCommonUnits() {
-        const api = new ApiApi()
-        api.apiInventoryEntryList({pageSize: 100}).then(r => {
+        api().apiInventoryEntryList({pageSize: 100}).then(r => {
             const counts = new Map<number, {unit: Unit, count: number}>()
             r.results.forEach(entry => {
                 if (entry.unit) {
@@ -88,7 +88,6 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
 
     /** Add a new inventory entry. */
     function addInventory() {
-        const api = new ApiApi()
         formLoading.value = true
 
         const newEntry = {
@@ -101,7 +100,7 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
             code: code.value,
         } as InventoryEntry
 
-        return api.apiInventoryEntryCreate({inventoryEntry: newEntry}).then(r => {
+        return api().apiInventoryEntryCreate({inventoryEntry: newEntry}).then(r => {
             useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
             bookingConfirmEntry.value = r
             if (r.inventoryLocation?.id != null && r.inventoryLocation.household?.id != null) {
@@ -128,7 +127,6 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
      * thaw recompute (caller_set_expires) on a genuine freezer<->fridge move.
      */
     function editInventory() {
-        const api = new ApiApi()
         if (inventoryEntry.value == null) return Promise.resolve()
 
         const expiresBeforeEdit = inventoryEntry.value.expires
@@ -158,7 +156,7 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
         }
 
         formLoading.value = true
-        return api.apiInventoryEntryPartialUpdate({id: inventoryEntry.value.id!, patchedInventoryEntry: patch}).then(r => {
+        return api().apiInventoryEntryPartialUpdate({id: inventoryEntry.value.id!, patchedInventoryEntry: patch}).then(r => {
             useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
             if (patch.expires === undefined && r.expires && (r.expires?.getTime() ?? null) !== (expiresBeforeEdit?.getTime() ?? null)) {
                 useMessageStore().addMessage(MessageType.INFO,
@@ -197,7 +195,7 @@ export function useInventoryEntryForm(t: TranslateFunc, options: UseInventoryEnt
 
     /** Fetch a lot by id and fill the form with it. False when it could not be fetched, which is reported. */
     function loadEntry(id: number): Promise<boolean> {
-        return new ApiApi().apiInventoryEntryRetrieve({id}).then(r => {
+        return api().apiInventoryEntryRetrieve({id}).then(r => {
             inventoryEntry.value = r
             inventoryEntrySelected()
             return true

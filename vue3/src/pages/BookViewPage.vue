@@ -79,7 +79,8 @@ import StateBlock from '@/components/common/StateBlock.vue'
 
 
 import {computed, onMounted, ref} from "vue";
-import {ApiApi, RecipeBook, RecipeOverview} from "@/openapi";
+import {RecipeBook, RecipeOverview} from "@/openapi";
+import {api} from "@/api/client";
 import {fetchAllPages} from "@/utils/paging_utils";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import {useDisplay} from "vuetify";
@@ -113,13 +114,12 @@ onMounted(() => {
  * load the given book and then its recipes
  */
 function loadBook() {
-    const api = new ApiApi()
     loadError.value = null
 
     // bookId is a String route-param prop; apiRecipeBookRetrieve's generated type wants a
     // number but the Raw method just interpolates it into the URL path, so passing the string
     // as-is is the existing, tested wire behavior - cast, don't coerce.
-    api.apiRecipeBookRetrieve({id: props.bookId as unknown as number}).then(r => {
+    api().apiRecipeBookRetrieve({id: props.bookId as unknown as number}).then(r => {
         book.value = r
 
         loadRecipes().catch(err => {
@@ -140,10 +140,8 @@ function loadBook() {
  * the entries of the book and then the recipes matched by its saved filter; each page is shown as soon as it arrives
  */
 async function loadRecipes() {
-    const api = new ApiApi()
-
     await fetchAllPages(async page => {
-        const r = await api.apiRecipeBookEntryList({book: props.bookId as unknown as number, page, pageSize: 50})
+        const r = await api().apiRecipeBookEntryList({book: props.bookId as unknown as number, page, pageSize: 50})
         recipes.value.push(...r.results.map(entry => entry.recipeContent))
         manualItems.value = r.count
         return r
@@ -152,7 +150,7 @@ async function loadRecipes() {
     const filter = book.value.filter
     if (!filter) return
     await fetchAllPages(async page => {
-        const r = await api.apiRecipeList({filter: filter.id!, page, pageSize: 50})
+        const r = await api().apiRecipeList({filter: filter.id!, page, pageSize: 50})
         const existingIds = new Set(recipes.value.map(rec => rec.id))
         recipes.value = recipes.value.concat(r.results.filter(rec => !existingIds.has(rec.id)))
         filterItems.value = recipes.value.length - manualItems.value

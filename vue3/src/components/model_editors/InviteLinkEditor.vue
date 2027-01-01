@@ -19,7 +19,8 @@
 
 import DateInput from '@/components/inputs/DateInput.vue'
 import {computed, ref} from "vue";
-import {ApiApi, Group, InviteLink} from "@/openapi";
+import {Group, InviteLink} from "@/openapi";
+import {api} from "@/api/client";
 import {MessageType, useMessageStore} from "@/stores/MessageStore"
 import {DateTime} from "luxon";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
@@ -48,7 +49,7 @@ initialize(props, {
         editingObj.value.group = groups.value.find(g => g.name === 'guest') ?? groups.value[0]
     },
 }, {
-    before: () => new ApiApi().apiGroupList().then(r => {
+    before: () => api().apiGroupList().then(r => {
         groups.value = r
     }),
 })

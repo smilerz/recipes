@@ -114,7 +114,8 @@ import StateBlock from "@/components/common/StateBlock.vue";
 
 import {computed, nextTick, onMounted, ref, toRaw, watch} from "vue";
 import {useI18n} from "vue-i18n";
-import {ApiApi, MealPlan, MealType, ShoppingListRecipe} from "@/openapi";
+import {MealPlan, MealType, ShoppingListRecipe} from "@/openapi";
+import {api} from "@/api/client";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import TabStrip from "@/components/common/TabStrip.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -299,9 +300,8 @@ const shoppingEntries = ref<ShoppingListEntry[] | undefined>(undefined)
 async function loadShoppingEntries() {
     if (!editingObj.value.id) return
     try {
-        const api = new ApiApi()
         const mealplan = editingObj.value.id
-        shoppingEntries.value = await fetchAllPages((page, pageSize) => api.apiShoppingListEntryList({mealplan, page, pageSize}))
+        shoppingEntries.value = await fetchAllPages((page, pageSize) => api().apiShoppingListEntryList({mealplan, page, pageSize}))
     } catch (err) {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     }
@@ -365,8 +365,6 @@ onMounted(() => {
  * component specific state setup logic
  */
 function initializeEditor() {
-    const api = new ApiApi()
-
     // load meal types and create new object based on default type when initially loading
     // TODO remove this once moved to user preference from MealType property
     loading.value = true

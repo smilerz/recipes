@@ -10,7 +10,8 @@
 <script setup lang="ts">
 import {PropType, ref, watch} from 'vue'
 import DateInput from '@/components/inputs/DateInput.vue'
-import {ApiApi, MealPlan, MealType, RecipeOverview} from '@/openapi'
+import {MealPlan, MealType, RecipeOverview} from '@/openapi'
+import {api} from '@/api/client'
 import {ErrorMessageType, PreparedMessage} from '@/stores/MessageStore'
 import {useMealPlanStore} from '@/stores/MealPlanStore'
 import BatchActionDialog from '@/components/dialogs/BatchActionDialog.vue'
@@ -53,14 +54,13 @@ function buildDateTime(): Date {
 }
 
 async function addToMealPlan() {
-    const api = new ApiApi()
     const fromDate = buildDateTime()
 
     try {
         for (const recipe of props.items) {
             const key = `${recipe.id}|${fromDate.getTime()}|${mealType.value?.id}`
             if (added.has(key)) continue
-            await api.apiMealPlanCreate({
+            await api().apiMealPlanCreate({
                 mealPlan: {
                     recipe: recipe,
                     mealType: mealType.value as MealType,

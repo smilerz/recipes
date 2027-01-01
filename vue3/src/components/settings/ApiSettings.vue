@@ -59,7 +59,8 @@
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 
 import {computed, onMounted, ref} from "vue";
-import {AccessToken, ApiApi} from "@/openapi";
+import {AccessToken} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import {DateTime} from "luxon";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
@@ -78,8 +79,7 @@ onMounted(() => {
 })
 
 function loadAccessTokens() {
-    const api = new ApiApi()
-    api.apiAccessTokenList().then(r => {
+    api().apiAccessTokenList().then(r => {
         accessTokenList.value = r
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
@@ -110,7 +110,7 @@ function scopeNames(scope: string | undefined): string {
 
 /** replace a calendar feed or bookmarklet token; the old one keeps working for graceDays more days */
 function replaceToken(accessToken: AccessToken, graceDays: number) {
-    new ApiApi().apiAccessTokenRotateCreate({id: accessToken.id!, accessTokenRotate: {graceDays}}).then(() => {
+    api().apiAccessTokenRotateCreate({id: accessToken.id!, accessTokenRotate: {graceDays}}).then(() => {
         loadAccessTokens()
     }).catch(err => {
         console.error(err)

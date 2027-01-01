@@ -381,7 +381,8 @@
 
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef, toRef, watch} from "vue";
 import {useShoppingStore} from "@/stores/ShoppingStore";
-import {ApiApi, Recipe, ResponseError, ShoppingList, ShoppingListEntry, ShoppingListRecipe, Supermarket, SupermarketCategory} from "@/openapi";
+import {Recipe, ResponseError, ShoppingList, ShoppingListEntry, ShoppingListRecipe, Supermarket, SupermarketCategory} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import TabStrip from "@/components/common/TabStrip.vue"
 import ShoppingLineItem from "@/components/display/ShoppingLineItem.vue";
@@ -544,7 +545,7 @@ onMounted(() => {
 
     // refresh selected supermarket since category ordering might have changed
     if (useUserPreferenceStore().deviceSettings.shopping_selected_supermarket != null) {
-        new ApiApi().apiSupermarketRetrieve({id: useUserPreferenceStore().deviceSettings.shopping_selected_supermarket!.id!}).then(r => {
+        api().apiSupermarketRetrieve({id: useUserPreferenceStore().deviceSettings.shopping_selected_supermarket!.id!}).then(r => {
             useUserPreferenceStore().deviceSettings.shopping_selected_supermarket = r
         }).catch(err => {
             if (err instanceof ResponseError && err.response.status == 404) {
@@ -562,11 +563,10 @@ onMounted(() => {
  * @param servings number of servings to set the recipe to
  */
 function updateRecipeServings(recipe: ShoppingListRecipe, servings: number) {
-    let api = new ApiApi()
     useShoppingStore().currentlyUpdating = true
 
     recipe.servings = servings
-    api.apiShoppingListRecipeUpdate({id: recipe.id!, shoppingListRecipe: recipe}).then(r => {
+    api().apiShoppingListRecipeUpdate({id: recipe.id!, shoppingListRecipe: recipe}).then(r => {
         useShoppingStore().currentlyUpdating = false
         useShoppingStore().refreshFromAPI()
         useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
@@ -624,9 +624,7 @@ async function confirmDeleteListRecipe(slr: ShoppingListRecipe) {
 }
 
 function deleteListRecipe(slr: ShoppingListRecipe) {
-    let api = new ApiApi()
-
-    api.apiShoppingListRecipeDestroy({id: slr.id!}).then(r => {
+    api().apiShoppingListRecipeDestroy({id: slr.id!}).then(r => {
         useShoppingStore().refreshFromAPI()
         useMessageStore().addPreparedMessage(PreparedMessage.DELETE_SUCCESS)
     }).catch(err => {
@@ -731,7 +729,7 @@ async function batchBought() {
     selectedLines.value = []
     if (toStock.length === 0) return
     try {
-        await new ApiApi().apiInventoryEntryStockUpCreate({stockUp: {items}})
+        await api().apiInventoryEntryStockUpCreate({stockUp: {items}})
         // show the pantry jar on those lines right away
         toStock.forEach(l => {
             (l.food as any).inInventory = 'True'

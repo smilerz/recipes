@@ -70,7 +70,8 @@
 <script setup lang="ts">
 
 import {computed, onMounted, PropType, ref, watch} from "vue";
-import {ApiApi, CookLog, Recipe} from "@/openapi";
+import {CookLog, Recipe} from "@/openapi";
+import {api} from "@/api/client";
 import {DateTime} from "luxon";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import DateInput from '@/components/inputs/DateInput.vue'
@@ -113,12 +114,11 @@ onMounted(() => {
  * recursively load cook logs from database for given recipe
  */
 function recLoadCookLog(recipeId: number, page: number = 1) {
-    const api = new ApiApi()
     loading.value = true
     if(page == 1){
         cookLogs.value = []
     }
-    api.apiCookLogList({recipe: props.recipe.id, page: page}).then(r => {
+    api().apiCookLogList({recipe: props.recipe.id, page: page}).then(r => {
         if (r.results) {
             cookLogs.value = cookLogs.value.concat(r.results)
             if (r.next) {
@@ -155,9 +155,8 @@ const {confirmDialog} = useLeaveGuard(() => untouched.value !== '' && snapshot()
 function saveCookLog() {
     if (saving.value) return
     saving.value = true
-    const api = new ApiApi()
 
-    api.apiCookLogCreate({cookLog: newCookLog.value}).then(r => {
+    api().apiCookLogCreate({cookLog: newCookLog.value}).then(r => {
         cookLogs.value.push(r)
         resetForm()
         emit('cookLogSaved', r)

@@ -85,7 +85,8 @@ import {resolveStartingDay} from '@/utils/mealplan_agenda'
 import {computed, reactive, ref, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {DateTime} from 'luxon'
-import {ApiApi, Food, MealPlan, Recipe, ShoppingList} from '@/openapi'
+import {Food, MealPlan, Recipe, ShoppingList} from '@/openapi'
+import {api} from '@/api/client'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import DateInput from '@/components/inputs/DateInput.vue'
 import ModelSelect from '@/components/inputs/ModelSelect.vue'
@@ -166,7 +167,7 @@ watch(range, async days => {
     const toDate = DateTime.fromMillis(Math.max(...times)).toISODate()!
     loading.value = true
     try {
-        const rows = await fetchAllPages((page, pageSize) => new ApiApi().apiMealPlanList({fromDate, toDate, page, pageSize}))
+        const rows = await fetchAllPages((page, pageSize) => api().apiMealPlanList({fromDate, toDate, page, pageSize}))
         if (mine !== request) return
         entries.value = rows.filter(r => r.recipe != null)
         Object.keys(included).forEach(k => delete included[Number(k)])

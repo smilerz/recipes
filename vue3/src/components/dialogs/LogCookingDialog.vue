@@ -18,7 +18,8 @@
 
 <script setup lang="ts">
 import {PropType, ref, computed} from "vue";
-import {ApiApi, Recipe, RecipeOverview} from "@/openapi";
+import {Recipe, RecipeOverview} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 
@@ -43,8 +44,7 @@ const shell = ref<InstanceType<typeof DialogShell> | null>(null)
 
 function logCooking() {
     loading.value = true
-    const api = new ApiApi()
-    api.apiCookLogCreate({
+    api().apiCookLogCreate({
         cookLog: {
             recipe: props.recipe.id!,
             servings: servings.value,

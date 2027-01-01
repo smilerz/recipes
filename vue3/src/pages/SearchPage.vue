@@ -412,7 +412,8 @@ import {SEARCH_DEBOUNCE_MS} from '@/utils/utils'
 import {useI18n} from 'vue-i18n'
 import {useDisplay} from 'vuetify'
 
-import {ApiApi, type ApiRecipeListRequest, type CustomFilter, type RecipeOverview} from '@/openapi'
+import {type ApiRecipeListRequest, type CustomFilter, type RecipeOverview} from '@/openapi'
+import {api} from '@/api/client'
 import {ErrorMessageType, PreparedMessage, useMessageStore} from '@/stores/MessageStore'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 
@@ -730,7 +731,7 @@ function requestRecipes() {
     const request = abortController
     loadFailed.value = false
 
-    return new ApiApi().apiRecipeList(buildSearchParams(), {signal: request.signal})
+    return api().apiRecipeList(buildSearchParams(), {signal: request.signal})
         .then((r) => {
             recipes.value = r.results
             tableItemCount.value = r.count
@@ -818,12 +819,11 @@ function loadSelectedCustomFilter() {
 }
 
 async function saveCustomFilter() {
-    const api = new ApiApi()
     if (selectedCustomFilter.value != null) {
         loading.value = true
         selectedCustomFilter.value.search = filtersToJson() as any
         try {
-            const r = await api.apiCustomFilterUpdate({id: selectedCustomFilter.value.id!, customFilter: selectedCustomFilter.value})
+            const r = await api().apiCustomFilterUpdate({id: selectedCustomFilter.value.id!, customFilter: selectedCustomFilter.value})
             selectedCustomFilter.value = r
             snapshotFilters()
             editMode.value = false
@@ -856,7 +856,7 @@ async function deleteCustomFilter() {
     const id = selectedCustomFilter.value.id!
     loading.value = true
     try {
-        await new ApiApi().apiCustomFilterDestroy({id})
+        await api().apiCustomFilterDestroy({id})
         selectedCustomFilter.value = null
         editMode.value = false
         useMessageStore().addPreparedMessage(PreparedMessage.DELETE_SUCCESS)
@@ -881,10 +881,9 @@ watch(selectedCustomFilter, (v) => {
 })
 
 function createCustomFilter() {
-    const api = new ApiApi()
     dialog.value = false
     loading.value = true
-    api.apiCustomFilterCreate({
+    api().apiCustomFilterCreate({
         customFilter: {name: newFilterName.value, type: 'RECIPE', search: filtersToJson()} as any,
     })
         .then((r) => { selectedCustomFilter.value = r; snapshotFilters() })
@@ -901,7 +900,7 @@ const statsLoading = ref(false)
 function loadStats() {
     if (!showStats.value) return
     statsLoading.value = true
-    new ApiApi().apiRecipeStatsRetrieve()
+    api().apiRecipeStatsRetrieve()
         .then((r: any) => { stats.value = r as Record<string, number> })
         .catch(() => { /* non-critical; leave prior stats in place */ })
         .finally(() => { statsLoading.value = false })
@@ -933,7 +932,7 @@ onMounted(async () => {
     const editFilterId = Number(route.query.editFilter)
     if (editFilterId) {
         try {
-            selectedCustomFilter.value = await new ApiApi().apiCustomFilterRetrieve({id: editFilterId})
+            selectedCustomFilter.value = await api().apiCustomFilterRetrieve({id: editFilterId})
             loadSelectedCustomFilter()
             editMode.value = true
             loadStats()
@@ -948,7 +947,7 @@ onMounted(async () => {
     const filterId = Number(route.query.filter)
     if (filterId) {
         try {
-            selectedCustomFilter.value = await new ApiApi().apiCustomFilterRetrieve({id: filterId})
+            selectedCustomFilter.value = await api().apiCustomFilterRetrieve({id: filterId})
             loadSelectedCustomFilter()
             loadStats()
             return

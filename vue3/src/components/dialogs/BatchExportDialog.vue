@@ -28,7 +28,8 @@
 
 <script setup lang="ts">
 import {PropType, ref, watch} from 'vue'
-import {ApiApi, ExportLog, RecipeOverview, RecipeSimple} from '@/openapi'
+import {ExportLog, RecipeOverview, RecipeSimple} from '@/openapi'
+import {api} from '@/api/client'
 import {useDjangoUrls} from '@/composables/useDjangoUrls'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
@@ -55,11 +56,10 @@ watch(dialog, (newValue, oldValue) => {
 })
 
 function doExport() {
-    const api = new ApiApi()
     const askedIn = opening
     loading.value = true
 
-    api.apiExportCreate({
+    api().apiExportCreate({
         exportRequest: {all: false, type: 'LDJSON', recipes: props.items as unknown as RecipeSimple[], customFilter: null},
     }).then(r => {
         if (askedIn !== opening) return
@@ -77,7 +77,7 @@ function pollExportLog() {
     // nobody waits for an export any more once the dialog is closed, or was opened again for another one
     const wanted = () => !!dialog.value && exportLog.value.id === id
 
-    pollWhileRunning(async () => wanted() ? new ApiApi().apiExportLogRetrieve({id}) : {running: false} as ExportLog, r => {
+    pollWhileRunning(async () => wanted() ? api().apiExportLogRetrieve({id}) : {running: false} as ExportLog, r => {
         if (!wanted()) return
         exportLog.value = r
         if (!r.running) {

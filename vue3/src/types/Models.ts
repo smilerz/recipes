@@ -18,6 +18,7 @@ import {
     UserSpace, ViewLog, Household,
     type PaginatedGenericModelReferenceList
 } from "@/openapi";
+import {api} from "@/api/client";
 import {getNestedProperty} from "@/utils/utils";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {defineAsyncComponent, shallowRef} from "vue";
@@ -973,11 +974,10 @@ export const TSpace = {
         {key: 'leave', labelKey: 'LeaveSpace', icon: 'fa-solid fa-arrow-right-from-bracket', group: 'Actions', isDanger: true, requiresConfirmation: true, reloadAfterAction: true,
             visible: (item: any) => item.createdBy?.id !== useUserPreferenceStore().userSettings.user?.id,
             handler: async (item: any) => {
-                const api = new ApiApi()
                 const store = useUserPreferenceStore()
                 const userSpace = store.userSpaces.find((us: UserSpace) => us.space === item.id)
                 if (userSpace) {
-                    await api.apiUserSpaceDestroy({id: userSpace.id!})
+                    await api().apiUserSpaceDestroy({id: userSpace.id!})
                 }
             },
         },
@@ -1150,8 +1150,7 @@ export const TRecipeImport = {
         {key: 'import', labelKey: 'Import', icon: 'fa-solid fa-rotate', group: 'Actions',
             reloadAfterAction: true,
             handler: async (item: any) => {
-                const api = new ApiApi()
-                await api.apiRecipeImportImportRecipeCreate({id: item.id, recipeImport: item as RecipeImport})
+                await api().apiRecipeImportImportRecipeCreate({id: item.id, recipeImport: item as RecipeImport})
             },
         },
         DELETE_ACTION,
@@ -1159,8 +1158,7 @@ export const TRecipeImport = {
     headerActions: [
         {type: 'button', key: 'importAll', labelKey: 'ImportAll', icon: 'fa-solid fa-rotate', color: 'success',
             handler: async () => {
-                const api = new ApiApi()
-                await api.apiRecipeImportImportAllCreate({recipeImport: {} as RecipeImport})
+                await api().apiRecipeImportImportAllCreate({recipeImport: {} as RecipeImport})
             },
         },
     ],
@@ -1299,7 +1297,7 @@ export class GenericModel {
      */
     constructor(model: Model, t: any) {
         this.model = model
-        this.api = new ApiApi() as ApiApi & Record<string, (...args: any[]) => any>
+        this.api = api() as ApiApi & Record<string, (...args: any[]) => any>
         this.t = t
     }
 

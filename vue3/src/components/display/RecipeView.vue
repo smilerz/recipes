@@ -237,7 +237,8 @@
 <script setup lang="ts">
 
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {AiProvider, ApiApi, Keyword, Recipe, Step} from "@/openapi"
+import {AiProvider, Keyword, Recipe, Step} from "@/openapi"
+import {api} from "@/api/client"
 import NumberScalerDialog from "@/components/inputs/NumberScalerDialog.vue"
 import StepsOverview from "@/components/display/StepsOverview.vue";
 import RecipeActivity from "@/components/display/RecipeActivity.vue";
@@ -360,7 +361,7 @@ function openGalleryLightbox(index: number) {
  */
 function refreshRecipeRating() {
     if (!recipe.value.id) return
-    new ApiApi().apiRecipeRetrieve({id: recipe.value.id}).then(fresh => {
+    api().apiRecipeRetrieve({id: recipe.value.id}).then(fresh => {
         // rating is server-managed (readonly) on the generated type, but this is a deliberate
         // sync of the local cache to the server's freshly recalculated aggregate rating.
         ;(recipe.value as any).rating = fresh.rating
@@ -412,7 +413,6 @@ function aiConvertRecipe() {
         return
     }
 
-    let api = new ApiApi()
 
     doAiImport(selectedAiProvider.value.id!, null, '', String(recipe.value.id!)).then(r => {
         if (r.recipe) {
@@ -429,7 +429,7 @@ function aiConvertRecipe() {
             servings.value = r.recipe.servings ?? 1
             loading.value = true
 
-            api.apiRecipeUpdate({id: recipe.value.id!, recipe: recipe.value}).then(r => {
+            api().apiRecipeUpdate({id: recipe.value.id!, recipe: recipe.value}).then(r => {
                 recipe.value = r
             }).catch(err => {
                 useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)

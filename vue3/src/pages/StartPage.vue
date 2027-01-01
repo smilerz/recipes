@@ -64,7 +64,7 @@
 
 <script setup lang="ts">
 import {computed, onMounted, ref} from "vue"
-import {ApiApi} from "@/openapi"
+import {api} from "@/api/client"
 import HorizontalRecipeScroller from "@/components/display/HorizontalRecipeWindow.vue"
 import HorizontalMealPlanWindow from "@/components/display/HorizontalMealPlanWindow.vue"
 import StateBlock from "@/components/common/StateBlock.vue"
@@ -104,7 +104,7 @@ const loadFailed = ref(false)
 /** which sections are shown depends on how many recipes there are */
 function loadRecipeCount() {
     loadFailed.value = false
-    new ApiApi().apiRecipeList({pageSize: 1}).then((r) => {
+    api().apiRecipeList({pageSize: 1}).then((r) => {
         totalRecipes.value = r.count
     }).catch((err) => {
         loadFailed.value = true

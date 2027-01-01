@@ -163,7 +163,8 @@ import SettingsSaveBar from '@/components/settings/SettingsSaveBar.vue'
 import {ref, onMounted, computed} from "vue"
 import {VueDraggable} from "vue-draggable-plus"
 import {useI18n} from "vue-i18n"
-import {ApiApi, type DefaultPageEnum} from "@/openapi"
+import {type DefaultPageEnum} from "@/openapi"
+import {api} from "@/api/client"
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore"
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore"
 import type {StartPageSection, StartPageSectionMode} from "@/types/settings"
@@ -412,7 +413,7 @@ onMounted(async () => {
         await userPrefs.init()
     }
 
-    new ApiApi().apiUserList({}).then(users => {
+    api().apiUserList({}).then(users => {
         availableUsers.value = users.map(u => ({value: u.id!, label: u.displayName ?? `${t('User')} #${u.id}`}))
     }).catch(() => {})
 

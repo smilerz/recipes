@@ -21,7 +21,8 @@
 <script setup lang="ts">
 import {PropType, ref, computed, watch} from "vue";
 import {useI18n} from "vue-i18n";
-import {ApiApi, RecipeBook, RecipeBookEntry, Recipe, RecipeOverview} from "@/openapi";
+import {RecipeBook, RecipeBookEntry, Recipe, RecipeOverview} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, MessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
 import {fetchAllPages} from "@/utils/paging_utils";
 import DialogShell from "@/components/dialogs/DialogShell.vue";
@@ -58,8 +59,7 @@ watch(() => [props.modelValue, props.recipe.id], ([open]) => {
 function loadEntries() {
     const recipeId = props.recipe.id!
     loading.value = true
-    const api = new ApiApi()
-    fetchAllPages((page, pageSize) => api.apiRecipeBookEntryList({recipe: recipeId, page, pageSize, makenowBadge: false})).then(rows => {
+    fetchAllPages((page, pageSize) => api().apiRecipeBookEntryList({recipe: recipeId, page, pageSize, makenowBadge: false})).then(rows => {
         if (recipeId === props.recipe.id) entries.value = rows
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
@@ -81,7 +81,7 @@ function addToBook() {
         return
     }
     loading.value = true
-    new ApiApi().apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe: props.recipe.id!}}).then(r => {
+    api().apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe: props.recipe.id!}}).then(r => {
         entries.value.push(r)
         selectedBook.value = null
         shell.value?.markClean() // the picked book is added, nothing is left to lose
@@ -102,7 +102,7 @@ function removeFromBook(entry: RecipeBookEntry) {
     const book = entry.book
     const recipe = props.recipe.id!
 
-    new ApiApi().apiRecipeBookEntryDestroy({id: entry.id!}).then(() => {
+    api().apiRecipeBookEntryDestroy({id: entry.id!}).then(() => {
         const index = entries.value.findIndex(e => e.id == entry.id)
         if (index >= 0) entries.value.splice(index, 1)
         useMessageStore().addMessage(MessageType.SUCCESS, {title: t('Removed'), text: ''}, 6000, {}, {
@@ -120,7 +120,7 @@ function removeFromBook(entry: RecipeBookEntry) {
  * undo removeFromBook by recreating the entry at its old position
  */
 function restoreToBook(book: number, recipe: number, index: number) {
-    new ApiApi().apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe}}).then(r => {
+    api().apiRecipeBookEntryCreate({recipeBookEntry: {book, recipe}}).then(r => {
         if (recipe !== props.recipe.id) return
         entries.value.splice(Math.min(index, entries.value.length), 0, r)
     }).catch(err => {

@@ -1,5 +1,5 @@
 import {computed, ref} from 'vue'
-import {ApiApi} from '@/openapi'
+import {api} from '@/api/client'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {ShoppingGroupingOptions} from '@/types/Shopping'
@@ -92,7 +92,7 @@ export function useShoppingFilters() {
             if (deviceSettings.shopping_selected_supermarket !== null) deviceSettings.shopping_selected_supermarket = null
             return
         }
-        new ApiApi().apiSupermarketRetrieve({id}).then(supermarket => {
+        api().apiSupermarketRetrieve({id}).then(supermarket => {
             deviceSettings.shopping_selected_supermarket = supermarket
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)

@@ -27,7 +27,7 @@ import DialogActions from '@/components/dialogs/DialogActions.vue'
 import ClosableHelpAlert from '@/components/display/ClosableHelpAlert.vue'
 
 
-import {ApiApi} from "@/openapi";
+import {api} from "@/api/client";
 import {computed, ref} from "vue";
 import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore.ts";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore.ts";
@@ -45,18 +45,17 @@ const householdName = ref("")
 const hasHousehold = computed(() => useUserPreferenceStore().activeUserSpace?.household != null)
 
 async function createAndJoinHousehold() {
-    const api = new ApiApi()
     const userSpace = useUserPreferenceStore().activeUserSpace
     if (userSpace == null) return
 
     loading.value = true
     try {
-        const household = await api.apiHouseholdCreate({household: {name: householdName.value}})
+        const household = await api().apiHouseholdCreate({household: {name: householdName.value}})
         try {
-            await api.apiUserSpaceUpdate({id: userSpace.id!, userSpace: {...userSpace, household}})
+            await api().apiUserSpaceUpdate({id: userSpace.id!, userSpace: {...userSpace, household}})
         } catch (err) {
             // nobody could join it, so it does not stay behind
-            await api.apiHouseholdDestroy({id: household.id!}).catch(() => {})
+            await api().apiHouseholdDestroy({id: household.id!}).catch(() => {})
             throw err
         }
         userSpace.household = household
@@ -73,9 +72,8 @@ async function createAndJoinHousehold() {
 
 /** tell the server the setup is done; the store learns it from the answer, so a failed save leaves it undone */
 async function saveSetupCompleted() {
-    const api = new ApiApi()
     try {
-        useUserPreferenceStore().activeSpace = await api.apiSpacePartialUpdate({
+        useUserPreferenceStore().activeSpace = await api().apiSpacePartialUpdate({
             id: useUserPreferenceStore().activeSpace.id!,
             patchedSpace: {...useUserPreferenceStore().activeSpace, householdSetupCompleted: true},
         })

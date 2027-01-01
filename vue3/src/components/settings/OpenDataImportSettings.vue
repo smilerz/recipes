@@ -55,7 +55,8 @@
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 import DialogActions from '@/components/dialogs/DialogActions.vue'
 
-import {ApiApi, ImportOpenData, ImportOpenDataMetaData, ImportOpenDataResponse} from "@/openapi";
+import {ImportOpenData, ImportOpenDataMetaData, ImportOpenDataResponse} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {onMounted, ref} from "vue";
 
@@ -86,9 +87,8 @@ onMounted(() => {
  * perform request to metadata endpoint to load available versions and their statistics
  */
 function loadMetadata() {
-    let api = new ApiApi()
     loading.value = true
-    api.apiImportOpenDataRetrieve().then(r => {
+    api().apiImportOpenDataRetrieve().then(r => {
         metadata.value = r
 
         let locale = document.querySelector('html')!.getAttribute('lang')
@@ -108,7 +108,6 @@ function loadMetadata() {
 }
 
 function importOpenData() {
-    let api = new ApiApi()
     loading.value = true
 
     requestData.value.selectedDatatypes = []
@@ -118,7 +117,7 @@ function importOpenData() {
         }
     })
 
-    api.apiImportOpenDataCreate({importOpenData: requestData.value}).then(r => {
+    api().apiImportOpenDataCreate({importOpenData: requestData.value}).then(r => {
         responseData.value = r
     }).catch(err => {
         messageStore.addError(ErrorMessageType.FETCH_ERROR, err)

@@ -16,7 +16,8 @@
 
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {onMounted, PropType, ref, watch} from "vue";
-import {ApiApi, Recipe, RecipeFlat, RecipeOverview, ShareLink} from "@/openapi";
+import {Recipe, RecipeFlat, RecipeOverview, ShareLink} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import BtnCopy from "@/components/buttons/BtnCopy.vue";
 import {useI18n} from "vue-i18n";
@@ -47,10 +48,9 @@ watch(dialog, (newValue, oldValue) => {
  * request api to generate share link
  */
 function generateShareLink() {
-    let api = new ApiApi()
     loading.value = true
 
-    api.apiShareLinkRetrieve({id: props.recipe.id!}).then(r => {
+    api().apiShareLinkRetrieve({id: props.recipe.id!}).then(r => {
         shareLink.value = r
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)

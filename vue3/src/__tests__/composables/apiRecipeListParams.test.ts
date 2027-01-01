@@ -11,6 +11,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ApiApi } from '@/openapi'
+import { api } from '@/api/client'
 import { RECIPE_FILTER_DEFS } from '@/composables/modellist/RecipeList'
 
 const NUMBER_RANGE_DEFS = RECIPE_FILTER_DEFS.filter(d => d.type === 'number-range')
@@ -90,7 +91,7 @@ describe('ApiApi.apiRecipeList — sort and unset params', () => {
     })
 
     const requestedUrl = async (params: Record<string, unknown>) => {
-        await new ApiApi().apiRecipeList(params as any).catch(() => {})
+        await api().apiRecipeList(params as any).catch(() => {})
         return new URL((global.fetch as ReturnType<typeof vi.fn>).mock.calls.at(-1)![0], 'http://localhost:8000/')
     }
 

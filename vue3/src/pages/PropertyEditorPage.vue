@@ -175,7 +175,8 @@
 import PageHeader from '@/components/common/PageHeader.vue'
 
 import {computed, onMounted, ref} from "vue";
-import {ApiApi, Food, Ingredient, Property, PropertyType, Recipe, Unit} from "@/openapi";
+import {Food, Ingredient, Property, PropertyType, Recipe, Unit} from "@/openapi";
+import {api} from "@/api/client";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
@@ -230,9 +231,8 @@ onMounted(() => {
  * @param id recipe id
  */
 function loadRecipe(id: number) {
-    let api = new ApiApi()
     recipeLoading.value = true
-    api.apiRecipeRetrieve({id: id}).then(r => {
+    api().apiRecipeRetrieve({id: id}).then(r => {
         recipe.value = r
         buildIngredientMap()
     }).catch(err => {
@@ -264,9 +264,8 @@ let propertyTypesLoaded = false
  * load property types from server, if successful trigger building of food map
  */
 function loadPropertyTypes() {
-    let api = new ApiApi()
     propertyTypesLoading.value = true
-    api.apiPropertyTypeList().then(r => {
+    api().apiPropertyTypeList().then(r => {
         propertyTypes.value = r.results
         propertyTypesLoaded = true
         buildIngredientMap()
@@ -329,11 +328,9 @@ function buildIngredientFoodProperties(ingredient: IngredientLoading): Ingredien
  * @param ingredient
  */
 function deleteFoodProperty(p: Property, ingredient: IngredientLoading) {
-    let api = new ApiApi()
-
     if (p.id) {
         ingredient.loading = true
-        api.apiPropertyDestroy({id: p.id}).then(r => {
+        api().apiPropertyDestroy({id: p.id}).then(r => {
             p.propertyAmount = null
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
@@ -350,9 +347,8 @@ function deleteFoodProperty(p: Property, ingredient: IngredientLoading) {
  * @param ingredient
  */
 function updateFood(ingredient: IngredientLoading) {
-    let api = new ApiApi()
     ingredient.loading = true
-    api.apiFoodPartialUpdate({id: ingredient.food.id!, patchedFood: ingredient.food}).then(r => {
+    api().apiFoodPartialUpdate({id: ingredient.food.id!, patchedFood: ingredient.food}).then(r => {
 
     }).catch(err => {
         useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
@@ -366,10 +362,9 @@ function updateFood(ingredient: IngredientLoading) {
  * @param ingredient
  */
 function updateFoodFdcData(ingredient: IngredientLoading) {
-    let api = new ApiApi()
     if (ingredient.food.fdcId) {
         ingredient.loading = true
-        api.apiFoodFdcCreate({id: ingredient.food.id!, food: ingredient.food}).then(r => {
+        api().apiFoodFdcCreate({id: ingredient.food.id!, food: ingredient.food}).then(r => {
             ingredient.food = r
             ingredients.value.set(r.id!, buildIngredientFoodProperties(ingredient))
         }).catch(err => {

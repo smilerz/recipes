@@ -21,7 +21,8 @@
 <script setup lang="ts">
 import {computed, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
-import {ApiApi, GroupEnum, UserSpaceCreateUser} from "@/openapi";
+import {GroupEnum, UserSpaceCreateUser} from "@/openapi";
+import {api} from "@/api/client";
 import {TUserSpace} from "@/types/Models.ts";
 import {ErrorMessageType, MessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
@@ -71,7 +72,7 @@ function createUser() {
     if (email.value.trim() !== '') request.email = email.value.trim()
 
     loading.value = true
-    new ApiApi().apiUserSpaceCreateUserCreate({userSpaceCreateUser: request}).then(() => {
+    api().apiUserSpaceCreateUserCreate({userSpaceCreateUser: request}).then(() => {
         useMessageStore().addMessage(MessageType.SUCCESS, t('UserCreated'), 5000)
         emit('created')
         dialog.value = false

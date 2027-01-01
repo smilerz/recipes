@@ -55,7 +55,8 @@ import StateBlock from '@/components/common/StateBlock.vue'
 
 
 import {onMounted, ref, watch} from "vue";
-import {ApiApi, RecipeBook} from "@/openapi";
+import {RecipeBook} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 import ModelEditDialog from "@/components/dialogs/ModelEditDialog.vue";
 import CropImage from "@/components/display/CropImage.vue";
@@ -97,11 +98,10 @@ function showPage(next: number) {
 }
 
 function loadBooks() {
-    const api = new ApiApi()
     loading.value = true
     loadFailed.value = false
     const request = signal.value
-    api.apiRecipeBookList({query: debouncedQuery.value, page: page.value, pageSize: PAGE_SIZE}, {signal: request}).then(r => {
+    api().apiRecipeBookList({query: debouncedQuery.value, page: page.value, pageSize: PAGE_SIZE}, {signal: request}).then(r => {
         books.value = r.results
         bookCount.value = r.count
     }).catch(err => {

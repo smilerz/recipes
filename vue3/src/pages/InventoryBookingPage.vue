@@ -136,7 +136,8 @@ import PageHeader from '@/components/common/PageHeader.vue'
 
 import ClosableHelpAlert from "@/components/display/ClosableHelpAlert.vue";
 import {onMounted, ref, watch} from "vue";
-import {ApiApi, ApiInventoryEntryListRequest, InventoryEntry} from "@/openapi";
+import {ApiInventoryEntryListRequest, InventoryEntry} from "@/openapi";
+import {api} from "@/api/client";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 import {useI18n} from "vue-i18n";
 import {useRoute} from "vue-router";
@@ -156,7 +157,7 @@ const route = useRoute()
 onMounted(() => {
     const foodId = Number(route.query.food_id)
     if (foodId && !Number.isNaN(foodId)) {
-        new ApiApi().apiFoodRetrieve({id: foodId}).then(r => {
+        api().apiFoodRetrieve({id: foodId}).then(r => {
             food.value = r
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
@@ -267,8 +268,6 @@ function selectRowForEdit(item: InventoryEntry) {
  * load inventory data based on current props
  */
 function loadItems(options: VDataTableUpdateOptions) {
-    let api = new ApiApi()
-
     let parameters = {} as ApiInventoryEntryListRequest
 
     if (food.value) {
@@ -289,7 +288,7 @@ function loadItems(options: VDataTableUpdateOptions) {
     parameters.pageSize = pageSize.value
 
     const isLatest = startLoad()
-    api.apiInventoryEntryList(parameters).then((r: any) => {
+    api().apiInventoryEntryList(parameters).then((r: any) => {
         if (!isLatest()) return
         items.value = r.results
         itemCount.value = r.count

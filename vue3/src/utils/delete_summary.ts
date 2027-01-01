@@ -1,10 +1,11 @@
-import {ApiApi, DeleteSummary} from "@/openapi";
+import {DeleteSummary} from "@/openapi";
+import {api} from "@/api/client";
 
 /** what deleting each of these items would touch; none when the server cannot be asked */
 export async function deleteSummaries(model: string, ids: number[]): Promise<DeleteSummary[]> {
     try {
-        const api = new ApiApi() as unknown as Record<string, (params: {ids: number[]}) => Promise<DeleteSummary[]>>
-        return await api[`api${model}DeleteSummaryList`]({ids})
+        const client = api() as unknown as Record<string, (params: {ids: number[]}) => Promise<DeleteSummary[]>>
+        return await client[`api${model}DeleteSummaryList`]({ids})
     } catch {
         return []
     }

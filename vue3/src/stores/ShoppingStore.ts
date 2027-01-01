@@ -1,6 +1,5 @@
 import {acceptHMRUpdate, defineStore} from "pinia"
 import {
-    ApiApi,
     ApiShoppingListEntryListRequest,
     FoodBatchUpdate,
     FoodShopping,
@@ -12,6 +11,7 @@ import {
     Supermarket,
     SupermarketCategory
 } from "@/openapi";
+import {api} from "@/api/client";
 import {computed, ref, shallowRef, triggerRef} from "vue";
 import {
     IShoppingList,
@@ -200,7 +200,6 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
             currentlyUpdating.value = true
             autoSyncLastTimestamp.value = new Date();
 
-            let api = new ApiApi()
             let requestParameters = {pageSize: 50, page: 1} as ApiShoppingListEntryListRequest
             if (mealPlanId) {
                 requestParameters.mealplan = mealPlanId
@@ -212,8 +211,8 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
 
             recLoadShoppingListEntries(requestParameters)
 
-            loadWholeList(startCategoryLoad, (page, pageSize) => api.apiSupermarketCategoryList({page, pageSize}), rows => supermarketCategories.value = rows)
-            loadWholeList(startSupermarketLoad, (page, pageSize) => api.apiSupermarketList({page, pageSize}), rows => supermarkets.value = rows)
+            loadWholeList(startCategoryLoad, (page, pageSize) => api().apiSupermarketCategoryList({page, pageSize}), rows => supermarketCategories.value = rows)
+            loadWholeList(startSupermarketLoad, (page, pageSize) => api().apiSupermarketList({page, pageSize}), rows => supermarkets.value = rows)
         }
     }
 
@@ -234,9 +233,8 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * @param requestParameters
      */
     async function recLoadShoppingListEntries(requestParameters: ApiShoppingListEntryListRequest) {
-        const api = new ApiApi()
         const loadPage = async (page: number) => {
-            const r = await api.apiShoppingListEntryList({...requestParameters, page})
+            const r = await api().apiShoppingListEntryList({...requestParameters, page})
             // bulk assign to avoid unnecessary reactivity updates
             globalEntriesMap.value = new Map([...globalEntriesMap.value, ...r.results.map(e => [e.id!, e] as const)])
             return r
@@ -271,8 +269,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
         if (!currentlyUpdating.value && autoSyncHasFocus.value && !hasFailedItems()) {
             currentlyUpdating.value = true
 
-            const api = new ApiApi()
-            api.apiShoppingListEntryList({updatedAfter: autoSyncLastTimestamp.value}).then((r) => {
+            api().apiShoppingListEntryList({updatedAfter: autoSyncLastTimestamp.value}).then((r) => {
                 autoSyncLastTimestamp.value = r.timestamp!
                 r.results.forEach((e) => {
                     globalEntriesMap.value.set(e.id!, e)
@@ -293,8 +290,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * @param undo if the user should be able to undo the change or not
      */
     function createObject(object: ShoppingListEntry, undo: boolean) {
-        const api = new ApiApi()
-        return api.apiShoppingListEntryCreate({shoppingListEntry: object}).then((r) => {
+        return api().apiShoppingListEntryCreate({shoppingListEntry: object}).then((r) => {
             globalEntriesMap.value.set(r.id!, r)
             updateEntriesStructure()
             if (undo) {
@@ -315,14 +311,13 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * @return {Promise<ShoppingListEntry>} promise of updating call to subscribe to
      */
     function updateObject(object: ShoppingListEntry) {
-        const api = new ApiApi()
         // sets the update_at timestamp on the client to prevent auto sync from overriding with older changes
         // moment().format() yields locale aware datetime without ms 2024-01-04T13:39:08.607238+01:00
         //Vue.set(object, 'updated_at', moment().format())
         // object.updatedAt = DateTime.toLocaleString()
         // TODO setting timestamp on the client does not make sense because client and server clock might be out of sync and field will be overridden by server anyway
 
-        return api.apiShoppingListEntryUpdate({id: object.id!, shoppingListEntry: object}).then((r) => {
+        return api().apiShoppingListEntryUpdate({id: object.id!, shoppingListEntry: object}).then((r) => {
             globalEntriesMap.value.set(r.id!, r)
         }).catch((err) => {
             useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
@@ -336,8 +331,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * @param undo if the user should be able to undo the change or not
      */
     function deleteObject(object: ShoppingListEntry, undo: boolean) {
-        const api = new ApiApi()
-        return api.apiShoppingListEntryDestroy({id: object.id!}).then((r) => {
+        return api().apiShoppingListEntryDestroy({id: object.id!}).then((r) => {
             globalEntriesMap.value.delete(object.id!)
             // Rebuild the display from the (now-updated) source. The previous in-place surgery
             // mutated the entriesByGroup shallowRef without reassigning its value or calling
@@ -459,7 +453,6 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
         // one run at a time, one request after another: what is ticked meanwhile is picked up when this run is done
         if (syncQueueRunning.value) return
         if (navigator.onLine || document.location.href.includes('localhost')) {
-            const api = new ApiApi()
             const updatedEntries = new Map<number, ShoppingListEntry>()
             // an entry is found by itself when it is done: the queue changes while requests are on their way
             const remove = (entry: IShoppingSyncQueueEntry) => itemCheckSyncQueue.value.splice(itemCheckSyncQueue.value.indexOf(entry), 1)
@@ -468,7 +461,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
             for (const entry of [...itemCheckSyncQueue.value]) {
                 entry['status'] = ((entry['status'] === 'waiting_failed_before') ? 'syncing_failed_before' : 'syncing')
                 try {
-                    const r = await api.apiShoppingListEntryBulkCreate({shoppingListEntryBulk: entry}, {})
+                    const r = await api().apiShoppingListEntryBulkCreate({shoppingListEntryBulk: entry}, {})
                     entry.ids.forEach(id => {
                         let e = globalEntriesMap.value.get(id)
                         if (e) {
@@ -549,7 +542,6 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * @param undo if the user should be able to undo the change or not
      */
     function setFoodIgnoredState(entries: ShoppingListEntry[], ignored: boolean, undo: boolean) {
-        const api = new ApiApi()
         if (undo) {
             registerChange((ignored ? 'IGNORE' : 'UNIGNORE'), entries)
         }
@@ -566,7 +558,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
 
         foods.forEach(food => {
             // only the flag: the food here is the shopping list's copy of it, which may be out of date
-            api.apiFoodPartialUpdate({id: food.id!, patchedFood: {ignoreShopping: ignored}}).catch(err => {
+            api().apiFoodPartialUpdate({id: food.id!, patchedFood: {ignoreShopping: ignored}}).catch(err => {
                 useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
             })
         })
@@ -583,15 +575,13 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
     }
 
     function deleteShoppingListRecipe(shopping_list_recipe_id: number) {
-        const api = new ApiApi()
-
         globalEntriesMap.value.forEach(entry => {
             if (entry.listRecipe == shopping_list_recipe_id) {
                 globalEntriesMap.value.delete(entry.id!)
             }
         })
 
-        api.apiShoppingListRecipeDestroy({id: shopping_list_recipe_id}).then((x) => {
+        api().apiShoppingListRecipeDestroy({id: shopping_list_recipe_id}).then((x) => {
             // no need to update anything, entries were already removed
         }).catch((err) => {
             useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
@@ -690,11 +680,10 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
 
     /** remove each list again from just the entries that gained it; entries that were already on it keep it */
     function revertShoppingListsAdded(added: { list: ShoppingList, entries: ShoppingListEntry[] }[]) {
-        const api = new ApiApi()
         added.forEach(({list, entries}) => {
             if (entries.length === 0) return
             entries.forEach(e => e.shoppingLists = (e.shoppingLists ?? []).filter(l => l.id !== list.id))
-            api.apiShoppingListEntryBulkCreate({
+            api().apiShoppingListEntryBulkCreate({
                 shoppingListEntryBulk: {ids: entries.map(e => e.id!), shoppingListsRemove: [list.id!]}
             }).catch(err => {
                 useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
@@ -705,7 +694,6 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
 
     /** put each food back to the category it had, one batch call per previous category */
     function revertCategories(entries: ShoppingListEntry[], categories: { food: FoodShopping, previous: SupermarketCategory | null | undefined }[]) {
-        const api = new ApiApi()
         const foodsByCategory = new Map<number | null, number[]>()
         categories.forEach(({food, previous}) => {
             (food as any).supermarketCategory = previous
@@ -716,7 +704,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
         updateEntriesStructure()
 
         foodsByCategory.forEach((foodIds, categoryId) => {
-            api.apiFoodBatchUpdateUpdate({foodBatchUpdate: {foods: foodIds, category: categoryId} as FoodBatchUpdate}).catch(err => {
+            api().apiFoodBatchUpdateUpdate({foodBatchUpdate: {foods: foodIds, category: categoryId} as FoodBatchUpdate}).catch(err => {
                 useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
             })
         })
@@ -727,7 +715,6 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * @param undo if the user should be able to undo the change; undoing restores each food's previous category
      */
     function updateCategories(shoppingListFoods: IShoppingListFood[], category: SupermarketCategory, undo: boolean = false) {
-        const api = new ApiApi()
         const foodIds: number[] = []
         if (undo) {
             undoStack.value.push({
@@ -751,7 +738,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
         // as required, but this endpoint already ships without them (this cast changes no
         // runtime behavior - see the substituteAdd/Set discussion, it's a schema/backend drift,
         // not something to paper over by guessing at Add/Remove/Set semantics here).
-        api.apiFoodBatchUpdateUpdate({foodBatchUpdate: {foods: foodIds, category: category.id!} as FoodBatchUpdate}).then(r => {
+        api().apiFoodBatchUpdateUpdate({foodBatchUpdate: {foods: foodIds, category: category.id!} as FoodBatchUpdate}).then(r => {
             useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
@@ -785,7 +772,6 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * @param undo if the user should be able to undo the change; undoing removes each list only from the entries that gained it
      */
     function addEntriesToShoppingLists(entries: ShoppingListEntry[], shoppingLists: ShoppingList[], undo: boolean = false) {
-        const api = new ApiApi()
         if (undo) {
             undoStack.value.push({
                 'type': 'LISTS',
@@ -803,7 +789,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
 
         updateEntriesStructure()
 
-        return api.apiShoppingListEntryBulkCreate({
+        return api().apiShoppingListEntryBulkCreate({
             shoppingListEntryBulk: {
                 ids: entries.map(e => e.id!),
                 shoppingListsAdd: shoppingLists.map(sl => sl.id!)
@@ -820,7 +806,6 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * @param undo if the user should be able to undo the change; undoing restores each entry's previous lists
      */
     function updateEntryShoppingLists(entries: ShoppingListEntry[], shoppingLists: ShoppingList[], undo: boolean = false) {
-        const api = new ApiApi()
         if (undo) {
             undoStack.value.push({
                 'type': 'LISTS_SET',
@@ -845,7 +830,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
 
     /** one bulk call that makes the given lists the only lists of the given entries */
     function setShoppingListsOnServer(entryIds: number[], shoppingLists: ShoppingList[]) {
-        return new ApiApi().apiShoppingListEntryBulkCreate({
+        return api().apiShoppingListEntryBulkCreate({
             shoppingListEntryBulk: shoppingLists.length > 0
                 ? {ids: entryIds, shoppingListsSet: shoppingLists.map(sl => sl.id!)}
                 : {ids: entryIds, shoppingListsRemoveAll: true}
@@ -874,8 +859,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * load the shopping lists
      */
     function loadShoppingLists() {
-        const api = new ApiApi()
-        loadWholeList(startShoppingListLoad, (page, pageSize) => api.apiShoppingListList({page, pageSize}), rows => shoppingLists.value = rows)
+        loadWholeList(startShoppingListLoad, (page, pageSize) => api().apiShoppingListList({page, pageSize}), rows => shoppingLists.value = rows)
     }
 
     return {

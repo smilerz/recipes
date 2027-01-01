@@ -79,7 +79,8 @@
 <script setup lang="ts">
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import {computed, PropType, ref, watch} from "vue";
-import {ApiApi, ApiInventoryLogListRequest, InventoryEntry, InventoryLog} from "@/openapi";
+import {ApiInventoryLogListRequest, InventoryEntry, InventoryLog} from "@/openapi";
+import {api} from "@/api/client";
 import {DateTime} from "luxon";
 import {VDataTableUpdateOptions} from "@/vuetify.ts";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
@@ -127,8 +128,6 @@ watch(() => props.updateTrigger, () => {
  * load logs for selected inventory entry
  */
 function loadItems(options: VDataTableUpdateOptions) {
-    let api = new ApiApi()
-
     tableLoading.value = true
 
     page.value = options.page
@@ -141,7 +140,7 @@ function loadItems(options: VDataTableUpdateOptions) {
         parameters.entryId = props.inventoryEntry.id!
     }
 
-    api.apiInventoryLogList(parameters).then((r: any) => {
+    api().apiInventoryLogList(parameters).then((r: any) => {
         items.value = r.results
         itemCount.value = r.count
     }).catch((err: any) => {

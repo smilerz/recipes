@@ -12,7 +12,8 @@
 <script setup lang="ts">
 
 import {ref} from "vue";
-import {ApiApi, Group, UserSpace} from "@/openapi";
+import {Group, UserSpace} from "@/openapi";
+import {api} from "@/api/client";
 
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore";
 
@@ -37,7 +38,7 @@ initialize(props, {
 }, {
     // only fills the role select: the membership is shown without waiting for it
     before: () => {
-        new ApiApi().apiGroupList().then(r => {
+        api().apiGroupList().then(r => {
             groups.value = r
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
