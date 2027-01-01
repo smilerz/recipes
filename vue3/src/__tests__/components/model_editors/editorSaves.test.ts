@@ -338,3 +338,31 @@ describe('FoodEditor FDC refresh', () => {
         expect(fdc).not.toHaveBeenCalled()
     })
 })
+
+describe('FoodEditor saving twice', () => {
+    it('writes the unit conversions once while the food is still being saved', async () => {
+        ;(apiMock as any).apiFoodUpdate.mockReturnValue(new Promise(() => {}))
+        const create = vi.fn().mockResolvedValue({id: 1})
+        ;(apiMock as any).apiUnitConversionCreate = create
+        const pinia = createPinia()
+        setActivePinia(pinia)
+        useUserPreferenceStore().userSettings = makeUserPreference({user: makeUser()}) as any
+        const wrapper = mount(FoodEditor, {
+            props: {item: {id: 3, name: 'Butter'} as any},
+            global: {
+                plugins: [pinia, createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false}), createTestRouter()],
+                stubs: {ModelEditorBase: EditorBaseStub, ModelSelect: true, UserFileField: true, PropertiesEditor: true, FdcSearchDialog: true, ExpiryPresetDialog: true},
+            },
+        })
+        mounted.push(wrapper)
+        await flushPromises()
+        ;(wrapper.vm as any).unitConversions = [{baseAmount: 1}]
+
+        await wrapper.find('button.save').trigger('click')
+        await wrapper.find('button.save').trigger('click')
+        await flushPromises()
+
+        expect((apiMock as any).apiFoodUpdate).toHaveBeenCalledTimes(1)
+        expect(create).toHaveBeenCalledTimes(1)
+    })
+})
