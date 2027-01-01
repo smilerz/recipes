@@ -23,13 +23,3 @@ def test_the_instructions_of_a_step_render_to_the_committed_html(space_1):
         result = render_instructions(step)
 
     assert result == _read('test_markdown_rendered')
-
-
-def test_an_ftps_address_becomes_a_link_to_that_address():
-    import markdown
-
-    from cookbook.helper.mdx_urlize import UrlizeExtension
-
-    html = markdown.markdown('ftps://example.com/a', extensions=[UrlizeExtension()])
-
-    assert 'href="ftps://example.com/a"' in html

@@ -93,8 +93,6 @@ def strip_image_meta(image_object, file_format):
     save_args = {}
     if image_object.info.get('icc_profile'):
         save_args['icc_profile'] = image_object.info['icc_profile']
-    if file_format == 'JPEG':
-        save_args['quality'] = 90
 
     im_io = BytesIO()
     image_object.save(im_io, file_format, **save_args)
