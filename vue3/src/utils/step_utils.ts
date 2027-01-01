@@ -18,15 +18,13 @@ function splitStepObject<T extends StepLike>(step: T, split_character: string): 
     // nothing to split: the step stays as it is, with its ingredients
     if (parts.length === 0) return [step]
 
-    const {name, time} = step as T & {name?: string, time?: number}
-    return parts.map((part, index) => ({
+    // the first part stays the original step, with everything it has; the others are new steps
+    return parts.map((part, index) => index === 0 ? {...step, instruction: part} : {
         instruction: part,
-        // the original step's ingredients, name and time go to the first of the new steps
-        ingredients: index === 0 ? step.ingredients : [],
-        time: index === 0 ? time ?? 0 : 0,
-        ...(index === 0 && name ? {name} : {}),
+        ingredients: [],
+        time: 0,
         showIngredientsTable: useUserPreferenceStore().userSettings.showStepIngredients!,
-    }) as unknown as T)
+    } as unknown as T)
 }
 
 /**
@@ -49,23 +47,26 @@ export function splitAllSteps<T extends StepLike>(orig_steps: T[], split_charact
 
 /**
  * runs a change to all steps (split all, merge all) and offers to undo it in the snackbar
- * @param steps returns the current list of steps
- * @param change changes the list, in place or by replacing it
- * @param message what the snackbar says was done
- * @param undoLabel label of the snackbar's button
+ * @param recipe returns the recipe whose steps are changed
+ * @param change changes its list of steps, in place or by replacing it
+ * @param texts what the snackbar says was done, its button, and what is said when it can no longer be undone
  */
-export function changeStepsWithUndo<T extends StepLike>(steps: () => T[], change: () => void, message: string, undoLabel: string) {
-    // copies: merging writes into the first step object itself
-    const before = steps().map(step => ({...step}))
+export function changeStepsWithUndo<T extends StepLike>(recipe: () => {steps: T[]} | undefined, change: () => void, texts: {done: string, undo: string, gone: string}) {
+    const target = recipe()!
+    // copies: merging writes into the first step object, and ingredients are moved within and between the lists
+    const before = target.steps.map(step => ({...step, ...(step.ingredients ? {ingredients: [...step.ingredients]} : {})}))
     change()
-    const after = steps()
-    if (after.length === before.length && after.every((step, i) => step.instruction === before[i].instruction)) return
+    if (target.steps.length === before.length && target.steps.every((step, i) => step.instruction === before[i].instruction)) return
 
-    useMessageStore().addMessage(MessageType.SUCCESS, message, 6000, {}, {
-        label: undoLabel,
+    useMessageStore().addMessage(MessageType.SUCCESS, texts.done, 6000, {}, {
+        label: texts.undo,
         callback: () => {
-            // another recipe, or a saved or newly loaded one, has its own list: leave that alone
-            if (steps() === after) after.splice(0, after.length, ...before)
+            // a saved or newly loaded recipe is another object: its steps are left alone
+            if (recipe() === target) {
+                target.steps.splice(0, target.steps.length, ...before)
+            } else {
+                useMessageStore().addMessage(MessageType.WARNING, texts.gone, 6000)
+            }
         },
     })
 }

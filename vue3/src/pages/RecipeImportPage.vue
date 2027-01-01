@@ -885,16 +885,16 @@ function deleteStep(step: SourceImportStep) {
 function handleMergeAllSteps(): void {
     const recipe = importResponse.value.recipe
     if (recipe && recipe.steps) {
-        changeStepsWithUndo(() => recipe.steps, () => {
+        changeStepsWithUndo(() => importResponse.value.recipe, () => {
             recipe.steps = mergeAllSteps(recipe.steps)
-        }, t('StepsMerged'), t('Undo'))
+        }, {done: t('StepsMerged'), undo: t('Undo'), gone: t('UndoNotPossible')})
     }
 }
 
 function handleSplitAllSteps(): void {
     const recipe = importResponse.value.recipe
     if (recipe && recipe.steps) {
-        changeStepsWithUndo(() => recipe.steps, () => splitAllSteps(recipe.steps, '\n'), t('StepsSplit'), t('Undo'))
+        changeStepsWithUndo(() => importResponse.value.recipe, () => splitAllSteps(recipe.steps, '\n'), {done: t('StepsSplit'), undo: t('Undo'), gone: t('UndoNotPossible')})
     }
 }
 

@@ -46,6 +46,8 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
     // internal
     let currentlyUpdating = ref(false)
     let initialized = ref(false)
+    // the last full load did not get everything: what is shown may be short
+    let loadFailed = ref(false)
 
     let autoSyncLastTimestamp = ref(new Date('1970-01-01'))
     let autoSyncHasFocus = ref(true)
@@ -198,6 +200,8 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
     function refreshFromAPI(mealPlanId?: number) {
         if (!currentlyUpdating.value) {
             currentlyUpdating.value = true
+            loadFailed.value = false
+            const syncedAt = autoSyncLastTimestamp.value
             autoSyncLastTimestamp.value = new Date();
 
             let requestParameters = {pageSize: 50, page: 1} as ApiShoppingListEntryListRequest
@@ -211,7 +215,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
                 initialized.value = false
             }
 
-            recLoadShoppingListEntries(requestParameters, shown)
+            recLoadShoppingListEntries(requestParameters, syncedAt, shown)
 
             loadWholeList(startCategoryLoad, (page, pageSize) => api().apiSupermarketCategoryList({page, pageSize}), rows => supermarketCategories.value = rows)
             loadWholeList(startSupermarketLoad, (page, pageSize) => api().apiSupermarketList({page, pageSize}), rows => supermarkets.value = rows)
@@ -233,14 +237,20 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
     /**
      * recursively load shopping list entries from paginated api
      * @param requestParameters
-     * @param shown the list that was on screen before a reload: it comes back if the reload fails
+     * @param syncedAt where auto sync asked from before this load: it goes back there if the load fails
+     * @param shown the list that was on screen before a reload: what did not load again is taken from it
      */
-    async function recLoadShoppingListEntries(requestParameters: ApiShoppingListEntryListRequest, shown?: Map<number, ShoppingListEntry>) {
+    async function recLoadShoppingListEntries(requestParameters: ApiShoppingListEntryListRequest, syncedAt: Date, shown?: Map<number, ShoppingListEntry>) {
         const loadPage = async (page: number) => {
             const r = await api().apiShoppingListEntryList({...requestParameters, page})
             // bulk assign to avoid unnecessary reactivity updates
             globalEntriesMap.value = new Map([...globalEntriesMap.value, ...r.results.map(e => [e.id!, e] as const)])
             return r
+        }
+
+        const failed = () => {
+            loadFailed.value = true
+            autoSyncLastTimestamp.value = syncedAt
         }
 
         try {
@@ -252,13 +262,20 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
                     const results = await Promise.allSettled(Array.from({length: Math.min(PARALLEL_PAGES, pages - page + 1)}, (_, i) => loadPage(page + i)))
                     // a failed page is reported, the others are still shown
                     results.forEach(result => {
-                        if (result.status === 'rejected') useMessageStore().addError(ErrorMessageType.FETCH_ERROR, result.reason)
+                        if (result.status === 'rejected') {
+                            failed()
+                            useMessageStore().addError(ErrorMessageType.FETCH_ERROR, result.reason)
+                        }
                     })
                 }
+            }
+            if (loadFailed.value && shown) {
+                globalEntriesMap.value = new Map([...shown, ...globalEntriesMap.value])
             }
             updateEntriesStructure()
             initialized.value = true
         } catch (err) {
+            failed()
             if (shown) {
                 globalEntriesMap.value = shown
                 updateEntriesStructure()
@@ -882,6 +899,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
         autoSyncLastTimestamp,
         currentlyUpdating,
         initialized,
+        loadFailed,
         hasFailedItems,
         itemCheckSyncQueue,
         undoStack,

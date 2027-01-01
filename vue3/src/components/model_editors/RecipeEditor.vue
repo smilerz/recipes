@@ -329,7 +329,9 @@ function sortSteps() {
 async function deleteStepAtIndex(index: number) {
     const step = editingObj.value.steps[index]
     if (hasContent(step) && !await askDelete(t('Step'), step.name || `${t('Step')} ${index + 1}`)) return
-    editingObj.value.steps.splice(editingObj.value.steps.indexOf(step), 1)
+    // the list can have changed while the question was open
+    const at = editingObj.value.steps.indexOf(step)
+    if (at !== -1) editingObj.value.steps.splice(at, 1)
 }
 
 /** a name, an instruction or an ingredient somebody filled in; the blank ingredient row of a new recipe is none */
@@ -339,13 +341,13 @@ function hasContent(step: Step) {
 }
 
 function handleMergeAllSteps() {
-    changeStepsWithUndo(() => editingObj.value.steps, () => {
+    changeStepsWithUndo(() => editingObj.value, () => {
         editingObj.value.steps = mergeAllSteps(editingObj.value.steps)
-    }, t('StepsMerged'), t('Undo'))
+    }, {done: t('StepsMerged'), undo: t('Undo'), gone: t('UndoNotPossible')})
 }
 
 function handleSplitAllSteps(): void {
-    changeStepsWithUndo(() => editingObj.value.steps, () => splitAllSteps(editingObj.value.steps, '\n'), t('StepsSplit'), t('Undo'))
+    changeStepsWithUndo(() => editingObj.value, () => splitAllSteps(editingObj.value.steps, '\n'), {done: t('StepsSplit'), undo: t('Undo'), gone: t('UndoNotPossible')})
 }
 
 /**

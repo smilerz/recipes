@@ -1496,5 +1496,6 @@
   "ImageTooLarge": "The photo is larger than 20 MB. Choose a smaller one.",
   "ShoppingListEmpty": "Your shopping list is empty.",
   "StepsMerged": "Steps merged",
-  "StepsSplit": "Steps split"
+  "StepsSplit": "Steps split",
+  "UndoNotPossible": "Nothing was undone: the recipe has been saved or loaded again since."
 }

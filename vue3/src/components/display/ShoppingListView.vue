@@ -231,8 +231,7 @@
                         </v-list>
 
                         <!-- the meal plan's list is left out: its entries are not grouped by this store -->
-                        <state-block v-if="props.mealPlanId == undefined && useShoppingStore().initialized && shoppingListItems.length === 0"
-                                     state="empty" icon="$shopping" :message="$t('ShoppingListEmpty')" data-test="shopping-empty"></state-block>
+                        <state-block v-if="trulyEmpty" state="empty" icon="$shopping" :message="$t('ShoppingListEmpty')" data-test="shopping-empty"></state-block>
 
                         <!-- TODO remove once append to body for model select is working properly -->
                         <v-spacer style="margin-top: 120px;"></v-spacer>
@@ -464,6 +463,16 @@ const shoppingListItems = computed(() => {
     } else {
         return useShoppingStore().entriesByGroup
     }
+})
+
+/**
+ * nothing is shown and nothing is left to buy: not merely hidden by a filter or a delay, and the load got everything.
+ * Never for a meal plan's list, whose entries are not grouped by the store.
+ */
+const trulyEmpty = computed(() => {
+    const store = useShoppingStore()
+    return props.mealPlanId == undefined && store.initialized && !store.loadFailed && shoppingListItems.value.length === 0
+        && Array.from(store.entries.values()).every(e => e.checked)
 })
 
 // search and filters, same controls as the other list pages; applied on the client to the loaded list

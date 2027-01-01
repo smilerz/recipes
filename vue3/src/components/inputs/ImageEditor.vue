@@ -245,7 +245,8 @@ function onFileSelected(value: File[] | File | null) {
     const file = Array.isArray(value) ? value[0] : value
     if (file?.type?.startsWith('image/') && file.size > MAX_PHOTO_BYTES) {
         useMessageStore().addMessage(MessageType.ERROR, t('ImageTooLarge'), 7000)
-        reset()
+        // what was chosen before stays; only the file input's own binding of the refused file goes
+        if (selectedFile.value === file) selectedFile.value = null
         return
     }
     selectedFile.value = file ?? null
