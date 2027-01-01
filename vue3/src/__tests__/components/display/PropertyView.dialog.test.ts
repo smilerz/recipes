@@ -153,6 +153,22 @@ describe('PropertyView detail dialog', () => {
         expect(wrapper.findComponent({name: 'DialogShell'}).props('loading')).toBe(false)
     })
 
+    it('keeps the newer reload when an earlier one answers after it', async () => {
+        resetApiMock()
+        const answers: Array<(r: unknown) => void> = []
+        apiMock.apiRecipeRetrieve.mockImplementation(() => new Promise(resolve => answers.push(resolve)))
+        const wrapper = await openDialog(EditStub)
+        await wrapper.find('.edit-stub').trigger('click')
+        await wrapper.find('.edit-stub').trigger('click')
+
+        answers[1]!(recipe({servings: 4}))
+        await flushPromises()
+        answers[0]!(recipe({servings: 8}))
+        await flushPromises()
+
+        expect(wrapper.emitted('update:modelValue')?.map((e: any) => e[0].servings)).toEqual([4])
+    })
+
     it('reloads the recipe when a missing conversion has been created', async () => {
         resetApiMock()
         apiMock.apiRecipeRetrieve.mockResolvedValue(recipe({servings: 4}))

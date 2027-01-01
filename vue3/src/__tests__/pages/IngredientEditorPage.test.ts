@@ -567,6 +567,42 @@ describe('IngredientEditorPage saving, paging and deleting rows', () => {
         expect(bar(wrapper).props('page')).toBe(1)
     })
 
+    it('leaves the count alone when the deleted row is no longer listed by the time the server answers', async () => {
+        let done!: () => void
+        apiMock.apiIngredientDestroy.mockReturnValue(new Promise<void>(resolve => done = resolve))
+        const wrapper = await mountDesktop()
+        await deleteRow(wrapper, 0)
+
+        apiMock.apiIngredientList.mockResolvedValue({ results: [makeIngredient({ id: 8 })], count: 7 })
+        ;(wrapper.vm as any).selectedFood = makeFood({ id: 2, name: 'Salt' })
+        ;(wrapper.vm as any).refreshPage()
+        await flushPromises()
+        done()
+        await flushPromises()
+
+        expect(bar(wrapper).props('itemsLength')).toBe(7)
+    })
+
+    it('keeps the pager on the rows shown when the next page cannot be loaded, and Next tries again', async () => {
+        apiMock.apiIngredientList.mockResolvedValueOnce({ results: [makeIngredient({ id: 1, note: 'first page' })], count: 120 })
+            .mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValue({ results: [makeIngredient({ id: 2, note: 'second page' })], count: 120 })
+        const wrapper = await mountDesktop()
+        const next = async () => {
+            await wrapper.get('[data-test="page-next"]').trigger('click')
+            await flushPromises()
+        }
+
+        await next()
+        expect(bar(wrapper).props('page')).toBe(1)
+        expect(notes(wrapper)).toEqual(['first page'])
+
+        await next()
+        expect(pagesAsked()).toEqual([1, 2, 2])
+        expect(bar(wrapper).props('page')).toBe(2)
+        expect(notes(wrapper)).toEqual(['second page'])
+    })
+
     it('reloads the page when every row on it is deleted and later pages hold more', async () => {
         apiMock.apiIngredientList.mockResolvedValueOnce({ results: [makeIngredient({ id: 1 })], count: 120 })
             .mockResolvedValue({ results: [makeIngredient({ id: 2, note: 'moved up' })], count: 119 })

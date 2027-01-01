@@ -527,6 +527,21 @@ describe('StockUpDialog choosing and saving rows', () => {
         wrapper.unmount()
     })
 
+    it('SU-24: an earlier load that answers late does not replace the later rows', async () => {
+        const wrapper = await openDialog()
+        let answer!: (r: unknown) => void
+        apiMock.apiShoppingListEntryList.mockReturnValueOnce(new Promise(resolve => answer = resolve))
+        void (wrapper.vm as any).open()
+        void (wrapper.vm as any).open()
+        await flushPromises()
+
+        answer({count: 1, results: [entries[1]]})
+        await flushPromises()
+
+        expect((wrapper.vm as any).rows.map((r: any) => r.food.name)).toEqual(['Basil', 'Milk'])
+        wrapper.unmount()
+    })
+
     it('SU-21: an expiry date the user typed stays when the row moves into a freezer and back', async () => {
         const wrapper = await openDialog()
         const row = (wrapper.vm as any).rows[0]
