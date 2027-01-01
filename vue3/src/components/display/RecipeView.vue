@@ -217,7 +217,7 @@
                             :title="$t('Imported_From')"
                             prepend-icon="$import">
                             <template #subtitle>
-                                <a v-if="safeHref(recipe.sourceUrl)" :href="safeHref(recipe.sourceUrl)"target="_blank" style="overflow-wrap: anywhere;">{{ recipe.sourceUrl }}</a>
+                                <a v-if="safeHref(recipe.sourceUrl)" :href="safeHref(recipe.sourceUrl)" target="_blank" style="overflow-wrap: anywhere;">{{ recipe.sourceUrl }}</a>
                                 <span v-else style="overflow-wrap: anywhere;">{{ recipe.sourceUrl }}</span>
                             </template>
                         </v-card>

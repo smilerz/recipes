@@ -497,7 +497,7 @@ export const TMealPlan = {
 
     tableHeaders: [
         {title: 'Title', key: 'title'},
-        {title: 'StartDate', key: 'startDate'},
+        {title: 'StartDate', key: 'fromDate', type: 'datetime'},
         {title: 'Actions', key: 'action', align: 'end'},
     ]
 } as Model
@@ -535,8 +535,8 @@ export const TRecipeBookEntry = {
 
 
     tableHeaders: [
-        {title: 'Book', key: 'book.name'},
-        {title: 'Recipe', key: 'recipe.name'},
+        {title: 'Book', key: 'bookContent.name'},
+        {title: 'Recipe', key: 'recipeContent.name'},
         {title: 'Actions', key: 'action', align: 'end'},
     ]
 } as Model
@@ -865,7 +865,7 @@ export const TAccessToken = {
 
     tableHeaders: [
         {title: 'Access_Token', key: 'token'},
-        {title: 'Created', key: 'createdAt'},
+        {title: 'Created', key: 'created', type: 'datetime'},
         {title: 'Actions', key: 'action', align: 'end'},
     ]
 } as Model
