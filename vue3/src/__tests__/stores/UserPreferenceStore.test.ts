@@ -410,3 +410,22 @@ describe('UserPreferenceStore', () => {
         })
     })
 })
+
+describe('UserPreferenceStore reads with no answer from the server', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+    })
+
+    it('reports each of the reads at the start instead of throwing', async () => {
+        const failure = Object.assign(new Error('offline'), {name: 'FetchError'})
+        for (const method of ['apiUserPreferenceList', 'apiServerSettingsCurrentRetrieve', 'apiSpaceCurrentRetrieve', 'apiUserSpaceAllPersonalList', 'apiSpaceList']) {
+            ;(apiMock as any)[method] = vi.fn().mockRejectedValue(failure)
+        }
+        const addError = vi.spyOn(useMessageStore(), 'addError').mockImplementation(() => {})
+
+        await useUserPreferenceStore().init()
+
+        expect(addError.mock.calls).toEqual(Array(5).fill(['FETCH_ERROR', failure]))
+    })
+})

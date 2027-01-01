@@ -475,3 +475,22 @@ describe('MealPlanShoppingDialog: loading the list', () => {
         expect([given[1].hostLists, given[2].hostLists]).toEqual([[], []])
     })
 })
+
+describe('MealPlanShoppingDialog when the meal plan cannot be read', () => {
+    it('does not claim nothing is planned, and Retry reads it again', async () => {
+        const answer = apiMock.apiMealPlanList
+        apiMock.apiMealPlanList = vi.fn().mockRejectedValue(new Error('offline'))
+        const w = mountIt()
+        await flushPromises()
+
+        expect(w.find('[data-test="no-entries"]').exists()).toBe(false)
+        expect(w.find('.state-block--error').exists()).toBe(true)
+
+        apiMock.apiMealPlanList = answer
+        await w.get('[data-test="error-state-retry"]').trigger('click')
+        await flushPromises()
+
+        expect(w.find('.state-block--error').exists()).toBe(false)
+        expect(w.findAll('[data-test="entry-title"]').map(t => t.text())).toEqual(['Lasagna', 'Soup'])
+    })
+})

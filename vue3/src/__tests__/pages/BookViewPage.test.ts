@@ -330,3 +330,62 @@ describe('BookViewPage loading all the recipes of a book', () => {
         expect(addError).toHaveBeenCalledWith(ErrorMessageType.FETCH_ERROR, failure)
     })
 })
+
+describe('BookViewPage loading and Retry', () => {
+    const entry = (id: number) => makeRecipeBookEntry({ id, recipeContent: makeRecipeOverview({ id, name: `Recipe ${id}` }) })
+    const mountBook = async () => {
+        const wrapper = mountPage(BookViewPage, { props: { bookId: '3' } })
+        await flushPromises()
+        return wrapper
+    }
+
+    beforeEach(() => {
+        resetApiMock()
+        addError.mockReset()
+        apiMock.apiRecipeBookRetrieve.mockResolvedValue(makeRecipeBook({ id: 3, name: 'Soups' }))
+        apiMock.apiRecipeBookEntryList.mockResolvedValue({ results: [entry(1)], count: 1, next: null })
+    })
+
+    it('shows that the book is loading until it is there', async () => {
+        apiMock.apiRecipeBookRetrieve.mockReturnValue(new Promise(() => {}))
+
+        const wrapper = await mountBook()
+
+        expect(wrapper.find('.state-block--loading').exists()).toBe(true)
+    })
+
+    it('shows that the entries are loading until the first of them is there', async () => {
+        apiMock.apiRecipeBookEntryList.mockReturnValue(new Promise(() => {}))
+
+        const wrapper = await mountBook()
+
+        expect(wrapper.find('.state-block--loading').exists()).toBe(true)
+    })
+
+    it('offers Retry when the book cannot be read, and reads it again', async () => {
+        apiMock.apiRecipeBookRetrieve.mockRejectedValueOnce(new Error('offline'))
+        const wrapper = await mountBook()
+
+        await wrapper.get('[data-test="error-state-retry"]').trigger('click')
+        await flushPromises()
+
+        expect(wrapper.find('.state-block--error').exists()).toBe(false)
+        expect(wrapper.find('.stub-book-entry-card').exists()).toBe(true)
+    })
+
+    it('offers Retry when the entries cannot be read, and lists each of them once after it', async () => {
+        apiMock.apiRecipeBookEntryList.mockImplementation(async ({ page }: any) => {
+            if (page === 1) return { results: [entry(1)], count: 2, next: 'more' }
+            throw new Error('page 2')
+        })
+        const wrapper = await mountBook()
+        apiMock.apiRecipeBookEntryList.mockImplementation(async ({ page }: any) => ({ results: [entry(page)], count: 2, next: page === 1 ? 'more' : null }))
+
+        await wrapper.findAll('button').find(b => b.text() === 'Retry')!.trigger('click')
+        await flushPromises()
+        await wrapper.get('.v-expansion-panel-title').trigger('click')
+
+        expect(wrapper.findAll('.v-expansion-panel-text .v-list-item').map(i => i.text())).toEqual(['Recipe 1', 'Recipe 2'])
+        expect(wrapper.findAll('button').some(b => b.text() === 'Retry')).toBe(false)
+    })
+})

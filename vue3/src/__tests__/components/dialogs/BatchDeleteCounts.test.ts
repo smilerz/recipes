@@ -71,3 +71,23 @@ describe('BatchDeleteDialog counts', () => {
         expect((rows(w)[0].get('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(false)
     })
 })
+
+describe('BatchDeleteDialog when what would be deleted cannot be read', () => {
+    beforeEach(() => {
+        resetApiMock()
+        ;(apiMock as any).apiFoodDeleteSummaryList = vi.fn().mockRejectedValue(new Error('offline'))
+    })
+
+    const deleteButton = (w: any) => w.findAll('button').find((b: any) => b.text().includes('(3)'))!
+
+    it('cannot delete, and Retry asks again', async () => {
+        const w = await mountOpen()
+        expect(deleteButton(w).attributes('disabled')).toBeDefined()
+
+        ;(apiMock as any).apiFoodDeleteSummaryList = vi.fn().mockResolvedValue([counts(1), counts(2), counts(3)])
+        await w.findAll('button').find(b => b.text() === 'Retry')!.trigger('click')
+        await flushPromises()
+
+        expect(deleteButton(w).attributes('disabled')).toBeUndefined()
+    })
+})

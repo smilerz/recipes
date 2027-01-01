@@ -552,3 +552,22 @@ describe('RecipeContextMenu duplicate and export', () => {
         expect(item('Export').classes()).not.toContain('v-list-item--disabled')
     })
 })
+
+describe('a photo editor whose recipe cannot be read', () => {
+    beforeEach(() => {
+        resetApiMock()
+        addError.mockClear()
+    })
+
+    it.each([['any failure', new Error('offline')], ['a recipe that is gone', Object.assign(new Error('gone'), {response: {status: 404}})]])
+    ('is not opened empty and says why, for %s', async (_what, failure) => {
+        apiMock.apiRecipeRetrieve.mockRejectedValue(failure)
+        const w = mountMenu({}, {context: 'view', recipe: {id: 5, name: 'Pancakes', steps: []}})
+
+        await (w.vm as any).openPhotoEditor()
+        await flushPromises()
+
+        expect(w.find('.stub-image-editor').exists()).toBe(false)
+        expect(addError.mock.calls).toEqual([['FETCH_ERROR', failure]])
+    })
+})
