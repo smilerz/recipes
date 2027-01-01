@@ -233,6 +233,25 @@ describe('BooksPage failed load and books of others', () => {
     })
 })
 
+describe('BooksPage a book created after the list failed', () => {
+    it('shows the books again', async () => {
+        resetApiMock()
+        addError.mockReset()
+        apiMock.apiRecipeBookList
+            .mockRejectedValueOnce(new Error('server down'))
+            .mockResolvedValue({ results: [makeRecipeBook({ id: 9, name: 'Brand new' })], count: 1 })
+        const EditDialog = defineComponent({ name: 'ModelEditDialog', props: ['item', 'model'], emits: ['create', 'delete'], template: '<div/>' })
+        const wrapper = mountPage(BooksPage, { global: { stubs: { ModelEditDialog: EditDialog } } })
+        await flushPromises()
+
+        wrapper.findComponent(EditDialog).vm.$emit('create', makeRecipeBook({ id: 9, name: 'Brand new' }))
+        await flushPromises()
+
+        expect(wrapper.text()).toContain('Brand new')
+        wrapper.unmount()
+    })
+})
+
 describe('BooksPage requests and changes', () => {
     beforeEach(() => {
         resetApiMock()

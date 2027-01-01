@@ -275,6 +275,24 @@ describe('IngredientEditorPage a list that cannot be read', () => {
     })
 })
 
+describe('IngredientEditorPage a list that failed, then no food and no unit', () => {
+    it('says there is no data rather than showing an empty table', async () => {
+        resetApiMock()
+        apiMock.apiFoodRetrieve.mockResolvedValue(makeFood({ id: 1, name: 'Flour' }))
+        apiMock.apiIngredientList.mockRejectedValue(new Error('offline'))
+        const wrapper = mountPage(IngredientEditorPage, { global: { plugins: [], stubs: { ...PICKER_STUBS } } })
+        await flushPromises()
+
+        const vm = wrapper.vm as any
+        vm.selectedFood = undefined
+        vm.selectedUnit = undefined
+        vm.refreshPage()
+        await flushPromises()
+
+        expect(wrapper.find('.v-data-table-rows-no-data').exists()).toBe(true)
+    })
+})
+
 // deleting the food or the unit this page was opened for asks first, naming it, and only a yes deletes it
 describe('IngredientEditorPage deleting the food or the unit it is about', () => {
     const open = vi.fn()
