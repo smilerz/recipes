@@ -2036,7 +2036,7 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
                 changes['substitute_siblings'] = serializer.validated_data['substitute_siblings']
 
             if changes:
-                self._save_each(foods, **changes)  # one save per food whatever the number of fields
+                self._save_each(foods, **changes)
 
             # ---------- relations -------------
             vd = serializer.validated_data
