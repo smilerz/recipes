@@ -2420,3 +2420,29 @@ def test_a_food_cannot_be_linked_to_the_private_recipe_of_someone_else(u1_s1, u2
     assert r.status_code == 400
     with scopes_disabled():
         assert not Food.objects.filter(name='food of a secret').exists()
+
+
+def test_onhand_false_lists_a_food_whose_stock_is_in_another_household_and_whose_own_lot_is_empty(u1_s1, space_1):
+    with scopes_disabled():
+        food = FoodFactory(space=space_1)
+        _stock_food(food, auth.get_user(u1_s1), space_1, amount=0)
+        _stock_food_other_household(food, space_1, amount=5)
+    r = u1_s1.get(reverse(LIST_URL) + f'?onhand=false&query={food.name}')
+    assert food.id in [row['id'] for row in json.loads(r.content)['results']]
+
+
+def test_a_child_takes_from_its_parent_only_the_fields_the_child_inherits(space_1):
+    from cookbook.models import FoodInheritField
+    with scopes_disabled():
+        parent, child = FoodFactory.create_batch(2, space=space_1, ignore_shopping=False, substitute_siblings=False)
+        child.move(parent, node_location)
+        parent, child = Food.objects.get(id=parent.id), Food.objects.get(id=child.id)
+        fields = {f.field: f for f in FoodInheritField.objects.filter(field__in=['ignore_shopping', 'substitute_siblings'])}
+        parent.inherit_fields.set(fields.values())
+        child.inherit_fields.set([fields['ignore_shopping']])
+        parent.ignore_shopping = True
+        parent.substitute_siblings = True
+        parent.save()
+        child = Food.objects.get(id=child.id)
+        assert child.ignore_shopping is True
+        assert child.substitute_siblings is False

@@ -76,7 +76,7 @@ from cookbook.helper.HelperFunctions import filter_by_int, id_or_nothing, ids_or
 from cookbook.helper.ai_helper import can_perform_ai_request, apply_api_base, parse_ai_json, AiCallbackHandler
 from cookbook.helper.batch_edit_helper import apply_relation_edits, invalid_id_response, remove_from_relation, set_relation, users_in_space
 from cookbook.helper.food_availability_helper import (
-    _is_available, annotate_food_inventory, annotate_food_substitute_availability, request_household,
+    _is_available, has_stock, annotate_food_inventory, annotate_food_substitute_availability, request_household,
 )
 from cookbook.helper.image_processing import handle_image, set_primary_recipe_image
 from cookbook.helper.inventory_helper import add_food_to_pantry, get_or_create_default_inventory_location, reduce_food_to_amount, set_food_onhand
@@ -1576,7 +1576,7 @@ class FoodViewSet(OrderingMixin, TreeMixin, DeleteRelationMixing):
             if str2bool(onhand):
                 qs = qs.filter(available).distinct()
             else:
-                qs = qs.exclude(available)
+                qs = qs.exclude(has_stock(self._household))
 
         qs = self._apply_tristate(qs, 'has_substitute', Q(substitute__isnull=False), Q(substitute__isnull=True), distinct=True)
         qs = self._apply_tristate(qs, 'in_shopping_list', Q(shopping_status=True), Q(shopping_status=False))
@@ -2758,7 +2758,7 @@ class RecipeViewSet(MakenowBadgeMixin, viewsets.ModelViewSet, DeleteRelationMixi
                                    servings=servings)
 
         with transaction.atomic():  # the list recipe and its entries are one change: a failure part way leaves nothing behind
-            if servings and servings <= 0:
+            if list_recipe and servings is not None and servings <= 0:
                 result = SLR.delete()
             elif list_recipe:
                 result = SLR.edit(servings=servings, ingredients=ingredients)

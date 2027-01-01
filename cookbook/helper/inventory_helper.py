@@ -85,7 +85,8 @@ def get_or_create_default_inventory_location(household, user, space):
     (``InventoryEntry.inventory_location`` is a required FK). Scoping to the household matches the
     household-scoped inventory model (``InventoryLocation.household``).
     """
-    location = InventoryLocation.objects.filter(household=household).order_by('id').first()
+    locations = InventoryLocation.objects.filter(household=household).order_by('id')
+    location = locations.filter(is_freezer=False).first() or locations.first()  # a food bought without a place goes to the pantry, not the freezer
     if location is None:
         location = InventoryLocation.objects.create(
             name=DEFAULT_LOCATION_NAME,

@@ -135,3 +135,29 @@ def test_telegram_bot_of_another_space_is_not_set_up_or_removed(name, u1_s1, a1_
 
     assert r.status_code == 404
     safe_request.assert_not_called()
+
+
+def _telegram_post(client, bot, text):
+    return client.post(reverse('telegram_hook', args=[bot.webhook_token]), json.dumps({'message': {'chat': {'id': 123}, 'text': text}}), content_type='application/json')
+
+
+def test_the_first_telegram_message_claims_the_bot_and_is_not_dropped(u1_s1, space_1):
+    from django_scopes import scopes_disabled
+
+    from cookbook.models import ShoppingListEntry
+    bot = _telegram_bot(space_1, u1_s1)
+    _telegram_post(u1_s1, bot, '2 apples')
+    with scopes_disabled():
+        assert ShoppingListEntry.objects.filter(space=space_1, created_by=bot.created_by).count() == 1
+
+
+def test_a_telegram_message_keeps_a_fractional_amount_and_defaults_to_one(u1_s1, space_1):
+    from django_scopes import scopes_disabled
+
+    from cookbook.models import ShoppingListEntry
+    bot = _telegram_bot(space_1, u1_s1)
+    _telegram_post(u1_s1, bot, '0.5 kg flour')
+    _telegram_post(u1_s1, bot, 'rice')
+    with scopes_disabled():
+        amounts = sorted(float(a) for a in ShoppingListEntry.objects.filter(space=space_1).values_list('amount', flat=True))
+    assert amounts == [0.5, 1.0]
