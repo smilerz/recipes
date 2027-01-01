@@ -75,6 +75,11 @@ def test_detector_finds_each_way_of_importing_a_client():
     }
 
 
+def test_detector_finds_the_webdav_client_which_makes_its_own_requests():
+    source = 'import webdav3.client as wc\nfrom webdav3.client import Client\nimport webdav3\n'
+    assert count_by_scope(source, imports_http_client) == {('<module>', 'import webdav3'): 3}
+
+
 def test_detector_ignores_the_safe_client_and_other_imports():
     source = 'from requests_hardened import Config, Manager\nimport urllib.parse\nfrom urllib.parse import urlparse\nimport json\n'
     assert count_by_scope(source, imports_http_client) == {}
