@@ -80,7 +80,7 @@ def test_telegram_bot_is_not_set_up_or_removed_by_another_user(name, u1_s1, u2_s
     bot = _telegram_bot(space_1, u1_s1)
 
     with _telegram_answer() as safe_request:
-        r = u2_s1.get(reverse(name, args=[bot.pk]))
+        r = u2_s1.post(reverse(name, args=[bot.pk]))
 
     assert r.status_code == 404
     assert 'hook' not in r.content.decode()
@@ -109,7 +109,7 @@ def test_telegram_bot_is_set_up_and_removed_by_its_creator(name, u1_s1, space_1)
     bot = _telegram_bot(space_1, u1_s1)
 
     with _telegram_answer() as safe_request:
-        r = u1_s1.get(reverse(name, args=[bot.pk]))
+        r = u1_s1.post(reverse(name, args=[bot.pk]))
 
     assert r.status_code == 200
     _assert_the_bot_was_set_up_or_removed(name, bot, safe_request, r)
@@ -120,7 +120,7 @@ def test_telegram_bot_is_set_up_and_removed_by_a_space_admin(name, u1_s1, a1_s1,
     bot = _telegram_bot(space_1, u1_s1)
 
     with _telegram_answer() as safe_request:
-        r = a1_s1.get(reverse(name, args=[bot.pk]))
+        r = a1_s1.post(reverse(name, args=[bot.pk]))
 
     assert r.status_code == 200
     _assert_the_bot_was_set_up_or_removed(name, bot, safe_request, r)
@@ -161,3 +161,48 @@ def test_a_telegram_message_keeps_a_fractional_amount_and_defaults_to_one(u1_s1,
     with scopes_disabled():
         amounts = sorted(float(a) for a in ShoppingListEntry.objects.filter(space=space_1).values_list('amount', flat=True))
     assert amounts == [0.5, 1.0]
+
+
+@pytest.mark.parametrize("name", ['telegram_setup', 'telegram_remove'])
+def test_telegram_bot_setup_and_remove_answer_405_to_a_get_and_call_nothing(name, u1_s1, space_1):
+    bot = _telegram_bot(space_1, u1_s1)
+
+    with _telegram_answer() as safe_request:
+        r = u1_s1.get(reverse(name, args=[bot.pk]))
+
+    assert r.status_code == 405
+    safe_request.assert_not_called()
+
+
+def test_a_plugin_update_answers_405_to_a_get_and_pulls_nothing(s1_s1):
+    from unittest import mock
+    plugin = {'module': 'demo', 'name': 'Demo', 'github': 'https://example.org', 'base_path': '/nonexistent'}
+
+    with mock.patch('cookbook.views.views.PLUGINS', [plugin]), mock.patch('cookbook.views.views.subprocess.check_output') as pull:
+        r = s1_s1.get(reverse('view_plugin_update') + '?module=demo')
+
+    assert r.status_code == 405
+    pull.assert_not_called()
+
+
+def test_a_plugin_update_by_post_pulls_the_plugin_and_goes_back_to_the_system_page(s1_s1):
+    from unittest import mock
+    plugin = {'module': 'demo', 'name': 'Demo', 'github': 'https://example.org', 'base_path': '/nonexistent'}
+
+    with mock.patch('cookbook.views.views.PLUGINS', [plugin]), mock.patch('cookbook.views.views.subprocess.check_output') as pull:
+        r = s1_s1.post(reverse('view_plugin_update') + '?module=demo')
+
+    assert r.status_code == 302
+    assert r['Location'] == reverse('view_system')
+    pull.assert_called_once()
+
+
+def test_the_system_page_updates_a_plugin_with_a_post_form_and_not_a_link(s1_s1):
+    from unittest import mock
+    plugin = {'module': 'demo', 'name': 'Demo', 'github': 'https://example.org', 'base_path': '/nonexistent', 'nav_dropdown': None}
+
+    with mock.patch('cookbook.views.views.PLUGINS', [plugin]):
+        page = s1_s1.get(reverse('view_system')).content.decode()
+
+    assert '<form method="post" action="' + reverse('view_plugin_update') + '?module=demo"' in page
+    assert 'csrfmiddlewaretoken' in page
