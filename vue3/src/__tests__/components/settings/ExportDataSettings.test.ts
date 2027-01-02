@@ -140,6 +140,68 @@ describe('ExportDataSettings recipe export and failures', () => {
         expect(wrapper.find('a[href*="export-file/12"]').text()).toBe('Download')
     })
 
+    /** an export of all recipes that has been started, with fake timers */
+    async function startExport() {
+        vi.useFakeTimers()
+        apiMock.apiExportCreate.mockResolvedValue({id: 12, running: true, exportedRecipes: 0})
+        mountForExport()
+        await allRecipes().setValue(true)
+        await exportButton().trigger('click')
+        await flushPromises()
+    }
+
+    it('stops asking when the page is left', async () => {
+        apiMock.apiExportLogRetrieve.mockResolvedValue({id: 12, running: true})
+        await startExport()
+
+        wrapper.unmount()
+        wrapper = undefined
+        await vi.advanceTimersByTimeAsync(60000)
+
+        expect(apiMock.apiExportLogRetrieve).toHaveBeenCalledTimes(1)
+    })
+
+    it('asks again after a read that failed once', async () => {
+        apiMock.apiExportLogRetrieve
+            .mockRejectedValueOnce(new Error('blip'))
+            .mockResolvedValue({id: 12, running: false, exportedRecipes: 2})
+        await startExport()
+
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(wrapper.find('a[href*="export-file/12"]').text()).toBe('Download')
+        expect(exportButton().classes()).not.toContain('v-btn--loading')
+        expect(addError).not.toHaveBeenCalled()
+    })
+
+    it('says so when the export cannot be read time after time, and can be tried again', async () => {
+        const failure = new Error('gone')
+        apiMock.apiExportLogRetrieve.mockRejectedValue(failure)
+        await startExport()
+
+        await vi.advanceTimersByTimeAsync(60000)
+
+        expect(addError.mock.calls).toEqual([['FETCH_ERROR', failure]])
+        expect(exportButton().classes()).not.toContain('v-btn--loading')
+    })
+
+    it('asks less often the longer the export runs, at the least every ten seconds', async () => {
+        apiMock.apiExportLogRetrieve.mockResolvedValue({id: 12, running: true})
+        await startExport()
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(apiMock.apiExportLogRetrieve).toHaveBeenCalledTimes(2)
+
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(apiMock.apiExportLogRetrieve).toHaveBeenCalledTimes(2)
+        await vi.advanceTimersByTimeAsync(500)
+        expect(apiMock.apiExportLogRetrieve).toHaveBeenCalledTimes(3)
+
+        await vi.advanceTimersByTimeAsync(60000)
+        apiMock.apiExportLogRetrieve.mockClear()
+        await vi.advanceTimersByTimeAsync(30000)
+        expect(apiMock.apiExportLogRetrieve).toHaveBeenCalledTimes(3)
+    })
+
     it('says so when the recipe export cannot be started, and can be tried again', async () => {
         const failure = new Error('no')
         apiMock.apiExportCreate.mockRejectedValue(failure)

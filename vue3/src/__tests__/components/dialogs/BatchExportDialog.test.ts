@@ -132,6 +132,19 @@ describe('BatchExportDialog, waiting for the export', () => {
         expect(apiMock.apiExportLogRetrieve).toHaveBeenCalledTimes(1)
     })
 
+    it('stops asking when the page it is on is left', async () => {
+        vi.useFakeTimers()
+        apiMock.apiExportLogRetrieve.mockResolvedValue({id: 5, running: true})
+        const {wrapper, exportButton} = mountOpen()
+        await exportButton()!.trigger('click')
+        await vi.advanceTimersByTimeAsync(0)
+
+        wrapper.unmount()
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(apiMock.apiExportLogRetrieve).toHaveBeenCalledTimes(1)
+    })
+
     it('starts over when it is opened again while an answer for the closed export is still on its way', async () => {
         vi.useFakeTimers()
         let answer: (log: unknown) => void = () => {}

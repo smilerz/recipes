@@ -1063,6 +1063,46 @@ describe('RecipeImportPage app import log', () => {
         expect(addErrorMock).not.toHaveBeenCalled()
     })
 
+    it('stops reading the log when the page is left', async () => {
+        importLogMock.mockResolvedValue({running: true})
+        await startImport()
+
+        wrapper.unmount()
+        await vi.advanceTimersByTimeAsync(60000)
+
+        expect(importLogMock).toHaveBeenCalledTimes(1)
+        // afterEach unmounts once more
+        wrapper = mountPage().wrapper
+    })
+
+    it('reads only the log of the latest import, and shows nothing of the one before', async () => {
+        importLogMock.mockResolvedValue({running: true, msg: 'first'})
+        const vm = await startImport()
+        doAppImportMock.mockResolvedValue(4)
+        importLogMock.mockReset().mockReturnValue(new Promise(() => {}))
+
+        vm.stepper = 'file'
+        vm.appImportFiles = [file]
+        vm.appImport()
+        await flushPromises()
+        await vi.advanceTimersByTimeAsync(5000)
+
+        expect(importLogMock.mock.calls).toEqual([[{id: 4}]])
+        expect(vm.appImportLog).toBeNull()
+    })
+
+    it('reads the log less often the longer the import runs', async () => {
+        importLogMock.mockResolvedValue({running: true})
+        await startImport()
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(importLogMock).toHaveBeenCalledTimes(2)
+
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(importLogMock).toHaveBeenCalledTimes(2)
+        await vi.advanceTimersByTimeAsync(500)
+        expect(importLogMock).toHaveBeenCalledTimes(3)
+    })
+
     it('says so when the log cannot be read', async () => {
         const failure = new Error('gone')
         importLogMock.mockRejectedValue(failure)
