@@ -34,6 +34,7 @@ import RecipeViewSettingsDrawer from '@/components/inputs/RecipeViewSettingsDraw
 import {useRecipeViewSettings} from '@/composables/useRecipeViewSettings'
 import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 import {setTestDisplay} from '@/__tests__/testDisplay'
+import {DEVICE_SETTINGS_KEY} from '@/utils/deviceSettingsStorage'
 
 function mountDrawer({mobile = false} = {}) {
     const prePopulate: PiniaPlugin = ({store}) => {
@@ -442,6 +443,38 @@ describe('RecipeViewSettingsDrawer: what was chosen is still chosen after the pa
         expect((switchNamed(next, 'Show cook time').element as HTMLInputElement).checked).toBe(false)
         expect(settings(next).card_show_cook_time).toBe(false)
         next.unmount()
+    })
+
+    it('gives a device with settings stored before the choice existed full width for steps without ingredients', () => {
+        localStorage.setItem(DEVICE_SETTINGS_KEY, JSON.stringify({card_show_cook_time: false}))
+
+        const w = mountDrawer()
+
+        expect(settings(w).card_show_cook_time).toBe(false)
+        expect(settings(w).recipe_stepNoIngredientsLayout).toBe('full')
+        w.unmount()
+    })
+})
+
+describe('RecipeViewSettingsDrawer: layout of steps without ingredients', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        useRecipeViewSettings().isOpen.value = false
+        routeState.name = 'RecipeViewPage'
+    })
+
+    it('offers full width, chosen to begin with, and right aligned, and writes the choice', async () => {
+        const w = mountDrawer()
+        const select = w.findComponent('[data-test="no-ingredients-layout"]') as VueWrapper<any>
+        expect(select.exists()).toBe(true)
+        expect(select.props('modelValue')).toBe('full')
+        expect((select.props('items') as {value: string}[]).map(i => i.value)).toEqual(['full', 'right'])
+
+        select.vm.$emit('update:modelValue', 'right')
+        await w.vm.$nextTick()
+
+        expect(settings(w).recipe_stepNoIngredientsLayout).toBe('right')
     })
 })
 

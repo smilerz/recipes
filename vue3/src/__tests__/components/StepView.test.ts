@@ -20,6 +20,7 @@ vi.mock('@vueuse/router', async () => {
 
 import StepView from '@/components/display/StepView.vue'
 import NumberScalerDialog from '@/components/inputs/NumberScalerDialog.vue'
+import {useUserPreferenceStore} from '@/stores/UserPreferenceStore'
 
 /** the factor each ingredients table was given, in page order */
 function factorsOf(step: any, ingredientFactor: number): string[] {
@@ -152,6 +153,52 @@ describe('StepView: the embedded recipe\'s scale is a chip that opens a small di
 
         // the step's own table first (still 2), then the embedded recipe's (2 x 0.75)
         expect(wrapper.findAll('.stub-table').map(t => t.attributes('data-factor'))).toEqual(['2', '1.5'])
+    })
+})
+
+describe('StepView: how the instructions of a step without an ingredients table are laid out', () => {
+    function mountStep(step: any, {setting, print = false}: {setting?: 'full' | 'right', print?: boolean} = {}) {
+        const pinia = createPinia()
+        setActivePinia(pinia)
+        const store = useUserPreferenceStore()
+        if (setting) store.deviceSettings.recipe_stepNoIngredientsLayout = setting
+        store.isPrintMode = print
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        return mount(StepView, {
+            props: {modelValue: step, ingredientFactor: 1},
+            global: {plugins: [pinia, i18n], stubs: {IngredientsTable: true, Instructions: true, Timer: true}},
+        })
+    }
+
+    /** the grid classes of the instructions column: its width and offset */
+    const instructionColumn = (w: ReturnType<typeof mountStep>) =>
+        w.get('.markdown-body').classes().filter(c => c.startsWith('v-col--')).sort()
+
+    const textOnly = () => makeStep({id: 1, instruction: 'Rest', ingredients: [], showIngredientsTable: true})
+    const hiddenTable = () => makeStep({id: 2, instruction: 'Rest', ingredients: [makeIngredient({id: 3})], showIngredientsTable: false})
+    const withTable = () => makeStep({id: 4, instruction: 'Mix', ingredients: [makeIngredient({id: 5})], showIngredientsTable: true})
+
+    const FULL = ['v-col--cols-12', 'v-col--cols-md-12']
+    const HALF = ['v-col--cols-12', 'v-col--cols-md-6']
+
+    it('uses the full width by default', () => {
+        expect(instructionColumn(mountStep(textOnly()))).toEqual(FULL)
+    })
+
+    it('uses the full width when the step\'s ingredients table is hidden', () => {
+        expect(instructionColumn(mountStep(hiddenTable()))).toEqual(FULL)
+    })
+
+    it('stands in the right half, where it is beside an ingredients table, when set to right aligned', () => {
+        expect(instructionColumn(mountStep(textOnly(), {setting: 'right'}))).toEqual([...HALF, 'v-col--offset-md-6'])
+    })
+
+    it.each(['full', 'right'] as const)('leaves a step with an ingredients table alone when set to %s', (setting) => {
+        expect(instructionColumn(mountStep(withTable(), {setting}))).toEqual(HALF)
+    })
+
+    it.each(['full', 'right'] as const)('leaves the print layout alone when set to %s', (setting) => {
+        expect(instructionColumn(mountStep(textOnly(), {setting, print: true}))).toEqual(['v-col--cols-6', 'v-col--cols-md-6'])
     })
 })
 
