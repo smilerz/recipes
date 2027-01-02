@@ -1,7 +1,8 @@
 <template>
     <model-editor-base v-bind="editorBase" :dialog="dialog">
         <v-text-field :label="$t('Name')" v-model="editingObj.name"></v-text-field>
-        <v-select :label="$t('Type')" :items="AUTOMATION_TYPES" v-model="editingObj.type"></v-select>
+        <v-select :label="$t('Type')" :items="AUTOMATION_TYPES" v-model="editingObj.type"
+                  :hint="CAPPED_TYPES.includes(editingObj.type) ? $t('AutomationRuleLimitHelp') : undefined" persistent-hint></v-select>
 
         <v-text-field :label="$t('Parameter') + ' 1'" v-model="editingObj.param1"></v-text-field>
         <v-text-field :label="$t('Parameter') + ' 2'" v-model="editingObj.param2"></v-text-field>
@@ -46,6 +47,9 @@ const AUTOMATION_TYPES = [
     {value: "NEVER_UNIT", title: t("Never_Unit")},
     {value: "TRANSPOSE_WORDS", title: t("Transpose_Words")}
 ]
+
+// the types of which the server allows only a limited number of enabled rules (CAPPED_TYPES in cookbook/helper/automation_helper.py)
+const CAPPED_TYPES: string[] = ["TRANSPOSE_WORDS", "NAME_REPLACE", "DESCRIPTION_REPLACE", "INSTRUCTION_REPLACE", "FOOD_REPLACE", "UNIT_REPLACE"]
 
 initialize(props, {
         newItemFunction: () => {
