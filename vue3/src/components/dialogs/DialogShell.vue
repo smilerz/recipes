@@ -50,6 +50,7 @@ import VClosableCardTitle from '@/components/dialogs/VClosableCardTitle.vue'
 import DialogActions from '@/components/dialogs/DialogActions.vue'
 import ActionConfirmDialog from '@/components/dialogs/ActionConfirmDialog.vue'
 import {discardChangesQuestion} from '@/composables/useLeaveGuard'
+import {useSaveShortcut} from '@/composables/useSaveShortcut'
 import {useI18n} from 'vue-i18n'
 import {DIALOG_EDITS_KEY} from '@/composables/useDialogEdits'
 import {SCROLL_CHROME_PEEK_KEY, SCROLL_CHROME_SCROLLER_KEY} from '@/composables/useScrollChrome'
@@ -89,6 +90,8 @@ const props = defineProps({
 
 const dialog = defineModel<boolean>({default: false})
 const {t} = useI18n()
+// while the dialog is open it is on top: Ctrl+S does not save an editor behind it
+useSaveShortcut(undefined, dialog)
 
 const discardDialog = ref<InstanceType<typeof ActionConfirmDialog> | null>(null)
 

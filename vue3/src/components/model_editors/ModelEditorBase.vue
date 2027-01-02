@@ -56,11 +56,12 @@ import StateBlock from "@/components/common/StateBlock.vue";
 import {SCROLL_CHROME_SCROLLER_KEY} from "@/composables/useScrollChrome";
 import {useDeleteConfirm} from "@/composables/useDeleteConfirm";
 import {discardChangesQuestion} from "@/composables/useLeaveGuard";
+import {useSaveShortcut} from "@/composables/useSaveShortcut";
 import {EditorSupportedTypes, GenericModel} from "@/types/Models";
 import VClosableCardTitle from "@/components/dialogs/VClosableCardTitle.vue";
 import {onBeforeRouteLeave, useRouter} from "vue-router";
 import {deletesOnlyItself, shoppingNote} from "@/utils/delete_summary";
-import {computed, onBeforeUnmount, onMounted, PropType, provide, ref} from "vue";
+import {computed, PropType, provide, ref} from "vue";
 import {useDisplay} from "vuetify";
 import {useI18n} from "vue-i18n";
 
@@ -86,12 +87,9 @@ const props = defineProps({
     loadFailed: {type: Boolean, default: false},
 })
 
-onMounted(() => {
-    window.addEventListener("keydown", keyEvent)
-})
-
-onBeforeUnmount(() => {
-    window.removeEventListener("keydown", keyEvent)
+// as the buttons: nothing to save while the record is read or written, or when it could not be read
+useSaveShortcut(() => {
+    if (!props.loading && !props.loadFailed) emit('save')
 })
 
 /**
@@ -137,18 +135,6 @@ async function confirmDelete() {
     // a planned meal takes what it put on the shopping list with it
     const note = props.modelClass.model.name === 'MealPlan' ? await shoppingNote('MealPlan', props.editingObject.id!, t) : ''
     if (await askDelete(t(props.modelClass.model.localizationKey), props.objectName, note)) emit('delete')
-}
-
-/**
- * add hotkey functionality to model editor
- * @param e
- */
-function keyEvent(e: KeyboardEvent) {
-    if (e.code === "KeyS" && e.ctrlKey) {
-        e.preventDefault()
-        // as the buttons: nothing to save while the record is read or written, or when it could not be read
-        if (!props.loading && !props.loadFailed) emit('save')
-    }
 }
 
 </script>
