@@ -1704,7 +1704,10 @@ class RecipeImageSerializer(serializers.ModelSerializer):
 
     def validate_file(self, upload):
         """A direct upload is cleaned and rescaled like an image that comes from a web address."""
-        processed = handle_image(self.context.get('request'), upload, get_filetype(upload.name))
+        try:
+            processed = handle_image(self.context.get('request'), upload, get_filetype(upload.name))
+        except Exception:  # a cut-off file passes the checks and fails while it is decoded
+            processed = None
         if processed is None:
             raise ValidationError(_('Unable to decode the image.'))
         if processed is upload:
