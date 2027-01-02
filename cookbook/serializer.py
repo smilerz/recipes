@@ -49,6 +49,7 @@ from cookbook.models import (Automation, BookmarkletImport, Comment, CookLog, Cu
                              UserFile, UserPreference, UserSpace, ViewLog, ConnectorConfig, SearchPreference, SearchFields, AiLog, AiProvider, ShoppingList,
                              InventoryLocation, InventoryEntry, InventoryLog, Household)
 from cookbook.templatetags.custom_tags import markdown
+from recipes import settings
 from recipes.settings import EMAIL_HOST
 
 
@@ -2760,6 +2761,16 @@ class AccessTokenSerializer(serializers.ModelSerializer):
     token = serializers.SerializerMethodField('get_token')
 
     MAX_TOKEN_LIFETIME = timedelta(days=3650)
+
+    def validate_scope(self, value):
+        # a token holds one or more of the scopes the server defines, separated by spaces; a token that holds another one keeps it until it is changed
+        if self.instance is not None and value == self.instance.scope:
+            return value
+        known = settings.OAUTH2_PROVIDER['SCOPES']
+        scopes = value.split()
+        if not scopes or any(scope not in known for scope in scopes):
+            raise serializers.ValidationError(_('The scope has to be one or more of: %(scopes)s.') % {'scopes': ', '.join(known)})
+        return value
 
     def validate_expires(self, value):
         # a token is created to be used: not already expired, and not valid for longer than ten years
