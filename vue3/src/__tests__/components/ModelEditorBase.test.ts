@@ -10,6 +10,7 @@ import {apiMock, resetApiMock} from '@/__tests__/api-mock'
 vi.mock('@/openapi', async (importOriginal) => ({...(await importOriginal<any>()), ApiApi: class { constructor() { return apiMock } }}))
 
 import ModelEditorBase from '@/components/model_editors/ModelEditorBase.vue'
+import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {GenericModel} from '@/types/Models'
 import {setTestDisplay} from '../testDisplay'
 import {adoptScroller, makePageScroller, removeScroller, scrollTo} from '../scrollContainer'
@@ -387,6 +388,75 @@ describe('ModelEditorBase Ctrl+S', () => {
 
         expect(w.emitted('save')).toBeUndefined()
         w.unmount()
+    })
+
+    it('saves with Cmd+S too', async () => {
+        const w = await mountBase()
+
+        const event = press({code: 'KeyS', metaKey: true})
+
+        expect(w.emitted('save')).toHaveLength(1)
+        expect(event.defaultPrevented).toBe(true)
+    })
+
+    it('saves only the editor on top of another, and the one below once that is gone', async () => {
+        const below = await mountBase()
+        const top = await mountBase()
+
+        press({code: 'KeyS', ctrlKey: true})
+
+        expect(top.emitted('save')).toHaveLength(1)
+        expect(below.emitted('save')).toBeUndefined()
+
+        top.unmount()
+        press({code: 'KeyS', ctrlKey: true})
+
+        expect(below.emitted('save')).toHaveLength(1)
+    })
+
+    it('does not save the editor below while the one on top is loading', async () => {
+        const below = await mountBase()
+        await mountBase({loading: true})
+
+        const event = press({code: 'KeyS', ctrlKey: true})
+
+        expect(below.emitted('save')).toBeUndefined()
+        expect(event.defaultPrevented).toBe(true)
+    })
+
+    it('saves nothing while a dialog is open over the editor, and saves again once it is closed', async () => {
+        const w = await mountBase()
+        const dialog = mount(DialogShell, {
+            props: {modelValue: false},
+            global: {
+                plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {Close: 'Close'}}, missingWarn: false, fallbackWarn: false})],
+                stubs: {VDialog: {template: '<div><slot/></div>'}},
+            },
+        })
+        await dialog.setProps({modelValue: true})
+
+        const covered = press({code: 'KeyS', ctrlKey: true})
+
+        expect(w.emitted('save')).toBeUndefined()
+        // not the browser's page save either: the user meant the editor's Ctrl+S
+        expect(covered.defaultPrevented).toBe(true)
+
+        await dialog.setProps({modelValue: false})
+        press({code: 'KeyS', ctrlKey: true})
+
+        expect(w.emitted('save')).toHaveLength(1)
+    })
+
+    it('leaves the key to the browser on a dialog with no editor under it', async () => {
+        mount(DialogShell, {
+            props: {modelValue: true},
+            global: {
+                plugins: [createI18n({legacy: false, locale: 'en', messages: {en: {Close: 'Close'}}, missingWarn: false, fallbackWarn: false})],
+                stubs: {VDialog: {template: '<div><slot/></div>'}},
+            },
+        })
+
+        expect(press({code: 'KeyS', ctrlKey: true}).defaultPrevented).toBe(false)
     })
 })
 
