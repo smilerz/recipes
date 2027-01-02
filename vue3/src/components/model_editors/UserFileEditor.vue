@@ -14,7 +14,7 @@
             </v-col>
             <v-col cols="12" md="6">
                 <v-label> {{ $t('Preview') }}</v-label>
-                <v-img max-height="25vh" rounded :src="editingObj.preview"></v-img>
+                <v-img max-height="25vh" rounded :src="editingObj.preview" :alt="editingObj.name"></v-img>
                 <v-btn :href="editingObj.fileDownload" target="_blank" color="primary" class="float-right" prepend-icon="fa-solid fa-file-arrow-down"
                        v-if="editingObj.fileDownload != undefined">
                     {{ $t('Download') }}
@@ -34,7 +34,8 @@
 
 <script setup lang="ts">
 
-import {computed, shallowRef} from "vue";
+import {computed, nextTick, shallowRef} from "vue";
+import {useApiAction} from "@/composables/useApiAction";
 import {UserFile} from "@/openapi";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
 import {useModelEditorFunctions} from "@/composables/useModelEditorFunctions";
@@ -42,7 +43,7 @@ import {modelEditorEmits, modelEditorProps} from "@/composables/modelEditorProps
 import {DateTime} from "luxon";
 import {VFileUpload} from 'vuetify/components'
 import {useFileApi} from "@/composables/useFileApi";
-import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
+import {PreparedMessage} from "@/stores/MessageStore";
 
 const props = defineProps(modelEditorProps<UserFile>())
 
@@ -59,25 +60,26 @@ const {fileApiLoading, createOrUpdateUserFile} = useFileApi()
 const file = shallowRef<File | File[] | undefined>(undefined)
 const singleFile = computed<File | null>(() => Array.isArray(file.value) ? file.value[0] ?? null : file.value ?? null)
 
+const upload = useApiAction(() => createOrUpdateUserFile(editingObj.value.name, singleFile.value, editingObj.value.id),
+    {verb: 'UPDATE', success: PreparedMessage.UPDATE_SUCCESS})
+
 /**
- * save file to database via fileApi composable
+ * save file to database via fileApi composable; a refused upload keeps the unsaved mark
  */
-function saveFile() {
+async function saveFile() {
+    if (upload.busy) return
     loading.value = true
 
-    let event: ("create" | "save") = isUpdate() ? 'save' : 'create'
-
-    createOrUpdateUserFile(editingObj.value.name, singleFile.value, editingObj.value.id).then(r => {
-        editingObj.value = r
+    const event: ("create" | "save") = isUpdate() ? 'save' : 'create'
+    const result = await upload.run()
+    if (result.ok) {
+        editingObj.value = result.data
+        // after the watcher has seen the saved file taken over, which is no edit
+        await nextTick()
         editingObjChanged.value = false
-        emit(event, r)
-        useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
-    }).catch(err => {
-        useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-    }).finally(() => {
-        editingObjChanged.value = false
-        loading.value = false
-    })
+        emit(event, result.data)
+    }
+    loading.value = false
 }
 
 /**

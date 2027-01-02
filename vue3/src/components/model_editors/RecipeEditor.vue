@@ -175,7 +175,7 @@
 
 <script setup lang="ts">
 
-import {computed, onMounted, ref, watch} from "vue";
+import {computed, ref} from "vue";
 import {Food, Ingredient, Recipe, Step} from "@/openapi";
 import {api} from "@/api/client";
 import ModelEditorBase from "@/components/model_editors/ModelEditorBase.vue";
@@ -207,21 +207,13 @@ const props = defineProps(modelEditorProps<Recipe>())
 const emit = defineEmits(modelEditorEmits)
 const modelEditorFunctions = useModelEditorFunctions<Recipe>('Recipe', emit)
 
-const {setupState, loading, editingObj, editorBase, isUpdate} = modelEditorFunctions
+const {initialize, loading, editingObj, editorBase, isUpdate} = modelEditorFunctions
 
 const model = defineModel<typeof modelEditorFunctions>()
 
 // the limit is on how many recipes a space holds: one that is already there can still be edited
 const atRecipeLimit = computed(() => !isUpdate() && isSpaceAtRecipeLimit(useUserPreferenceStore().activeSpace))
 model.value = modelEditorFunctions
-
-/**
- * watch prop changes and re-initialize editor
- * required to embed editor directly into pages and be able to change item from the outside
- */
-watch([() => props.item, () => props.itemId], () => {
-    initializeEditor()
-})
 
 // object specific data (for selects/display)
 const {mobile} = useDisplay()
@@ -238,31 +230,23 @@ const linkedFood = ref<Food | null>(null)
 const createFoodName = ref('')
 const creatingFood = ref(false)
 
-onMounted(() => {
-    initializeEditor()
-})
-
-/**
- * component specific state setup logic
- */
-function initializeEditor() {
-    setupState(props.item, props.itemId, {
-        newItemFunction: () => {
-            editingObj.value.steps = [] as Step[]
-            addStep()
-            editingObj.value.steps[0].ingredients.push({
-                food: null,
-                unit: useUserPreferenceStore().defaultUnitObj,
-                amount: 0,
-            } as Ingredient)
-            editingObj.value.internal = true //TODO make database default after v2
-        },
-        itemDefaults: props.itemDefaults,
-    }).then(() => {
+initialize(props, {
+    newItemFunction: () => {
+        editingObj.value.steps = [] as Step[]
+        addStep()
+        editingObj.value.steps[0].ingredients.push({
+            food: null,
+            unit: useUserPreferenceStore().defaultUnitObj,
+            amount: 0,
+        } as Ingredient)
+        editingObj.value.internal = true //TODO make database default after v2
+    },
+}, {
+    after: () => {
         createFoodName.value = editingObj.value.name ?? ''
         checkLinkedFood()
-    })
-}
+    },
+})
 
 /**
  * checks whether the recipe is already tracked as a pantry food, so the

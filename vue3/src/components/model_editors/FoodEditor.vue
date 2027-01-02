@@ -252,7 +252,12 @@ const props = defineProps(modelEditorProps<Food>())
 const emit = defineEmits(modelEditorEmits)
 const {initialize, saveObject, loading, editingObj, editorBase, isUpdate, editingObjChanged, modelClass} = useModelEditorFunctions<Food>('Food', emit)
 // saving a food also saves its unit conversions
-const foodBase = computed(() => ({...editorBase.value, onSave: () => { saveObject(); saveObjectConversions() }}))
+const foodBase = computed(() => ({...editorBase.value, onSave: () => {
+    // a save under way already writes both: a second press from the keyboard reaches here
+    if (loading.value) return
+    saveObject()
+    saveObjectConversions()
+}}))
 
 // object specific data (for selects/display)
 
@@ -465,7 +470,9 @@ function insertUnitConversion(unitConversion: UnitConversion, index: number) {
  */
 function updateFoodFdcData() {
     if (editingObj.value.fdcId) {
-        saveObject().then(() => {
+        saveObject().then(saved => {
+            // refused: the answer below would replace what was typed and still has to be saved
+            if (!saved) return
 
             loading.value = true
             api().apiFoodFdcCreate({id: editingObj.value.id!, food: editingObj.value}).then(r => {

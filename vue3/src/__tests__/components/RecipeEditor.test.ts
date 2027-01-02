@@ -702,3 +702,26 @@ describe('RecipeEditor scaling the recipe', () => {
         expect(await scale([1, 4], 3, 1, 2)).toEqual({servings: 2, amounts: [1, 4]})
     })
 })
+
+describe('RecipeEditor - a recipe that could not be read, and then can', () => {
+    it('does on Retry what follows every load: it looks for the food of the recipe', async () => {
+        resetApiMock()
+        ;(apiMock as any).apiRecipeRetrieve = vi.fn()
+            .mockRejectedValueOnce(Object.assign(new Error('http'), {response: {status: 500}}))
+            .mockResolvedValueOnce(makeRecipe({id: 5, name: 'Bread'}))
+        ;(apiMock as any).apiFoodList = vi.fn().mockResolvedValue({results: []})
+        const Base = {name: 'ModelEditorBase', emits: ['retry'], template: '<div><button class="retry" @click="$emit(\'retry\')" /></div>'}
+        const pinia = createPinia()
+        setActivePinia(pinia)
+        const w = mount(RecipeEditor, {
+            props: {itemId: 5},
+            global: {plugins: [pinia, createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})], stubs: {ModelEditorBase: Base}},
+        })
+        await flushPromises()
+
+        await w.get('.retry').trigger('click')
+        await flushPromises()
+
+        expect((apiMock as any).apiFoodList).toHaveBeenCalledWith({recipe: 5})
+    })
+})

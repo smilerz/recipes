@@ -1,8 +1,10 @@
-import {ErrorMessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
+import {ErrorMessageType, MessageType, PreparedMessage, useMessageStore} from "@/stores/MessageStore";
+import {useApiAction} from "@/composables/useApiAction";
+import {useApiRequest} from "@/composables/useApiRequest";
+import {apiErrorInfo} from "@/utils/apiError";
 import {computed, nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref, shallowRef, watch} from "vue";
 import {EditorSupportedModels, GenericModel, getGenericModelFromString} from "@/types/Models";
 import {useI18n} from "vue-i18n";
-import {ResponseError} from "@/openapi";
 import {getNestedProperty} from "@/utils/utils";
 import {useUserPreferenceStore} from "@/stores/UserPreferenceStore";
 import {useTitle} from "@vueuse/core";
@@ -22,6 +24,21 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
 
     const {t} = useI18n()
     const title = useTitle()
+
+    // the record as it is read from the server: only the newest read counts, and a failed one leaves nothing of the one before
+    const record = useApiRequest<unknown, number>(async (_signal, id) => await modelClass.value.retrieve(id), {keep: 'clear'})
+    const loadFailed = ref(false)
+    /** there is a record to write: set up from an item, as a new one, or read */
+    let ready = false
+    /** a save or delete is under way, which holds back any other */
+    let writing = false
+    let generation = 0
+    let reload: (() => unknown) | undefined
+    let rerun: (() => unknown) | undefined
+
+    const createAction = useApiAction<T>(async () => await modelClass.value.create(editingObj.value), {verb: 'CREATE', success: PreparedMessage.CREATE_SUCCESS})
+    const updateAction = useApiAction<T>(async () => await modelClass.value.update(editingObj.value.id, editingObj.value), {verb: 'UPDATE', success: PreparedMessage.UPDATE_SUCCESS})
+    const destroyAction = useApiAction<unknown>(async () => await modelClass.value.destroy(editingObj.value.id), {verb: 'DELETE'})
 
     /**
      * watch editing object to detect changes
@@ -105,7 +122,7 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
      *                      existingItemFunction: called when some kind of item is passed
      *                      onBeforeSave: called before saving the object. Can return a promise for async operations
      *                      onAfterSave: called after saving the object. Can return a promise for async operations
-     * @return promise resolving to either the editingObj or undefined if errored
+     * @return promise resolving to either the editingObj, or undefined if it could not be read (loadFailed) or another setup took its place
      */
     function setupState(item: T | null, itemId: number | string | undefined, options: {
                             itemDefaults?: T,
@@ -130,6 +147,13 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
         onBeforeSaveCallback = onBeforeSave
         onAfterSaveCallback = onAfterSave
 
+        reload = () => setupState(item, itemId, options)
+        // the answer to an earlier setup's read is no longer wanted
+        const mine = ++generation
+        record.abort()
+        loadFailed.value = false
+        ready = false
+
         if (item === null && (itemId === undefined || itemId == '')) {
             // neither item nor itemId given => new item
             if (modelClass.value.model.disableCreate) {
@@ -138,18 +162,17 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
 
             newItemFunction()
 
+            ready = true
             loading.value = false
             title.value = editingObjName()
-            editingObjChanged.value = false
             // the defaults were written into the object in place, which the watcher above takes for an edit once it runs
-            nextTick(() => {
-                editingObjChanged.value = false
-            })
+            markUnchanged()
             return Promise.resolve(editingObj.value)
         } else if (item !== null) {
             // item is given so return that
             editingObj.value = item
             existingItemFunction()
+            ready = true
             loading.value = false
             title.value = editingObjName()
             editingObjChanged.value = false
@@ -162,28 +185,58 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
             if (typeof itemId == "string") {
                 itemId = Number(itemId)
             }
-            return modelClass.value.retrieve(itemId).then((r) => {
-                editingObj.value = r as T
-                existingItemFunction()
-                title.value = editingObjName()
-                return editingObj.value
-            }).catch((err: any) => {
-                if (err instanceof ResponseError && err.response.status == 404) {
-                    useMessageStore().addPreparedMessage(PreparedMessage.NOT_FOUND)
-                    // the requested id doesn't exist - fall back to the same "new item" initialization
-                    // used when no id is given at all, so editingObj isn't left as an uninitialized {}
-                    newItemFunction()
-                    title.value = editingObjName()
-                } else {
-                    useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+            return record.run(itemId).then(() => {
+                if (mine !== generation) return undefined
+                const found = record.state === 'ready'
+                // a 404 is not a failure to read: there is nothing there, and the editor starts a new one
+                const missing = !found && apiErrorInfo(record.error).status === 404
+                if (!found && !missing) {
+                    failLoad()
+                    return undefined
                 }
-                return Promise.resolve(undefined)
-            }).finally(() => {
+                try {
+                    if (found) {
+                        editingObj.value = record.data as T
+                        existingItemFunction()
+                    } else {
+                        useMessageStore().addPreparedMessage(PreparedMessage.NOT_FOUND)
+                        // the requested id doesn't exist - fall back to the same "new item" initialization
+                        // used when no id is given at all, so editingObj isn't left as an uninitialized {}
+                        newItemFunction()
+                    }
+                    ready = true
+                    title.value = editingObjName()
+                } catch (err) {
+                    useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err as Error)
+                }
                 loading.value = false
-                editingObjChanged.value = false
+                markUnchanged()
+                return found ? editingObj.value : undefined
             })
         }
         return Promise.resolve(undefined)
+    }
+
+    /** the unsaved mark off, also after the watcher has run for what was just put into the object */
+    function markUnchanged() {
+        editingObjChanged.value = false
+        nextTick(() => {
+            editingObjChanged.value = false
+        })
+    }
+
+    /** the record could not be read: nothing of another one is left to be taken for it, and the editor shows the failure */
+    function failLoad() {
+        ready = false
+        loadFailed.value = true
+        loading.value = false
+        if (Object.keys(editingObj.value as object).length > 0) editingObj.value = {} as T
+        markUnchanged()
+    }
+
+    /** reads the record again after it could not be read */
+    function retryLoad() {
+        return (rerun ?? reload)?.()
     }
 
     /**
@@ -218,75 +271,73 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
 
     /**
      * saves the edited object in the database
+     *
+     * @return the saved object; undefined when the save failed, or nothing was sent (a write is under way, or there is no record to write)
      */
-    function saveObject() {
+    async function saveObject(): Promise<T | undefined> {
+        if (writing || !ready) return undefined
+        writing = true
         loading.value = true
-
-        // a refused save leaves the unsaved mark: what was typed is still only here
-        let saved = false
-        const executeSave = () => {
-            if (isUpdate()) {
-                return modelClass.value.update(editingObj.value.id, editingObj.value).then((r: T) => {
-                    saved = true
-                    emit('save', r)
-                    editingObj.value = r
-                    useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
-                    if (onAfterSaveCallback) {
-                        return Promise.resolve(onAfterSaveCallback()).then(() => r)
-                    }
-                    return r
-                }).catch((err: any) => {
-                    console.error(err)
-                    useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)
-                }).finally(() => {
-                    if (saved) editingObjChanged.value = false
-                    loading.value = false
-                })
-            } else {
-                return modelClass.value.create(editingObj.value).then((r: T) => {
-                    saved = true
-                    emit('create', r)
-                    editingObj.value = r
-                    useMessageStore().addPreparedMessage(PreparedMessage.CREATE_SUCCESS)
-                    title.value = editingObjName()
-                    if (onAfterSaveCallback) {
-                        return Promise.resolve(onAfterSaveCallback()).then(() => r)
-                    }
-                    return r
-                }).catch((err: any) => {
-                    console.error(err)
-                    useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-                }).finally(() => {
-                    if (saved) editingObjChanged.value = false
-                    loading.value = false
-                })
+        const isNew = !isUpdate()
+        try {
+            if (onBeforeSaveCallback) {
+                try {
+                    await onBeforeSaveCallback()
+                } catch (err) {
+                    useMessageStore().addError(isNew ? ErrorMessageType.CREATE_ERROR : ErrorMessageType.UPDATE_ERROR, err as Error)
+                    return undefined
+                }
             }
-        }
 
-        if (onBeforeSaveCallback) {
-            return Promise.resolve(onBeforeSaveCallback()).then(() => {
-                return executeSave()
-            })
-        } else {
-            return executeSave()
+            // a refused save leaves the unsaved mark: what was typed is still only here
+            const result = await (isNew ? createAction : updateAction).run()
+            if (!result.ok) {
+                console.error(result.error)
+                return undefined
+            }
+            const saved = result.data
+
+            emit(isNew ? 'create' : 'save', saved)
+            editingObj.value = saved
+            if (isNew) title.value = editingObjName()
+            try {
+                await onAfterSaveCallback?.()
+            } catch (err) {
+                // the save itself worked: saying it failed would have it entered, and saved, again
+                console.error(err)
+                useMessageStore().addMessage(MessageType.WARNING, t('SavedFollowUpFailed'), 8000)
+            }
+            // after the watcher has seen the saved object taken over, which is no edit
+            await nextTick()
+            editingObjChanged.value = false
+            return saved
+        } finally {
+            writing = false
+            loading.value = false
         }
     }
 
     /**
      * deletes the editing object from the database
+     *
+     * @return whether it was deleted
      */
-    function deleteObject() {
+    async function deleteObject(): Promise<boolean> {
+        if (writing || !ready) return false
+        writing = true
         loading.value = true
-
-        return modelClass.value.destroy(editingObj.value.id).then((r: any) => {
+        try {
+            const result = await destroyAction.run()
+            if (!result.ok) return false
             emit('delete', editingObj.value)
             editingObj.value = {} as T
-        }).catch((err: any) => {
-            useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
-        }).finally(() => {
+            await nextTick()
             editingObjChanged.value = false
+            return true
+        } finally {
+            writing = false
             loading.value = false
-        })
+        }
     }
 
     /**
@@ -294,7 +345,8 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
      * in a page can be pointed at another item from outside). `options` are those of setupState, for what an editor's own fields need.
      *
      * `steps.before` runs ahead of each setup. When it returns a promise the setup waits for it, and is left out, with an error message, if it
-     * fails. `steps.after` runs when the setup is done.
+     * fails: the editor then shows the failure, as for a record that cannot be read. `steps.after` runs when the setup is done. Retry runs all
+     * of it again.
      */
     function initialize(props: {item?: T | null, itemId?: number | string, itemDefaults?: T}, options: Parameters<typeof setupState>[2] = {},
                         steps: {before?: () => Promise<unknown> | void, after?: () => void} = {}) {
@@ -302,10 +354,22 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
             const done = setupState(props.item ?? null, props.itemId, {itemDefaults: props.itemDefaults, ...options})
             return steps.after ? done.then(steps.after) : done
         }
+        let runs = 0
         const run = () => {
+            const mine = ++runs
+            if (loadFailed.value) {
+                loadFailed.value = false
+                loading.value = true
+            }
             const wait = steps.before?.()
-            return wait ? wait.then<unknown, unknown>(setup, (err: unknown) => useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)) : setup()
+            if (!wait) return setup()
+            return wait.then<unknown, unknown>(() => mine === runs ? setup() : undefined, (err: unknown) => {
+                if (mine !== runs) return
+                useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err as Error)
+                failLoad()
+            })
         }
+        rerun = run
         watch([() => props.item, () => props.itemId], run)
         onMounted(run)
     }
@@ -334,11 +398,13 @@ export function useModelEditorFunctions<T>(modelName: EditorSupportedModels, emi
         'is-update': isUpdate(),
         'is-changed': editingObjChanged.value,
         'model-class': modelClass.value,
-        'object-name': editingObjName(),
+        'object-name': loadFailed.value ? t(modelClass.value.model.localizationKey) : editingObjName(),
         'editing-object': editingObj.value as any,
+        'load-failed': loadFailed.value,
         onSave: saveObject,
         onDelete: deleteObject,
         onClose: closeEditor,
+        onRetry: retryLoad,
     }))
 
     return {initialize, keepChangedState, setupState, saveObject, deleteObject, isUpdate, editingObjName, applyItemDefaults, loading, editingObj, editingObjChanged, modelClass, editorBase}

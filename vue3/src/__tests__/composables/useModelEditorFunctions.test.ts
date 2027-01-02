@@ -612,3 +612,221 @@ describe('useModelEditorFunctions hooks, failures and warnings', () => {
         wrapper.unmount()
     })
 })
+
+// nothing is sent twice, a refusal keeps what was typed, and a record that could not be read is never taken for a new one
+describe('useModelEditorFunctions writes and reads that go wrong', () => {
+    let wrapper: ReturnType<typeof mount>
+
+    function mountEditor(setup?: (editor: ReturnType<typeof useModelEditorFunctions<Food>>) => void) {
+        let editor!: ReturnType<typeof useModelEditorFunctions<Food>>
+        const emit = vi.fn()
+        const pinia = createPinia()
+        setActivePinia(pinia)
+        wrapper = mount(defineComponent({
+            setup() {
+                editor = useModelEditorFunctions<Food>('Food', emit)
+                setup?.(editor)
+                return {}
+            },
+            template: '<div/>',
+        }), {global: {plugins: [pinia]}})
+        return {editor, emit}
+    }
+
+    /** a request that is answered by hand */
+    function held() {
+        let resolve!: (value: any) => void
+        const promise = new Promise<any>(done => { resolve = done })
+        return {promise, resolve}
+    }
+
+    const httpError = (status: number) => Object.assign(new Error('http'), {response: {status}})
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+
+    async function edit(editor: {editingObj: {value: Food}}) {
+        await nextTick()
+        editor.editingObj.value.name = 'Typed'
+        await nextTick()
+    }
+
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        resetApiMock()
+        apiMock.apiFoodRetrieve = vi.fn()
+        apiMock.apiFoodUpdate = vi.fn()
+        apiMock.apiFoodCreate = vi.fn()
+        apiMock.apiFoodDestroy = vi.fn()
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+    })
+    afterEach(() => {
+        wrapper.unmount()
+        window.onbeforeunload = null
+        vi.restoreAllMocks()
+    })
+
+    it.each([['create', undefined, 'apiFoodCreate'], ['update', 1, 'apiFoodUpdate']] as const)('does not send a %s a second time while it is under way', async (_kind, id, method) => {
+        const answer = held()
+        apiMock[method].mockReturnValue(answer.promise)
+        const {editor, emit} = mountEditor()
+        await editor.setupState(id ? makeFood({id}) : null, undefined)
+
+        const first = editor.saveObject()
+        const second = editor.saveObject()
+
+        expect(apiMock[method]).toHaveBeenCalledTimes(1)
+        expect(await second).toBeUndefined()
+        expect(editor.loading.value).toBe(true)
+        answer.resolve(makeFood({id: 1}))
+        expect((await first as Food).id).toBe(1)
+        expect(editor.loading.value).toBe(false)
+        expect(emit.mock.calls.filter(c => c[0] === 'create' || c[0] === 'save')).toHaveLength(1)
+    })
+
+    it('holds back a second delete, and a save, while a delete is under way', async () => {
+        const answer = held()
+        apiMock.apiFoodDestroy.mockReturnValue(answer.promise)
+        const {editor} = mountEditor()
+        await editor.setupState(makeFood({id: 1}), undefined)
+
+        const first = editor.deleteObject()
+        editor.deleteObject()
+        editor.saveObject()
+
+        expect(apiMock.apiFoodDestroy).toHaveBeenCalledTimes(1)
+        expect(apiMock.apiFoodUpdate).not.toHaveBeenCalled()
+        answer.resolve(undefined)
+        await first
+    })
+
+    it('keeps the unsaved mark when a delete is refused, and says that it failed', async () => {
+        apiMock.apiFoodDestroy.mockRejectedValue(new Error('protected'))
+        const {editor} = mountEditor()
+        await editor.setupState(makeFood({id: 1}), undefined)
+        await edit(editor)
+
+        const deleted = await editor.deleteObject()
+        await nextTick()
+
+        expect(deleted).toBe(false)
+        expect(editor.editingObjChanged.value).toBe(true)
+    })
+
+    it('says that a delete worked, and leaves nothing unsaved', async () => {
+        apiMock.apiFoodDestroy.mockResolvedValue(undefined)
+        const {editor} = mountEditor()
+        await editor.setupState(makeFood({id: 1}), undefined)
+        await edit(editor)
+
+        expect(await editor.deleteObject()).toBe(true)
+        await nextTick()
+        expect(editor.editingObjChanged.value).toBe(false)
+    })
+
+    it('reports a failure before the save, which is then not sent, and is usable again', async () => {
+        const error = new Error('before')
+        const {editor} = mountEditor()
+        await editor.setupState(makeFood({id: 1}), undefined, {onBeforeSave: () => Promise.reject(error)})
+        await edit(editor)
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+
+        const saved = await editor.saveObject()?.catch(() => 'rejected')
+
+        expect(saved).toBeUndefined()
+        expect(apiMock.apiFoodUpdate).not.toHaveBeenCalled()
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.UPDATE_ERROR, error]])
+        expect(editor.loading.value).toBe(false)
+        expect(editor.editingObjChanged.value).toBe(true)
+    })
+
+    it('does not call it a failed save when what follows the save fails', async () => {
+        apiMock.apiFoodUpdate.mockResolvedValue(makeFood({id: 1}))
+        const {editor} = mountEditor()
+        await editor.setupState(makeFood({id: 1}), undefined, {onAfterSave: () => Promise.reject(new Error('after'))})
+        const addError = vi.spyOn(useMessageStore(), 'addError')
+        const addMessage = vi.spyOn(useMessageStore(), 'addMessage')
+
+        const saved = await editor.saveObject()
+
+        expect(addError).not.toHaveBeenCalled()
+        expect((saved as Food).id).toBe(1)
+        expect(addMessage).toHaveBeenCalledWith('warning', 'SavedFollowUpFailed', expect.any(Number))
+        expect(editor.loading.value).toBe(false)
+    })
+
+    it('does not offer a record it could not read as a new one: nothing is written, and Retry reads it again', async () => {
+        apiMock.apiFoodRetrieve.mockRejectedValueOnce(httpError(500)).mockResolvedValueOnce(makeFood({id: 7, name: 'Butter'}))
+        const {editor} = mountEditor()
+        const existingItemFunction = vi.fn()
+
+        await editor.setupState(null, 7, {existingItemFunction})
+        await editor.saveObject()
+
+        expect(apiMock.apiFoodCreate).not.toHaveBeenCalled()
+        expect((editor.editorBase.value as any)['load-failed']).toBe(true)
+        expect(editor.editorBase.value['object-name']).toBe('Food')
+        await editor.deleteObject()
+        expect(apiMock.apiFoodDestroy).not.toHaveBeenCalled()
+
+        ;(editor.editorBase.value as any).onRetry()
+        expect(editor.loading.value).toBe(true)
+        await settle()
+
+        expect((editor.editorBase.value as any)['load-failed']).toBe(false)
+        expect(editor.editingObj.value.name).toBe('Butter')
+        expect(existingItemFunction).toHaveBeenCalledTimes(1)
+    })
+
+    it('clears the record it held when the one asked for next cannot be read, and leaves nothing unsaved', async () => {
+        apiMock.apiFoodRetrieve.mockRejectedValue(httpError(500))
+        const {editor} = mountEditor()
+        await editor.setupState(makeFood({id: 1}), undefined)
+
+        await editor.setupState(null, 2)
+        await nextTick()
+
+        expect(editor.editingObj.value).toEqual({})
+        expect(editor.editingObjChanged.value).toBe(false)
+    })
+
+    it('writes nothing while the record is still being read', () => {
+        apiMock.apiFoodRetrieve.mockReturnValue(held().promise)
+        const {editor} = mountEditor()
+
+        editor.setupState(null, 7)
+        editor.saveObject()
+
+        expect(apiMock.apiFoodCreate).not.toHaveBeenCalled()
+    })
+
+    it('does not let an older answer replace the record asked for after it', async () => {
+        const slow = held()
+        apiMock.apiFoodRetrieve.mockReturnValueOnce(slow.promise).mockResolvedValueOnce(makeFood({id: 2, name: 'Second'}))
+        const {editor} = mountEditor()
+
+        const first = editor.setupState(null, 1)
+        await editor.setupState(null, 2)
+        slow.resolve(makeFood({id: 1, name: 'First'}))
+
+        expect(await first).toBeUndefined()
+        expect(editor.editingObj.value.name).toBe('Second')
+        expect(editor.loading.value).toBe(false)
+    })
+
+    it('stops loading when what the editor reads first fails, writes nothing, and Retry reads it again', async () => {
+        const before = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined)
+        const {editor} = mountEditor(e => e.initialize({item: makeFood({id: 3, name: 'Butter'})}, {}, {before}))
+        await settle()
+
+        await editor.saveObject()
+        expect(apiMock.apiFoodUpdate).not.toHaveBeenCalled()
+        expect(editor.loading.value).toBe(false)
+        expect((editor.editorBase.value as any)['load-failed']).toBe(true)
+
+        ;(editor.editorBase.value as any).onRetry()
+        await settle()
+
+        expect(before).toHaveBeenCalledTimes(2)
+        expect((editor.editorBase.value as any)['load-failed']).toBe(false)
+        expect(editor.editingObj.value.name).toBe('Butter')
+    })
+})

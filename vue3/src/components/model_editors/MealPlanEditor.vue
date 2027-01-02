@@ -328,8 +328,8 @@ const mealPlanBase = computed(() => ({
     onDelete: () => {
         const store = useMealPlanStore()
         const plan = editingObj.value
-        return deleteObject().then(() => {
-            if (editingObj.value === plan) return  // refused: the plan is still there
+        return deleteObject().then(deleted => {
+            if (!deleted) return  // refused: the plan is still there
             store.plans.delete(plan.id!)
             store.removeRecipePlan(plan)
         })
