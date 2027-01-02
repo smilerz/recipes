@@ -231,6 +231,14 @@ html {
     touch-action: manipulation;
 }
 
+/* a menu or dialog closes on a click on its backdrop, and iOS gives a tap no click on an element that does not look clickable */
+@media (hover: none) {
+    .v-overlay__scrim {
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+}
+
 /* the fade of the clipped side of anything that scrolls sideways (the toolbar rows, the shopping tabs): used as a mask-image */
 :root {
     /* the width of a page's container (set once, in vuetify.ts) */
