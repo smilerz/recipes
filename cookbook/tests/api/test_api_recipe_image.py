@@ -416,7 +416,7 @@ def test_create_refused_for_a_private_recipe_the_user_cannot_see(u2_s1, img_1, r
 
     r = u2_s1.post(reverse(LIST_URL), {'recipe': recipe_1_s1.id, 'file': upload})
 
-    assert r.status_code == 400
+    assert r.status_code == 404
     with scopes_disabled():
         assert list(RecipeImage.objects.filter(recipe=recipe_1_s1).values_list('id', flat=True)) == [img_1.id]
 
@@ -429,7 +429,7 @@ def test_patch_cannot_move_an_image_onto_a_private_recipe_the_user_cannot_see(u2
 
     r = u2_s1.patch(reverse(DETAIL_URL, args=[mine.id]), {'recipe': recipe_1_s1.id}, content_type='application/json')
 
-    assert r.status_code == 400
+    assert r.status_code == 404
     with scopes_disabled():
         assert RecipeImage.objects.get(id=mine.id).recipe_id == recipe_2_s1.id
 
