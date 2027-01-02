@@ -195,3 +195,15 @@ def test_a_rule_cannot_change_into_a_full_capped_type(u1_s1, space_1, cap_of_two
     assert r.status_code == 400
     with scopes_disabled():
         assert Automation.objects.get(pk=rule.id).type == Automation.FOOD_REPLACE
+
+
+def test_a_rule_can_be_edited_in_a_space_that_is_already_over_the_cap(u1_s1, space_1, cap_of_two):
+    _rules_of(space_1, Automation.NAME_REPLACE, auth.get_user(u1_s1), 3)
+    with scopes_disabled():
+        rule = Automation.objects.filter(space=space_1).first()
+
+    r = u1_s1.patch(reverse('api:automation-detail', args=[rule.id]), {'name': 'renamed'}, content_type='application/json')
+
+    assert r.status_code == 200
+    with scopes_disabled():
+        assert Automation.objects.get(pk=rule.id).name == 'renamed'
