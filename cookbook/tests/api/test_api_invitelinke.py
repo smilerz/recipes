@@ -284,7 +284,7 @@ def test_a_reusable_invite_link_joins_again_when_a_seat_is_free(u1_s2, a1_s1, sp
         assert UserSpace.objects.filter(user=auth.get_user(u1_s2), space=space_1).exists()
 
 
-def test_accepting_an_invite_link_drops_the_permission_answer_of_the_old_space(u1_s1, a1_s2, space_1, space_2):
+def test_accepting_an_invite_link_keeps_the_permission_answer_of_the_active_space(u1_s1, a1_s2, space_1, space_2):
     from django.contrib.auth.models import Group
     from django.core.cache import cache
     from cookbook.helper.permission_helper import has_group_permission
@@ -297,7 +297,7 @@ def test_accepting_an_invite_link_drops_the_permission_answer_of_the_old_space(u
 
     u1_s1.get(reverse('view_invite', args=[str(link.uuid)]))
 
-    assert not has_group_permission(user, ('user',))
+    assert has_group_permission(user, ('user',))  # the active space, and so the answer, stays the old one (owner answer D47 Q044)
 
 
 def _a_fresh_and_a_used_link(client, space):
@@ -344,3 +344,31 @@ def test_the_invite_link_list_declares_used_and_not_unused():
 
     assert 'unused' not in params
     assert params['used']['schema']['type'] == 'boolean'
+
+
+def test_accepting_an_invite_link_joins_the_space_and_keeps_the_active_space(u1_s2, a1_s1, space_1, space_2):
+    from django.contrib.auth.models import Group
+    from cookbook.models import InviteLink, UserSpace
+    user = auth.get_user(u1_s2)
+    with scopes_disabled():
+        link = InviteLink.objects.create(group=Group.objects.get(name='user'), created_by=auth.get_user(a1_s1), space=space_1)
+
+    u1_s2.get(reverse('view_invite', args=[str(link.uuid)]))
+
+    with scopes_disabled():
+        assert UserSpace.objects.filter(user=user, space=space_1, active=False).exists()
+        assert list(UserSpace.objects.filter(user=user, active=True).values_list('space_id', flat=True)) == [space_2.id]
+
+
+def test_accepting_an_invite_link_activates_the_space_of_a_user_that_has_no_active_space(u1_s2, a1_s1, space_1):
+    from django.contrib.auth.models import Group
+    from cookbook.models import InviteLink, UserSpace
+    user = auth.get_user(u1_s2)
+    with scopes_disabled():
+        UserSpace.objects.filter(user=user).update(active=False)
+        link = InviteLink.objects.create(group=Group.objects.get(name='user'), created_by=auth.get_user(a1_s1), space=space_1)
+
+    u1_s2.get(reverse('view_invite', args=[str(link.uuid)]))
+
+    with scopes_disabled():
+        assert list(UserSpace.objects.filter(user=user, active=True).values_list('space_id', flat=True)) == [space_1.id]
