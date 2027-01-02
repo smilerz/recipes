@@ -1,6 +1,8 @@
 <template>
-    <component :is="props.sheet ? VBottomSheet : VDialog" v-model="open" v-bind="$attrs">
-        <v-card ref="card" :loading="props.loading" :style="[dragStyle, bottomInsetStyle]" :class="{'dialog-shell__card--no-footer': reachesScreenBottom && !hasFooter}"
+    <!-- a sheet stops short of the top of the screen, so what is behind it stays in sight and can be tapped; a caller's max-height wins -->
+    <component :is="props.sheet ? VBottomSheet : VDialog" v-model="open" :max-height="props.sheet ? SHEET_MAX_HEIGHT : undefined" v-bind="$attrs">
+        <v-card ref="card" :loading="props.loading" :style="[dragStyle, bottomInsetStyle]"
+                :class="{'dialog-shell__card--sheet': props.sheet, 'dialog-shell__card--no-footer': reachesScreenBottom && !hasFooter}"
                 @input.capture="onFieldEdited" @change.capture="onFieldEdited">
             <!-- a sheet can be swiped away by this handle; tapping it closes the sheet too -->
             <div v-if="props.sheet" data-test="sheet-handle" class="sheet-handle" role="button" :aria-label="$t('Close')" @click="open = false"
@@ -147,6 +149,9 @@ if (import.meta.env.DEV && useAttrs().scrollable !== undefined) {
     console.warn('DialogShell: a scrollable dialog scrolls its body, so the header and footer bars of the shell do nothing; keep the dialog\'s own card for now')
 }
 
+// dvh, not vh: on an iPhone vh is the height with the browser's toolbars away, more than what is in sight while they show
+const SHEET_MAX_HEIGHT = '80dvh'
+
 // a sheet follows the finger on its handle, and closes when it is let go far enough down
 const CLOSE_DISTANCE = 100
 const dragStart = ref<number | null>(null)
@@ -184,7 +189,17 @@ provide(SCROLL_CHROME_PEEK_KEY, computed(() => props.peek))
     padding-bottom: var(--dialog-bottom-inset, 0px);
 }
 
+/* the card is what scrolls: the handle stays at its top, and the header bar pins under it instead of over it */
+.dialog-shell__card--sheet :deep(> .chrome-bar--top) {
+    top: 24px;
+}
+
 .sheet-handle {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    flex: 0 0 24px;
+    background: inherit;
     display: flex;
     align-items: center;
     justify-content: center;
