@@ -7,6 +7,11 @@ import * as components from 'vuetify/components'
 import {createI18n} from 'vue-i18n'
 import {makeFood} from '@/__tests__/factories'
 import BatchDeleteDialog from '@/components/dialogs/BatchDeleteDialog.vue'
+import {ErrorMessageType} from '@/stores/MessageStore'
+
+// the store itself needs an app around it; here only what it is told matters
+const {addError} = vi.hoisted(() => ({addError: vi.fn()}))
+vi.mock('@/stores/MessageStore', async (importOriginal) => ({...(await importOriginal<any>()), useMessageStore: () => ({addError, addPreparedMessage: vi.fn(), addMessage: vi.fn()})}))
 
 function mountDialog(items = [makeFood({name: 'Milk'}), makeFood({name: 'Eggs'})]) {
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
@@ -188,6 +193,61 @@ describe('BatchDeleteDialog, reopened', () => {
         await boxes()[0]!.setValue(false)
 
         expect(shell().props('dirty')).toBe(true)
+        destroy.mockRestore()
+    })
+})
+
+describe('BatchDeleteDialog, a delete the server refuses', () => {
+    async function opened() {
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const router = createTestRouter([{path: '/ingredient-editor', name: 'IngredientEditorPage', component: {template: '<div/>'}}])
+        const wrapper = mount(BatchDeleteDialog, {
+            props: {model: 'Food', items: [makeFood({name: 'Milk', id: 1}), makeFood({name: 'Eggs', id: 2})], modelValue: false},
+            global: {plugins: [i18n, router], stubs: {VDialog: {inheritAttrs: false, template: '<div class="dialog-stub"><slot /></div>'}}},
+        })
+        await wrapper.setProps({modelValue: true})
+        await flushPromises()
+        return wrapper
+    }
+
+    it('reports the delete error with what the server answered', async () => {
+        const failure = new Error('protected')
+        const destroy = vi.spyOn(ApiApi.prototype, 'apiFoodDestroy').mockReset().mockRejectedValueOnce(failure).mockResolvedValue(undefined as any)
+        const wrapper = await opened()
+        addError.mockClear()
+
+        await (wrapper.vm as any).deleteAll()
+        await flushPromises()
+
+        expect(addError.mock.calls).toEqual([[ErrorMessageType.DELETE_ERROR, failure]])
+        destroy.mockRestore()
+    })
+
+    it('reports no change when nothing was deleted', async () => {
+        const destroy = vi.spyOn(ApiApi.prototype, 'apiFoodDestroy').mockReset().mockRejectedValue(new Error('protected'))
+        const wrapper = await opened()
+
+        await (wrapper.vm as any).deleteAll()
+        await flushPromises()
+
+        expect(destroy).toHaveBeenCalledTimes(2)
+        expect(wrapper.emitted('change')).toBeUndefined()
+        destroy.mockRestore()
+    })
+
+    it('ignores a second start while the deletes are running', async () => {
+        let finish: () => void = () => {}
+        const destroy = vi.spyOn(ApiApi.prototype, 'apiFoodDestroy').mockReset().mockImplementationOnce(() => new Promise<any>(resolve => finish = () => resolve(undefined))).mockResolvedValue(undefined as any)
+        const wrapper = await opened()
+
+        void (wrapper.vm as any).deleteAll()
+        void (wrapper.vm as any).deleteAll()
+        await flushPromises()
+
+        expect((wrapper.vm as any).failedItems).toEqual([])
+        finish()
+        await flushPromises()
+        expect(destroy).toHaveBeenCalledTimes(2)
         destroy.mockRestore()
     })
 })

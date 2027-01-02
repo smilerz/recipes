@@ -376,6 +376,16 @@ describe('IngredientContextMenu menu rows', () => {
         expect(w.emitted('update:foodStatus')).toBeUndefined()
     })
 
+    it('leaves the pantry state alone when the pantry dialog could not tell', async () => {
+        manageInventory.mockResolvedValue(null)
+        const w = await open({inInventory: 'True'})
+
+        await choose('Pantry')
+
+        expect(ticked('Pantry')).toBe(true)
+        expect(w.emitted('update:foodStatus')).toBeUndefined()
+    })
+
     it('switches Ignore shopping off for an ignored food', async () => {
         const w = await open({ignoreShopping: true})
         expect(ticked('IgnoreShopping')).toBe(true)

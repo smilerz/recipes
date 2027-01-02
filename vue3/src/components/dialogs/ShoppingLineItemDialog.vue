@@ -1,10 +1,10 @@
 <template>
     <dialog-shell v-model="showDialog" :dirty="false" :fullscreen="mobile" max-width="500px" :title="shoppingListFood.food.name">
         <v-label>{{ $t('Choose_Category') }}</v-label>
-        <model-select model="SupermarketCategory" @update:modelValue="category => useShoppingStore().updateCategories([shoppingListFood], category, true)" allow-create></model-select>
+        <model-select model="SupermarketCategory" :model-value="category" @update:modelValue="categoryUpdate" allow-create></model-select>
 
         <v-label>{{ $t('List') }}</v-label>
-        <model-select model="ShoppingList" @update:modelValue="shoppingListUpdate" mode="tags" allow-create></model-select>
+        <model-select model="ShoppingList" :model-value="lists" @update:modelValue="shoppingListUpdate" mode="tags" allow-create></model-select>
 
         <v-row>
             <v-col class="pr-0">
@@ -43,7 +43,7 @@
         <!-- (not a float: a float beside the list narrows the entries under it) -->
         <div class="mt-2 d-flex align-center justify-space-between">
             <v-label class="mt-3">{{ $t('Entries') }}</v-label>
-            <v-btn color="success" @click="addEntryForFood()">
+            <v-btn color="success" :aria-label="$t('Add')" :title="$t('Add')" @click="addEntryForFood()">
                 <v-icon icon="$create"></v-icon>
             </v-btn>
         </div>
@@ -112,7 +112,7 @@
 
 <script setup lang="ts">
 
-import {computed, ref} from "vue";
+import {computed, ref, watch} from "vue";
 import {PatchedShoppingListEntry, ShoppingList, ShoppingListEntry, SupermarketCategory} from "@/openapi";
 import {api} from "@/api/client";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
@@ -153,11 +153,27 @@ const isShoppingLineDelayed = computed(() => {
     return isShoppingListFoodDelayed(shoppingListFood.value)
 })
 
+// what the two selects show: the food's category and the lists any of its entries is on. Taken when the dialog opens or stands for another
+// food, and then follows what is picked
+const category = ref<SupermarketCategory | null | undefined>(null)
+const lists = ref<ShoppingList[]>([])
+watch([showDialog, () => shoppingListFood.value.food.id], () => {
+    category.value = shoppingListFood.value.food.supermarketCategory
+    const onLists = entriesList.value.flatMap(e => e.shoppingLists ?? [])
+    lists.value = [...new Map(onLists.map(list => [list.id, list])).values()]
+}, {immediate: true})
+
+function categoryUpdate(picked: SupermarketCategory) {
+    category.value = picked
+    useShoppingStore().updateCategories([shoppingListFood.value], picked, true)
+}
+
 /**
  * change the shopping list for all entries
  * @param shoppingLists
  */
 function shoppingListUpdate(shoppingLists: ShoppingList[]) {
+    lists.value = shoppingLists
     const promises: Promise<any>[] = []
     shoppingListUpdateLoading.value = true
 

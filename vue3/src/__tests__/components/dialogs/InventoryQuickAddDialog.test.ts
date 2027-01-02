@@ -450,3 +450,51 @@ describe('InventoryQuickAddDialog fills the form from what it is opened with', (
             w.unmount()
         })
 })
+
+describe('InventoryQuickAddDialog manage mode, closing and deleting', () => {
+    beforeEach(() => { setActivePinia(createPinia()); resetApiMock(); addErrorMock.mockClear() })
+
+    const options = {title: 'Pantry: celery', foodId: 42, foodName: 'celery', locations: [{value: 2, label: 'Bar Cart'}], defaultLocationId: 2}
+
+    it('answers the caller when it is closed before the entries have loaded', async () => {
+        let loaded: (answer: any) => void = () => {}
+        apiMock.apiInventoryEntryList.mockReturnValue(new Promise(resolve => loaded = resolve))
+        const w = mountDialog()
+        let answer: unknown = 'no answer'
+        void (w.vm as any).openManage(options).then((r: unknown) => answer = r)
+        await flushPromises()
+
+        w.findComponent(DialogShell).vm.$emit('update:modelValue', false)
+        await flushPromises()
+        loaded({results: []})
+        await flushPromises()
+
+        expect(answer).toEqual({hasEntries: false})
+        w.unmount()
+    })
+
+    it('names the button that deletes a lot', async () => {
+        apiMock.apiInventoryEntryList.mockResolvedValue({results: [{id: 5, amount: 1}]})
+        const w = mountDialog()
+        void (w.vm as any).openManage(options)
+        await flushPromises()
+
+        const remove = document.body.querySelector('.v-list-item .v-btn') as HTMLElement
+        expect(remove.getAttribute('aria-label')).toBe('Delete')
+        w.unmount()
+    })
+
+    it('does not say the food has no lots when they could not be read', async () => {
+        apiMock.apiInventoryEntryList.mockRejectedValue(new Error('offline'))
+        const w = mountDialog()
+        let answer: unknown = 'no answer'
+        void (w.vm as any).openManage(options).then((r: unknown) => answer = r)
+        await flushPromises()
+
+        w.findComponent(DialogShell).vm.$emit('update:modelValue', false)
+        await flushPromises()
+
+        expect(answer).toEqual({hasEntries: null})
+        w.unmount()
+    })
+})

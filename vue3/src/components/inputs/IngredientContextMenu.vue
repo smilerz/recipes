@@ -246,6 +246,7 @@ async function toggleInventory() {
             dialog as unknown as InventoryQuickAddDialogInstance, t,
             {amount: props.ingredient.amount * props.ingredientFactor, unit: props.ingredient.unit ?? null},
         )
+        if (hasEntries === null) return
         inventoryStatus.value = hasEntries
         emit('update:foodStatus', {inInventory: hasEntries ? 'True' : 'False', foodOnhand: hasEntries})
     } catch (err) {

@@ -181,4 +181,14 @@ describe('ActionConfirmDialog, pressed as a user does', () => {
         expect(api.selectedEntryIds).toEqual([1, 2])
         wrapper.unmount()
     })
+
+    it('unticks everything from the box of the row on top, not only from its text', async () => {
+        const {wrapper, api} = await opened(two)
+
+        boxes()[0]!.click()
+        await flushPromises()
+
+        expect(api.selectedEntryIds).toEqual([])
+        wrapper.unmount()
+    })
 })

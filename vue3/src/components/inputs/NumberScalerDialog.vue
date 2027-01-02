@@ -11,7 +11,8 @@
         </template>
 
         <template #actions>
-            <v-btn color="success" prepend-icon="$save" @click="emit('confirm', mutableNumber); dialog=false">{{ $t('Save') }}</v-btn>
+            <!-- a cleared field holds no number to save -->
+            <v-btn color="success" prepend-icon="$save" :disabled="!Number.isFinite(mutableNumber)" @click="emit('confirm', mutableNumber); dialog=false">{{ $t('Save') }}</v-btn>
         </template>
     </dialog-shell>
 </template>

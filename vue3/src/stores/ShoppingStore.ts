@@ -4,6 +4,7 @@ import {
     FoodBatchUpdate,
     FoodShopping,
     Recipe,
+    ResponseError,
     ShoppingList,
     ShoppingListEntry,
     ShoppingListEntryBulk,
@@ -354,6 +355,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * delete shopping list entry object from DB and store
      * @param object entry object to delete
      * @param undo if the user should be able to undo the change or not
+     * @return whether it is gone from the server (deleted now, or already before: a 404); a failure is reported here
      */
     function deleteObject(object: ShoppingListEntry, undo: boolean) {
         return api().apiShoppingListEntryDestroy({id: object.id!}).then((r) => {
@@ -367,8 +369,10 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
             if (undo) {
                 registerChange("DESTROY", [object])
             }
+            return true
         }).catch((err) => {
             useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
+            return err instanceof ResponseError && err.response.status === 404
         })
     }
 
@@ -763,7 +767,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
         // as required, but this endpoint already ships without them (this cast changes no
         // runtime behavior - see the substituteAdd/Set discussion, it's a schema/backend drift,
         // not something to paper over by guessing at Add/Remove/Set semantics here).
-        api().apiFoodBatchUpdateUpdate({foodBatchUpdate: {foods: foodIds, category: category.id!} as FoodBatchUpdate}).then(r => {
+        api().apiFoodBatchUpdateUpdate({foodBatchUpdate: {foods: foodIds, category: category?.id ?? null} as FoodBatchUpdate}).then(r => {
             useMessageStore().addPreparedMessage(PreparedMessage.UPDATE_SUCCESS)
         }).catch(err => {
             useMessageStore().addError(ErrorMessageType.UPDATE_ERROR, err)

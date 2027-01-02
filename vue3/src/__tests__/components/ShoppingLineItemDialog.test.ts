@@ -369,3 +369,33 @@ describe('ShoppingLineItemDialog shopping lists of the food', () => {
         w.unmount()
     })
 })
+
+describe('ShoppingLineItemDialog - what the item is on now', () => {
+    beforeEach(() => resetApiMock())
+
+    it('shows the category of the food and the lists of its entries in the two selects', async () => {
+        const party = {id: 6, name: 'Party'}
+        const weekly = {id: 9, name: 'Weekly'}
+        const entries = [makeShoppingListEntry({id: 7, shoppingLists: [party]}), makeShoppingListEntry({id: 8, shoppingLists: [party, weekly]})]
+        const category = {id: 3, name: 'Canned beans'}
+        const w = mountDialog(entries)
+        await w.setProps({modelValue: false})
+        await w.setProps({shoppingListFood: {food: {id: 2, name: 'beans', supermarketCategory: category}, entries: new Map(entries.map(e => [e.id, e]))}, modelValue: true} as any)
+        await flushPromises()
+
+        const select = (model: string) => w.findAllComponents(ModelSelect).find(c => c.props('model') === model)!
+        // the stub declares no model value, so it arrives as the template wrote it
+        expect((select('SupermarketCategory').vm.$attrs as any)['model-value']).toEqual(category)
+        expect((select('ShoppingList').vm.$attrs as any)['model-value']).toEqual([party, weekly])
+        w.unmount()
+    })
+
+    it('names the button that adds an entry', async () => {
+        const w = mountDialog([makeShoppingListEntry({id: 7})])
+        await flushPromises()
+
+        const add = document.body.querySelector('.fa-plus, .v-btn.bg-success')!.closest('.v-btn')!
+        expect(add.getAttribute('aria-label')).toBe('Add')
+        w.unmount()
+    })
+})

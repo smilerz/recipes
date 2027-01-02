@@ -362,7 +362,10 @@ async function createShoppingListRecipe(): Promise<boolean> {
 
     let mealPlanId = props.mealPlan?.id
     if ((!mealPlanId || prepLists.length > 0) && props.onBeforeCommit) {
-        const savedPlan = await props.onBeforeCommit()
+        const savedPlan = await props.onBeforeCommit().catch(err => {
+            useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
+            return undefined
+        })
         if (!savedPlan?.id) {
             // save failed (e.g. a required field) - the opener already surfaced the error
             loading.value = false
@@ -447,7 +450,13 @@ function toggleEntry(entry: ShoppingDialogRecipeEntry) {
         entry.checked = false
         entry.entryId = undefined
         pendingToggle.add(entry)
-        useShoppingStore().deleteObject(toDelete, true).finally(() => pendingToggle.delete(entry))
+        useShoppingStore().deleteObject(toDelete, true).then(deleted => {
+            // still on the list: the row stays ticked and keeps its entry
+            if (deleted === false) {
+                entry.checked = true
+                entry.entryId = toDelete.id
+            }
+        }).finally(() => pendingToggle.delete(entry))
     } else {
         const toCreate = {
             amount: entry.amount * entryFactor(entry),
@@ -460,6 +469,7 @@ function toggleEntry(entry: ShoppingDialogRecipeEntry) {
         pendingToggle.add(entry)
         useShoppingStore().createObject(toCreate, true).then(r => {
             entry.entryId = r?.id
+            if (!r) entry.checked = false
         }).finally(() => pendingToggle.delete(entry))
     }
 }

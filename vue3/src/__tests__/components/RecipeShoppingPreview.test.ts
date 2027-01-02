@@ -47,6 +47,7 @@ vi.mock('@vueuse/router', () => ({
 }))
 
 import RecipeShoppingPreview from '@/components/display/RecipeShoppingPreview.vue'
+import {ResponseError} from '@/openapi'
 
 describe('RecipeShoppingPreview', () => {
     let mountedWrappers: ReturnType<typeof mount>[] = []
@@ -1037,5 +1038,73 @@ describe('RecipeShoppingPreview when the recipe cannot be read', () => {
         expect(wrapper.find('.state-block--error').exists()).toBe(false)
         expect(wrapper.findAll('[data-test="shopping-row"]')).toHaveLength(1)
         expect((wrapper.vm as any).failed).toBe(false)
+    })
+})
+
+describe('RecipeShoppingPreview, a write that fails', () => {
+    let wrapper: ReturnType<typeof mount> | undefined
+    beforeEach(() => {
+        resetApiMock()
+        addError.mockClear()
+        apiMock.apiRecipeRetrieve = vi.fn().mockResolvedValue(makeRecipe({id: 1, servings: 4, steps: [makeStep({ingredients: [makeIngredient({id: 11, food: makeFood({name: 'Flour'})})]})]}))
+        apiMock.apiRecipeRelatedList = vi.fn().mockResolvedValue([])
+        apiMock.apiShoppingListRecipeCreate = vi.fn()
+    })
+    afterEach(() => wrapper?.unmount())
+
+    async function mounted(extraProps: Record<string, any>) {
+        const pinia = createPinia()
+        pinia.use(({store}) => {
+            if (store.$id === 'user_preference_store') store.userSettings = makeUserPreference() as any
+        })
+        setActivePinia(pinia)
+        const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {}}, missingWarn: false, fallbackWarn: false})
+        const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div/>'}}]})
+        wrapper = mount(RecipeShoppingPreview, {
+            props: {recipe: makeRecipe({id: 1, servings: 4}), ...extraProps},
+            global: {plugins: [pinia, i18n, router], stubs: {ModelSelect: true, PantryJarIndicator: true}},
+        })
+        await flushPromises()
+        const vm = wrapper.vm as any
+        return {vm, entry: () => vm.dialogRecipes[0].entries[0]}
+    }
+
+    it('takes the tick back when the entry could not be created', async () => {
+        ;(apiMock as any).apiShoppingListEntryCreate = vi.fn().mockRejectedValue(new Error('offline'))
+        const {vm, entry} = await mounted({existingEntries: [], mealPlan: {id: 7}})
+
+        vm.toggleEntry(entry())
+        await flushPromises()
+
+        expect(entry().checked).toBe(false)
+    })
+
+    it('ticks the row again when its entry could not be deleted', async () => {
+        ;(apiMock as any).apiShoppingListEntryDestroy = vi.fn().mockRejectedValue(new Error('offline'))
+        const {vm, entry} = await mounted({existingEntries: [makeShoppingListEntry({id: 501, ingredient: 11})], mealPlan: {id: 7}})
+
+        vm.toggleEntry(entry())
+        await flushPromises()
+
+        expect([entry().checked, entry().entryId]).toEqual([true, 501])
+    })
+
+    it('leaves the row unticked when its entry is already gone', async () => {
+        ;(apiMock as any).apiShoppingListEntryDestroy = vi.fn().mockRejectedValue(new ResponseError({status: 404} as any))
+        const {vm, entry} = await mounted({existingEntries: [makeShoppingListEntry({id: 501, ingredient: 11})], mealPlan: {id: 7}})
+
+        vm.toggleEntry(entry())
+        await flushPromises()
+
+        expect([entry().checked, entry().entryId]).toEqual([false, undefined])
+    })
+
+    it('is usable again when the opener fails to save the meal plan', async () => {
+        const {vm} = await mounted({onBeforeCommit: vi.fn().mockRejectedValue(new Error('offline'))})
+
+        await expect(vm.createShoppingListRecipe()).resolves.toBe(false)
+
+        expect(wrapper!.emitted('update:loading')?.at(-1) ?? [vm.loading]).toEqual([false])
+        expect(apiMock.apiShoppingListRecipeCreate).not.toHaveBeenCalled()
     })
 })
