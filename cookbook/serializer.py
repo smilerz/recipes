@@ -1715,7 +1715,7 @@ class RecipeImageSerializer(serializers.ModelSerializer):
         # an image goes only onto a recipe the user may see: a housemate's private recipe is not theirs to add to
         request = self.context.get('request')
         if request is not None and not can_view_recipe(request.user, recipe):
-            raise ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
+            raise NotFound(_('Recipe not found'))
         return recipe
 
     def create(self, validated_data):
