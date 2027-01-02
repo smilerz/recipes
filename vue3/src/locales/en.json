@@ -78,6 +78,7 @@
   "Automate": "Automate",
   "Automation": "Automation",
   "AutomationHelp": "Automations allow you to, depending on the type, apply some automatic changes to recipes, ingredients, ... for example during recipe imports. ",
+  "AutomationRuleLimitHelp": "A space can have at most 512 enabled rules of this type.",
   "Available": "Available",
   "AvailableCategories": "Available Categories",
   "Back": "Back",
