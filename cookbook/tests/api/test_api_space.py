@@ -165,3 +165,46 @@ def test_the_owner_cannot_raise_the_limits_of_the_space(space_1, a1_s1):
     assert r.status_code == 200
     space_1.refresh_from_db()
     assert (space_1.max_users, space_1.max_recipes, space_1.max_file_storage_mb) == (1, 2, 3)
+
+
+def test_a_guest_does_not_see_the_ai_credit_balance_of_the_space(g1_s1, space_1):
+    r = g1_s1.get(reverse(DETAIL_URL, args={space_1.id}))
+
+    assert r.status_code == 200, r.content
+    assert 'ai_credits_balance' not in json.loads(r.content)
+
+
+def test_a_guest_does_not_see_the_ai_credit_balance_in_the_space_list(g1_s1, space_1):
+    r = g1_s1.get(reverse(LIST_URL))
+
+    assert r.status_code == 200, r.content
+    assert all('ai_credits_balance' not in space for space in json.loads(r.content)['results'])
+
+
+@pytest.mark.parametrize('who', ['u1_s1', 'a1_s1'])
+def test_a_user_and_an_admin_see_the_ai_credit_balance_of_the_space(who, request, space_1):
+    with scopes_disabled():
+        space_1.ai_credits_balance = 42
+        space_1.save()
+    c = request.getfixturevalue(who)
+
+    r = c.get(reverse(DETAIL_URL, args={space_1.id}))
+
+    assert r.status_code == 200, r.content
+    assert json.loads(r.content)['ai_credits_balance'] == 42
+
+
+def test_a_guest_of_a_space_does_not_see_its_balance_even_when_they_are_an_admin_of_the_active_space(g1_s1, space_1, space_2):
+    user = auth.get_user(g1_s1)
+    with scopes_disabled():
+        space_2.ai_credits_balance = 7
+        space_2.save()
+        UserSpace.objects.filter(user=user).update(active=False)  # space 1, where they are a guest, stops being the active one
+        admin_in_2 = UserSpace.objects.create(user=user, space=space_2, active=True)
+        admin_in_2.groups.add(Group.objects.get(name='admin'))
+
+    results = json.loads(g1_s1.get(reverse(LIST_URL)).content)['results']
+
+    by_id = {space['id']: space for space in results}
+    assert 'ai_credits_balance' not in by_id[space_1.id]
+    assert by_id[space_2.id]['ai_credits_balance'] == 7
