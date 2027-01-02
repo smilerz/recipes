@@ -14,6 +14,7 @@ from django.forms.models import model_to_dict
 from django.contrib.auth.models import AnonymousUser, Group, User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.files.base import ContentFile
 from django.core.mail import send_mail
 from django.db.models import Prefetch, Q, QuerySet, Sum, prefetch_related_objects
 from django.http import BadHeaderError
@@ -32,7 +33,7 @@ from cookbook.helper import automation_helper
 from cookbook.helper.drf_writable_nested import UniqueFieldsMixin
 from cookbook.helper.drf_writable_nested import WritableNestedModelSerializer as WNMS
 from cookbook.helper.HelperFunctions import id_or_nothing, is_web_address_or_empty
-from cookbook.helper.image_processing import get_primary_recipe_image, is_file_type_allowed
+from cookbook.helper.image_processing import get_filetype, get_primary_recipe_image, handle_image, is_file_type_allowed
 from cookbook.helper.permission_helper import above_space_limit, can_view_meal_plan, can_view_recipe, create_space_for_user, get_household_user_ids, visible_recipes_q
 from cookbook.helper.property_helper import FoodPropertyHelper
 from cookbook.helper.serializer_batch import BatchPreparedMixin
@@ -1701,11 +1702,23 @@ class RecipeImageSerializer(serializers.ModelSerializer):
         if 'rotate' in value and value['rotate'] not in (0, 90, 180, 270):
             raise ValidationError(_('crop_data rotate must be 0, 90, 180, or 270.'))
 
+    def validate_file(self, upload):
+        """A direct upload is cleaned and rescaled like an image that comes from a web address."""
+        try:
+            processed = handle_image(self.context.get('request'), upload, get_filetype(upload.name))
+        except Exception:  # a cut-off file passes the checks and fails while it is decoded
+            processed = None
+        if processed is None:
+            raise ValidationError(_('Unable to decode the image.'))
+        if processed is upload:
+            return upload
+        return ContentFile(processed.getvalue() if hasattr(processed, 'getvalue') else processed.read(), name=upload.name)
+
     def validate_recipe(self, recipe):
         # an image goes only onto a recipe the user may see: a housemate's private recipe is not theirs to add to
         request = self.context.get('request')
         if request is not None and not can_view_recipe(request.user, recipe):
-            raise ValidationError(_('Invalid pk "{pk}" - object does not exist.').format(pk=recipe.pk))
+            raise NotFound(_('Recipe not found'))
         return recipe
 
     def create(self, validated_data):

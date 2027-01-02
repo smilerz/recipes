@@ -6,6 +6,7 @@ from django.contrib import auth
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.db.utils import IntegrityError
+from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.urls import reverse
 from django_scopes import scopes_disabled
 from PIL import Image
@@ -415,7 +416,7 @@ def test_create_refused_for_a_private_recipe_the_user_cannot_see(u2_s1, img_1, r
 
     r = u2_s1.post(reverse(LIST_URL), {'recipe': recipe_1_s1.id, 'file': upload})
 
-    assert r.status_code == 400
+    assert r.status_code == 404
     with scopes_disabled():
         assert list(RecipeImage.objects.filter(recipe=recipe_1_s1).values_list('id', flat=True)) == [img_1.id]
 
@@ -428,6 +429,81 @@ def test_patch_cannot_move_an_image_onto_a_private_recipe_the_user_cannot_see(u2
 
     r = u2_s1.patch(reverse(DETAIL_URL, args=[mine.id]), {'recipe': recipe_1_s1.id}, content_type='application/json')
 
-    assert r.status_code == 400
+    assert r.status_code == 404
     with scopes_disabled():
         assert RecipeImage.objects.get(id=mine.id).recipe_id == recipe_2_s1.id
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# A direct upload is cleaned and rescaled like an image that comes from a web address (D47 Q021)
+# ---------------------------------------------------------------------------------------------------------------------
+
+def _jpeg_with_exif():
+    exif = Image.Exif()
+    exif[0x010F] = 'SecretCameraMaker'
+    buf = io.BytesIO()
+    Image.new('RGB', (40, 30), 'red').save(buf, 'JPEG', exif=exif)
+    return buf.getvalue()
+
+
+def _big_png():
+    import os
+    buf = io.BytesIO()
+    Image.frombytes('RGB', (1800, 1200), os.urandom(1800 * 1200 * 3)).save(buf, 'PNG')
+    return buf.getvalue()
+
+
+def _stored_image(image_id):
+    with scopes_disabled():
+        image = RecipeImage.objects.get(pk=image_id)
+        with image.file.open('rb') as f:
+            return Image.open(io.BytesIO(f.read()))
+
+
+def test_an_uploaded_photo_is_stored_without_its_exif(u1_s1, recipe_1_s1):
+    upload = SimpleUploadedFile('photo.jpg', _jpeg_with_exif(), content_type='image/jpeg')
+
+    r = u1_s1.post(reverse(LIST_URL), {'recipe': recipe_1_s1.id, 'file': upload})
+
+    assert r.status_code == 201, r.content
+    assert len(_stored_image(json.loads(r.content)['id']).getexif()) == 0
+
+
+def test_a_replaced_file_is_stored_without_its_exif(u1_s1, img_1):
+    upload = SimpleUploadedFile('photo.jpg', _jpeg_with_exif(), content_type='image/jpeg')
+
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[img_1.id]), encode_multipart(BOUNDARY, {'file': upload}), content_type=MULTIPART_CONTENT)
+
+    assert r.status_code == 200, r.content
+    assert len(_stored_image(img_1.id).getexif()) == 0
+
+
+def test_a_large_uploaded_image_is_rescaled(u1_s1, recipe_1_s1):
+    upload = SimpleUploadedFile('big.png', _big_png(), content_type='image/png')
+
+    r = u1_s1.post(reverse(LIST_URL), {'recipe': recipe_1_s1.id, 'file': upload})
+
+    assert r.status_code == 201, r.content
+    assert _stored_image(json.loads(r.content)['id']).width == 1020
+
+
+def test_a_small_uploaded_image_keeps_its_size(u1_s1, recipe_1_s1):
+    upload = SimpleUploadedFile('small.jpg', _jpeg_with_exif(), content_type='image/jpeg')
+
+    r = u1_s1.post(reverse(LIST_URL), {'recipe': recipe_1_s1.id, 'file': upload})
+
+    assert r.status_code == 201, r.content
+    assert _stored_image(json.loads(r.content)['id']).size == (40, 30)
+
+
+def test_an_uploaded_image_that_is_cut_off_is_refused_with_400(u1_s1, recipe_1_s1):
+    buf = io.BytesIO()
+    Image.effect_noise((600, 600), 90).convert('RGB').save(buf, 'JPEG')
+    cut = buf.getvalue()[:len(buf.getvalue()) // 2]
+    upload = SimpleUploadedFile('cut.jpg', cut, content_type='image/jpeg')
+
+    r = u1_s1.post(reverse(LIST_URL), {'recipe': recipe_1_s1.id, 'file': upload})
+
+    assert r.status_code == 400, r.content
+    with scopes_disabled():
+        assert not RecipeImage.objects.filter(recipe=recipe_1_s1, file__contains='cut').exists()
