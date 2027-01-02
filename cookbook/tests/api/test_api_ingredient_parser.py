@@ -58,3 +58,50 @@ def test_a_very_long_unit_is_cut_to_the_length_of_a_unit_name(u1_s1, space_1):
 def test_the_same_very_long_unit_can_be_parsed_twice(u1_s1, space_1):
     assert _parse(u1_s1, '2 ' + 'u' * 300 + ' zzlongunitfood').status_code == 200
     assert _parse(u1_s1, '3 ' + 'u' * 300 + ' zzlongunitfood').status_code == 200
+
+
+def _line(length):
+    return ('1 cup flour, ' + 'and more flour ' * 100)[:length]
+
+
+def _post_lines(client, lines):
+    return client.post(reverse(URL), {'ingredients': lines}, content_type='application/json')
+
+
+def test_a_list_of_the_most_lines_is_parsed(u1_s1, space_1):
+    r = _post_lines(u1_s1, ['1 cup flour'] * 100)
+
+    assert r.status_code == 200, r.content
+    assert len(r.json()['ingredients']) == 100
+
+
+def test_a_list_of_more_than_the_most_lines_is_refused_and_nothing_is_created(u1_s1, space_1):
+    with scopes_disabled():
+        before = Food.objects.count()
+
+    r = _post_lines(u1_s1, [f'1 cup zzfood{i}' for i in range(101)])
+
+    assert r.status_code == 400, r.content
+    assert 'ingredients' in json.dumps(r.json()['msg'])
+    with scopes_disabled():
+        assert Food.objects.count() == before
+
+
+def test_a_line_of_the_most_characters_is_accepted(u1_s1, space_1):
+    r = _parse(u1_s1, _line(512))
+
+    assert r.status_code == 200, r.content
+
+
+@pytest.mark.parametrize('length', [513, 1500])
+def test_a_line_longer_than_the_most_characters_is_refused(length, u1_s1, space_1):
+    r = _parse(u1_s1, _line(length))
+
+    assert r.status_code == 400, r.content
+    assert '512' in json.dumps(r.json()['msg'])
+
+
+def test_a_line_in_the_list_longer_than_the_most_characters_is_refused(u1_s1, space_1):
+    r = _post_lines(u1_s1, ['1 cup flour', _line(513)])
+
+    assert r.status_code == 400, r.content
