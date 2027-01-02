@@ -2464,6 +2464,8 @@ class AutomationSerializer(serializers.ModelSerializer):
         disabled = attrs.get('disabled', getattr(self.instance, 'disabled', False))
         if automation_type not in automation_helper.CAPPED_TYPES or disabled:
             return
+        if self.instance is not None and not self.instance.disabled and self.instance.type == automation_type:
+            return  # it is one of the counted rules already: this save adds nothing
         others = Automation.objects.filter(space=self.context['request'].space, type=automation_type, disabled=False)
         if self.instance is not None:
             others = others.exclude(pk=self.instance.pk)
