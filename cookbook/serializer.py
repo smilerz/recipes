@@ -3107,7 +3107,7 @@ class ImportOpenDataMetaDataSerializer(serializers.Serializer):
 
 class IngredientParserRequestSerializer(serializers.Serializer):
     ingredient = serializers.CharField(required=False)
-    ingredients = serializers.ListField(child=serializers.CharField(allow_blank=True), required=False)
+    ingredients = serializers.ListField(child=serializers.CharField(allow_blank=True), required=False, max_length=100)
 
 
 class IngredientParserResponseSerializer(serializers.Serializer):
