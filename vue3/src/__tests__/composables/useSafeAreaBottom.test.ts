@@ -48,6 +48,42 @@ describe('useSafeAreaBottom', () => {
         wrapper.unmount()
     })
 
+    // an iPhone home-screen app can report 0 at launch and give the strip its height afterwards, with no resize to say so
+    it('reads it again when the strip changes size on its own', async () => {
+        let changed = () => {}
+        const observe = vi.fn()
+        const disconnect = vi.fn()
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback: () => void) { changed = callback }
+            observe = observe
+            disconnect = disconnect
+        })
+        const spy = mockInset(0)
+        const {wrapper, height} = mountWithInset()
+        await nextTick()
+        spy.mockRestore()
+        mockInset(34)
+        changed()
+        expect(height.value).toBe(34)
+        // the padding is what changes, so it is the border box that has to be watched
+        expect(observe).toHaveBeenCalledWith(document.querySelector('[data-safe-area="bottom"]'), {box: 'border-box'})
+        wrapper.unmount()
+        expect(disconnect).toHaveBeenCalled()
+        vi.unstubAllGlobals()
+    })
+
+    it("measures the element itself where the style gives no number back", async () => {
+        const real = window.getComputedStyle.bind(window)
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => new Proxy(real(el, pseudo), {
+            get: (target, prop) => (prop === 'paddingBottom' ? 'env(safe-area-inset-bottom, 0px)' : (target as any)[prop]),
+        }))
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(34)
+        const {wrapper, height} = mountWithInset()
+        await nextTick()
+        expect(height.value).toBe(34)
+        wrapper.unmount()
+    })
+
     it('leaves nothing behind when the app goes away', () => {
         const before = document.body.children.length
         const {wrapper} = mountWithInset()
