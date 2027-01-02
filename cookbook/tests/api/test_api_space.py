@@ -192,3 +192,19 @@ def test_a_user_and_an_admin_see_the_ai_credit_balance_of_the_space(who, request
 
     assert r.status_code == 200, r.content
     assert json.loads(r.content)['ai_credits_balance'] == 42
+
+
+def test_a_guest_of_a_space_does_not_see_its_balance_even_when_they_are_an_admin_of_the_active_space(g1_s1, space_1, space_2):
+    user = auth.get_user(g1_s1)
+    with scopes_disabled():
+        space_2.ai_credits_balance = 7
+        space_2.save()
+        UserSpace.objects.filter(user=user).update(active=False)  # space 1, where they are a guest, stops being the active one
+        admin_in_2 = UserSpace.objects.create(user=user, space=space_2, active=True)
+        admin_in_2.groups.add(Group.objects.get(name='admin'))
+
+    results = json.loads(g1_s1.get(reverse(LIST_URL)).content)['results']
+
+    by_id = {space['id']: space for space in results}
+    assert 'ai_credits_balance' not in by_id[space_1.id]
+    assert by_id[space_2.id]['ai_credits_balance'] == 7
