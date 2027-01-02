@@ -69,11 +69,18 @@ describe('safe areas at the top and sides', () => {
         expect(rule(lightbox, '.lightbox-next')).toContain(`right: calc(16px + ${RIGHT})`)
     })
 
-    it('the calendar that fills the screen gives up the height of the top strip', () => {
-        expect(rule(mealPlan, '.calender-row')).toContain(`height: calc(100vh - 140px - ${TOP})`)
+    // no element has this class, so the rule lays nothing out and gets no inset
+    it('the unused calendar row rule is left as it was', () => {
+        expect(rule(mealPlan, '.calender-row')).toContain('height: calc(100vh - 140px);')
     })
 
-    it('a category heading of the shopping list sticks below the top strip', () => {
-        expect(rule(shopping, '.shopping-category-header')).toContain(`top: ${TOP}`)
+    // the list around the headings is their sticky box (overflow: auto) and does not scroll itself: an inset would only push them over the first item
+    it('a category heading of the shopping list sticks at the top of its list, with no inset', () => {
+        expect(rule(shopping, '.shopping-category-header')).toContain('top: 0;')
+    })
+
+    it('the navigation menu sheet clears both side strips, on top of its own 8px', () => {
+        expect(rule(app, '.app-sheet-list.v-list')).toContain(`padding-left: calc(8px + ${LEFT})`)
+        expect(rule(app, '.app-sheet-list.v-list')).toContain(`padding-right: calc(8px + ${RIGHT})`)
     })
 })
