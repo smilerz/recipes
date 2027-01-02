@@ -34,8 +34,7 @@ from cookbook.helper.drf_writable_nested import UniqueFieldsMixin
 from cookbook.helper.drf_writable_nested import WritableNestedModelSerializer as WNMS
 from cookbook.helper.HelperFunctions import id_or_nothing, is_web_address_or_empty
 from cookbook.helper.image_processing import get_filetype, get_primary_recipe_image, handle_image, is_file_type_allowed
-from cookbook.helper.permission_helper import (above_space_limit, can_view_meal_plan, can_view_recipe, create_space_for_user, get_household_user_ids, has_group_permission,
-                                               visible_recipes_q)
+from cookbook.helper.permission_helper import above_space_limit, can_view_meal_plan, can_view_recipe, create_space_for_user, get_household_user_ids, visible_recipes_q
 from cookbook.helper.property_helper import FoodPropertyHelper
 from cookbook.helper.serializer_batch import BatchPreparedMixin
 from cookbook.helper.shopping_helper import RecipeShoppingEditor
@@ -643,9 +642,16 @@ class SpaceSerializer(WritableNestedModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get('request')
-        if request is not None and not has_group_permission(request.user, ('user',)):
+        if request is not None and not self.sees_the_ai_balance(request.user, instance):
             data.pop('ai_credits_balance', None)  # a guest does not see what the space has left
         return data
+
+    @staticmethod
+    def sees_the_ai_balance(user, space):
+        if user.is_superuser:
+            return True
+        with scopes_disabled():
+            return UserSpace.objects.filter(user=user, space=space, groups__name__in=('user', 'admin')).exists()
 
     def filter_superuser_parameters(self, validated_data):
         if 'ai_enabled' in validated_data and not self.context['request'].user.is_superuser:
