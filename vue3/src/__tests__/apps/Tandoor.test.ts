@@ -308,6 +308,69 @@ describe('Tandoor bottom navigation on a phone', () => {
     })
 })
 
+// an iPhone's status bar and notch: the layout reserves the strip once, as its first row, and everything else stacks below it.
+// jsdom knows no env(), so the probe's computed padding is what the test sets
+describe('Tandoor frame on a screen that keeps strips for itself', () => {
+    const mounted: {unmount: () => void}[] = []
+
+    beforeEach(() => {
+        resetApiMock()
+        mobileRef.value = false
+        setTestDisplay({mobileBreakpoint: 0})
+        apiMock.apiUserPreferenceList.mockResolvedValue({ results: [] })
+    })
+
+    afterEach(() => {
+        mounted.splice(0).forEach(w => w.unmount())
+        vi.restoreAllMocks()
+        document.body.innerHTML = ''
+    })
+
+    function mockInsets(insets: Record<string, number>) {
+        const real = window.getComputedStyle.bind(window)
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+            const side = el.getAttribute('data-safe-area')
+            if (!side) return real(el, pseudo)
+            const padding = `${insets[side] ?? 0}px`
+            return {paddingTop: padding, paddingLeft: padding} as CSSStyleDeclaration
+        })
+    }
+
+    async function mountFrame() {
+        const wrapper = mountApp({ attachTo: document.body })
+        mounted.push(wrapper)
+        await flushPromises()
+        return wrapper
+    }
+
+    const style = (wrapper: ReturnType<typeof mountApp>, selector: string) => (wrapper.get(selector).element as HTMLElement).style
+
+    it('reserves the top strip once, above the app bar', async () => {
+        mockInsets({top: 47})
+        const wrapper = await mountFrame()
+
+        expect(wrapper.findAll('.app-safe-top')).toHaveLength(1)
+        expect(style(wrapper, '.app-safe-top').height).toBe('47px')
+        expect(style(wrapper, '.app-safe-top').top).toBe('0px')
+        expect(style(wrapper, '.v-app-bar').top).toBe('47px')
+    })
+
+    it('adds nothing to the layout where there is no strip', async () => {
+        const wrapper = await mountFrame()
+
+        expect(wrapper.find('.app-safe-top').exists()).toBe(false)
+        expect(style(wrapper, '.v-app-bar').top).toBe('0px')
+        expect(style(wrapper, '.v-navigation-drawer').width).toBe('256px')
+    })
+
+    it('widens the drawer by the strip on its side, so its entries keep their room beside a notch', async () => {
+        mockInsets({left: 47})
+        const wrapper = await mountFrame()
+
+        expect(style(wrapper, '.v-navigation-drawer').width).toBe('303px')
+    })
+})
+
 // the pages with no Back are told from the current route, whichever it is
 describe('Tandoor current page', () => {
     beforeEach(() => {
