@@ -838,7 +838,7 @@ function isAllSelected(category: IShoppingListCategory | undefined = undefined) 
     background: rgba(var(--v-theme-primary), 0.08);
     border-radius: 4px;
     position: sticky;
-    top: env(safe-area-inset-top, 0px);
+    top: 0;
     z-index: 1;
 }
 </style>

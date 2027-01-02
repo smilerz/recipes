@@ -637,6 +637,8 @@ html {
 
 /* the navigation's menu is a sheet over the layout, so it clears the strip the layout keeps at the bottom by itself */
 .app-sheet-list.v-list {
+    padding-left: calc(8px + env(safe-area-inset-left, 0px));
+    padding-right: calc(8px + env(safe-area-inset-right, 0px));
     padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
 }
 

@@ -280,7 +280,7 @@ function dropCalendarItemOnDate(undefinedItem: IMealPlanNormalizedCalendarItem, 
 }
 
 .calender-row {
-    height: calc(100vh - 140px - env(safe-area-inset-top, 0px));
+    height: calc(100vh - 140px);
 }
 
 .calender-parent {
