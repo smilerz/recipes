@@ -20,6 +20,8 @@
                             variant="plain"
                             color="error"
                             :loading="deletingId === entry.id"
+                            :aria-label="$t('Delete')"
+                            :title="$t('Delete')"
                             @click="handleDeleteEntry(entry.id!)"
                         >
                             <v-icon icon="$delete" size="small" />
@@ -261,6 +263,9 @@ async function openManage(opts: OpenOptions & {foodId: number, foodName: string}
     } finally {
         loadingEntries.value = false
     }
+
+    // closed while the entries were on their way: nothing is left to close, so the caller is answered now
+    if (!dialog.value) return resolveCurrentState()
 
     return new Promise((resolve) => {
         manageResolve?.(resolveCurrentState())

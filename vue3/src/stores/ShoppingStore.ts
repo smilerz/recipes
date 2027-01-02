@@ -354,6 +354,7 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
      * delete shopping list entry object from DB and store
      * @param object entry object to delete
      * @param undo if the user should be able to undo the change or not
+     * @return whether it was deleted; a failure is reported here
      */
     function deleteObject(object: ShoppingListEntry, undo: boolean) {
         return api().apiShoppingListEntryDestroy({id: object.id!}).then((r) => {
@@ -367,8 +368,10 @@ export const useShoppingStore = defineStore(_STORE_ID, () => {
             if (undo) {
                 registerChange("DESTROY", [object])
             }
+            return true
         }).catch((err) => {
             useMessageStore().addError(ErrorMessageType.DELETE_ERROR, err)
+            return false
         })
     }
 

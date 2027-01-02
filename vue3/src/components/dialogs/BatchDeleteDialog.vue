@@ -74,7 +74,7 @@ const dialog = defineModel<boolean>({default: false})
 const genericModel = getGenericModelFromString(props.model, t) || getGenericModelFromString('Food', t) as GenericModel
 
 const {items: itemsToDelete, failedItems, updatedItems, excluded, chosen, loading, setIncluded, reset, runEach}
-    = useBatchSelection<EditorSupportedTypes>(item => !isBlocked(item))
+    = useBatchSelection<EditorSupportedTypes>('DELETE', item => !isBlocked(item))
 
 const summaryRead = useApiRequest((_signal, ids: number[]) => fetchDeleteSummaries(genericModel.model.name, ids),
     // the bar in the dialog says it, with Retry
@@ -114,8 +114,9 @@ watch(dialog, (newValue, oldValue) => {
  * loop through the items and delete them, one after another: deletes of tree siblings sent together race each other on the server
  */
 async function deleteAll() {
+    const deletedBefore = updatedItems.value.length
     await runEach(item => genericModel.destroy(item.id!))
-    emit('change')
+    if (updatedItems.value.length > deletedBefore) emit('change')
 }
 
 </script>

@@ -24,7 +24,7 @@
         </v-form>
 
         <template #actions>
-            <v-btn color="success" prepend-icon="fa-solid fa-person-running" @click="doAutoPlan()" :loading="loading">{{ $t('Create') }}</v-btn>
+            <v-btn color="success" prepend-icon="fa-solid fa-person-running" @click="doAutoPlan()" :loading="loading" :disabled="!dateRangeValue?.length">{{ $t('Create') }}</v-btn>
         </template>
     </dialog-shell>
 </template>
@@ -36,7 +36,7 @@ import {useI18n} from "vue-i18n";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {AutoMealPlan, KeywordModeEnum} from "@/openapi";
 import {api} from "@/api/client";
-import {onMounted, ref} from "vue";
+import {ref, watch} from "vue";
 import DialogShell from '@/components/dialogs/DialogShell.vue'
 import {useUnsavedInput} from '@/composables/useUnsavedInput'
 import DateInput from '@/components/inputs/DateInput.vue'
@@ -61,11 +61,15 @@ const autoMealPlan = ref<Partial<AutoMealPlan>>({})
 const keywordIds = ref([] as number[])
 const keywordMode = ref<KeywordModeEnum>('and')
 
-const {dirty} = useUnsavedInput(dialog, () => ({range: dateRangeValue.value, plan: autoMealPlan.value, keywordIds: keywordIds.value, keywordMode: keywordMode.value}))
+// the first render already has the defaults, so Create is usable from the start
+initializeRequest()
 
-onMounted(() => {
-    initializeRequest()
+// every opening starts from today; registered before the unsaved-input watch, which takes these defaults as its starting point
+watch(dialog, opened => {
+    if (opened) initializeRequest()
 })
+
+const {dirty} = useUnsavedInput(dialog, () => ({range: dateRangeValue.value, plan: autoMealPlan.value, keywordIds: keywordIds.value, keywordMode: keywordMode.value}))
 
 /**
  * load default values for auto plan creation

@@ -75,7 +75,7 @@ const target = ref<null | EditorSupportedTypes>(null)
 
 // the target itself can be among the checked items: it is not merged into itself
 const {items: sourceItems, failedItems, updatedItems, excluded, chosen, loading, setIncluded, reset, runEach} = useBatchSelection<EditorSupportedTypes>(
-    item => item.id !== target.value?.id)
+    'UPDATE', item => item.id !== target.value?.id)
 
 watch(dialog, (newValue, oldValue) => {
     if (!oldValue && newValue) {

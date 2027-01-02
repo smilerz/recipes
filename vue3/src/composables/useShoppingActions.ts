@@ -25,7 +25,7 @@ export function useShoppingActions() {
     /**
      * Remove a food from the shopping list with selectable confirmation dialog.
      * Shows unchecked entries with checkboxes, deletes selected on confirm.
-     * Returns true once the removal is confirmed, whether or not the deletes then succeed.
+     * Returns true once at least one of the selected entries is deleted.
      */
     async function removeFromShopping(food: FoodRef, confirmDialog: ActionConfirmDialogInstance, t: TranslateFunc): Promise<boolean> {
         const removal = await confirmRemoveEntries(confirmDialog, t, {
@@ -48,7 +48,7 @@ export function useShoppingActions() {
             },
             destroy: id => api().apiShoppingListEntryDestroy({id}),
         })
-        return !!removal
+        return removal != null && removal.selected > removal.failed
     }
 
     /**

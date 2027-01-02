@@ -20,6 +20,7 @@
                     <v-checkbox-btn
                         :model-value="allSelected"
                         @update:model-value="toggleAll"
+                        @click.stop
                         density="compact"
                         class="me-2"
                     />
