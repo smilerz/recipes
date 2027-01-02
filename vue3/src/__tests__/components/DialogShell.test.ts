@@ -8,6 +8,7 @@ import {h} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
+import shellSource from '@/components/dialogs/DialogShell.vue?raw'
 import {setTestDisplay} from '../testDisplay'
 import {adoptScroller, removeScroller, scrollTo} from '../scrollContainer'
 
@@ -203,6 +204,33 @@ describe('DialogShell', () => {
             expect(mountShell({sheet: true}).get('.v-card').classes()).toContain('dialog-shell__card--no-footer')
             expect(mountShell({}, {fullscreen: true}).get('.v-card').classes()).toContain('dialog-shell__card--no-footer')
             expect(mountShell({sheet: true}, {}, actions).get('.v-card').classes()).not.toContain('dialog-shell__card--no-footer')
+        })
+    })
+
+    // a sheet with a long body must not fill the screen, and the handle that drags it away must not scroll off with the content
+    describe('a bottom sheet with a long body', () => {
+        it('is capped well short of the visible height (dvh: vh on an iPhone counts what its toolbars cover)', () => {
+            expect(mountShell({sheet: true}).get('.sheet-stub').attributes('max-height')).toBe('80dvh')
+        })
+
+        it('keeps the height its caller gives it', () => {
+            expect(mountShell({sheet: true}, {'max-height': '75vh'}).get('.sheet-stub').attributes('max-height')).toBe('75vh')
+        })
+
+        it('leaves the height of a dialog alone', () => {
+            expect(mountShell().get('.dialog-stub').attributes('max-height')).toBeUndefined()
+        })
+
+        // jsdom lays nothing out, so the rules that keep the handle and the header on screen are pinned in the source
+        it('pins its handle to the top of the card, and its header under the handle', () => {
+            const rule = (selector: string) => shellSource.split(`\n${selector} {`)[1]?.split('}')[0] ?? ''
+
+            expect(mountShell({sheet: true}).get('.v-card').classes()).toContain('dialog-shell__card--sheet')
+            expect(mountShell().get('.v-card').classes()).not.toContain('dialog-shell__card--sheet')
+            expect(rule('.sheet-handle')).toContain('position: sticky')
+            expect(rule('.sheet-handle')).toContain('top: 0')
+            expect(rule('.sheet-handle')).toContain('flex: 0 0 24px')
+            expect(rule('.dialog-shell__card--sheet :deep(> .chrome-bar--top)')).toContain('top: 24px')
         })
     })
 
