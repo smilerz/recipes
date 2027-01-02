@@ -33,7 +33,7 @@ import {api} from '@/api/client'
 import {useDjangoUrls} from '@/composables/useDjangoUrls'
 import {ErrorMessageType, useMessageStore} from '@/stores/MessageStore'
 import DialogShell from '@/components/dialogs/DialogShell.vue'
-import {pollWhileRunning} from "@/composables/usePolling.ts";
+import {usePoll} from "@/composables/usePoll";
 
 const props = defineProps({
     items: {type: Array as PropType<Array<RecipeOverview>>, required: true},
@@ -46,8 +46,27 @@ const exportLog = ref({} as ExportLog)
 /** counts how often the dialog was opened: what was asked for before the latest opening is nobody's any more */
 let opening = 0
 
+// gives up at the first failed read, so that Export can be pressed again at once
+const exportPoll = usePoll(() => api().apiExportLogRetrieve({id: exportLog.value.id!}), {
+    retries: 1,
+    onError: err => {
+        loading.value = false
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+    },
+})
+
+watch(() => exportPoll.data, log => {
+    if (!log) return
+    exportLog.value = log
+    if (!log.running) {
+        loading.value = false
+    }
+})
+
 /** reset so re-opening the dialog on a new selection starts a fresh export, not a stale one */
 watch(dialog, (newValue, oldValue) => {
+    // nobody waits for an export any more once the dialog is closed, or was opened again for another one
+    if (oldValue !== newValue) exportPoll.stop()
     if (!oldValue && newValue) {
         opening++
         exportLog.value = {} as ExportLog
@@ -64,29 +83,11 @@ function doExport() {
     }).then(r => {
         if (askedIn !== opening) return
         exportLog.value = r
-        pollExportLog()
+        if (dialog.value) exportPoll.start()
     }).catch(err => {
         if (askedIn !== opening) return
         loading.value = false
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-    })
-}
-
-function pollExportLog() {
-    const id = exportLog.value.id!
-    // nobody waits for an export any more once the dialog is closed, or was opened again for another one
-    const wanted = () => !!dialog.value && exportLog.value.id === id
-
-    pollWhileRunning(async () => wanted() ? api().apiExportLogRetrieve({id}) : {running: false} as ExportLog, r => {
-        if (!wanted()) return
-        exportLog.value = r
-        if (!r.running) {
-            loading.value = false
-        }
-    }, err => {
-        if (!wanted()) return
-        loading.value = false
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     })
 }
 </script>

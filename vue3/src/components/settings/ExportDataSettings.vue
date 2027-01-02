@@ -47,13 +47,13 @@
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 import DialogActions from '@/components/dialogs/DialogActions.vue'
 
-import {computed, ref} from "vue";
+import {computed, ref, watch} from "vue";
 import {INTEGRATIONS} from "@/utils/integration_utils.ts";
 import ModelSelect from "@/components/inputs/ModelSelect.vue";
 import {CustomFilter, ExportLog, Recipe, RecipeSimple} from "@/openapi";
 import {api} from "@/api/client";
 import {useDjangoUrls} from "@/composables/useDjangoUrls.ts";
-import {pollWhileRunning} from "@/composables/usePolling.ts";
+import {usePoll} from "@/composables/usePoll";
 import {ErrorMessageType, useMessageStore} from "@/stores/MessageStore.ts";
 
 const exportType = ref('DEFAULT')
@@ -92,12 +92,10 @@ function doExport() {
 
     api().apiExportCreate({exportRequest: {all: allRecipes.value, type: exportType.value, recipes: selectedRecipes.value as unknown as RecipeSimple[], customFilter: selectedFilter.value}}).then(r => {
         exportLog.value = r
-        recRefreshExportLog()
+        exportPoll.start()
     }).catch(err => {
         loading.value = false
         useMessageStore().addError(ErrorMessageType.CREATE_ERROR, err)
-    }).finally(() => {
-
     })
 }
 
@@ -128,14 +126,21 @@ function downloadJson(data: object, filename: string) {
     URL.revokeObjectURL(url)
 }
 
-function recRefreshExportLog() {
-    pollWhileRunning(() => api().apiExportLogRetrieve({id: exportLog.value.id!}), r => {
-        exportLog.value = r
-        if (!r.running) {
-            loading.value = false
-        }
-    })
-}
+const exportPoll = usePoll(() => api().apiExportLogRetrieve({id: exportLog.value.id!}), {
+    backoff: 1.5,
+    onError: err => {
+        loading.value = false
+        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+    },
+})
+
+watch(() => exportPoll.data, log => {
+    if (!log) return
+    exportLog.value = log
+    if (!log.running) {
+        loading.value = false
+    }
+})
 
 </script>
 

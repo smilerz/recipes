@@ -527,7 +527,7 @@ import {useUrlSearchParams} from "@vueuse/core";
 import {INTEGRATIONS} from "@/utils/integration_utils";
 import {VFileUpload} from 'vuetify/components'
 import ImportLogViewer from "@/components/display/ImportLogViewer.vue";
-import {pollWhileRunning} from "@/composables/usePolling.ts";
+import {usePoll} from "@/composables/usePoll";
 import LinkTokenDetails from "@/components/display/LinkTokenDetails.vue";
 import {useLinkToken} from "@/composables/useLinkToken";
 import {useDjangoUrls} from "@/composables/useDjangoUrls";
@@ -641,7 +641,14 @@ const appImportDuplicates = ref(false)
 const appImportMealPlans = ref(true)
 const appImportShoppingLists = ref(true)
 const appImportNutritionsPerServing = ref(false)
-const appImportLog = ref<null | ImportLog>(null)
+let appImportLogId = 0
+// gives up at the first failed read
+const importLogPoll = usePoll<ImportLog>(() => api().apiImportLogRetrieve({id: appImportLogId}), {
+    backoff: 1.5,
+    retries: 1,
+    onError: err => useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err),
+})
+const appImportLog = computed(() => importLogPoll.data ?? null)
 const image = ref<File | File[] | undefined>(undefined)
 const aiMode = ref<'file' | 'text'>('file')
 const selectedAiProvider = ref<undefined | AiProvider>(useUserPreferenceStore().activeSpace.aiDefaultProvider ?? undefined)
@@ -816,15 +823,8 @@ function appImport() {
         // Back from the log must not offer the same files for another import
         appImportFiles.value = []
         stepper.value = 'import_log'
-        recLoadImportLog(r)
-    })
-}
-
-function recLoadImportLog(importLogId: number) {
-    pollWhileRunning(() => api().apiImportLogRetrieve({id: importLogId}), r => {
-        appImportLog.value = r
-    }, err => {
-        useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
+        appImportLogId = r
+        importLogPoll.start()
     })
 }
 
