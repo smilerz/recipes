@@ -290,6 +290,7 @@ export const useUserPreferenceStore = defineStore('user_preference_store', () =>
             recipe_stepShowActions: false,
             recipe_overviewShowCheckboxes: true,
             recipe_stepShowCheckboxes: true,
+            recipe_stepNoIngredientsLayout: 'full',
             recipe_overviewExpanded: false,
             recipe_overviewInlineStatus: false,
             recipe_overviewNotesDisplay: 'bubble',
