@@ -363,4 +363,17 @@ describe('ModelMergeDialog automation and guards', () => {
         expect(merge).toHaveBeenCalledTimes(2)
         wrapper.unmount()
     })
+
+    it('reports a merge the server refuses, with what it answered', async () => {
+        const failure = new Error('Cannot merge with child object!')
+        merge.mockRejectedValueOnce(failure)
+        const wrapper = await opened()
+        addErrorMock.mockClear()
+        await pickTarget(wrapper)
+
+        await pressMerge()
+
+        expect(addErrorMock.mock.calls).toEqual([[ErrorMessageType.UPDATE_ERROR, failure]])
+        wrapper.unmount()
+    })
 })

@@ -133,4 +133,32 @@ describe('AutoPlanDialog', () => {
         expect(apiMock.apiAutoPlanCreate).toHaveBeenCalledTimes(1)
         expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
     })
+
+    it('starts from today again when it is opened on a later day', async () => {
+        vi.useFakeTimers({toFake: ['Date']})
+        vi.setSystemTime(new Date(2026, 4, 10, 12))
+        apiMock.apiAutoPlanCreate.mockResolvedValue({})
+        const wrapper = mountDialog()
+        await flushPromises()
+        await wrapper.setProps({modelValue: false})
+
+        vi.setSystemTime(new Date(2026, 5, 1, 12))
+        await wrapper.setProps({modelValue: true})
+        await flushPromises()
+        await button(wrapper, 'Create').trigger('click')
+        await flushPromises()
+        vi.useRealTimers()
+
+        expect(apiMock.apiAutoPlanCreate.mock.calls[0][0].autoMealPlan.startDate).toEqual(new Date(2026, 5, 2, 12))
+    })
+
+    it('cannot create while no dates are chosen', async () => {
+        const wrapper = mountDialog()
+        await flushPromises()
+
+        wrapper.findComponent({name: 'DateInput'}).vm.$emit('update:modelValue', [])
+        await flushPromises()
+
+        expect(button(wrapper, 'Create').attributes('disabled')).toBeDefined()
+    })
 })

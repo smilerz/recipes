@@ -170,4 +170,15 @@ describe('NumberScalerDialog', () => {
         expect(warn.mock.calls.filter(call => String(call[0]).includes('Invalid event arguments'))).toEqual([])
         warn.mockRestore()
     })
+
+    // a cleared field is not a zero: saving it scaled the recipe to nothing
+    it('cannot be saved while the field is empty', async () => {
+        const w = mountDialog({number: 4})
+        await flushPromises()
+
+        w.findComponent(ScalableNumberInput).vm.$emit('update:modelValue', null)
+        await flushPromises()
+
+        expect(saveButton(w).attributes('disabled')).toBeDefined()
+    })
 })

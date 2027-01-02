@@ -202,4 +202,12 @@ describe('removeFromShopping', () => {
             confirmLabel: 'Remove', confirmColor: 'warning', confirmIcon: 'fa-solid fa-cart-shopping',
         }]])
     })
+
+    it('does not count a removal as done when every delete failed', async () => {
+        apiMock.apiShoppingListEntryList.mockResolvedValue({results: [{id: 1}, {id: 2}]})
+        apiMock.apiShoppingListEntryDestroy.mockRejectedValue(new Error('offline'))
+        vi.spyOn(useMessageStore(), 'addError').mockImplementation(() => {})
+
+        expect(await useShoppingActions().removeFromShopping({id: 42, name: 'Flour'}, dialog(true, [1, 2]), t)).toBe(false)
+    })
 })
