@@ -398,8 +398,8 @@ def test_invite_link_authenticated_user_already_in_space(client, invite_link, in
         assert UserSpace.objects.filter(user=user, space=invite_space).count() == 1
 
 
-def test_invite_link_deactivates_other_spaces(client, invite_link, invite_space):
-    """Following an invite link should deactivate the user's other active spaces."""
+def test_invite_link_keeps_the_other_active_space(client, invite_link, invite_space):
+    """Following an invite link joins the space but the user's active space stays (owner answer D47 Q044)."""
     user = User.objects.create_user(username='multi_space', password='test')
     with scopes_disabled():
         other_space = Space.objects.create(name='Other Space')
@@ -411,9 +411,9 @@ def test_invite_link_deactivates_other_spaces(client, invite_link, invite_space)
 
     with scopes_disabled():
         existing_us.refresh_from_db()
-        assert existing_us.active is False
+        assert existing_us.active is True
         new_us = UserSpace.objects.get(user=user, space=invite_space)
-        assert new_us.active is True
+        assert new_us.active is False
 
 
 # ---------------------- SOCIAL ADAPTER TESTS -----------------------
