@@ -296,8 +296,9 @@ def invite_link(request, token):
                                 link.used_by = request.user
                                 link.save()
 
-                            UserSpace.objects.filter(user=request.user).update(active=False)
-                            user_space = UserSpace.objects.create(user=request.user, space=space, internal_note=link.internal_note, invite_link=link, household=link.household, active=True)
+                            # the user stays in the space they use now; only one with no active space gets this one
+                            has_active_space = UserSpace.objects.filter(user=request.user, active=True).exists()
+                            user_space = UserSpace.objects.create(user=request.user, space=space, internal_note=link.internal_note, invite_link=link, household=link.household, active=not has_active_space)
 
                             user_space.groups.add(link.group)
                             joined = True

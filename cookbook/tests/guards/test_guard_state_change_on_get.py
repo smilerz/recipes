@@ -78,7 +78,7 @@ ALLOWLIST = {
     'cookbook/views/telegram.py::hook::' + KIND: Allowed(
         1, 'the webhook Telegram calls with POST; the method is not checked, so a GET with a body from anyone holding the token is accepted too'),
     'cookbook/views/views.py::invite_link::' + KIND: Allowed(
-        1, 'following an invite link joins the space by design; a link preview that fetches it would use up a single-use invite'),
+        1, 'following an invite link joins the space by design, and does not switch the active space (owner answer D47 Q044); a link preview that fetches it would use up a single-use invite'),
     'cookbook/views/views.py::report_share_abuse::' + KIND: Allowed(
         1, 'the abuse report link in a shared recipe disables the share link by design; a link preview that fetches it would disable it'),
 }
