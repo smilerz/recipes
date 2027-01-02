@@ -494,3 +494,16 @@ def test_a_small_uploaded_image_keeps_its_size(u1_s1, recipe_1_s1):
 
     assert r.status_code == 201, r.content
     assert _stored_image(json.loads(r.content)['id']).size == (40, 30)
+
+
+def test_an_uploaded_image_that_is_cut_off_is_refused_with_400(u1_s1, recipe_1_s1):
+    buf = io.BytesIO()
+    Image.effect_noise((600, 600), 90).convert('RGB').save(buf, 'JPEG')
+    cut = buf.getvalue()[:len(buf.getvalue()) // 2]
+    upload = SimpleUploadedFile('cut.jpg', cut, content_type='image/jpeg')
+
+    r = u1_s1.post(reverse(LIST_URL), {'recipe': recipe_1_s1.id, 'file': upload})
+
+    assert r.status_code == 400, r.content
+    with scopes_disabled():
+        assert not RecipeImage.objects.filter(recipe=recipe_1_s1, file__contains='cut').exists()
