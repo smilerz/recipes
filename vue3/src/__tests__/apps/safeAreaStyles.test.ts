@@ -15,7 +15,8 @@ const RIGHT = 'env(safe-area-inset-right, 0px)'
 
 /** the declarations of the rule whose selector list holds `selector` */
 function rule(source: string, selector: string): string {
-    const css = source.slice(source.indexOf('<style')).replace(/<\/?style[^>]*>/g, '').replace(/\/\*[\s\S]*?\*\//g, '')
+    const styles = [...source.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n')
+    const css = styles.replace(/\/\*[\s\S]*?\*\//g, '')
     const found = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(m => m[1]!.split(',').some(s => s.trim() === selector))
     return found?.[2] ?? ''
 }
