@@ -39,7 +39,7 @@ const navStyle = computed(() => (bottomNavOffset.value > 0 ? {'--floating-nav-of
 /* at the right: the navigation's own small button has the left */
 .scroll-floating-slot :deep(.chrome-bar__compact) {
     left: auto;
-    right: 12px;
+    right: calc(12px + env(safe-area-inset-right, 0px));
 }
 
 @media (prefers-reduced-motion: reduce) {
