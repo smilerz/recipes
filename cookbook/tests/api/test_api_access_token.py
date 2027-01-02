@@ -101,12 +101,12 @@ def test_update(arg, request, obj_1):
             DETAIL_URL,
             args={obj_1.id}
         ),
-        {'scope': 'lorem ipsum'},
+        {'scope': 'read write'},
         content_type='application/json'
     )
     assert r.status_code == arg[1]
     # what was stored: the new scope for the owner, the old one for anyone refused
-    assert AccessToken.objects.get(id=obj_1.id).scope == ('lorem ipsum' if arg[1] == 200 else 'test')
+    assert AccessToken.objects.get(id=obj_1.id).scope == ('read write' if arg[1] == 200 else 'test')
 
 
 @pytest.mark.parametrize("arg", [
@@ -119,15 +119,15 @@ def test_add(arg, request, u1_s2, u2_s1, recipe_1_s1):
     c = request.getfixturevalue(arg[0])
     r = c.post(
         reverse(LIST_URL),
-        {'scope': 'test', 'expires': timezone.now() + timezone.timedelta(days=365 * 5)},
+        {'scope': 'read', 'expires': timezone.now() + timezone.timedelta(days=365 * 5)},
         content_type='application/json'
     )
     response = json.loads(r.content)
     assert r.status_code == arg[1]
     if r.status_code == 201:
-        assert response['scope'] == 'test'
+        assert response['scope'] == 'read'
     # a token is stored for an allowed request, none for a refused one
-    assert AccessToken.objects.filter(scope='test').count() == (1 if arg[1] == 201 else 0)
+    assert AccessToken.objects.filter(scope='read').count() == (1 if arg[1] == 201 else 0)
 
 
 def test_delete(u1_s1, u1_s2, obj_1):
@@ -387,3 +387,33 @@ def test_a_rotation_that_cannot_stop_the_old_token_leaves_no_new_token(u1_s1):
     assert AccessToken.objects.filter(user=old.user).count() == 1
     old.refresh_from_db()
     assert old.expires == expires
+
+
+@pytest.mark.parametrize('scope', ['read', 'write', 'bookmarklet', 'mealplan', 'read write', 'read write mealplan'])
+def test_a_token_is_created_with_scopes_the_server_knows(scope, u1_s1):
+    r = u1_s1.post(reverse(LIST_URL), {'scope': scope, 'expires': timezone.now() + timezone.timedelta(days=30)}, content_type='application/json')
+
+    assert r.status_code == 201, r.content
+    assert json.loads(r.content)['scope'] == scope
+
+
+@pytest.mark.parametrize('scope', ['lorem ipsum', 'admin', 'read admin', 'test', '', '   ', 'read,write'])
+def test_a_token_is_not_created_with_a_scope_the_server_does_not_know(scope, u1_s1):
+    r = u1_s1.post(reverse(LIST_URL), {'scope': scope, 'expires': timezone.now() + timezone.timedelta(days=30)}, content_type='application/json')
+
+    assert r.status_code == 400, r.content
+    assert 'scope' in json.loads(r.content)
+    assert not AccessToken.objects.filter(user=auth.get_user(u1_s1), scope=scope).exists()
+
+
+def test_a_scope_that_is_not_known_is_not_set_on_a_token(u1_s1, obj_1):
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'scope': 'lorem ipsum'}, content_type='application/json')
+
+    assert r.status_code == 400, r.content
+    assert AccessToken.objects.get(id=obj_1.id).scope == 'test'
+
+
+def test_a_token_that_holds_another_scope_can_still_change_its_other_fields(u1_s1, obj_1):
+    r = u1_s1.patch(reverse(DETAIL_URL, args=[obj_1.id]), {'scope': 'test', 'expires': timezone.now() + timezone.timedelta(days=30)}, content_type='application/json')
+
+    assert r.status_code == 200, r.content
