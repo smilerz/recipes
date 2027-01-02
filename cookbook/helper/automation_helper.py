@@ -6,6 +6,9 @@ from django.db.models.functions import Lower
 from cookbook.models import Automation
 
 REGEX_TIMEOUT = 0.05
+# the most enabled rules of one transpose or regex replace type that are applied; alias and never-unit rules are loaded in full
+MAX_RULES_PER_TYPE = 512
+CAPPED_TYPES = (Automation.TRANSPOSE_WORDS,) + Automation.REGEX_TYPES
 _MISSING = object()  # no alias or rule found, as opposed to one whose target is empty
 
 
@@ -128,13 +131,13 @@ class AutomationEngine:
         tokens = [x.lower() for x in string.replace(',', ' ').split()]
         if self.use_cache:
             def load():
-                return [(a.param_1.lower(), a.param_2.lower()) for a in self._enabled_rules(Automation.TRANSPOSE_WORDS)[:512] if a.param_1 and a.param_2]
+                return [(a.param_1.lower(), a.param_2.lower()) for a in self._enabled_rules(Automation.TRANSPOSE_WORDS)[:MAX_RULES_PER_TYPE] if a.param_1 and a.param_2]
 
             rules = self._cached('transpose_words', 'automation_transpose_rules', load)
         else:
             rules = [(a.param_1.lower(), a.param_2.lower()) for a in self._enabled_rules(Automation.TRANSPOSE_WORDS)
                      .annotate(param_1_lower=Lower('param_1'), param_2_lower=Lower('param_2'))
-                     .filter(param_1_lower__in=tokens, param_2_lower__in=tokens)[:512] if a.param_1 and a.param_2]
+                     .filter(param_1_lower__in=tokens, param_2_lower__in=tokens)[:MAX_RULES_PER_TYPE] if a.param_1 and a.param_2]
 
         for first, second in rules:
             if first in tokens and second in tokens:
@@ -142,7 +145,6 @@ class AutomationEngine:
         return string
 
     def apply_regex_replace_automation(self, string, automation_type):
-        # TODO add warning - maybe on SPACE page? when a max of 512 automations of a specific type is exceeded (ALIAS types excluded?)
         """
         Replaces strings in a recipe field that are from a matched source
         field_type are Automation.type that apply regex replacements
@@ -190,4 +192,4 @@ class AutomationEngine:
     def _load_regex_rules(self, automation_type):
         """the enabled rules of the space for an automation type, in their order, as (source pattern, pattern to replace, replacement)"""
         return [(a.param_1, a.param_2, a.param_3 or '') for a in Automation.objects.filter(space=self.request.space, disabled=False, type=automation_type).only(
-            'param_1', 'param_2', 'param_3').order_by('order').all()[:512]]
+            'param_1', 'param_2', 'param_3').order_by('order').all()[:MAX_RULES_PER_TYPE]]

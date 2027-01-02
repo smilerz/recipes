@@ -28,6 +28,7 @@ from rest_framework.fields import IntegerField
 
 from cookbook.helper.ai_helper import get_monthly_token_usage
 from cookbook.helper.batch_edit_helper import users_in_space
+from cookbook.helper import automation_helper
 from cookbook.helper.drf_writable_nested import UniqueFieldsMixin
 from cookbook.helper.drf_writable_nested import WritableNestedModelSerializer as WNMS
 from cookbook.helper.HelperFunctions import id_or_nothing, is_web_address_or_empty
@@ -2455,7 +2456,22 @@ class AutomationSerializer(serializers.ModelSerializer):
                         regex.compile(pattern)
                     except regex.error as e:
                         raise serializers.ValidationError({field: f'Invalid regular expression: {e}'})
+        self._refuse_a_rule_above_the_cap(attrs, automation_type)
         return attrs
+
+    def _refuse_a_rule_above_the_cap(self, attrs, automation_type):
+        """Only the first rules of a capped type are applied, so a rule that would be enabled beyond that is refused, saved new or changed."""
+        disabled = attrs.get('disabled', getattr(self.instance, 'disabled', False))
+        if automation_type not in automation_helper.CAPPED_TYPES or disabled:
+            return
+        if self.instance is not None and not self.instance.disabled and self.instance.type == automation_type:
+            return  # it is one of the counted rules already: this save adds nothing
+        others = Automation.objects.filter(space=self.context['request'].space, type=automation_type, disabled=False)
+        if self.instance is not None:
+            others = others.exclude(pk=self.instance.pk)
+        if others.count() >= automation_helper.MAX_RULES_PER_TYPE:
+            raise serializers.ValidationError({'type': _('A space can have at most %(limit)d enabled rules of this type. Disable or delete a rule first.') % {
+                'limit': automation_helper.MAX_RULES_PER_TYPE}})
 
     def create(self, validated_data):
         validated_data['created_by'] = self.context['request'].user
