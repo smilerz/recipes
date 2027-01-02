@@ -47,7 +47,7 @@ export type InventoryQuickAddDialogInstance = {
         unit?: Unit | null,
         shelfLifeDays?: number | null,
         shelfLifeDaysFrozen?: number | null,
-    }) => Promise<{hasEntries: boolean}>
+    }) => Promise<{hasEntries: boolean | null}>
 }
 
 /** the household's locations for a dialog's select; says why and returns null when there is none to offer */
@@ -175,14 +175,14 @@ export function useInventoryActions() {
     /**
      * Open a unified manage dialog that shows existing inventory entries for a food
      * and allows adding new ones or deleting existing ones.
-     * Returns true if at least one entry exists when the dialog closes.
+     * Returns true if at least one entry exists when the dialog closes, null when the dialog could not read them and so does not know.
      */
     async function manageInventory(
         food: FoodRef,
         dialog: InventoryQuickAddDialogInstance,
         t: TranslateFunc,
         defaults?: {amount?: number, unit?: Unit | null},
-    ): Promise<boolean> {
+    ): Promise<boolean | null> {
         const locations = await loadInventoryLocations(t)
         if (!locations) return false
 

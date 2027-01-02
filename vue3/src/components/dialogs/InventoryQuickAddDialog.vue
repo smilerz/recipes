@@ -198,7 +198,9 @@ const existingEntries = ref<InventoryEntry[]>([])
 const loadingEntries = ref(false)
 const addingEntry = ref(false)
 const deletingId = ref<number | null>(null)
-let manageResolve: ((result: {hasEntries: boolean}) => void) | null = null
+let manageResolve: ((result: {hasEntries: boolean | null}) => void) | null = null
+// the food's lots could not be read, so an empty list says nothing about the pantry
+let entriesUnread = false
 
 function entryLabel(entry: InventoryEntry): string {
     const location = entry.inventoryLocation?.name
@@ -243,8 +245,9 @@ function confirm() {
 
 // ── Manage mode ───────────────────────────────────────────────────────────────
 
-async function openManage(opts: OpenOptions & {foodId: number, foodName: string}): Promise<{hasEntries: boolean}> {
+async function openManage(opts: OpenOptions & {foodId: number, foodName: string}): Promise<{hasEntries: boolean | null}> {
     prefill(opts)
+    entriesUnread = false
     isManageMode.value = true
     manageFoodId.value = opts.foodId
     manageFoodName.value = opts.foodName
@@ -259,6 +262,7 @@ async function openManage(opts: OpenOptions & {foodId: number, foodName: string}
         // failure — a silent empty list is indistinguishable from a genuinely
         // empty pantry and would invite duplicate adds.
         existingEntries.value = []
+        entriesUnread = true
         useMessageStore().addError(ErrorMessageType.FETCH_ERROR, err)
     } finally {
         loadingEntries.value = false
@@ -273,8 +277,10 @@ async function openManage(opts: OpenOptions & {foodId: number, foodName: string}
     })
 }
 
-function resolveCurrentState(): {hasEntries: boolean} {
-    return {hasEntries: existingEntries.value.length > 0}
+/** null: not known */
+function resolveCurrentState(): {hasEntries: boolean | null} {
+    if (existingEntries.value.length > 0) return {hasEntries: true}
+    return {hasEntries: entriesUnread ? null : false}
 }
 
 async function handleDeleteEntry(entryId: number) {

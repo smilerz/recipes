@@ -33,6 +33,8 @@ export function useBatchSelection<T extends {id?: number}>(verb: ApiActionOption
      * `afterSuccess` runs before the next item and only for an item whose action worked.
      */
     async function runEach(action: (item: T) => Promise<unknown>, afterSuccess?: (item: T) => Promise<unknown>) {
+        // a second Enter while the first run is under way must not start another over the same items
+        if (loading.value) return
         loading.value = true
         for (const item of [...chosen.value]) {
             failedItems.value = failedItems.value.filter(failed => failed !== item)  // tried again: the old mark goes
