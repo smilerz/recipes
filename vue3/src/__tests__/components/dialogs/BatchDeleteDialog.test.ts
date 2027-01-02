@@ -234,4 +234,20 @@ describe('BatchDeleteDialog, a delete the server refuses', () => {
         expect(wrapper.emitted('change')).toBeUndefined()
         destroy.mockRestore()
     })
+
+    it('ignores a second start while the deletes are running', async () => {
+        let finish: () => void = () => {}
+        const destroy = vi.spyOn(ApiApi.prototype, 'apiFoodDestroy').mockReset().mockImplementationOnce(() => new Promise<any>(resolve => finish = () => resolve(undefined))).mockResolvedValue(undefined as any)
+        const wrapper = await opened()
+
+        void (wrapper.vm as any).deleteAll()
+        void (wrapper.vm as any).deleteAll()
+        await flushPromises()
+
+        expect((wrapper.vm as any).failedItems).toEqual([])
+        finish()
+        await flushPromises()
+        expect(destroy).toHaveBeenCalledTimes(2)
+        destroy.mockRestore()
+    })
 })

@@ -483,4 +483,18 @@ describe('InventoryQuickAddDialog manage mode, closing and deleting', () => {
         expect(remove.getAttribute('aria-label')).toBe('Delete')
         w.unmount()
     })
+
+    it('does not say the food has no lots when they could not be read', async () => {
+        apiMock.apiInventoryEntryList.mockRejectedValue(new Error('offline'))
+        const w = mountDialog()
+        let answer: unknown = 'no answer'
+        void (w.vm as any).openManage(options).then((r: unknown) => answer = r)
+        await flushPromises()
+
+        w.findComponent(DialogShell).vm.$emit('update:modelValue', false)
+        await flushPromises()
+
+        expect(answer).toEqual({hasEntries: null})
+        w.unmount()
+    })
 })

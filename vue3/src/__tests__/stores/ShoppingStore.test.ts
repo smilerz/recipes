@@ -850,6 +850,16 @@ describe('ShoppingStore syncing and food actions', () => {
 
             expect(errors()).toEqual(['UPDATE_ERROR'])
         })
+
+        it('saves a cleared category as none', async () => {
+            apiMock.apiFoodBatchUpdateUpdate.mockResolvedValue({})
+            const store = useShoppingStore()
+
+            store.updateCategories([lineWithEntry(store, 1, 10)], null as any)
+            await flushPromises()
+
+            expect(apiMock.apiFoodBatchUpdateUpdate.mock.calls).toEqual([[{foodBatchUpdate: {foods: [10], category: null}}]])
+        })
     })
 })
 

@@ -47,6 +47,7 @@ vi.mock('@vueuse/router', () => ({
 }))
 
 import RecipeShoppingPreview from '@/components/display/RecipeShoppingPreview.vue'
+import {ResponseError} from '@/openapi'
 
 describe('RecipeShoppingPreview', () => {
     let mountedWrappers: ReturnType<typeof mount>[] = []
@@ -1086,6 +1087,16 @@ describe('RecipeShoppingPreview, a write that fails', () => {
         await flushPromises()
 
         expect([entry().checked, entry().entryId]).toEqual([true, 501])
+    })
+
+    it('leaves the row unticked when its entry is already gone', async () => {
+        ;(apiMock as any).apiShoppingListEntryDestroy = vi.fn().mockRejectedValue(new ResponseError({status: 404} as any))
+        const {vm, entry} = await mounted({existingEntries: [makeShoppingListEntry({id: 501, ingredient: 11})], mealPlan: {id: 7}})
+
+        vm.toggleEntry(entry())
+        await flushPromises()
+
+        expect([entry().checked, entry().entryId]).toEqual([false, undefined])
     })
 
     it('is usable again when the opener fails to save the meal plan', async () => {
