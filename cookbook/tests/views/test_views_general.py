@@ -351,3 +351,11 @@ def test_the_system_page_sets_up_and_removes_a_telegram_bot_with_post_forms(s1_s
     assert '<form method="post" action="' + reverse('telegram_setup', args=[bot.pk]) + '"' in page
     assert '<form method="post" action="' + reverse('telegram_remove', args=[bot.pk]) + '"' in page
     assert 'secret-bot-token' not in page
+
+
+def test_the_app_page_asks_the_browser_to_draw_under_the_notch_so_the_safe_area_insets_are_set(u1_s1):
+    r = u1_s1.get(reverse('tandoor_frontend', args=['books']))
+
+    assert r.status_code == 200
+    viewport = next(line for line in r.content.decode().splitlines() if 'name="viewport"' in line)
+    assert 'viewport-fit=cover' in viewport
