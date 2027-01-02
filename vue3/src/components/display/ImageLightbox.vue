@@ -112,8 +112,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeyDown))
 <style scoped>
 .lightbox-close {
     position: absolute;
-    top: 16px;
-    right: 16px;
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    right: calc(16px + env(safe-area-inset-right, 0px));
     min-width: 48px;
     min-height: 48px;
     z-index: 1;
@@ -126,8 +126,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeyDown))
     min-height: 48px;
     z-index: 1;
 }
-.lightbox-prev { left: 16px; }
-.lightbox-next { right: 16px; }
+.lightbox-prev { left: calc(16px + env(safe-area-inset-left, 0px)); }
+.lightbox-next { right: calc(16px + env(safe-area-inset-right, 0px)); }
 .lightbox-counter {
     position: absolute;
     bottom: 24px;

@@ -1,5 +1,9 @@
 <template>
     <v-app>
+        <!-- the strip a phone keeps at the top of its screen (status bar, notch) is reserved here, once, as the first row of the layout: the app
+             bars, drawers, page and snackbar all stack below it through the layout's own top value -->
+        <v-system-bar v-if="safeTop > 0 && !useUserPreferenceStore().isPrintMode" :order="-1" :height="safeTop" class="app-safe-top d-print-none" aria-hidden="true"
+                      :color="useUserPreferenceStore().isAuthenticated ? useUserPreferenceStore().navBarColor : 'tandoor'"></v-system-bar>
         <v-app-bar color="tandoor" flat density="comfortable" v-if="!useUserPreferenceStore().isAuthenticated && !useUserPreferenceStore().isPrintMode">
 
         </v-app-bar>
@@ -65,12 +69,12 @@
             </p>
         </v-app-bar>
 
-        <v-main>
+        <v-main class="app-main">
             <router-view></router-view>
         </v-main>
 
         <!-- completely hide in print mode because setting d-print-node keeps layout -->
-        <v-navigation-drawer v-if="!mobile && useUserPreferenceStore().isAuthenticated && !useUserPreferenceStore().isPrintMode">
+        <v-navigation-drawer v-if="!mobile && useUserPreferenceStore().isAuthenticated && !useUserPreferenceStore().isPrintMode" class="app-nav-drawer" :width="256 + safeLeft">
             <v-list>
                 <menu-user-info></menu-user-info>
                 <v-divider></v-divider>
@@ -137,7 +141,7 @@ import {bottomNavOffset, useScrollChrome, showPageBars, pageBottomButtons, pageP
 import {BOTTOM_NAV_PAGES, currentPageName} from "@/utils/bottom_nav";
 import ScrollPeekButton from '@/components/common/ScrollPeekButton.vue'
 import {usePrefersReducedMotion} from "@/composables/usePrefersReducedMotion";
-import {useSafeAreaBottom} from "@/composables/useSafeAreaBottom";
+import {useSafeAreaBottom, useSafeAreaInset} from "@/composables/useSafeAreaBottom";
 import {isSpaceAboveLimit} from "@/utils/logic_utils";
 import {useTitle} from "@vueuse/core";
 import HelpDialog from "@/components/dialogs/HelpDialog.vue";
@@ -149,6 +153,8 @@ import MenuUserInfo from "@/components/display/MenuUserInfo.vue";
 
 const {mobile} = useDisplay()
 const safeBottom = useSafeAreaBottom()
+const safeTop = useSafeAreaInset('top')
+const safeLeft = useSafeAreaInset('left')
 
 // on a phone the bottom navigation goes and comes with the header and footer of the page. It does not count by itself: with nothing in
 // those it stays. It keeps its place in the layout, so the page does not change height while it moves.
@@ -562,6 +568,65 @@ html {
     z-index: 1005;
     /* it is fixed to the screen, not placed by the layout: above the strip the layout keeps at the bottom */
     bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    left: calc(6px + env(safe-area-inset-left, 0px));
+}
+
+/* the strips at the top and sides of a phone screen (status bar, notch, rounded corners). All of this is 0 where the screen keeps none. The top
+   one is reserved in the layout (app-safe-top); what is fixed to the screen outside the layout, and the sides, are handled here */
+.app-safe-top.v-system-bar {
+    padding: 0;
+}
+
+.v-app-bar .v-toolbar__content {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+}
+
+.app-bottom-nav .v-bottom-navigation__content {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* a drawer beside the page already takes its side's strip, so the larger of the two, not the sum */
+.v-main.app-main {
+    padding-left: max(var(--v-layout-left, 0px), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--v-layout-right, 0px), env(safe-area-inset-right, 0px));
+}
+
+.app-nav-drawer.v-navigation-drawer {
+    padding-left: env(safe-area-inset-left, 0px);
+}
+
+.v-navigation-drawer.v-navigation-drawer--right {
+    padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* a border is outside what a card scrolls: its content and pinned header never run under the status bar or the notch */
+.v-dialog--fullscreen > .v-overlay__content > .v-card,
+.v-dialog--fullscreen > .v-overlay__content > form > .v-card {
+    border-style: solid;
+    border-color: rgb(var(--v-theme-surface));
+    border-width: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+
+.v-bottom-sheet > .v-bottom-sheet__content.v-overlay__content > .v-card {
+    border-style: solid;
+    border-color: rgb(var(--v-theme-surface));
+    border-width: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+}
+
+/* Vuetify keeps 48px of the screen free around a dialog (24px above and below a centred one), which is less than a notch */
+.v-bottom-sheet > .v-bottom-sheet__content.v-overlay__content {
+    max-height: calc(100% - max(48px, env(safe-area-inset-top, 0px)));
+}
+
+.v-dialog:not(.v-dialog--fullscreen):not(.v-bottom-sheet) > .v-overlay__content {
+    max-height: calc(100% - 2 * max(24px, env(safe-area-inset-top, 0px)));
+}
+
+/* a snackbar is padded by the layout's top, which holds the strip; Vuetify would add the strip a second time */
+.v-snackbar.v-snackbar--top {
+    --v-snackbar-mobile-notch: 0px;
 }
 
 .app-safe-bottom.v-footer {
@@ -572,6 +637,8 @@ html {
 
 /* the navigation's menu is a sheet over the layout, so it clears the strip the layout keeps at the bottom by itself */
 .app-sheet-list.v-list {
+    padding-left: calc(8px + env(safe-area-inset-left, 0px));
+    padding-right: calc(8px + env(safe-area-inset-right, 0px));
     padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
 }
 
