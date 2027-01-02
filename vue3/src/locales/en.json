@@ -1498,5 +1498,8 @@
   "ShoppingListEmpty": "Your shopping list is empty.",
   "StepsMerged": "Steps merged",
   "StepsSplit": "Steps split",
-  "UndoNotPossible": "Nothing was undone: the recipe has been saved or loaded again since."
+  "UndoNotPossible": "Nothing was undone: the recipe has been saved or loaded again since.",
+  "StepsWithoutIngredients": "Steps without ingredients",
+  "FullWidth": "Full width",
+  "RightAligned": "Right aligned"
 }

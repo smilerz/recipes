@@ -121,6 +121,17 @@
                             <div class="setting-cell" data-test="detail-status">
                                 <v-switch v-model="deviceSettings.recipe_stepInlineStatus" hide-details density="compact" color="primary" />
                             </div>
+
+                            <!-- Steps only: where the instructions go when the step has no ingredients table. -->
+                            <div class="full-row">
+                                <div class="setting-label mb-1 text-body-medium">{{ $t('StepsWithoutIngredients') }}</div>
+                                <v-select
+                                    v-model="deviceSettings.recipe_stepNoIngredientsLayout"
+                                    data-test="no-ingredients-layout" :aria-label="$t('StepsWithoutIngredients')"
+                                    :items="noIngredientsLayoutOptions" item-title="label" item-value="value"
+                                    hide-details density="compact"
+                                />
+                            </div>
                         </div>
                     </v-expansion-panel-text>
                 </v-expansion-panel>
@@ -275,6 +286,11 @@ const notesDisplayOptions = computed(() => [
     {value: 'bubble', label: t('NotesHidden')},
     {value: 'inline', label: t('NotesAlwaysShown')},
     {value: 'truncate', label: t('NotesTruncated')},
+])
+
+const noIngredientsLayoutOptions = computed(() => [
+    {value: 'full', label: t('FullWidth')},
+    {value: 'right', label: t('RightAligned')},
 ])
 
 const contextMenuColorOptions = computed(() => [

@@ -27,6 +27,8 @@ export type DeviceSettings = {
     recipe_stepShowActions: boolean,
     recipe_overviewShowCheckboxes: boolean,
     recipe_stepShowCheckboxes: boolean,
+    // the instructions of a step without an ingredients table: across the card, or in the right half as beside a table
+    recipe_stepNoIngredientsLayout: 'full' | 'right',
     recipe_overviewExpanded: boolean,
     recipe_overviewInlineStatus: boolean,
     recipe_overviewNotesDisplay: 'bubble' | 'inline' | 'truncate',
